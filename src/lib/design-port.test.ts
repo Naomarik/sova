@@ -1,8 +1,8 @@
 // Run: npx tsx --test src/lib/design-port.test.ts (or npm test)
 //
 // Falsifies the design skill's `Ported` column against the CSS the app actually loads.
-// The skill documents 25 components; Sova imports only src/design/tokens.css + base.css,
-// and base.css is a hand-ported subset. SKILL.md's `## Components` table says, per
+// The skill documents 26 components; Sova imports only src/design/tokens.css + base.css,
+// and base.css is a hand-ported subset. reference/index.md's `## Components` table says, per
 // component, whether that subset has it (yes / no / partial — <what is missing>). This
 // test reads the `## Class index` table for each component's selectors and checks each
 // claim against the rules base.css really has, in both directions. (It lives here, not
@@ -14,13 +14,15 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const SKILL_MD = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/SKILL.md", import.meta.url));
+/** The skill's Components table and Class index. */
+const INDEX_MD = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/reference/index.md", import.meta.url));
 const BASE_CSS = fileURLToPath(new URL("../design/base.css", import.meta.url));
 const SKILL_CSS = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/fold-ai-dev.css", import.meta.url));
 const COMPONENTS_DIR = fileURLToPath(new URL("../../.agents/skills/fold-ai-dev-design/reference/components/", import.meta.url));
-// 25 components (one reference file and one class-index row each) in 27 table rows:
+// 26 components (one reference file and one class-index row each) and Utilities, in 29 table rows:
 // the Components table splits Overlay into Modal, Sheet and Popover.
-const EXPECTED_COMPONENTS = 25;
-const EXPECTED_ROWS = 27;
+const EXPECTED_COMPONENTS = 26;
+const EXPECTED_ROWS = 29;
 
 // ---- Markdown tables ----------------------------------------------------------
 
@@ -44,7 +46,7 @@ function splitRow(line: string): string[] {
 function parseTable<C extends string>(md: string, heading: string, columns: readonly C[]): Record<C, string>[] {
   const lines = md.split("\n");
   const at = lines.findIndex((l) => l.trim() === `## ${heading}`);
-  if (at < 0) throw new Error(`SKILL.md has no "## ${heading}" section`);
+  if (at < 0) throw new Error(`reference/index.md has no "## ${heading}" section`);
   const end = lines.findIndex((l, i) => i > at && /^## /.test(l));
   const section = lines.slice(at + 1, end < 0 ? undefined : end);
   const first = section.findIndex((l) => l.trim().startsWith("|"));
@@ -226,8 +228,7 @@ const SHARED_WITH_SOVA: Record<string, string[]> = {
 /**
  * Demo helpers, measured from the skill's own CSS: a rule whose comment says
  * "Demo helper." styles a documentation page, not the component, so the app need not
- * ship it. Today that is `.button-row` (fold-ai-dev.css:106) and `.tip-static`
- * (fold-ai-dev.css:1200). The `.is-*` static states (fold-ai-dev.css:93 and :214,
+ * ship it. Today that is `.tip-static`. The `.is-*` static states (fold-ai-dev.css:93 and :214,
  * "DEMO/DOCUMENTATION ONLY") never reach this list: the class index files them after
  * its own "· demo only:" marker, which classesOf() drops.
  */
@@ -255,11 +256,10 @@ type Claim = {
   demo: string[];
 };
 
-const SKILL = readFileSync(SKILL_MD, "utf8");
-/** Class-index rows that are components (not the Utilities row). */
+const SKILL = readFileSync(INDEX_MD, "utf8");
+/** Every class-index row: the components, and Utilities, which has no reference file of its own. */
 const INDEX_COMPONENTS = parseTable(SKILL, "Class index", ["Component", "Selectors"])
-  .map((r) => r.Component)
-  .filter((c) => c !== "Utilities");
+  .map((r) => r.Component);
 
 function claims(): Claim[] {
   const md = SKILL;
@@ -308,17 +308,17 @@ const list = (gs: string[][]) => gs.map(name).join(" ");
 const withLines = (gs: string[][]) =>
   gs.map((g) => `${name(g)} (base.css:${OWNED.get(g.find((c) => OWNED.has(c)) ?? "")})`).join(", ");
 
-test(`SKILL.md's Components table covers all ${EXPECTED_COMPONENTS} components in ${EXPECTED_ROWS} rows`, () => {
+test(`The skill's Components table covers all ${EXPECTED_COMPONENTS} components in ${EXPECTED_ROWS} rows`, () => {
   assert.equal(CLAIMS.length, EXPECTED_ROWS, `Components table has ${CLAIMS.length} rows: ${CLAIMS.map((c) => c.component).join(", ")}`);
   assert.equal(new Set(CLAIMS.map((c) => c.component)).size, CLAIMS.length, "a component is listed twice");
   const covered = new Set(CLAIMS.map((c) => c.indexName));
   const uncovered = INDEX_COMPONENTS.filter((c) => !covered.has(c));
   assert.deepEqual(uncovered, [], `class-index components with no Ported claim: ${uncovered.join(", ")}`);
-  assert.equal(covered.size, EXPECTED_COMPONENTS, `Components table covers ${covered.size} class-index components: ${[...covered].join(", ")}`);
+  assert.equal(covered.size, EXPECTED_COMPONENTS + 1, `Components table covers ${covered.size} class-index components: ${[...covered].join(", ")}`);
   const files = readdirSync(COMPONENTS_DIR).filter((f) => f.endsWith(".md"));
   assert.equal(files.length, EXPECTED_COMPONENTS, `reference/components/ has ${files.length} files`);
   const said = /^(\d+) components\./m.exec(SKILL)?.[1];
-  assert.equal(Number(said), EXPECTED_COMPONENTS, `SKILL.md says "${said} components."`);
+  assert.equal(Number(said), EXPECTED_COMPONENTS, `reference/index.md says "${said} components."`);
 });
 
 test("the CSS reader is not fooled by comments, markdown, :not() or stubs", () => {
@@ -342,7 +342,7 @@ test("the CSS reader is not fooled by comments, markdown, :not() or stubs", () =
 test("demo helpers are measured, not assumed", () => {
   // If the skill drops or adds a "Demo helper." rule, this list and the comment on
   // demoHelpers() must change with it.
-  assert.deepEqual([...DEMO.keys()].sort(), ["button-row", "tip-static"]);
+  assert.deepEqual([...DEMO.keys()].sort(), ["tip-static"]);
 });
 
 /**
@@ -366,3 +366,9 @@ for (const { component, status, note, classes } of CLAIMS) {
     }
   });
 }
+
+test("SKILL.md names exactly the components the app has no rules for", () => {
+  const said = /No rules in the app:\s+([^.]+)\./.exec(readFileSync(SKILL_MD, "utf8"))?.[1] ?? "";
+  const names = said.split(",").map((n) => n.replace(/\s+/g, " ").trim()).sort();
+  assert.deepEqual(names, CLAIMS.filter((c) => c.status === "no").map((c) => c.component.toLowerCase()).sort());
+});

@@ -35,6 +35,7 @@
         <li><a class="docsnav-link" href="../components/button.html">Button</a></li>
         <li><a class="docsnav-link" href="../components/chip.html">Chip</a></li>
         <li><a class="docsnav-link" href="../components/input.html">Input</a></li>
+        <li><a class="docsnav-link" href="../components/form.html">Form</a></li>
         <li><a class="docsnav-link" href="../components/select.html">Select & combobox</a></li>
         <li><a class="docsnav-link" href="../components/toggle.html">Toggle</a></li>
         <li><a class="docsnav-link" href="../components/card.html">Card</a></li>
@@ -71,7 +72,7 @@
   <div class="modal-head"><h3 class="modal-title">Discard this run?</h3></div>
   <div class="modal-body">The worker's 7 changed files go away. Nothing was merged, so nothing else changes.</div>
   <div class="modal-foot"><button class="button button-destructive">Discard Run</button>
-    <span class="approvalbar-spacer"></span><button class="button button-ghost">Cancel</button></div>
+    <span class="modal-spacer"></span><button class="button button-ghost">Cancel</button></div>
 </div></div>
       </section>
       <section class="docs-section" id="sheet">
@@ -81,8 +82,8 @@
   <div class="sheet-grip"></div>
   <h4 class="text-heading-s">Filter queue</h4>
   <div class="stack-2" style="margin-top:var(--space-3)">
-    <label class="toggle"><input type="checkbox" checked><span class="toggle-box">✓</span>Only waiting on me</label>
-    <label class="toggle"><input type="checkbox"><span class="toggle-box">✓</span>Include finished runs</label>
+    <label class="toggle"><input type="checkbox" checked><span class="toggle-box"></span>Only waiting on me</label>
+    <label class="toggle"><input type="checkbox"><span class="toggle-box"></span>Include finished runs</label>
   </div>
 </div></div>
       </section>
@@ -128,8 +129,9 @@
           <thead><tr><th>Class</th><th>Role</th><th>Notes</th></tr></thead>
           <tbody>
           <tr><td class="text-mono">.scrim</td><td>Fixed dim layer</td><td>Click closes</td></tr>
-          <tr><td class="text-mono">.modal</td><td>Centered dialog, ≤520px</td><td><code>--shadow-3</code></td></tr>
-          <tr><td class="text-mono">.modal-head / -title / -body / -foot</td><td>Dialog parts</td><td>Foot holds actions</td></tr>
+          <tr><td class="text-mono">.modal</td><td>Centered dialog, ≤520px</td><td><code>--shadow-3</code>; only a dialog with its own navigation is wider (<code>.modal-wide</code> in the app)</td></tr>
+          <tr><td class="text-mono">.modal-head / -title / -body / -foot</td><td>Dialog parts</td><td>Foot holds the actions: the main one first</td></tr>
+          <tr><td class="text-mono">.modal-spacer</td><td>Goes in the foot, before Cancel</td><td>Pushes Cancel to the far end</td></tr>
           <tr><td class="text-mono">.sheet</td><td>Bottom sheet, ≤85vh</td><td>Folded-width modal</td></tr>
           <tr><td class="text-mono">.sheet-grip</td><td>Drag handle</td><td>Affordance only</td></tr>
           <tr><td class="text-mono">.popover</td><td>Anchored menu, dropdown or picker panel</td><td><code>--shadow-2</code>, min 200px</td></tr>

@@ -26,6 +26,7 @@ import {
   refreshChatsFolder,
 } from "../lib/chats-folder";
 import { relativeTime, tildePath } from "../lib/format";
+import type { IconName } from "../lib/icon-names";
 import { openMarkdown } from "../lib/markdown-viewer";
 import {
   healthStartedAt,
@@ -33,6 +34,7 @@ import {
   restartedLine,
   restartBlockView,
   restartConfirmText,
+  runsLabel,
   serviceCheckCommand,
   UPGRADE_HINT,
   upgradeConfirmText,
@@ -54,6 +56,7 @@ import {
   resultLine,
   runningLine,
   sameSource,
+  settingsAttention,
   setUpdatesState,
   sourceName,
   upgradedLine,
@@ -64,14 +67,17 @@ import {
 import { announce, copyText, home, toast } from "../lib/ui-state";
 import { PAGE } from "../lib/settings-pages/general";
 import { PageView, type PageWords } from "./form/page";
-import { CompositeChoice } from "./form/composite-choice";
+import { ChoiceSelectSurface } from "./form/choice-select";
 import { DisclosureRow } from "./form/disclosure-row";
 import { NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { ChoiceFromRow } from "./form/choice-from";
 import { ButtonRow } from "./form/button-row";
 import { NUMBER_ROW_DRAWER } from "./form/number-row";
+import { Steps } from "./form/steps";
+import { StatusPanel, type StatusTone } from "./form/status-panel";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, CopyButton, trapFocus } from "./ui";
+import "./GeneralSettings.css";
 
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 const clause = (text: string): string => text.trim().replace(/[.!]+$/, "");
@@ -157,6 +163,24 @@ export const generalUiSetters = {
   setPendingUpgrade,
 } as const;
 
+/**
+ * Lists the releases this copy can install (POST /api/updates/releases), once: while it runs the Release row says so,
+ * and a failure is said there and not asked again by itself, only when a source is picked again or on the next visit.
+ */
+export async function listReleases(t: Transport): Promise<void> {
+  if (listing() || listError() !== null) return;
+  setListing(true);
+  try {
+    const a = await route<UpdatesState>(t, "/api/updates/releases", { method: "POST" });
+    if (!a.ok) throw new Error(a.message);
+    setUpdatesState(a.body);
+  } catch (err) {
+    setListError(sentence(errText(err)));
+  } finally {
+    setListing(false);
+  }
+}
+
 // ---- The composite parts of Update from and Agents' CPU (made once: the form binds each part once) -------------
 
 /** 1 to the computer's cores: the rule follows the last answer's core count (4096 until read, as the declaration). */
@@ -221,29 +245,31 @@ export function AgentCpuEditor(p: EditorProps<"general.agent-cpu">): JSX.Element
     const s = agentCpuInfo();
     return s && form.loaded() ? driftLine(s) : null;
   };
+  const words = {
+    get hint() {
+      return info()?.available !== false ? SWITCH_HINT : undefined;
+    },
+  };
   return (
-    <div>
-      <fieldset class="field row-group settings-agent-cpu" data-item="general.agent-cpu" aria-busy={busy() ? "true" : undefined}>
-        <SwitchRow field={enabled} />
+    <div class="settings-general-notes" data-item="general.agent-cpu" aria-busy={busy() ? "true" : undefined}>
+      <div class="form-list">
+        <SwitchRow field={enabled} copy={words} />
         <Show when={on()}>
           <NumberRow field={cores} copy={{ unit: `of ${coresWord(info()?.cores ?? 1)}` }} />
         </Show>
-        <Show when={failure()}>
-          {(m) => (
-            <span class="field-error row-failed" id="setting-general.agent-cpu-failed" role="alert" data-item="general.agent-cpu#failed">
-              {sentence(m())}
-            </span>
-          )}
-        </Show>
-        <Show when={info()?.available !== false}>
-          <p class="field-hint">{SWITCH_HINT}</p>
-        </Show>
-        <p class="field-hint" data-item="general.agent-cpu#merge-queue-note">
-          {MERGE_QUEUE_HINT}
-        </p>
-        <Show when={drift()}>{(d) => <p class="field-hint" data-item="general.agent-cpu#drift">{d()}</p>}</Show>
-        <span class="visually-hidden" data-item="general.agent-cpu#announce" />
-      </fieldset>
+      </div>
+      <Show when={failure()}>
+        {(m) => (
+          <p class="field-error" id="setting-general.agent-cpu-failed" role="alert" data-item="general.agent-cpu#failed">
+            {sentence(m())}
+          </p>
+        )}
+      </Show>
+      <Show when={drift()}>{(d) => <p class="field-hint" data-item="general.agent-cpu#drift">{d()}</p>}</Show>
+      <p class="field-hint" data-item="general.agent-cpu#merge-queue-note">
+        {MERGE_QUEUE_HINT}
+      </p>
+      <span class="visually-hidden" data-item="general.agent-cpu#announce" />
     </div>
   );
 }
@@ -256,126 +282,123 @@ const SOURCE_OPTIONS = [
 ] as const;
 
 /**
- * Update from (G3, GEN-064…GEN-073): the four options are the kit's composite choice (item 47) over the declared
- * field, each a round card picking its own value; Branch is a kit text row over its part, and Release lists the
- * eligible releases as kit choice cards over its tag part through Kit 67's choicesFrom row and the page's
- * release-choices view, with the listing / no-release / list-error lines today's screen says. A stored tag outside
- * the live list draws as its raw, selected #outside option.
+ * The Updates form, one list (G3, GEN-064…GEN-075). Update from is a select over the four sources, each picking its own
+ * value of the declared field; Branch is a kit text row over its part, and Release the kit's select over its tag part
+ * through Kit 67's choicesFrom row and the page's release-choices view, or a row that says why there is no list. A
+ * stored tag outside the live list draws as its raw, selected #outside option.
+ *
+ * Upgrade automatically is off with today's note while the draft's source is a held release, and off with the copy's
+ * own reason on a check-only copy (GEN-075, as today). The kit row has no screen-driven enabled condition: the field
+ * binding is wrapped so it is disabled with its reason and drawn unchecked while holding, and its pick is ignored
+ * while held or check-only.
  */
-export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX.Element {
+export function UpdatesEditor(p: EditorProps<"general.update-source" | "general.auto-check" | "general.auto-upgrade">): JSX.Element {
   const field = p.fields["general.update-source"];
-  const form = field.form as FormBinding<any>;
+  const upgrade = p.fields["general.auto-upgrade"];
+  const form = field.form as unknown as FormBinding<any>;
   const part = <P,>(spec: PartSpec<any, P>): PartBinding<P> => p.part("general.update-source", spec as never);
-  const value = () => field.value() ?? { kind: "stable" };
+  const value = (): { kind: string; tag?: string } => field.value() ?? { kind: "stable" };
   const kind = () => value().kind;
   const tag = () => (kind() === "release" ? (value().tag ?? "") : "");
   const readBusy = () => !form.loaded() && form.loadError() === null;
   const releases = () => updatesState()?.releases;
+  const listed = () => (releases()?.releases.length ?? 0) > 0;
+  const failedList = () => listError() ?? releases()?.error ?? null;
   const tagPart = part(TAG_PART);
   const branchPart = part(BRANCH_PART);
-  const optionValue = (key: (typeof SOURCE_OPTIONS)[number][0]) =>
-    key === "branch"
-      ? { kind: "branch", branch: kind() === "branch" ? (value().branch ?? "") : "" }
-      : key === "release"
-        ? { kind: "release", tag: kind() === "release" ? (value().tag ?? "") : "" }
-        : { kind: key };
-  const options = SOURCE_OPTIONS.map(([key, label]) => ({
-    key,
-    label,
-    is: (v: { kind: string } | undefined) => v?.kind === key,
-    value: optionValue(key),
-  }));
-  const releaseHintText = (): string | null => {
-    if (listing()) return "Listing the releases this copy can install…";
-    if (listError() || releases()?.error) return null;
-    if (!releases() || releases()!.releases.length === 0) return null;
-    const why = goBackWhyNot(updatesState()?.running.kind ?? "installer");
-    const base = "The 10 newest releases this copy can install. Saving holds the one you choose; it installs nothing.";
-    return why ? `${base} ${why}` : base;
+  const pickSource = (key: string): void => {
+    if (key === kind()) return;
+    field.pick((key === "branch" ? { kind: "branch", branch: "" } : key === "release" ? { kind: "release", tag: "" } : { kind: key }) as never);
+    // A new pick asks for the releases again. After the pick: cleared before it, leaving a refused list would ask too.
+    setListError(null);
   };
-  return (
-    <div class="stack-3 settings-general-source" data-item="general.update-source" aria-busy={readBusy() ? "true" : undefined}>
-      <CompositeChoice field={field} options={options} />
-      <p class="field-hint">Always Sova's own repository. Changing it installs nothing.</p>
-      <Show when={kind() === "branch"}>
-        <TextRow field={branchPart} copy={{ placeholder: "feat/name", hint: "Save Changes looks it up in Sova's repository." }} />
-      </Show>
-      <Show when={kind() === "release"}>
-        <Show
-          when={releases() && releases()!.releases.length > 0}
-          fallback={
-            <>
-              <p class="field-hint" data-item="general.update-source#listing">
-                {listing() ? "Listing releases…" : !tag() ? "Choose a release" : null}
-              </p>
-              <Show when={listError() || releases()?.error}>
-                {(e) => (
-                  <p class="field-error" data-item="general.update-source#list-error">
-                    Couldn't list the releases. {e()}
-                  </p>
-                )}
-              </Show>
-              <Show when={releases() && releases()!.releases.length === 0}>
-                <p class="field-hint" data-item="general.update-source#no-release">
-                  No release this copy can install was found.
-                </p>
-              </Show>
-              <Show when={releaseHintText()}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-            </>
-          }
-        >
-          <ChoiceFromRow field={tagPart} copy={{ choicesFrom: "release-choices" }} page={{ forms: [form], views: GENERAL_VIEWS }} />
-          <Show when={!tag()}>
-            <p class="field-hint" data-item="general.update-source#listing">
-              Choose a release
-            </p>
-          </Show>
-          <Show when={listError() || releases()?.error}>
-            {(e) => (
-              <p class="field-error" data-item="general.update-source#list-error">
-                Couldn't list the releases. {e()}
-              </p>
-            )}
-          </Show>
-          <Show when={releaseHintText()}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-        </Show>
-      </Show>
-      <Show when={form.problem()}>{(pr) => <span class="field-error" data-item="general.update-source#problems">{pr()}</span>}</Show>
-    </div>
-  );
-}
+  const releaseCopy = {
+    choicesFrom: "release-choices",
+    as: "select" as const,
+    get hint() {
+      const why = goBackWhyNot(updatesState()?.running.kind ?? "installer");
+      const base = "The 10 newest releases this copy can install. Saving holds the one you choose; it installs nothing.";
+      return why ? `${base} ${why}` : base;
+    },
+  };
 
-/**
- * Upgrade automatically: the kit switch row, off with today's note while the draft's source is a held release, and off
- * with the copy's own reason on a check-only copy (GEN-075, as today). The kit row has no screen-driven enabled
- * condition: the field binding is wrapped so it is disabled with its reason and drawn unchecked while holding, and its
- * pick is ignored while held or check-only.
- */
-export function AutoUpgradeEditor(p: EditorProps<"general.auto-upgrade">): JSX.Element {
-  const field = p.fields["general.auto-upgrade"];
-  const form = field.form as unknown as FormBinding<any>;
-  const source = () => form.field("general.update-source" as never).value() as { kind?: string } | undefined;
-  const holds = (): boolean => source()?.kind === "release";
+  const holds = (): boolean => kind() === "release";
   const copyWhyNot = (): string | null => {
     const r = updatesState()?.running;
     return r && !r.canUpgrade ? (r.whyNot ?? "This copy can't upgrade itself.") : null;
   };
   const why = (): string | null => (holds() ? "Off while you hold a release." : copyWhyNot());
-  const shown: FieldBinding<boolean> = {
-    ...field,
-    disabled: () => field.disabled() ?? why(),
-    value: () => (holds() ? false : field.value()),
+  const shownUpgrade: FieldBinding<boolean> = {
+    ...upgrade,
+    disabled: () => upgrade.disabled() ?? why(),
+    value: () => (holds() ? false : upgrade.value()),
     pick: (v) => {
       if (holds() || updatesState()?.running.canUpgrade === false) return;
-      field.pick(v);
+      upgrade.pick(v);
+    },
+  };
+  const upgradeCopy = {
+    get hint() {
+      return holds() ? undefined : "When a check finds an update, we install it and restart Sova. Chats keep running and move to the new code when they're idle.";
     },
   };
   return (
-    <div data-item="general.auto-upgrade" aria-busy={!form.loaded() && form.loadError() === null ? "true" : undefined}>
-      <SwitchRow
-        field={shown}
-        copy={holds() ? {} : { hint: "When a check finds an update, we install it and restart Sova. Chats keep running and move to the new code when they're idle." }}
-      />
+    <div class="form-list">
+      <div data-item="general.update-source" aria-busy={readBusy() ? "true" : undefined}>
+        <ChoiceSelectSurface
+          field={field}
+          options={() => SOURCE_OPTIONS.map(([key, label]) => ({ key, label, mark: `general.update-source#${key}`, selected: kind() === key }))}
+          onPick={pickSource}
+          hint={() => "Always Sova's own repository. Changing it installs nothing."}
+        />
+        <Show when={kind() === "branch"}>
+          <TextRow field={branchPart} copy={{ placeholder: "feat/name", hint: "Save Changes looks it up in Sova's repository." }} />
+          {/* A blank branch is said as soon as A branch is picked; a typed one the field refuses says so itself. */}
+          <Show when={branchPart.problem() === null && form.problem()}>
+            {(pr) => (
+              <p class="field-error settings-updates-row-error" data-item="general.update-source#problems">
+                {pr().replace(/^Updates: /, "")}
+              </p>
+            )}
+          </Show>
+        </Show>
+        <Show when={kind() === "release"}>
+          <div data-item="general.update-source#listing">
+            <Show
+              when={listed()}
+              fallback={
+                <div class="form-row">
+                  <div class="form-row-text">
+                    <span class="form-row-label">{TAG_PART.label}</span>
+                    <Show when={listing() || !tag()}>
+                      <span class="form-row-hint">{listing() ? "Listing releases…" : "Choose a release"}</span>
+                    </Show>
+                    <Show when={releases() && !failedList()}>
+                      <span class="form-row-hint" data-item="general.update-source#no-release">
+                        No release this copy can install was found.
+                      </span>
+                    </Show>
+                  </div>
+                  <div class="form-row-control">
+                    <span class="form-row-value">{tag()}</span>
+                  </div>
+                </div>
+              }
+            >
+              <ChoiceFromRow field={tagPart} copy={releaseCopy} page={{ forms: [form], views: GENERAL_VIEWS }} />
+            </Show>
+            <Show when={failedList()}>
+              {(e) => (
+                <p class="field-error settings-updates-row-error" data-item="general.update-source#list-error">
+                  Couldn't list the releases. {e()}
+                </p>
+              )}
+            </Show>
+          </div>
+        </Show>
+      </div>
+      <SwitchRow field={p.fields["general.auto-check"]} copy={{ hint: "Once a day, whether or not Sova is open in a browser." }} />
+      <SwitchRow field={shownUpgrade} copy={upgradeCopy} />
     </div>
   );
 }
@@ -383,8 +406,7 @@ export function AutoUpgradeEditor(p: EditorProps<"general.auto-upgrade">): JSX.E
 /** General's bespoke editors, by the page's editor names. */
 export const GENERAL_EDITORS = {
   "agent-cpu": AgentCpuEditor,
-  "update-source": UpdateSourceEditor,
-  "auto-upgrade": AutoUpgradeEditor,
+  updates: UpdatesEditor,
 };
 
 /** How a job's steps are named in its progress list (GEN-059). */
@@ -692,20 +714,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
 
   // ---- Updates actions & words ----------------------------------------------------------------------------------
 
-  const listReleases = async (): Promise<void> => {
-    if (listing()) return;
-    setListing(true);
-    setListError(null);
-    try {
-      const a = await route<UpdatesState>(t, "/api/updates/releases", { method: "POST" });
-      if (!a.ok) throw new Error(a.message);
-      setUpdatesState(a.body);
-    } catch (err) {
-      setListError(errText(err));
-    } finally {
-      setListing(false);
-    }
-  };
   const current = (s: UpdatesState) => {
     const c = s.lastCheck;
     if (!c) return null;
@@ -759,74 +767,71 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
   // ---- Views ----------------------------------------------------------------------------------------------------
 
   const ChatsFolder = (): JSX.Element => {
-    const i = info();
+    const known = () => info() !== null && info() !== undefined && !folderUnknown(info());
     return (
-      <div class="settings-field chats-folder" role="group" aria-labelledby="chats-folder-label">
-        <div class="chats-folder-row">
-          <div data-item="general.chats-folder#path">
-            <div class="chats-folder-main" data-item="general.chats-folder">
-              <span class="field-label visually-hidden" id="chats-folder-label">
-                Chats folder
-              </span>
-              <Show when={i} fallback={<span class="text-muted">Reading…</span>}>
-                {(fi) => (
-                  <Show when={!folderUnknown(fi())} fallback={<span class="text-muted">Not known</span>}>
-                    <code class="chats-folder-path">{shown(fi().path)}</code>
-                  </Show>
-                )}
+      <div role="group" aria-labelledby="settings-general-chats-folder-title">
+        <StatusPanel
+          icon="folder"
+          mark="general.chats-folder#path"
+          title={
+            <span data-item="general.chats-folder">
+              <Show when={info()} fallback="Reading…">
+                <Show when={known()} fallback="Not known">
+                  <code class="chats-folder-path">{shown(info()!.path)}</code>
+                </Show>
               </Show>
-            </div>
-          </div>
-          <Show when={info() && !folderUnknown(info()) && !info()!.locked}>
-            <CopyButton label="Copy Path" text={() => shown(info()!.path)} onCopy={(text) => copyText(text, "Copied the path.")} />
-            <ButtonRow action={changeAct} />
+            </span>
+          }
+          meta={
+            known() &&
+            (info()!.source === "env"
+              ? info()!.locked
+              : "Every chat's home is kept here, its helpers' conversations and records with it. Chats from before chat homes stay in pi's own folder.")
+          }
+          actions={
+            <Show when={known() && !info()!.locked}>
+              <CopyButton label="Copy Path" text={() => shown(info()!.path)} onCopy={(text) => copyText(text, "Copied the path.")} />
+              <ButtonRow action={changeAct} />
+            </Show>
+          }
+        >
+          <Show when={folderWarning(info(), shown)}>
+            {(w) => (
+              <div data-item={info()?.pointer ? "general.chats-folder#unknown" : "general.chats-folder#missing"}>
+                <Banner tone="warn" title={w().title} body={w().body} />
+              </div>
+            )}
           </Show>
-        </div>
-        <Show when={i}>
-          {(fi) => (
-            <p class="field-hint">
-              <Show when={fi().source === "env"} fallback="Every chat's home is kept here, its helpers' conversations and records with it. Chats from before chat homes stay in pi's own folder.">
-                {fi().locked}
-              </Show>
+          <Show when={moveRunning(move()) && dialogOpen() === null}>
+            <p class="field-hint" role="status" data-item="general.move-chats#progress">
+              Moving your chats to <code>{shown(move()!.to)}</code>. {moveProgressLine(move()!)}
             </p>
-          )}
-        </Show>
-        <Show when={folderWarning(info(), shown)}>
-          {(w) => (
-            <div data-item={info()?.pointer ? "general.chats-folder#unknown" : "general.chats-folder#missing"}>
-              <Banner tone="warn" title={w().title} body={w().body} />
+          </Show>
+          <Show when={move()?.phase === "interrupted"}>
+            <div data-item="general.move-chats#stopped">
+              <Banner
+                tone="warn"
+                title="The move stopped partway."
+                body={
+                  <>
+                    Sova stopped while your chats were being copied to <code>{shown(move()!.to)}</code>. They're still in <code>{shown(move()!.from)}</code>, and Resume Move goes on from the files already checked.
+                  </>
+                }
+                action={<ButtonRow action={resumeAct} />}
+              />
             </div>
-          )}
-        </Show>
-        <Show when={moveRunning(move()) && dialogOpen() === null}>
-          <p class="field-hint" role="status" data-item="general.move-chats#progress">
-            Moving your chats to <code>{shown(move()!.to)}</code>. {moveProgressLine(move()!)}
-          </p>
-        </Show>
-        <Show when={move()?.phase === "interrupted"}>
-          <div data-item="general.move-chats#stopped">
-            <Banner
-              tone="warn"
-              title="The move stopped partway."
-              body={
-                <>
-                  Sova stopped while your chats were being copied to <code>{shown(move()!.to)}</code>. They're still in <code>{shown(move()!.from)}</code>, and Resume Move goes on from the files already checked.
-                </>
-              }
-              action={<ButtonRow action={resumeAct} />}
-            />
-          </div>
-        </Show>
-        <Show when={move()?.phase === "failed"}>
-          <div data-item="general.move-chats#error">
-            <Banner tone="error" title="Your chats didn't move." body={move()!.error} />
-          </div>
-        </Show>
-        <Show when={move()?.phase === "done" && move()!.finishedAt}>
-          <p class="field-hint" data-item="general.chats-folder#moved-from">
-            Moved from <code>{shown(move()!.from)}</code> {relativeTime(move()!.finishedAt!)}. That folder is still there, untouched; delete it yourself once you've checked your chats.
-          </p>
-        </Show>
+          </Show>
+          <Show when={move()?.phase === "failed"}>
+            <div data-item="general.move-chats#error">
+              <Banner tone="error" title="Your chats didn't move." body={move()!.error} />
+            </div>
+          </Show>
+          <Show when={move()?.phase === "done" && move()!.finishedAt}>
+            <p class="field-hint" data-item="general.chats-folder#moved-from">
+              Moved from <code>{shown(move()!.from)}</code> {relativeTime(move()!.finishedAt!)}. That folder is still there, untouched; delete it yourself once you've checked your chats.
+            </p>
+          </Show>
+        </StatusPanel>
         <Show when={dialogOpen() !== null}>
           <MoveDialog />
         </Show>
@@ -973,9 +978,9 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                 </Show>
               }
             >
-              <ButtonRow action={cancelPreviewAct} />
+              <ButtonRow action={cancelPreviewAct} look="quiet" />
               <div data-item={moveChatsAct.error() ? "general.move-chats#refused" : undefined}>
-                <ButtonRow action={moveChatsAct} />
+                <ButtonRow action={moveChatsAct} look="primary" />
               </div>
             </Show>
           </div>
@@ -994,70 +999,76 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
       <Show when={ready() && r()}>
         {(rr) => {
           const v = () => view(rr());
+          const runs = () => runsLabel(rr().branch, rr().startedHead ?? rr().head);
           return (
-            <div class="stack-5 settings-general-server">
-              <div data-item="general.version#line">
-                <div class="settings-updates-running" data-item="general.version">
-                  <span class="settings-updates-version">{runningLine(rr())}</span>
-                  <Show when={rr().head}>
-                    <code class="settings-updates-sha">{rr().head!.slice(0, 7)}</code>
-                  </Show>
-                  <span class="chip">{KIND_LABEL[rr().kind]}</span>
-                </div>
-              </div>
-              <Show when={rr().startedAt}>
-                <div data-item="general.server#line">
-                  <p class="field-hint" data-item="general.server">Started {relativeTime(rr().startedAt!)}</p>
-                </div>
-              </Show>
-              <Show when={v()}>
-                {(vv) => (
-                  <>
-                    <Show when={vv().button} fallback={<p class="field-hint" data-item="general.restart#unavailable">{vv().hint}</p>}>
-                      {(b) => (
-                        <>
-                          <div data-item={restartAct.error() ? "general.restart#error" : "general.restart#action"}>
-                            <ButtonRow action={restartAct} label={b().label} confirmCopy={{ confirm: "Restart Now", cancel: "Cancel" }} />
-                          </div>
-                          <Show when={vv().hint}>
-                            {(h) => (
-                              <p class="field-hint" data-item={upgrading() ? "general.restart#unavailable" : undefined}>
-                                {h()}
-                              </p>
-                            )}
-                          </Show>
-                        </>
-                      )}
-                    </Show>
-                    <div class="settings-server-status" role="status" aria-live="polite" data-item={restartPhase() === "waiting" ? "general.restart#wait-rule" : undefined}>
-                      <Show when={restartPhase() === "waiting"}>
-                        <p data-item="general.restart#waiting">Sova is restarting. Waiting for it to answer…</p>
-                      </Show>
-                      <Show when={restartPhase() === "done"}>
-                        <p>{restartedLine(rr())}</p>
-                      </Show>
+            <StatusPanel
+              icon="terminal"
+              mark="general.server#line"
+              title={<span data-item="general.server">{rr().startedAt ? `Started ${relativeTime(rr().startedAt!)}` : "Sova"}</span>}
+              meta={runs() && <span class="text-mono">{runs()}</span>}
+              actions={
+                <Show when={v().button}>
+                  {(b) => (
+                    <div data-item={restartAct.error() ? "general.restart#error" : "general.restart#action"}>
+                      <ButtonRow action={restartAct} label={b().label} confirmCopy={{ confirm: "Restart Now", cancel: "Cancel" }} />
                     </div>
-                    <Show when={restartPhase() === "waiting" && restartLate()}>
-                      <div data-item="general.restart#not-back">
-                        <Banner
-                          tone="warn"
-                          title="Sova hasn't come back after a minute."
-                          body={
-                            <>
-                              Check its service from a terminal: <code>{serviceCheckCommand(rr().restartUnit!)}</code>. We keep asking, and say so here when it answers.
-                            </>
-                          }
-                        />
-                      </div>
-                    </Show>
-                  </>
+                  )}
+                </Show>
+              }
+            >
+              <Show when={v().hint}>
+                {(h) => (
+                  <p class="field-hint" data-item={!v().button || upgrading() ? "general.restart#unavailable" : undefined}>
+                    {h()}
+                  </p>
                 )}
               </Show>
-            </div>
+              <div class="settings-server-status" role="status" aria-live="polite" data-item={restartPhase() === "waiting" ? "general.restart#wait-rule" : undefined}>
+                <Show when={restartPhase() === "waiting"}>
+                  <p data-item="general.restart#waiting">Sova is restarting. Waiting for it to answer…</p>
+                </Show>
+                <Show when={restartPhase() === "done"}>
+                  <p>{restartedLine(rr())}</p>
+                </Show>
+              </div>
+              <Show when={restartPhase() === "waiting" && restartLate()}>
+                <div data-item="general.restart#not-back">
+                  <Banner
+                    tone="warn"
+                    title="Sova hasn't come back after a minute."
+                    body={
+                      <>
+                        Check its service from a terminal: <code>{serviceCheckCommand(rr().restartUnit!)}</code>. We keep asking, and say so here when it answers.
+                      </>
+                    }
+                  />
+                </div>
+              </Show>
+            </StatusPanel>
           );
         }}
       </Show>
     );
+  };
+
+  /** The Updates panel's one state: its shape, its line, and the quieter line under it when that says more. */
+  const updateState = (s: UpdatesState): { icon: IconName; tone: StatusTone; line: string; checked: string | null } => {
+    const checked = checkedLine(s);
+    const j = s.job;
+    if (j?.state === "running") {
+      const line = `${j.back ? "Going back to" : "Upgrading to"} ${j.to.label}${j.step === "rolling-back" ? " · putting the previous version back" : ""}`;
+      return { icon: "progress", tone: "accent", line, checked: null };
+    }
+    if (s.checking || checkNow.running()) return { icon: "progress", tone: "accent", line: checked, checked: null };
+    const r = resultOf(s);
+    if (r) {
+      const line = resultLine(r, s.settings.source);
+      if (r.state === "withdrawn" || r.state === "hold-withdrawn") return { icon: "alert-triangle", tone: "warn", line, checked };
+      if (r.state === "up-to-date") return { icon: "check-circle", tone: "success", line, checked };
+      return { icon: r.state === "available" ? "bell" : "info", tone: r.state === "available" ? "accent" : "quiet", line, checked };
+    }
+    if (s.lastCheck && !s.lastCheck.ok) return { icon: "alert-circle", tone: "error", line: checked, checked: null };
+    return { icon: s.checksOff ? "info" : "clock", tone: "quiet", line: checked, checked: null };
   };
 
   const Updates = (): JSX.Element => {
@@ -1066,17 +1077,98 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     return (
       <Show when={ready() && s()}>
         {(st) => {
-          const offer = () => offerOfNow(st());
+          const offer = () => (running() ? null : offerOfNow(st()));
           const back = () => backOf(st());
           const withdrawn = () => withdrawnOf(st());
           const held = () => heldWithdrawnOf(st());
+          const now = () => updateState(st());
           const notice = () => upgradedLine(st().job, Date.now());
+          const notesLink = () => {
+            const tgt = offer();
+            return tgt?.notesUrl && !(tgt.version && st().notesAvailable) ? { href: tgt.notesUrl, label: tgt.version ? "Release Notes" : "See the Changes" } : null;
+          };
+          const failedJob = () => {
+            const j = st().job;
+            return j && j.state !== "running" && j.state !== "succeeded" && recentJob(j, Date.now()) ? j : null;
+          };
           const copyPath = () => {
             const j = st().job;
             return j && j.back && j.state !== "running" && recentJob(j, Date.now()) && j.settingsCopy ? j.settingsCopy : null;
           };
           return (
-            <div class="stack-5 settings-general-updates">
+            <StatusPanel
+              icon={now().icon}
+              tone={now().tone}
+              mark="general.check-now#status"
+              live
+              title={now().line}
+              meta={
+                (now().checked || notesLink()) && (
+                  <>
+                    {now().checked}
+                    <Show when={notesLink()}>
+                      {(l) => (
+                        <>
+                          {" "}
+                          <a data-item="general.version#release-notes" href={l().href} target="_blank" rel="noreferrer">
+                            {l().label}
+                          </a>
+                        </>
+                      )}
+                    </Show>
+                  </>
+                )
+              }
+              actions={
+                <>
+                  <Show when={offer()}>
+                    {(tgt) => (
+                      <div data-item={upgradeAct.error() ? "general.check-now#error" : "general.upgrade#offer"}>
+                        <ButtonRow
+                          action={upgradeAct}
+                          look={back() ? "destructive" : "primary"}
+                          label={offerLabelOf(tgt(), st())}
+                          confirmCopy={
+                            back()
+                              ? { confirm: "Go Back Now", cancel: "Cancel", name: `Confirm going back to ${tgt().label}`, parts: { question: "confirm-back", yes: "back-now" } }
+                              : { confirm: "Upgrade Now", cancel: "Cancel" }
+                          }
+                          confirmAction={back() && st().notesAvailable ? readNotesAct : undefined}
+                          confirmActionBeforeCancel
+                        />
+                      </div>
+                    )}
+                  </Show>
+                  <div data-item={checkNow.error() ? "general.check-now#error" : "general.check-now#action"}>
+                    <ButtonRow action={checkNow} />
+                  </div>
+                  <DisclosureRow disclosure={notesDisclosure} />
+                </>
+              }
+              foot={
+                <span class="cluster" data-item="general.version#line">
+                  <span class="settings-updates-version" data-item="general.version">
+                    {runningLine(st().running)}
+                  </span>
+                  <Show when={st().running.head}>
+                    <code>{st().running.head!.slice(0, 7)}</code>
+                  </Show>
+                  <span class="chip">{KIND_LABEL[st().running.kind]}</span>
+                </span>
+              }
+            >
+              <Show when={running()}>
+                <Steps
+                  across
+                  live
+                  label={now().line}
+                  mark="general.upgrade#progress"
+                  steps={STEPS.map((x, i) => {
+                    const at = STEPS.findIndex((y) => y.step === st().job?.step);
+                    return { id: x.step, label: x.label, state: i < at ? "done" : i === at ? "running" : "pending" };
+                  })}
+                />
+              </Show>
               <Show when={withdrawn()}>
                 {(w) => (
                   <div data-item="general.version#withdrawn">
@@ -1099,131 +1191,78 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                   </div>
                 )}
               </Show>
+              <Show when={failedJob()}>
+                {(job) => (
+                  <div data-item="general.upgrade#failed">
+                    <Banner
+                      tone={job().state === "rolled-back" ? "warn" : "error"}
+                      title={job().detail ?? job().state}
+                      body={
+                        <>
+                          {job().auto ? "Started by Upgrade automatically. " : ""}Log: <code>{job().logPath}</code>
+                        </>
+                      }
+                    />
+                  </div>
+                )}
+              </Show>
               <Show when={!st().running.canUpgrade && st().running.whyNot}>
                 <p class="field-hint">{st().running.whyNot}</p>
               </Show>
-              <div class="settings-updates-status" aria-live="polite">
-                <div data-item="general.check-now#status">
-                  <p class="settings-updates-checked">{checkedLine(st())}</p>
-                  <Show when={!st().checking && !checkNow.running() && resultOf(st())}>
-                    {(r) => <p class="settings-updates-result">{resultLine(r(), st().settings.source)}</p>}
-                  </Show>
-                </div>
-                <Show when={resultOf(st())?.state === "back" && !back() && goBackWhyNot(st().running.kind)}>
-                  {(why) => <p class="field-hint">{why()}</p>}
-                </Show>
-                <Show when={st().autoRefusal}>
-                  <p class="field-hint" data-item="general.auto-upgrade#refused">
-                    Upgrade automatically didn't start: {st().autoRefusal}
-                  </p>
-                </Show>
-                <Show when={notice() || copyPath()}>
-                  <div data-item="general.version#last-upgrade">
-                    <Show when={notice()}>
-                      {(line) => (
-                        <p class="settings-updates-checked" data-item="general.version#upgrade-notice">
-                          {line()}
-                        </p>
-                      )}
-                    </Show>
-                    <Show when={copyPath()}>
-                      {(path) => (
-                        <p class="field-hint">
-                          Your settings from before going back are saved in <code>{path()}</code>.{" "}
-                          <CopyButton label="Copy Path" text={() => path()} onCopy={(text) => copyText(text, "Copied the path.")} />
-                        </p>
-                      )}
-                    </Show>
-                  </div>
-                </Show>
-              </div>
-
-              <Show when={!running() && offer()}>
-                {(tgt) => (
-                  <div class="settings-updates-offer">
-                    <Show when={tgt().notesUrl && !(tgt().version && st().notesAvailable)}>
-                      <a class="settings-updates-link" data-item="general.version#release-notes" href={tgt().notesUrl!} target="_blank" rel="noreferrer">
-                        {tgt().version ? "Release Notes" : "See the Changes"}
-                      </a>
-                    </Show>
-                    <div data-item={upgradeAct.error() ? "general.check-now#error" : "general.upgrade#offer"}>
-                      <ButtonRow
-                        action={upgradeAct}
-                        label={offerLabelOf(tgt(), st())}
-                        confirmCopy={
-                          back()
-                            ? { confirm: "Go Back Now", cancel: "Cancel", name: `Confirm going back to ${tgt().label}`, parts: { question: "confirm-back", yes: "back-now" } }
-                            : { confirm: "Upgrade Now", cancel: "Cancel" }
-                        }
-                        confirmAction={back() && st().notesAvailable ? readNotesAct : undefined}
-                        confirmActionBeforeCancel
-                      />
-                    </div>
-                  </div>
-                )}
+              <Show when={resultOf(st())?.state === "back" && !back() && goBackWhyNot(st().running.kind)}>
+                {(why) => <p class="field-hint">{why()}</p>}
               </Show>
-
-              <Show when={st().job}>
-                {(job) => (
-                  <Show
-                    when={job().state === "running"}
-                    fallback={
-                      <Show when={job().state !== "succeeded" && recentJob(job(), Date.now())}>
-                        <div data-item="general.upgrade#failed">
-                          <Banner
-                            tone={job().state === "rolled-back" ? "warn" : "error"}
-                            title={job().detail ?? job().state}
-                            body={
-                              <>
-                                {job().auto ? "Started by Upgrade automatically. " : ""}Log: <code>{job().logPath}</code>
-                              </>
-                            }
-                          />
-                        </div>
-                      </Show>
-                    }
-                  >
-                    <div class="settings-updates-progress" role="status" data-item="general.upgrade#progress">
-                      <p>
-                        {job().back ? "Going back to" : "Upgrading to"} {job().to.label}
-                        {job().step === "rolling-back" ? " · putting the previous version back" : ""}
+              <Show when={st().autoRefusal}>
+                <p class="field-hint" role="status" data-item="general.auto-upgrade#refused">
+                  Upgrade automatically didn't start: {st().autoRefusal}
+                </p>
+              </Show>
+              <Show when={notice() || copyPath()}>
+                <div class="settings-updates-last" role="status" data-item="general.version#last-upgrade">
+                  <Show when={notice()}>
+                    {(line) => (
+                      <p class="field-hint" data-item="general.version#upgrade-notice">
+                        {line()}
                       </p>
-                      <ol class="settings-updates-steps">
-                        <For each={STEPS}>
-                          {(x) => {
-                            const at = () => STEPS.findIndex((y) => y.step === job().step);
-                            const mineStep = STEPS.findIndex((y) => y.step === x.step);
-                            return (
-                              <li classList={{ done: mineStep < at(), now: mineStep === at() }} aria-current={mineStep === at() ? "step" : undefined}>
-                                {x.label}
-                              </li>
-                            );
-                          }}
-                        </For>
-                      </ol>
-                    </div>
+                    )}
                   </Show>
-                )}
-              </Show>
-
-              <div class="settings-updates-actions stack-2">
-                <div data-item={checkNow.error() ? "general.check-now#error" : "general.check-now#action"}>
-                  <ButtonRow action={checkNow} />
+                  <Show when={copyPath()}>
+                    {(path) => (
+                      <div class="settings-updates-copy">
+                        <p class="field-hint">
+                          Your settings from before going back are saved in <code>{path()}</code>.
+                        </p>
+                        <CopyButton iconOnly label="Copy Path" text={() => path()} onCopy={(text) => copyText(text, "Copied the path.")} />
+                      </div>
+                    )}
+                  </Show>
                 </div>
-                <DisclosureRow disclosure={notesDisclosure} />
-              </div>
-            </div>
+              </Show>
+            </StatusPanel>
           );
         }}
       </Show>
     );
   };
 
-  const views: Record<string, () => unknown> = {
-    "chats-folder": () => <Show when={ready()}>{(ChatsFolder as () => JSX.Element)()}</Show>,
+  const views: Record<string, (ctx?: { forms: readonly FormBinding<any>[] }) => unknown> = {
+    "chats-folder": () => (
+      <Show when={ready()}>
+        <ChatsFolder />
+      </Show>
+    ),
     server: Server,
     updates: Updates,
-    "release-choices": () => releaseTagChoices(),
+    "updates-dot": () => (
+      <Show when={settingsAttention().general}>
+        <span class="update-dot" aria-hidden="true" />
+        <span class="visually-hidden"> · update available</span>
+      </Show>
+    ),
+    "release-choices": (ctx?: { forms: readonly FormBinding<any>[] }) => {
+      const v = (ctx?.forms ?? forms).find((f) => f.label === "Updates")?.field("general.update-source").value() as { kind?: string; tag?: string } | undefined;
+      return [...(v?.kind === "release" && !v.tag ? [{ value: "", label: "Choose a release" }] : []), ...releaseTagChoices()];
+    },
   };
 
   return {
@@ -1280,22 +1319,16 @@ export function GeneralPanel() {
     const stop = openGeneral();
     onCleanup(stop);
   });
+  // Any list that arrives (Check Now brings one) ends the last refusal.
+  createEffect(() => {
+    if (updatesState()?.releases) setListError(null);
+  });
   createEffect(() => {
     if (!updatesForm.loaded()) return;
     const d = updatesForm.field("general.update-source").value();
     if (d?.kind !== "release") return;
     const st = updatesState();
-    if (st && !st.releases && !listing()) {
-      const w = pageTransport;
-      void (async () => {
-        try {
-          const a = await route<UpdatesState>(w, "/api/updates/releases", { method: "POST" });
-          if (a.ok) setUpdatesState(a.body);
-        } catch {
-          // the editor's own list shows the failure when a read is asked for
-        }
-      })();
-    }
+    if (st && !st.releases) void listReleases(pageTransport);
     if (!d.tag) {
       const here = st?.releases?.releases.find((r) => r.running && !r.withdrawn);
       if (here) updatesForm.field("general.update-source").pick({ kind: "release", tag: here.tag });

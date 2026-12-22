@@ -41,7 +41,7 @@ test("item 21: the Features parts are their switches' own groups — each switch
     assert.equal(textOf(out).split(label).length - 1, 1, `the switch label "${label}" is drawn once`);
   }
   // Each group's legend holds its switch's own row, and the where tag beside it derives from the declaration's store.
-  const legends = [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => m[1]!);
+  const legends = [...out.matchAll(/<legend class="form-legend">([\s\S]*?)<\/legend>/g)].map((m) => m[1]!);
   assert.equal(legends.length, 3, "three groups, each headed by its switch");
   assert.deepEqual(
     legends.map((l) => /\sdata-item="(experimental\.[^"]+)"/.exec(l)?.[1]),
@@ -49,10 +49,10 @@ test("item 21: the Features parts are their switches' own groups — each switch
     "each part's legend draws its switch's own row",
   );
   assert.deepEqual(
-    legends.map((l) => /<span class="scope">([^<]+)<\/span>/.exec(l)?.[1] ?? ""),
+    legends.map((l) => /<span class="settings-scope">([^<]+)<\/span>/.exec(l)?.[1] ?? ""),
     ["This host", "This computer", "This computer"],
     "the where tags derive from the stores: Antigravity on this host, team briefing and plan hand-off on this computer",
   );
-  assert.match(out, /<span class="sec-scope scope" data-when><\/span>/, "the section mixes two places: no section tag");
+  assert.match(out, /<span class="settings-scope" data-when><\/span>/, "the section mixes two places: no section tag");
   assert.ok(!JSON.stringify(PAGE).includes("This host") && !JSON.stringify(PAGE).includes("This computer"), "no hand-typed where word on the page");
 });

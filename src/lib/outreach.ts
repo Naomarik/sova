@@ -89,13 +89,34 @@ const [info, setInfo] = createSignal<OutreachInfo | null>(null);
 export const outreachInfo = info;
 /** An answer arrived (a form's read or save, a live read, a control's answer): what the screen knows now. */
 export const noteOutreachInfo = (next: OutreachInfo | null): void => {
+  const moved = next?.selected !== info()?.selected;
   setInfo(next);
+  // Another number is shown: what was said about the last one's row is over. After setInfo, or that row opens again.
+  if (!moved) return;
+  setFoldedSender(null);
+  setUnreadSender(null);
 };
 export const setOutreachInfo = noteOutreachInfo;
 
 const [managed, setManaged] = createSignal<string | null>(null);
 /** The number whose state and controls the Manage section shows (null: the default the server selected). */
 export { managed, setManaged };
+
+const [foldedSender, setFoldedSender] = createSignal<string | null>(null);
+/** The managed number's row while it is folded (null: it is open). */
+export { foldedSender, setFoldedSender };
+
+const [unreadSender, setUnreadSender] = createSignal<string | null>(null);
+/** The number whose row was pressed and whose state couldn't be read, so its row is still folded. */
+export { unreadSender, setUnreadSender };
+
+const [acceptHeld, setAcceptHeld] = createSignal<string | null>(null);
+/** "These peers" picked with no peer on yet: the draft's list (as JSON) it was picked over, so any change to it ends the hold. */
+export { acceptHeld, setAcceptHeld };
+
+const [acceptBefore, setAcceptBefore] = createSignal<{ peers: string[]; saved: string } | null>(null);
+/** The peers that were on when No other host or All peers was picked, and the saved value (as JSON) at that time. */
+export { acceptBefore, setAcceptBefore };
 
 const [adding, setAdding] = createSignal(false);
 /** The Add a Number form is open. */
@@ -224,15 +245,19 @@ export function senderStatePart(s: Pick<SenderStatus, "state" | "paused" | "retr
 /** One figure under the state, with its parity part (`outreach.sender#<part>`). */
 export interface SenderFact {
   part: "since" | "phone-number" | "sends-used" | "reconnects-used";
+  /** What it is and what it says now, for a row; `text` is the two as one line. */
+  label: string;
+  value: string;
   text: string;
 }
 /** The figures under the state: since when, the number, sends and automatic reconnects against their limits. */
 export function senderFactLines(s: SenderStatus, now = Date.now()): SenderFact[] {
   const out: SenderFact[] = [];
-  if (s.since && s.state !== "open" && s.state !== "off") out.push({ part: "since", text: `Since ${stampTime(s.since, now)}` });
-  if (s.me) out.push({ part: "phone-number", text: `Number ${s.me}` });
-  if (s.usage && s.limits) out.push({ part: "sends-used", text: `Sends: ${s.usage.hour} of ${s.limits.perHour} this hour, ${s.usage.day} of ${s.limits.perDay} in 24 h` });
-  if (s.reconnects) out.push({ part: "reconnects-used", text: `Automatic reconnects: ${s.reconnects.hour} of ${s.reconnects.perHour} this hour, ${s.reconnects.day} of ${s.reconnects.perDay} in 24 h` });
+  const add = (part: SenderFact["part"], label: string, value: string, colon = false) => out.push({ part, label, value, text: `${label}${colon ? ":" : ""} ${value}` });
+  if (s.since && s.state !== "open" && s.state !== "off") add("since", "Since", stampTime(s.since, now));
+  if (s.me) add("phone-number", "Number", s.me);
+  if (s.usage && s.limits) add("sends-used", "Sends", `${s.usage.hour} of ${s.limits.perHour} this hour, ${s.usage.day} of ${s.limits.perDay} in 24 h`, true);
+  if (s.reconnects) add("reconnects-used", "Automatic reconnects", `${s.reconnects.hour} of ${s.reconnects.perHour} this hour, ${s.reconnects.day} of ${s.reconnects.perDay} in 24 h`, true);
   return out;
 }
 /** The same figures as plain lines (the old shape). */

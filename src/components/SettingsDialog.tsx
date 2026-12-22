@@ -43,14 +43,39 @@ function focusRow(row: HTMLElement): void {
   row.focus({ preventScroll: true });
 }
 
+const laidOut = (el: Element): boolean => el.getClientRects().length > 0;
+/** Whether a control of `el` (or `el` itself, one) is on the page: something a person can go to, never a chip or a hint. */
+const holdsControl = (el: HTMLElement): boolean => [el, ...el.querySelectorAll(NATURALLY_FOCUSABLE)].some((x) => x.matches(NATURALLY_FOCUSABLE) && laidOut(x));
+
+/** Where a pick of `row` lands. A row that leaves its layout to its parent (display: contents, a button in a line of
+    buttons) has no box to scroll to or focus: its first control that can take focus stands for it, or while that one is
+    off the nearest box around it. */
+function landingOf(row: HTMLElement): HTMLElement {
+  if (laidOut(row)) return row;
+  const control = [...row.querySelectorAll<HTMLElement>(NATURALLY_FOCUSABLE)].find((x) => laidOut(x) && !x.matches(":disabled"));
+  if (control) return control;
+  let around = row.parentElement;
+  while (around && !laidOut(around)) around = around.parentElement;
+  return around ?? row;
+}
+
+/** A picked item whose own section draws nothing now, found elsewhere in the panel (a list's Add button in its heading):
+    the item itself, else, once the screen has read, the first control among its parts (`<item>#…`). */
+function drawnElsewhere(panel: HTMLElement, item: string): HTMLElement | undefined {
+  const marked = (selector: string) => [...panel.querySelectorAll<HTMLElement>(selector)];
+  const own = marked(`[data-item="${CSS.escape(item)}"]`).find((x) => laidOut(x) || holdsControl(x));
+  if (own || panel.querySelector('[aria-busy="true"]')) return own;
+  return marked(`[data-item^="${CSS.escape(`${item}#`)}"]`).find(holdsControl);
+}
+
 /** How long a section ask waits for a requested row to be drawn before giving up and landing on its section (or the
     screen's top and title when there is no section). */
 const SECTION_GIVE_UP_MS = 1000;
 
-/** A headingless section's first row: the first item its `.sec-body` draws (the kit's item row, a card or a cluster),
+/** A headingless section's first row: the first item its `.form-body` draws (the kit's item row, a card or a cluster),
     else its first marked row, else the section itself (a hand-drawn screen's block). */
 function firstRowOf(section: HTMLElement): HTMLElement {
-  const body = section.querySelector<HTMLElement>(".sec-body");
+  const body = section.querySelector<HTMLElement>(".form-body");
   const first = body?.firstElementChild ?? section.querySelector<HTMLElement>("[data-item]");
   return first instanceof HTMLElement ? first : section;
 }
@@ -138,9 +163,9 @@ export function SettingsDialog(props: {
     return "No unsaved changes.";
   };
   let closeButton!: HTMLButtonElement;
-  /** Focus sits on a footer button that just went away (nothing is dirty now): hand it to Close. */
+  /** Save Changes had the focus and just went away (nothing is dirty now): hand it to Close. Anywhere else it stays. */
   const keepFocus = () => {
-    if (dirty().length === 0 && !closeButton.contains(document.activeElement)) closeButton.focus();
+    if (dirty().length === 0 && (document.activeElement === null || document.activeElement === document.body)) closeButton.focus();
   };
   const saveAll = async () => {
     setLastSaved([]);
@@ -229,7 +254,6 @@ export function SettingsDialog(props: {
       <div class="scrim" onClick={requestClose} />
       <div
         class="modal modal-wide settings-modal"
-        classList={{ "settings-modal-dirty": dirty().length > 0 }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
@@ -356,9 +380,13 @@ export function SettingsDialog(props: {
             <button
               type="button"
               class="button button-primary settings-foot-edit"
-              disabled={savingAny() || invalid().length > 0}
+              // Off while it writes, but still where the person is: a natively disabled button would drop the focus.
+              disabled={!savingAny() && invalid().length > 0}
+              aria-disabled={savingAny() ? "true" : undefined}
               aria-describedby="settings-foot-status"
-              onClick={() => void saveAll()}
+              onClick={() => {
+                if (!savingAny()) void saveAll();
+              }}
             >
               {savingAny() ? "Saving…" : "Save Changes"}
             </button>
@@ -437,6 +465,11 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
         focus();
       });
     };
+    const landOn = (row: HTMLElement) => {
+      settle();
+      const at = landingOf(row);
+      scrollTo(at, () => focusRow(at));
+    };
     const armGiveUp = () => {
       if (timer === undefined && !answered) timer = setTimeout(giveUp, SECTION_GIVE_UP_MS);
     };
@@ -448,13 +481,17 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
         if (!section || !panel.contains(section)) return;
         // A section drawn but not laid out yet (its part or lazy body has not shown it, e.g. Profiles' When a Chat
         // Starts while Models is still the chosen part) is not an answer: wait for the mutation that shows it, so
-        // the heading can actually take focus instead of the ask settling on a display:none heading.
-        if (section.getClientRects().length === 0) return;
+        // the heading can actually take focus instead of the ask settling on a display:none heading. A section that
+        // draws nothing at all stays hidden: a pick whose control is drawn elsewhere lands there.
+        if (!laidOut(section)) {
+          const elsewhere = ask.item ? drawnElsewhere(panel, ask.item) : undefined;
+          if (elsewhere) landOn(elsewhere);
+          return;
+        }
         const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
         if (row) {
           // An item hit whose row is drawn lands on that row, whatever kind of section it is in.
-          settle();
-          scrollTo(row, () => focusRow(row));
+          landOn(row);
           return;
         }
         if (!ask.item) {
@@ -473,8 +510,7 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
       if (panel.querySelector('[data-item$="#chunk-loading"]') || panel.querySelector('[aria-busy="true"]')) return;
       const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
       if (row) {
-        settle();
-        scrollTo(row, () => focusRow(row));
+        landOn(row);
         return;
       }
       armGiveUp();
@@ -496,7 +532,8 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     answer();
     if (answered) return;
     const mo = new MutationObserver(answer);
-    mo.observe(panel, { childList: true, subtree: true });
+    // aria-busy too: a pick of a control drawn elsewhere waits for the screen's read to end.
+    mo.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-busy"] });
     onCleanup(() => {
       clearTimer();
       mo.disconnect();
@@ -504,7 +541,7 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     });
   });
   return (
-    <div class="settings-panel" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} ref={panel} data-mesh-ui={id === "mesh" ? "" : undefined}>
+    <div class="settings-panel form" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} ref={panel} data-mesh-ui={id === "mesh" ? "" : undefined}>
       <ScreenHead id={id} title={props.page.title} scope={scope()} />
       <Show when={settingsNotice()?.tab === id && settingsNotice()}>
         {(n) => (

@@ -66,6 +66,7 @@ export const PAGE = {
       title: "Models",
       when: { setting: "voice.status", equals: "ready" },
       items: [
+        { view: "models-lead", parts: ["voice.model#one-per-host"] },
         {
           editor: "models",
           settings: ["voice.model"],

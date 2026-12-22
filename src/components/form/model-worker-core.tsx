@@ -67,6 +67,7 @@ function WorkerPicker(props: {
   live: LiveOptions | null;
   words?: ModelWords;
   noEffort: boolean;
+  compact?: boolean;
   hooks?: WorkerPickerHooks;
 }) {
   const value = () => (props.field.value() as DraftChoice | null | undefined) ?? null;
@@ -82,7 +83,8 @@ function WorkerPicker(props: {
   // Without it (effort: false, item 61), a backend change picks { backend, model: "" } at once (the model blanks).
   const [browsingBackend, setBrowsingBackend] = createSignal<string | null>(null);
   const [browsingEffort, setBrowsingEffort] = createSignal<string | null>(null);
-  const backend = () => browsingBackend() ?? value()?.backend ?? (backends()[0]?.value ?? "claude-code");
+  // Before the read there is no backend to say: the select shows a blank, never its first option.
+  const backend = () => browsingBackend() ?? value()?.backend ?? (props.field.form.loaded() ? (backends()[0]?.value ?? "claude-code") : "");
   const model = () => value()?.model ?? "";
   const effort = () => (noEffort ? "" : (browsingEffort() ?? value()?.effort ?? ""));
   const choice = (): DraftChoice => ({ backend: backend() as DelegateBackendId, model: model(), effort: effort() });
@@ -113,8 +115,9 @@ function WorkerPicker(props: {
         aria-invalid={invalid()}
         describedBy={props.describedBy}
         label="Backend"
+        hideLabel={props.compact}
         value={choice().backend}
-        options={backends()}
+        options={props.field.form.loaded() ? backends() : [{ value: "", label: "" }, ...backends()]}
         disabled={off().disabled}
         aria-disabled={off().ariaDisabled}
         onChange={(v) => {
@@ -133,8 +136,10 @@ function WorkerPicker(props: {
         aria-invalid={invalid()}
         describedBy={props.describedBy}
         label="Model"
+        hideLabel={props.compact}
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
+        title={model() || undefined}
         value={model()}
         disabled={off().disabled}
         aria-disabled={off().ariaDisabled}
@@ -159,6 +164,7 @@ function WorkerPicker(props: {
           aria-invalid={invalid()}
           describedBy={props.describedBy}
           label="Effort"
+          hideLabel={props.compact}
           value={choice().effort}
           disabled={off().ariaDisabled !== "true" && (off().disabled || !model())}
           aria-disabled={off().ariaDisabled === "true" || off().disabled || !model() ? "true" : undefined}

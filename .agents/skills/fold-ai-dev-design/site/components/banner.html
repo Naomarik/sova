@@ -35,6 +35,7 @@
         <li><a class="docsnav-link" href="../components/button.html">Button</a></li>
         <li><a class="docsnav-link" href="../components/chip.html">Chip</a></li>
         <li><a class="docsnav-link" href="../components/input.html">Input</a></li>
+        <li><a class="docsnav-link" href="../components/form.html">Form</a></li>
         <li><a class="docsnav-link" href="../components/select.html">Select & combobox</a></li>
         <li><a class="docsnav-link" href="../components/toggle.html">Toggle</a></li>
         <li><a class="docsnav-link" href="../components/card.html">Card</a></li>
@@ -68,15 +69,15 @@
         <h2 class="docs-h2">Variants</h2>
         <div class="docs-demo">
 <div class="stack">
-  <div class="banner banner-warn"><span class="banner-icon">!</span><div>
+  <div class="banner banner-warn"><span class="banner-icon">!</span><div class="banner-main">
     <p class="banner-title">2 runs are waiting on you.</p>
     <p class="banner-body">Nothing merges until you decide.</p></div></div>
-  <div class="banner banner-error"><span class="banner-icon">×</span><div>
+  <div class="banner banner-error"><span class="banner-icon">×</span><div class="banner-main">
     <p class="banner-title">This run failed at step 4 and stopped.</p>
     <p class="banner-body">Nothing was merged. Retry or discard it.</p></div></div>
-  <div class="banner banner-success"><span class="banner-icon">✓</span><div>
+  <div class="banner banner-success"><span class="banner-icon">✓</span><div class="banner-main">
     <p class="banner-title">Merged to main.</p></div></div>
-  <div class="banner banner-info"><span class="banner-icon">i</span><div>
+  <div class="banner banner-info"><span class="banner-icon">i</span><div class="banner-main">
     <p class="banner-title">Workers pause while you review.</p>
     <p class="banner-body">Nothing changes underneath you mid-review.</p></div></div>
 </div></div>
@@ -88,8 +89,10 @@
           <tbody>
           <tr><td class="text-mono">.banner</td><td>Base — 12px radius, in flow</td><td>Border by default</td></tr>
           <tr><td class="text-mono">.banner-icon</td><td>Leading glyph</td><td>Takes the status color</td></tr>
+          <tr><td class="text-mono">.banner-main</td><td>Wraps the title and the body</td><td>Always: without it, the words drop under the icon when narrow</td></tr>
           <tr><td class="text-mono">.banner-title</td><td>Semibold first line</td><td>The fact</td></tr>
           <tr><td class="text-mono">.banner-body</td><td>Muted second line</td><td>The consequence</td></tr>
+          <tr><td class="text-mono">.banner-action</td><td>One small button at the end</td><td>Leave it out when there is nothing to do</td></tr>
           <tr><td class="text-mono">.banner-success|warn|error|info</td><td>Soft background</td><td>Border becomes transparent</td></tr>
           </tbody>
         </table></div>

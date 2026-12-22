@@ -20,6 +20,7 @@ import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { SEARCH_FORM } from "./settings-forms/search";
 import { PAGE } from "./settings-pages/search";
+import { setHome } from "./ui-state";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
@@ -245,9 +246,9 @@ test("every local-service state draws its own chip, line and parity mark; the ov
   for (const [name, mark, word, line] of cases) {
     const out = await renderState(name, form);
     assert.ok(marksIn(out).has(mark), `${name}: ${mark} mark`);
-    const status = /<div class="search-local-status"[^>]*>([\s\S]*?)<\/div>/.exec(out)?.[1] ?? "";
-    assert.ok(textOf(status).startsWith(word), `${name}: chip word ${word} (got ${textOf(status).slice(0, 40)})`);
-    assert.match(textOf(status), line, `${name}: line`);
+    const chip = /<span[^>]*data-testid="search-local-chip"[^>]*>([\s\S]*?)<\/span>/.exec(out)?.[1] ?? "";
+    assert.equal(textOf(chip).trim(), word, `${name}: chip word`);
+    assert.match(textOf(out), line, `${name}: line`);
   }
   const running = await renderState("running", form);
   assert.match(running, /role="status"[^>]*>[\s\S]*?Working/, "all four sources available is Working");
@@ -354,11 +355,17 @@ test("Sources and Helper programs are today's rows with their chips and reasons;
   assert.match(textOf(off), /Docker found\. Sova tries it when you turn this on\./);
 
   assert.ok(marksIn(off).has("frame:search#stored-in"));
-  // Stored in draws the file path the server sends, with Copy Path beside it.
+  // Stored in draws the file path the server sends, home shortened, with Copy Path beside it.
   const stored = await renderState("off", form, "/srv/sample/search-settings.json");
   assert.match(textOf(stored), /Stored in/);
   assert.ok(textOf(stored).includes("/srv/sample/search-settings.json"));
   assert.match(stored, /<button[^>]*>[\s\S]*?Copy Path[\s\S]*?<\/button>/);
+  setHome("/home/proof");
+  try {
+    assert.match(textOf(await renderState("off", form, "/home/proof/.pi/agent/sova/search-settings.json")), /Stored in ~\/\.pi\/agent\/sova\/search-settings\.json/);
+  } finally {
+    setHome(null);
+  }
 });
 
 test("loading shows intro and the kit's waiting line; a failed read shows the load-error banner in the screen's words", async () => {

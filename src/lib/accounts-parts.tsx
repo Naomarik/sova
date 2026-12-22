@@ -99,7 +99,7 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
           </span>
         )}
       </Show>
-      <div class="accounts-parts" data-item="accounts.tab#keys">
+      <div data-item="accounts.tab#keys">
         <div data-item="accounts.tab#opens" class="visually-hidden">
           Opens on the part a link asked for, else the part last open in this browser, else Claude.
         </div>
@@ -123,7 +123,7 @@ export function AccountsParts(p: { props: EditorProps<any>; ctx: AccountsEditorC
               sectionId="providers"
               path={`providers-${part}`}
               renderItems={() => (
-                <div class="accounts-part-body" data-part={part}>
+                <div class="accounts-part-body form-stack" data-part={part}>
                   {p.body(part, props, ctx)}
                 </div>
               )}

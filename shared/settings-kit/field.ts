@@ -771,6 +771,8 @@ export interface ReorderProps<T> {
   part?: string;
   /** The screen's own reason it can't be moved now (busy), plain data, or null. */
   disabled?: string | null;
+  /** On a line of their own (`.form-actions`): full 44px buttons. Left out, the small ones a row's control takes. */
+  ownLine?: true;
 }
 
 /**
@@ -953,26 +955,17 @@ export type RowCopy<T> = {
   ? {
       /**
        * A model setting that may hold none: how its row offers "none".
-       * - `form: "cards"` (left out): the two cards: `none` (`<id>#none`) picks null; `some` (`<id>#model`) opens the
-       *   picker, nothing picked until a whole choice is (the row's own state); a declared `seed` (item 169) stages
-       *   that filled choice at once, before the picker opens (Decisions' fallbackOn(true) literal claude-code).
+       * - `form: "select"`: a select of the two words at the end of the row's own line, for a row in a list (Decisions):
+       *   `none` (`<id>#none`) picks null; `some` (`<id>#model`) opens the picker, nothing picked until a whole choice is
+       *   (the row's own state); a declared `seed` (item 169) stages that filled choice at once, before the picker opens
+       *   (Decisions' fallbackOn(true) literal claude-code).
        * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
        *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
-       *   cards' `some` does: the value stays null until a whole model is picked (unless the switch declares `seed`,
+       *   select's `some` does: the value stays null until a whole model is picked (unless the switch declares `seed`,
        *   item 163: the filled seed choice is staged at once), and turning it off picks null.
        */
       none?:
-        | {
-            form?: "cards";
-            none: OptionCopy;
-            some: OptionCopy;
-            /**
-             * Item 169: the model choice staged when "A model" is chosen, before the picker opens — the same
-             * ModelNoneSeed as the switch form: plain-data 101 templates filled from the row's `RowProps.values` map
-             * (literal strings work too; `model`/`effort` left out are ""). Only on a worker picker's none.
-             */
-            seed?: ModelNoneSeed;
-          }
+        | { form: "select"; none: { label: string }; some: { label: string }; seed?: ModelNoneSeed }
         | {
             form: "switch";
             label: string;
@@ -1152,6 +1145,8 @@ export interface GroupDrawerProps {
   hint?: string;
   fold?: FoldSpec<any>;
   items?: readonly unknown[];
+  /** The group's own reset button (its `reset`), drawn by the screen's reset drawer; none, null. */
+  end?: () => unknown;
   sectionId: string;
   /** The group's path key (item 68: its fold id prefix). */
   path: string;
@@ -1166,6 +1161,8 @@ export type GroupDrawer = (props: GroupDrawerProps) => unknown;
  * PageView's `rowDrawers.reset`; PageView throws `PageView needs rowDrawers.reset for <item>` without it.
  */
 export interface ResetDrawerProps {
+  /** Drawn on its own in the page (not at the end of a heading): a button with an edge, never bare words at an indent. */
+  alone?: true;
   screen: Screen;
   label: string;
   part?: string;
@@ -1175,6 +1172,8 @@ export type ResetDrawer = (props: ResetDrawerProps) => unknown;
 export interface ButtonRowProps {
   action: ButtonBinding;
   hint?: string;
+  /** Drawn as a row of the menu it sits in (.popover-item), not as a button of its own. */
+  menuRow?: boolean;
   /**
    * The opener button's parity part (item 125): its mark is `<id>#<part>` (e.g. `"open"` for a parity item naming
    * the opener, such as outreach.unlink#open). Left out, the opener has no mark of its own: the row root carries the
@@ -1196,6 +1195,8 @@ export interface ButtonRowProps {
      */
     name?: string;
     parts?: { question?: string; yes?: string; cancel?: string };
+    /** The yes button's look where it isn't the opener's: a quiet Remove in a row, red once it is asked. */
+    look?: "destructive" | "primary";
   };
   /**
    * Draw `confirmAction` between the confirm button and Cancel (item 131), as General's Go Back confirm does (Go Back
@@ -1279,6 +1280,8 @@ export interface PartPickButtonProps<T> {
   name?: string;
   /** The screen's own reason it can't be pressed now, plain data, or null. */
   disabled?: string | null;
+  /** On a line of its own (`.form-actions`): the full 44px button. Left out, the small one a row's control takes. */
+  ownLine?: true;
 }
 
 /**

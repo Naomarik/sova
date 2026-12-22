@@ -255,3 +255,6 @@
 .index-card { text-decoration: none; color: inherit; display: block; }
 .index-card-title { margin: 0 0 var(--space-1); }
 .index-card-body { margin: 0; font-size: var(--fs-caption); }
+
+/* A heading brings no margin of its own; these pages are running text. */
+.docs-main > h1 { margin-bottom: var(--space-3); }

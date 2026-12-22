@@ -1,0 +1,30 @@
+/* Settings → Voice (src/lib/voice-screen.tsx). Rows, lists, panels and steps are the form's; here only what a voice
+   screen has beside them. The mic's level and the setup log are the composer's too (src/design/voice.css). */
+
+/* Lists of real list items; the results are a run of rows inside the list their outcome heads. */
+.voice-list { margin: 0; padding: 0; list-style: none; }
+.voice-list:not(.form-list) > * + * { border-top: var(--stroke-thin) solid var(--color-border); }
+/* What a model's row has to say at length (a download's progress, a command to run): the row's full width. */
+.voice-row-more { grid-column: 1 / -1; flex: 1 0 100%; padding-block: var(--space-1) var(--space-2); }
+.voice-row-more > p { margin: 0; }
+/* Copy Path follows the last word of the path, on its line; its press area reaches past the words. */
+.settings-modal .form-row-hint > .button.voice-copy-path { position: relative; min-height: 0; padding: 0 var(--space-1); vertical-align: bottom; line-height: inherit; }
+.settings-modal .voice-copy-path::after { content: ""; position: absolute; inset: calc(var(--space-3) * -1) 0; }
+
+/* Buttons whose words change while they run keep their width. */
+.voice-mic-test { display: contents; }
+.voice-mic-test .button { min-width: 10.5rem; }
+.voice-record .button { min-width: 11.5rem; }
+
+/* The sentence to read aloud, and one line under it that keeps its height. */
+.voice-sentence { font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.voice-sentence-line { min-height: calc(var(--fs-body) * var(--lh-body)); color: var(--color-ink-2); }
+
+/* Its toggle starts at the edge of the steps above it. */
+.status-panel-body > .voice-log { margin-inline-start: calc(var(--space-3) * -1); }
+.status-panel-body > .voice-log > .voice-log-lines { margin-inline-start: var(--space-3); }
+
+/* A result, open: each clip as it was read and as it was heard. A sign marks each difference, never color alone. */
+.voice-clips { display: grid; gap: var(--space-2); margin: 0; padding: 0 var(--space-3) var(--space-1); list-style: none; font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.voice-clips p { margin: 0; max-width: var(--measure); overflow-wrap: anywhere; }
+.voice-clip-read { color: var(--color-ink-2); }

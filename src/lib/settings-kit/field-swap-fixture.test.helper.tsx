@@ -157,7 +157,9 @@ export function CompositeChoiceMount(props: { field: unknown; options: unknown; 
     get field() {
       return props.field;
     },
-    options: props.options,
+    get options() {
+      return props.options;
+    },
     ...(props.legend !== undefined ? { legend: props.legend } : {}),
     ...(props.labelledBy !== undefined ? { labelledBy: props.labelledBy } : {}),
   } as never) as JSX.Element;

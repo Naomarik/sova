@@ -16,9 +16,9 @@
  * row is only aria-busy, drawn at its final height. The choice
  * row is a card with a round radio dot and an even outline. Classes are base.css's, plus the J classes
  * the frame's stylesheet still has to port: .choices .choice .choice-text .choice-title .choice-desc
- * .toggle-text .toggle-title .toggle-desc .num-line .confirm .confirm-actions, and a fieldset.field reset.
+ * .toggle-text .toggle-title .toggle-desc .form-number .confirm .confirm-actions, and a fieldset.field reset.
  */
-import { createContext, For, Show, type JSX } from "solid-js";
+import { createContext, createEffect, For, onCleanup, Show, useContext, type JSX } from "solid-js";
 import type {
   FieldBinding,
   RowBinding,
@@ -31,7 +31,7 @@ import type {
 import { partialSaveWords, sentence } from "../../lib/settings-kit/action-state";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { changedId, checkboxChange, NumberField, readLineId, TextArea, TextField } from "./index";
-import { Banner } from "../ui";
+import { Banner, Icon } from "../ui";
 import { followField } from "./follow-field";
 
 /** A choice value as its copy key: "eager", "30", "null". */
@@ -48,10 +48,7 @@ export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>
 export function ChangedMark(props: { fid: string }) {
   return (
     <>
-      <span class="chip row-changed" aria-hidden="true">
-        <i class="chip-dot" aria-hidden="true" />
-        Changed
-      </span>
+      <ChangedChip />
       <span class="visually-hidden" id={changedId(props.fid)} aria-hidden="true">
         Changed
       </span>
@@ -64,6 +61,57 @@ export function ChangedMark(props: { fid: string }) {
  * and whether any of its forms reads now. PageView provides it; a row drawn alone reads as never reading.
  */
 export const PageReading = createContext<{ screen: string; reading: () => boolean; failed?: () => boolean } | null>(null);
+
+/** The title of the section a row is drawn in: a choice's or group's legend that only repeats it is read aloud, not shown. */
+interface SectionHead {
+  title: string | undefined;
+  /** A row headed by the section's own title says there, not on a line of its own, that it changed. */
+  changed(id: string, on: boolean): void;
+}
+const SectionTitle = createContext<SectionHead | undefined>(undefined);
+
+/** Draws a section's items knowing its title. */
+export function SectionTitleScope(props: SectionHead & { children: JSX.Element }): JSX.Element {
+  return <SectionTitle.Provider value={{ title: props.title, changed: props.changed }}>{props.children}</SectionTitle.Provider>;
+}
+
+/** The Changed chip alone, as a heading's line draws it: the row it is about keeps the word its control names. */
+export const ChangedChip = () => (
+  <span class="chip row-changed" aria-hidden="true">
+    <i class="chip-dot" aria-hidden="true" />
+    Changed
+  </span>
+);
+
+/**
+ * A changed row's mark: beside its own label, or, where the section's title is its heading (`headed`), in that title's
+ * line. The word its control names is with the row either way.
+ */
+export function HeadedChangedMark(props: { fid: string; dirty: boolean; headed: boolean }): JSX.Element {
+  const head = useContext(SectionTitle);
+  const inHead = () => props.headed && head !== undefined;
+  createEffect(() => {
+    if (!inHead()) return;
+    const id = props.fid;
+    head!.changed(id, props.dirty);
+    onCleanup(() => head!.changed(id, false));
+  });
+  return (
+    <Show when={props.dirty}>
+      <Show when={inHead()} fallback={<ChangedMark fid={props.fid} />}>
+        <span class="visually-hidden" id={changedId(props.fid)} aria-hidden="true">
+          Changed
+        </span>
+      </Show>
+    </Show>
+  );
+}
+
+/** Whether a legend repeats the title of the section it is drawn in (called where the row is set up). */
+export function inTitledSection(): (label: unknown) => boolean {
+  const title = useContext(SectionTitle)?.title;
+  return (label) => title !== undefined && label === title;
+}
 
 /**
  * Draws its children inside a page's reading state (PageView; a test draws a button row in it). `failed`: a form's
@@ -115,6 +163,20 @@ export function WhyLine(props: { field: RowBinding<any>; fid: string }): JSX.Ele
 /** The value a row shows: the value in force while pinned, else the field's value. */
 export const rowValue = <T,>(field: RowBinding<T>): T | undefined => (rowPinned(field) ? (field.inForce()!.value as T) : field.value());
 
+/**
+ * The value a control shows. Until its form has read it, or after the read failed, that is none: a switch stands
+ * between on and off, a choice has nothing chosen and a select is empty, never a default drawn as the saved value.
+ * The control is off then too (`field.disabled()`).
+ */
+export const drawnValue = <T,>(field: RowBinding<T>): T | undefined => (field.form.loaded() ? rowValue(field) : undefined);
+
+/** A select's blank while its value isn't read (`drawnValue`): what shows is nothing, not its first option. */
+export const UnreadOption = (props: { field: RowBinding<any> }): JSX.Element => (
+  <Show when={!props.field.form.loaded()}>
+    <option value="" selected hidden />
+  </Show>
+);
+
 /** The why line's parity mark: `<id>#pinned` while the row is pinned, `<id>#unavailable` while this computer can't. */
 export const whyMark = (field: RowBinding<any>): string | undefined =>
   rowPinned(field) ? `${field.decl.id}#pinned` : rowUnavailable(field) ? `${field.decl.id}#unavailable` : undefined;
@@ -163,7 +225,8 @@ export function rowDescribedBy(field: RowBinding<any>, fid: string, why: () => s
 
 /**
  * The hint and the when-line (its own parity part, `#applies`), then the lines a page adds
- * (`copy.notes`, each keyed by its parity part). A row draws no copy of its own.
+ * (`copy.notes`, each keyed by its parity part, on a line of its own; the one keyed `warning` with a warning icon).
+ * A row draws no copy of its own.
  */
 export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; hint?: string }) {
   // A hint by the draft value (item 11): the words for this state stand in place of the row's hint, marked
@@ -179,7 +242,7 @@ export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; 
           /* The hint's own mark only when there is a hint: a mark on nothing would let a dropped hint pass R1. */
           <span class="row-applies" data-item={hint() ? `${props.id}#applies` : undefined}>
             <Show when={hint()}>{(h) => <>{h()} </>}</Show>
-            <span class="row-when" data-when={props.id} />
+            <span data-when={props.id} />
           </span>
         }
       >
@@ -188,7 +251,7 @@ export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; 
             <span class="row-state" data-item={`${props.id}#${props.state}`}>
               {words()}
             </span>{" "}
-            <span class="row-when" data-when={props.id} />
+            <span data-when={props.id} />
           </span>
         )}
       </Show>
@@ -196,8 +259,11 @@ export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; 
         {([part, text]) => (
           <>
             {" "}
-            <span class="row-note" data-item={`${props.id}#${part}`}>
-              {text}
+            <span class={`row-note${part === "warning" ? " row-note-warning" : ""}`} data-item={`${props.id}#${part}`}>
+              <Show when={part === "warning"}>
+                <Icon name="alert-triangle" small />
+              </Show>
+              <span>{text}</span>
             </span>
           </>
         )}
@@ -236,7 +302,7 @@ export function RowTail(props: { field: RowBinding<any>; id: string; copy?: RowC
     <>
       <Show when={props.field.problem()}>{(p) => <span class="field-error" id={`${props.fid}-error`} data-item={`${props.id}#problems`}>{p()}</span>}</Show>
       <span class="field-hint row-hint" id={`${props.fid}-hint`}>
-        <RowLines id={props.id} copy={props.copy as LinesCopy | undefined} state={props.stateKey()} hint={props.hint?.()} />
+        <RowLines id={props.id} copy={props.copy as LinesCopy | undefined} state={props.field.form.loaded() ? props.stateKey() : undefined} hint={props.field.form.loaded() ? props.hint?.() : undefined} />
       </span>
       <WhyLine field={props.field} fid={props.fid} />
       <AtOnceLines field={props.field} fid={props.fid} />
@@ -244,13 +310,13 @@ export function RowTail(props: { field: RowBinding<any>; id: string; copy?: RowC
   );
 }
 
-/** A switch: the whole row is the target, the label first and the switch at the end. `copy.form: "checkbox"` draws
+/** A switch (`tag`: a chip a screen draws right after its label; `end`: chips and buttons beside the switch): the whole row is the target, the label first and the switch at the end. `copy.form: "checkbox"` draws
  * today's Profiles checkbox look instead (item 114: a checkbox with its label beside it, no switch track, no
  * role=switch). */
-export function SwitchRow(props: RowProps<boolean>) {
+export function SwitchRow(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.Element }) {
   return followField(props, SwitchRowFor);
 }
-function SwitchRowFor(props: RowProps<boolean>) {
+function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.Element }) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -259,12 +325,15 @@ function SwitchRowFor(props: RowProps<boolean>) {
   const describedBy = rowDescribedBy(field, fid, why);
   const off = () => controlOff(field);
   const checkbox = () => (props.copy as { form?: string } | undefined)?.form === "checkbox";
+  // Named by the row or the column it stands in: the switch alone, its words read aloud only, its press area still 44px.
+  const bare = () => (props.copy as LinesCopy | undefined)?.hideLabel === true;
   const control = (role: "switch" | undefined) => (
     <input
       type="checkbox"
       role={role === "switch" ? "switch" : undefined}
       id={fid}
-      checked={rowValue(field) === true}
+      checked={drawnValue(field) === true}
+      ref={(el) => createEffect(() => (el.indeterminate = !field.form.loaded()))}
       disabled={off().disabled}
       aria-disabled={off().ariaDisabled}
       aria-invalid={problem() ? "true" : undefined}
@@ -279,12 +348,12 @@ function SwitchRowFor(props: RowProps<boolean>) {
   );
   return (
     <Show when={field.shown()}>
-      <div class="field setrow row-switch" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
+      <div class={`field form-switch row-switch${bare() ? " form-switch-bare" : ""}`} data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <Show
           when={checkbox()}
           fallback={
             <label class="toggle toggle-switch spread">
-              <span class="toggle-text">
+              <span class={bare() ? "toggle-text visually-hidden" : "toggle-text"}>
                 <span class="toggle-title">{field.decl.label}</span>
               </span>
               {control("switch")}
@@ -299,7 +368,9 @@ function SwitchRowFor(props: RowProps<boolean>) {
             <span>{field.decl.label}</span>
           </label>
         </Show>
+        {props.tag}
         <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        <Show when={props.end}>{(end) => <span class="form-row-end">{end()}</span>}</Show>
         <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={() => (rowValue(field) === true ? "on" : "off")} />
       </div>
     </Show>
@@ -326,6 +397,7 @@ function ChoiceRowFor<T>(props: RowProps<T> & { choices?: readonly T[] }) {
   const problem = () => field.problem();
   const why = rowWhy(field);
   const off = () => controlOff(field);
+  const repeatsSection = inTitledSection();
   // The group carries the row's lines; each radio names the page's reading line itself, as every control does.
   const describedBy = rowDescribedBy(field, fid, why);
   const words = (value: T): OptionCopy | undefined => {
@@ -341,15 +413,15 @@ function ChoiceRowFor<T>(props: RowProps<T> & { choices?: readonly T[] }) {
   return (
     <Show when={field.shown()}>
       <fieldset class="field row-choice" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
-        <legend class="field-label">{field.decl.label}</legend>
-        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        <legend class={repeatsSection(field.decl.label) ? "visually-hidden" : "field-label"}>{field.decl.label}</legend>
+        <HeadedChangedMark fid={fid} dirty={field.dirty()} headed={repeatsSection(field.decl.label)} />
         <div class="choices">
           <For each={choices()}>
             {(value) => {
               const key = keyOf(value);
               const copy = words(value);
               const part = copy?.part ?? key;
-              const on = () => Object.is(rowValue(field), value);
+              const on = () => field.form.loaded() && Object.is(rowValue(field), value);
               // The radio's name is the card's title only; its sentence is its description, not part of its name.
               const oid = `${fid}-${part}`;
               return (
@@ -406,7 +478,6 @@ export function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, f
   const secret = field.decl.secret === true;
   return {
     id: fid,
-    class: "settings-field",
     label: field.decl.label,
     labelExtra: (
       <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
@@ -421,7 +492,7 @@ export function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, f
       return f?.why === "inherited" && f.value != null ? textOf(field.decl, f.value) : (copy as { placeholder?: string } | undefined)?.placeholder;
     },
     rule: field.decl.rule,
-    ...(after ? { after, afterClass: "num-line" } : {}),
+    ...(after ? { after, afterClass: "form-number" } : {}),
     get value() {
       // In this order: a secret draws only what was typed (never a stored or in-force value); a pinned row its value
       // in force; any other what the field says.
@@ -468,8 +539,8 @@ function NumberRowFor<T extends number | null>(props: RowProps<T>) {
   return (
     <Show when={field.shown()}>
       <div class="row-number" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
-        <NumberField {...box} inputClass="input-num" />
-<WhyLine field={field} fid={fid} />
+        <NumberField {...box} row="short" inputClass="input-num" />
+        <WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
@@ -499,7 +570,9 @@ function TextRowFor<T extends string | null>(props: RowProps<T>) {
   const fid = `setting-${id}`;
   const why = rowWhy(field);
   const rule = field.decl.rule;
-  const long = rule?.kind === "text" && rule.max >= 1000;
+  // A page may ask for a box of several lines (`copy.lines`); a rule allowing a long text is one by itself.
+  const rows = (props.copy as { lines?: { rows: number } } | undefined)?.lines?.rows;
+  const long = rows !== undefined || (rule?.kind === "text" && rule.max >= 1000);
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || e.isComposing || field.form.saves !== "immediate") return;
@@ -510,13 +583,13 @@ function TextRowFor<T extends string | null>(props: RowProps<T>) {
     <Show when={field.shown()}>
       <div class="row-text" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         {long ? (
-          <TextArea {...box} />
+          <TextArea {...box} row="wide" rows={rows} />
         ) : field.decl.secret === true ? (
-          <TextField {...box} type="password" autocomplete="off" spellcheck={false} onKeyDown={onKeyDown} />
+          <TextField {...box} row="column" type="password" autocomplete="off" spellcheck={false} onKeyDown={onKeyDown} />
         ) : (
-          <TextField {...box} onKeyDown={onKeyDown} />
+          <TextField {...box} row="column" onKeyDown={onKeyDown} />
         )}
-<WhyLine field={field} fid={fid} />
+        <WhyLine field={field} fid={fid} />
         <AtOnceLines field={field} fid={fid} />
         {/* Item 49(1): a secret's stored line, while a value is kept and nothing is being typed; hidden once saved. */}
         <Show when={field.decl.secret === true && field.stored() && !field.dirty() ? props.copy?.stored : undefined}>

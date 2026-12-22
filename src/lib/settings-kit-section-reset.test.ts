@@ -74,9 +74,9 @@ const resetButton = (out: string) => /<div class="cluster" data-item="alignment\
 test("item 75b: a section's head reset is drawn in the section head with its mark and label, and only when there is work", async () => {
   const { form } = await loaded({ align: { visuals: true } });
   const out = render(form);
-  const head = /<div class="sec-head">([\s\S]*?)<span class="sec-scope/.exec(out)?.[1] ?? "";
-  assert.match(head, /<div class="cluster" data-item="alignment\.reset"><button type="button" class="button button-ghost">Reset to Defaults<\/button><\/div>/, "the reset sits in the section head beside the title, under its mark");
-  assert.match(head, /<h3 class="sec-title"/, "the title stays in the head");
+  const head = /<div class="form-head">([\s\S]*?)<div class="form-body/.exec(out)?.[1] ?? "";
+  assert.match(head, /<div class="cluster" data-item="alignment\.reset"><button type="button" class="button button-ghost">Reset to Defaults<\/button><\/div>/, "the reset sits in the section head, at its end, under its mark");
+  assert.match(head, /<h3 class="form-title"/, "the title stays in the head");
   assert.doesNotMatch(resetButton(out)[1] ?? "", /disabled/, "a setting is away from its default: the head reset has work");
   assert.deepEqual(sectionResetProblems("alignment", headPage(["alignment.visuals"]), out), []);
   // At defaults the button is off; a staged edit away from the default turns it on; an unnamed setting's edit leaves it off.
@@ -156,4 +156,25 @@ test("item 75b: pressing a head reset stages the named settings' defaults only, 
   } finally {
     cleanup();
   }
+});
+
+test("a group's own reset is drawn beside its legend, never in the group's name; a folded group with one throws", async () => {
+  const { form } = await loaded({ align: { visuals: true } });
+  const reset = { settings: ["alignment.visuals"], label: "Reset to Defaults", part: "alignment.reset" } as const;
+  const draw = (group: Record<string, unknown>) =>
+    html(() =>
+      withFold.PageView({
+        page: { screen: "alignment", sections: [{ id: "plain", title: "Plans", items: [{ group: "Drawings", reset, items: [{ row: "alignment.visuals" }], ...group }] }] } as unknown as Page<"alignment">,
+        forms: [form],
+        words: withFold.words,
+        views: withFold.views,
+        rowDrawers: withFold.rowDrawers,
+      }),
+    );
+  const out = draw({});
+  const legend = /<legend class="form-legend">([\s\S]*?)<\/legend>/.exec(out)?.[1] ?? "";
+  assert.match(legend, /Drawings/);
+  assert.doesNotMatch(legend, /Reset to Defaults/, "the button is no part of the group's name");
+  assert.match(out, /<\/legend><span class="form-group-end"><div class="cluster" data-item="alignment\.reset"><button type="button" class="button button-ghost">Reset to Defaults<\/button>/);
+  assert.throws(() => draw({ fold: { summary: "Drawings" } }), /a folded group takes no reset/);
 });

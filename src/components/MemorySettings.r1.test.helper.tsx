@@ -11,8 +11,8 @@ import { MEMORY_ROW_DRAWERS, MEMORY_VALUES, MEMORY_WORDS, makeMemoryViews } from
 
 export { MEMORY_OFFER, MEMORY_ROW_DRAWERS, MEMORY_VALUES, MEMORY_WORDS, makeMemoryViews };
 
-// The kit's own read / reading / read-failed / save-failed renders: a never-answered source, so the views draw nothing
-// they got from the server yet (the path "…", no Copy Path until the form has read).
+// The kit's own read / reading / read-failed / save-failed renders: a never-answered source that only knows its path, so
+// the Stored in line is there to check.
 const EMPTY_TRANSPORT: Transport = async () => {
   throw new TypeError("Failed to fetch");
 };
@@ -22,7 +22,7 @@ const emptyLive = createMemoryLive({
   copyText: async () => true,
   modelList: { failed: () => false, retry: () => undefined },
 });
-export const MEMORY_VIEWS = makeMemoryViews(emptyLive.source);
+export const MEMORY_VIEWS = makeMemoryViews({ ...emptyLive.source, pathShown: () => "~/mode-memory.json" });
 
 const SONNET = { backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" };
 

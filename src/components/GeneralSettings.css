@@ -1,0 +1,31 @@
+/* Settings → General's own parts inside the kit's status panels (GeneralSettings.tsx). */
+/* The heading's dot while an update waits, the same one the gear and the General tab carry. */
+.settings-modal .form-title > .update-dot { position: static; display: inline-block; margin-inline-start: var(--space-2); vertical-align: middle; box-shadow: none; }
+.settings-updates-version { font-weight: var(--fw-medium); color: var(--color-ink); }
+
+.settings-updates-last { display: grid; gap: var(--space-2); }
+.settings-updates-copy { display: flex; align-items: center; gap: var(--space-2); }
+.settings-updates-copy > p { flex: 1; min-width: 0; }
+.settings-updates-copy > .button { margin-block: calc(var(--space-3) * -1); }
+.settings-updates-row-error { padding: 0 var(--space-3) var(--space-2); }
+
+.settings-server-status { font-size: var(--fs-caption); color: var(--color-ink-2); }
+
+@container form (width < 480px) {
+  .settings-updates-version { flex-basis: 100%; }
+}
+
+/* An editor's list and the lines that belong to them. */
+.settings-general-notes { display: grid; gap: var(--space-2); min-width: 0; }
+.settings-general-notes > p { max-width: var(--measure); margin: 0; }
+
+/* The chats folder's path, and the dialog that moves it. The dialog is drawn over Settings, outside its panel. */
+:is(.chats-folder-path, .chats-folder-target code, .chats-folder-picked) { font-family: var(--font-mono); font-size: var(--fs-mono); overflow-wrap: anywhere; }
+.chats-folder-scrim { z-index: 52; }
+.chats-folder-modal { z-index: 53; }
+.chats-folder-modal .modal-body p { margin: 0; }
+.chats-folder-modal .modal-body > :empty { position: absolute; }
+.chats-folder-modal .row-button { gap: 0; }
+.chats-folder-target { display: grid; gap: var(--space-1); }
+.chats-folder-progress { display: grid; gap: var(--space-3); }
+.chats-folder-modal [data-item="general.move-chats#preview"] { display: grid; gap: var(--space-2); }

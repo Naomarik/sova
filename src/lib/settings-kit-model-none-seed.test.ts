@@ -1,5 +1,5 @@
 // Run: pnpm test -- src/lib/settings-kit-model-none-seed.test.ts
-// Item 169: RowCopy.none on the CARDS form gains the same ModelNoneSeed as 163's switch form: plain-data 101
+// Item 169: RowCopy.none on the select form takes the same ModelNoneSeed as 163's switch form: plain-data 101
 // templates filled from the row's values map (literal seeds too), staged when "A model" is chosen, before the picker
 // opens. Decisions' case: master starts fallbackOn(true) = { backend: "claude-code", model: "", effort: "" }, not
 // the first server backend (pi first).
@@ -11,7 +11,7 @@ import type { FormSpec, Transport } from "../../shared/settings-kit";
 import { loadDelegateCatalog } from "../components/form/model-catalog";
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
-import { byMark, createTestDom, createUniversalCompiler, findAll, fireBubble, handlerNames, installTestDom, makeNode } from "./test-dom-shim.test.helper";
+import { createTestDom, createUniversalCompiler, findAll, fireBubble, handlerNames, installTestDom, makeNode } from "./test-dom-shim.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 
 const realFetch = globalThis.fetch;
@@ -37,7 +37,7 @@ const tick = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-test("item 169: a cards none seed fills (literal too) and stages on A model before the picker opens; decisions.fallback starts on claude-code, not pi", async () => {
+test("item 169: a select none seed fills (literal too) and stages on A model before the picker opens; decisions.fallback starts on claude-code, not pi", async () => {
   await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends: BACKENDS }));
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -67,12 +67,10 @@ test("item 169: a cards none seed fills (literal too) and stages on A model befo
     const solid = await import(new URL("./solid.js", import.meta.resolve("solid-js")).href);
     const dispose = shim.render(() => solid.createComponent(fixture.FallbackRow, { form }), root);
     await tick();
-    const row = byMark(root, "decisions.fallback#model")[0];
-    assert.ok(row, "the A model card's radio is drawn");
-    const radio = findAll(row, (n) => n.tag === "input")[0]!;
-    const box = radio as unknown as { checked?: boolean };
-    box.checked = true;
-    fireBubble(radio, handlerNames("onChange"), { type: "change" });
+    const none = findAll(root, (n) => n.tag === "select" && n.id === "setting-decisions.fallback-none")[0]!;
+    assert.ok(none, "None / A model is drawn");
+    (none as unknown as { value?: string }).value = "some";
+    fireBubble(none, handlerNames("onChange"), { type: "change" });
     await tick();
     assert.deepEqual(form.field("decisions.fallback").value(), { backend: "claude-code", model: "", effort: "" } as WorkerChoice, "A model stages the literal seed before the picker opens");
     const backendSelect = findAll(root, (n) => n.tag === "select" && n.id === "setting-decisions.fallback-backend")[0];

@@ -1,45 +1,37 @@
-/* Settings → Extensions: the inline add flow and the installed-extension cards (design J's item cards). */
-.exts-add { display: flex; flex-direction: column; gap: var(--space-3); }
-.exts-add-head { display: flex; justify-content: flex-end; }
-.exts-flow { border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.exts-installed { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.exts-count { margin: 0; color: var(--color-ink-2); font-size: var(--fs-caption); }
-.exts-cards { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.exts-card { display: flex; flex-direction: column; gap: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); padding: var(--space-3); min-width: 0; }
-.exts-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); min-width: 0; }
-.exts-card-id { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 auto; }
-.exts-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-ink); font-size: var(--fs-heading-s); font-weight: var(--fw-semibold); line-height: var(--lh-heading-s); overflow-wrap: anywhere; }
-.exts-card-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-ink-muted); font-size: var(--fs-caption); min-width: 0; }
-.exts-card-path .text-mono { overflow-wrap: anywhere; }
-.exts-card-status { margin: 0; }
-.exts-card-switch { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.exts-installed-top { min-width: 0; }
-.exts-others { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.exts-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); padding: var(--space-3); min-width: 0; }
-.exts-other .exts-card-name { font-size: var(--fs-body); font-weight: var(--fw-medium); line-height: var(--lh-body); }
+/* Settings → Extensions: the installed list, the folder step and the review. Lists, rows, buttons and confirms are the
+   shared ones (SettingsDialog.css); only what one extension's row holds is laid out here. */
 
-@media (max-width: 767px) {
-  .exts-add-head { justify-content: stretch; }
-  .exts-add-head .row-button, .exts-add-head .button { width: 100%; }
-  .exts-card-name { font-size: var(--fs-heading-s); }
-  .exts-card .button { min-height: var(--tap-min); }
+/* One extension: its name, folder and state with its switch at the end, then its second switch, buttons and what they open. */
+.exts-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); min-width: 0; }
+.exts-card p { margin: 0; }
+.exts-card-head { display: flex; align-items: flex-start; gap: var(--space-4); }
+.exts-card-head > .form-row-text { flex: 1; gap: 2px; padding-block: 0; }
+.exts-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.exts-card-path { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+/* Copy Path keeps its target without spreading the lines around it. */
+.exts-card-path > .button { margin-block: calc(var(--space-2) * -1); }
+/* The second switch is a full row, so it ends where the first one does. */
+.exts-card-trust { margin-inline: calc(var(--space-3) * -1); }
+/* Its press area is taller than the name's line; the card keeps its height. */
+.exts-card-on { margin-block: calc(var(--space-2) * -1); }
+.exts-log {
+  max-height: 16rem;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  border-radius: var(--r-sm);
+  background: var(--color-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
+.exts-count { margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
 
-/* Kit action buttons (ButtonRow) inside Extensions' bespoke views: compact inline rows, emphasis and ghost looks. */
-.exts-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.exts-action { display: inline-flex; min-width: 0; max-width: 100%; }
-.exts-action .row-button { flex-direction: row; align-items: center; gap: 0; margin: 0; min-width: 0; }
-.exts-action .row-button .cluster { display: contents; }
-.exts-confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.exts-flow .confirm-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-.exts-flow .confirm-actions .row-button { flex-direction: row; margin: 0; }
-.exts-flow .confirm-actions .row-button .cluster { display: contents; }
-.exts-action--primary .button { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
-.exts-action--primary .button:hover,
-.exts-action--primary .button:active { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
-.exts-action--destructive .button { background: transparent; border-color: var(--status-error); color: var(--status-error); }
-.exts-action--destructive .button:hover,
-.exts-action--destructive .button:active { background: var(--status-error-bg); }
-.exts-action--ghost .button { background: transparent; border-color: transparent; color: var(--color-ink-muted); }
-.exts-action--ghost .button:hover,
-.exts-action--ghost .button:active { background: var(--color-sunken); color: var(--color-ink); }
+/* The add flow: the folder step, then what the extension asks for, one term and its words per row. */
+.exts-flow .form-stack p { margin: 0; }
+.exts-picked { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
+.exts-asks { margin: 0; }
+.exts-asks dd { margin: 0; }
+
+.exts-others { margin: 0; padding: 0; list-style: none; }

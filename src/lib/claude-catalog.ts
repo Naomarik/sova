@@ -53,6 +53,8 @@ export function liveDelegateOptions(): ResourceReturn<DelegateOptions> {
   }
   return held.resource;
 }
+/** Read the shared list again, while something holds it (a screen's own Check Again, for the rows on it). */
+export const refetchDelegateOptions = (): void => void sharedOptions?.resource[1].refetch();
 
 /**
  * Best-effort: without an answer the page keeps the list it has. `serverChanged`: the server said its list

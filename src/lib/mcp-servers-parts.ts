@@ -44,15 +44,23 @@ const draftTexts = new Map<string, string>();
 /** Forget every write-only box's typed text (the screen left; a new visit starts with empty boxes). */
 export function clearDraftTexts(): void {
   draftTexts.clear();
+  startDraft = EMPTY_ADD_DRAFT;
 }
 const draftKey = (id: string, key: string): string => `${id}#${key}`;
 
 /** A whole value as a record of its per-row parts (the declaration's default reads as the empty record). */
 export const recordOf = (whole: unknown): Record<string, unknown> => (isRecord(whole) ? whole : {});
 
-/** The draft the composite's parts read and write: R1's default `[]` reads as an empty draft. */
+/**
+ * What the Add/Edit form's boxes start from: empty to add, the server's own entry to edit. The read holds no draft, so
+ * this is what a box compares with to say Changed. Not reactive: the screen sets it before it fills the boxes.
+ */
+let startDraft: Readonly<AddDraft> = EMPTY_ADD_DRAFT;
+export const startDraftFrom = (entry: Partial<AddDraft> = {}): void => void (startDraft = { ...EMPTY_ADD_DRAFT, ...entry });
+
+/** The draft the composite's parts read and write: a value that holds none (R1's default `[]`) reads as the start. */
 export function draftOf(whole: unknown): AddDraft {
-  const o = isRecord(whole) ? (whole as Partial<AddDraft>) : {};
+  const o = isRecord(whole) ? (whole as Partial<AddDraft>) : startDraft;
   return {
     name: typeof o.name === "string" ? o.name : "",
     address: typeof o.address === "string" ? o.address : "",

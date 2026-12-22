@@ -122,7 +122,7 @@
 .button-ghost.is-active { background: var(--color-sunken); color: var(--color-ink); }
 .button.is-disabled { opacity: .42; cursor: not-allowed; }
 
-/* Demo helper. */
+/* A line of buttons: 8px apart, wrapping. */
 .button-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 
 
@@ -225,22 +225,6 @@
 .field-hint  { font-size: var(--fs-caption); color: var(--color-ink-muted); }
 .field-error { font-size: var(--fs-caption); color: var(--status-error); }
 
-/* `.field` is a stack, and some fields are a row — a switch beside its label, a
-   filter beside its select. A class composed onto `.field` that sets only
-   `display: flex` and `align-items` inherits the column and silently doubles
-   the row's height, because nothing overrode `flex-direction`; nothing had to.
-   So the system names the row rather than leaving every caller to restate it.
-
-   Declared after `.field` on purpose: equal specificity, resolved by source
-   order. No `!important` and no `.field.field-row` — a compound here would beat
-   a screen's own class, which is the next bug rather than a fix for this one. */
-.field-row {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
 .input {
   min-height: var(--control-md);
   width: 100%;
@@ -304,6 +288,7 @@
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--color-ink-muted);
+  font-size: var(--fs-caption);
 }
 
 .combobox-list {
@@ -333,14 +318,16 @@
    ============================================================================= */
 
 .toggle {
-  display: inline-flex;
+  display: flex;
+  position: relative;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
   min-height: var(--tap-min);   /* the label row is the target, not the 16px box */
   cursor: pointer;
   font-size: var(--fs-body);
 }
-.toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggle input { position: absolute; opacity: 0; width: 0; height: 0; scroll-margin-block: calc(var(--tap-min) / 2); }
 
 .toggle-box {
   width: 18px;
@@ -355,41 +342,82 @@
   transition: background-color var(--dur-fast) var(--ease-standard),
               border-color     var(--dur-fast) var(--ease-standard);
 }
-.toggle-radio .toggle-box { border-radius: var(--r-full); }
-
 .toggle input:checked + .toggle-box {
   background: var(--color-accent);
   border-color: var(--color-accent);
 }
+/* What is chosen reads from a shape, never only from the fill: a tick in a checkbox, a dash when it is mixed, and a
+   radio is round with a ring inside. A .toggle-switch has its own knob. */
+.toggle:not(.toggle-switch) input[type="radio"] + .toggle-box { border-radius: var(--r-full); }
+.toggle:not(.toggle-switch) input[type="radio"]:checked + .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
+.toggle:not(.toggle-switch) input[type="checkbox"] + .toggle-box { position: relative; }
+.toggle:not(.toggle-switch) input[type="checkbox"]:indeterminate + .toggle-box { background: var(--color-accent); border-color: var(--color-accent); }
+.toggle:not(.toggle-switch) input[type="checkbox"]:is(:checked, :indeterminate) + .toggle-box::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
+  width: 6px;
+  height: 10px;
+  border: solid var(--color-on-accent);
+  border-width: 0 2px 2px 0;
+  translate: 0 -1px;
+  rotate: 45deg;
+}
+.toggle:not(.toggle-switch) input[type="checkbox"]:indeterminate + .toggle-box::after { width: 8px; height: 2px; border-width: 0 0 2px; translate: none; rotate: none; }
 .toggle input:focus-visible + .toggle-box {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
-.toggle input:disabled + .toggle-box { opacity: .42; }
+.toggle input:disabled + .toggle-box,
+.toggle-held .toggle-box { opacity: .42; }
 
 .toggle-switch .toggle-box {
-  width: 40px;
-  height: 24px;
+  --switch-w: 40px;
+  --switch-h: 24px;
+  --switch-knob: 16px;
+  --switch-inset: calc((var(--switch-h) - var(--switch-knob)) / 2);
+  --switch-travel: calc(var(--switch-w) - var(--switch-h));
+  width: var(--switch-w);
+  height: var(--switch-h);
+  border: 0;
   border-radius: var(--r-full);
   background: var(--color-sunken);
+  box-shadow: inset 0 0 0 var(--stroke-icon) var(--color-border-strong);
   position: relative;
-  place-items: start;
+  transition: background-color var(--dur-fast) var(--ease-standard),
+              box-shadow var(--dur-fast) var(--ease-standard);
 }
 .toggle-switch .toggle-box::after {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
+  top: var(--switch-inset);
+  left: var(--switch-inset);
+  width: var(--switch-knob);
+  height: var(--switch-knob);
   border-radius: var(--r-full);
   background: var(--color-ink-muted);
   transition: transform var(--dur-fast) var(--ease-standard),
               background-color var(--dur-fast) var(--ease-standard);
 }
-.toggle-switch input:checked + .toggle-box::after {
-  transform: translateX(16px);
-  background: var(--color-on-accent);
+.toggle-switch input:checked ~ .toggle-box { background: var(--color-accent); box-shadow: inset 0 0 0 var(--stroke-icon) var(--color-accent); }
+.toggle-switch input:checked ~ .toggle-box::after { transform: translateX(var(--switch-travel)); background: var(--color-on-accent); }
+/* Mixed (an indeterminate input: a switch over several settings that differ). The Off track, the
+   knob halfway, in ink, with a dash cut into it, so it reads as neither end in shape, not only in
+   hue. It wins over :checked. */
+.toggle-switch input:indeterminate ~ .toggle-box { background: var(--color-sunken); box-shadow: inset 0 0 0 var(--stroke-icon) var(--color-border-strong); }
+.toggle-switch input:indeterminate ~ .toggle-box::after { transform: translateX(calc(var(--switch-travel) / 2)); background: var(--color-ink-2); }
+.toggle-switch input:indeterminate ~ .toggle-box::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--switch-inset) + var(--switch-knob) / 2 - 1px);
+  left: calc(var(--switch-inset) + var(--switch-travel) / 2 + var(--switch-knob) / 2 - 4px);
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-surface);
 }
 
 
@@ -638,6 +666,7 @@
 
 .banner {
   display: flex;
+  flex-wrap: wrap; /* narrow: the action drops below the words rather than squeezing them */
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -646,9 +675,12 @@
   background: var(--color-surface);
   font-size: var(--fs-body);
 }
+.banner-main  { flex: 1 1 12rem; min-width: 0; }
 .banner-title { font-weight: var(--fw-semibold); margin: 0 0 var(--space-1); }
+.banner-title:last-child { margin-bottom: 0; }
 .banner-body  { margin: 0; color: var(--color-ink-2); }
 .banner-icon  { flex: none; margin-top: 1px; }
+.banner-action{ flex: none; align-self: center; }
 
 .banner-success { background: var(--status-success-bg); border-color: transparent; }
 .banner-warn    { background: var(--status-warn-bg);    border-color: transparent; }
@@ -1191,15 +1223,25 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
   top: 50%;
   transform: translate(-50%, -50%);
   width: min(520px, calc(100vw - var(--space-8)));
+  max-height: calc(100dvh - var(--space-8));
+  display: flex;
+  flex-direction: column;
   border: var(--stroke-thin) solid var(--color-border);
   border-radius: var(--r-xl);
   background: var(--color-surface);
   box-shadow: var(--shadow-3);
-  overflow: hidden;
+  /* clip, not hidden (as .app): a hidden box still scrolls programmatically, so focusing a
+     control whose box overflows it (a visually hidden input) slid the head, body and foot up
+     inside the frame, left a blank under the foot, and nothing scrolled it back. Only the
+     dialog's own scroll areas (.modal-body) ever scroll. */
+  overflow: clip;
+  animation: enter-fade var(--dur-base) var(--ease-standard);
 }
 .modal-head { padding: var(--space-4); border-bottom: var(--stroke-thin) solid var(--color-border); }
-.modal-title{ font-size: var(--fs-heading-m); font-weight: var(--fw-semibold); margin: 0; }
-.modal-body { padding: var(--space-4); color: var(--color-ink-2); }
+.modal-title{ font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); margin: 0; }
+/* `relative`: anything absolute inside with no nearer positioned ancestor (.visually-hidden) stays
+   in this scroller's content, so focusing it scrolls this, never the frame. */
+.modal-body { position: relative; padding: var(--space-4); color: var(--color-ink-2); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); }
 .modal-foot {
   display: flex;
   gap: var(--space-2);
@@ -1207,6 +1249,37 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
   padding: var(--space-3) var(--space-4);
   border-top: var(--stroke-thin) solid var(--color-border);
 }
+.modal-spacer { flex: 1; }
+
+/* Folded: the same markup arrives as a sheet, inside the thumb arc. An overlay
+   is window chrome, so this asks the window. */
+@media (max-width: 767px) {
+  .modal {
+    left: 0; right: 0; bottom: 0; top: auto;
+    transform: none;
+    width: auto;
+    max-height: 85dvh;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    border-bottom: 0;
+  }
+}
+
+/* The sheet's grip: folded only. An affordance, never a control. */
+.sheet-grip { display: none; }
+@media (max-width: 767px) {
+  .sheet-grip {
+    display: block;
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: var(--space-3) auto 0;
+    border-radius: var(--r-full);
+    background: var(--color-border-strong);
+  }
+  .sheet-grip + .modal-head { padding-top: var(--space-2); }
+}
+
+@keyframes enter-fade { from { opacity: 0; } to { opacity: 1; } }
 
 .sheet {
   position: fixed;
@@ -1220,14 +1293,6 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
   max-height: 85vh;
   overflow-y: auto;
 }
-.sheet-grip {
-  width: 36px;
-  height: 4px;
-  border-radius: var(--r-full);
-  background: var(--color-border-strong);
-  margin: 0 auto var(--space-4);
-}
-
 /* Popover (menu). Every menu, dropdown, ⋯ overflow and flyout is a .popover of
    .popover-item rows; a picker you type into is a combobox instead. The row owns its
    alignment, height and states: a one-line row is centered on its 44px center line, and
@@ -1588,6 +1653,425 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 }
 
 
+/* A search box: a magnifier inside the box, and a clear button while there is something to clear. */
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search .icon {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}
+.search .input { padding-left: calc(var(--space-3) + 20px + var(--space-2)); padding-right: var(--space-3); }
+/* Room on the right for the clear button only while it is rendered. */
+.search:has(> .button-icon) .input { padding-right: var(--control-md); }
+.search .button-icon {
+  position: absolute;
+  right: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-ink-muted);
+}
+
+kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-border-strong); border-radius: var(--r-xs); font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--color-ink-2); }
+
+/* ---- FORM. How fields sit together on any screen. A section is a heading (its place or Reset at the far end), an
+   optional lead, then blocks. A run of values is one bordered list with a hairline between rows; each row has its words
+   on the left and its control at the right, so every control ends on one line and wide ones start on one line too.
+   Rows ask the nearest .form for their width, never the window. Gaps belong to the parent. ------------------------- */
+
+/* Its width must come from outside: a container sized by its contents measures nothing. */
+.form { container: form / inline-size; --form-control: min(20rem, 56%); max-width: 60rem; }
+
+/* Sections: a hairline with even room on both sides. */
+.form-section { position: relative; padding-block: var(--space-4); border-top: var(--stroke-thin) solid var(--color-border); }
+.form-section:last-child { padding-bottom: 0; }
+.form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.form-head:has(+ :is(.field-hint, .form-lead)) { margin-bottom: var(--space-1); }
+.form-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin-inline-start: auto; }
+/* A head's button adds no height, so headings keep one rhythm; its words end on the form's edge. */
+.form-head .button { min-height: var(--control-sm); margin-block: calc(var(--space-2) * -1); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+/* One with an outline is seen to its edge, so it keeps the heading's gap under it. */
+.form-head .button:not(.button-ghost) { margin-block: 0; }
+.form-head-end .button-ghost:last-child,
+.form-head-end > .cluster:last-child .button-ghost:last-child { margin-inline-end: calc(var(--space-3) * -1); }
+.form-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
+.form-title:focus-visible { outline-offset: 4px; }
+.form-lead,
+.form-section > .field-hint { max-width: var(--measure); margin: 0 0 var(--space-3); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+
+/* Blocks: lists, cards, groups, buttons. One with its own sub-heading stands further from what is above it. */
+:is(.form-body, .form-stack) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+:where(.form) p:is(.field-hint, .field-error) { margin-block: 0; }
+:is(.form-body, .form-stack) > p { margin-block: 0; }
+:is(.form-body, .form-stack) > :not(:first-child):is(.form-group, :has(> .form-group)):not(:has(> legend.visually-hidden, > * > legend.visually-hidden)) { margin-top: var(--space-2); }
+/* A lead inside a body keeps the same gaps: 4 to the heading or the lead above, 12 to what follows. */
+:is(.form-body, .form-stack) > .form-lead { margin-bottom: calc(var(--space-1) * -1); }
+:is(.form-body, .form-stack) > .form-lead + .form-lead { margin-top: calc(var(--space-2) * -1); }
+.form-head:has(+ .form-body > .form-lead:first-child) { margin-bottom: var(--space-1); }
+.form-group { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+.form-legend { display: block; padding: 0; margin: 0 0 var(--space-2); font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
+/* A quiet name over one group of a long list. */
+.form-group > .text-eyebrow { display: block; padding: 0; margin: 0 0 var(--space-1); }
+.form-group > .field-hint { max-width: var(--measure); margin: calc(var(--space-1) * -1) 0 var(--space-2); }
+/* A group's own Reset, at the end of its sub-heading's line. A fieldset places from under its legend, so the button
+   stands on that edge, centered on the legend's line. */
+.form-group:has(> .form-group-end) { position: relative; }
+.form-group-end { position: absolute; bottom: 100%; inset-inline-end: calc(var(--space-3) * -1); }
+.form-group-end .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+/* The whole form's own Save stands 24 under its last section, and its banner 16 above the first. */
+.form > .form-section ~ .form-actions { margin-top: var(--space-2); }
+.form > .banner:has(~ .form-section) { margin-bottom: var(--space-4); }
+.form-empty { margin: 0; color: var(--color-ink-muted); }
+
+/* The list and its rows. The line sits on the list's children, so a row that opens grows with no line inside it. */
+.form-list { min-width: 0; border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
+:is(ul, ol).form-list { margin: 0; padding: 0; list-style: none; }
+.form-list > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
+.form-list:not(:has(> :not(:empty))) { display: none; }
+:is(.form-row, .form-switch) {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+}
+.form-row { display: grid; grid-template-columns: minmax(0, 1fr) var(--form-control, min(20rem, 56%)); align-items: center; gap: var(--space-1) var(--space-4); }
+.form-row-short { grid-template-columns: minmax(0, 1fr) auto; }
+.form-row-wide { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+/* A read-only list: label, value, then what goes with it (a chip, small buttons) at the end. */
+.form-row-fact { grid-template-columns: minmax(7rem, 24%) minmax(9rem, 1fr) auto; }
+.form-row-text { display: flex; flex-direction: column; min-width: 0; padding-block: var(--space-1); }
+:is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); color: var(--color-ink); overflow-wrap: anywhere; }
+:is(.form-row-hint, .form-row-text .field-hint, .form-switch .field-hint) { max-width: var(--measure); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-regular); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.form-row-text .text-num { font-variant-numeric: tabular-nums; }
+.form-row-control { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.form-row-short > .form-row-control { justify-content: flex-end; }
+.form-row:not(.form-row-short) > .form-row-control > :is(.input, .select-wrap, .form-number) { flex: 1 1 100%; width: 100%; }
+.form-row-control > .select-wrap > .select { width: 100%; }
+.form-row-value { min-width: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+/* Not read yet: it keeps its line, so nothing moves when the value arrives. */
+.form-row-value:empty::before { content: "\200b"; }
+.form-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.form-row-fact > :is(.form-row-control, .form-row-end) { padding-block: var(--space-1); }
+/* A button in a row is the small one, whatever its own screen gives it; on a line of its own it is the full size. */
+:is(.form-row-control, .form-row-end) .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+/* A long list of one kind of row that people scan. */
+.form-list-dense :is(.form-row-label, .field-label, .form-switch .toggle-title) { font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
+
+/* Two or three selects that make one value, on one line. The outer two are as wide as their longest words; the middle
+   one, the value people come to read, has the rest. The box around them is asked, never the form: a list may be narrow
+   in a wide panel. */
+:is(.form-row-control, fieldset):has(> .form-picks) { container: form-picks / inline-size; }
+.form-picks { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 9rem; gap: var(--space-2); min-width: 0; }
+/* Two of them keep the same lines: the model also takes the column of the one that is missing. */
+.form-picks-no-first { grid-template-columns: minmax(0, 1fr) 9rem; }
+.form-picks-no-last { grid-template-columns: 11rem minmax(0, 1fr); }
+.form-row-control > .form-picks { flex: 1 1 100%; }
+.form-picks > .field, .form-picks > .field .field { gap: var(--space-1); min-width: 0; }
+.form-picks > .field .field-label, .form-table-row > .field > .field-label { font-weight: var(--fw-medium); color: var(--color-ink-2); }
+.form-picks .select { width: 100%; text-overflow: ellipsis; }
+@container form-picks (width < 42rem) {
+  .form-picks { grid-template-columns: minmax(0, 1fr) 9rem; }
+  .form-picks-no-last { grid-template-columns: minmax(0, 1fr); }
+  .form-picks:not(.form-picks-no-first) > :nth-child(2) { grid-column: 1; }
+}
+@container form-picks (width < 30rem) {
+  .form-picks { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Items that each hold several controls. One set of columns, --form-columns, for the names and every item, so each
+   control stands under its name. Too narrow for that, the names go, each control shows its own label, and the item's
+   name has a line of its own. */
+.form-table { display: grid; gap: var(--space-1); min-width: 0; }
+:is(.form-table-names, .form-table-row) { display: grid; grid-template-columns: var(--form-columns); align-items: center; gap: var(--space-3) var(--space-4); padding-inline: var(--space-3); }
+.form-table-names { border-inline: var(--stroke-thin) solid transparent; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.form-table-row { min-height: var(--tap-min); padding-block: var(--space-1); }
+.form-table-row > * { min-width: 0; }
+.form-table-row .toggle { justify-content: flex-start; }
+.form-table-row > .field-error { grid-column: 1 / -1; }
+
+/* A number's line: what it is now, its box, ∞. The boxes end where the switches do. */
+.form-number { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.form-number > .field-hint { order: 0; white-space: nowrap; }
+.input-num { flex: none; width: 7.5rem; font-variant-numeric: tabular-nums; }
+
+/* A switch: the whole row is the target, the switch centered at its end. */
+.form-switch {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 var(--space-2);
+  padding-block: var(--space-2);
+}
+.form-switch > .toggle { position: static; min-height: 0; padding: 0; }
+.form-switch > .toggle::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+.form-switch > .toggle:has(input:is(:disabled, [aria-disabled="true"]))::after { cursor: default; }
+.form-switch:has(> .toggle-switch) { padding-inline-end: calc(var(--space-3) + 40px + var(--space-4)); }
+.form-switch > .toggle-switch > .toggle-box { position: absolute; inset-inline-end: var(--space-3); top: 50%; translate: 0 -50%; }
+/* Its own line at any width, its words still no longer than a line of reading. */
+.form-switch > :is(.field-hint, .field-error) { flex: 0 0 100%; box-sizing: border-box; max-width: none; padding-inline-end: max(0px, 100% - var(--measure)); }
+.form-switch > .form-row-end { position: relative; margin-inline-start: auto; z-index: 1; }
+/* A switch named by the row or the column it stands in: itself alone, on a press area of 44px around it. */
+.form-switch-bare { display: inline-flex; width: auto; min-height: 0; padding: 0; }
+.form-switch-bare:has(> .toggle-switch) { padding: 0; }
+.form-switch-bare > .toggle { position: relative; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); margin-inline: calc((40px - var(--tap-min)) / 2); }
+.form-switch-bare > .toggle::after { content: none; }
+.form-switch-bare > .toggle-switch > .toggle-box { position: relative; inset: auto; top: auto; translate: none; }
+/* Checkboxes: a box and its words, side by side while they fit. */
+.form-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+.form-checks .toggle { gap: var(--space-2); }
+.form-checks .form-switch { width: auto; padding-inline: 0; }
+
+/* Rows inside another row's control are bare: that row is their box. */
+.form-row-control :is(.form-row, .form-switch) { display: inline-flex; width: auto; min-height: 0; padding: 0; }
+.form-row-control .form-switch:has(> .toggle-switch) { padding: 0; }
+.form-row-control .form-switch > .toggle-switch > .toggle-box { position: relative; inset: auto; top: auto; translate: none; }
+
+/* A row that opens: closed, its value starts where every control does; open, its content follows in the same row, with
+   no line between. The label is the button and its press area is the whole line; what stands on it keeps its own. */
+.open-row-toggle { padding: 0; border: 0; background: none; font-family: inherit; text-align: start; cursor: pointer; }
+/* The press area is the whole line; what stands on it keeps its own. */
+.open-row-toggle::after { content: ""; position: absolute; inset: 0; border-radius: calc(var(--r-lg) - var(--stroke-thin)); }
+.open-row-toggle:focus-visible { outline: none; }
+.open-row-toggle:focus-visible::after { outline: var(--focus-ring); outline-offset: calc(var(--focus-width) * -1); }
+.open-row-toggle[aria-disabled="true"] { cursor: default; }
+.form-row > .open-row-control { flex-wrap: nowrap; gap: var(--space-3); }
+.open-row-value, .open-row-action { flex: 1 1 auto; min-width: 0; }
+.open-row-value { display: grid; gap: var(--space-1); padding-block: var(--space-1); }
+.open-row-action { position: relative; z-index: 1; display: flex; pointer-events: none; }
+.open-row-action > * { pointer-events: auto; }
+/* Controls that stay on the line, above its press area. */
+.open-row-control > .form-row-end { position: relative; z-index: 1; flex-wrap: nowrap; }
+.open-row-chevron { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
+.open-row-head:has(> .form-row-text .open-row-toggle:hover) .open-row-chevron { color: var(--color-ink); }
+
+/* Open: the action ends beside the chevron, on the name's own line at every width. */
+.open-row.is-open > .open-row-head { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: var(--space-1); }
+.open-row.is-open > .open-row-head .open-row-chevron { transform: rotate(90deg); }
+.open-row.is-open > .open-row-head .form-row-label { font-weight: var(--fw-semibold); }
+.open-row-body { padding-bottom: var(--space-2); }
+/* What is inside reads under the row's name: ordinary text, never a second heading. */
+.open-row-body :is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-weight: var(--fw-regular); }
+.open-row-body .open-row.is-open > .open-row-head .form-row-label { font-weight: var(--fw-medium); }
+.open-row-body > .form-actions { padding: var(--space-2) var(--space-3); }
+
+/* A question in place. */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  background: var(--color-surface);
+}
+.confirm > p { max-width: var(--measure); margin: 0; }
+.confirm .form-row { padding-inline: 0; }
+.confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.confirm-options { display: flex; flex-direction: column; }
+/* A word typed to confirm: a field's width, not the question's. */
+.confirm .field > .input { max-width: 20rem; }
+/* Beside buttons that stay, in a row that opens, it keeps its box and takes the line under them. */
+.form-actions > .confirm { flex: 1 1 100%; }
+.open-row-body > .confirm { margin: var(--space-2) var(--space-3); }
+/* For one row of a list the row is its box: the question takes the row's whole width under the words. */
+.form-row:has(> .form-row-control .confirm) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+.form-row > .form-row-control:has(.confirm) { grid-column: 1; grid-row: auto; }
+.form-row-control > :is(.confirm, :has(> .confirm)) { flex: 1 1 100%; }
+.form-row-control .confirm { padding: 0; border: 0; background: none; }
+.form-row-control .confirm .button:not(.limit-inf) { min-height: var(--control-md); padding-inline: var(--space-4); font-size: var(--fs-body); }
+.confirm-option { justify-content: flex-start; }
+
+/* A standing fact with something to do about it: its state in one line with a quieter one under it, its actions at the
+   end of that line, then what follows from it, and a foot of plain facts. */
+.status-panel { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
+.status-panel p { margin: 0; }
+.status-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
+.status-panel-main { display: flex; flex: 1 1 16rem; gap: var(--space-3); min-width: 0; }
+/* Centered on the title's first line. */
+.status-panel-icon { margin-top: calc((var(--fs-body) * var(--lh-body) - 20px) / 2); color: var(--color-ink-muted); }
+.status-panel-accent { color: var(--color-accent); }
+.status-panel-success { color: var(--status-success); }
+.status-panel-warn { color: var(--status-warn); }
+.status-panel-error { color: var(--status-error); }
+.status-panel-text { display: grid; gap: 2px; min-width: 0; }
+.status-panel-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.status-panel-meta { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+/* Something failed: the border says it for the whole panel, also when an error banner in its body does. The state's own
+   line has that banner's tint, on which quiet words are a step stronger to stay readable. */
+.status-panel:has(> .status-panel-head > .status-panel-main > .status-panel-error, > .status-panel-body .banner-error) { overflow: clip; border-color: var(--status-error); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) { background: var(--status-error-bg); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) :is(.status-panel-meta, .button-ghost) { color: var(--color-ink-2); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) + .status-panel-body:has(> :not(:empty)) { padding-top: var(--space-3); }
+/* The buttons sit on the state's own line; a question or an error drops under it at full width. */
+.status-panel-actions { display: contents; }
+.status-panel-actions .button { min-height: var(--control-md); font-size: var(--fs-body); }
+.status-panel-actions > :is(.confirm, .field-error) { flex: 1 1 100%; order: 1; }
+/* The panel is the question's box, as a row is for one in a list. */
+.status-panel-actions .confirm { padding: 0; border: 0; background: none; }
+/* Three buttons take the line under the words, together, so a long state keeps the panel's width. */
+.status-panel-head:has(> .status-panel-actions > :nth-child(3 of :not(.confirm, .field-error))) > .status-panel-main { flex-basis: 100%; }
+/* A live region stays in place while it is empty, so what it says next is read out; it takes no room. */
+.status-panel-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.status-panel-body:has(> :not(:empty)) { padding: 0 var(--space-3) var(--space-3); }
+.status-panel-body > :empty { position: absolute; }
+.status-panel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--row-height); padding: var(--space-1) var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); font-size: var(--fs-caption); color: var(--color-ink-2); }
+@container form (width < 480px) {
+  .status-panel-main { flex-basis: 100%; }
+  /* One button stays at the end of the state's line while the words keep 9rem beside it, or 11 with a second line. */
+  .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main { flex: 999 1 9rem; }
+  .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main:has(.status-panel-meta) { flex-basis: 11rem; }
+  .status-panel-actions .button { flex: 1 1 auto; }
+  /* Three don't fit on one line: the main one has the first to itself. */
+  .status-panel-actions:has(> :nth-child(3 of :not(.confirm, .field-error))) > .button:first-child { flex-basis: 100%; }
+}
+
+/* Work that runs through named steps while you watch, in a status panel's body: a ring to do, a filled ring running, a
+   tick done, an alert failed. The marks share the panel icon's column, so the names start on its title's line. */
+.form-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.form-step { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); padding-block: var(--space-1); }
+.form-step-mark { display: inline-flex; justify-self: center; box-sizing: border-box; width: 16px; height: 16px; }
+.form-step:is([data-state="pending"], [data-state="running"]) > .form-step-mark { width: 10px; height: 10px; margin: 3px; border: 2px solid var(--color-border-strong); border-radius: var(--r-full); }
+.form-step[data-state="running"] > .form-step-mark { border-color: var(--color-accent); background: var(--color-accent); }
+.form-step:is([data-state="done"], [data-state="skipped"]) > .form-step-mark { color: var(--status-success); }
+.form-step[data-state="failed"] > :is(.form-step-mark, .form-step-state) { color: var(--status-error); }
+.form-step[data-state="pending"] > .form-step-label { color: var(--color-ink-muted); }
+.form-step[data-state="running"] > .form-step-label { font-weight: var(--fw-medium); }
+.form-step-state { font-size: var(--fs-caption); color: var(--color-ink-2); }
+.form-step-detail { grid-column: 2 / -1; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+@container form (width >= 480px) {
+  .form-steps-across { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .form-steps-across > .form-step { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--space-2); padding: var(--space-2) 0 0; border-top: 3px solid var(--color-border-strong); font-size: var(--fs-caption); }
+  .form-steps-across > .form-step:is([data-state="done"], [data-state="running"]) { border-color: var(--color-accent); }
+}
+/* A list again: each step's word is seen, as in any list of steps, or a skipped one would look finished. */
+@container form (width < 480px) {
+  .form-steps-across > .form-step > .visually-hidden { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; font-size: var(--fs-caption); color: var(--color-ink-2); }
+  .form-steps-across > .form-step[data-state="failed"] > .visually-hidden { color: var(--status-error); }
+}
+
+/* Choice cards: one of a few, each with its line of explanation. Short answers with nothing to explain sit side by
+   side, never as bars across the form. */
+.choices { display: grid; gap: var(--space-2); }
+.choices:not(:has(.choice-desc)) { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+.choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--tap-min);
+  /* A one-line card is a 44px target with its words centered. */
+  padding: calc((var(--tap-min) - 1lh) / 2 - var(--stroke-thin)) var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  position: relative;
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.choice .toggle-box { margin-top: 2px; border-radius: var(--r-full); display: grid; place-items: center; }
+.choice .toggle-box::after { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: transparent; }
+.choice:hover { border-color: var(--color-border-strong); }
+.choice:has(input:checked) { background: var(--color-accent-tint); border-color: var(--color-accent); }
+.choice input:checked + .toggle-box { background: var(--color-surface); border-color: var(--color-accent); }
+.choice input:checked + .toggle-box::after { background: var(--color-accent); }
+.choice input:focus-visible + .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.choice:has(input:is(:disabled, [aria-disabled="true"])) { cursor: not-allowed; opacity: .6; }
+.choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+/* A state chip follows the name on its line; the name's words take the lines under it. */
+.choice-text:has(> .choice-tags) { flex-flow: row wrap; align-items: center; column-gap: var(--space-2); }
+.choice-text:has(> .choice-tags) > .choice-desc { flex-basis: 100%; }
+.choice-text > .choice-tags { gap: var(--space-1); }
+.choice-title { font-weight: var(--fw-medium); color: var(--color-ink); }
+.choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.choice-group { display: grid; gap: var(--space-2); }
+/* Its title is a sub-heading: 24 above, the cards' own gap counted, and 8 below. */
+.choice-group:not(:first-child) { margin-top: var(--space-4); }
+.choice-group-title { margin: 0; font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); }
+
+@container form (width >= 40rem) {
+  .form-table-row .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* A message about the whole item stands nearer its own row than the next. */
+  .form-table-row > .field-error { margin-block: calc(var(--space-2) * -1) var(--space-1); }
+  /* A message under one control: the row keeps its controls on one line, and the name level with them. */
+  .form-table-row:has(> .field .field-error) { align-items: start; padding-bottom: var(--space-2); }
+  .form-table-row:has(> .field .field-error) > :is(.form-row-label, .form-row-text):first-child { padding-block: calc((var(--control-md) - 1lh) / 2); }
+}
+@container form (width < 40rem) {
+  .form-table-names { display: none; }
+  .form-table-row { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); align-items: start; padding-block: var(--space-3); }
+  .form-table-row > :first-child { grid-column: 1 / -1; }
+}
+@container form (width < 480px) {
+  .form-row:not(.form-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+  /* A short control keeps its label's line; a hint has the width under both. */
+  .form-row-short > .form-row-text { display: contents; }
+  .form-row-short > .form-row-text > * { grid-column: 1 / -1; }
+  .form-row-short > .form-row-text > :first-child { grid-column: 1; }
+  .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
+  .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
+  /* Small buttons stay beside the words while those keep 11rem to wrap in, so the rows of one list look alike; with
+     less, or for a name or value that would break inside a word, the words take the width and the buttons the next line. */
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text { display: flex; flex: 1 1 11rem; min-width: auto; max-width: 100%; }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) { display: flex; flex-wrap: wrap; padding-bottom: var(--space-1); }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) > .form-row-control { margin: 0 0 var(--space-1) auto; }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text :is(.form-row-label, .form-row-value) { overflow-wrap: break-word; }
+  /* Anything after them (a command, a meter) has the whole width under both. */
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button) > :not(.form-row-text, .form-row-control, .form-row-end) { flex: 1 0 100%; min-width: 0; }
+  /* A row that opens keeps them together beside its switch, and beside its buttons' own line below. */
+  .form-row-short.open-row-head:has(> .open-row-control > .form-row-end) > .form-row-text { display: flex; }
+  /* Beside a number's box, a hint that fits stays under its label; a longer one has the width under both. The words and
+     the box share one cell, and a float the box's size keeps its place: a hint too wide for what is left goes below. */
+  .form-row-short:has(> .form-row-control .input-num) { grid-template-columns: minmax(0, 1fr); --form-short: 7.5rem; }
+  .form-row-short:has(> .form-row-control .limit-inf) { --form-short: calc(7.5rem + var(--space-2) + var(--control-md)); }
+  .form-row-short:has(> .form-row-control .input-num) > :is(.form-row-text, .form-row-control) { grid-area: 1 / 1; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-control { place-self: start end; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text { display: flow-root; padding: 0; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text::before { content: ""; float: inline-end; width: var(--form-short); height: var(--control-md); margin-inline-start: var(--space-3); }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > :first-child { padding-top: calc((var(--control-md) - 1lh) / 2); }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > .form-row-label { display: block; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > :not(:first-child, .visually-hidden) { display: flow-root; width: max-content; max-width: min(100%, var(--measure)); }
+  /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
+  .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
+  .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }
+  /* A tag under a long name stands clear of the hint. */
+  .form-row-text > .cluster:has(> .chip) + .form-row-hint,
+  .form-switch > :not(.toggle, .field-hint, .field-error, .visually-hidden) ~ .field-hint { margin-top: var(--space-1); }
+  /* The words stack; the chevron keeps the row's right edge, level with the middle of both. With controls that stay in
+     reach it follows them on their line, as it does when the row is open. */
+  .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle):not(:has(> .open-row-control > .form-row-end)) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
+  .open-row:not(.is-open) > .open-row-head > .open-row-control:not(:has(> .form-row-end)) > .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }
+  .open-row-value { padding-block: 0; }
+  /* No value to stack: buttons take the line under the words, at the end. */
+  .open-row > .open-row-head.form-row-short:has(> .open-row-control > .form-row-end .button) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-2); }
+  .open-row > .open-row-head.form-row-short:has(> .open-row-control > .form-row-end .button) > .open-row-control { grid-column: 1; grid-row: auto; margin-top: var(--space-1); }
+}
+/* A phone's buttons are 44px targets; one in a heading's line still adds no height. */
+@media (max-width: 767px) {
+  .form :is(.button-sm, .form-row-control .button, .form-row-end .button) { min-height: var(--control-md); }
+  .form :is(.form-head, .form-group-end) .button { min-height: var(--control-md); }
+  .form :is(.form-head, .form-group-end) .button-ghost { margin-block: calc(var(--space-3) * -1); }
+  .form-group-end { bottom: calc(100% + var(--space-2)); }
+}
+
+
 /* =============================================================================
    UTILITIES — small and curated. This is not a utility framework.
    ============================================================================= */
@@ -1614,9 +2098,8 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 .text-error   { color: var(--status-error); }
 .text-num     { font-variant-numeric: tabular-nums; }
 
-.surface { background: var(--color-surface); }
-.sunken  { background: var(--color-sunken); }
-.bordered{ border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); }
+.icon    { width: 20px; height: 20px; flex: none; stroke-width: var(--stroke-icon); vertical-align: middle; }
+.icon-sm { width: 16px; height: 16px; }
 
 .stack   { display: flex; flex-direction: column; gap: var(--space-4); }
 .stack-2 { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -1678,6 +2161,21 @@ details[open] > .tree-row .tree-twist { transform: rotate(90deg); }
 .measure { max-width: var(--measure); }
 .prose p,
 .prose li { max-width: var(--measure); }
+
+/* A command or a log: boxed, and wrapped so it never widens the page. */
+pre {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-sm);
+  background: var(--color-sunken);
+  color: var(--color-ink-2);
+  line-height: var(--lh-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+  tab-size: 2;
+}
 
 .visually-hidden {
   position: absolute;

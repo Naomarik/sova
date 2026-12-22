@@ -735,7 +735,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
           )}
         </Show>
         <Show when={!keysReadOnly()}>
-          <div class="kb-set-actions" data-item="keyboard.rename-set#cluster">
+          <div class="form-actions kb-set-actions" data-item="keyboard.rename-set#cluster">
             <button type="button" class="button button-sm" title="Make a new set from a copy of this one" data-local="New Set" data-item="keyboard.new-set#start" disabled={busyLock() !== null} aria-describedby={described()} onClick={startNew}>
               <Icon name="plus" small />
               New Set
@@ -813,7 +813,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const renderResetAll = (): JSX.Element => (
     <Show when={!keysReadOnly()}>
       <div class="kb-foot" data-item="keyboard.reset-all#foot">
-        <div class="kb-reset-row">
+        <div>
           <ButtonRow
             action={actions["keyboard.reset-all"]!}
             size="sm"
@@ -890,7 +890,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                   <h4 class="text-eyebrow kb-group-head" id={`kb-group-${groupName.replace(/\W+/g, "-")}`}>
                     {groupName}
                   </h4>
-                  <ul class="list kb-list">
+                  <ul class="list kb-list form-list-dense">
                     {/* By id, so a save redraws a row's key, not the row: focus stays where it was. */}
                     <For each={g().rows.map((x) => x.row.id)}>
                       {(id) => {

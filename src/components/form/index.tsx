@@ -36,20 +36,26 @@ interface FieldProps {
   describedBy?: string;
   class?: string;
   id?: string;
+  /**
+   * Drawn as a Settings row (SettingsDialog.css, .form-row): the label and its lines on the left, the control at the
+   * right. `short`: a control as wide as itself (a number). `wide`: the control on its own line under the words.
+   */
+  row?: "column" | "short" | "wide";
 }
 
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
 type Aria = { id: string; "aria-invalid": "true" | undefined; "aria-describedby": string | undefined };
-const FIELD_KEYS = ["label", "labelExtra", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "afterItem", "describedBy", "class", "id"] as const;
+const FIELD_KEYS = ["label", "labelExtra", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "afterItem", "describedBy", "class", "id", "row"] as const;
 
 /** A labelled field around one control: its hint, its one error sentence and its count. */
 function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.Element }) {
   const id = p.id ?? createUniqueId();
   const hint = createMemo(() => p.hint);
   const problem = () => p.error ?? (!p.errorOnly && p.rule && p.value !== undefined ? problemOf(p.rule, p.value, p.ruleLabel) : null);
-  const max = () => (p.rule?.kind === "text" && p.value !== undefined ? p.rule.max : null);
   const used = () => measured(p.rule as { trim?: boolean }, p.value ?? "");
+  // An empty box has nothing to count.
+  const max = () => (p.rule?.kind === "text" && p.value !== undefined && used() > 0 ? p.rule.max : null);
   // Getters, so the control is built once and its aria follows the value.
   const aria: Aria = {
     id,
@@ -60,26 +66,29 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
       return [p.describedBy, hint() && `${id}-hint`, problem() && `${id}-error`, max() !== null && `${id}-count`].filter(Boolean).join(" ") || undefined;
     },
   };
-  return (
-    <div class={cls("field", p.class)}>
-      {p.labelExtra !== undefined ? (
-        <div class="cluster">
-          <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
-            {p.label}
-          </label>
-          {p.labelExtra}
-        </div>
-      ) : (
+  const label = () =>
+    p.labelExtra !== undefined ? (
+      <div class="cluster">
         <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
           {p.label}
         </label>
-      )}
-      <Show when={p.afterClass} fallback={p.control(aria)}>
-        <div class={p.afterClass} data-item={p.afterItem}>
-          {p.control(aria)}
-          {p.after}
-        </div>
-      </Show>
+        {p.labelExtra}
+      </div>
+    ) : (
+      <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
+        {p.label}
+      </label>
+    );
+  const control = () => (
+    <Show when={p.afterClass} fallback={p.control(aria)}>
+      <div class={p.afterClass} data-item={p.afterItem}>
+        {p.control(aria)}
+        {p.after}
+      </div>
+    </Show>
+  );
+  const lines = () => (
+    <>
       <Show when={hint()}>
         <span class="field-hint" id={`${id}-hint`}>
           {hint()}
@@ -97,6 +106,23 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
           </span>
         )}
       </Show>
+    </>
+  );
+  if (p.row !== undefined)
+    return (
+      <div class={cls("field form-row", p.row !== "column" && `form-row-${p.row}`, p.class)}>
+        <div class="form-row-text">
+          {label()}
+          {lines()}
+        </div>
+        <div class="form-row-control">{control()}</div>
+      </div>
+    );
+  return (
+    <div class={cls("field", p.class)}>
+      {label()}
+      {control()}
+      {lines()}
     </div>
   );
 }
@@ -300,7 +326,7 @@ export function Choice(props: {
 }) {
   const name = createUniqueId();
   return (
-    <div role="radiogroup" aria-label={props.label} aria-labelledby={props.labelledBy} class={props.class}>
+    <div role="radiogroup" aria-label={props.label} aria-labelledby={props.labelledBy} class={cls(props.cards && "choices", props.class) || undefined}>
       <For each={props.options}>
         {(o) => {
           const input = <input type="radio" name={name} value={o.value} checked={props.value === o.value} disabled={props.disabled} onChange={() => props.onChange(o.value)} />;
@@ -312,11 +338,12 @@ export function Choice(props: {
                   label={<span>{o.label}<Show when={o.hint}><span class="field-hint"> · {o.hint}</span></Show></span>} />
               }
             >
-              <label class="mq-choice">
+              <label class="choice">
                 {input}
-                <span>
-                  <strong>{o.label}</strong>
-                  <span class="text-caption mq-choice-desc">{o.hint}</span>
+                <span class="toggle-box" aria-hidden="true" />
+                <span class="choice-text">
+                  <span class="choice-title">{o.label}</span>
+                  <Show when={o.hint}><span class="choice-desc">{o.hint}</span></Show>
                 </span>
               </label>
             </Show>

@@ -892,7 +892,7 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
   );
 });
 
-test("item 106: a model row's switch-form none checks the #none toggle's name, not None / A model cards", () => {
+test("item 106: a model row's switch-form none checks the #none toggle's name, not None / A model", () => {
   const page = {
     screen: "summaries",
     sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: …" } } }] }],
@@ -905,16 +905,15 @@ test("item 106: a model row's switch-form none checks the #none toggle's name, n
   assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback", false)), ["summaries.titles-fallback#none: draws no switch"]);
   // A radio still must be a named choice card: the switch is no card for it.
   assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback") + `<input type="radio" name="x" />`), ["summaries: a radio drawn outside a choice card the page names"]);
-  // Cards-form none is still checked: each card's radio named by its title and described by its hint.
-  const cardsPage = {
+  // A select-form none is still checked: each word is an option marked and named as the page says.
+  const selectPage = {
     screen: "summaries",
-    sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { none: { label: "None", hint: "No fallback." }, some: { label: "A model", hint: "Pick one." } } } }] }],
+    sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { form: "select", none: { label: "None" }, some: { label: "A model" } } } }] }],
   };
-  const card = (key: string, label: string, hint: string) =>
-    `<label class="choice" data-item="summaries.titles-fallback#${key}"><input type="radio" aria-labelledby="setting-summaries.titles-fallback-${key}-title" aria-describedby="setting-summaries.titles-fallback-${key}-desc" /><span class="choice-title" id="setting-summaries.titles-fallback-${key}-title">${label}</span><span class="choice-desc" id="setting-summaries.titles-fallback-${key}-desc">${hint}</span></label>`;
-  const cards = card("none", "None", "No fallback.") + card("model", "A model", "Pick one.");
-  assert.deepEqual(choiceCardProblems("summaries", cardsPage as never, cards), []);
-  assert.deepEqual(choiceCardProblems("summaries", cardsPage as never, card("none", "No model", "No fallback.") + card("model", "A model", "Pick one.")), ['summaries.titles-fallback#none: named "No model", not "None"']);
+  const select = (none: string) =>
+    `<fieldset data-item="summaries.titles-fallback"><select><option value="none" data-item="summaries.titles-fallback#none" selected>${none}</option><option value="some" data-item="summaries.titles-fallback#model">A model</option></select></fieldset>`;
+  assert.deepEqual(choiceCardProblems("summaries", selectPage as never, select("None")), []);
+  assert.deepEqual(choiceCardProblems("summaries", selectPage as never, select("No model")), ['summaries.titles-fallback#none: option says "No model", not "None"']);
   // A choice row's cards are still checked: a wrong sentence is red.
   const choicePage = {
     screen: "alignment",
@@ -931,7 +930,7 @@ test("item 106: a model row's switch-form none checks the #none toggle's name, n
   ]);
 });
 
-test("item 97: radios inside an editor's declared settings' rows are counted as choice cards (ModelRow none cards, choice cards, CompositeChoice option labels), and only there", () => {
+test("item 97: radios inside an editor's declared settings' rows are counted as choice cards (choice cards, CompositeChoice option labels), and only there", () => {
   const card = (mark: string, label: string) => {
     const dom = mark.replace(/[^a-z0-9]/gi, "-");
     return `<label class="choice" data-item="${mark}"><input type="radio" name="choice" aria-labelledby="${dom}-title" aria-describedby="${dom}-desc" /><span class="toggle-box" aria-hidden="true" /><span class="choice-text"><span class="choice-title" id="${dom}-title">${label}</span><span class="choice-desc" id="${dom}-desc">A line.</span></span></label>`;
@@ -947,9 +946,7 @@ test("item 97: radios inside an editor's declared settings' rows are counted as 
   const pausePage = { screen: "outreach", sections: [{ id: "pause", items: [{ editor: "pause", settings: ["outreach.paused"] }] }] };
   assert.deepEqual(choiceCardProblems("outreach", pausePage as never, editor("pause", card("outreach.sender#off", "Off"))), ["outreach: a radio drawn outside a choice card the page names"]);
   assert.deepEqual(choiceCardProblems("outreach", senderPage as never, card("outreach.sender#off", "Off")), ["outreach: a radio drawn outside a choice card the page names"]);
-  // (a) A ModelRow's copy.none cards inside an editor (Decisions' fallback editor draws its model row), and a choice row's cards.
-  const modelPage = { screen: "decisions", sections: [{ id: "fallback", items: [{ editor: "fallback", settings: ["decisions.fallback"] }] }] };
-  assert.deepEqual(choiceCardProblems("decisions", modelPage as never, editor("fallback", card("decisions.fallback#none", "None") + card("decisions.fallback#model", "A model"))), []);
+  // (a) A choice row's cards inside an editor.
   const choicePage = { screen: "alignment", sections: [{ id: "all", items: [{ editor: "eagerness", settings: ["alignment.eagerness"] }] }] };
   assert.deepEqual(choiceCardProblems("alignment", choicePage as never, editor("eagerness", card("alignment.eagerness#eager", "Eager") + card("alignment.eagerness#careful", "Careful"))), []);
 });
@@ -1362,7 +1359,7 @@ test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, name
     return form;
   };
   const row = (key: string, label: string) =>
-    `<div class="field setrow row-switch" data-item="models.providers-off#${key}"><label class="toggle toggle-switch spread"><span class="toggle-text"><span class="toggle-title">${label}</span></span><input type="checkbox" role="switch" id="setting-models.providers-off#${key}" checked><span class="toggle-box" aria-hidden="true"></span></label></div>`;
+    `<div class="field form-switch row-switch" data-item="models.providers-off#${key}"><label class="toggle toggle-switch spread"><span class="toggle-text"><span class="toggle-title">${label}</span></span><input type="checkbox" role="switch" id="setting-models.providers-off#${key}" checked><span class="toggle-box" aria-hidden="true"></span></label></div>`;
   const decls = [decl];
   assert.deepEqual(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("zai", "Enable Z.ai")] }], decls), [], "an item switch marked models.providers-off#zai and named Enable Z.ai passes");
   fault(switchListProblems("models", [{ out: row("zai", "Enable Z.ai"), forms: [formWith("groq", "Turn Groq off")] }], decls), "models.providers-off#groq", "Turn Groq off");
@@ -1508,9 +1505,9 @@ test("item 185: foldSummaryProblems names every declared fold whose summary is m
     "declared folds: folded sections and groups in page order, nested groups at their data-fold-group path",
   );
   const section = (id: string, summary: string, attrs: string, extra = "") =>
-    `<section class="sec" data-section="${id}"><div class="sec-head"><button type="button" class="fold-summary sec-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></div>${extra}</section>`;
+    `<section class="form-section" data-section="${id}"><div class="form-head"><button type="button" class="fold-summary sec-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></div>${extra}</section>`;
   const group = (path: string, summary: string, attrs: string) =>
-    `<fieldset class="field row-group fold-group" data-fold-group="${path}"><legend class="legend"><button type="button" class="fold-summary group-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></legend></fieldset>`;
+    `<fieldset class="field row-group fold-group" data-fold-group="${path}"><legend class="form-legend"><button type="button" class="fold-summary group-fold" ${attrs}><span class="fold-summary-text">${summary}</span></button></legend></fieldset>`;
   const good = section("a", "Alpha", 'data-local="Fold"') + group("a/0", "Inner", 'data-fold="exclusive"') + group("a/0.0", "Nested", 'data-local="Fold"');
   assert.deepEqual(foldSummaryProblems(page, good, new Set(["b"])), [], "every declared summary present and usable passes; the hidden section b is skipped");
   assert.deepEqual(
@@ -1530,16 +1527,16 @@ test("item 185: foldSummaryProblems names every declared fold whose summary is m
 test("item 75: R1 checks a section's head reset is drawn inside the section head with its mark and label", () => {
   const page = { screen: "overseer", sections: [{ id: "q", title: "Quick actions", reset: { settings: ["overseer.quick-actions"], label: "Reset to Defaults", part: "overseer.quick-actions#reset" }, items: [] }] } as never;
   const good =
-    '<section class="sec" data-section="q"><div class="sec-head"><div class="cluster"><h3 class="sec-title">Quick actions</h3><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button" class="button button-ghost">Reset to Defaults</button></div></div><span class="sec-scope scope"></span></div></section>';
+    '<section class="form-section" data-section="q"><div class="form-head"><div class="cluster"><h3 class="form-title">Quick actions</h3><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button" class="button button-ghost">Reset to Defaults</button></div></div><span class="settings-scope"></span></div></section>';
   assert.deepEqual(sectionResetProblems("overseer", page, good), []);
   const body =
-    '<section class="sec" data-section="q"><div class="sec-head"><h3 class="sec-title">Quick actions</h3></div><div class="sec-body"><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button">Reset to Defaults</button></div></div></section>';
+    '<section class="form-section" data-section="q"><div class="form-head"><h3 class="form-title">Quick actions</h3></div><div class="form-body"><div class="cluster" data-item="overseer.quick-actions#reset"><button type="button">Reset to Defaults</button></div></div></section>';
   assert.deepEqual(sectionResetProblems("overseer", page, body), [
     "q: its head reset (overseer.quick-actions#reset) isn't drawn inside the section head",
     'q: its head reset doesn\'t say "Reset to Defaults" in the section head',
   ]);
-  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="q"></section>'), ["q: a section with a head reset draws no section head"]);
-  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="sec" data-section="other"></section>'), [], "a section not drawn in this render is checked in its own state");
+  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="form-section" data-section="q"></section>'), ["q: a section with a head reset draws no section head"]);
+  assert.deepEqual(sectionResetProblems("overseer", page, '<section class="form-section" data-section="other"></section>'), [], "a section not drawn in this render is checked in its own state");
 });
 
 test("item 71: R1 checks a number row's after mark carries the text of the view or fact it names", () => {

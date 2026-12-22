@@ -725,8 +725,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
   .settings-foot-edit { order: 2; }
   .settings-foot-edit:first-of-type { margin-left: auto; }
 }
-/* A section heading's own action (Reset to Defaults), and the hint that goes with it. */
-.settings-head-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 .settings-modal .settings-tabs { overflow-y: auto; position: relative; }
 @media (max-width: 767px) {
   /* Folded, the modal is a sheet pinned to the bottom edge and base.css caps it at 85dvh. Same
@@ -737,11 +735,10 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* A count, not a sentence: the field is as wide as the number it holds plus its spinner, so the
    Settings panel doesn't offer a 500px box for two digits. */
 .settings-field { max-width: 22rem; }
-.input-num { width: 7.5rem; font-variant-numeric: tabular-nums; }
 
 /* Settings → Public links (PublicLinksSettings). The Address row is one line that wraps: the
-   address, its state chip, its source. Front and Local port sit side by side where they fit. */
-.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; align-items: baseline; }
+   address, its state chip, its source. */
+dl.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; align-items: baseline; }
 .public-links-address dt { font-size: var(--fs-caption); font-weight: var(--fw-medium); color: var(--color-ink-2); }
 .public-links-address dt.visually-hidden + dd { grid-column: 1 / -1; }
 /* These single-card groups repeat the card name. Keep the group's accessible heading. */
@@ -752,20 +749,11 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .public-links-address dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .public-links-url { overflow-wrap: anywhere; color: var(--color-ink); }
 .public-links-source { font-size: var(--fs-caption); color: var(--color-ink-muted); }
-/* Radios, drawn round as in Themes' size choice (base.css: .toggle-radio is not ported); the row is the target. */
-.public-links-route { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.public-links-route > legend { padding: 0; margin-bottom: var(--space-1); }
-:is(.public-links-choice, .public-links-choices > .toggle) { justify-content: flex-start; align-items: flex-start; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-2) 0; }
-:is(.public-links-choice, .public-links-choices > .toggle) .toggle-box { flex: none; margin-top: 2px; order: -1; }
-/* A route is a radio (round, a dot); a visitor switch is a checkbox (square, a tick). */
-:is(.public-links-choice, .public-links-choices > .toggle) input[type="radio"] ~ .toggle-box { border-radius: var(--r-full); }
-:is(.public-links-choice, .public-links-choices > .toggle) input[type="radio"]:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
-:is(.public-links-choice, .public-links-choices > .toggle) input[type="checkbox"] ~ .toggle-box { position: relative; }
-:is(.public-links-choice, .public-links-choices > .toggle) input[type="checkbox"]:checked ~ .toggle-box::after { content: ""; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid var(--color-on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.public-links-choice { justify-content: flex-start; align-items: flex-start; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-2) 0; }
+.public-links-choice .toggle-box { flex: none; margin-top: 2px; order: -1; }
 .public-links-choice-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .public-links-choice-name { color: var(--color-ink); }
 .public-links-choice-meta { font-size: var(--fs-caption); color: var(--color-ink-muted); }
-.public-links-gateway { gap: var(--space-4); }
 /* Where links open (OpensAt.tsx): one radio list in sections, each section under a micro caps label.
    An option not set up is greyed in its words, never only by tint: its row says "Needs setup". It
    stays a full-ink target, selectable. */
@@ -789,67 +777,18 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .opens-at-install { overflow-wrap: anywhere; }
 .opens-at-broken { display: flex; flex-direction: column; gap: var(--space-1); }
 .opens-at-preview-note { margin: 0; }
-/* Settings → Outreach's sender panel (§app.settings-dialog/outreach): the state, its figures, and each
-   control with what it does on the line beside it (wrapping under it when the pane is narrow). */
-.outreach-sender { display: flex; flex-direction: column; gap: var(--space-2); }
-.outreach-state { display: flex; align-items: flex-start; gap: var(--space-2); }
-.outreach-state .chip { flex: none; }
-.outreach-state-text { color: var(--color-ink); }
-.outreach-facts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-caption); color: var(--color-ink-muted); }
-.outreach-controls { display: flex; flex-direction: column; gap: var(--space-2); }
-.outreach-control { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); row-gap: var(--space-1); }
-.outreach-control > .button { flex: none; }
-.outreach-control > .field-hint { flex: 1 1 16rem; min-width: 0; }
-.outreach-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-/* Settings → Outreach's senders (§app.outreach/sender-list) and Link a Phone (§app.outreach/sender-link). */
-.outreach-settings fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
-.outreach-settings fieldset.field > legend { padding: 0; margin-bottom: var(--space-1); }
-.sender-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
-.sender-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sender-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.sender-row-number { font-size: var(--fs-caption); color: var(--color-ink-2); }
-.sender-row-facts { font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.sender-row-facts:empty { display: none; }
-.sender-link { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--r-md); background: var(--color-surface); }
-.sender-link-qr { width: calc(var(--space-8) * 5); max-width: 100%; height: auto; align-self: flex-start; color: light-dark(var(--color-ink), var(--color-surface)); }
-.sender-link-code { margin: 0; font-family: var(--font-mono); font-size: var(--fs-display-l); letter-spacing: 0.08em; color: var(--color-ink); }
-.sender-link-steps { margin: 0; color: var(--color-ink); }
-.sender-link-phone { max-width: 22rem; }
 .public-links-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .public-links-row .settings-field { flex: 1 1 12rem; }
-.public-links-port { max-width: 9rem; }
-.public-links-front { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-bg); min-width: 0; }
-.public-links-front-title { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold); color: var(--color-ink); }
-.public-links-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }
-.public-links-step { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.public-links-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.public-links-step-label { font-weight: var(--fw-medium); color: var(--color-ink); margin-right: auto; }
 .public-links-step-text { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--r-sm); background: var(--color-sunken); font-family: var(--font-mono); font-size: var(--fs-mono); line-height: var(--lh-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-ink); }
 /* Folded, the rail is a horizontal strip: "Public links" stays one line like the one-word tabs. */
 @media (max-width: 767px) { .settings-tab { white-space: nowrap; } }
-.public-links-accept { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.public-links-accept > legend { padding: 0; margin-bottom: var(--space-1); }
-.public-links-accept-modes { display: flex; flex-wrap: wrap; column-gap: var(--space-5); }
-.public-links-accept-list { margin: 0; padding: 0 0 0 var(--space-3); list-style: none; }
-.public-links-check { justify-content: flex-start; gap: var(--space-3); }
-.public-links-check .toggle-box { order: -1; flex: none; }
-/* A tick, not just a filled square (never hue alone). */
-.public-links-check .toggle-box { position: relative; }
-.public-links-check input:checked ~ .toggle-box::after { content: ""; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid var(--color-on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.public-links-routed { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.public-links-routed-list { margin: 0; padding: 0; }
-.public-links-routed-row { display: flex; align-items: center; gap: var(--space-3); }
-.public-links-routed-row .list-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.public-links-verify { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 
-/* Unlock screen (components/Unlock): the "What are you pasting?" choice is two round radios,
-   drawn like Settings' size choice and Public links' route choice (base.css: the skill's
-   .toggle-radio is not ported); the whole row is the target. */
+/* Unlock screen (components/Unlock): the "What are you pasting?" choice is two radios; the whole row
+   is the target. */
 .unlock-route { margin: 0; padding: 0; border: 0; min-width: 0; }
 .unlock-route > legend { padding: 0; margin-bottom: var(--space-1); }
 .unlock-choice { justify-content: flex-start; align-items: flex-start; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-2) 0; }
-.unlock-choice .toggle-box { border-radius: var(--r-full); flex: none; margin-top: 2px; order: -1; }
-.unlock-choice input:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
+.unlock-choice .toggle-box { flex: none; margin-top: 2px; order: -1; }
 .unlock-choice-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .unlock-choice-name { color: var(--color-ink); }
 .unlock-choice-meta { font-size: var(--fs-caption); color: var(--color-ink-muted); }
@@ -1246,7 +1185,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
   .setup-slash-desc { display: none; }
   .setup-toggle .approval-switch-word { display: none; }
 }
-.profile-warn { color: var(--status-warn, var(--color-ink-2)); }
 /* A new session's worktrees line under the footnote (§chat.transcript/empty-worktrees): plain status. */
 .empty-worktrees-line { margin: var(--space-2) 0 0; font-size: var(--fs-caption); color: var(--color-ink-muted); }
 /* The project page's Remove Anyway listing: each folder in mono on its own line, its reason under it. */
@@ -1320,25 +1258,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 }
 .profile-shelf-name { font-weight: var(--fw-medium); color: var(--color-ink); }
 .profile-shelf-project { color: var(--color-ink-muted); }
-/* Settings → Profiles. */
-.profiles-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; }
-.profiles-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: var(--stroke-thin) solid var(--color-border);
-}
-.profiles-row-main { display: flex; flex-direction: column; min-width: 0; }
-.profiles-row-name { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.profiles-row-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
-.profiles-row-file { overflow-wrap: anywhere; }
-.profiles-row-ask { font-size: var(--fs-caption); color: var(--status-warn); }
-.profiles-row-error { font-size: var(--fs-caption); color: var(--status-error); overflow-wrap: anywhere; }
-.profiles-row-problem > .icon { color: var(--status-error); }
-.profiles-group-head { margin: var(--space-4) 0 var(--space-1); }
-@media (max-width: 640px) { .profiles-row { grid-template-columns: auto 1fr; } .profiles-row-actions { grid-column: 1 / -1; justify-content: flex-start; } }
 .session-sender a { max-width: 48ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-sender { max-width: 100%; min-width: 0; }
 .session-sender > span { min-width: 0; white-space: nowrap; }
@@ -1373,15 +1292,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .setup-context .icon-twist { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
 .setup-context[open] > summary .icon-twist { transform: rotate(90deg); }
 .setup-context + .setup-group { border-top: 1px solid var(--color-border); }
-/* Several numbers (§app.outreach/sender-list): the default's mark, Manage, the managed number's head, Add a Number. */
-.sender-row { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--space-3); row-gap: var(--space-1); }
-.sender-row > .public-links-choice { flex: 1 1 14rem; min-width: 0; }
-.sender-row > .settings-field { flex-basis: 100%; }
-.sender-row-manage { flex: none; }
-.sender-row-default { font-size: var(--fs-caption); color: var(--color-ink-2); }
-.sender-manage { display: flex; flex-direction: column; gap: var(--space-2); }
-.sender-manage-head { margin: 0; font-size: var(--fs-body); font-weight: 600; }
-.sender-add { display: flex; flex-direction: column; gap: var(--space-2); }
 
 
 /* ── Memory (§chat.mode-menu/memory-panel, §chat.composer/memory-status, §chat.transcript/recall-rows,
@@ -1511,8 +1421,7 @@ html, body { overflow: clip; overscroll-behavior: none; }
 }
 .mode-approval .mode-menu-foot-line .text-mono { overflow-wrap: anywhere; }
 
-/* ---- UPDATES. The dot on the Settings buttons, the note after an upgrade, and Settings →
-   General's Updates section. ---------------------------------------------------------------- */
+/* ---- UPDATES. The dot on the Settings buttons and the General tab. ------------------------- */
 
 /* A small accent dot at the gear's top right: an update this copy can install. Static. */
 .button:has(> .update-dot) { position: relative; }
@@ -1527,28 +1436,14 @@ html, body { overflow: clip; overscroll-behavior: none; }
   box-shadow: 0 0 0 2px var(--color-surface);
   pointer-events: none;
 }
-/* Inside Settings the same dot sits in the line: at the end of the General tab, after the Updates heading. */
-.settings-tab .update-dot,
-.settings-type-title .update-dot {
+/* Inside Settings the same dot sits in the line, at the end of the General tab. */
+.settings-tab .update-dot {
   position: static;
   display: inline-block;
   flex: none;
   box-shadow: none;
 }
 .settings-tab .update-dot { margin-inline-start: auto; }
-.settings-type-title .update-dot { margin-inline-start: var(--space-2); vertical-align: middle; }
-.settings-updates {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  margin-top: var(--space-2);
-  border-top: var(--stroke-thin) solid var(--color-border);
-}
-/* Settings → General's Agents' CPU: "Agents may use at most [N] of 16 cores" on one line. */
-.agent-cpu-row { display: flex; align-items: center; gap: var(--space-3); }
-.agent-cpu-row > .input { flex: 0 1 6rem; min-width: 0; }
-.agent-cpu-of { color: var(--color-ink-2); }
 /* Access → Networks: "Add a range" [10.224.0.0/22] [Trust Range…], wrapping under the box when narrow. */
 .access-range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .access-range-row > .input { flex: 1 1 12rem; min-width: 0; }
@@ -1556,26 +1451,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .access-net-row { flex-wrap: wrap; row-gap: var(--space-2); }
 .access-net-main { flex: 1 1 14rem; min-width: 0; }
 .access-net-meta { white-space: normal; overflow-wrap: anywhere; }
-.settings-updates-running { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.settings-updates-version { font-weight: var(--fw-medium); }
-.settings-updates-sha { font-family: var(--font-mono); font-size: var(--fs-mono); color: var(--color-ink-muted); }
-.settings-updates-status p { margin: 0; }
-.settings-updates-checked { font-size: var(--fs-caption); color: var(--color-ink-2); }
-.settings-updates-offer { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
-.settings-updates-confirm { display: flex; flex-direction: column; gap: var(--space-2); }
-/* base.css has no .button-row rule: Check Now beside Release Notes, a confirm's two buttons. */
-.settings-updates .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.settings-server-status p { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-2); }
-.settings-updates-confirm p { margin: 0; max-width: var(--measure); }
-.settings-updates-progress p { margin: 0 0 var(--space-2); }
-.settings-updates-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--fs-caption); color: var(--color-ink-muted); }
-.settings-updates-steps li::before { content: "○ "; }
-.settings-updates-steps li.done { color: var(--color-ink-2); }
-.settings-updates-steps li.done::before { content: "✓ "; }
-.settings-updates-steps li.now { color: var(--color-ink); font-weight: var(--fw-medium); }
-.settings-updates-steps li.now::before { content: "● "; }
-.settings-updates-form { display: flex; flex-direction: column; gap: var(--space-2); }
-.settings-updates-toggle { align-self: flex-start; width: fit-content; }
 
 /* ── The run-status row's two ends (§app.overseer/confirm, §chat.alignment/chip) ─────────────────
    The right-hand cluster ("3 of 10 running", the card chip, the alignment chip, the inputs trigger
@@ -2070,12 +1945,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
   .mq-run-steps { column-gap: var(--space-2); }
 }
 
-/* A choice row: a radio and its words, the whole row the target. */
-.mq-choice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border: 1.5px solid var(--color-border); border-radius: var(--r-md); cursor: pointer; min-height: var(--tap-min); }
-.mq-choice:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-tint); }
-.mq-choice input { margin-top: 3px; accent-color: var(--color-accent); }
-.mq-choice > span { display: grid; gap: var(--space-1); }
-.mq-choice-desc { color: var(--color-ink-2); }
 /* Land ▾: the menu's panel sits after its trigger inside the split, so the trigger isn't :last-child;
    give it back the split's closing edge. */
 .wt-queue-split > .button[aria-haspopup="menu"] {

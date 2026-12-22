@@ -107,6 +107,39 @@ describe("every field row while the screen reads", () => {
   }
 });
 
+describe("a value that isn't read is never drawn", () => {
+  // A switch's neither-on-nor-off look is a DOM property, so the browser holds it, with every other control of whole
+  // screens (server/forms-dialog-frame-browser.integration.test.ts, "a read that hasn't landed…").
+  const kinds = [
+    ["choice", "alignment.eagerness", (field: any) => rows.ChoiceRow({ field, copy: eagerCopy })],
+    ["select", "memory.size-uniichat", (field: any) => choiceSelect.ChoiceSelectRow({ field, copy: { as: "select" } })],
+  ] as const;
+  /** What the control claims now: a chosen card, or the option a select shows, which is its first when none is selected. */
+  const claims = (d: ReturnType<typeof domOf>): string[] => [
+    ...d.byAttr("type", "radio").filter((c) => d.checked(c)).map((c) => `checked ${d.attr(c, "value") ?? ""}`),
+    ...d.byTag("select").map((s) => (d.options(s).find((o) => o.selected) ?? d.options(s)[0]!).text).filter((text) => text !== ""),
+  ];
+  for (const [kind, id, draw] of kinds) {
+    test(`${kind}: nothing while reading or after a failed read, and off; its value once read`, async () => {
+      const form = createForm(
+        { screen: id.split(".")[0], label: "Test", save: SETTINGS[id].save, settings: [id], read: async () => { throw new Error("no"); }, write: async () => ({ ok: true }) } as unknown as FormSpec<any>,
+        async () => Response.json({}),
+        plainCells,
+      );
+      const drawn = () => domOf(() => draw(form.field(id as never)));
+      const unread = drawn();
+      assert.deepEqual(claims(unread), [], "while it reads");
+      await form.load();
+      assert.notEqual(form.loadError(), null, "the read failed");
+      const failed = drawn();
+      assert.deepEqual(claims(failed), [], "after a failed read");
+      for (const d of [unread, failed]) assert.ok(d.controls().every((c) => d.disabled(c)), "and off");
+      const read = await bindForTest(id, { stored: SETTINGS[id].default });
+      assert.equal(claims(domOf(() => draw(read))).length, 1, "once read, its value shows");
+    });
+  }
+});
+
 describe("switch row", () => {
   test("default: label, switch off, hint as #applies with the when placeholder, no changed word", async () => {
     const field = await bindForTest("alignment.visuals", { stored: false });
@@ -498,6 +531,7 @@ describe("text row", () => {
 
   test("a box nobody typed in isn't red, though its rule needs a value once typed (a setting that holds none)", async () => {
     const field = await bindForTest("mesh.host-name", { stored: null });
+    const one = await bindForTest("mesh.host-name", { typed: "v" });
     assert.equal(field.problem(), null);
     const d = domOf(() => rows.TextRow({ field }));
     const input = d.one("input");
@@ -505,7 +539,9 @@ describe("text row", () => {
     assert.equal(d.aria(input, "invalid"), undefined);
     assert.equal(d.byMark("mesh.host-name#problems").length, 0);
     assert.ok(!d.text(d.root).includes("needs a name"));
-    assert.ok(d.text(d.mark("mesh.host-name")).includes("0 / 80"), "its count still shows");
+    assert.ok(!d.text(d.root).includes("/ 80"), "an empty box has nothing to count");
+    const typed = domOf(() => rows.TextRow({ field: one }));
+    assert.ok(typed.text(typed.mark("mesh.host-name")).includes("1 / 80"), "the count is there from the first character");
   });
 
   test("a secret's box hides what was typed, never spellchecked or filled in; any other box is plain text", async () => {
@@ -646,12 +682,12 @@ describe("fact row", () => {
     loading: over.loading ?? (() => false),
     error: over.error ?? (() => null),
   });
-  // The value slot is structural: the fact row draws its label, its optional hint, then its one value slot as the
-  // last element child, in every state; the height check compares the row frame around that slot.
+  // The value slot is structural: the fact row draws its words (label, optional hint), then its control cell holding
+  // the one value slot, in every state; the height check compares the row frame around that slot.
   const valueSlot = (d: ReturnType<typeof domOf>) => {
     const row = d.mark("memory.how-it-works");
     const elements = row.children.filter((c) => c.tag !== "#text");
-    const slot = elements[elements.length - 1]!;
+    const slot = elements[elements.length - 1]!.children.filter((c) => c.tag !== "#text")[0]!;
     assert.equal(slot.tag, "span", "the value slot is a span");
     return slot;
   };
@@ -1074,7 +1110,7 @@ test("item 24: a choice row drawn as a select lists its choices as <option>s mar
   const form = await formWith(128);
   const field = form.field(ID) as never;
   const d = domOf(() => selectRow.ChoiceOutsideRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
-  const root = d.mark(ID, "fieldset");
+  const root = d.mark(ID, "div");
   assert.equal(d.attr(root, "data-item"), ID);
   assert.equal(d.byAttr("type", "radio").length, 0, "a select row draws no radio cards");
   const options = optionList(d);
@@ -1163,7 +1199,7 @@ test("item 24: R1 reads the screen's values export by name (R1Parts.values) and 
   // Without the values prop the outside hint's placeholders throw, naming the setting and placeholder.
   assert.throws(
     () => html(() => screen.PageView({ page, forms: [form], words: screen.words, rowDrawers: screen.rowDrawers } as never)),
-    /settings kit: memory\.size-uniichat's outside label needs a value for \{range\}: pass values/,
+    /settings kit: memory\.size-uniichat's outside (?:label|hint) needs a value for \{range\}: pass values/,
   );
 });
 

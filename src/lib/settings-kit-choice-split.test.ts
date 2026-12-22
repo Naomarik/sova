@@ -45,7 +45,7 @@ test("item 158: each choice-select path lives in its own module and refuses a ro
   const plain = await bindForTest("memory.size-uniichat", { stored: 128 });
   const outsideCopy = { as: "select", choices: { "128": { label: "128" } }, outside: "{range}" } as never;
   assert.throws(() => html(() => core.ChoiceSelectRow({ field: plain, copy: outsideCopy } as never)), /memory\.size-uniichat is an outside select row: pass CHOICE_OUTSIDE_DRAWER as rowDrawers\.select/);
-  assert.match(html(() => outside.ChoiceOutsideRow({ field: plain, copy: outsideCopy, values: () => ({ range: "128" }) } as never)), /<fieldset class="field row-choice row-select"/);
+  assert.match(html(() => outside.ChoiceOutsideRow({ field: plain, copy: outsideCopy, values: () => ({ range: "128" }) } as never)), /<div class="field form-row row-select"/);
   // optionsFrom select: only the optionsFrom module draws it; outside/core/cards name the right drawer.
   const form = await ofForm();
   const setsField = form.field("keyboard.set" as never) as never;

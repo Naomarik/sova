@@ -1,6 +1,6 @@
 import { onCleanup, onMount, For, Show, type JSX } from "solid-js";
 import type { PushDevice } from "../../shared/protocol";
-import type { ActionBinding, EditorProps, FormBinding } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FormBinding, RowBinding } from "../../shared/settings-kit";
 import { deletePushSubscription } from "../lib/api";
 import { relativeTime, tildePath } from "../lib/format";
 import { notificationsForm } from "../lib/notifications-draft";
@@ -22,9 +22,11 @@ import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords } from "./form/page";
 import { GROUP_DRAWER } from "./form/group";
-import { rowBusy, SwitchRow, TextRow } from "./form/rows";
+import { TextField } from "./form";
+import { boxProps, rowBusy, SwitchRow, type LinesCopy } from "./form/rows";
 import { ButtonRow } from "./form/button-row";
-import { Chip, CopyButton } from "./ui";
+import { StatusPanel } from "./form/status-panel";
+import { StoredIn } from "./form/stored-in";
 import "./NotificationsSettings.css";
 
 /** The words Notifications' form failures are said in (NOT-003, NOT-035). */
@@ -38,136 +40,130 @@ export const NOTIFICATIONS_WORDS: FormWords = {
 export const NOTIFICATIONS_ROW_DRAWERS = { group: GROUP_DRAWER };
 
 /**
- * A declared action's button cluster: the kit's ButtonRow over the declared ActionBinding, its row marked with the
- * action's parity target (an action's own mark is on its button too; the wrapper holds the hint and the busy words).
- * A failed action carries its failure part (`notifications.enable-device#failed`) on the cluster, around the reason
- * ButtonRow draws.
+ * This device: one status panel, its state or the support or permission blocker, and Enable / Turn Off
+ * (NOT-005…NOT-013). A failed action's reason opens under the state's line, inside `notifications.enable-device#failed`.
  */
-function ActionBlock(props: { action: ActionBinding; part: string; failedPart?: string; hint?: string; name?: string }) {
-  return (
-    <div class="notifications-action" data-item={props.failedPart && props.action.error() ? props.failedPart : props.part}>
-      <ButtonRow action={props.action} hint={props.hint} name={props.name} />
-    </div>
-  );
-}
-
-/** This device: this browser's standing, the support or permission blocker, and Enable / Turn Off (NOT-005…NOT-013). */
 function ThisDevice(props: { source: NotificationsViewSource }) {
   const source = props.source;
   const info = () => source.info();
-  const warning = () => supportWarning(source.support());
   const on = () => {
     const id = source.thisDeviceId();
     return !!id && !!info()?.devices.some((d) => d.id === id);
   };
-  const words = () => thisDeviceWords(on());
+  const blocker = (): { part: string; text: string } | null =>
+    supportWarning(source.support()) ?? (source.permission() === "denied" ? { part: "blocked", text: BLOCKED_TEXT } : null);
+  const Act = (p: { action: ActionBinding; look?: "primary" }) => (
+    <div data-item={p.action.error() ? "notifications.enable-device#failed" : p.action.decl.id}>
+      <ButtonRow action={p.action} look={p.look} />
+    </div>
+  );
   return (
     <Show when={info()}>
-      <Show when={warning()}>
-        {(w) => (
-          <p class="field-hint notifications-device-warning" data-item={`notifications.enable-device#${w().part}`}>
-            {w().text}
-          </p>
-        )}
-      </Show>
-      <Show when={source.support() === "ok"}>
-        <Show
-          when={source.permission() !== "denied"}
-          fallback={
-            <p class="field-hint notifications-device-warning" data-item="notifications.enable-device#blocked">
-              {BLOCKED_TEXT}
-            </p>
-          }
-        >
-          <div class="push-this-device notifications-this-device" data-item="notifications.this-device#block">
-            <p class="push-status" data-item="notifications.this-device">
-              <Chip tone={on() ? "success" : undefined}>{words().word}</Chip>
-              <span>{words().line}</span>
-            </p>
-            <Show
-              when={on()}
-              fallback={<ActionBlock action={source.enable} part="notifications.enable-device" failedPart="notifications.enable-device#failed" />}
-            >
-              <ActionBlock action={source.disable} part="notifications.disable-device" failedPart="notifications.enable-device#failed" />
-            </Show>
+      <Show
+        when={blocker()}
+        fallback={
+          <div data-item="notifications.this-device#block">
+            <StatusPanel
+              icon="bell"
+              tone={on() ? "success" : "quiet"}
+              title={thisDeviceWords(on()).word}
+              meta={thisDeviceWords(on()).line}
+              mark="notifications.this-device"
+              live
+              actions={
+                <Show when={on()} fallback={<Act action={source.enable} look="primary" />}>
+                  <Act action={source.disable} />
+                </Show>
+              }
+            />
           </div>
-        </Show>
+        }
+      >
+        {(b) => <StatusPanel icon="info" title={b().text} mark={`notifications.enable-device#${b().part}`} />}
       </Show>
     </Show>
   );
 }
 
-/** Devices: the registered devices with Remove, then Send Test and its result (NOT-014…NOT-019). */
+/** Devices: one list, a short row each with Remove, then Send Test and its result (NOT-014…NOT-019). */
 function Devices(props: { source: NotificationsViewSource }) {
   const source = props.source;
   const info = () => source.info();
   const devices = () => info()?.devices ?? [];
   const hasContact = () => !!info()?.settings.contact;
-  const result = () => source.testResult();
+  const Device = (p: { dev: PushDevice }) => {
+    const remove = source.remove(p.dev);
+    return (
+      <li class="form-row form-row-short">
+        <div class="form-row-text">
+          <span class="cluster">
+            <span class="form-row-label">{p.dev.label}</span>
+            <Show when={p.dev.id === source.thisDeviceId()}>
+              <span class="chip">This device</span>
+            </Show>
+          </span>
+          <span class="form-row-hint">
+            Added {relativeTime(p.dev.createdAt)}.
+            <Show when={!lastTryFailed(p.dev) && p.dev.lastOkAt}>{(t) => <> Last delivered {relativeTime(t())}.</>}</Show>
+          </span>
+          <Show when={lastTryFailed(p.dev)}>
+            <span class="field-error" data-item="notifications.devices#last-failed">
+              Last try failed: {asSentence(p.dev.lastError!)}
+            </span>
+          </Show>
+          {/* A failed Remove is said in the row's words, so the buttons of all rows stay in one column. */}
+          <Show when={remove.error()}>
+            {(err) => (
+              <span class="field-error" role="alert">
+                {err().message}
+              </span>
+            )}
+          </Show>
+        </div>
+        <div class="form-row-control">
+          <ButtonRow action={remove} name={`Remove ${p.dev.label}`} errorPlacement="slot" />
+        </div>
+      </li>
+    );
+  };
   return (
     <Show when={info()}>
-      <div data-item="notifications.devices#block">
-      <Show when={devices().length > 0} fallback={<p class="field-hint" data-item="frame:notifications#empty">No devices yet.</p>}>
-        <ul class="push-devices notifications-devices" data-item="notifications.devices">
-          <For each={devices()}>
-            {(dev) => (
-              <li class="push-device">
-                <div class="push-device-text">
-                  <span class="push-device-name">
-                    {dev.label}
-                    <Show when={dev.id === source.thisDeviceId()}>
-                      <span class="field-hint"> · this device</span>
-                    </Show>
-                  </span>
-                  <span class="push-device-fact">
-                    Added {relativeTime(dev.createdAt)}.{" "}
-                    <Show when={lastTryFailed(dev)} fallback={<Show when={dev.lastOkAt}>{(t) => <>Last delivered {relativeTime(t())}.</>}</Show>}>
-                      <span class="push-device-error" data-item="notifications.devices#last-failed">
-                        Last try failed: {dev.lastError}
-                      </span>
-                    </Show>
-                  </span>
-                </div>
-                <ActionBlock action={source.remove(dev)} part="notifications.remove-device" name={`Remove ${dev.label}`} />
-              </li>
+      <div class="form-stack" data-item="notifications.devices#block">
+        <Show when={devices().length > 0} fallback={<p class="form-empty" data-item="frame:notifications#empty">No devices yet.</p>}>
+          <ul class="form-list" data-item="notifications.devices">
+            <For each={devices()}>{(dev) => <Device dev={dev} />}</For>
+          </ul>
+        </Show>
+        <div class="stack-2">
+          <div class="form-actions">
+            <ButtonRow action={source.sendTest} hint={!hasContact() ? "Save a contact address first." : undefined} />
+          </div>
+          <Show when={source.testResult()}>
+            {(r) => (
+              <p class="field-hint" role="status" data-item="notifications.send-test#result">
+                {testSummary(r())}
+              </p>
             )}
-          </For>
-        </ul>
-      </Show>
-      <div class="settings-delegate-actions notifications-send-test">
-        <ActionBlock action={source.sendTest} part="notifications.send-test" hint={!hasContact() ? "Save a contact address first." : undefined} />
-      </div>
-      <Show when={result()}>
-        {(r) => (
-          <p class="field-hint" role="status" data-item="notifications.send-test#result">
-            {testSummary(r())}
-          </p>
-        )}
-      </Show>
+          </Show>
+        </div>
       </div>
     </Show>
   );
 }
 
-/** Stored in: the settings file the server reads, shortened to home, with Copy Path (NOT-036). */
-function StoredIn(props: { source: NotificationsViewSource }) {
-  const info = () => props.source.info();
-  const shown = () => (info() ? tildePath(info()!.file, home()) : "");
+/** One of the quiet hours' two times: a box as wide as a time, at the end of its line. */
+function TimeRow(props: { field: RowBinding<string>; placeholder: string }) {
+  const id = props.field.decl.id;
   return (
-    <Show when={info()}>
-      <div class="settings-delegate-file notifications-stored-in" data-item="frame:notifications#stored-in">
-        <span>
-          Stored in <code>{shown()}</code>.
-        </span>
-        <CopyButton label="Copy Path" text={() => shown()} onCopy={(t) => props.source.copyPath(t)} />
-      </div>
-    </Show>
+    <div class="row-text" data-item={id} aria-busy={rowBusy(props.field)}>
+      <TextField {...boxProps(props.field, { placeholder: props.placeholder } as LinesCopy, `setting-${id}`, id)} row="short" inputClass="input-num" />
+    </div>
   );
 }
 
 /**
- * Quiet hours (NOT-031…NOT-034): the composite's one G3 editor over its field bindings — the Quiet hours switch and
- * the From and To boxes are kit rows over the parts of `notifications.quiet-hours` (their own marks are the kit's
+ * Quiet hours (NOT-031…NOT-034): the composite's one G3 editor over its field bindings, one list: the Quiet hours
+ * switch, then the From and To boxes, over the parts of `notifications.quiet-hours` (their own marks are the kit's
  * part marks); the editor's root carries the single `notifications.quiet-hours` mark its brief places, and its one
  * validation line `notifications.quiet-hours#problems`. From and To are off while Quiet hours is off (a native
  * disabled fieldset around the kit rows). The validation is the same `quietHoursProblem` the form's check runs, so
@@ -181,25 +177,23 @@ function QuietHoursEditor(p: EditorProps<"notifications.quiet-hours">) {
   const end = form.part("notifications.quiet-hours", QUIET_END);
   const problem = () => quietHoursProblem(field.value());
   // EditorCopy's hint is the editor's own words (a string), beside the model list's `unchecked` banner object.
-  const hint = () => {
-    const words = p.copy?.hint;
-    return typeof words === "string" ? words : undefined;
-  };
+  const hint = typeof p.copy?.hint === "string" ? p.copy.hint : undefined;
   return (
-    <div class="field stack-2 notifications-quiet" data-item="notifications.quiet-hours" aria-busy={rowBusy(field)}>
-      <SwitchRow field={enabled} />
-      <fieldset class="push-quiet notifications-quiet-times" disabled={field.value()?.enabled !== true}>
-        <TextRow field={start} copy={{ placeholder: "22:00" }} />
-        <TextRow field={end} copy={{ placeholder: "07:00" }} />
-      </fieldset>
-      <Show when={problem()}>
-        {(text) => (
-          <span class="field-error notifications-quiet-problem" role="alert" data-item="notifications.quiet-hours#problems">
-            {asSentence(text())}
-          </span>
-        )}
-      </Show>
-      <Show when={hint()}>{(text) => <p class="field-hint">{text()}</p>}</Show>
+    <div class="form-list" data-item="notifications.quiet-hours" aria-busy={rowBusy(field)}>
+      <SwitchRow field={enabled} copy={{ hint }} />
+      <div>
+        <fieldset class="notifications-quiet-times" disabled={field.value()?.enabled !== true}>
+          <TimeRow field={start} placeholder="22:00" />
+          <TimeRow field={end} placeholder="07:00" />
+        </fieldset>
+        <Show when={problem()}>
+          {(text) => (
+            <p class="field-error notifications-quiet-problem" role="alert" data-item="notifications.quiet-hours#problems">
+              {asSentence(text())}
+            </p>
+          )}
+        </Show>
+      </div>
     </div>
   );
 }
@@ -212,7 +206,7 @@ export function makeNotificationsViews(source: NotificationsViewSource): Readonl
   return {
     "this-device": () => <ThisDevice source={source} />,
     devices: () => <Devices source={source} />,
-    "stored-in": () => <StoredIn source={source} />,
+    "stored-in": () => <Show when={source.info()}>{(info) => <StoredIn screen="notifications" path={tildePath(info().file, home())} canCopy onCopy={source.copyPath} />}</Show>,
   };
 }
 
@@ -246,8 +240,6 @@ export function NotificationsSettings() {
   );
   const views = makeNotificationsViews(live.source);
   return (
-    <div class="notifications-screen">
-      <PageView page={PAGE} forms={[notificationsForm]} words={NOTIFICATIONS_WORDS} views={views} editors={NOTIFICATIONS_EDITORS} rowDrawers={NOTIFICATIONS_ROW_DRAWERS} />
-    </div>
+    <PageView page={PAGE} forms={[notificationsForm]} words={NOTIFICATIONS_WORDS} views={views} editors={NOTIFICATIONS_EDITORS} rowDrawers={NOTIFICATIONS_ROW_DRAWERS} />
   );
 }

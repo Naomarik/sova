@@ -108,14 +108,16 @@ export function labelPart(entryId: string): PartSpec<unknown, string> {
   return spec;
 }
 
-/** "Accept sends from": the two named choices over the composite ("all" or a list of peers). */
-export const ACCEPT_MODE: PartSpec<unknown, "none" | "all"> = {
+/** "Accept sends from": no other host, these peers (a list), or all. */
+export type AcceptMode = "none" | "some" | "all";
+export const ACCEPT_MODE: PartSpec<unknown, AcceptMode> = {
   key: "mode",
   label: "Accept sends from",
   kind: "choice",
-  choices: ["none", "all"],
-  read: (w) => (w === "all" ? "all" : Array.isArray(w) && w.length === 0 ? "none" : undefined),
-  toValue: (_w, v) => (v === "all" ? "all" : []),
+  choices: ["none", "some", "all"],
+  read: (w) => (w === "all" ? "all" : Array.isArray(w) ? (w.length === 0 ? "none" : "some") : undefined),
+  // These peers is what the list's own switches make: picked alone it changes nothing.
+  toValue: (w, v) => (v === "all" ? "all" : v === "none" ? [] : (w ?? [])),
 };
 
 /** One peer's switch: checked while the list names it (never while All peers holds the whole list). */

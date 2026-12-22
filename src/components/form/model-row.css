@@ -1,0 +1,38 @@
+/* Settings kit: every model row's look, whatever screen draws it (model-row-shell.tsx). One block: its name (or a none
+   control where it may hold none), its pickers, and what they have to say. The selects of one value stand on one line, .form-picks. */
+
+.settings-modal .row-model {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Floated, the legend is an ordinary child of the fieldset's grid. It shares its line with its Changed word; everything
+   else takes the whole width under them. */
+.settings-modal .row-model > legend { float: inline-start; padding: 0; margin: 0; }
+.settings-modal .row-model > :not(legend, .row-changed) { grid-column: 1 / -1; }
+.settings-modal .row-model > .row-changed { justify-self: start; }
+.settings-modal .row-model > .field-label { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); }
+/* No words, no line: a hint holding nothing would still take the block's gap. */
+.settings-modal .row-model > .row-hint:not(:has([data-item])) { display: none; }
+/* A row that may hold none draws nothing until it is read, so it takes no place either. */
+.settings-modal .row-model:has(> legend.visually-hidden):not(:has(.picker-grid, .row-none, .banner, .field-error)) { display: none; }
+
+/* In a list the parts keep the rows' own insets, so a none switch is a switch row like any other. */
+.settings-modal .form-list .row-model:not([data-compact]) { row-gap: 0; }
+.settings-modal .form-list .row-model:not([data-compact]) > :not(.form-switch, .form-row, .visually-hidden) { margin: 0 var(--space-3) var(--space-2); }
+.settings-modal .form-list .row-model:not([data-compact]) > :is(legend.field-label, .row-changed) { margin-top: var(--space-2); }
+.settings-modal .form-list .row-model:not([data-compact]) > .row-changed { margin-inline-start: 0; }
+.settings-modal .form-list .row-model[data-picker="line"]:not([data-compact]) > .picker-grid { margin-bottom: var(--space-3); }
+/* Named by the heading above the list, with nothing before its pickers: as much room over them as under. */
+.settings-modal .form-list .row-model[data-picker="line"]:not([data-compact], .form-switch ~ *):has(> legend.visually-hidden):not(:has(> :is(.row-none, .form-switch))) > .picker-grid { margin-top: var(--space-3); }
+.settings-modal .form-list .row-model[data-picker="rows"] > .picker-grid { margin: 0; }
+.settings-modal .form-list .row-model > .form-row.row-none ~ .picker-grid { margin-top: var(--space-1); }
+
+/* A profile's own model and effort: a row each, on the form's own columns. */
+.settings-modal .row-model[data-picker="rows"] .picker-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.settings-modal .row-model[data-picker="rows"] .picker-grid > .form-row + .form-row { border-top: var(--stroke-thin) solid var(--color-border); }

@@ -2,7 +2,7 @@
 // Settings → Merge Queue's check rows unit DOM case (Solid's universal renderer over the shared unit DOM shim in
 // src/lib/test-dom-shim.test.helper.ts — plain nodes, focus/selection, real mouse order, no browser or layout): this
 // is a shim unit test under --conditions=browser, never real-browser or Chrome coverage:
-// picking a check's when-it-runs option keeps the chosen radio as the same focused element, and Escape from it
+// picking a check's when-it-runs option keeps its select as the same focused element, and Escape from it
 // reaches the dialog's Escape handler (the close prompt), as on master. Before the rows are keyed by check id,
 // <For each={visible()}> recreates them on a pick, dropping focus to BODY so Escape never reaches the modal.
 // Time (R6): ~2-3 s fresh (babel-preset-solid compiles the editor/kit graph once per run; the test is milliseconds).
@@ -70,7 +70,7 @@ function projectForm() {
   return createForm(spec, async () => new Response("{}"), solidCells, { locked: () => null });
 }
 
-test("picking a check's when-it-runs option keeps the same radio focused and Escape reaches the close prompt", { timeout: 20_000 }, async () => {
+test("picking a check's when-it-runs option keeps its select focused and Escape reaches the close prompt", { timeout: 20_000 }, async () => {
   const editorsMod = (await import(pathToFileURL(compiler.compile(join(ROOT, "src/components/MergeQueueFieldEditors.tsx"))).href)) as {
     makeFieldEditors: (Save: unknown) => { MergeQueueChecksEditor: (props: unknown) => unknown };
   };
@@ -108,18 +108,18 @@ test("picking a check's when-it-runs option keeps the same radio focused and Esc
     return d;
   });
   try {
-    const card = byMark(root, "merge-queue.checks#check-unit-when#only-when-picked")[0];
-    assert.ok(card, "the unit check draws its Only when picked card");
-    const input = findAll(card!, (n) => n.tag === "input")[0];
-    assert.ok(input, "the card holds a radio input");
+    const row = findAll(root, (n) => n.props?.["data-check"] === "unit")[0];
+    assert.ok(row, "the unit check draws its row");
+    const input = findAll(row!, (n) => n.tag === "select")[0];
+    assert.ok(input, "the row holds the when-it-runs select");
     mouseClick(doc, input!);
-    (input as DomNode & { checked?: boolean }).checked = true;
+    input!.value = "picked";
     fireBubble(input!, handlerNames("onChange"), { type: "change" });
 
     assert.equal((field.value() as { optional: boolean }[])[0]!.optional, true, "the pick stages the check's optional flag");
-    assert.equal(doc.activeElement, input, "the chosen radio is still the same focused element after the pick");
+    assert.equal(doc.activeElement, input, "the select is still the same focused element after the pick");
     keyDown(doc.activeElement!, "Escape");
-    assert.equal(escapes, 1, "Escape from the focused radio reached the dialog's Escape handler");
+    assert.equal(escapes, 1, "Escape from the focused select reached the dialog's Escape handler");
     assert.equal(byMark(root, "frame:shell#close").length, 1, "Escape raised the close prompt");
   } finally {
     dispose();

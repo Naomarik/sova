@@ -7,7 +7,7 @@ import { settingsPath } from "../../shared/settings-screen-names";
 import type { AccountsEditorCtx, PartSlice } from "./accounts-runtime";
 import { accountSetup, addLoginWords } from "./account-setup";
 import { nameOf, sentence } from "./accounts-text";
-import { factsOf, loginFacts, Standing } from "./accounts-view";
+import { Address, factsOf, loginFacts, Standing } from "./accounts-view";
 import { accountGroups } from "./claude-login-groups";
 import { accountUsage, keysOnlyNote } from "./claude-pool";
 import { movedLoginRow, takeBackError, takingBack } from "./take-back-state";
@@ -21,7 +21,8 @@ import { ClaudeInstallCommand } from "../components/ClaudeInstallCommand";
 import { Select } from "../components/form";
 import { ButtonRow } from "../components/form/button-row";
 import { SwitchRow } from "../components/form/rows";
-import { Banner, Chip } from "../components/ui";
+import { OpenRow } from "../components/form/open-row";
+import { Banner } from "../components/ui";
 
 const LazyFlow = lazy(async () => ({ default: await loadClaudeFlow() }));
 
@@ -56,11 +57,20 @@ export function ClaudeBody(
     const others = pool()?.logins ?? localLogins();
     return others.some((l) => l.identity?.accountUuid === uuid) ? (own()!.identity?.email ?? null) : null;
   };
-  const keeperProps = () => ({
+  const keeperProps = (pl: () => NonNullable<ReturnType<typeof pool>>) => ({
     id: "accounts-keeper",
     label: "Keeper",
-    hideLabel: true,
-    class: "accounts-keeper-field",
+    row: "column" as const,
+    hint: (
+      <span data-item="accounts.pool-keeper#about">
+        <Show
+          when={pl().keeper.id && !pl().keeper.up}
+          fallback="Keeps every free login and never runs Claude on them. A device borrows from it when it needs Claude."
+        >
+          {pl().keeper.label} is offline: no device can borrow until it's back. Devices holding a login keep working.
+        </Show>
+      </span>
+    ),
     value: String(fields["accounts.pool-keeper"]?.value() ?? ""),
     disabled: claudeBusyNow(),
     onChange: (v: string) => fields["accounts.pool-keeper"]?.pick(v || null),
@@ -69,35 +79,42 @@ export function ClaudeBody(
   return (
     <>
       <Show when={claude()}>
+        {/* What stops chats, or every login here, comes before the logins. */}
+        <Show when={claude()?.reservationsUnreadable}>
+          <div data-item="accounts.claude-logins#reservations-unreadable">
+            <Banner tone="error" title="Login reservations on this Sova can't be read right now, so chats here don't run." body="Fix or remove login-reservations.json." />
+          </div>
+        </Show>
+        <Show when={claude()!.error}>
+          {(reason) => (
+            <div data-item="accounts.claude-logins#unreadable">
+              <Banner tone="error" title="The Claude accounts file can't be read, so every Claude process uses Claude Code's own login." body={reason()} />
+            </div>
+          )}
+        </Show>
         {/* ACC-010 / ACC-009: the Claude part's intro (pool intro while the mesh is on). */}
         <Show
           when={pool()}
           fallback={
-            <div data-item="accounts.claude-logins#intro">
-              <h4 class="settings-type-title">Claude Logins</h4>
+            <div class="accounts-intro" data-item="accounts.claude-logins#intro">
+              <h4 class="form-legend">Claude Logins</h4>
               <p class="field-hint">
                 Every Claude process on <strong>{claude()?.device.label ?? "this device"}</strong> runs on the first ready login in this order. When one hits a usage limit or its sign-in fails, the work moves to the next.
               </p>
             </div>
           }
         >
-          <p class="field-hint" data-item="accounts.pool-logins#intro">
+          <p class="form-lead" data-item="accounts.pool-logins#intro">
             Every device on the mesh shares these logins, one device at a time. A device that needs Claude borrows a free one from the keeper, and gives it back after a usage limit, when you ask, or, on a device other than the keeper, after 30 minutes idle unless a chat there picked it. Claude Code's own login on each device is its last resort.
           </p>
         </Show>
-        <Show when={claude()!.error}>
-          <p class="field-error" data-item="accounts.claude-logins#unreadable">
-            The Claude accounts file can't be read, so every Claude process uses Claude Code's own login. {claude()!.error}
-          </p>
-        </Show>
-        <div data-item={claudeBusyNow() ? "accounts.claude-logins#busy" : undefined}>
+        <div class="form-stack accounts-pool" data-item={claudeBusyNow() ? "accounts.claude-logins#busy" : undefined}>
           {/* Pool (§3 Shared logins) */}
           <Show when={pool()}>
             {(pl) => (
               <>
-                <div class="accounts-keeper" data-item="accounts.pool-keeper">
-                  <label class="field-label" for="accounts-keeper">Keeper</label>
-                  <Select {...keeperProps()}>
+                <div class="form-list" data-item="accounts.pool-keeper">
+                  <Select {...keeperProps(pl)}>
                     <Show when={!pl()!.keeper.id}>
                       <option value="">Choose a device</option>
                     </Show>
@@ -110,14 +127,6 @@ export function ClaudeBody(
                       )}
                     </For>
                   </Select>
-                  <p class="field-hint" data-item="accounts.pool-keeper#about">
-                    <Show
-                      when={pl().keeper.id && !pl().keeper.up}
-                      fallback="Keeps every free login and never runs Claude on them. A device borrows from it when it needs Claude."
-                    >
-                      {pl().keeper.label} is offline: no device can borrow until it's back. Devices holding a login keep working.
-                    </Show>
-                  </p>
                 </div>
                 <Show when={keysOnlyNote(pl())}>
                   {(n) => (
@@ -126,8 +135,8 @@ export function ClaudeBody(
                     </div>
                   )}
                 </Show>
-                <Show when={pl().logins.length > 0} fallback={<p class="field-hint" data-item="accounts.pool-logins#empty">No logins in the pool yet. Add one below: it starts on this device; away from the keeper it goes back when it's idle.</p>}>
-                  <ol class="accounts-accounts" data-testid="claude-pool">
+                <Show when={pl().logins.length > 0} fallback={<p class="form-empty" data-item="accounts.pool-logins#empty">No logins in the pool yet. Add one below: it starts on this device; away from the keeper it goes back when it's idle.</p>}>
+                  <ol class="accounts-accounts form-stack" data-testid="claude-pool">
                     <For each={accountGroups(pl().logins, loginFacts)}>
                       {(group, gi) => (
                         <AccountBlock
@@ -160,7 +169,7 @@ export function ClaudeBody(
 
           {/* Local logins (mesh off, and reserved ones with the pool on) */}
           <Show when={localLogins().length > 0}>
-            <ol class="accounts-accounts" data-testid="claude-logins">
+            <ol class="accounts-accounts form-stack" data-testid="claude-logins">
               <For each={accountGroups(localLogins(), loginFacts)}>
                 {(group, gi) => (
                   <AccountBlock
@@ -191,50 +200,52 @@ export function ClaudeBody(
         {/* This device's own login (ACC-038..040) */}
         <Show when={own()}>
           {(l) => (
-            <div data-item="accounts.claude-order#own-login">
-              <h4 class="accounts-own-title">This device's own login</h4>
-              <ol class="accounts-logins">
-                <li class="accounts-login" data-login="default">
-                  <div class="accounts-login-text">
-                    <span class="accounts-login-name">{nameOf(l())}</span>
-                    <span class="accounts-login-fact">{factsOf(l())}</span>
-                    <Show when={ownShares()}>{(email) => <span class="accounts-login-fact">Same account as {email()} above: they share one quota.</span>}</Show>
-                    <Show when={claude()?.usedBy?.default?.length}>
-                      <span class="accounts-login-fact">Used by: {claude()!.usedBy!.default!.join(", ")}</span>
-                    </Show>
-                  </div>
-                  <Standing login={l()} ownOut={ownOut()} />
-                  <div class="accounts-login-actions" data-item="accounts.claude-order" aria-labelledby="own-login-order-title">
-                    <span class="visually-hidden" id="own-login-order-title">
-                      Login order
-                    </span>
-                    <span class="accounts-login-toggle">
-                      <SwitchRow
-                        field={partOf(props, "accounts.claude-logins", `use:default`, {
-                          label: `Use ${nameOf(l())}`,
-                          kind: "switch",
-                          read: (whole: ClaudeLoginRow[] | undefined) => (whole ?? []).find((r) => r.id === "default")?.enabled ?? true,
-                          toValue: (whole: ClaudeLoginRow[] | undefined, v: boolean) => (whole ?? []).map((r) => (r.id === "default" ? { ...r, enabled: v } : r)),
-                        })}
-                        copy={{}}
-                      />
-                    </span>
-                    <Show when={l().standing.state !== "ready"}>
-                      <ButtonRow action={claudeSlice.loginAction(ctx, "default", false).clear} />
-                    </Show>
-                  </div>
-                </li>
-              </ol>
+            <div class="form-group" data-item="accounts.claude-order#own-login">
+              <h4 class="form-legend">This device's own login</h4>
+              <div class="form-list">
+                <div data-login="default">
+                  <OpenRow
+                    id="accounts-login-default"
+                    label={<Address text={nameOf(l())} />}
+                    tag={<Standing login={l()} ownOut={ownOut()} />}
+                    hint={
+                      <>
+                        <span class="accounts-line">{factsOf(l())}</span>
+                        <Show when={ownShares()}>{(email) => <span class="accounts-line">Same account as {email()} above: they share one quota.</span>}</Show>
+                        <Show when={claude()?.usedBy?.default?.length}>
+                          <span class="accounts-line">Used by: {claude()!.usedBy!.default!.join(", ")}</span>
+                        </Show>
+                      </>
+                    }
+                    end={
+                      <span class="form-row-control" data-item="accounts.claude-order" aria-labelledby="own-login-order-title">
+                        <span class="visually-hidden" id="own-login-order-title">
+                          Login order
+                        </span>
+                        <Show when={l().standing.state !== "ready"}>
+                          <ButtonRow action={claudeSlice.loginAction(ctx, "default", false).clear} />
+                        </Show>
+                        <span class="accounts-login-toggle">
+                          <SwitchRow
+                            field={partOf(props, "accounts.claude-logins", `use:default`, {
+                              label: `Use ${nameOf(l())}`,
+                              kind: "switch",
+                              read: (whole: ClaudeLoginRow[] | undefined) => (whole ?? []).find((r) => r.id === "default")?.enabled ?? true,
+                              toValue: (whole: ClaudeLoginRow[] | undefined, v: boolean) => (whole ?? []).map((r) => (r.id === "default" ? { ...r, enabled: v } : r)),
+                            })}
+                            copy={{ hideLabel: true }}
+                          />
+                        </span>
+                      </span>
+                    }
+                  />
+                </div>
+              </div>
             </div>
           )}
         </Show>
         <Show when={claude()?.claudeOwnLoginUnreadable}>
           <p class="field-hint" data-item="accounts.claude-order#keychain">On macOS, add your Claude login under {settingsPath("accounts")} → Claude.</p>
-        </Show>
-        <Show when={claude()?.reservationsUnreadable}>
-          <p class="field-error" role="alert" data-item="accounts.claude-logins#reservations-unreadable">
-            Login reservations on this Sova can't be read right now, so chats here don't run. Fix or remove login-reservations.json.
-          </p>
         </Show>
         <Show when={!pool() && (claude()?.elsewhere.length ?? 0) > 0}>
           <p class="field-hint" data-item="accounts.claude-order#other-devices">
@@ -242,28 +253,38 @@ export function ClaudeBody(
           </p>
         </Show>
         <Show when={claude()?.handedOver?.length}>
-          <div data-item="accounts.take-back#list">
-            <h4 class="accounts-own-title">Logins moved to another Sova</h4>
-            <ul class="accounts-logins" data-testid="claude-moved">
+          <div class="form-group" data-item="accounts.take-back#list">
+            <h4 class="form-legend">Logins moved to another Sova</h4>
+            <ul class="accounts-accounts form-list" data-testid="claude-moved">
               <For each={claude()!.handedOver!}>
                 {(login) => {
                   const row = () => movedLoginRow(login);
-                  return (
-                    <li class="accounts-login" data-login={login.id} data-item="accounts.take-back" aria-busy={takingBack(login)}>
-                      <div class="accounts-login-text">
-                        <span class="accounts-login-name">{row().name}</span>
-                        <span class="accounts-login-fact">{row().facts}</span>
-                        <span class="accounts-login-fact">{row().state}</span>
-                        <Show when={takingBack(login)}>
-                          <span class="accounts-login-fact">Waiting for {row().sova}. A reply using this login there finishes first, so this can take up to 3 minutes.</span>
-                        </Show>
-                        <Show when={row().offer && takeBackError(login)}>{(e) => <span class="field-error" role="alert">{sentence(e())}</span>}</Show>
-                      </div>
-                      <Show when={row().offer}>
-                        <div class="accounts-login-actions" data-item="accounts.take-back">
+                  const offer = {
+                    get end() {
+                      return (
+                        <span class="form-row-control" data-item="accounts.take-back">
                           <ButtonRow action={claudeSlice.takeBackFor(ctx, login.id)} label={takingBack(login) ? "Taking Back…" : "Take Back"} />
-                        </div>
-                      </Show>
+                        </span>
+                      );
+                    },
+                  };
+                  return (
+                    <li data-login={login.id} data-item="accounts.take-back" aria-busy={takingBack(login)}>
+                      <OpenRow
+                        id={`accounts-moved-${login.id}`}
+                        label={row().name}
+                        hint={
+                          <>
+                            <span class="accounts-line">{row().facts}</span>
+                            <span class="accounts-line">{row().state}</span>
+                            <Show when={takingBack(login)}>
+                              <span class="accounts-line">Waiting for {row().sova}. A reply using this login there finishes first, so this can take up to 3 minutes.</span>
+                            </Show>
+                            <Show when={row().offer && takeBackError(login)}>{(e) => <span class="field-error accounts-line" role="alert">{sentence(e())}</span>}</Show>
+                          </>
+                        }
+                        {...(row().offer ? offer : {})}
+                      />
                     </li>
                   );
                 }}
@@ -281,8 +302,8 @@ export function ClaudeBody(
         </Show>
 
         {/* Add a login (§5) */}
-        <fieldset class="settings-delegate-profile accounts-add">
-          <legend class="settings-delegate-legend">{flowTarget() && claudeFlow() ? "Sign a login in again" : "Add a login"}</legend>
+        <fieldset class="form-group accounts-add">
+          <legend class="form-legend">{flowTarget() && claudeFlow() ? "Sign a login in again" : "Add a login"}</legend>
           <Show
             when={claudeFlow()}
             fallback={
@@ -291,7 +312,7 @@ export function ClaudeBody(
                 <Show
                   when={accountSetup()?.claude.program === false}
                   fallback={
-                    <div data-item="accounts.add-login">
+                    <div class="form-actions" data-item="accounts.add-login">
                       <ButtonRow action={ctx.addLogin} look="primary" icon="plus" />
                     </div>
                   }
@@ -317,7 +338,7 @@ export function ClaudeBody(
         </fieldset>
 
         {/* The Claude Code CLI line (ACC-045) */}
-        <p class="settings-intro" data-item="accounts.claude-cli">
+        <p class="field-hint" data-item="accounts.claude-cli">
           {cliFact.loading() ? "Checking for the Claude Code CLI…" : cliFact.error() ?? cliFact.text() ?? ""}
         </p>
       </Show>

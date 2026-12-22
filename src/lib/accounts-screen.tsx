@@ -70,6 +70,7 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
   const [antiError, setAntiError] = createSignal<string | null>(null);
   const [actionError, setActionError] = createSignal<string | null>(null);
   const [renaming, setRenaming] = createSignal<string | null>(null);
+  const [openLogins, setOpenLogins] = createSignal<ReadonlySet<string>>(new Set());
   const [cliUi, setCliUi] = createSignal<{ loading: boolean; text: string | null; error: string | null } | null>(null);
   const [fireworks, setFireworks] = createSignal<FireworksUi>({ status: undefined, loadError: null, askError: null, due: Date.now() });
   const [now, setNow] = createSignal(Date.now());
@@ -180,6 +181,7 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     actionError: [actionError, setActionError],
     fireworks: [fireworks, setFireworks],
     renaming: [renaming, setRenaming],
+    openLogins: [openLogins, setOpenLogins],
     cli: [cliUi, setCliUi],
     now: [now, setNow],
     open: [open, setOpenSignal],
@@ -416,6 +418,7 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
       setAntiError(null);
       setActionError(null);
       setRenaming(null);
+      setOpenLogins(new Set<string>());
       setCliUi(null);
       setFireworks({ status: undefined, loadError: null, askError: null, due: Date.now() });
       clearFormSaveError(form);

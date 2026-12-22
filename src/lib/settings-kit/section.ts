@@ -76,7 +76,7 @@ export function itemIdsOf<S extends Screen>(i: PageItem<S>): string[] {
   if ("button" in i) return [i.button];
   if ("editor" in i) return [...i.settings, ...(i.actions ?? []), ...(i.facts ?? [])];
   if ("view" in i) return [...(i.facts ?? []), ...(i.actions ?? [])];
-  if ("reset" in i && i.part && !i.part.includes("#")) return [i.part];
+  if (!("group" in i) && "reset" in i && i.part && !i.part.includes("#")) return [i.part];
   return [];
 }
 

@@ -13,7 +13,7 @@ import { THINKING_LEVELS } from "../../../shared/profiles.ts";
 import { CLAUDE_CODE_PROVIDER } from "../../../shared/account-setup.ts";
 import { claudeName as claudeModelName } from "../../../pi-config/extensions/claude-code/catalog.ts";
 import { Select } from "./index";
-import { controlOff } from "./rows";
+import { ChangedMark, controlOff } from "./rows";
 import { ModelRowShell, type ModelRowProps } from "./model-row-shell";
 import { followField } from "./follow-field";
 import { NONE_SUPPORT } from "./model-none";
@@ -65,7 +65,12 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
     const levels = v !== "" && modelByRef(v) ? modelByRef(v)!.thinkingLevels : undefined;
     props.field.pick({ model: v === "" ? null : v, thinking: nextChatEffort(v, p.thinking, levels) } as never);
   };
-  const levels = (): readonly string[] => modelList()?.find((m) => m.ref === ref())?.thinkingLevels ?? [...THINKING_LEVELS];
+  // A saved effort the model doesn't list stays listed: the select never shows another value than the one held.
+  const levels = (): readonly string[] => {
+    const list: readonly string[] = modelList()?.find((m) => m.ref === ref())?.thinkingLevels ?? THINKING_LEVELS;
+    const held = thinking();
+    return held && !list.includes(held) ? [held, ...list] : list;
+  };
   const pickThinking = (v: string) => {
     const p = pair();
     if (!p) return;
@@ -77,9 +82,16 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
         id={`${props.fid}-model`}
         aria-invalid={props.problem ? "true" : undefined}
         describedBy={props.describedBy}
+        row="column"
         label={words()?.modelLabel ?? "Model"}
+        labelExtra={
+          <Show when={props.field.dirty()}>
+            <ChangedMark fid={props.fid} />
+          </Show>
+        }
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
+        title={ref() || undefined}
         value={ref()}
         disabled={off().disabled}
         aria-disabled={off().ariaDisabled}
@@ -112,6 +124,7 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
           id={`${props.fid}-effort`}
           aria-invalid={props.problem ? "true" : undefined}
           describedBy={props.describedBy}
+          row="column"
           label={words()?.effortLabel ?? "Effort"}
           data-item={`${props.field.decl.id}#effort`}
           value={thinking() === "" ? "" : (thinking() ?? "default")}

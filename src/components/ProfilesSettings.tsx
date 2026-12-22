@@ -1,14 +1,15 @@
-import { createComputed, createEffect, createSignal, For, onCleanup, onMount, Show, type Component, type JSX } from "solid-js";
+import { createComputed, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack, type Component, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { OFF_KEY, powersText } from "../../shared/profiles";
 import type { EditorProps, FormBinding, PartBinding, PartSpec } from "../../shared/settings-kit";
-import { tildePath } from "../lib/format";
+import { claudeModelName, tildePath } from "../lib/format";
 import { copyText, home } from "../lib/ui-state";
 import { PAGE } from "../lib/settings-pages/profiles";
 import { profilesForm, profilesLive } from "../lib/profiles-draft";
 import { aimApproveFor, aimHideFor, aimRestoreFor, profilesActionsFor, profilesScreenCwd, setProfilesScreenQuery } from "../lib/profiles-live";
 import {
   alsoUsedBy,
+  CLAUDE_PROVIDER,
   builtInLine,
   defaultPickOf,
   editableDraftOf,
@@ -25,12 +26,17 @@ import { loadProfilesEditHelpers, loadProfilesMore, loadStartsBody, loadWorkerDe
 import type { WorkerDetailsProps } from "../lib/profiles-worker-details";
 import type { EditPartKey } from "../lib/profiles-edits";
 import { EditButton } from "../lib/profiles-edit-button";
-import { DELEGATE_ROUTES, EMPTY_HELPERS, MEMBERS_LINE, USES_CHATS_OWN, alignPart, chatEffortIssue, chatModelPart, namePart, setAllChoicesOf, setAllPart, teamsSeedOf } from "../lib/profiles-parts";
+import { DELEGATE_ROUTES, EMPTY_HELPERS, MEMBERS_LINE, USES_CHATS_OWN, alignPart, alignValueOf, chatEffortIssue, chatModelPart, namePart, setAllChoicesOf, setAllPart, teamsSeedOf, type AlignKey, type DelegateRouteKey } from "../lib/profiles-parts";
+import { fallbackStage, type FallbackTarget } from "../lib/profiles-fallback";
+import { waitingRows, workerWords, type RoleBox, type RoleWorker } from "../lib/profiles-role-rows";
+import { teamInstructionsPart, teamNumberPart, teamRolePart } from "../lib/profiles-worker-parts";
+import { refLabel } from "../lib/model-names";
 import {
   profilesActionErrorNow,
   profilesAdversarialReviewNow,
   profilesClaudeLastKnownNow,
   profilesCopiesNow,
+  profilesDelegateSettingsNow,
   profilesFocusSpecNow,
   profilesLibraryNow,
   profilesListingNow,
@@ -50,7 +56,7 @@ import {
   setProfilesPart,
   setProfilesPicked,
 } from "../lib/profiles-state";
-import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE } from "../lib/claude-catalog";
+import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE, refetchDelegateOptions } from "../lib/claude-catalog";
 import { adversarialReview as adversarialReviewSignal } from "../lib/align-review";
 import { clearProfilesRequest, clearSettingsSection, profilesRequest, settingsSection, settingsSectionAsk } from "../lib/settings-nav";
 import { PageView, type FormWords } from "./form/page";
@@ -60,8 +66,13 @@ import { ChangedMark, changedId, rowBusy, TextRow } from "./form/rows";
 import { ModelRefRow } from "./form/model-ref";
 import { ChoiceSelectRow } from "./form/choice-select";
 import { PartPickButton } from "./form/part-pick";
+import { OpenRow, type OpenRowProps } from "./form/open-row";
+import { CompositeEditButton } from "./form/composite-edit";
+import { same } from "../lib/settings-kit/form";
 import { clearEditEffects } from "../lib/settings-kit/composite-edit";
-import { Banner, Chip, CopyButton } from "./ui";
+import { registerConfirmEscape } from "../lib/settings-kit/confirm-escape";
+import { Banner, Chip, CopyButton, Icon } from "./ui";
+import "./form/stored-in.css";
 import "./ProfilesSettings.css";
 
 /** The words Profiles' form failures are said in (PRF-003, PRF-006). */
@@ -149,24 +160,25 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
     return p.state === "ok" ? `None yet. A profile here is a file in ${path(p.dir ?? "")}.` : p.state === "none" ? "Open a session to see its project's profiles." : (p.message ?? "This session's folder has no project profiles.");
   };
   const Problem = (pp: { x: { file: string; error: string } }) => (
-    <li class="profiles-row profiles-row-problem" data-item="profiles.list#unreadable-file">
-      <div class="profiles-row-main">
-        <span class="profiles-row-name">
-          {pp.x.file.split("/").pop()} <span class="chip chip-error">Can't be read</span>
+    <li class="profiles-problem" data-item="profiles.list#unreadable-file">
+      <span class="profiles-pick-name">
+        <span class="profiles-pick-title">{pp.x.file.split("/").pop()}</span>{" "}
+        <span class="profiles-chips">
+          <Chip tone="error">Can't be read</Chip>
         </span>
-        <span class="profile-muted text-mono profiles-row-file">{path(pp.x.file)}</span>
-        <span class="profiles-row-error">{pp.x.error}</span>
-      </div>
+      </span>
+      <span class="field-hint text-mono">{path(pp.x.file)}</span>
+      <span class="field-error">{pp.x.error}</span>
     </li>
   );
   return (
     <Show when={form().loaded()}>
-    <div class="profiles-layout" data-item="profiles.list#layout">
+    <div data-item="profiles.list#layout">
       <span class="visually-hidden" data-item="profiles.list#open-profile">
         {current()?.name ?? ""}
       </span>
       <div class="profiles-list-pane" data-item="profiles.list">
-        <div>
+        <div class="form-stack">
         <Show when={restoreError()}>
           {(e) => (
             <div data-item="profiles.restore-library#error">
@@ -207,11 +219,10 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
             );
           }}
         </Show>
-        <div data-item={groups().yours.some((r) => r.unsaved) ? "profiles.yours#new" : undefined}>
-        <div class="button-row">
-          <EditButton form={form()} part="new" openKey={current()?.key} disabled={listing()?.error ? "" : null} focusName />
+        <div class="profiles-list-groups" data-item={groups().yours.some((r) => r.unsaved) ? "profiles.yours#new" : undefined}>
+        <div class="form-actions">
+          <EditButton form={form()} part="new" openKey={current()?.key} disabled={listing()?.error ? "" : null} focusName ownLine />
         </div>
-        <Show when={listing()?.defaultProfile?.note}>{(n) => <p class="profile-muted" data-item="profiles.default#note">{n()}</p>}</Show>
         <section data-item="profiles.list#yours">
           <h4 class="text-eyebrow profiles-group-head">Yours</h4>
           <Show when={listing()?.error}>
@@ -223,7 +234,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
           </Show>
           <Show
             when={groups().yours.length || problemsOf("user").length}
-            fallback={<Show when={!listing()?.error}><p class="profile-muted">None yet.</p></Show>}
+            fallback={<Show when={!listing()?.error}><p class="field-hint profiles-none">None yet.</p></Show>}
           >
             <ul class="profiles-picks" aria-label="Yours">
               <For each={groups().yours}>{(r) => <ListItem r={r} form={form()} current={current()?.key} />}</For>
@@ -233,7 +244,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
         </section>
         <section data-item="profiles.list#project">
           <h4 class="text-eyebrow profiles-group-head">{projectTitle()}</h4>
-          <Show when={groups().project.length || problemsOf("project").length} fallback={<p class="profile-muted">{projectEmpty()}</p>}>
+          <Show when={groups().project.length || problemsOf("project").length} fallback={<p class="field-hint profiles-none">{projectEmpty()}</p>}>
             <ul class="profiles-picks" aria-label={projectTitle()}>
               <For each={groups().project}>{(r) => <ListItem r={r} form={form()} current={current()?.key} />}</For>
               <For each={problemsOf("project")}>{(x) => <Problem x={x} />}</For>
@@ -249,6 +260,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
             </ul>
           </section>
         </Show>
+        <Show when={listing()?.defaultProfile?.note}>{(n) => <p class="field-hint profiles-none" data-item="profiles.default#note">{n()}</p>}</Show>
         </div>
         </div>
       </div>
@@ -278,6 +290,7 @@ function DefaultField(props: { field: PartBinding<string> | ReturnType<FormBindi
                 part="make-default"
                 value={(p.row ? defaultPickOf(p.row) : "") as never}
                 label="Make Default"
+                ownLine
               />
             }
           >
@@ -287,6 +300,66 @@ function DefaultField(props: { field: PartBinding<string> | ReturnType<FormBindi
       </fieldset>
     );
   });
+}
+
+/** What can be done with the open profile: a menu under its button, closed by Escape, a press outside it, or another profile. */
+function MoreButton(props: { form: FormBinding<any>; openKey: string }) {
+  let root: HTMLDetailsElement | undefined;
+  let summary: HTMLElement | undefined;
+  const setMore = (open: boolean) => {
+    setProfilesMoreOpen(open);
+    if (open && !profilesMoreNow()) void loadProfilesMore();
+  };
+  createEffect((was: string | undefined) => {
+    if (was !== undefined && was !== props.openKey) untrack(() => setMore(false));
+    return props.openKey;
+  });
+  createEffect(() => {
+    if (!profilesMoreOpenNow() || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    onCleanup(
+      registerConfirmEscape({
+        cancel: () => setMore(false),
+        opener: summary ?? null,
+      }),
+    );
+    const outside = (e: Event) => {
+      if (root && !root.contains(e.target as Node)) setMore(false);
+    };
+    window.addEventListener("pointerdown", outside, true);
+    onCleanup(() => window.removeEventListener("pointerdown", outside, true));
+  });
+  return (
+    <details
+      class="profiles-more"
+      ref={root}
+      open={profilesMoreOpenNow()}
+      onToggle={(e) => {
+        const open = !!e.currentTarget.open;
+        if (open !== profilesMoreOpenNow()) setMore(open);
+      }}
+    >
+      <summary
+        ref={summary}
+        class="button"
+        onClick={(e) => {
+          e.preventDefault();
+          setMore(!profilesMoreOpenNow());
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setMore(!profilesMoreOpenNow());
+          }
+        }}
+      >
+        More
+        <Icon name="chevron-down" small />
+      </summary>
+      <Show when={profilesMoreOpenNow()}>
+        <Show when={profilesMoreNow()}>{(M) => <Dynamic component={M() as unknown as Component<{ form: FormBinding<any> }>} form={props.form} />}</Show>
+      </Show>
+    </details>
+  );
 }
 
 function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">) {
@@ -311,7 +384,6 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
   };
   const approveAction = () => profilesActionsFor(form()).approve;
   const actionError = () => profilesActionErrorNow();
-  const shared = () => alsoUsedBy(yours() ? sharersOf(draft(), row()!.key, w() ? (listing()?.joined ?? []) : []) : (w()?.alsoUsedBy ?? []));
   // Aim the at-once actions at the open profile (their press reads the target set here).
   createEffect(() => {
     const r = row();
@@ -320,10 +392,6 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
     if (r.wire?.session && project()) aimApproveFor(form(), profilesScreenCwd(), { id: r.wire.session.id, grant: r.wire.session.grant, overseerMayStart: r.wire.session.overseerMayStart }, r.name);
   });
   const setPart = (p: "models" | "start") => setProfilesPart(p);
-  const setMore = (open: boolean) => {
-    setProfilesMoreOpen(open);
-    if (open && !profilesMoreNow()) void loadProfilesMore();
-  };
   const tab = (k: "models" | "start", label: string, other: "models" | "start") => (
     <button
       type="button"
@@ -357,7 +425,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
   return (
     <>
     <Show when={!form().loaded() && form().loadError() === null}>
-      <div class="profiles-editor profiles-editor-loading" data-item="profiles.yours" aria-busy="true">
+      <div class="profiles-editor" data-item="profiles.yours" aria-busy="true">
         <span class="visually-hidden field-label">Your profiles</span>
       </div>
     </Show>
@@ -375,7 +443,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
       </Show>
       <Show when={row()}>
         {(r) => (
-          <div>
+          <div class="profiles-head">
             <h4 class="visually-hidden" id="profile-editor-title">
               {r().name}
             </h4>
@@ -401,14 +469,15 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
               </Show>
               <DefaultField field={defaultField() as never} row={r()} form={form()} />
               <Show when={r().thisChat}>
-                <div data-item="profiles.this-chat">
+                <div class="profiles-this-chat" data-item="profiles.this-chat">
                   <Chip tone="info">This chat</Chip>
-                  <p class="profile-muted">This chat's helpers run on this profile.</p>
+                  <p class="field-hint">This chat's helpers run on this profile.</p>
                 </div>
               </Show>
+              <MoreButton form={form()} openKey={r().key} />
             </div>
             <Show when={builtIn()}>
-              <p class="profile-muted" data-item="profiles.list#built-in-note">
+              <p class="field-hint" data-item="profiles.list#built-in-note">
                 {builtInLine(w()?.providers ?? [])}
               </p>
               <span class="visually-hidden" data-item="profiles.yours#edit-built-in">
@@ -417,7 +486,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
             </Show>
             <Show when={inDraft() && r().editedBuiltin && copyOf()}>
               {(b) => (
-                <p class="profile-muted" data-item="profiles.yours#your-version">
+                <p class="field-hint" data-item="profiles.yours#your-version">
                   {yoursFromBuiltinLine(b())}
                 </p>
               )}
@@ -446,42 +515,10 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                 />
               </div>
             </Show>
-            <div class="button-row profiles-editor-actions">
-              <details
-                class="profiles-more"
-                open={profilesMoreOpenNow()}
-                onToggle={(e) => {
-                  const open = !!e.currentTarget.open;
-                  if (open !== profilesMoreOpenNow()) setMore(open);
-                }}
-              >
-                <summary
-                  class="button button-sm button-ghost"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setMore(!profilesMoreOpenNow());
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setMore(!profilesMoreOpenNow());
-                    }
-                  }}
-                >
-                  More
-                </summary>
-                <Show when={profilesMoreOpenNow()}>
-                  <Show when={profilesMoreNow()}>{(M) => <Dynamic component={M() as unknown as Component<{ form: FormBinding<any> }>} form={form()} />}</Show>
-                </Show>
-              </details>
-            </div>
-            <div class="tabs profiles-parts" role="tablist" aria-label="Parts" data-item="profiles.yours#part-keys">
+            <div class="tabs" role="tablist" aria-label="Parts" data-item="profiles.yours#part-keys">
               {tab("models", "Models", "start")}
               {tab("start", "When a Chat Starts", "models")}
             </div>
-            <Show when={shared()}>
-              {(s) => <p class="field-hint profiles-shared">{s()}. An edit here changes it for each.</p>}
-            </Show>
           </div>
         )}
       </Show>
@@ -517,23 +554,84 @@ function StartsView(ctx: { forms: readonly FormBinding<any>[] }) {
 
 // ---- Models ---------------------------------------------------------------------------------------------------------
 
-/** A model group row's fold button: its label opens or folds the row, keeping today's mark and disabled state. */
-function RowToggle(props: { label: string; open: boolean; form: FormBinding<any>; onToggle(): void }) {
+/** A worker as its folded row says it: the model, then its backend and effort, and what is wrong with the pick. */
+function WorkerLines(props: { choice: RoleWorker; primary?: RoleWorker }) {
+  const words = createMemo(() =>
+    workerWords(props.choice, props.primary ?? null, profilesDelegateSettingsNow(), profilesOptionsNow(), profilesOptionsErrorNow()),
+  );
   return (
-    <button
-      type="button"
-      class="button button-sm button-ghost profile-model-label"
-      data-local="Role Row"
-      aria-expanded={props.open}
-      {...localOff(props.form)}
-      aria-describedby={readingBy(props.form)}
-      onClick={() => {
-        if (props.form.saving()) return;
-        props.onToggle();
-      }}
-    >
-      <span class="profile-model-label-text">{props.label}</span>
-    </button>
+    <span class="role-worker">
+      <Show when={!props.primary}>
+        <span class="role-model" classList={{ "text-mono": !!words().backend && !words().title }} title={words().title}>
+          {words().model}
+        </span>
+      </Show>
+      {/* Parts run together with a dot between two on one line, none where the line wraps (ProfilesSettings.css). */}
+      <span class="role-parts">
+        <Show when={props.primary}>
+          <span class="role-part">
+            <span>Fallback </span>
+            <span class="role-model" classList={{ "text-mono": !!words().backend && !words().title }} title={words().title}>
+              {words().model}
+            </span>
+          </span>
+        </Show>
+        <Show when={words().backend}>
+          {(backend) => (
+            <span class="role-part role-facts">
+              <span class="visually-hidden">, </span>
+              {[backend(), words().effort].filter(Boolean).join(" · ")}
+            </span>
+          )}
+        </Show>
+        <Show when={words().note}>
+          {(note) => (
+            <span class={`role-part settings-delegate-issue-${note().tone}`}>
+              <span class="visually-hidden">, </span>
+              {note().text}
+            </span>
+          )}
+        </Show>
+      </span>
+    </span>
+  );
+}
+
+/** A role's folded value: its worker, its fallback under it, or why it has none. */
+function RoleValue(props: { workers: { primary: RoleWorker; fallback: RoleWorker | null } | null | undefined; none: string }) {
+  return (
+    <Show when={props.workers} fallback={<span class="role-none">{props.none}</span>}>
+      {(role) => (
+        <>
+          <WorkerLines choice={role().primary} />
+          <Show when={role().fallback}>
+            {(fallback) => (
+              <>
+                <span class="visually-hidden">. </span>
+                <WorkerLines choice={fallback()} primary={role().primary} />
+              </>
+            )}
+          </Show>
+        </>
+      )}
+    </Show>
+  );
+}
+
+/** One role: the shared row that opens, in this form's reading and saving states. */
+function RoleRow(props: Omit<OpenRowProps, "busy" | "describedBy"> & { form: FormBinding<any> }) {
+  return <OpenRow {...props} id={`profiles-row-${props.id}`} busy={props.form.saving()} describedBy={readingBy(props.form)} />;
+}
+
+/** A setting's value where the profile can't be edited here (a project's): its label and its words. */
+function ReadOnlyRow(props: { label: string; words: string }) {
+  return (
+    <div class="form-row">
+      <div class="form-row-text">
+        <span class="form-row-label">{props.label}</span>
+      </div>
+      <div class="form-row-control form-row-value">{props.words}</div>
+    </div>
   );
 }
 
@@ -545,6 +643,31 @@ function LazyRowDetails(props: WorkerDetailsProps) {
   return <Show when={workerDetailsNow()}>{(D) => <Dynamic component={D() as unknown as Component<WorkerDetailsProps>} {...props} />}</Show>;
 }
 
+/** This chat's two rows, in today's words. */
+const CHAT_WORDS = {
+  keepOwn: "Keeps the chat's own model",
+  claudeCode: " · Claude Code",
+  effortDefault: "Its default",
+  chooseEffort: "Choose",
+  modelLabel: "This chat model",
+  effortLabel: "This chat effort",
+};
+/** A chat model as This chat's select names it: a Claude Code one by its name. */
+function chatModelWords(ref: string | undefined): string {
+  if (!ref) return CHAT_WORDS.keepOwn;
+  const id = ref.startsWith(`${CLAUDE_PROVIDER}/`) ? ref.slice(CLAUDE_PROVIDER.length + 1) : null;
+  return id === null ? refLabel(ref) : `${claudeModelName(id) ?? id}${CHAT_WORDS.claudeCode}`;
+}
+const TEAM_ROLES = [
+  ["coordinator", "Coordinator"],
+  ["monitor", "Monitor"],
+] as const;
+const ALIGN_ROWS = {
+  eagerness: { label: "Eagerness", choices: { host: { label: "Use host default" }, eager: { label: "Eager" }, careful: { label: "Careful" } } },
+  style: { label: "Writing style", choices: { host: { label: "Use host default" }, pm: { label: "Project manager" }, simplified: { label: "Simplified" }, default: { label: "Technical" } } },
+  visuals: { label: "Visuals", choices: { host: { label: "Use host default" }, on: { label: "On" }, off: { label: "Off" } } },
+} as const satisfies Record<AlignKey, { label: string; choices: Record<string, { label: string }> }>;
+
 function ModelsEditor(props: EditorProps<"profiles.helpers">) {
   const field = () => props.fields["profiles.helpers"];
   const form = () => field().form as unknown as FormBinding<any>;
@@ -554,25 +677,40 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
   const draftRow = () => draftRowOf(form(), r());
   const yours = () => r()?.group === "yours" && !!draftRow();
   const lib = () => draftRow()?.lib ?? null;
-  const h = (): Helpers | null => (lib() ? (draft().library[lib()!] ?? null) : null);
+  /** The helper half: the draft's, or (a project's profile, which has no draft) the file's own. */
+  const h = (): Helpers | null => (lib() ? (draft().library[lib()!] ?? null) : r()?.group === "project" ? (r()!.wire?.library ?? null) : null);
   const readOnly = () => !canEdit(r()) || r()?.group === "project";
   const open = () => new Set(profilesOpenRowsNow());
   const isOpen = (k: string) => open().has(k);
   // Through the live source: temporary state resets on switching profile, leaving the screen and closing Settings.
   const setOpen = (_k: string, _v: boolean) => profilesLive.toggleRow(_k);
   const part = <P,>(spec: (lib: string) => PartSpec<any, P>): PartBinding<P> => props.part("profiles.helpers" as never, spec(lib() ?? "") as never) as unknown as PartBinding<P>;
+  const project = () => (r()?.group === "project" ? r()!.wire : undefined);
   const noHelpers = () => r()?.wire?.linkMissing ?? EMPTY_HELPERS;
   // "Configure Spec" opens the Spec writer's row and brings it into view (PRF-061).
   createEffect(() => {
     if (!profilesFocusSpecNow() || !h()) return;
     const el = typeof document !== "undefined" ? document.getElementById("profiles-row-spec") : null;
     if (!el) return;
-    el.scrollIntoView({ block: "nearest" });
+    // Its group at the panel's top, so the row's editor, still loading, has the room below.
+    (document.getElementById("profiles-group-review") ?? el).scrollIntoView({ block: "start" });
     el.querySelector("button")?.focus();
+  });
+  // Choose Models and Use Default Model each take the pressed button away: focus goes on to what stands in its place,
+  // never to the top of the page. A change made elsewhere (another profile picked, a discard) leaves focus alone.
+  createEffect((was: { key: string | undefined; chosen: boolean } | undefined) => {
+    const now = { key: editorKeyOf(form()), chosen: !!h()?.teams };
+    if (was && was.key === now.key && was.chosen !== now.chosen && typeof document !== "undefined")
+      queueMicrotask(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        document.querySelector<HTMLElement>(now.chosen ? "#profiles-row-coordinator button" : '[data-item="profiles.helpers#choose-models"]')?.focus();
+      });
+    return now;
   });
   const listing = () => profilesListingNow();
   const options = () => profilesOptionsNow();
-  const unchecked = () => (props.copy as { unchecked?: { title: string; body: string; retry: string } } | undefined)?.unchecked;
+  /** The couldn't-check banner is the editor's own, once, over every row; a row says it only when its own read failed. */
+  const unchecked = () => (profilesOptionsErrorNow() ? undefined : (props.copy as { unchecked?: { title: string; body: string; retry: string } } | undefined)?.unchecked);
   const shared = () => {
     const l = lib();
     if (!l) return null;
@@ -606,81 +744,137 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
       },
     });
   };
-  const delegateRow = (key: (typeof DELEGATE_ROUTES)[number][0], label: string) => {
-    const route = () => h()?.delegate[key] as { primary: { model: string }; fallback: unknown } | undefined;
+  /** Add or Remove Fallback, on the open row's own line: one button whose label flips, so focus stays on it. */
+  const fallbackAction = (fallback: () => unknown, target: FallbackTarget) => {
+    const variant = () => (fallback() ? "remove" : "add");
     return (
-      <Show when={route()}>
-        {(rt) => (
-          <div class="profile-model-row" classList={{ "is-open": isOpen(key) }}>
-            <RowToggle label={label} open={isOpen(key)} form={form()} onToggle={() => setOpen(key, !isOpen(key))} />
-            <Show when={!rt().primary.model}>
-              <span class="profile-model-muted">Not set</span>
-            </Show>
-            <Show when={isOpen(key)}>
-              <LazyRowDetails kind="delegate" form={form()} lib={lib()!} route={key} label={label} readOnly={readOnly()} unchecked={unchecked()} />
-            </Show>
-          </div>
-        )}
+      <Show when={!readOnly()}>
+        <CompositeEditButton
+          field={form().field("profiles.helpers" as never) as never}
+          part="fallback"
+          variant={variant()}
+          stage={(whole) => ({ "profiles.helpers": fallbackStage(whole["profiles.helpers"], lib()!, target, variant()) })}
+        />
       </Show>
     );
   };
-  const reviewRow = (r: { id: "spec" | "reviewer"; label: string; on: boolean; off: string }) => (
-    <div class="profile-model-row" classList={{ "is-open": isOpen(r.id) }} id={`profiles-row-${r.id}`}>
-      <RowToggle label={r.label} open={isOpen(r.id)} form={form()} onToggle={() => setOpen(r.id, !isOpen(r.id))} />
-      <span class="profile-model-muted">{r.on ? "On" : r.off}</span>
-      <Show when={isOpen(r.id)}>
-        <LazyRowDetails kind="review" form={form()} lib={lib()!} id={r.id} readOnly={readOnly()} unchecked={unchecked()} />
+  const savedHelpers = createMemo((): Helpers | null => (lib() ? (savedDraftNow()?.library[lib()!] ?? null) : null));
+  /** Whether a role differs from what is saved; a profile not saved yet marks none of its rows. */
+  const changed = (read: (h: Helpers) => unknown): boolean => {
+    const was = savedHelpers();
+    const now = h();
+    return !!was && !!now && !same(read(was), read(now));
+  };
+  const details = () => ({ form: form(), lib: lib()!, unchecked: unchecked() });
+  /** A project's rows hold nothing more than their line says, but for the team roles. */
+  const toggle = (key: string, more = true) => (more ? () => setOpen(key, !isOpen(key)) : undefined);
+  const delegateRow = (key: DelegateRouteKey, label: string) => {
+    const route = () => h()?.delegate[key] as { primary: RoleWorker; fallback: RoleWorker | null } | undefined;
+    return (
+      <RoleRow
+        id={key}
+        label={label}
+        form={form()}
+        summary={<RoleValue workers={route()} none="Not set" />}
+        open={isOpen(key)}
+        onToggle={toggle(key, !readOnly())}
+        changed={changed((x) => x.delegate[key])}
+        action={fallbackAction(() => route()?.fallback, { kind: "delegate", route: key })}
+      >
+        <LazyRowDetails kind="delegate" route={key} label={label} {...details()} />
+      </RoleRow>
+    );
+  };
+  const teamRow = (role: "coordinator" | "monitor", label: string) => {
+    const saved = () => h()?.teams?.[role] as { primary: RoleWorker; fallback: RoleWorker | null } | undefined;
+    return (
+      <RoleRow
+        id={role}
+        label={label}
+        form={form()}
+        summary={<RoleValue workers={saved()} none={USES_CHATS_OWN} />}
+        open={isOpen(role)}
+        onToggle={saved() ? toggle(role) : undefined}
+        changed={changed((x) => (role === "coordinator" ? [x.teams?.coordinator, x.teams?.handover] : x.teams?.monitor))}
+        action={fallbackAction(() => saved()?.fallback, { kind: "team", role })}
+      >
+        <LazyRowDetails kind="team" teamRole={role} label={label} {...details()} readOnlyTeams={readOnly() ? (h()?.teams ?? undefined) : undefined} />
+      </RoleRow>
+    );
+  };
+  const reviewRow = (id: "spec" | "reviewer", label: string, off: string) => {
+    const saved = () => (id === "spec" ? h()?.specWriter : h()?.reviewer) as { primary: RoleWorker; fallback: RoleWorker | null } | null | undefined;
+    return (
+      <RoleRow
+        id={id}
+        label={label}
+        form={form()}
+        summary={<RoleValue workers={saved()} none={off} />}
+        open={isOpen(id)}
+        onToggle={toggle(id, !readOnly())}
+        changed={changed((x) => (id === "spec" ? x.specWriter : x.reviewer))}
+        action={<Show when={saved()} fallback={<span class="role-none">{off}</span>}>{fallbackAction(() => saved()?.fallback, { kind: "review", id })}</Show>}
+      >
+        <LazyRowDetails kind="review" id={id} {...details()} />
+      </RoleRow>
+    );
+  };
+  const alignRow = (which: AlignKey) => {
+    const words = ALIGN_ROWS[which];
+    return (
+      <Show
+        when={!project()}
+        fallback={<ReadOnlyRow label={words.label} words={(words.choices as Record<string, { label: string }>)[alignValueOf(h()?.alignment, which)]?.label ?? ""} />}
+      >
+        <ChoiceSelectRow field={part((l) => alignPart(l, which)) as never} copy={{ as: "select", choices: words.choices } as never} />
       </Show>
-    </div>
-  );
+    );
+  };
   return (
     <Show when={profilesPartNow() === "models" && form().loaded()}>
     <div id="profile-editor-part" role="tabpanel" aria-labelledby="profile-editor-tab-models">
     <Show when={editorKeyOf(form()) || undefined} keyed>
       {(_k) => (
-    <div class="subagent-editor profile-models" data-item="profiles.helpers" aria-busy={rowBusy(field() as never)}>
+    <div class="form-stack profile-models" data-item="profiles.helpers" aria-busy={rowBusy(field() as never)}>
       <span class="visually-hidden field-label">Models</span>
-      <p class="profile-muted" data-item="profiles.helpers#intro">
-        A chat can switch to these any time.
-      </p>
-      <Show when={shared()}>
-        {(s) => (
-          <p class="field-hint profiles-shared" data-item="profiles.helpers#shared">
-            {s()}. An edit here changes it for each.
-          </p>
-        )}
-      </Show>
-      <Show when={h()}>
-        <nav class="profile-jump" aria-label="Jump to" data-item="profiles.helpers#jump-to">
-          <span class="profile-jump-label" aria-hidden="true">
-            Jump to
-          </span>
-          <For each={[["delegate", "Delegate"], ["teams", "Teams"], ["review", "Review"], ["alignment", "Alignment"]] as const}>
-            {([k, label]) => (
-              <button
-                type="button"
-                class="button button-sm button-ghost"
-                data-local="Jump To"
-                {...localOff(form())}
-                aria-describedby={readingBy(form())}
-                onClick={() => {
-                  if (form().saving()) return;
-                  const el = typeof document !== "undefined" ? document.getElementById(`profiles-group-${k}`) : null;
-                  el?.scrollIntoView({ block: "start" });
-                  el?.focus();
-                }}
-              >
-                {label}
-              </button>
-            )}
-          </For>
-        </nav>
-      </Show>
-      <Show when={!readOnly()}>
-        <div class="profile-set-all">
-          <ChoiceSelectRow field={setAllBinding() as never} copy={setAllCopy() as never} />
-        </div>
-      </Show>
+      <div class="profile-models-lead">
+        <p class="field-hint" data-item="profiles.helpers#intro">
+          A chat can switch to these any time.
+        </p>
+        <Show when={shared()}>
+          {(s) => (
+            <p class="field-hint" data-item="profiles.helpers#shared">
+              {s()}. An edit here changes it for each.
+            </p>
+          )}
+        </Show>
+        <Show when={h()}>
+          <nav class="profile-jump" aria-label="Jump to" data-item="profiles.helpers#jump-to">
+            <span class="field-hint" aria-hidden="true">
+              Jump to
+            </span>
+            <For each={[["delegate", "Delegate"], ["teams", "Teams"], ["review", "Review"], ["alignment", "Alignment"]] as const}>
+              {([k, label]) => (
+                <button
+                  type="button"
+                  class="button button-sm button-ghost"
+                  data-local="Jump To"
+                  {...localOff(form())}
+                  aria-describedby={readingBy(form())}
+                  onClick={() => {
+                    if (form().saving()) return;
+                    const el = typeof document !== "undefined" ? document.getElementById(`profiles-group-${k}`) : null;
+                    el?.scrollIntoView({ block: "start" });
+                    el?.focus({ preventScroll: true });
+                  }}
+                >
+                  {label}
+                </button>
+              )}
+            </For>
+          </nav>
+        </Show>
+      </div>
       <Show when={profilesClaudeLastKnownNow(claudeListIsLastKnown())}>
         <p class="field-hint" data-item="profiles.helpers#claude-catalog">
           {LAST_KNOWN_LIST_LINE}
@@ -701,25 +895,29 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
           Configure Spec opens the Spec writer's row, in view.
         </span>
       </Show>
-      <div class="profile-model-rows">
-        <Show when={draftRow()}>
-          <div class="profile-model-row" data-item="profiles.yours">
-            <ModelRefRow
-              field={props.part("profiles.yours" as never, chatModelPart(draftRow()!.key) as never) as never}
-              copy={
-                {
-                  picker: "ref",
-                  words: {
-                    keepOwn: "Keeps the chat's own model",
-                    claudeCode: " · Claude Code",
-                    effortDefault: "Its default",
-                    chooseEffort: "Choose",
-                    modelLabel: "This chat model",
-                    effortLabel: "This chat effort",
-                  },
-                } as never
-              }
-            />
+      <Show when={!readOnly()}>
+        <div class="form-list">
+          <ChoiceSelectRow field={setAllBinding() as never} copy={setAllCopy() as never} />
+        </div>
+      </Show>
+      <Show when={draftRow() || project()}>
+        <div class="form-group" data-item="profiles.yours">
+          <h4 class="form-legend">This chat</h4>
+          <Show
+            when={draftRow()}
+            fallback={
+              <div class="form-list">
+                <ReadOnlyRow label={CHAT_WORDS.modelLabel} words={chatModelWords(project()?.session?.model)} />
+                <ReadOnlyRow label={CHAT_WORDS.effortLabel} words={project()?.session?.thinking ?? CHAT_WORDS.effortDefault} />
+              </div>
+            }
+          >
+            <div class="form-list">
+              <ModelRefRow
+                field={props.part("profiles.yours" as never, chatModelPart(draftRow()!.key) as never) as never}
+                copy={{ picker: "ref", hideLabel: true, words: CHAT_WORDS } as never}
+              />
+            </div>
             <Show when={chatEffortIssue(draftRow())}>
               {(issue) => (
                 <span class="field-error" data-item="profiles.yours#problems">
@@ -727,112 +925,94 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                 </span>
               )}
             </Show>
+          </Show>
+        </div>
+      </Show>
+      <Show
+        when={h()}
+        fallback={
+          <div class="form-group profile-no-helpers" data-item="profiles.helpers#no-helpers">
+            <p class="form-empty">{noHelpers()}</p>
+            <span class="visually-hidden" data-item="profiles.helpers#shared-delete">
+              Deleting the last profile that links a shared Models part removes it; deleting one of several leaves it available.
+            </span>
+            <div class="form-actions">
+              <Show when={yours() && !readOnly() && (listing()?.template || profilesLibraryNow()?.template)}>
+                <EditButton form={form()} part="choose-helpers" openKey={draftRow()?.key} ownLine />
+              </Show>
+              <Show when={allRowsOf(form()).find((x) => x.isDefault && x.key !== r()?.key)}>
+                {(d) => (
+                  <button
+                    type="button"
+                    class="button"
+                    data-local="Open Default"
+                    {...localOff(form())}
+                    aria-describedby={readingBy(form())}
+                    onClick={() => {
+                      if (form().saving()) return;
+                      profilesLive.pick(d().key);
+                    }}
+                  >
+                    Open {d().name}
+                  </button>
+                )}
+              </Show>
+            </div>
           </div>
-        </Show>
-        <Show
-          when={h()}
-          fallback={
-            <div class="profile-model-group" data-item="profiles.helpers#no-helpers">
-              <p class="field-hint">{noHelpers()}</p>
-              <span class="visually-hidden" data-item="profiles.helpers#shared-delete">
-                Deleting the last profile that links a shared Models part removes it; deleting one of several leaves it available.
-              </span>
-              <div class="button-row">
-                <Show when={yours() && !readOnly() && (listing()?.template || profilesLibraryNow()?.template)}>
-                  <EditButton form={form()} part="choose-helpers" openKey={draftRow()?.key} both />
-                </Show>
-                <Show when={allRowsOf(form()).find((x) => x.isDefault && x.key !== r()?.key)}>
-                  {(d) => (
-                    <button
-                      type="button"
-                      class="button button-sm button-ghost"
-                      data-local="Open Default"
-                      {...localOff(form())}
-                      aria-describedby={readingBy(form())}
-                      onClick={() => {
-                        if (form().saving()) return;
-                        profilesLive.pick(d().key);
-                      }}
-                    >
-                      Open {d().name}
-                    </button>
-                  )}
+        }
+      >
+        {(x) => (
+          <>
+            <div class="form-group" data-item="profiles.helpers#delegate">
+              <h4 class="form-legend" id="profiles-group-delegate" tabIndex={-1}>
+                Delegate
+              </h4>
+              <p class="field-hint">Without a fallback, the agent asks you which model to use when a route's primary can't run.</p>
+              <div class="form-list">
+                <For each={DELEGATE_ROUTES}>{([k, label]) => delegateRow(k, label)}</For>
+              </div>
+            </div>
+            <div class="form-group" data-item="profiles.helpers#teams">
+              <h4 class="form-legend" id="profiles-group-teams" tabIndex={-1}>
+                Teams
+              </h4>
+              <p class="field-hint">{MEMBERS_LINE}</p>
+              <div class="profile-teams" data-item={x().teams ? undefined : "profiles.helpers#team-no-model"}>
+                <div class="form-list">
+                  <For each={TEAM_ROLES}>{([role, label]) => teamRow(role, label)}</For>
+                </div>
+                <Show when={!x().teams && !readOnly()}>
+                  <div class="form-actions">
+                    <EditButton form={form()} part="choose-models" openKey={draftRow()?.key} disabled={teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults) ? null : ""} ownLine />
+                  </div>
                 </Show>
               </div>
             </div>
-          }
-        >
-          {(x) => (
-            <>
-              <div data-item="profiles.helpers#delegate">
-                <h4 class="profile-model-group-head" id="profiles-group-delegate" tabIndex={-1}>
-                  Delegate
-                </h4>
-                <p class="field-hint profile-model-lede">Without a fallback, the agent asks you which model to use when a route's primary can't run.</p>
-                <For each={DELEGATE_ROUTES}>{([k, label]) => delegateRow(k, label)}</For>
-              </div>
-              <div data-item="profiles.helpers#teams">
-              <h4 class="profile-model-group-head" id="profiles-group-teams" tabIndex={-1}>
-                Teams
-              </h4>
-              <Show
-                when={x().teams}
-                fallback={
-                  <div data-item="profiles.helpers#team-no-model">
-                    <p class="field-hint">{USES_CHATS_OWN}</p>
-                    <div class="button-row">
-                      <Show when={!readOnly()}>
-                        <EditButton form={form()} part="choose-models" openKey={draftRow()?.key} disabled={teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults) ? null : ""} both={false} />
-                      </Show>
-                    </div>
-                  </div>
-                }
-              >
-                <For each={["coordinator", "monitor"] as const}>
-                  {(role) => {
-                    const name = role === "coordinator" ? "Coordinator" : "Monitor";
-                    return (
-                      <div class="profile-model-row" classList={{ "is-open": isOpen(role) }} id={`profiles-row-${role}`}>
-                        <RowToggle label={name} open={isOpen(role)} form={form()} onToggle={() => setOpen(role, !isOpen(role))} />
-                        <Show when={isOpen(role)}>
-                          <LazyRowDetails kind="team" form={form()} lib={lib()!} teamRole={role} label={name} readOnly={readOnly()} unchecked={unchecked()} />
-                        </Show>
-                      </div>
-                    );
-                  }}
-                </For>
-              </Show>
-              <p class="field-hint profile-model-lede">{MEMBERS_LINE}</p>
-              </div>
-              <h4 class="profile-model-group-head" id="profiles-group-review" tabIndex={-1} data-item="profiles.helpers#review">
+            <div class="form-group">
+              <h4 class="form-legend" id="profiles-group-review" tabIndex={-1} data-item="profiles.helpers#review">
                 Review
               </h4>
-              {reviewRow({ id: "spec", label: "Spec writer", on: !!x().specWriter, off: "Off · the session writes it" })}
-              <Show when={profilesAdversarialReviewNow(adversarialReviewSignal())}>
-                {reviewRow({ id: "reviewer", label: "Reviewer", on: !!x().reviewer, off: "Off · no review" })}
-              </Show>
-              <h4 class="profile-model-group-head" id="profiles-group-alignment" tabIndex={-1} data-item="profiles.helpers#alignment">
+              <div class="form-list">
+                {reviewRow("spec", "Spec writer", "Off · the session writes it")}
+                <Show when={profilesAdversarialReviewNow(adversarialReviewSignal())}>{reviewRow("reviewer", "Reviewer", "Off · no review")}</Show>
+              </div>
+            </div>
+            <div class="form-group">
+              <h4 class="form-legend" id="profiles-group-alignment" tabIndex={-1} data-item="profiles.helpers#alignment">
                 Alignment
               </h4>
-              <ChoiceSelectRow
-                field={part((l) => alignPart(l, "eagerness")) as never}
-                copy={{ as: "select", choices: { host: { label: "Use host default" }, eager: { label: "Eager" }, careful: { label: "Careful" } } } as never}
-              />
-              <ChoiceSelectRow
-                field={part((l) => alignPart(l, "style")) as never}
-                copy={{ as: "select", choices: { host: { label: "Use host default" }, pm: { label: "Project manager" }, simplified: { label: "Simplified" }, default: { label: "Technical" } } } as never}
-              />
-              <ChoiceSelectRow
-                field={part((l) => alignPart(l, "visuals")) as never}
-                copy={{ as: "select", choices: { host: { label: "Use host default" }, on: { label: "On" }, off: { label: "Off" } } } as never}
-              />
               <p class="field-hint" data-item="profiles.helpers#alignment-note">
                 An eagerness or style change reaches this profile's open chats at their next message; Visuals, sessions started after saving.
               </p>
-            </>
-          )}
-        </Show>
-      </div>
+              <div class="form-list">
+                {alignRow("eagerness")}
+                {alignRow("style")}
+                {alignRow("visuals")}
+              </div>
+            </div>
+          </>
+        )}
+      </Show>
     </div>
       )}
     </Show>
@@ -858,14 +1038,24 @@ function StoredIn(ctx: { forms: readonly FormBinding<any>[] }) {
   const helpers = () => path(library()?.file ?? listing()?.library?.file ?? "~/.pi/agent/subagent-profiles.json");
   return (
     <Show when={form().loaded() && listing()}>
-    <p class="field-hint profiles-foot" data-item="frame:profiles#stored-in">
-      Stored in <code>{yours()}</code>{" "}
-      <CopyButton label="Copy Path" text={() => yours()} onCopy={(t) => copyText(t, "Path copied.")} /> and <code>{helpers()}</code>{" "}
-      <CopyButton label="Copy Path" text={() => helpers()} onCopy={(t) => copyText(t, "Path copied.")} />.{" "}
-      <a href={FORMAT_URL} target="_blank" rel="noopener">
-        File Format
-      </a>
-    </p>
+    <div class="profiles-foot" data-item="frame:profiles#stored-in">
+      <p class="stored-in">
+        <span>
+          Stored in <code>{yours()}</code>
+        </span>{" "}
+        <CopyButton label="Copy Path" text={() => yours()} onCopy={(t) => copyText(t, "Path copied.")} />
+      </p>
+      <p class="stored-in">
+        and{" "}
+        <span>
+          <code>{helpers()}</code>.
+        </span>{" "}
+        <CopyButton label="Copy Path" text={() => helpers()} onCopy={(t) => copyText(t, "Path copied.")} />{" "}
+        <a href={FORMAT_URL} target="_blank" rel="noopener">
+          File Format
+        </a>
+      </p>
+    </div>
     </Show>
   );
 }
@@ -873,7 +1063,11 @@ function StoredIn(ctx: { forms: readonly FormBinding<any>[] }) {
 /** What the screen's live offer read is for Kit 107's "couldn't check" banner: failed, and Check Again's retry. */
 export const PROFILES_OFFER = {
   failed: () => profilesOptionsErrorNow(),
-  retry: () => void profilesLive.loadOptions(),
+  /** The screen's list and the one its open rows read, so one press clears both. */
+  retry: () => {
+    void profilesLive.loadOptions();
+    refetchDelegateOptions();
+  },
 };
 
 /** The screen's own parts that save nothing, by the page's view names. */
@@ -936,6 +1130,24 @@ export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: 
       setProfilesFocusSpec(true);
     }
     clearProfilesRequest();
+  });
+  // A row that comes to hold something Save waits for opens itself, once, when it starts to; so does a role's
+  // Instructions fold. Another profile, and another visit, start over.
+  let waited: { key: string | undefined; rows: ReadonlySet<string> } = { key: undefined, rows: new Set() };
+  createEffect(() => {
+    if (!opened() || !profilesForm.loaded()) return;
+    const lib = draftRowOf(profilesForm, currentRowOf(profilesForm))?.lib;
+    const helpers = lib ? draftOfForm(profilesForm).library[lib] : undefined;
+    const key = editorKeyOf(profilesForm);
+    const refused = (role: "coordinator" | "monitor", box: RoleBox): boolean => {
+      const spec = box === "role" ? teamRolePart(lib!, role) : box === "instructions" ? teamInstructionsPart(lib!, role) : teamNumberPart(lib!, box);
+      return profilesForm.part("profiles.helpers" as never, spec as never).problem() !== null;
+    };
+    const now = helpers ? waitingRows(helpers, refused) : { rows: [], instructions: [] };
+    const rows = [...now.rows, ...now.instructions.map((role) => `fold-${role}`)];
+    const fresh = rows.filter((k) => waited.key !== key || !waited.rows.has(k));
+    waited = { key, rows: new Set(rows) };
+    if (fresh.length > 0) untrack(() => setProfilesOpenRows([...new Set([...profilesOpenRowsNow(), ...fresh])]));
   });
   // Try Again on a failed read: PageView reads the failed form again; when that read lands, redo every side read too.
   let failedRead = false;

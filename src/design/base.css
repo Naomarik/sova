@@ -265,6 +265,9 @@ i.icon {
 }
 .button-split > .button:focus-visible { position: relative; z-index: 1; }
 
+/* A line of buttons: 8px apart, wrapping. A box that needs its own spread or edge adds only that. */
+.button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
 /* Unlimited (∞) beside a limit's box: a 44px square whose glyph reads at heading size. Pressed
    says so by fill and edge both (accent tint inside an accent outline), never by tint alone.
    Pair with aria-pressed and aria-label="Unlimited: <the limit>". Settings → Overseer and the
@@ -1013,7 +1016,7 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
      that ancestor instead of bringing its row into view. */
   position: relative;
 }
-.toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggle input { position: absolute; opacity: 0; width: 0; height: 0; scroll-margin-block: calc(var(--tap-min) / 2); }
 .toggle-box {
   width: 18px;
   height: 18px;
@@ -1076,6 +1079,26 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   border-radius: 1px;
   background: var(--color-surface);
 }
+/* What is chosen reads from a shape, never only from the fill: a tick in a checkbox, a dash when it is mixed, and a
+   radio is round with a ring inside. A .toggle-switch has its own knob. */
+.toggle:not(.toggle-switch) input[type="radio"] ~ .toggle-box { border-radius: var(--r-full); }
+.toggle:not(.toggle-switch) input[type="radio"]:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
+.toggle:not(.toggle-switch) input[type="checkbox"] ~ .toggle-box { position: relative; }
+.toggle:not(.toggle-switch) input[type="checkbox"]:indeterminate ~ .toggle-box { background: var(--color-accent); border-color: var(--color-accent); }
+.toggle:not(.toggle-switch) input[type="checkbox"]:is(:checked, :indeterminate) ~ .toggle-box::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
+  width: 6px;
+  height: 10px;
+  border: solid var(--color-on-accent);
+  border-width: 0 2px 2px 0;
+  translate: 0 -1px;
+  rotate: 45deg;
+}
+.toggle:not(.toggle-switch) input[type="checkbox"]:indeterminate ~ .toggle-box::after { width: 8px; height: 2px; border-width: 0 0 2px; translate: none; rotate: none; }
 .toggle input:focus-visible ~ .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 /* Held (`.toggle-held`): set but not in force, as when a brake holds every switch Off. Drawn as
    disabled, still pressable, so the knob keeps showing what a press changes. */
@@ -1139,134 +1162,6 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 }
 .settings-intro { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-2); }
 
-/* ---- SETTINGS · MODELS. One table, two switch columns: what may be used at
-   all, and what subagents may be given. Providers are collapsed group heads,
-   so the screen opens as a list of providers rather than a wall of switches;
-   their models sit behind one guide rule, one line each. --------- */
-
-/* The three columns every row shares. The switch columns are fixed so the
-   header's words sit over the switches they name, at any panel width. */
-.model-policy-head,
-.model-policy-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 88px 72px;
-  align-items: center;
-  gap: var(--space-2);
-}
-.model-policy-head {
-  position: sticky;
-  top: calc(-1 * var(--space-4));   /* the panel's own padding: the head pins to the panel edge */
-  z-index: 1;
-  padding: var(--space-1) var(--space-2);
-  margin: 0 calc(-1 * var(--space-2));
-  background: var(--color-surface);
-  border-bottom: var(--stroke-thin) solid var(--color-border);
-  font-size: var(--fs-micro);
-  letter-spacing: var(--ls-eyebrow);
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-.model-policy-head > span:not(:first-child) { text-align: center; }
-
-.model-policy-search { margin: 0; }
-
-.model-policy-list { list-style: none; margin: 0; padding: 0; }
-.model-policy-group { border-bottom: var(--stroke-thin) solid var(--color-border); }
-.model-policy-group:last-child { border-bottom: 0; }
-
-.model-policy-row {
-  min-height: var(--tap-min);
-  padding: 0 var(--space-2);
-  margin: 0 calc(-1 * var(--space-2));   /* the hover fill bleeds into the panel padding */
-  border-radius: var(--r-sm);
-}
-.model-policy-row:hover { background: var(--color-sunken); }
-
-/* The twisty is the whole name cell: a 44px target that says what it opens. */
-.model-policy-twist {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  overflow: hidden;
-  min-height: var(--tap-min);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.model-policy-twist:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
-.model-policy-twist .icon { flex: none; color: var(--color-ink-muted); }
-/* A provider with no models of its own keeps the name column's shape without
-   claiming a control that would open nothing. */
-.model-policy-twist-static { cursor: default; padding-left: calc(16px + var(--space-2)); }
-
-.model-policy-provider-name {
-  flex: none;   /* the name never pays for the meta: the count ellipsizes first */
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
-  font-weight: var(--fw-semibold);
-  color: var(--color-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.model-policy-meta {
-  flex: 0 1 auto;
-  min-width: 0;
-  font-size: var(--fs-caption);
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Models sit under their provider behind one guide rule — depth is the rule's
-   job, not the indent's, so the id keeps its width. One line: the full ref is
-   the row's title, and repeating the provider on every row is what made the
-   old list unreadable. */
-.model-policy-models {
-  list-style: none;
-  margin: 0 0 var(--space-1) var(--space-3);
-  padding: 0 0 0 var(--space-2);
-  border-left: var(--stroke-thin) solid var(--color-border);
-}
-.model-policy-model-name {
-  font-size: var(--fs-body);
-  color: var(--color-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.model-policy-model .model-policy-model-name { padding-left: var(--space-1); }
-
-/* Each switch centers in its column, and keeps the 44px target around a 40px
-   control. A switch whose answer is decided elsewhere (its provider is off) is
-   dimmed by the toggle's own disabled rule, and keeps the state it remembers. */
-/* A provider's "At once" field (§app.provider-limits/setting): a short number box in the fourth
-   column, 44px tall like every other target; model rows leave the column empty. */
-.model-policy-limit {
-  justify-self: center;
-  width: 100%;
-  min-height: var(--tap-min);
-  padding: 0 var(--space-1);
-  text-align: center;
-}
-.model-policy-limit::placeholder { font-size: var(--fs-caption); }
-
-.model-policy-switch {
-  justify-self: center;
-  justify-content: center;
-  min-height: var(--tap-min);
-  padding: 0 var(--space-2);
-  margin: 0;
-}
-
-.model-policy-empty,
-.model-policy-foot { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-muted); }
-
 /* Under a provider whose model list the server checks (§app.model-levels/settings-line): one caption
    line about the last check, Check Now beside it. Indented to the provider's name. */
 .model-policy-check {
@@ -1296,14 +1191,6 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
     border-right: 0;
     border-bottom: var(--stroke-thin) solid var(--color-border);
   }
-  /* The switch columns shrink but never below a 40px switch plus air — the row
-     still has to hold two controls — and the header keeps both words, at the
-     one size where they fit over the switches they name. The provider's count
-     drops: the name and its two answers are what the width is for. */
-  .model-policy-head,
-  .model-policy-row { grid-template-columns: minmax(0, 1fr) 64px 78px 60px; gap: var(--space-1); }
-  .model-policy-head { font-size: 10px; letter-spacing: normal; }
-  .model-policy-provider .model-policy-meta { display: none; }
 }
 
 /* ---- SETTINGS · THEMES. The Themes tab: one radio card per theme, in a grid
@@ -1315,61 +1202,16 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
    place in the product that paints a color the current theme doesn't own);
    everything around them is token-built. --------------------------------- */
 
-.settings-theme-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: var(--space-2);
-}
 /* While the list loads: card-shaped, in the same grid, so nothing jumps. */
 .settings-theme-skeleton { height: 104px; }
 
-.settings-theme-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto auto auto;
-  align-items: start;
-  gap: var(--space-1) var(--space-2);
-  width: 100%;
-  min-height: var(--tap-min);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--color-ink);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-standard);
-}
-.settings-theme-row:hover { background: var(--color-sunken); }
-.settings-theme-row:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
-/* Selected is a fill plus a 1.5px edge — the tint alone would be a color-only
-   state change, and the accent edge is what survives a contrast setting. */
-.settings-theme-row[aria-checked="true"] {
-  background: var(--color-accent-tint);
-  box-shadow: inset 0 0 0 var(--stroke-icon) var(--color-accent);
-}
-
 /* Two lines before the ellipsis: "Catppuccin Macchiato" is two words, and a card is
    narrower than the row was. */
-.settings-theme-name {
-  grid-column: 1;
-  grid-row: 1;
-  min-width: 0;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-medium);
-  line-height: var(--lh-body);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
 .settings-theme-meta { grid-column: 1 / -1; grid-row: 2; font-size: var(--fs-caption); color: var(--color-ink-muted); }
 
 /* The selected mark: the tint and the accent edge say it in color; the check
    says it in shape. Hidden, not removed, so the name column never reflows. */
 .settings-theme-check { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; height: calc(var(--fs-body) * var(--lh-body)); color: var(--color-accent); visibility: hidden; }
-.settings-theme-row[aria-checked="true"] .settings-theme-check { visibility: visible; }
 
 .settings-theme-swatches { grid-column: 1 / -1; grid-row: 3; display: flex; gap: var(--space-1); margin-top: var(--space-1); }
 .settings-theme-swatch {
@@ -1393,66 +1235,10 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 }
 .settings-theme-font-sample .mono { font-family: var(--theme-font-mono, var(--font-mono)); font-size: var(--fs-mono); }
 
-/* A file we could read but not use. The row stays in the list carrying its own
-   error — a theme that vanishes when it breaks is a theme you can't fix. */
-/* A broken file's reason is a sentence: the card takes the whole row for it. */
-.settings-theme-broken { grid-column: 1 / -1; cursor: default; color: var(--color-ink-2); }
-.settings-theme-broken:hover { background: none; }
-.settings-theme-broken .settings-theme-name { font-family: var(--font-mono); font-size: var(--fs-mono); font-weight: var(--fw-regular); }
-.settings-theme-broken .settings-theme-meta { color: var(--status-error); }
-
-.settings-theme-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: var(--stroke-thin) solid var(--color-border);
-  font-size: var(--fs-caption);
-  color: var(--color-ink-muted);
-  /* Pinned to the foot of the scrolling panel: with 18 built-ins the list is always
-     longer than the panel, and Refresh — the thing you reach for when the 2s poll is
-     what's broken — must not be 18 rows down. The negative `bottom` cancels the
-     panel's own padding, and the surface fill is the panel's, so rows pass under it. */
-  position: sticky;
-  bottom: calc(-1 * var(--space-4));
-  margin-top: auto;
-  padding-bottom: var(--space-4);
-  background: var(--color-surface);
-}
-.settings-theme-footer code { font-family: var(--font-mono); font-size: var(--fs-mono); color: var(--color-ink-2); }
-
 /* ---- SETTINGS · TYPOGRAPHY. Under the theme grid: two closed lists (Text,
    Code) over a preview that inherits the live root faces, so it is the page's
    own rendering rather than a picture of an option. ------------ */
 
-.settings-type {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: var(--stroke-thin) solid var(--color-border);
-}
-.settings-type-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.settings-type-title {
-  margin: 0;
-  font-size: var(--fs-heading-s);
-  line-height: var(--lh-heading-s);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-heading-s);
-}
-/* Text size: three radios on one line — they fit the folded sheet — each a 44px label row. */
-.settings-type-size { margin: 0; padding: 0; border: 0; min-width: 0; }
-.settings-type-size > legend { padding: 0; }
-.settings-type-size-options { display: flex; flex-wrap: wrap; column-gap: var(--space-5); }
-.settings-type-size .toggle { justify-content: flex-start; align-self: flex-start; width: fit-content; }
-/* A radio's look, scoped here: the round box, and a ring of surface inside the accent fill so the
-   checked one reads as a radio's dot in shape, not only in hue. (The skill's .toggle-radio is not
-   ported; this is the one radio row that needs it.) */
-.settings-type-size .toggle-box { border-radius: var(--r-full); }
-.settings-type-size input:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
-/* Side by side from ~2 fields' worth of width; stacked under that (the folded sheet). */
-.settings-type-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
 
 .settings-type-preview {
   display: flex;
@@ -1489,26 +1275,6 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
    native selects that sit side by side when there's room and stack when there
    isn't. ------------------------------------------------ */
 
-.settings-delegate { display: flex; flex-direction: column; gap: var(--space-4); }
-.settings-delegate-profile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-4) 0 0;
-  border: 0;
-  border-top: var(--stroke-thin) solid var(--color-border);
-  min-width: 0;
-}
-.settings-delegate-legend {
-  float: left; /* keeps the legend inside the flex flow instead of on the border */
-  width: 100%;
-  padding: 0;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  color: var(--color-ink);
-}
-.settings-delegate-desc { margin: 0; }
 .settings-delegate-slot { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .settings-delegate-slot-label { font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
 /* Backend fits "Claude Code" with its caret; the model id takes what the row leaves. */
@@ -1523,37 +1289,9 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .settings-delegate-issue-error { color: var(--status-error); }
 .settings-delegate-issue-warn { color: var(--status-warn); }
 .settings-delegate-issue-muted { color: var(--color-ink-muted); }
-/* Left-aligned rows shrink to their text and control, so the empty row beside them is not a target. */
-.settings-delegate-fallback-toggle { justify-content: flex-start; align-self: flex-start; width: fit-content; font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
-.settings-delegate-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-/* When the row wraps (phone widths), Save stays at the trailing edge rather than starting a line. */
-.settings-delegate-actions .button-primary { margin-left: auto; }
 /* The dialog's "unsaved Delegate changes" hold: above the foot, outside the scrolling panel. */
 .settings-close-held { flex: none; padding: var(--space-2) var(--space-4) 0; }
 .settings-close-held-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.settings-delegate-file { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.settings-delegate-file code { font-family: var(--font-mono); font-size: var(--fs-mono); color: var(--color-ink-2); }
-/* Summaries reuses the Delegate row with no Effort column: the model takes the width it left. */
-.settings-summaries-fields { grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 3fr); }
-/* Teams reuses the Delegate fieldset; its on/off switch leads the role, and number fields share a row. */
-.settings-team-enable { justify-content: flex-start; align-self: flex-start; width: fit-content; gap: var(--space-3); font-weight: var(--fw-semibold); }
-.settings-team-role { max-width: 20rem; }
-/* Settings → Subagents: one profile's editor is a bordered region of the list below it, its
-   sections named by semibold group labels a step under the tab's title. */
-.settings-subagents-editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin: 0;
-  padding: var(--space-4);
-  border: var(--stroke-thin) solid var(--color-border);
-  border-radius: var(--r-lg);
-}
-.settings-subagents-group { margin: 0; font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
-.settings-subagents-editor .banner { margin-top: calc(var(--space-2) * -1); }
-/* Settings → Subagents → Spec writer: who writes the spec, two radio rows sized to their text. */
-.settings-spec-writer .toggle { justify-content: flex-start; width: fit-content; }
-.settings-team-numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--space-3); }
 .settings-intro code { font-family: var(--font-mono); font-size: var(--fs-mono); color: var(--color-ink); }
 @media (max-width: 640px) {
   .settings-delegate-fields { grid-template-columns: 1fr; }
@@ -1716,6 +1454,400 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 .message-user { align-self: flex-end; }
 .message-user .message-body { background: var(--color-accent-tint); border-color: transparent; }
 .message-user .message-head { justify-content: flex-end; }
+
+
+/* ---- FORM. How fields sit together on any screen. A section is a heading (its place or Reset at the far end), an
+   optional lead, then blocks. A run of values is one bordered list with a hairline between rows; each row has its words
+   on the left and its control at the right, so every control ends on one line and wide ones start on one line too.
+   Rows ask the nearest .form for their width, never the window. Gaps belong to the parent. ------------------------- */
+
+/* Its width must come from outside: a container sized by its contents measures nothing. */
+.form { container: form / inline-size; --form-control: min(20rem, 56%); max-width: 60rem; }
+
+/* Sections: a hairline with even room on both sides. */
+.form-section { position: relative; padding-block: var(--space-4); border-top: var(--stroke-thin) solid var(--color-border); }
+.form-section:last-child { padding-bottom: 0; }
+.form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.form-head:has(+ :is(.field-hint, .form-lead)) { margin-bottom: var(--space-1); }
+.form-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin-inline-start: auto; }
+/* A head's button adds no height, so headings keep one rhythm; its words end on the form's edge. */
+.form-head .button { min-height: var(--control-sm); margin-block: calc(var(--space-2) * -1); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+/* One with an outline is seen to its edge, so it keeps the heading's gap under it. */
+.form-head .button:not(.button-ghost) { margin-block: 0; }
+.form-head-end .button-ghost:last-child,
+.form-head-end > .cluster:last-child .button-ghost:last-child { margin-inline-end: calc(var(--space-3) * -1); }
+.form-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
+.form-title:focus-visible { outline-offset: 4px; }
+.form-lead,
+.form-section > .field-hint { max-width: var(--measure); margin: 0 0 var(--space-3); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+
+/* Blocks: lists, cards, groups, buttons. One with its own sub-heading stands further from what is above it. */
+:is(.form-body, .form-stack) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+:where(.form) p:is(.field-hint, .field-error) { margin-block: 0; }
+:is(.form-body, .form-stack) > p { margin-block: 0; }
+:is(.form-body, .form-stack) > :not(:first-child):is(.form-group, :has(> .form-group)):not(:has(> legend.visually-hidden, > * > legend.visually-hidden)) { margin-top: var(--space-2); }
+/* A lead inside a body keeps the same gaps: 4 to the heading or the lead above, 12 to what follows. */
+:is(.form-body, .form-stack) > .form-lead { margin-bottom: calc(var(--space-1) * -1); }
+:is(.form-body, .form-stack) > .form-lead + .form-lead { margin-top: calc(var(--space-2) * -1); }
+.form-head:has(+ .form-body > .form-lead:first-child) { margin-bottom: var(--space-1); }
+.form-group { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+.form-legend { display: block; padding: 0; margin: 0 0 var(--space-2); font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
+/* A quiet name over one group of a long list. */
+.form-group > .text-eyebrow { display: block; padding: 0; margin: 0 0 var(--space-1); }
+.form-group > .field-hint { max-width: var(--measure); margin: calc(var(--space-1) * -1) 0 var(--space-2); }
+/* A group's own Reset, at the end of its sub-heading's line. A fieldset places from under its legend, so the button
+   stands on that edge, centred on the legend's line. */
+.form-group:has(> .form-group-end) { position: relative; }
+.form-group-end { position: absolute; bottom: 100%; inset-inline-end: calc(var(--space-3) * -1); }
+.form-group-end .button { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+/* The whole form's own Save stands 24 under its last section, and its banner 16 above the first. */
+.form > .form-section ~ .form-actions { margin-top: var(--space-2); }
+.form > .banner:has(~ .form-section) { margin-bottom: var(--space-4); }
+.form-empty { margin: 0; color: var(--color-ink-muted); }
+
+/* The list and its rows. The line sits on the list's children, so a row that opens grows with no line inside it. */
+.form-list { min-width: 0; border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
+:is(ul, ol).form-list { margin: 0; padding: 0; list-style: none; }
+.form-list > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
+.form-list:not(:has(> :not(:empty))) { display: none; }
+:is(.form-row, .form-switch) {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+}
+.form-row { display: grid; grid-template-columns: minmax(0, 1fr) var(--form-control, min(20rem, 56%)); align-items: center; gap: var(--space-1) var(--space-4); }
+.form-row-short { grid-template-columns: minmax(0, 1fr) auto; }
+.form-row-wide { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+/* A read-only list: label, value, then what goes with it (a chip, small buttons) at the end. */
+.form-row-fact { grid-template-columns: minmax(7rem, 24%) minmax(9rem, 1fr) auto; }
+.form-row-text { display: flex; flex-direction: column; min-width: 0; padding-block: var(--space-1); }
+:is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); color: var(--color-ink); overflow-wrap: anywhere; }
+:is(.form-row-hint, .form-row-text .field-hint, .form-switch .field-hint) { max-width: var(--measure); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-regular); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.form-row-text .text-num { font-variant-numeric: tabular-nums; }
+.form-row-control { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.form-row-short > .form-row-control { justify-content: flex-end; }
+.form-row:not(.form-row-short) > .form-row-control > :is(.input, .select-wrap, .form-number) { flex: 1 1 100%; width: 100%; }
+.form-row-control > .select-wrap > .select { width: 100%; }
+.form-row-value { min-width: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+/* Not read yet: it keeps its line, so nothing moves when the value arrives. */
+.form-row-value:empty::before { content: "\200b"; }
+.form-row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.form-row-fact > :is(.form-row-control, .form-row-end) { padding-block: var(--space-1); }
+/* A button in a row is the small one, whatever its own screen gives it; on a line of its own it is the full size. */
+:is(.form-row-control, .form-row-end) .button:not(.limit-inf) { min-height: var(--control-sm); padding-inline: var(--space-3); font-size: var(--fs-caption); }
+/* A long list of one kind of row that people scan. */
+.form-list-dense :is(.form-row-label, .field-label, .form-switch .toggle-title) { font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
+
+/* Two or three selects that make one value, on one line. The outer two are as wide as their longest words; the middle
+   one, the value people come to read, has the rest. The box around them is asked, never the form: a list may be narrow
+   in a wide panel. */
+:is(.form-row-control, fieldset):has(> .form-picks) { container: form-picks / inline-size; }
+.form-picks { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 9rem; gap: var(--space-2); min-width: 0; }
+/* Two of them keep the same lines: the model also takes the column of the one that is missing. */
+.form-picks-no-first { grid-template-columns: minmax(0, 1fr) 9rem; }
+.form-picks-no-last { grid-template-columns: 11rem minmax(0, 1fr); }
+.form-row-control > .form-picks { flex: 1 1 100%; }
+.form-picks > .field, .form-picks > .field .field { gap: var(--space-1); min-width: 0; }
+.form-picks > .field .field-label, .form-table-row > .field > .field-label { font-weight: var(--fw-medium); color: var(--color-ink-2); }
+.form-picks .select { width: 100%; text-overflow: ellipsis; }
+@container form-picks (width < 42rem) {
+  .form-picks { grid-template-columns: minmax(0, 1fr) 9rem; }
+  .form-picks-no-last { grid-template-columns: minmax(0, 1fr); }
+  .form-picks:not(.form-picks-no-first) > :nth-child(2) { grid-column: 1; }
+}
+@container form-picks (width < 30rem) {
+  .form-picks { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Items that each hold several controls. One set of columns, --form-columns, for the names and every item, so each
+   control stands under its name. Too narrow for that, the names go, each control shows its own label, and the item's
+   name has a line of its own. */
+.form-table { display: grid; gap: var(--space-1); min-width: 0; }
+:is(.form-table-names, .form-table-row) { display: grid; grid-template-columns: var(--form-columns); align-items: center; gap: var(--space-3) var(--space-4); padding-inline: var(--space-3); }
+.form-table-names { border-inline: var(--stroke-thin) solid transparent; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.form-table-row { min-height: var(--tap-min); padding-block: var(--space-1); }
+.form-table-row > * { min-width: 0; }
+.form-table-row .toggle { justify-content: flex-start; }
+.form-table-row > .field-error { grid-column: 1 / -1; }
+
+/* A number's line: what it is now, its box, ∞. The boxes end where the switches do. */
+.form-number { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.form-number > .field-hint { order: 0; white-space: nowrap; }
+.input-num { flex: none; width: 7.5rem; font-variant-numeric: tabular-nums; }
+
+/* A switch: the whole row is the target, the switch centred at its end. */
+.form-switch {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 var(--space-2);
+  padding-block: var(--space-2);
+}
+.form-switch > .toggle { position: static; min-height: 0; padding: 0; }
+.form-switch > .toggle::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+.form-switch > .toggle:has(input:is(:disabled, [aria-disabled="true"]))::after { cursor: default; }
+.form-switch:has(> .toggle-switch) { padding-inline-end: calc(var(--space-3) + 40px + var(--space-4)); }
+.form-switch > .toggle-switch > .toggle-box { position: absolute; inset-inline-end: var(--space-3); top: 50%; translate: 0 -50%; }
+/* Its own line at any width, its words still no longer than a line of reading. */
+.form-switch > :is(.field-hint, .field-error) { flex: 0 0 100%; box-sizing: border-box; max-width: none; padding-inline-end: max(0px, 100% - var(--measure)); }
+.form-switch > .form-row-end { position: relative; margin-inline-start: auto; z-index: 1; }
+/* A switch named by the row or the column it stands in: itself alone, on a press area of 44px around it. */
+.form-switch-bare { display: inline-flex; width: auto; min-height: 0; padding: 0; }
+.form-switch-bare:has(> .toggle-switch) { padding: 0; }
+.form-switch-bare > .toggle { position: relative; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); margin-inline: calc((40px - var(--tap-min)) / 2); }
+.form-switch-bare > .toggle::after { content: none; }
+.form-switch-bare > .toggle-switch > .toggle-box { position: relative; inset: auto; top: auto; translate: none; }
+/* Checkboxes: a box and its words, side by side while they fit. */
+.form-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+.form-checks .toggle { gap: var(--space-2); }
+.form-checks .form-switch { width: auto; padding-inline: 0; }
+
+/* Rows inside another row's control are bare: that row is their box. */
+.form-row-control :is(.form-row, .form-switch) { display: inline-flex; width: auto; min-height: 0; padding: 0; }
+.form-row-control .form-switch:has(> .toggle-switch) { padding: 0; }
+.form-row-control .form-switch > .toggle-switch > .toggle-box { position: relative; inset: auto; top: auto; translate: none; }
+
+/* A row that opens: closed, its value starts where every control does; open, its content follows in the same row, with
+   no line between. The label is the button and its press area is the whole line; what stands on it keeps its own. */
+.open-row-toggle { padding: 0; border: 0; background: none; font-family: inherit; text-align: start; cursor: pointer; }
+/* The press area is the whole line; what stands on it keeps its own. */
+.open-row-toggle::after { content: ""; position: absolute; inset: 0; border-radius: calc(var(--r-lg) - var(--stroke-thin)); }
+.open-row-toggle:focus-visible { outline: none; }
+.open-row-toggle:focus-visible::after { outline: var(--focus-ring); outline-offset: calc(var(--focus-width) * -1); }
+.open-row-toggle[aria-disabled="true"] { cursor: default; }
+.form-row > .open-row-control { flex-wrap: nowrap; gap: var(--space-3); }
+.open-row-value, .open-row-action { flex: 1 1 auto; min-width: 0; }
+.open-row-value { display: grid; gap: var(--space-1); padding-block: var(--space-1); }
+.open-row-action { position: relative; z-index: 1; display: flex; pointer-events: none; }
+.open-row-action > * { pointer-events: auto; }
+/* Controls that stay on the line, above its press area. */
+.open-row-control > .form-row-end { position: relative; z-index: 1; flex-wrap: nowrap; }
+.open-row-chevron { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
+.open-row-head:has(> .form-row-text .open-row-toggle:hover) .open-row-chevron { color: var(--color-ink); }
+
+/* Open: the action ends beside the chevron, on the name's own line at every width. */
+.open-row.is-open > .open-row-head { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: var(--space-1); }
+.open-row.is-open > .open-row-head .open-row-chevron { transform: rotate(90deg); }
+.open-row.is-open > .open-row-head .form-row-label { font-weight: var(--fw-semibold); }
+.open-row-body { padding-bottom: var(--space-2); }
+/* What is inside reads under the row's name: ordinary text, never a second heading. */
+.open-row-body :is(.form-row-label, .form-row-text .field-label, .form-switch .toggle-title) { font-weight: var(--fw-regular); }
+.open-row-body .open-row.is-open > .open-row-head .form-row-label { font-weight: var(--fw-medium); }
+.open-row-body > .form-actions { padding: var(--space-2) var(--space-3); }
+
+/* A question in place. */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  background: var(--color-surface);
+}
+.confirm > p { max-width: var(--measure); margin: 0; }
+.confirm .form-row { padding-inline: 0; }
+.confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.confirm-options { display: flex; flex-direction: column; }
+/* A word typed to confirm: a field's width, not the question's. */
+.confirm .field > .input { max-width: 20rem; }
+/* Beside buttons that stay, in a row that opens, it keeps its box and takes the line under them. */
+.form-actions > .confirm { flex: 1 1 100%; }
+.open-row-body > .confirm { margin: var(--space-2) var(--space-3); }
+/* For one row of a list the row is its box: the question takes the row's whole width under the words. */
+.form-row:has(> .form-row-control .confirm) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+.form-row > .form-row-control:has(.confirm) { grid-column: 1; grid-row: auto; }
+.form-row-control > :is(.confirm, :has(> .confirm)) { flex: 1 1 100%; }
+.form-row-control .confirm { padding: 0; border: 0; background: none; }
+.form-row-control .confirm .button:not(.limit-inf) { min-height: var(--control-md); padding-inline: var(--space-4); font-size: var(--fs-body); }
+.confirm-option { justify-content: flex-start; }
+
+/* A standing fact with something to do about it: its state in one line with a quieter one under it, its actions at the
+   end of that line, then what follows from it, and a foot of plain facts. */
+.status-panel { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
+.status-panel p { margin: 0; }
+.status-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
+.status-panel-main { display: flex; flex: 1 1 16rem; gap: var(--space-3); min-width: 0; }
+/* Centered on the title's first line. */
+.status-panel-icon { margin-top: calc((var(--fs-body) * var(--lh-body) - 20px) / 2); color: var(--color-ink-muted); }
+.status-panel-accent { color: var(--color-accent); }
+.status-panel-success { color: var(--status-success); }
+.status-panel-warn { color: var(--status-warn); }
+.status-panel-error { color: var(--status-error); }
+.status-panel-text { display: grid; gap: 2px; min-width: 0; }
+.status-panel-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.status-panel-meta { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+/* Something failed: the border says it for the whole panel, also when an error banner in its body does. The state's own
+   line has that banner's tint, on which quiet words are a step stronger to stay readable. */
+.status-panel:has(> .status-panel-head > .status-panel-main > .status-panel-error, > .status-panel-body .banner-error) { overflow: clip; border-color: var(--status-error); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) { background: var(--status-error-bg); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) :is(.status-panel-meta, .button-ghost) { color: var(--color-ink-2); }
+.status-panel-head:has(> .status-panel-main > .status-panel-error) + .status-panel-body:has(> :not(:empty)) { padding-top: var(--space-3); }
+/* The buttons sit on the state's own line; a question or an error drops under it at full width. */
+.status-panel-actions { display: contents; }
+.status-panel-actions .button { min-height: var(--control-md); font-size: var(--fs-body); }
+.status-panel-actions > :is(.confirm, .field-error) { flex: 1 1 100%; order: 1; }
+/* The panel is the question's box, as a row is for one in a list. */
+.status-panel-actions .confirm { padding: 0; border: 0; background: none; }
+/* Three buttons take the line under the words, together, so a long state keeps the panel's width. */
+.status-panel-head:has(> .status-panel-actions > :nth-child(3 of :not(.confirm, .field-error))) > .status-panel-main { flex-basis: 100%; }
+/* A live region stays in place while it is empty, so what it says next is read out; it takes no room. */
+.status-panel-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.status-panel-body:has(> :not(:empty)) { padding: 0 var(--space-3) var(--space-3); }
+.status-panel-body > :empty { position: absolute; }
+.status-panel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--row-height); padding: var(--space-1) var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); font-size: var(--fs-caption); color: var(--color-ink-2); }
+@container form (width < 480px) {
+  .status-panel-main { flex-basis: 100%; }
+  /* One button stays at the end of the state's line while the words keep 9rem beside it, or 11 with a second line. */
+  .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main { flex: 999 1 9rem; }
+  .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main:has(.status-panel-meta) { flex-basis: 11rem; }
+  .status-panel-actions .button { flex: 1 1 auto; }
+  /* Three don't fit on one line: the main one has the first to itself. */
+  .status-panel-actions:has(> :nth-child(3 of :not(.confirm, .field-error))) > .button:first-child { flex-basis: 100%; }
+}
+
+/* Work that runs through named steps while you watch, in a status panel's body: a ring to do, a filled ring running, a
+   tick done, an alert failed. The marks share the panel icon's column, so the names start on its title's line. */
+.form-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.form-step { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); padding-block: var(--space-1); }
+.form-step-mark { display: inline-flex; justify-self: center; box-sizing: border-box; width: 16px; height: 16px; }
+.form-step:is([data-state="pending"], [data-state="running"]) > .form-step-mark { width: 10px; height: 10px; margin: 3px; border: 2px solid var(--color-border-strong); border-radius: var(--r-full); }
+.form-step[data-state="running"] > .form-step-mark { border-color: var(--color-accent); background: var(--color-accent); }
+.form-step:is([data-state="done"], [data-state="skipped"]) > .form-step-mark { color: var(--status-success); }
+.form-step[data-state="failed"] > :is(.form-step-mark, .form-step-state) { color: var(--status-error); }
+.form-step[data-state="pending"] > .form-step-label { color: var(--color-ink-muted); }
+.form-step[data-state="running"] > .form-step-label { font-weight: var(--fw-medium); }
+.form-step-state { font-size: var(--fs-caption); color: var(--color-ink-2); }
+.form-step-detail { grid-column: 2 / -1; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+@container form (width >= 480px) {
+  .form-steps-across { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .form-steps-across > .form-step { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--space-2); padding: var(--space-2) 0 0; border-top: 3px solid var(--color-border-strong); font-size: var(--fs-caption); }
+  .form-steps-across > .form-step:is([data-state="done"], [data-state="running"]) { border-color: var(--color-accent); }
+}
+/* A list again: each step's word is seen, as in any list of steps, or a skipped one would look finished. */
+@container form (width < 480px) {
+  .form-steps-across > .form-step > .visually-hidden { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; font-size: var(--fs-caption); color: var(--color-ink-2); }
+  .form-steps-across > .form-step[data-state="failed"] > .visually-hidden { color: var(--status-error); }
+}
+
+/* Choice cards: one of a few, each with its line of explanation. Short answers with nothing to explain sit side by
+   side, never as bars across the form. */
+.choices { display: grid; gap: var(--space-2); }
+.choices:not(:has(.choice-desc)) { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+.choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--tap-min);
+  /* A one-line card is a 44px target with its words centred. */
+  padding: calc((var(--tap-min) - 1lh) / 2 - var(--stroke-thin)) var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  position: relative;
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.choice .toggle-box { margin-top: 2px; border-radius: var(--r-full); display: grid; place-items: center; }
+.choice .toggle-box::after { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: transparent; }
+.choice:hover { border-color: var(--color-border-strong); }
+.choice:has(input:checked) { background: var(--color-accent-tint); border-color: var(--color-accent); }
+.choice input:checked + .toggle-box { background: var(--color-surface); border-color: var(--color-accent); }
+.choice input:checked + .toggle-box::after { background: var(--color-accent); }
+.choice input:focus-visible + .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.choice:has(input:is(:disabled, [aria-disabled="true"])) { cursor: not-allowed; opacity: .6; }
+.choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+/* A state chip follows the name on its line; the name's words take the lines under it. */
+.choice-text:has(> .choice-tags) { flex-flow: row wrap; align-items: center; column-gap: var(--space-2); }
+.choice-text:has(> .choice-tags) > .choice-desc { flex-basis: 100%; }
+.choice-text > .choice-tags { gap: var(--space-1); }
+.choice-title { font-weight: var(--fw-medium); color: var(--color-ink); }
+.choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.choice-group { display: grid; gap: var(--space-2); }
+/* Its title is a sub-heading: 24 above, the cards' own gap counted, and 8 below. */
+.choice-group:not(:first-child) { margin-top: var(--space-4); }
+.choice-group-title { margin: 0; font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); }
+
+@container form (width >= 40rem) {
+  .form-table-row .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* A message about the whole item stands nearer its own row than the next. */
+  .form-table-row > .field-error { margin-block: calc(var(--space-2) * -1) var(--space-1); }
+  /* A message under one control: the row keeps its controls on one line, and the name level with them. */
+  .form-table-row:has(> .field .field-error) { align-items: start; padding-bottom: var(--space-2); }
+  .form-table-row:has(> .field .field-error) > :is(.form-row-label, .form-row-text):first-child { padding-block: calc((var(--control-md) - 1lh) / 2); }
+}
+@container form (width < 40rem) {
+  .form-table-names { display: none; }
+  .form-table-row { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); align-items: start; padding-block: var(--space-3); }
+  .form-table-row > :first-child { grid-column: 1 / -1; }
+}
+@container form (width < 480px) {
+  .form-row:not(.form-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+  /* A short control keeps its label's line; a hint has the width under both. */
+  .form-row-short > .form-row-text { display: contents; }
+  .form-row-short > .form-row-text > * { grid-column: 1 / -1; }
+  .form-row-short > .form-row-text > :first-child { grid-column: 1; }
+  .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
+  .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
+  /* Small buttons stay beside the words while those keep 11rem to wrap in, so the rows of one list look alike; with
+     less, or for a name or value that would break inside a word, the words take the width and the buttons the next line. */
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text { display: flex; flex: 1 1 11rem; min-width: auto; max-width: 100%; }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) { display: flex; flex-wrap: wrap; padding-bottom: var(--space-1); }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) > .form-row-control { margin: 0 0 var(--space-1) auto; }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text :is(.form-row-label, .form-row-value) { overflow-wrap: break-word; }
+  /* Anything after them (a command, a meter) has the whole width under both. */
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button) > :not(.form-row-text, .form-row-control, .form-row-end) { flex: 1 0 100%; min-width: 0; }
+  /* A row that opens keeps them together beside its switch, and beside its buttons' own line below. */
+  .form-row-short.open-row-head:has(> .open-row-control > .form-row-end) > .form-row-text { display: flex; }
+  /* Beside a number's box, a hint that fits stays under its label; a longer one has the width under both. The words and
+     the box share one cell, and a float the box's size keeps its place: a hint too wide for what is left goes below. */
+  .form-row-short:has(> .form-row-control .input-num) { grid-template-columns: minmax(0, 1fr); --form-short: 7.5rem; }
+  .form-row-short:has(> .form-row-control .limit-inf) { --form-short: calc(7.5rem + var(--space-2) + var(--control-md)); }
+  .form-row-short:has(> .form-row-control .input-num) > :is(.form-row-text, .form-row-control) { grid-area: 1 / 1; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-control { place-self: start end; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text { display: flow-root; padding: 0; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text::before { content: ""; float: inline-end; width: var(--form-short); height: var(--control-md); margin-inline-start: var(--space-3); }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > :first-child { padding-top: calc((var(--control-md) - 1lh) / 2); }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > .form-row-label { display: block; }
+  .form-row-short:has(> .form-row-control .input-num) > .form-row-text > :not(:first-child, .visually-hidden) { display: flow-root; width: max-content; max-width: min(100%, var(--measure)); }
+  /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
+  .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
+  .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }
+  /* A tag under a long name stands clear of the hint. */
+  .form-row-text > .cluster:has(> .chip) + .form-row-hint,
+  .form-switch > :not(.toggle, .field-hint, .field-error, .visually-hidden) ~ .field-hint { margin-top: var(--space-1); }
+  /* The words stack; the chevron keeps the row's right edge, level with the middle of both. With controls that stay in
+     reach it follows them on their line, as it does when the row is open. */
+  .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle):not(:has(> .open-row-control > .form-row-end)) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
+  .open-row:not(.is-open) > .open-row-head > .open-row-control:not(:has(> .form-row-end)) > .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }
+  .open-row-value { padding-block: 0; }
+  /* No value to stack: buttons take the line under the words, at the end. */
+  .open-row > .open-row-head.form-row-short:has(> .open-row-control > .form-row-end .button) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-2); }
+  .open-row > .open-row-head.form-row-short:has(> .open-row-control > .form-row-end .button) > .open-row-control { grid-column: 1; grid-row: auto; margin-top: var(--space-1); }
+}
+/* A phone's buttons are 44px targets; one in a heading's line still adds no height. */
+@media (max-width: 767px) {
+  .form :is(.button-sm, .form-row-control .button, .form-row-end .button):not(.limit-inf) { min-height: var(--control-md); }
+  .form :is(.form-head, .form-group-end) .button { min-height: var(--control-md); }
+  .form :is(.form-head, .form-group-end) .button-ghost { margin-block: calc(var(--space-3) * -1); }
+  .form-group-end { bottom: calc(100% + var(--space-2)); }
+}
 
 
 /* =============================================================================
@@ -4823,6 +4955,11 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
    PART D · UTILITIES — small and curated
    ============================================================================= */
 
+.text-display-xl { font-size: var(--fs-display-xl); line-height: var(--lh-display-xl); letter-spacing: var(--ls-display); font-weight: var(--fw-display); }
+.text-display-l { font-size: var(--fs-display-l); line-height: var(--lh-display-l); letter-spacing: -.028em; font-weight: var(--fw-display); }
+.text-heading-m { font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
+.text-heading-s { font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); letter-spacing: var(--ls-heading-s); font-weight: var(--fw-semibold); }
+.text-body    { font-size: var(--fs-body); line-height: var(--lh-body); }
 .text-caption { font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .text-mono    { font-family: var(--font-mono); font-size: var(--fs-mono); }
 .text-eyebrow {
@@ -4841,6 +4978,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 
 .stack   { display: flex; flex-direction: column; gap: var(--space-4); }
 .stack-2 { display: flex; flex-direction: column; gap: var(--space-2); }
+.stack-5 { display: flex; flex-direction: column; gap: var(--space-5); }
 .cluster { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .spread  { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 
@@ -4854,7 +4992,9 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   overscroll-behavior: contain;
 }
 
-.measure { max-width: var(--measure); }
+.measure,
+.prose p,
+.prose li { max-width: var(--measure); }
 
 .visually-hidden {
   position: absolute;
@@ -6980,74 +7120,6 @@ a.subagent-row { text-decoration: none; }
 /* A navigate result's Go, on the tool card's line. */
 .toolcard-summary .overseer-go { flex: none; min-height: 28px; gap: var(--space-1); }
 
-/* Settings → Overseer: one page of groups; the ones used less fold. */
-.overseer-radios { display: flex; flex-direction: column; gap: var(--space-1); }
-.overseer-radios .toggle { justify-content: flex-start; align-self: flex-start; width: fit-content; }
-/* A folded group: a native <details> whose whole 44px head is the toggle — the chevron, the
-   group's name, then in caption ink what is inside ("2 changed from default"). */
-.overseer-fold { min-width: 0; }
-.overseer-fold-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-md);
-  padding: 0 var(--space-2);
-  margin: 0 calc(var(--space-2) * -1);
-  border-radius: var(--r-md);
-  cursor: pointer;
-  list-style: none;
-  transition: background-color var(--dur-fast) var(--ease-standard);
-}
-.overseer-fold-summary::-webkit-details-marker { display: none; }
-.overseer-fold-summary:hover { background: var(--color-sunken); }
-.overseer-fold-summary:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.overseer-fold-summary .icon-twist { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
-.overseer-fold[open] > .overseer-fold-summary .icon-twist { transform: rotate(90deg); }
-.overseer-fold-label { flex: none; font-weight: var(--fw-semibold); color: var(--color-ink); }
-.overseer-fold-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); color: var(--color-ink-muted); }
-.overseer-fold > .overseer-caps { margin-top: var(--space-2); }
-/* Advanced stands with the groups: the same rule above it as a fieldset's. */
-.overseer-advanced { padding-top: var(--space-2); border-top: var(--stroke-thin) solid var(--color-border); }
-.overseer-fold-body { display: flex; flex-direction: column; gap: var(--space-4); padding-top: var(--space-2); }
-/* Running at once leads Limits alone: a short number field with its live count beside it, then
-   its hint at full width. */
-.overseer-cap-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.overseer-cap-row > .input { flex: 1; min-width: 0; }
-.overseer-cap-wide .overseer-cap-row > .input { flex: 0 1 10rem; }
-.overseer-cap-now { font-size: var(--fs-caption); color: var(--color-ink-2); }
-/* A small sub-heading inside a group (Limits' "Between paired chats"): the fold heads' weight,
-   with a rule above it so it reads as a part of the group, not a new one. */
-.overseer-subgroup { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); }
-.overseer-subhead { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold); line-height: var(--lh-body); color: var(--color-ink); }
-/* A group's Reset to Defaults sits at the end of its head row, beside the legend. */
-.overseer-group { position: relative; }
-.overseer-group > .overseer-reset { position: absolute; top: var(--space-2); right: 0; }
-/* Quick actions: one line each, its label then its description, and Edit, which opens that row alone. */
-.overseer-actions-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.overseer-action-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  border-bottom: var(--stroke-thin) solid var(--color-border);
-}
-.overseer-action-row-open { padding-bottom: var(--space-3); }
-.overseer-action-line { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-md); min-width: 0; }
-.overseer-action-text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); overflow: hidden; }
-.overseer-action-label { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
-.overseer-action-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); color: var(--color-ink-muted); }
-.overseer-action-line > .button { flex: none; }
-.overseer-action-edit { display: flex; flex-direction: column; gap: var(--space-2); }
-.overseer-action-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.overseer-caps { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); }
-/* A quick action's label is short and its description is a line: give the line the room. */
-.overseer-action-row .settings-delegate-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-/* The model row: the model takes the width, thinking a short column. */
-.overseer-model-fields { grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr); }
-@media (max-width: 640px) {
-  .overseer-action-row .settings-delegate-fields,
-  .overseer-model-fields { grid-template-columns: 1fr; }
-}
-
 /* =============================================================================
    DECISIONS — what the opt-in classifier (Settings → Decisions) adds: the
    "needs you" mark on a session row's line 1, the status word on its line 3,
@@ -7110,74 +7182,14 @@ a.subagent-row { text-decoration: none; }
 .session-row .list-meta .session-profile { white-space: nowrap; }
 .session-profile-name { display: inline-block; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
-/* Settings → Decisions. Each provider is one line: a chip (dot and word) for its state, then
-   the fact in caption ink ("Key ending 3f9a · checked 2h ago", "Rate-limited · retrying in 30 s"). */
-.decisions-providers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.decisions-provider { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--fs-caption); color: var(--color-ink-2); }
-.decisions-provider > .chip { flex: none; }
-.decisions-provider-name { flex: none; font-weight: var(--fw-semibold); color: var(--color-ink); }
-.decisions-provider-fact { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The key field: a password input and its Save/Remove buttons on one line, wrapping on a phone. */
 .decisions-key { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .decisions-key > .field { flex: 1; min-width: 12rem; }
-/* What leaves the machine: one sentence, above the switches that send it, never below them. */
-.decisions-privacy { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-2); max-width: var(--measure); }
-/* Backfill: the scope buttons, then a progress line in figures ("Tagged 40 of 147 · 2 failed"). */
-.decisions-backfill { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.decisions-backfill-progress { margin: 0; font-size: var(--fs-caption); color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
 
-/* Settings → Notifications → Phone Notifications. This device: a chip (dot and word) and the fact,
-   then its one action. Devices: one row each, the label over its facts, Remove at the end. */
-.push-this-device { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.push-status { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-caption); color: var(--color-ink-2); }
-.push-devices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.push-device { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.push-device-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.push-device-name { color: var(--color-ink); font-weight: var(--fw-medium); }
-.push-device-fact { font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.push-device-error { color: var(--status-error); }
-/* Settings → Accounts (§app.claude-logins): this device's Claude logins, in order. */
-.accounts-logins { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.accounts-login { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); }
-.accounts-login-text { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; }
-.accounts-login-name { color: var(--color-ink); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
-.accounts-login-fact { font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-.accounts-login-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.accounts-login-toggle { gap: var(--space-2); }
-.accounts-login-confirm { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--space-2); }
-/* One block per account (§app.claude-logins/device-order): the account's head (email, plan, how
-   many logins share its quota, Up / Down for the account), then its logins as compact sub-rows
-   divided by hairlines instead of boxes of their own. */
-.accounts-accounts { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.accounts-account { border: 1px solid var(--color-border); border-radius: var(--r-lg); background: var(--color-surface); padding: var(--space-2) var(--space-3); }
-.accounts-account-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding-bottom: var(--space-2); }
-.accounts-account-name { color: var(--color-ink); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
-.accounts-account-logins { list-style: none; margin: 0; padding: 0; }
-.accounts-account-logins .accounts-login { border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: none; padding: var(--space-2) 0; }
-.accounts-login-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
-.accounts-rename { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.accounts-rename .input { flex: 1 1 12rem; min-width: 0; }
-/* The pool (mesh on): the keeper choice, each row's holder + standing chips, its pin, and this
-   device's own login under its own heading. */
-.accounts-keeper { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-3); }
-.accounts-keeper-field { max-width: 22rem; }
-.accounts-keeper .field-hint { margin: 0; }
-.accounts-login-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.accounts-pin { flex: 0 1 12rem; min-width: 9rem; }
 /* Mesh page: the Claude login a host holds, on its meta line; it opens Settings → Accounts. */
 .mesh-login-link { display: inline-block; max-width: 100%; min-height: var(--tap-min); margin: calc((var(--tap-min) - 1.45em) / -2) 0; padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; line-height: var(--tap-min); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; cursor: pointer; }
 .mesh-login-link:hover { text-decoration: underline; }
 .mesh-login-link:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
-.accounts-own-title { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
-.accounts-flow { display: flex; flex-direction: column; gap: var(--space-3); }
-.accounts-flow-url { margin: 0; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-/* The OpenAI sign-in's short code (§app.openai-login/sign-in): read aloud, typed on another device. */
-.accounts-flow-code { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); letter-spacing: 0.08em; color: var(--color-ink); }
-.accounts-flow-url a { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-caption); }
-.push-kinds { display: flex; flex-direction: column; gap: var(--space-1); }
-.push-kinds .toggle { justify-content: flex-start; align-self: flex-start; width: fit-content; }
-.push-quiet { display: flex; gap: var(--space-3); flex-wrap: wrap; }
-.push-quiet > .field { min-width: 8rem; }
 
 /* The Session tab's two actions (Move into group, Archive) at the right end of the Path heading
    row: small icon squares, each named by its aria-label and title. The square is the small

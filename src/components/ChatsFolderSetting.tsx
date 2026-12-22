@@ -3,7 +3,6 @@ import { chatsFolderInfo, folderWarning, moveRunning, refreshChatsFolder } from 
 import { tildePath } from "../lib/format";
 import { home } from "../lib/ui-state";
 import { Banner } from "./ui";
-import "./ChatsFolderSetting.css";
 
 /** Read the folder again every 500 ms while a move runs, else every 30 s (the Settings row and the chat list share it). */
 function usePolling(): void {

@@ -15,8 +15,8 @@ import { PageView, type FormWords } from "./form/page";
 import { MODEL_WORKER_ROW_DRAWER } from "./form/model-worker";
 import { CHOICE_OUTSIDE_DRAWER } from "./form/choice-outside";
 import { RESET_ITEM_DRAWER } from "./form/reset-button";
+import { StoredIn } from "./form/stored-in";
 import { HelpPopover } from "./HelpPopover";
-import { CopyButton } from "./ui";
 
 /** The words Memory's form failures are said in. */
 export const MEMORY_WORDS: FormWords = {
@@ -161,11 +161,11 @@ export function makeMemoryViews(source: MemoryViewSource) {
   const formOf = (ctx?: MemoryViewContext): FormBinding<any> => ctx?.forms?.[0] ?? source.form;
   return {
     "how-it-works": () => (
-      <span class="memory-settings-title" data-item="memory.how-it-works#open">
-        <span class="field-hint">Compare the UniiChat and Zoomable memory types.</span>
+      <span data-item="memory.how-it-works#open">
         <MemoryHelp saved={source.savedType()} />
       </span>
     ),
+    "how-it-works-place": () => null,
     "sizes-applies": () => (
       <p class="field-hint" data-item="memory.size-uniichat#applies">
         {SIZE_LINES.both}
@@ -174,14 +174,12 @@ export function makeMemoryViews(source: MemoryViewSource) {
     "stored-in": (ctx?: MemoryViewContext) => {
       const form = () => formOf(ctx);
       return (
-        <div class="settings-delegate-file memory-stored-in" data-item="frame:memory#stored-in">
-          <span>
-            Stored in <code>{source.pathShown()}</code>.
-          </span>
-          <Show when={form().loaded() && form().loadError() === null && !form().saving()}>
-            <CopyButton label="Copy Path" text={() => source.pathShown()} onCopy={(t) => source.copyPath(t)} />
-          </Show>
-        </div>
+        <StoredIn
+          screen="memory"
+          path={source.pathShown()}
+          canCopy={form().loaded() && form().loadError() === null && !form().saving()}
+          onCopy={(t) => source.copyPath(t)}
+        />
       );
     },
   };

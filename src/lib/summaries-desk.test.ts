@@ -404,7 +404,7 @@ test("the real SummariesSettings component hands PageView its forms, views, edit
   assert.ok(out.includes('data-item="frame:summaries#form"'), "the kit page is drawn");
   assert.ok(out.includes('data-item="summaries.line-models#primary"'), "the summary line's primary model row is drawn");
   assert.ok(out.includes('data-item="summaries.titles-primary"'), "a title model row is drawn (rowDrawers.model handed to PageView)");
-  assert.ok(out.includes('data-item="summaries.long-titles"'), "the Long titles fact row is drawn (rowDrawers.fact)");
+  assert.ok(out.includes('data-item="summaries.long-titles"'), "the Long titles row is drawn");
   assert.ok(out.includes('data-item="summaries.titles-primary#reset"'), "the Reset button is drawn (rowDrawers.reset)");
   assert.ok(out.includes('data-item="summaries.shorten-titles"'), "the Shorten ButtonRow is drawn");
   // The offer and actions the screen exports are the live module's own (the mounted test below proves PageView gets them).

@@ -18,23 +18,22 @@ export const PAGE = {
       title: "Jev classifier",
       items: [
         { view: "jev-about", parts: ["decisions.jev#about"] },
-        { row: "decisions.jev" },
-        { view: "jev-status", parts: ["decisions.jev-status#list"], facts: ["decisions.jev-status"] },
-        { button: "decisions.test" },
-        { view: "test-result", parts: ["decisions.test#result"] },
+        // Use Jev, then its status line, in one list.
+        { editor: "jev", settings: ["decisions.jev"], facts: ["decisions.jev-status"] },
       ],
     },
     {
       id: "secret-key",
       title: "Secret key",
-      items: [{ editor: "secret-key", settings: ["decisions.jev-key"], actions: ["decisions.save-key", "decisions.remove-key"] }],
+      items: [{ editor: "secret-key", settings: ["decisions.jev-key"], actions: ["decisions.save-key", "decisions.remove-key", "decisions.test"] }],
     },
     {
       id: "fallback",
       title: "Fallback",
       items: [
-        { editor: "fallback", settings: ["decisions.fallback"] },
-        { view: "chain", parts: ["decisions.chain#line"], facts: ["decisions.chain"] },
+        { view: "fallback-about", parts: ["decisions.fallback#about"] },
+        // The choice with its pickers, the suggestions, and who answers, in one list.
+        { editor: "fallback", settings: ["decisions.fallback"], facts: ["decisions.chain"] },
       ],
     },
     {

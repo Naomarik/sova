@@ -49,16 +49,27 @@ const mergeQueueWords = (form: FormStatus): FormWords => ({
 export const MERGE_QUEUE_WORDS: MultiFormWords = Object.assign(mergeQueueWords, { readFailedPage: READ_FAILED });
 
 
-/** A read-only fact row, under its parity mark; `fact` adds the bare fact mark (for its view/editor declaration). */
-function FactRow(p: { outer?: string; mark?: string; label: string; fact?: string; chip?: JSX.Element; children?: JSX.Element }): JSX.Element {
+/**
+ * A read-only fact row, under its parity mark; `fact` adds the bare fact mark (for its view/editor declaration). Its
+ * source chip ends the row, after its button (`end`), and `below` is what that button opens. `short`: a fact in a list with switches, its value on their edge.
+ */
+function FactRow(p: { outer?: string; mark?: string; label: string; fact?: string; chip?: JSX.Element; end?: JSX.Element; hint?: JSX.Element; below?: JSX.Element; short?: boolean; children?: JSX.Element }): JSX.Element {
   const inner = (
-    <div class="field row-fact mq-fact-row" data-item={p.mark}>
+    <div class={`form-row ${p.short ? "form-row-short" : "form-row-fact"}`} data-item={p.mark}>
       {p.fact ? <span data-item={p.fact} hidden /> : null}
-      <span class="field-label">{p.label}</span> <span class="fact-value">{p.children}</span>
-      {p.chip}
+      <div class="form-row-text">
+        <span class="form-row-label">{p.label}</span>
+        {p.short && p.hint ? <span class="form-row-hint">{p.hint}</span> : null}
+      </div>
+      <div class="form-row-control">
+        <span class="form-row-value">{p.children}</span>
+        {!p.short && p.hint ? <span class="form-row-hint">{p.hint}</span> : null}
+        {p.short ? p.chip : null}
+      </div>
+      {!p.short && (p.chip || p.end) ? <div class="form-row-end">{p.end}{p.chip}</div> : null}
     </div>
   );
-  return p.outer ? <div data-item={p.outer}>{inner}</div> : inner;
+  return p.outer ? <div data-item={p.outer}>{inner}{p.below}</div> : inner;
 }
 
 const fixedChip = (): JSX.Element => chipOf("merge-queue.fixed", factSourceTag(MERGE_QUEUE["merge-queue.fixed"]));
@@ -124,29 +135,30 @@ function ProjectBar(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
         {((S.startedNow() && !S.projectsErrorNow() && projects() !== null && (projects() ?? []).length === 0) ? <p class="text-caption text-muted" data-item="frame:merge-queue#empty">
             No projects yet. Add one on the Projects page and its queue shows here.
           </p> : null)}
-        {((current() && S.queueLoadingNow()) ? <p class="text-caption text-muted" data-item="frame:merge-queue#loading">
+        {/* While the page's own line says it isn't read yet, this one would say it again. */}
+        {((current() && S.queueLoadingNow() && !ctx.reading()) ? <p class="text-caption text-muted" data-item="frame:merge-queue#loading">
             Reading the merge queue.
           </p> : null)}
         {((view()) ? <div class="spread mqs-from-row">
             <div data-item="merge-queue.source#from">
-              <p class="text-caption text-muted mqs-from" data-item="merge-queue.source">
+              <p class="text-caption text-muted" data-item="merge-queue.source">
                 From {target()} at <span class="text-mono">{short(settings()?.at ?? "")}</span>{" "}
-                <span class="chip mqs-tag">{sourceTagOf("merge-queue.source") ?? "Project file"}</span>
+                <span class="chip">{sourceTagOf("merge-queue.source") ?? "Project file"}</span>
               </p>
             </div>
             {((!off()) ? <span class="setup-chat-act" data-item="merge-queue.setup-chat#opening">
                 <span data-item={S.setupErrorNow() ? "merge-queue.setup-chat#error" : undefined}>
-                  <ButtonRow action={mergeQueueLive.setupAction} label={S.setupRunningNow() ? "Opening…" : setupButtonLabel(setUp())} />
+                  <ButtonRow action={mergeQueueLive.setupAction} label={S.setupRunningNow() ? "Opening…" : setupButtonLabel(setUp())} size="sm" />
                 </span>
                 {((S.setupOpenedNow()) ? <span class="visually-hidden" role="status" data-item="merge-queue.setup-chat#opened">
                       {(S.setupOpenedNow())!}
                     </span> : null)}
-              </span> : <span class="mqs-note mqs-off-line" data-item="merge-queue.on#off-note">{offParts(target() || "master").title} {offParts(target() || "master").body} <span class="text-caption text-muted">{OFF_SETUP_LINE}</span></span>)}
+              </span> : <span class="mqs-note" data-item="merge-queue.on#off-note">{offParts(target() || "master").title} {offParts(target() || "master").body} <span class="text-caption text-muted">{OFF_SETUP_LINE}</span></span>)}
           </div> : null)}
         {((settings()?.projectFileDiffers) ? <p class="mqs-note" role="note" data-item="merge-queue.source#differs">
             The project folder's <span class="text-mono">{CONTRACT_FILE}</span> differs from {target()}'s. These are {target()}'s values, which the queue uses.
           </p> : null)}
-        {((blocked()) ? <p class="mqs-note mqs-blocked" data-item="merge-queue.save-project#blocked">
+        {((blocked()) ? <p class="mqs-note mq-warn" data-item="merge-queue.save-project#blocked">
               {(blocked())!}
             </p> : null)}
         {((pending()) ? <div data-item={(pending())!.failed ? "merge-queue.save-project#waiting-failed" : "merge-queue.save-project#waiting"} role={(pending())!.failed ? "alert" : undefined}>
@@ -189,7 +201,7 @@ function ProjectSetup(): JSX.Element {
               </a>
             </span>
           </p> : null)}
-        {((!view()?.invalid) ? <div class="mqs-setup-empty" data-item="merge-queue.setup#not-set-up">
+        {((!view()?.invalid) ? <div data-item="merge-queue.setup#not-set-up">
             <span data-item="merge-queue.setup" hidden />
             <p class="list-title">{words().title}</p>
             <p class="text-caption">{words().body}</p>
@@ -213,40 +225,36 @@ function LandingRows(props: EditorProps<"merge-queue.squash" | "merge-queue.push
   const push = props.fields["merge-queue.push"] as unknown as FieldBinding<boolean>;
   const del = props.fields["merge-queue.delete-branches"];
   return (
-    <>
-      <FactRow mark="merge-queue.target" label="Lands into" chip={chipOf("merge-queue.target")}>
+    <div class="form-list">
+      <FactRow short mark="merge-queue.target" label="Lands into" chip={chipOf("merge-queue.target")}>
         <span class="text-mono">{view()?.target ?? "…"}</span>
       </FactRow>
-      {((local()) ? <><div class="mq-tag-row">
-          <SwitchRow field={squash} copy={{ get hint() { return squashHint(squash.value() === true, target()); } } as RowCopy<boolean>} />
-          {chipOf("merge-queue.squash")}
-        </div>
-        <div class="mq-tag-row">
+      {((local()) ? <>
+          <SwitchRow field={squash} tag={chipOf("merge-queue.squash")} copy={{ get hint() { return squashHint(squash.value() === true, target()); } } as RowCopy<boolean>} />
           <SwitchRow
             field={({ ...push, disabled: () => push.disabled() ?? (!hasOrigin() ? "" : null) }) as FieldBinding<boolean>}
-            copy={{ get hint() { return hasOrigin() ? undefined : "This project has no origin, so nothing is pushed."; } } as RowCopy<boolean>}
+            tag={chipOf("merge-queue.push")}
+            copy={{ get hint() { return view() === null || hasOrigin() ? undefined : "This project has no origin, so nothing is pushed."; } } as RowCopy<boolean>}
           />
-          {chipOf("merge-queue.push")}
-        </div></> : null)}
-      <div class="mq-tag-row">
-        <SwitchRow field={del} copy={{ get hint() { return deleteBranchesHint(del.value() === true); } } as RowCopy<boolean>} />
-        {chipOf("merge-queue.delete-branches")}
-      </div>
-    </>
+        </> : null)}
+      <SwitchRow field={del} tag={chipOf("merge-queue.delete-branches")} copy={{ get hint() { return deleteBranchesHint(del.value() === true); } } as RowCopy<boolean>} />
+    </div>
   );
 }
 
 function NamesRow(): JSX.Element {
   const settings = () => S.settingsNow();
   return (
-    <FactRow
-      outer="merge-queue.names#row"
-      mark="merge-queue.names"
-      label="Private names"
-      chip={chipOf("merge-queue.names", PLACES.computer)}
-    >
-      {namesRowWords(settings()?.landing.names ?? { setUp: false, count: 0 }, settings()?.landing.scan.effective ?? "names-and-secrets")}
-    </FactRow>
+    <div class="form-list">
+      <FactRow
+        outer="merge-queue.names#row"
+        mark="merge-queue.names"
+        label="Private names"
+        chip={chipOf("merge-queue.names", PLACES.computer)}
+      >
+        {namesRowWords(settings()?.landing.names ?? { setUp: false, count: 0 }, settings()?.landing.scan.effective ?? "names-and-secrets")}
+      </FactRow>
+    </div>
   );
 }
 
@@ -255,18 +263,16 @@ function ChecksRows(props: EditorProps<"merge-queue.reuse">): JSX.Element {
   const maxMin = S.settingsNow()?.fixed.checkMaxMin ?? 30;
   const reuse = props.fields["merge-queue.reuse"];
   return (
-    <>
-      {((mode !== "none" && mode !== "unset") ? <div class="mq-tag-row">
-          <SwitchRow
+    <div class="form-list">
+      {((mode !== "none" && mode !== "unset") ? <SwitchRow
             field={reuse}
+            tag={chipOf("merge-queue.reuse")}
             copy={{ get hint() { return reuse.value() === false ? "Every check runs in full." : "A test file that already passed on exactly this code isn't run again; a few are re-checked at each landing. Reruns and releases always run in full."; } } as RowCopy<boolean>}
-          />
-          {chipOf("merge-queue.reuse")}
-        </div> : null)}
-      <FactRow mark="merge-queue.fixed#longest-check" fact="merge-queue.fixed" label="Longest a check runs" chip={fixedChip()}>
+          /> : null)}
+      <FactRow short mark="merge-queue.fixed#longest-check" fact="merge-queue.fixed" label="Longest a check runs" chip={fixedChip()}>
         {maxMin} min
       </FactRow>
-    </>
+    </div>
   );
 }
 
@@ -277,7 +283,7 @@ function BeforeChecks(): JSX.Element {
   const regenerate = () => settings()?.regenerate;
   const retrySec = () => settings()?.fixed.setupRetrySec ?? 60;
   return (
-    <>
+    <div class="form-list">
       <FactRow
         outer="merge-queue.before-checks#setup"
         mark="merge-queue.before-checks"
@@ -286,25 +292,27 @@ function BeforeChecks(): JSX.Element {
       >
         {steps().length ? `${steps().length} step${steps().length === 1 ? "" : "s"}: ${steps().map((x) => x.label ?? x.id).join(", ")}` : "None"}
       </FactRow>
-      <FactRow outer="merge-queue.before-checks#install" label="Install">
+      <FactRow outer="merge-queue.before-checks#install" label="Install" chip={chipOf("merge-queue.before-checks")}>
         {install() ? `When ${install()!.inputs.length ? install()!.inputs.join(", ") : "its inputs"} change${install()!.inputs.length === 1 ? "s" : ""} · ${minutes(install()!.timeoutSec)}` : "None"}
       </FactRow>
-      <div data-item="merge-queue.before-checks#regenerated">
-        <FactRow label="Regenerated files">
+      <FactRow
+        outer="merge-queue.before-checks#regenerated"
+        label="Regenerated files"
+        chip={chipOf("merge-queue.before-checks")}
+        hint={regenerate() ? "A conflict only in these files settles itself: the target's side is taken and this command rebuilds them." : undefined}
+      >
           {((regenerate()) ? <>
                 <span class="text-mono">{(regenerate())!.paths.join(", ")}</span> · <span class="text-mono">{(regenerate())!.run}</span> · {minutes((regenerate())!.timeoutSec)}
               </> : "None")}
-        </FactRow>
-        {((regenerate()) ? <p class="field-hint">A conflict only in these files settles itself: the target's side is taken and this command rebuilds them.</p> : null)}
-      </div>
+      </FactRow>
       <FactRow mark="merge-queue.fixed#setup-retry" label="A failed setup" chip={fixedChip()}>
         Tried again once after {retrySec()} s
       </FactRow>
-    </>
+    </div>
   );
 }
 
-function ReviewRows(props: EditorProps<"merge-queue.review">): JSX.Element {
+function ReviewRows(props: EditorProps<"merge-queue.review" | "merge-queue.review-model">): JSX.Element {
   const view = () => S.viewNow();
   const settings = () => S.settingsNow();
   const review = props.fields["merge-queue.review"];
@@ -324,18 +332,25 @@ function ReviewRows(props: EditorProps<"merge-queue.review">): JSX.Element {
     return `${f?.reviewTimeoutMin ?? 20} min, tried ${n === 2 ? "twice" : `${n} times`}, then the queue pauses`;
   };
   return (
-    <>
-      <div class="mq-tag-row">
-        <SwitchRow
+    <div class="form-list">
+      <SwitchRow
+          tag={chipOf("merge-queue.review")}
           field={({ ...review, disabled: () => review.disabled() ?? (!review.value() && !canTurnOn() ? "Turning it on needs the review folder on the target: .sova/playbook-config/review." : null) }) as FieldBinding<boolean>}
         />
-        {chipOf("merge-queue.review")}
-      </div>
       <FactRow
         outer="merge-queue.review-kit#row"
         mark="merge-queue.review-kit"
         label="Instructions"
-        chip={
+        below={((folderOpen() && folder()) ? <div data-item="merge-queue.review-kit#open-folder">
+            {((reading()) ? <LazyFolderViewer
+                id="mqs-review-folder"
+                title="Review instructions"
+                subtitle="Read only. To change them, edit them in a branch; it lands through the queue."
+                groups={[folderGroup({ id: "review", label: settings()?.review.folder?.label ?? "Review instructions", source: folder()!! })]}
+                onClose={() => mergeQueueLive.toggleFolder("review")}
+              /> : <p class="text-caption">Review instructions</p>)}
+          </div> : null)}
+        end={
           (kit()) ? <button type="button" data-local="open-review-folder" class="button button-sm" data-item="merge-queue.review-kit#open-folder" disabled={rdNow() !== undefined} aria-describedby={rdNow()} aria-expanded={folderOpen()} onClick={() => mergeQueueLive.toggleFolder("review")}>
               {folderOpen() ? "Close Folder" : "Open Folder"}
             </button> : null
@@ -345,25 +360,17 @@ function ReviewRows(props: EditorProps<"merge-queue.review">): JSX.Element {
               <span class="text-mono">{(kit())!}</span> · {fileCount(files())}
             </> : "None")}
       </FactRow>
-      {((folderOpen() && folder()) ? <div data-item="merge-queue.review-kit#open-folder">
-            {((reading()) ? <LazyFolderViewer
-                id="mqs-review-folder"
-                title="Review instructions"
-                subtitle="Read only. To change them, edit them in a branch; it lands through the queue."
-                groups={[folderGroup({ id: "review", label: settings()?.review.folder?.label ?? "Review instructions", source: folder()!! })]}
-                onClose={() => mergeQueueLive.toggleFolder("review")}
-              /> : <p class="text-caption">Review instructions</p>)}
-          </div> : null)}
+      <MergeQueueReviewModelEditor {...(props as unknown as EditorProps<"merge-queue.review-model">)} />
       <FactRow mark="merge-queue.fixed#review-time-limit" label="Time limit" chip={fixedChip()}>
         {time()}
       </FactRow>
-    </>
+    </div>
   );
 }
 
-function ThreadRows(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }): JSX.Element {
+function ThreadRows(props: EditorProps<"merge-queue.thread-model">): JSX.Element {
   const settings = () => S.settingsNow();
-  const readLine = readLineId("merge-queue");
+  const rdNow = () => rd(props.fields["merge-queue.thread-model"]);
   const playbooks = () => settings()?.thread.playbooks ?? [];
   const caption = () => {
     const s = settings();
@@ -372,21 +379,14 @@ function ThreadRows(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
   const folderOpen = () => S.folderNow() === "thread";
   const fresh = () => freshChatWords(settings()?.fixed ?? { threadMaxContext: 0.5 });
   return (
-    <>
+    <div class="form-list">
+      <MergeQueueThreadModelEditor {...props} />
       <FactRow
         outer="merge-queue.thread-playbooks#row"
         mark="merge-queue.thread-playbooks"
         label="Instructions"
-        chip={
-          (playbooks().length > 0) ? <button type="button" data-local="open-thread-folder" class="button button-sm button-ghost" data-item="merge-queue.thread-playbooks#open-folder" aria-expanded={folderOpen()} disabled={ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.toggleFolder("thread")}>
-              {folderOpen() ? "Close Folder" : "Open Folder"}
-            </button> : null
-        }
-      >
-        <span class="text-muted">{playbooks().length ? playbooks().map((p) => p.label).join(", then ") : "None"}</span>
-      </FactRow>
-      {((caption()) ? <p class="field-hint">{(caption())!}</p> : null)}
-      {((folderOpen()) ? <div data-item="merge-queue.thread-playbooks#open-folder">
+        hint={caption() ?? undefined}
+        below={((folderOpen()) ? <div data-item="merge-queue.thread-playbooks#open-folder">
           {((reading()) ? <LazyFolderViewer
               id="mqs-thread-folder"
               title="Merge thread instructions"
@@ -395,10 +395,18 @@ function ThreadRows(ctx: { forms: readonly FormBinding<any>[]; reading: () => bo
               onClose={() => mergeQueueLive.toggleFolder("thread")}
             /> : <p class="text-caption">Merge thread instructions</p>)}
         </div> : null)}
+        end={
+          (playbooks().length > 0) ? <button type="button" data-local="open-thread-folder" class="button button-sm" data-item="merge-queue.thread-playbooks#open-folder" aria-expanded={folderOpen()} disabled={rdNow() !== undefined} aria-describedby={rdNow()} onClick={() => mergeQueueLive.toggleFolder("thread")}>
+              {folderOpen() ? "Close Folder" : "Open Folder"}
+            </button> : null
+        }
+      >
+        {playbooks().length ? playbooks().map((p) => p.label).join(", then ") : "None"}
+      </FactRow>
       <FactRow mark="merge-queue.fixed#fresh-chat" label="Fresh chat" chip={fixedChip()}>
         {fresh()}
       </FactRow>
-    </>
+    </div>
   );
 }
 
@@ -408,33 +416,27 @@ function WhereView(ctx: { forms: readonly FormBinding<any>[]; reading: () => boo
   const path = () => (copy() ? tildePath(copy(), home()) : "…");
   const shape = () => settings()?.shape;
   return (
-    <>
+    <div class="form-list">
       <FactRow
         mark="merge-queue.where#merge-copy"
         fact="merge-queue.where"
         label="Merge copy"
-        chip={
-          <>
-            {((copy() && !ctx.reading()) ? <CopyButton label="Copy Path" text={path} onCopy={(t) => copyText(t, "Copied the path.")} /> : null)}
-            <span class="chip mqs-tag" data-item="merge-queue.where#source">
-              {factSourceTag(MERGE_QUEUE["merge-queue.where"])}
-            </span>
-          </>
-        }
+        end={copy() && !ctx.reading() ? <CopyButton label="Copy Path" text={path} onCopy={(t) => copyText(t, "Copied the path.")} /> : null}
+        chip={chipOf("merge-queue.where", factSourceTag(MERGE_QUEUE["merge-queue.where"]))}
       >
         <span class="text-mono">{path()}</span>
       </FactRow>
-      {((shape()?.submodules) ? <FactRow mark="merge-queue.where#submodules" label="Submodules" chip={<span class="chip mqs-tag">{sourceTagOf("merge-queue.where") ?? "Project file"}</span>}>
+      {((shape()?.submodules) ? <FactRow mark="merge-queue.where#submodules" label="Submodules" chip={<span class="chip">Project file</span>}>
           Has submodules: each run checks them out from their own remotes.
         </FactRow> : null)}
-      {((shape()?.lfs) ? <FactRow mark="merge-queue.where#lfs" label="Git LFS" chip={<span class="chip mqs-tag">Project file</span>}>
+      {((shape()?.lfs) ? <FactRow mark="merge-queue.where#lfs" label="Git LFS" chip={<span class="chip">Project file</span>}>
           Uses Git LFS: each run fetches its files.
           <Show when={shape()?.lfsMissing}>
             {" "}
             <span data-item="merge-queue.where#lfs-missing">git-lfs isn’t installed on this computer: landings fail until it is.</span>
           </Show>
         </FactRow> : null)}
-    </>
+    </div>
   );
 }
 
@@ -481,7 +483,6 @@ export const MERGE_QUEUE_VIEWS: Readonly<Record<string, (ctx: { forms: readonly 
   "queue-note": makeQueueNote((p) => <LazyQueueNote {...p} />),
   "names-row": () => NamesRow(),
   "before-checks": () => BeforeChecks(),
-  "thread-rows": (ctx) => ThreadRows(ctx),
   where: (ctx) => WhereView(ctx),
   proposed: (ctx) => ProposedView(ctx),
 };
@@ -489,12 +490,13 @@ export const MERGE_QUEUE_VIEWS: Readonly<Record<string, (ctx: { forms: readonly 
 export const MERGE_QUEUE_EDITORS = {
   "landing-rows": (props: EditorProps<"merge-queue.squash" | "merge-queue.push" | "merge-queue.delete-branches">) => LandingRows(props),
   "checks-rows": (props: EditorProps<"merge-queue.reuse">) => ChecksRows(props),
-  "review-rows": (props: EditorProps<"merge-queue.review">) => ReviewRows(props),
+  "review-rows": (props: EditorProps<"merge-queue.review" | "merge-queue.review-model">) => ReviewRows(props),
+  "thread-rows": (props: EditorProps<"merge-queue.thread-model">) => ThreadRows(props),
+  // The switch with its source chip after its label, as every row here has: the section's title is the page's own.
+  queue: (props: EditorProps<"merge-queue.on">) => <div class="form-list"><SwitchRow field={props.fields["merge-queue.on"]} tag={chipOf("merge-queue.on")} /></div>,
   land: (props: EditorProps<"merge-queue.land" | "merge-queue.land-here">) => MergeQueueLandEditor(props),
   scan: (props: EditorProps<"merge-queue.scan" | "merge-queue.scan-here">) => MergeQueueScanEditor(props),
   checks: (props: EditorProps<"merge-queue.checks">) => MergeQueueChecksEditor(props),
-  "review-model": (props: EditorProps<"merge-queue.review-model">) => MergeQueueReviewModelEditor(props),
-  "thread-model": (props: EditorProps<"merge-queue.thread-model">) => MergeQueueThreadModelEditor(props),
 };
 
 /** Settings → Merge Queue (§app.settings-dialog/merge-queue): the project bar, the queue switch, landing, scan,
@@ -522,8 +524,9 @@ export function MergeQueueSettingsSection(props: { project?: string | null }) {
   // No project yet (or the projects read failed): only the project bar, with no forms left unread behind it.
   const onlyFrame = () => S.startedNow() && !S.currentProjectNow();
   const frameOnlyPage = { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "frame") };
+  // Until the queue is read there is nothing to show under a heading: every row would name a value that isn't known.
   const page = () =>
-    onlyFrame()
+    onlyFrame() || S.viewNow() === null
       ? frameOnlyPage
       : bare()
         ? { ...PAGE, sections: PAGE.sections.filter((s) => s.id === "frame" || s.id === "setup") }

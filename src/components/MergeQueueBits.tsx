@@ -9,7 +9,7 @@ export const rd = (f: RowBinding<any>): string | undefined => readingId(f) || un
 
 /** A row's source tag, derived from its declaration's store (never a typed where-word). */
 export const chipOf = (id: string, text?: string): JSX.Element => (
-  <span class="chip mqs-tag mq-source-chip" data-item={`${id}#source`}>
+  <span class="chip" data-item={`${id}#source`}>
     {text ?? sourceTagOf(id) ?? ""}
   </span>
 );

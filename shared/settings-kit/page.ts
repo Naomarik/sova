@@ -64,6 +64,13 @@ export type RowItem<S extends Screen> = {
   [I in SettingIdsOf<S>]: (IsChoice<ValueOf<I>> extends true ? { row: I; copy: RowCopy<ValueOf<I>> } : { row: I; copy?: RowCopy<ValueOf<I>> }) & Addressed;
 }[SettingIdsOf<S>] & { facts?: readonly IdsOfKind<S, "fact">[] };
 
+/** A Reset to Defaults button that belongs to a heading: it stages these settings' defaults, as a reset item does. */
+export interface GroupReset<S extends Screen> {
+  settings: readonly SettingIdsOf<S>[];
+  label: string;
+  part?: ResetPartOf<S>;
+}
+
 /** A page item, in the order it is drawn. */
 export type PageItem<S extends Screen> =
   | RowItem<S>
@@ -91,8 +98,12 @@ export type PageItem<S extends Screen> =
    * action's or fact's mark is).
    */
   | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: EditorCopy; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
-  /** Rows under one legend, with a line saying what they share; `fold` folds the group under a summary disclosure (item 68). */
-  | ({ group: string; hint?: string; fold?: FoldSpec<S>; items: readonly PageItem<S>[] } & Addressed)
+  /**
+   * Rows under one legend, with a line saying what they share; `fold` folds the group under a summary disclosure (item
+   * 68). `reset`: the group's own Reset to Defaults, at the end of its legend's line, as `Section.reset` is in a
+   * section's head; a folded group takes none.
+   */
+  | ({ group: string; hint?: string; fold?: FoldSpec<S>; reset?: GroupReset<S>; items: readonly PageItem<S>[] } & Addressed)
   /**
    * A group whose legend is the switch's own row (item 21; Experimental's three Features parts): the switch's label
    * and control in the legend, marked `<id>`, with `copy` for its words (hint, notes, title). The items under it are
@@ -161,6 +172,14 @@ export interface Section<S extends Screen> {
    * no mark or parts of its own. Not drawn without a title.
    */
   suffix?: string;
+  /** Help about the section (Memory's "?"), straight after its title but outside the heading: one of the screen's views. */
+  help?: string;
+  /**
+   * What the section's list is added to with, at the far end of its head (Add Server, Add Extension): the name of one
+   * of the screen's views (PageViewProps.views), drawn after the place words. It is no item: its marks and actions are
+   * named by the item that holds the form it opens.
+   */
+  end?: string;
   hint?: string;
   /** Shown only while this condition holds (item 115): a page-level condition over the draft or a probe fact. */
   when?: PageCondition;
@@ -173,7 +192,7 @@ export interface Section<S extends Screen> {
    * reset drawer (rowDrawers.reset, RESET_ITEM_DRAWER from src/components/form/reset-button.tsx) in the section's
    * head, with the part's parity mark; without the drawer PageView throws naming the prop.
    */
-  reset?: { settings: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> };
+  reset?: GroupReset<S>;
   items: readonly PageItem<S>[];
 }
 

@@ -1,0 +1,25 @@
+/* Settings → Public links. Rows, lists and spacing are the kit's (SettingsDialog.css); here only what it doesn't have:
+   lists of real list items, a run of rows inside a list, and a step's text to copy. */
+.public-links-steps, .public-links-hosts { display: block; margin: 0; padding: 0; list-style: none; }
+/* The composite's rows and the hosts under Accept links from are rows of the list around them. */
+.settings-modal :is(.public-links-addresses, .public-links-accept) { display: block; }
+.settings-modal :is(.public-links-addresses, .public-links-accept) > :not(:empty) ~ :not(:empty) { border-top: var(--stroke-thin) solid var(--color-border); }
+/* The command has its row's full width; folded, a short row with a button wraps instead of being a grid. */
+.public-links-steps .public-links-step-text { grid-column: 1 / -1; flex: 1 0 100%; min-width: 0; margin-bottom: var(--space-2); }
+.settings-modal .form-group > .public-links-front-note { margin: var(--space-2) 0 0; }
+/* A command to copy is as wide as its words. */
+.settings-modal .stack-2 > .opens-at-install { align-self: flex-start; }
+.public-links-resync { margin-top: var(--space-2); }
+.settings-modal .public-links-found:empty { display: none; }
+/* An address needs the row's width: folded, its state and Verify Address stand under it. */
+@container form (width < 480px) {
+  /* A banner's button stands under its words, in line with them (past the icon), never beside a squeezed column. */
+  .public-links-prompts .banner:has(.banner-body) > .banner-action:not(:empty) { flex: 1 1 100%; margin-inline-start: calc(20px + var(--space-3)); }
+  /* What a step needs stands under its name in every step, whatever the name's length. */
+  .public-links-steps .form-row-text > .cluster { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+  /* Alone on its line, the quiet button's words start where the command does. */
+  .settings-modal .opens-at-cloudflared .button-ghost { margin-inline-start: calc(var(--space-3) * -1); }
+  .settings-modal .public-links-address > .form-row-text { display: flex; }
+  .settings-modal .public-links-address:has(.row-button) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-2); }
+  .settings-modal .public-links-address:has(.row-button) > .form-row-control { grid-area: 2 / 1; justify-content: space-between; }
+}

@@ -34,6 +34,6 @@ Two panels hinged at a center crease — the device seen from above. One color p
 - **DO** Use the `currentColor` source and let context color it — one file, every colorway.
 - **DO** Keep one panel-width of clear space — the mark stops reading when text crowds the crease.
 - **DO** Replace it when a real mark exists — it is explicitly a placeholder.
-- **DON'T** Rotate, stretch, or gradient it — all three destroy the one idea the mark carries.
+- **DON'T** Rotate, stretch, gradient, or shadow it — each of them destroys the one idea the mark carries.
 - **DON'T** Re-set the wordmark in another face — it is Inter 640 at -0.03em, or it is not the wordmark.
 - **DON'T** Treat it as a registered trademark — it is generated, unregistered, and yours to discard.

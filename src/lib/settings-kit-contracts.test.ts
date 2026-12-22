@@ -95,16 +95,18 @@ export const partWrongWhole = (f: FormBinding<"public-links.gateway">) => f.part
 // A row takes a field or a part.
 export const rowOverPart = (p: PartBinding<number>): RowProps<number> => ({ field: p });
 // A model row's None (RowCopy.none): words only, and only on a setting that may hold none.
-export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } }, unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choice stays, marked not verified.", retry: "Check Again" }, refused: "Your saved fallback model is unchanged." };
+export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "select", none: { label: "None" }, some: { label: "A model" } }, unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choice stays, marked not verified.", retry: "Check Again" }, refused: "Your saved fallback model is unchanged." };
 // @ts-expect-error a setting that can't hold none has no None
-export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
+export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { form: "select", none: { label: "None" }, some: { label: "A model" } } };
 // @ts-expect-error None is words, never a function that makes a value
-export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, start: () => null } };
-// Change 9 (round 4's fallback switch, amending change 4): a fallback switch's words; offLine is required, cards' options are not it.
+export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "select", none: { label: "None" }, some: { label: "A model" }, start: () => null } };
+// @ts-expect-error None is a select or a switch: the row names which
+export const NONE_NO_FORM: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
+// Change 9 (round 4's fallback switch, amending change 4): a fallback switch's words; offLine is required, a select's options are not it.
 export const NONE_SWITCH: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: sessions keep their titles." } };
 // @ts-expect-error a switch says what is shown while it is off
 export const NONE_NO_OFF: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback" } };
-// @ts-expect-error a switch has no cards' options
+// @ts-expect-error a switch has no select's options
 export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", some: { label: "A model" } } };
 // A switch row's checkbox style (item 114, change 14): plain data, only "checkbox".
 export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Checks a box." };
@@ -247,15 +249,15 @@ export const EDIT_PART_BAD_METHOD: ActionPartSpec = { key: "x", label: "X", edit
 // @ts-expect-error a part's look is one of the three base.css looks
 export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
 // Item 163: a switch-form none's seed (ModelNoneSeed): plain-data 101 templates filled from the row's values map,
-// staged when the switch turns on (Summaries' Fallback starts as fallbackFor(primary)); never on a cards none.
+// staged when the switch turns on (Summaries' Fallback starts as fallbackFor(primary)); with the switch as with the select.
 export const NONE_SEED: ModelNoneSeed = { backend: "{backend}", model: "", effort: "" };
 export const ROW_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", seed: NONE_SEED } };
 // @ts-expect-error a seed is plain data (a string template), never a function
 export const NONE_SEED_FN: ModelNoneSeed = { backend: (p: { backend: string }) => p.backend };
 // @ts-expect-error a seed's backend is a string template, never a number
 export const NONE_SEED_BAD_BACKEND: ModelNoneSeed = { backend: 1 };
-// Item 169: the CARDS none takes the same seed (a literal seed works: Decisions' fallbackOn(true) claude-code).
-export const ROW_CARDS_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } };
+// Item 169: the select none takes the same seed (a literal seed works: Decisions' fallbackOn(true) claude-code).
+export const ROW_SELECT_NONE_SEED: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "select", none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } };
 // Item 160: each declared variant of a composite edit part has its own id, its own label and its own declared change;
 // the button's variant prop and createEditPart's option take a declared variant id ("add" | "remove").
 export const EDIT_PART_VARIANTS: ActionPartSpec = {

@@ -133,7 +133,7 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     const modelsTab = doc.getElementById("profile-editor-tab-models")!;
     mouseClick(doc, modelsTab);
     await tick(10);
-    const planning = findAll(root, (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-local"] === "Role Row" && textOf(n).trim() === "Planning")[0];
+    const planning = findAll(root, (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-local"] === "Open Row" && textOf(n).trim() === "Planning")[0];
     assert.ok(planning, "the Planning row toggle is drawn");
     assert.equal(lazy.workerDetailsNow(), null, "./profiles-worker-details is not loaded before the toggle");
     assert.equal(planning!.props?.["aria-expanded"], false);

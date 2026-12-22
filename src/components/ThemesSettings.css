@@ -1,33 +1,38 @@
-/* Settings → Themes' card grid (Kit 146's CompositeGrid, src/components/form/composite-grid.tsx): today's grid of
-   preview cards — as many columns as the panel fits (one at phone width), each card carrying the meta line, the
-   5-swatch strip and the Aa 0x1F sample in the theme's own faces. The kit's .choice rules draw the card's outline,
-   selected tint and radio dot; the broken file stays listed, dimmed and not clickable. */
-/* The section already shows the label; retain it for the controls. */
-[data-item="themes.mode"] > legend,
-[data-item="themes.files"] > .field-label {
-  position: absolute;
-  clip-path: inset(50%);
-}
-.settings-modal .composite-grid-list {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  align-items: start;
-}
-.settings-modal .composite-grid-card { align-items: flex-start; }
-.settings-modal .composite-grid-card .toggle-box { margin-top: 2px; }
-.settings-modal .composite-grid-broken { cursor: not-allowed; opacity: 0.6; }
-.settings-modal .choice-grid-body { display: flex; flex-direction: column; min-width: 0; width: 100%; }
-.settings-modal .settings-theme-card-body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; width: 100%; }
-
-/* The selected card's check mark (today's card and J): drawn through Kit 146's body slot when the option is the
-   list's checked one; positioned at the card's top-right like today's .settings-theme-check. */
-.settings-modal .composite-grid-card { position: relative; }
-.settings-modal .settings-theme-check {
+/* Settings → Themes: the theme cards (Kit 146's CompositeGrid) and the two lines beside them. The kit's .choice rules
+   draw a card's outline and its chosen tint. Nothing else here picks by picture, so the grid's shape is this screen's. */
+.choices.composite-grid-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* A card is marked once: the check in its corner (.settings-theme-check) stands for the radio, which stays in the page. */
+.composite-grid-card > .toggle-box { display: none; }
+.composite-grid-card:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.composite-grid-card > .choice-text { flex: 1; align-self: stretch; }
+/* A name of two lines keeps the swatches of its row level. */
+.choice-grid-body { margin-top: auto; }
+.settings-theme-card-body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.settings-theme-check {
   position: absolute;
   top: 10px;
-  right: 14px;
+  right: var(--space-3);
   display: inline-flex;
   align-items: center;
+  height: calc(var(--fs-body) * var(--lh-body));
   color: var(--color-accent);
   visibility: visible;
-  pointer-events: none;
+}
+/* A file that can't be used: its reason is a sentence, so it has the whole row. */
+.composite-grid-broken { grid-column: 1 / -1; cursor: not-allowed; }
+.composite-grid-broken .choice-title { font-family: var(--font-mono); color: var(--color-ink-2); }
+
+.settings-theme-showing { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.settings-type-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+
+@container form (width < 620px) {
+  .choices.composite-grid-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container form (width < 480px) {
+  .composite-grid-card { padding-inline: var(--space-2); }
+}
+/* Appearance's three cards stand on one line, or on three: never two and one. */
+.choices:has([name="setting-themes.mode"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container form (width < 420px) {
+  .choices:has([name="setting-themes.mode"]) { grid-template-columns: minmax(0, 1fr); }
 }

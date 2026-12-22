@@ -10,9 +10,10 @@
 import { createEffect, createSignal, onMount, Show, type Component, type JSX } from "solid-js";
 import type { ModelNoneSeed, RowCopy, RowProps } from "../../../shared/settings-kit";
 import { sentence } from "../../lib/settings-kit/action-state";
-import { AtOnceLines, ChangedMark, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, changedId, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
 import type { WorkerPickerHooks } from "./model-worker-core";
 import { followField } from "./follow-field";
+import "./model-row.css";
 
 /** The row's shared frame: legend with the declared label and Changed word, head (a none choice or switch), picker, problem, copy lines, why. */
 function RowFrame(props: {
@@ -28,6 +29,14 @@ function RowFrame(props: {
   copy?: LinesCopy;
   /** Above the picker: a model row's "none" choice or fallback switch. */
   head?: JSX.Element;
+  /** Another drawn label carries the Changed word (a none switch's, a ref row's first select's). */
+  headSaysChanged: boolean;
+  /** The pickers' shape (model-row.css): the selects of one value are one line; Profiles' own model and effort are a labelled row each. */
+  shape: "line" | "rows";
+  /** Backend and model without an effort: the model has the effort's column too. */
+  noEffort?: boolean;
+  /** Drawn inside a row that already gives its place and room (ModelRowProps.compact). */
+  compact?: boolean;
   /** Whether the picker shows (a model that may hold none hides it while it holds none). */
   showPicker: boolean;
   /** The picker's parity part (`<id>#model`), when the row offers none. */
@@ -37,12 +46,25 @@ function RowFrame(props: {
   children: JSX.Element;
 }) {
   return (
-    <fieldset class="field picker row-model" data-item={props.id} title={props.copy?.title} aria-busy={props.busy}>
+    <fieldset class="field picker row-model" data-item={props.id} data-picker={props.shape} data-compact={props.compact ? "true" : undefined} title={props.copy?.title} aria-busy={props.busy}>
       <legend class={props.copy?.hideLabel ? "visually-hidden" : "field-label"}>{props.label}</legend>
-      <Show when={props.dirty}><ChangedMark fid={props.fid} /></Show>
+      {/* Beside the name that is drawn: the legend here, a none switch's own label (its head), a ref's first select. A
+          name hidden because the screen's row says it leaves the chip to that row, and keeps the word for the control. */}
+      <Show when={props.dirty && !props.headSaysChanged}>
+        <Show
+          when={!props.copy?.hideLabel}
+          fallback={
+            <span class="visually-hidden" id={changedId(props.fid)} aria-hidden="true">
+              Changed
+            </span>
+          }
+        >
+          <ChangedMark fid={props.fid} />
+        </Show>
+      </Show>
       {props.head}
       <Show when={props.showPicker}>
-        <div class="picker-grid" data-item={props.pickerMark}>
+        <div class={props.shape === "line" ? `picker-grid form-picks${props.noEffort ? " form-picks-no-last" : ""}` : "picker-grid"} data-item={props.pickerMark}>
           {props.children}
         </div>
       </Show>
@@ -68,6 +90,11 @@ export interface ModelRowProps<T> extends RowProps<T> {
    */
   startChoosing?: boolean;
   /**
+   * Inside a role's own row (Profiles, §chat.subagent-profiles/editor-rows): the selects' names are read aloud only and
+   * the row adds no room of its own. Elsewhere each select carries its name.
+   */
+  compact?: boolean;
+  /**
    * The options list couldn't be read (the screen's own read failed): with `copy.unchecked`, the row draws the warn
    * banner under `<id>#options-unchecked`, only while the value isn't none. Left out, the worker picker's live read
    * error counts (the page's own read). On a page, PageView passes the screen's offer read's `failed()` here (item
@@ -78,7 +105,7 @@ export interface ModelRowProps<T> extends RowProps<T> {
   retryOptions?: () => void;
 }
 
-/** A model row's "none" head (switch or cards), as its own module (model-none.tsx) draws it. */
+/** A model row's "none" head (switch or select), as its own module (model-none.tsx) draws it. */
 export interface NoneHeadProps {
   field: RowProps<any>["field"];
   id: string;
@@ -90,11 +117,13 @@ export interface NoneHeadProps {
   /** The row's description ids (reading line, why, problem, failed save, changed, hint). */
   describedBy: () => string;
   choose(which: "none" | "some"): void;
+  /** The Changed word, for the switch's label where the row's own legend is hidden; else undefined. */
+  changed?: JSX.Element;
 }
 
 /** What a row that may hold none hands ModelRowShell as its `none` prop (model-none.tsx NONE_SUPPORT). */
 export interface NoneSupport {
-  /** Draws the row's none switch or cards above the picker. */
+  /** Draws the row's none switch or select above the picker. */
   Head: (props: NoneHeadProps) => JSX.Element;
   /** Choosing "none" or "some" (chooseNone in model-none.tsx). */
   choose(field: RowProps<any>["field"], choice: "none" | "some", setChoosing: (choosing: boolean) => void, seed?: unknown): void;
@@ -142,7 +171,7 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
   const fid = `setting-${id}`;
   const copy = () => props.copy as RowCopy<T> | undefined;
   const none = copy()?.none;
-  // Items 163/169: a none seed (switch or cards form) stages a worker choice { backend, model, effort }; it is refused
+  // Items 163/169: a none seed (switch or select form) stages a worker choice { backend, model, effort }; it is refused
   // on another picker at render.
   if (none?.seed !== undefined && props.kind !== "worker") throw new Error(`settings kit: ${id} names a none seed but is a ${props.kind} row: a seed is for a worker picker`);
   const [choosing, setChoosing] = createSignal(props.startChoosing === true);
@@ -164,7 +193,7 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
   // hidden, matching master (no fallback control before the read lands: SummarizerSettings.tsx:139,154;
   // SessionTitleSettings.tsx:99,147).
   const on = () => (value() !== undefined && value() !== null) || choosing();
-  // Item 170b: until the form's read lands, a row that may hold none draws NO none control (no switch or cards) and
+  // Item 170b: until the form's read lands, a row that may hold none draws NO none control (no switch or select) and
   // NO picker, as master draws no fallback control before its read lands.
   const showPicker = () => (none === undefined || (field.form.loaded() && on())) && !props.hidePicker;
   const choose = (which: "none" | "some") => {
@@ -196,9 +225,10 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
     const wrote = !part || (field as { written(): boolean }).written();
     return err.setting === named && wrote ? `${sentence(err.message)} ${refused}` : null;
   };
+  const switchSaysChanged = () => copy()?.hideLabel === true && (none?.form === "switch" || none?.form === "select") && field.form.loaded();
   const head = () => {
     if (none === undefined || !field.form.loaded() || props.none === undefined) return undefined;
-    return props.none.Head({ field: field as RowProps<unknown>["field"], id, fid, copy: copy()!, on, describedBy, choose });
+    return props.none.Head({ field: field as RowProps<unknown>["field"], id, fid, copy: copy()!, on, describedBy, choose, changed: switchSaysChanged() ? <Show when={field.dirty()}><ChangedMark fid={fid} /></Show> : undefined });
   };
   const Picker = props.Picker;
   return (
@@ -206,6 +236,9 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
       <RowFrame
         id={id}
         fid={fid}
+        shape={props.kind === "ref" ? "rows" : "line"}
+        noEffort={props.noEffort}
+        compact={props.compact}
         label={field.decl.label}
         dirty={field.dirty()}
         busy={rowBusy(field)}
@@ -213,6 +246,7 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
         why={why()}
         copy={props.copy as LinesCopy | undefined}
         head={head()}
+        headSaysChanged={switchSaysChanged() || props.kind === "ref"}
         showPicker={showPicker()}
         pickerMark={none === undefined ? undefined : `${id}#model`}
         atOnce={<AtOnceLines field={field} fid={fid} />}
@@ -241,6 +275,7 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
           words={copy()?.words}
           live={props.live}
           noEffort={props.noEffort}
+          compact={props.compact}
           offer={props.offer}
           hooks={props.workerHooks}
         />

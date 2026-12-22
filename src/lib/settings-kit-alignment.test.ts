@@ -107,8 +107,8 @@ test("the sections are the brief's, in order, and every hint is today's, timing 
   const { form } = await loaded();
   const out = render(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["choices", "review", "connected", "defaults"]);
-  assert.match(out, /<div class="cluster" data-item="alignment.reset"><button type="button" class="button button-ghost"[^>]*>Reset Alignment to Defaults<\/button>/, "the unheaded last block's button, under its mark");
-  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Plan choices", "Adversarial review", "Connected settings"]);
+  assert.match(out, /<div class="cluster" data-item="alignment.reset"><button type="button" class="button"[^>]*>Reset Alignment to Defaults<\/button>/, "the unheaded last block's button, under its mark");
+  assert.deepEqual([...out.matchAll(/<h3 class="form-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Plan choices", "Adversarial review", "Connected settings"]);
   for (const words of [
     "Either way, nothing is built until you confirm a card. Reaches open chats at their next message.",
     "Applies to sessions you start after saving.",

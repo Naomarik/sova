@@ -30,12 +30,12 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
     }
   };
   return (
-    <div class="accounts-flow" aria-live="polite">
+    <div aria-live="polite">
       <Show when={f()?.state === "starting"}>
         <p class="field-hint" data-item="accounts.add-login#starting">Starting Claude Code's sign-in…</p>
       </Show>
       <Show when={f()?.state === "waiting" || f()?.state === "finishing"}>
-        <div data-item="accounts.add-login#code" ref={(el) => revealSignIn(el, !!target())}>
+        <div class="form-stack" data-item="accounts.add-login#code" ref={(el) => revealSignIn(el, !!target())}>
           <p class="field-hint">Open this link in any browser, sign in, then paste the code the page shows.</p>
           <Show when={(f() as { url?: string }).url}>
             {(url) => (
@@ -59,32 +59,32 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
               }}
             />
           </div>
-          <div class="cluster accounts-flow-actions">
-            <ButtonRow action={cancelPart} look="quiet" size="sm" />
-            <ButtonRow action={ctx.addLogin} look="primary" size="sm" label={f()?.state === "finishing" ? "Signing In…" : "Finish Sign-In"} />
+          <div class="form-actions">
+            <ButtonRow action={ctx.addLogin} look="primary" label={f()?.state === "finishing" ? "Signing In…" : "Finish Sign-In"} />
+            <ButtonRow action={cancelPart} look="quiet" />
           </div>
         </div>
       </Show>
       <Show when={f()?.state === "done"}>
-        <div data-item="accounts.add-login#done">
-          <p class="push-status">
+        <div class="form-stack" data-item="accounts.add-login#done">
+          <p class="cluster">
             <Chip tone="success">{target() ? "Signed in again" : "Added"}</Chip>
             <span>{nameOf((f() as Extract<ClaudeLoginFlowState, { state: "done" }>).login)}{factsOf((f() as Extract<ClaudeLoginFlowState, { state: "done" }>).login) ? ` · ${factsOf((f() as Extract<ClaudeLoginFlowState, { state: "done" }>).login)}` : ""}</span>
           </p>
           <Show when={(f() as Extract<ClaudeLoginFlowState, { state: "done" }>).sharedAccount}>
             <p class="field-hint">This account is already here, so the two share usage limits: the new login only helps when the other one's sign-in fails.</p>
           </Show>
-          <div class="cluster accounts-flow-actions">
-            <button type="button" class="button button-sm" data-local="Done Claude Sign-In" onClick={() => setFlow(null)}>Done</button>
+          <div class="form-actions">
+            <button type="button" class="button" data-local="Done Claude Sign-In" onClick={() => setFlow(null)}>Done</button>
           </div>
         </div>
       </Show>
       <Show when={f()?.state === "failed"}>
-        <div data-item="accounts.add-login#failed">
+        <div class="form-stack" data-item="accounts.add-login#failed">
           <p class="field-error">{sentence((f() as { error: string }).error)} Nothing was added.</p>
-          <div class="cluster accounts-flow-actions">
-            <button type="button" class="button button-sm button-ghost" data-local="Close Claude Sign-In" onClick={() => setFlow(null)}>Close</button>
-            <ButtonRow action={ctx.addLogin} label="Try Again" look="primary" size="sm" />
+          <div class="form-actions">
+            <ButtonRow action={ctx.addLogin} label="Try Again" look="primary" />
+            <button type="button" class="button button-ghost" data-local="Close Claude Sign-In" onClick={() => setFlow(null)}>Close</button>
           </div>
         </div>
       </Show>

@@ -241,7 +241,7 @@ const card = (dir, e) => `      <a class="card card-interactive index-card" href
 
 const index = page({
   depth: 1, current: null, title: 'Fold AI Dev', eyebrow: 'Design system · en-US',
-  purpose: 'The whole system, rendered — 7 foundations, 2 brand topics, and 25 components, in both themes. Use the theme toggle: nothing on these pages knows which theme it is in.',
+  purpose: 'The whole system, rendered — 7 foundations, 2 brand topics, and 26 components, in both themes. Use the theme toggle: nothing on these pages knows which theme it is in.',
   body: `      <section class="docs-section" id="foundations">
         <h2 class="docs-h2">Foundations</h2>
         <div class="index-grid">

@@ -173,7 +173,8 @@
     "world": "src/lib/accounts-world.test.helper.ts",
     "addresses": [],
     "click": {
-      "text": "Rename Work of work@example.com"
+      "text": "Rename Work of work@example.com",
+      "first": "Work of work@example.com"
     }
   }
 }

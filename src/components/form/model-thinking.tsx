@@ -21,8 +21,9 @@ import { modelList, thinkingLevelsFor } from "../../lib/models";
 import { usableModels } from "../../lib/model-policy";
 import { Select } from "./index";
 import { ensureModelCatalogue } from "./model-catalog";
-import { ChangedMark, changedId, controlOff, readingId, RowLines, rowBusy, rowWhy, WhyLine, type LinesCopy } from "./rows";
+import { ChangedMark, changedId, controlOff, readingId, RowLines, rowBusy, rowWhy, UnreadOption, WhyLine, type LinesCopy } from "./rows";
 import { followBindings } from "./follow-field";
+import "./model-row.css";
 
 export interface ModelGroup {
   provider: string;
@@ -65,9 +66,9 @@ function ModelThinkingRowFor(props: ModelThinkingDrawerProps): JSX.Element {
   const tOff = () => controlOff(thinking);
   const mWhy = rowWhy(model);
   const tWhy = rowWhy(thinking);
-  // A select's description: the page's reading line while reading, its why, its problem and its Changed word.
+  // A select's description: the page's reading line while reading, the hint under both (the model's), its why, its problem and its Changed word.
   const described = (f: RowBinding<string | null>, fid: string, why: () => string | null): string | undefined =>
-    [readingId(f), why() && `${fid}-why`, f.problem() && `${fid}-error`, f.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
+    [readingId(f), fid === mfid && copy && `${mfid}-hint`, why() && `${fid}-why`, f.problem() && `${fid}-error`, f.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
   const pickModel = (v: string) => {
     if (mOff().ignore) return;
     const next = v || null;
@@ -85,75 +86,83 @@ function ModelThinkingRowFor(props: ModelThinkingDrawerProps): JSX.Element {
   onMount(() => ensureModelCatalogue());
   const none = () => levels().length <= 1;
   return (
-    <div class="row-model-thinking">
-      <div class="field settings-field" data-item={mid} aria-busy={rowBusy(model)}>
-        <Select
-          id={mfid}
-          label={model.decl.label}
-          labelExtra={
-            <Show when={model.dirty()}>
-              <ChangedMark fid={mfid} />
-            </Show>
-          }
-          hint={<RowLines id={mid} copy={copy as LinesCopy | undefined} />}
-          error={model.problem()}
-          errorMark={`${mid}#problems`}
-          describedBy={described(model, mfid, mWhy)}
-          selectClass="text-mono"
-          value={ref()}
-          disabled={mOff().disabled}
-          aria-disabled={mOff().ariaDisabled}
-          onChange={pickModel}
-        >
-          <option value="" selected={ref() === ""}>
-            {words?.keepOwn ?? "pi's default"}
-          </option>
-          <Show when={ref() !== "" && !listed()}>
-            <option value={ref()} selected title={ref()}>
-              {refLabel(ref())} (not available)
+    <fieldset class="field picker row-model" data-picker="line">
+      <legend class="visually-hidden">{model.decl.label}</legend>
+      <div class="picker-grid form-picks form-picks-no-first">
+        <div class="field" data-item={mid} aria-busy={rowBusy(model)}>
+          <Select
+            id={mfid}
+            label={model.decl.label}
+            labelExtra={
+              <Show when={model.dirty()}>
+                <ChangedMark fid={mfid} />
+              </Show>
+            }
+            error={model.problem()}
+            errorMark={`${mid}#problems`}
+            describedBy={described(model, mfid, mWhy)}
+            selectClass="text-mono"
+            title={ref() || undefined}
+            value={ref()}
+            disabled={mOff().disabled}
+            aria-disabled={mOff().ariaDisabled}
+            onChange={pickModel}
+          >
+            <UnreadOption field={model} />
+            <option value="" selected={model.form.loaded() && ref() === ""}>
+              {words?.keepOwn ?? "pi's default"}
             </option>
-          </Show>
-          <For each={groups()}>
-            {(g) => (
-              <optgroup label={g.label}>
-                <For each={g.models}>
-                  {(m) => (
-                    <option value={m.ref} selected={m.ref === ref()} title={m.ref}>
-                      {m.label}
-                    </option>
-                  )}
-                </For>
-              </optgroup>
-            )}
-          </For>
-        </Select>
-        <WhyLine field={model} fid={mfid} />
-      </div>
-      <div class="field settings-field" data-item={tid} aria-busy={rowBusy(thinking)}>
-        <Select
-          id={tfid}
-          label={thinking.decl.label}
-          labelExtra={
-            <Show when={thinking.dirty()}>
-              <ChangedMark fid={tfid} />
+            <Show when={ref() !== "" && !listed()}>
+              <option value={ref()} selected title={ref()}>
+                {refLabel(ref())} (not available)
+              </option>
             </Show>
-          }
-          error={thinking.problem()}
-          errorMark={`${tid}#problems`}
-          describedBy={described(thinking, tfid, tWhy)}
-          value={held() ?? ""}
-          disabled={tOff().ariaDisabled !== "true" && (tOff().disabled || none())}
-          aria-disabled={tOff().ariaDisabled === "true" || tOff().disabled || none() ? "true" : undefined}
-          onChange={pickThinking}
-        >
-          <option value="" selected={held() === null}>
-            {words?.effortDefault ?? "Model default"}
-          </option>
-          <For each={levels()}>{(level) => <option value={level} selected={level === held()}>{level}</option>}</For>
-        </Select>
-        <WhyLine field={thinking} fid={tfid} />
+            <For each={groups()}>
+              {(g) => (
+                <optgroup label={g.label}>
+                  <For each={g.models}>
+                    {(m) => (
+                      <option value={m.ref} selected={m.ref === ref()} title={m.ref}>
+                        {m.label}
+                      </option>
+                    )}
+                  </For>
+                </optgroup>
+              )}
+            </For>
+          </Select>
+          <WhyLine field={model} fid={mfid} />
+        </div>
+        <div class="field" data-item={tid} aria-busy={rowBusy(thinking)}>
+          <Select
+            id={tfid}
+            label={thinking.decl.label}
+            labelExtra={
+              <Show when={thinking.dirty()}>
+                <ChangedMark fid={tfid} />
+              </Show>
+            }
+            error={thinking.problem()}
+            errorMark={`${tid}#problems`}
+            describedBy={described(thinking, tfid, tWhy)}
+            value={held() ?? ""}
+            disabled={tOff().ariaDisabled !== "true" && (tOff().disabled || none())}
+            aria-disabled={tOff().ariaDisabled === "true" || tOff().disabled || none() ? "true" : undefined}
+            onChange={pickThinking}
+          >
+            <UnreadOption field={thinking} />
+            <option value="" selected={thinking.form.loaded() && held() === null}>
+              {words?.effortDefault ?? "Model default"}
+            </option>
+            <For each={levels()}>{(level) => <option value={level} selected={level === held()}>{level}</option>}</For>
+          </Select>
+          <WhyLine field={thinking} fid={tfid} />
+        </div>
       </div>
-    </div>
+      <span class="field-hint row-hint" id={`${mfid}-hint`}>
+        <RowLines id={mid} copy={copy as LinesCopy | undefined} />
+      </span>
+    </fieldset>
   );
 }
 

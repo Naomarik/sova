@@ -1,3 +1,5 @@
 /* Settings → Hand-off defaults (§app.settings-dialog/organizations): the Project Assistant default's warning, in
    words (the sentence carries it, never the color alone). Token values only. */
 .settings-assistant-warn { color: var(--status-warn); }
+/* Empty, it waits to be read out and takes no line. */
+.settings-assistant-warn:empty { position: absolute; }

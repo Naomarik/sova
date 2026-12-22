@@ -15,7 +15,9 @@ must stay DOM- and Solid-free), browser testing, and the project skills.
   directory up to the git root (no registration). A project's `.claude/skills` loads by itself too
   (§chat/skill-sources).
   - `.agents/skills/fold-ai-dev-design/`: the design system skill (copied from foldaidev). READ IT
-    ([SKILL.md](../../.agents/skills/fold-ai-dev-design/SKILL.md)).
+    ([SKILL.md](../../.agents/skills/fold-ai-dev-design/SKILL.md)). The pages in its `reference/*/` and `site/`
+    are built: edit `.build/`, then `node .build/build.mjs` and `node .build/audit.mjs` from the skill's folder.
+    `reference/index.md` (which components the app has, every class) and `reference/writing.md` are written by hand.
   - `.agents/skills/playwright/`: CDP browser automation via
     `.agents/skills/playwright/scripts/start-browser.sh` + `.agents/skills/playwright/scripts/pw.sh`;
     read its [SKILL.md](../../.agents/skills/playwright/SKILL.md) before any browser work (own browser
@@ -82,6 +84,20 @@ The other way, `src/` imports a few pi-config files at runtime (`src/lib/format.
 for the browser, so each imports nothing at all; the rules are in
 [agents/extensions/overview.md](../extensions/overview.md).
 
+### Forms and shared layout
+
+- Any form, settings page or group of fields follows the skill's
+  [form.md](../../.agents/skills/fold-ai-dev-design/reference/components/form.md): its rows, widths, gaps and
+  which class gives each. The rules are `src/design/base.css`'s FORM section (`.form-*`, `.open-row*`, `.confirm`,
+  `.choice`), mirrored in the skill's `fold-ai-dev.css`; `src/components/form/` draws them. A row stacks only inside
+  a `.form`, which asks its own width.
+- `SettingsDialog.css` holds only the dialog's frame and what the kit's own hooks (`.row-*`) add. A screen's
+  stylesheet holds what is that screen's alone. A gap or width that is wrong on one form is fixed in the shared rule.
+- A class with no CSS rule renders unstyled and no build says so. `src/lib/design-port.test.ts` holds the skill's
+  classes to base.css, `src/lib/settings-tab-classes.test.ts` the Settings screens' classes to their stylesheets.
+- A UI change isn't done until its changed states have been looked at, at 1440 and 390 wide with real values, against
+  the skill's "Look at it before you call it done".
+
 ### Browser testing
 
 - Playwright in a fresh worktree: symlink the live tree's
@@ -100,7 +116,8 @@ for the browser, so each imports nothing at all; the rules are in
 | a server-imported `src/` file (list above) | keep it DOM- and Solid-free; say the live server needs a restart (AGENTS.md); a new one goes in `SERVER_SRC_IMPORTS` (`server/restart-paths.ts`) |
 | a new server import of a `src/` file | add it to the list above |
 | a `src/` import of pi-config | the extensions guide's list; the file must import nothing |
-| UI | follow the fold-ai-dev-design skill; `src/design/` and `public/` are the designer's |
+| UI | follow the fold-ai-dev-design skill and look at the result (Forms and shared layout, above); `src/design/` and `public/` are the designer's |
+| a class or rule in `src/design/base.css` the skill documents | the same rule in the skill's `fold-ai-dev.css`, its page in `.build/`, and its row and Ported cell in `reference/index.md` |
 | what a user sees | a spec claim through a draft (AGENTS.md, Product documentation) |
 
 While working: `pnpm test` (`src/lib/*.test.ts`, `src/vis/**/*.test.ts`; `*.browser.test.ts` run in the

@@ -8,8 +8,8 @@ import type { ModelWords, Page } from "../../../shared/settings-kit";
  * title-length/turn settings, locked state and confirm are not built.
  *
  * Summary line's two-model chain is the screen's G3 editor over `summaries.line-models` (SUM-003, SUM-006…SUM-012,
- * SUM-014); its Reset is the kit reset item (SUM-004). Session titles' switch, minute boxes and model rows are kit rows
- * (SUM-021…SUM-025); Shorten Long Titles and the Long titles count are drawn by the screen's views over the declared
+ * SUM-014); each section's Reset sits in its head (SUM-004). Session titles' switch, minute boxes and model rows are kit rows
+ * (SUM-021…SUM-025); Long titles, with Shorten Long Titles at its end, is the screen's row over the declared
  * action and fact (SUM-028, SUM-029).
  */
 
@@ -42,28 +42,22 @@ export const PAGE = {
     {
       id: "summary-line",
       title: "Summary line",
+      reset: { settings: ["summaries.line-models"], label: "Reset to Defaults", part: "summaries.line-models#reset" },
       items: [
         { view: "summary-intro", parts: ["frame:summaries#intro"] },
-        { reset: ["summaries.line-models"], label: "Reset to Defaults", part: "summaries.line-models#reset" },
         { editor: "summary-line", settings: ["summaries.line-models"], copy: { unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" } } },
       ],
     },
     {
       id: "session-titles",
       title: "Session titles",
+      reset: {
+        settings: ["summaries.titles-on", "summaries.titles-interval", "summaries.titles-quiet", "summaries.titles-primary", "summaries.titles-fallback"],
+        label: "Reset to Defaults",
+        part: "summaries.titles-primary#reset",
+      },
       items: [
         { view: "titles-intro", parts: ["frame:summaries#intro"] },
-        {
-          reset: [
-            "summaries.titles-on",
-            "summaries.titles-interval",
-            "summaries.titles-quiet",
-            "summaries.titles-primary",
-            "summaries.titles-fallback",
-          ],
-          label: "Reset to Defaults",
-          part: "summaries.titles-primary#reset",
-        },
         {
           row: "summaries.titles-on",
           copy: {
@@ -109,12 +103,13 @@ export const PAGE = {
           },
         },
         { view: "titles-policy", parts: ["summaries.titles-primary#policy"] },
-        // S1 (desk 5 W1): today's order is the count (and done line) first, then its hint (master
-        // src/components/SessionTitleSettings.tsx:221-225); the kit fact row draws a hint above its value, so the
-        // fact row carries no hint and the hint is the view right after it, marked with the fact (SUM-029).
-        { fact: "summaries.long-titles" },
-        { view: "long-titles-hint", parts: ["summaries.long-titles#hint"] },
-        { view: "shorten-titles", parts: ["summaries.shorten-titles#block", "summaries.shorten-titles#failed"], actions: ["summaries.shorten-titles"] },
+        // One row: the count (and done line) first, then what Shorten Long Titles does (SUM-029), the button at its end.
+        {
+          view: "long-titles",
+          parts: ["summaries.long-titles#hint", "summaries.shorten-titles#block", "summaries.shorten-titles#failed"],
+          facts: ["summaries.long-titles"],
+          actions: ["summaries.shorten-titles"],
+        },
         { view: "stored-in", parts: ["frame:summaries#stored-in"] },
       ],
     },

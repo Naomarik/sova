@@ -198,6 +198,18 @@ How fields sit together: sections, rows, columns, widths and gaps, for any form 
 </div>
 ```
 
+### A command to run by hand
+
+```html
+<ol class="form-list">
+  <li class="form-row form-row-short">
+    <div class="form-row-text"><span class="form-row-label">Reload the proxy</span></div>
+    <div class="form-row-control"><button class="button button-sm" aria-label="Copy the command to reload the proxy">Copy</button></div>
+    <pre style="grid-column: 1 / -1">sudo systemctl reload caddy</pre>
+  </li>
+</ol>
+```
+
 ### A list of facts
 
 ```html
@@ -476,7 +488,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 - Work that ran and failed is a new state: the title says so ("Installing 3.3.0 failed") and the icon changes. A press that was refused, so nothing ran, is a `.field-error` last in `.status-panel-actions`, under the buttons, which stay where they are.
 - A question takes the buttons' place there. It has no border of its own: the panel is its box.
 - On a phone one button stays at the end of the state's line while the words have room beside it. Two or three go under the words and share the line's width; of three, the main one has the first line to itself.
-- **Work that runs through named steps** shows them in the body as `.form-steps`. The mark and the word both say each step's state. Done and skipped have a check, failed an alert icon, and the ring of the other two comes from the CSS. In `.form-steps-across` the word is `visually-hidden`. After a failure the title says which step stopped, and trying again is the main button.
+- **Work that runs through named steps** shows them in the body as `.form-steps`. The mark and the word both say each step's state. Done and skipped have a check, failed an alert icon, and the ring of the other two comes from the CSS. In `.form-steps-across` the word is `visually-hidden` in place of `.form-step-state`; under 480px, where the track is a list, it shows again. After a failure the title says which step stopped, and trying again is the main button.
 - A state that changes while you watch is `aria-live="polite"` on `.status-panel-text`.
 
 ### Columns and widths
@@ -562,7 +574,7 @@ A list of keyboard shortcuts is one. A page of settings is not, however long it 
 
 ### Narrow
 
-A form asks its own width, never the window's: `@container form (width < 480px)`. Below that, a `.form-row` puts its control under its words at full width. Switches and numbers stay on the label's line. A hint that fits stays under its label, beside the control; a longer one takes the row's width under both. Buttons stay beside the words while those keep 11rem to wrap in, so the rows of one list look alike; with less room, or for a word too long to fit there, the words take the row's width, and the buttons go to the next line, at the end. Anything after them in the row, such as a command or a meter, has the whole width under both. In a row that opens, the words wrap beside a switch, and a button always has the next line. Long names and paths wrap, and nothing scrolls sideways.
+A form asks its own width, never the window's: `@container form (width < 480px)`. Below that, a `.form-row` puts its control under its words at full width. Switches and numbers stay on the label's line. A hint that fits stays under its label, beside the control; a longer one takes the row's width under both. Buttons stay beside the words while those keep 11rem to wrap in, so the rows of one list look alike; with less room, or for a word too long to fit there, the words take the row's width, and the buttons go to the next line, at the end. Anything after them in the row, such as a command or a meter, has the whole width under both; on a wide form it needs `grid-column: 1 / -1` for that. In a row that opens, the words wrap beside a switch, and a button always has the next line. Long names and paths wrap, and nothing scrolls sideways.
 
 Without a `.form` around it, a row never stacks, and nothing reports it.
 

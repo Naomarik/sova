@@ -1926,9 +1926,9 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 .status-panel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--row-height); padding: var(--space-1) var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); font-size: var(--fs-caption); color: var(--color-ink-2); }
 @container form (width < 480px) {
   .status-panel-main { flex-basis: 100%; }
-  /* One button stays at the end of the state's line while the words keep 9rem beside it, or 13 with a second line. */
+  /* One button stays at the end of the state's line while the words keep 9rem beside it, or 11 with a second line. */
   .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main { flex: 999 1 9rem; }
-  .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main:has(.status-panel-meta) { flex-basis: 13rem; }
+  .status-panel-head:not(:has(> .status-panel-actions > :nth-child(2 of :not(.confirm, .field-error)))) > .status-panel-main:has(.status-panel-meta) { flex-basis: 11rem; }
   .status-panel-actions .button { flex: 1 1 auto; }
   /* Three don't fit on one line: the main one has the first to itself. */
   .status-panel-actions:has(> :nth-child(3 of :not(.confirm, .field-error))) > .button:first-child { flex-basis: 100%; }
@@ -2012,12 +2012,12 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
   .form-row-short > .form-row-text > :first-child { grid-column: 1; }
   .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
   .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
-  /* Small buttons stay beside a thing's name and quiet line while the words keep 13rem; with less, the words take the
-     width, and the buttons the next line. */
-  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text { display: flex; flex: 1 1 auto; max-width: 100%; }
+  /* Small buttons stay beside the words while those keep 11rem to wrap in, so the rows of one list look alike; with
+     less, or for a name that would break inside a word, the words take the width and the buttons the next line. */
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text { display: flex; flex: 1 1 11rem; min-width: auto; max-width: 100%; }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) { display: flex; flex-wrap: wrap; padding-bottom: var(--space-1); }
   .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num, .confirm)) > .form-row-control { margin: 0 0 var(--space-1) auto; }
-  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text:has(> :nth-child(2)) { flex-basis: 13rem; }
+  .form-row-short:not(.open-row-head):has(> .form-row-control .button):not(:has(.input-num)) > .form-row-text .form-row-label { overflow-wrap: break-word; }
   /* A row that opens keeps them together beside its switch, and beside its buttons' own line below. */
   .form-row-short.open-row-head:has(> .open-row-control > .form-row-end) > .form-row-text { display: flex; }
   /* Beside a number's box, a hint that fits stays under its label; a longer one has the width under both. The words and

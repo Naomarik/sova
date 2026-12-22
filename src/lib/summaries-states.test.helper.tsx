@@ -125,9 +125,10 @@ function state(spec: Named) {
     async enter(ctx: { forms: readonly FormBinding<any>[] }) {
       setSummariesOverride(baseOverride(spec.override));
       await spec.edit?.(ctx.forms);
+      const fact = spec.facts?.["summaries.long-titles"] ?? factOf("2 titles are longer than 36 characters.");
       return {
-        views: screenOver(ctx.forms).views,
-        facts: { "summaries.long-titles": spec.facts?.["summaries.long-titles"] ?? factOf("2 titles are longer than 36 characters.") },
+        views: screenOver(ctx.forms, undefined, fact).views,
+        facts: { "summaries.long-titles": fact },
         ...(spec.actions ? { actions: spec.actions } : {}),
       };
     },

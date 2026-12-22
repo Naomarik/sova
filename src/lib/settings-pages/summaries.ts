@@ -9,7 +9,7 @@ import type { ModelWords, Page } from "../../../shared/settings-kit";
  *
  * Summary line's two-model chain is the screen's G3 editor over `summaries.line-models` (SUM-003, SUM-006…SUM-012,
  * SUM-014); each section's Reset sits in its head (SUM-004). Session titles' switch, minute boxes and model rows are kit rows
- * (SUM-021…SUM-025); Shorten Long Titles and the Long titles count are drawn by the screen's views over the declared
+ * (SUM-021…SUM-025); Long titles, with Shorten Long Titles at its end, is the screen's row over the declared
  * action and fact (SUM-028, SUM-029).
  */
 

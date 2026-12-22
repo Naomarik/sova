@@ -26,7 +26,6 @@ import { PageView, type FormWords, type MultiFormWords, type OfferRead } from ".
 import { rowBusy, SwitchRow } from "./form/rows";
 import { ButtonRow } from "./form/button-row";
 import { ModelWorkerBackgroundRow as ModelWorkerRow, MODEL_WORKER_BACKGROUND_DRAWER as MODEL_WORKER_ROW_DRAWER } from "./form/model-worker-background";
-import { FACT_ROW_DRAWER } from "./form/fact-row";
 import { RESET_ITEM_DRAWER } from "./form/reset-button";
 import { StoredIn } from "./form/stored-in";
 import { Banner } from "./ui";
@@ -245,21 +244,27 @@ export function screenOver(forms: readonly FormBinding<any>[], liveAction?: Acti
     "long-titles": () => {
       const action = () => shortenActionNow(liveAction ?? shortenAction);
       const running = () => shorteningNow() > 0 || action().running();
-      const count = () => (fact.loading() ? "Reading…" : (fact.error() ?? fact.text()));
+      const count = () => (fact.loading() ? "Reading…" : fact.text());
       const failure = () => action().error();
       return (
         <Show when={titlesLoaded()}>
-          <div class="form-list">
+          <div class="form-list" data-item="summaries.shorten-titles#block">
             <div class="form-row form-row-short" data-row="summaries.long-titles" data-item="summaries.long-titles" aria-busy={fact.loading() ? "true" : undefined}>
               <div class="form-row-text">
                 <span class="form-row-label">{fact.decl.label}</span>
                 {/* The count (and what the last press did) first, then what the button does (S1). */}
-                <Show when={count()}>{(line) => <span class="form-row-hint">{line()}</span>}</Show>
+                <Show when={fact.error()} fallback={<Show when={count()}>{(line) => <span class="form-row-hint">{line()}</span>}</Show>}>
+                  {(e) => (
+                    <span class="field-error" role="alert">
+                      {e()}
+                    </span>
+                  )}
+                </Show>
                 <span class="form-row-hint" data-item="summaries.long-titles#hint">
                   Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.
                 </span>
               </div>
-              <div class="form-row-control" data-item="summaries.shorten-titles#block">
+              <div class="form-row-control">
                 <ButtonRow
                   action={shortenButtonBinding(action())}
                   size="sm"
@@ -320,16 +325,16 @@ export const SUMMARIES_VALUES = {
 export const SUMMARIES_ACTIONS: Readonly<Record<string, ActionBinding>> = { "summaries.shorten-titles": shortenAction };
 
 /** The page's row drawers, in this screen's own chunk (Kit items 68/138/147/151/158/168): the slim worker model row for
- * the title rows, the Long titles fact row and both Reset to Defaults buttons. */
-export const SUMMARIES_ROW_DRAWERS = { modelWorker: MODEL_WORKER_ROW_DRAWER, fact: FACT_ROW_DRAWER, reset: RESET_ITEM_DRAWER };
+ * the title rows and both Reset to Defaults buttons. */
+export const SUMMARIES_ROW_DRAWERS = { modelWorker: MODEL_WORKER_ROW_DRAWER, reset: RESET_ITEM_DRAWER };
 
 /**
  * Settings → Summaries (§app.settings-dialog/summaries): the models that write the summary line under each session's
  * title (topic-outline.json, shared with pi in the terminal) and the ones that name sessions (session-titles-settings.json,
  * one per host), with the sweep that names them. Drawn by the Settings kit from its page
  * (src/lib/settings-pages/summaries.ts) over its two staged forms (summaries-draft.ts): the Summary line editor is the
- * screen's G3 editor over `summaries.line-models`, the Session titles rows are kit rows, and Shorten Long Titles and
- * the Long titles count are the screen's views over the declared action and fact.
+ * screen's G3 editor over `summaries.line-models`, the Session titles rows are kit rows, and Long titles is
+ * the screen's one row over the declared fact and action.
  */
 export function SummariesSettings() {
   const [options, { refetch }] = liveDelegateOptions();

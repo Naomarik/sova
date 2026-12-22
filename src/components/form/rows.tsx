@@ -31,7 +31,7 @@ import type {
 import { partialSaveWords, sentence } from "../../lib/settings-kit/action-state";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { changedId, checkboxChange, NumberField, readLineId, TextArea, TextField } from "./index";
-import { Banner } from "../ui";
+import { Banner, Icon } from "../ui";
 import { followField } from "./follow-field";
 
 /** A choice value as its copy key: "eager", "30", "null". */
@@ -225,7 +225,8 @@ export function rowDescribedBy(field: RowBinding<any>, fid: string, why: () => s
 
 /**
  * The hint and the when-line (its own parity part, `#applies`), then the lines a page adds
- * (`copy.notes`, each keyed by its parity part). A row draws no copy of its own.
+ * (`copy.notes`, each keyed by its parity part, on a line of its own; the one keyed `warning` with a warning icon).
+ * A row draws no copy of its own.
  */
 export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; hint?: string }) {
   // A hint by the draft value (item 11): the words for this state stand in place of the row's hint, marked
@@ -258,8 +259,11 @@ export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; 
         {([part, text]) => (
           <>
             {" "}
-            <span class="row-note" data-item={`${props.id}#${part}`}>
-              {text}
+            <span class={`row-note${part === "warning" ? " row-note-warning" : ""}`} data-item={`${props.id}#${part}`}>
+              <Show when={part === "warning"}>
+                <Icon name="alert-triangle" small />
+              </Show>
+              <span>{text}</span>
             </span>
           </>
         )}

@@ -531,6 +531,7 @@ describe("text row", () => {
 
   test("a box nobody typed in isn't red, though its rule needs a value once typed (a setting that holds none)", async () => {
     const field = await bindForTest("mesh.host-name", { stored: null });
+    const one = await bindForTest("mesh.host-name", { typed: "v" });
     assert.equal(field.problem(), null);
     const d = domOf(() => rows.TextRow({ field }));
     const input = d.one("input");
@@ -538,7 +539,9 @@ describe("text row", () => {
     assert.equal(d.aria(input, "invalid"), undefined);
     assert.equal(d.byMark("mesh.host-name#problems").length, 0);
     assert.ok(!d.text(d.root).includes("needs a name"));
-    assert.ok(d.text(d.mark("mesh.host-name")).includes("0 / 80"), "its count still shows");
+    assert.ok(!d.text(d.root).includes("/ 80"), "an empty box has nothing to count");
+    const typed = domOf(() => rows.TextRow({ field: one }));
+    assert.ok(typed.text(typed.mark("mesh.host-name")).includes("1 / 80"), "the count is there from the first character");
   });
 
   test("a secret's box hides what was typed, never spellchecked or filled in; any other box is plain text", async () => {

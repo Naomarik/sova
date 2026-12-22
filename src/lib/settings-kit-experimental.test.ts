@@ -175,7 +175,7 @@ test("the Features section, the intro and every hint are today's words; J's samp
     "A chat that is building a plan you agreed to hands it to each worker it starts, so the chat doesn't retype it. A worker's row says which plan it started from. Off, a worker gets its brief alone.",
   ])
     assert.ok(out.includes(copy), copy);
-  assert.match(out, /<span class="row-note" data-item="experimental\.antigravity#warning">Google can suspend Antigravity access/, "the risk line is its own line under the hint");
+  assert.match(out, /<span class="row-note row-note-warning" data-item="experimental\.antigravity#warning"><span class="icon icon-sm"[^>]*><\/span><span>Google can suspend Antigravity access/, "the risk line is its own line under the hint, with a warning icon");
   assert.ok(!/Parallel tool calls|Parallel mode|Live canvas|Stored in/.test(out), "none of J's sample content");
   for (const label of ["Antigravity (Google)", "Team briefing", "How the coordinator briefs", "Hand a chat's plan to its workers"])
     assert.ok(out.includes(label), label);

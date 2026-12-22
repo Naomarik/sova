@@ -62,8 +62,11 @@ export function GroupView(props: GroupDrawerProps): JSX.Element {
       >
         {(id) => (
           <legend class="form-legend">
-            <SwitchRow field={fieldOf(view.forms, id() as never) as unknown as FieldBinding<never>} copy={props.copy as RowCopy<never>} />
-            <Show when={props.where}>{(w) => <span class="settings-scope">{w()}</span>}</Show>
+            <SwitchRow
+              field={fieldOf(view.forms, id() as never) as unknown as FieldBinding<never>}
+              copy={props.copy as RowCopy<never>}
+              tag={<Show when={props.where}>{(w) => <span class="settings-scope">{w()}</span>}</Show>}
+            />
           </legend>
         )}
       </Show>

@@ -231,6 +231,11 @@
 /* A row's own lines under its two columns: why it is off, why its save failed. */
 .settings-modal :is(.row-number, .row-text) > :is(.row-why, .row-failed, .row-stored) { display: block; margin-top: calc(var(--space-2) * -1); padding: 0 var(--space-3) var(--space-2); }
 .settings-modal .row-hint:not(:has(.row-applies[data-item], .row-state, .row-note)):not(.row-button *):has(.row-applies) { display: none; }
+/* A page's note stands on its own line under the hint; a warning has its icon and the darker ink. */
+.settings-modal .row-hint .row-note { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+.settings-modal .row-hint .row-note > .icon { flex: none; margin-top: calc((1lh - 1em) / 2); }
+.settings-modal .row-hint .row-note-warning { color: var(--color-ink-2); }
+.settings-modal .row-hint .row-note-warning > .icon { color: var(--status-warn); }
 .settings-modal .form-number > .row-after { order: -1; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); text-align: right; }
 .settings-modal .form-number > .row-after:empty { display: none; }
 
@@ -238,7 +243,6 @@
 .settings-modal fieldset.row-group-switch { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); }
 .settings-modal .row-group-switch > .form-legend { float: inline-start; width: 100%; margin: 0; font-size: inherit; line-height: inherit; }
 .settings-modal .row-group-switch > .form-legend + * { clear: both; }
-.settings-modal .row-group-switch > .form-legend > .settings-scope { display: block; margin: calc(var(--space-1) * -1) 0 0; padding: 0 var(--space-3) var(--space-2); }
 .settings-modal .row-group-switch > .field-hint { margin: 0; padding: 0 var(--space-3) var(--space-2); }
 .settings-modal .row-group-switch > .form-stack { gap: 0; }
 .settings-modal .row-group-switch > .form-stack > .form-list { border-width: var(--stroke-thin) 0 0; border-radius: 0; background: none; }

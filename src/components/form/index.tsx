@@ -53,8 +53,9 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
   const id = p.id ?? createUniqueId();
   const hint = createMemo(() => p.hint);
   const problem = () => p.error ?? (!p.errorOnly && p.rule && p.value !== undefined ? problemOf(p.rule, p.value, p.ruleLabel) : null);
-  const max = () => (p.rule?.kind === "text" && p.value !== undefined ? p.rule.max : null);
   const used = () => measured(p.rule as { trim?: boolean }, p.value ?? "");
+  // An empty box has nothing to count.
+  const max = () => (p.rule?.kind === "text" && p.value !== undefined && used() > 0 ? p.rule.max : null);
   // Getters, so the control is built once and its aria follows the value.
   const aria: Aria = {
     id,

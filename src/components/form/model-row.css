@@ -1,5 +1,5 @@
 /* Settings kit: every model row's look, whatever screen draws it (model-row-shell.tsx). One block: its name (or a none
-   control where it may hold none), its pickers, and what they have to say. Three selects on a line are .form-picks. */
+   control where it may hold none), its pickers, and what they have to say. The selects of one value stand on one line, .form-picks. */
 
 .settings-modal .row-model {
   display: grid;
@@ -29,16 +29,10 @@
 .settings-modal .form-list .row-model:not([data-compact]) > .row-changed { margin-inline-start: 0; }
 .settings-modal .form-list .row-model[data-picker="line"]:not([data-compact]) > .picker-grid { margin-bottom: var(--space-3); }
 /* Named by the heading above the list, with nothing before its pickers: as much room over them as under. */
-.settings-modal .form-list .row-model[data-picker="line"]:not([data-compact]):has(> legend.visually-hidden):not(:has(> :is(.row-none, .form-switch))) > .picker-grid { margin-top: var(--space-3); }
+.settings-modal .form-list .row-model[data-picker="line"]:not([data-compact], .form-switch ~ *):has(> legend.visually-hidden):not(:has(> :is(.row-none, .form-switch))) > .picker-grid { margin-top: var(--space-3); }
 .settings-modal .form-list .row-model[data-picker="rows"] > .picker-grid { margin: 0; }
 .settings-modal .form-list .row-model > .form-row.row-none ~ .picker-grid { margin-top: var(--space-1); }
 
-/* One or two selects (a model ref with its effort; a backend and its model): a row each, on the form's own columns. */
+/* A profile's own model and effort: a row each, on the form's own columns. */
 .settings-modal .row-model[data-picker="rows"] .picker-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
-.settings-modal .row-model-thinking > * + *,
 .settings-modal .row-model[data-picker="rows"] .picker-grid > .form-row + .form-row { border-top: var(--stroke-thin) solid var(--color-border); }
-
-/* Under a name of their own ("Primary"; a Fallback switch, in the row or just before it) they are its parts: ordinary
-   text, no line between. */
-.settings-modal :is(.row-model:has(> :is(legend.field-label, .form-switch)), .form-switch ~ .row-model)[data-picker="rows"] .picker-grid > .form-row { border-top: 0; }
-.settings-modal :is(.row-model:has(> :is(legend.field-label, .form-switch)), .form-switch ~ .row-model)[data-picker="rows"] .picker-grid .field-label { font-weight: var(--fw-regular); }

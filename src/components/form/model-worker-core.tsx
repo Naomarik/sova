@@ -116,7 +116,6 @@ function WorkerPicker(props: {
         describedBy={props.describedBy}
         label="Backend"
         hideLabel={props.compact}
-        row={noEffort ? "column" : undefined}
         value={choice().backend}
         options={props.field.form.loaded() ? backends() : [{ value: "", label: "" }, ...backends()]}
         disabled={off().disabled}
@@ -138,7 +137,6 @@ function WorkerPicker(props: {
         describedBy={props.describedBy}
         label="Model"
         hideLabel={props.compact}
-        row={noEffort ? "column" : undefined}
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
         title={model() || undefined}

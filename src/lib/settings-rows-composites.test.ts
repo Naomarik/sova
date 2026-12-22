@@ -823,6 +823,8 @@ describe("model row: worker picker without Effort and the background offer (item
     assert.ok(d.byId("setting-summaries.line-models#primary-backend"));
     assert.ok(d.byId("setting-summaries.line-models#primary-model"));
     assert.equal(d.byTag("select").some((s) => (d.attr(s, "id") ?? "").endsWith("-effort")), false, "no Effort select on a worker picker with effort: false");
+    const line = d.byTag("div").find((n) => /\bform-picks\b/.test(d.attr(n, "class") ?? ""));
+    assert.ok(line && d.byTag("select", line).length === 2 && /\bform-picks-no-last\b/.test(d.attr(line, "class")!), "the two selects stand on the one line three do");
     const first = optionsOf(d, "setting-summaries.line-models#primary-model")[0]!;
     assert.deepEqual([first.value, first.text, first.selected, first.disabled], ["", "Choose a model", true, true]);
 

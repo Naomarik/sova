@@ -31,8 +31,10 @@ function RowFrame(props: {
   head?: JSX.Element;
   /** Another drawn label carries the Changed word (a none switch's, a ref row's first select's). */
   headSaysChanged: boolean;
-  /** The pickers' shape (model-row.css): three selects are one line; one or two are a labelled row each. */
+  /** The pickers' shape (model-row.css): the selects of one value are one line; Profiles' own model and effort are a labelled row each. */
   shape: "line" | "rows";
+  /** Backend and model without an effort: the model has the effort's column too. */
+  noEffort?: boolean;
   /** Drawn inside a row that already gives its place and room (ModelRowProps.compact). */
   compact?: boolean;
   /** Whether the picker shows (a model that may hold none hides it while it holds none). */
@@ -62,7 +64,7 @@ function RowFrame(props: {
       </Show>
       {props.head}
       <Show when={props.showPicker}>
-        <div class={props.shape === "line" ? "picker-grid form-picks" : "picker-grid"} data-item={props.pickerMark}>
+        <div class={props.shape === "line" ? `picker-grid form-picks${props.noEffort ? " form-picks-no-last" : ""}` : "picker-grid"} data-item={props.pickerMark}>
           {props.children}
         </div>
       </Show>
@@ -234,7 +236,8 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
       <RowFrame
         id={id}
         fid={fid}
-        shape={props.kind === "ref" || props.noEffort ? "rows" : "line"}
+        shape={props.kind === "ref" ? "rows" : "line"}
+        noEffort={props.noEffort}
         compact={props.compact}
         label={field.decl.label}
         dirty={field.dirty()}

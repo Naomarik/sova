@@ -2,7 +2,7 @@
 // Settings → Outreach in a real Chrome (parity OUT-012): a sender's row opens by keyboard to inspect it, one at a time,
 // and never changes the default; the open row keeps its Label box, its focus and its text across the 5 s read; and
 // These peers with no peer on stays on the page alone. A folded row stays folded while another is read, and a row that
-// can't be read says so. In the "forms" group.
+// can't be read says so. What is being typed in the open row outlives the list of senders arriving. In the "forms" group.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -104,5 +104,53 @@ test("a folded sender stays folded while another is read; one that can't be read
   assert.deepEqual(await reopened(), [], "This host never sprang open");
   await row("This host").click();
   await until("This host opens on a press, though it was folded before", async () => (await open("This host")) === "true" && (await open("office")) === "false");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("typing in the open sender's row goes on when the list of senders arrives", { skip: h.skip, timeout: 120_000 }, async () => {
+  const { page, s } = h;
+  const numbers = [{ id: "office", socket: join(s.agentDir, "office.sock") }];
+  for (const [what, box, typed] of [
+    ["its Label", '[data-item="outreach.labels"] input', ["Fro", "nt desk"]],
+    ["the box of its question", '[data-row="outreach.unlink"] .confirm input', ["UNL", "INK"]],
+  ] as const) {
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.route(
+      (url) => url.pathname === "/api/outreach" || url.pathname === "/api/outreach/senders",
+      async (route) => {
+        const status = { state: "open", me: "…400" };
+        if (route.request().url().endsWith("/senders")) {
+          await held;
+          return route.fulfill({
+            json: {
+              senders: [
+                { id: "local", where: "local", label: "This host", status, chosen: true },
+                { id: "local:office", where: "local", socket: numbers[0]!.socket, label: "office", status, chosen: false },
+                { id: "peer:nDESK", where: "peer", label: "desk.example", status, chosen: false },
+              ],
+            },
+          });
+        }
+        const real = (await (await route.fetch()).json()) as { file: object };
+        return route.fulfill({ json: { ...real, file: { ...real.file, sender: { local: {} }, numbers }, selected: "local", sender: status, peers: [{ nodeId: "nDESK", label: "desk.example" }] } });
+      },
+    );
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/outreach`);
+    const unlink = page.locator('[data-row="outreach.unlink"] > .cluster > button');
+    await until("the open sender can be used before the list is read", async () => (await unlink.isVisible()) && (await unlink.isEnabled()), 30_000);
+    if (what !== "its Label") await unlink.click();
+    const input = page.locator(box);
+    await input.focus();
+    await page.keyboard.type(typed[0]);
+    const was = await input.elementHandle();
+    release();
+    await page.locator('button[data-local="Open Row"]', { hasText: "desk.example" }).waitFor();
+    assert.ok(await input.evaluate((el, w) => el === w && el === document.activeElement, was), `${what}: the same box, with the focus`);
+    await page.keyboard.type(typed[1]);
+    assert.equal(await input.inputValue(), typed.join(""), what);
+  }
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });

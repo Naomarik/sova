@@ -365,7 +365,9 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
     if (!id || !i || senders.some((e) => e.id === id)) return senders;
     // Taken off in the draft: it goes at once, before the next one's state is read.
     if (id.startsWith("local:") && (i.file.numbers ?? []).some((n) => `local:${n.id}` === id)) return senders;
-    return [...senders, { id, where: id.startsWith("peer:") ? "peer" : "local", label: baseLabel(id, i.peers), status: i.sender, chosen: false }];
+    const open: Row = { id, where: id.startsWith("peer:") ? "peer" : "local", label: baseLabel(id, i.peers), status: i.sender, chosen: false };
+    // Where the list will have it, this host first: a row that moves when the list arrives loses the focus in it.
+    return id === "local" ? [open, ...senders] : [...senders, open];
   };
   /** Each row by a key that stays while the list is read again, so an open row keeps its boxes and its focus. */
   const keysNow = (): string[] => rowsNow().map((e, n, all) => (all.findIndex((x) => x.id === e.id) === n ? e.id : `${e.id} ${n}`));
@@ -377,6 +379,8 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
     return (
       <Show when={found()}>
         {(e) => {
+          // By value: the row is a new object with each list, and the open one's insides are built again only for another sender.
+          const id = createMemo(() => e().id);
           const status = () => (e().id === sc.selected() && i().sender) || e().status;
           const words = () => senderWords(status(), now(), e().where === "local");
           const picked = () => routeEntryId(sc.draftSender()) === e().id;
@@ -421,7 +425,7 @@ export function screenOver(forms: readonly FormStatus[], t: Transport = pageTran
                       busy={sc.manageButton(e().id).disabled() !== null}
                       onToggle={() => sc.toggleSender(key)}
                     >
-                      {senderBody(e().id, i)}
+                      {senderBody(id(), i)}
                     </OpenRow>
                   </div>
                 }

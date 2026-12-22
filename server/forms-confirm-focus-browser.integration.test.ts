@@ -107,12 +107,14 @@ describe("Enter on a button that asks first", { skip: h.skip, timeout: 180_000 }
     const { page, s } = h;
     const sent = await openOn(page, s.base, { ...QUESTIONS["Reconnect Now"]!, sends: { path: "/api/outreach/sender/unlink", method: "POST" } });
     const row = page.locator('[data-row="outreach.unlink"]');
-    await row.locator(":scope > .cluster > button").focus({ timeout: 30_000 });
+    const button = row.locator(":scope > .cluster > button");
+    await until("Unlink This Number can be pressed", async () => (await button.isVisible()) && (await button.isEnabled()), 30_000);
+    await button.focus();
     await page.keyboard.press("Enter");
     await until("the focus is in the box", () => row.locator(".confirm input").evaluate((el) => el === document.activeElement), 5_000);
     await page.keyboard.press("Enter");
     assert.deepEqual(sent, [], "Enter in the empty box sends nothing");
     await page.keyboard.press("Escape");
-    await until("the focus is back on Unlink This Number", () => row.locator(":scope > .cluster > button").evaluate((el) => el === document.activeElement), 5_000);
+    await until("the focus is back on Unlink This Number", () => button.evaluate((el) => el === document.activeElement), 5_000);
   });
 });

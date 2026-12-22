@@ -572,7 +572,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                 )}
               </Show>
               <Show when={needsTurnOn(i()) || (needsCloudflared(i()) && cf())}>
-              <div data-item="public-links.route#tunnel-prompts">
+              <div class="public-links-prompts" data-item="public-links.route#tunnel-prompts">
                 <Switch>
                   <Match when={needsTurnOn(i())}>
                     <div data-item="public-links.turn-on#confirm">

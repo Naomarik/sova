@@ -13,6 +13,8 @@
 .settings-modal .public-links-found:empty { display: none; }
 /* An address needs the row's width: folded, its state and Verify Address stand under it. */
 @container form (width < 480px) {
+  /* A banner's button stands under its words, in line with them (past the icon), never beside a squeezed column. */
+  .public-links-prompts .banner:has(.banner-body) > .banner-action:not(:empty) { flex: 1 1 100%; margin-inline-start: calc(20px + var(--space-3)); }
   /* What a step needs stands under its name in every step, whatever the name's length. */
   .public-links-steps .form-row-text > .cluster { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
   /* Alone on its line, the quiet button's words start where the command does. */

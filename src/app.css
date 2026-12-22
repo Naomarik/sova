@@ -1436,16 +1436,14 @@ dl.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: v
   box-shadow: 0 0 0 2px var(--color-surface);
   pointer-events: none;
 }
-/* Inside Settings the same dot sits in the line: at the end of the General tab, after the Updates heading. */
-.settings-tab .update-dot,
-.settings-type-title .update-dot {
+/* Inside Settings the same dot sits in the line, at the end of the General tab. */
+.settings-tab .update-dot {
   position: static;
   display: inline-block;
   flex: none;
   box-shadow: none;
 }
 .settings-tab .update-dot { margin-inline-start: auto; }
-.settings-type-title .update-dot { margin-inline-start: var(--space-2); vertical-align: middle; }
 /* Access → Networks: "Add a range" [10.224.0.0/22] [Trust Range…], wrapping under the box when narrow. */
 .access-range-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .access-range-row > .input { flex: 1 1 12rem; min-width: 0; }

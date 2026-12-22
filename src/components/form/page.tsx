@@ -703,10 +703,15 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   // the screen's live data); a name the screen doesn't draw throws as any named view does.
   const introText = (): unknown => (view.page.introView === undefined ? view.page.intro : viewOf(screen, view.views, view.page.introView, view.forms, loading));
   // Item 132: the page's one "Not read yet." line goes to the first section that isn't hidden by its condition (a
-  // hidden first section must not take the line with it).
+  // hidden first section must not take the line with it). An untitled one right above a titled one hands it on: the
+  // line stands beside a title where there is one to stand beside.
   const firstShown = (): number => {
     const world = pageSectionWorld(view);
-    return view.page.sections.findIndex((s) => sectionState(s, world).hidden === undefined);
+    const shown = (from: number) => view.page.sections.findIndex((s, i) => i >= from && sectionState(s, world).hidden === undefined);
+    const titled = (i: number) => (view.page.sections[i] as { title?: string } | undefined)?.title !== undefined;
+    const first = shown(0);
+    const next = shown(first + 1);
+    return first >= 0 && !titled(first) && titled(next) ? next : first;
   };
   // One rule inside the kit (item 92): a visit ends with no stale save error or warning derived from one;
   // the forms keep their drafts and Changed marks. Screens call nothing; the page wires it on mount and on leave.

@@ -201,9 +201,9 @@
 .settings-modal :is(.form-body, .form-stack) > :is([data-address], .editor-host):empty { display: none; }
 /* A head with no title holds only the reading line, in the middle of the gap above, so nothing moves when the read
    lands. */
-.settings-modal .settings-page > .form-section:first-of-type:not(:has(.form-title)) { margin-top: var(--space-5); }
+.settings-modal .settings-page > .form-section:first-of-type:not(:first-child, :has(.form-title)):has(> .form-head [role="status"]) { margin-top: var(--space-6); }
 .settings-modal .settings-page > .form-section:first-child:not(:has(.form-title)) { margin-top: var(--space-2); }
-.settings-modal .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { position: absolute; bottom: calc(100% + (var(--space-5) - 1lh) / 2); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.settings-modal .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { position: absolute; bottom: calc(100% + (var(--space-6) - 1lh) / 2); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .settings-modal .settings-page > [data-item]:has(> .banner) { margin-block: 0 var(--space-4); }
 .settings-modal .settings-page > .form-section ~ [data-item]:has(> .banner) { margin-block: var(--space-4) 0; }
 /* Where a section's or a group's settings are kept, in its heading's line. */
@@ -324,6 +324,8 @@
   .settings-page-head { min-height: 0; margin-bottom: 0; }
   .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
   .settings-page-head > .settings-page-scope { order: 3; flex-basis: 100%; }
+  /* With no intro above it, the reading line stands at the end of the line that says how the page saves. */
+  .settings-modal .settings-page > .form-section:first-child > .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { inset-inline-end: 0; bottom: calc(100% + var(--space-5) - var(--space-1)); }
   .settings-page-title { font-size: var(--fs-heading-m); line-height: 1.25; letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
   .settings-modal .settings-foot { padding: var(--space-2) var(--space-4); min-height: 60px; }
   /* With unsaved changes: the line on its own row, then Cancel and Save Changes sharing the next. */

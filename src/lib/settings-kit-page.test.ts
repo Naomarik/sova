@@ -667,6 +667,19 @@ test("item 132: the page's reading line goes to the first section that isn't hid
   assert.match(shownSec, /id="settings-alignment-not-read"/, "the reading line sits in the shown section's head");
 });
 
+test("the reading line stands beside a title: an untitled first section right above a titled one hands it on, one above another untitled keeps it", () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  const lineIn = (second: { title?: string }): string => {
+    const page: Page<"alignment"> = { screen: "alignment", sections: [{ id: "top", items: [{ row: "alignment.visuals" }] }, { id: "next", ...second, items: [{ row: "alignment.visuals" }] }] };
+    const out = render(page, form, { readFailed: "Couldn't read it." });
+    assert.equal((out.match(/Not read yet\./g) ?? []).length, 1);
+    return /<section[^>]*data-section="(\w+)"(?:(?!<\/section>)[\s\S])*Not read yet\./.exec(out)?.[1] ?? "";
+  };
+  assert.equal(lineIn({ title: "Next" }), "next");
+  assert.equal(lineIn({}), "top");
+});
+
 test("item 74: Page.introView draws the named view's text inside frame:<screen>#intro in place of intro; a missing view throws", async () => {
   const { form } = await staged();
   const words = { readFailed: "Couldn't read the test settings." };

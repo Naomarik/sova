@@ -137,6 +137,16 @@ const TABLE = `<div class="form-table" style="--form-columns: minmax(0, 1fr) 7.5
         <div class="select-wrap"><select class="select" id="q1-m"><option>Fast</option></select><span class="select-caret" aria-hidden="true">▾</span></div>
       </div>
     </div>
+    <div class="form-table-row" role="group" aria-labelledby="q2">
+      <div class="form-row-text">
+        <div class="cluster">
+          <span class="form-row-label" id="q2">Release builds</span>
+          <span class="chip chip-error"><i class="chip-dot"></i>Stopped</span>
+        </div>
+      </div>
+      <!-- the same three .field cells -->
+      <p class="field-error">Its host doesn't answer. Nothing runs until it does.</p>
+    </div>
     <!-- one .form-table-row for each item -->
   </div>
 </div>`;
@@ -361,7 +371,12 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label: \`.form-picks\` in a \`.form-row-wide\`, each in a \`.field\` with its label. The outer two are 11rem and 9rem, as wide as their longest words, and the middle one, the value people come to read, has the rest. They ask the width of the box around them, not the form's: under 42rem the first takes a line of its own above the second, and under 30rem each has its own. When the form asks for only one or two of them, each is a row of its own in the control column.
 
-**Items that each hold several controls** share one set of columns down the whole list, with the column names above it. Use \`.form-table\`: set \`--form-columns\` on it, put the names in \`.form-table-names\` above the \`.form-list\`, and give each control its own \`<label>\`. The labels show only when the form is under 40rem; then the names go, and the item's name takes a line of its own over two columns of controls. An item's name is never broken to save a line.`],
+**Items that each hold several controls** share one set of columns down the whole list, with the column names above it. Use \`.form-table\`: set \`--form-columns\` on it, put the names in \`.form-table-names\` above the \`.form-list\`, and give each control its own \`<label>\`. The labels show only when the form is under 40rem; then the names go, and the item's name takes a line of its own over as many columns of controls as fit, two on a phone. An item's name is never broken to save a line.
+
+- The row's first cell is its name: a \`.form-row-label\`, a \`.field\` when the name can be edited, or a \`.form-row-text\` when it has chips.
+- A problem with the whole item is a \`.field-error\` last in the row, across it. One with a single control goes in that control's \`.field\`, under the control.
+- A table that can be narrower than its page, beside a panel for example, has a \`.form\` of its own around it, so it measures itself.
+- A long list whose only controls are switches keeps its names at every width: a label on every switch would say the same words on every row. That one sets its own columns instead.`],
     ['Headings and gaps', `Each heading is nearer to what it names than to what is above it. These are the only gaps:
 
 | Between | Gap |

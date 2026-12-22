@@ -1955,11 +1955,14 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 
 @container form (width >= 40rem) {
   .form-table-row .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* A message under one control: the row keeps its controls on one line, and the name level with them. */
+  .form-table-row:has(> .field .field-error) { align-items: start; }
+  .form-table-row:has(> .field .field-error) > :is(.form-row-label, .form-row-text):first-child { padding-block: calc((var(--control-md) - 1lh) / 2); }
 }
 @container form (width < 40rem) {
   .form-table-names { display: none; }
-  .form-table-row { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; padding-block: var(--space-3); }
-  .form-table-row > .form-row-label { grid-column: 1 / -1; }
+  .form-table-row { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); align-items: start; padding-block: var(--space-3); }
+  .form-table-row > :first-child { grid-column: 1 / -1; }
 }
 @container form (width < 480px) {
   .form-row:not(.form-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }

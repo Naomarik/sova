@@ -943,7 +943,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                 {(d) => (
                   <button
                     type="button"
-                    class="button button-sm"
+                    class="button"
                     data-local="Open Default"
                     {...localOff(form())}
                     aria-describedby={readingBy(form())}

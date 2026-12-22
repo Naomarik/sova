@@ -173,7 +173,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
   );
   return (
     <Show when={form().loaded()}>
-    <div class="profiles-layout" data-item="profiles.list#layout">
+    <div data-item="profiles.list#layout">
       <span class="visually-hidden" data-item="profiles.list#open-profile">
         {current()?.name ?? ""}
       </span>
@@ -425,7 +425,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
   return (
     <>
     <Show when={!form().loaded() && form().loadError() === null}>
-      <div class="profiles-editor profiles-editor-loading" data-item="profiles.yours" aria-busy="true">
+      <div class="profiles-editor" data-item="profiles.yours" aria-busy="true">
         <span class="visually-hidden field-label">Your profiles</span>
       </div>
     </Show>
@@ -570,7 +570,7 @@ function WorkerLines(props: { choice: RoleWorker; primary?: RoleWorker }) {
       <span class="role-parts">
         <Show when={props.primary}>
           <span class="role-part">
-            <span class="role-slot">Fallback </span>
+            <span>Fallback </span>
             <span class="role-model" classList={{ "text-mono": !!words().backend && !words().title }} title={words().title}>
               {words().model}
             </span>

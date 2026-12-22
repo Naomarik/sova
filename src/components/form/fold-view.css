@@ -16,7 +16,8 @@
   text-align: left;
   cursor: pointer;
 }
-.settings-modal .fold-summary:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+/* Above the list under it, which starts where the button ends and would cover the ring's lower edge. */
+.settings-modal .fold-summary:focus-visible { position: relative; z-index: 1; outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .fold-summary .settings-scope:empty { display: none; }
 .fold-summary .fold-twisty { flex: none; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
 .fold-summary[aria-expanded="true"] .fold-twisty { transform: rotate(90deg); }

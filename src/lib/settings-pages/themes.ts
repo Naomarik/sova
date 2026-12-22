@@ -23,7 +23,7 @@ const GRID_COPY = {
 export const PAGE = {
   screen: "themes",
   sections: [
-    { id: "list-problem", items: [{ view: "list-problem", parts: ["frame:themes#load-error"], actions: ["themes.refresh"] }] },
+    { id: "list-problem", items: [{ view: "list-problem", parts: ["frame:themes#load-error"] }] },
     {
       id: "appearance",
       title: "Appearance",

@@ -190,7 +190,22 @@ export function themesScreen(forms: readonly FormBinding<ThemeSettingId>[], t: T
             tone="error"
             title="Couldn't load the theme list"
             body={`The theme you're wearing is unchanged. ${message()}`}
-            action={<ButtonRow action={refresh} label="Try Again" />}
+            action={
+              // A plain button, as the kit's own failed-read banner has: Refresh itself is placed once, in Theme files.
+              <button
+                type="button"
+                class="button button-sm"
+                data-local="Try Again"
+                disabled={refresh.disabled() !== null}
+                aria-disabled={refresh.running() ? "true" : undefined}
+                aria-busy={refresh.running() ? "true" : undefined}
+                onClick={() => {
+                  if (!refresh.running()) void refresh.press(() => Promise.resolve(true));
+                }}
+              >
+                Try Again
+              </button>
+            }
           />
         </div>
       )}

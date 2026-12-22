@@ -247,6 +247,7 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
   { file: "src/components/DecisionSettings.tsx", name: "Replace Key", why: "opens the key box over a stored key (DEC-019): a view-only local button, no declared action" },
   { file: "src/components/DecisionSettings.tsx", name: "Check Again", why: "re-reads the fallback model options after their read failed (DEC-028): a view-only local button, no declared action" },
   { file: "src/components/DecisionSettings.tsx", name: "Suggested", why: "each suggestion button picks that whole fallback choice into the staged form (DEC-031): a view-only local button, no declared action" },
+  { file: "src/lib/themes-screen.tsx", name: "Try Again", why: "Try Again on the failed theme list presses the page's declared Refresh, as the kit's failed-read banner reads its form again (THM-016)" },
   { file: "src/lib/voice-screen.tsx", name: "Show Log", why: "Show Log / Hide Log folds the setup log, changing only the view (VOI-011; no declaration, no effects, no find entry)" },
   { file: "src/lib/voice-screen.tsx", name: "Copy Command", why: "Copy Command copies the setup packages' or Parakeet's install command to the clipboard and marks it Copied., changing only the view (VOI-015, VOI-046; no declaration, no effects, no find entry)" },
   { file: "src/lib/voice-screen.tsx", name: "Copy Path", why: "Copy Path beside a copied model's path copies that path to the clipboard, changing only the view (addition #14; no declaration, no effects, no find entry)" },

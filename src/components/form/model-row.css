@@ -24,11 +24,12 @@
 
 /* In a list the parts keep the rows' own insets, so a none switch is a switch row like any other. */
 .settings-modal .form-list .row-model:not([data-compact]) { row-gap: 0; }
-.settings-modal .form-list .row-model:not([data-compact]) > :not(.form-switch, .visually-hidden) { margin: 0 var(--space-3) var(--space-2); }
+.settings-modal .form-list .row-model:not([data-compact]) > :not(.form-switch, .form-row, .visually-hidden) { margin: 0 var(--space-3) var(--space-2); }
 .settings-modal .form-list .row-model:not([data-compact]) > :is(legend.field-label, .row-changed) { margin-top: var(--space-2); }
 .settings-modal .form-list .row-model:not([data-compact]) > .row-changed { margin-inline-start: 0; }
 .settings-modal .form-list .row-model[data-picker="line"]:not([data-compact]) > .picker-grid { width: auto; margin-bottom: var(--space-3); }
 .settings-modal .form-list .row-model[data-picker="rows"] > .picker-grid { margin: 0; }
+.settings-modal .form-list .row-model > .form-row.row-none ~ .picker-grid { margin-top: var(--space-1); }
 
 /* One or two selects (a model ref with its effort; a backend and its model): a row each, on the form's own columns. */
 .settings-modal .row-model[data-picker="rows"] .picker-grid { display: grid; grid-template-columns: minmax(0, 1fr); }

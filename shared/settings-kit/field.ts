@@ -975,6 +975,8 @@ export type RowCopy<T> = {
              */
             seed?: ModelNoneSeed;
           }
+        /** A select of the two words at the end of the row's own line, for a row in a list (Decisions' None / A model). */
+        | { form: "select"; none: { label: string }; some: { label: string }; seed?: ModelNoneSeed }
         | {
             form: "switch";
             label: string;
@@ -1204,10 +1206,10 @@ export interface ButtonRowProps {
      */
     name?: string;
     parts?: { question?: string; yes?: string; cancel?: string };
-  };
-  /**
     /** The yes button's look where it isn't the opener's: a quiet Remove in a row, red once it is asked. */
     look?: "destructive" | "primary";
+  };
+  /**
    * Draw `confirmAction` between the confirm button and Cancel (item 131), as General's Go Back confirm does (Go Back
    * Now, Read Their Notes, Cancel); left out, it follows the confirm and Cancel buttons as before. Plain data.
    */

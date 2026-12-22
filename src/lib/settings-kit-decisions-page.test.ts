@@ -276,25 +276,24 @@ test("DEC-036: while a feature switch is on and nobody can answer, its hint is t
   assert.ok(textOf(elementsOf(answerable, "decisions.reconcile")[0] ?? "").includes(reconcileHint), "the normal hint didn't come back when Jev can answer");
 });
 
-test("DEC-025/026/027: None and A model are kit choice cards over the fallback field, and the picker shows under A model", async () => {
-  // The read state: a fallback of none draws both cards and no picker; no interim None switch remains.
+test("DEC-025/026/027: None and A model are the fallback row's select, in the list with its picker, suggestions and who answers", async () => {
+  const chosen = (html: string) => [...html.matchAll(/<option[^>]*data-item="decisions\.fallback#(none|model)"[^>]*>/g)].filter((m) => /\sselected/.test(m[0])).map((m) => m[1]);
+  // The read state: a fallback of none has None chosen and no picker; no card and no switch.
   const { out } = await renderState();
-  const noneCard = elementsOf(out, "decisions.fallback#none")[0] ?? "";
-  assert.ok(noneCard.length > 0, "the None card is drawn");
-  assert.match(noneCard, /<label class="choice" data-item="decisions\.fallback#none">[\s\S]*?<input\b[^>]*type="radio"/, "None is a kit choice card with a radio");
-  assert.match(textOf(noneCard), /None/);
-  const modelCard = elementsOf(out, "decisions.fallback#model").find((el) => /<input\b[^>]*type="radio"/.test(el)) ?? "";
-  assert.match(textOf(modelCard), /A model/, "A model is the other card, on decisions.fallback#model");
-  assert.doesNotMatch(noneCard, /role="switch"/, "the interim None switch is gone");
-  assert.ok(!elementsOf(out, "decisions.fallback").some((el) => /role="switch"/.test(el)), "the fallback row draws no switch");
-  // A saved model: the A model card is checked and the worker picker shows under decisions.fallback#model.
+  const row = elementsOf(out, "decisions.fallback")[0] ?? "";
+  assert.match(row, /<label class="field-label" for="setting-decisions\.fallback-none">Fallback model<\/label>/, "the select is named Fallback model");
+  assert.match(textOf(elementsOf(out, "decisions.fallback#none")[0] ?? ""), /^None$/);
+  assert.match(textOf(elementsOf(out, "decisions.fallback#model")[0] ?? ""), /^A model$/);
+  assert.deepEqual(chosen(row), ["none"]);
+  assert.doesNotMatch(row, /type="radio"|role="switch"|fallback-backend/, "no cards, no switch, no picker while None is chosen");
+  // A saved model: A model is chosen and the worker picker shows under decisions.fallback#model.
   const { out: saved } = await renderState("fallback-chain");
-  const savedCard = elementsOf(saved, "decisions.fallback#model").find((el) => /<input\b[^>]*type="radio"/.test(el)) ?? "";
-  assert.match(savedCard, /<input\b[^>]*type="radio"[^>]*checked/, "A model is checked with a saved fallback");
+  assert.deepEqual(chosen(elementsOf(saved, "decisions.fallback")[0] ?? ""), ["model"], "A model is chosen with a saved fallback");
   const picker = elementsOf(saved, "decisions.fallback#model").find((el) => /<select\b/.test(el)) ?? "";
   assert.ok(picker.length > 0, "the picker is drawn under decisions.fallback#model");
   assert.match(textOf(picker), /Backend[\s\S]*Model[\s\S]*Effort/);
-  assert.match(textOf(elementsOf(saved, "decisions.fallback")[0] ?? ""), /Fallback model/, "the row keeps its Fallback model legend");
+  const list = saved.slice(saved.indexOf('data-editor="fallback"'), saved.indexOf('data-item="decisions.chain#line"'));
+  assert.equal(list.match(/class="form-list"/g)?.length, 1, "the choice, the picker and Who answers are rows of one list");
 });
 
 test("the screen component passes PageView its row drawers, so Folders draws as the kit list row (Kit item 138)", async () => {

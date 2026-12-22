@@ -122,25 +122,6 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
     </p>
   );
 
-  const Chain = () => {
-    const line = () => {
-      const i = source.info();
-      return i ? chainLine(i.settings, i.key, i.chain) : "";
-    };
-    return (
-      <div class="form-list" data-item="decisions.chain#line">
-        <div class="form-row form-row-short">
-          <div class="form-row-text">
-            <span class="form-row-label">Who answers</span>
-            <span class="form-row-hint" data-item="decisions.chain">
-              {line()}
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   const FeaturesNotes = () => {
     const notes = () => placedNotes(source)?.features ?? [];
     return (
@@ -166,7 +147,6 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
   return {
     "jev-about": JevAbout,
     "fallback-about": FallbackAbout,
-    chain: Chain,
     "features-notes": FeaturesNotes,
     "stored-in": StoredIn,
   };
@@ -308,14 +288,16 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
         </Show>
         <Show when={!showBox() && !env() && present()}>
           <div class="form-list">
-            <div class="form-row form-row-short">
+            <div class="form-row">
               <div class="form-row-text">
                 <span class="form-row-label">Jev key</span>
                 <span class="form-row-hint" data-item="decisions.jev-key#about">
                   {KEY_ABOUT}
                 </span>
               </div>
-              <span class="form-row-value text-mono">{maskKey(key()?.last4)}</span>
+              <div class="form-row-control">
+                <span class="form-row-value text-mono">{maskKey(key()?.last4)}</span>
+              </div>
             </div>
           </div>
           <div class="form-actions">
@@ -370,48 +352,70 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
       return `${sentence(reason)} Your saved fallback model is unchanged.`;
     };
     const suggestions = () => offeredSuggestions(info()?.suggestions ?? [], options(), failed());
+    const chain = () => {
+      const i = info();
+      return i ? chainLine(i.settings, i.key, i.chain) : "";
+    };
     return (
-      <div class="form-stack">
-        <ModelRow field={field} copy={{ picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } }} />
-        <Show when={choice() && failed()}>
-          <div data-item="decisions.fallback#options-unchecked">
-            <Banner
-              tone="warn"
-              title="Couldn't check which models are offered."
-              body="Your saved choice stays, marked not verified."
-              action={
-                <button type="button" class="button button-sm" data-local="Check Again" aria-describedby={readingId(field) || undefined} onClick={() => checkAgainOptions(source())}>
-                  Check Again
-                </button>
-              }
-            />
-          </div>
-        </Show>
-        <Show when={refused()}>{(text) => <p class="field-error" role="alert" data-item="decisions.fallback#refused">{text()}</p>}</Show>
-        <Show when={notes().length > 0}>
-          <div class="form-stack" data-item="decisions.fallback#notes">
-            <For each={notes()}>{(w) => <Banner tone="warn" title={sentence(w)} />}</For>
-          </div>
-        </Show>
+      <div class="form-list">
+        {/* The choice, its pickers, and what is said about them: one row of the list. */}
+        <div>
+          <ModelRow
+            field={field}
+            copy={{ picker: "worker", hideLabel: true, none: { form: "select", none: { label: "None" }, some: { label: "A model" }, seed: { backend: "claude-code" } } }}
+          />
+          <Show when={choice() && failed()}>
+            <div class="decisions-fallback-note" data-item="decisions.fallback#options-unchecked">
+              <Banner
+                tone="warn"
+                title="Couldn't check which models are offered."
+                body="Your saved choice stays, marked not verified."
+                action={
+                  <button type="button" class="button button-sm" data-local="Check Again" aria-describedby={readingId(field) || undefined} onClick={() => checkAgainOptions(source())}>
+                    Check Again
+                  </button>
+                }
+              />
+            </div>
+          </Show>
+          <Show when={refused()}>{(text) => <p class="field-error decisions-fallback-note" role="alert" data-item="decisions.fallback#refused">{text()}</p>}</Show>
+          <Show when={notes().length > 0}>
+            <div class="decisions-fallback-note form-stack" data-item="decisions.fallback#notes">
+              <For each={notes()}>{(w) => <Banner tone="warn" title={sentence(w)} />}</For>
+            </div>
+          </Show>
+        </div>
         <Show when={suggestions().length > 0}>
-          <div class="form-actions" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
-            <span class="field-hint">Suggested:</span>
-            <For each={suggestions()}>
-              {(s) => (
-                <button
-                  type="button"
-                  class="button button-sm"
-                  data-local="Suggested"
-                  aria-describedby={readingId(field) || undefined}
-                  disabled={field.disabled() !== null || sameChoice(choice(), s)}
-                  onClick={() => field.pick({ ...s })}
-                >
-                  {suggestionLabel(s, info()?.backends ?? [])}
-                </button>
-              )}
-            </For>
+          <div class="form-row form-row-wide" role="group" aria-label="Suggested models" data-item="decisions.fallback#suggested">
+            <div class="form-row-text">
+              <span class="form-row-label">Suggested:</span>
+            </div>
+            <div class="form-row-control">
+              <For each={suggestions()}>
+                {(s) => (
+                  <button
+                    type="button"
+                    class="button button-sm"
+                    data-local="Suggested"
+                    aria-describedby={readingId(field) || undefined}
+                    disabled={field.disabled() !== null || sameChoice(choice(), s)}
+                    onClick={() => field.pick({ ...s })}
+                  >
+                    {suggestionLabel(s, info()?.backends ?? [])}
+                  </button>
+                )}
+              </For>
+            </div>
           </div>
         </Show>
+        <div class="form-row form-row-short" data-item="decisions.chain#line">
+          <div class="form-row-text">
+            <span class="form-row-label">Who answers</span>
+            <span class="form-row-hint" data-item="decisions.chain">
+              {chain()}
+            </span>
+          </div>
+        </div>
       </div>
     );
   }

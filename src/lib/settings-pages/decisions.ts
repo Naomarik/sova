@@ -32,8 +32,8 @@ export const PAGE = {
       title: "Fallback",
       items: [
         { view: "fallback-about", parts: ["decisions.fallback#about"] },
-        { editor: "fallback", settings: ["decisions.fallback"] },
-        { view: "chain", parts: ["decisions.chain#line"], facts: ["decisions.chain"] },
+        // The choice with its pickers, the suggestions, and who answers, in one list.
+        { editor: "fallback", settings: ["decisions.fallback"], facts: ["decisions.chain"] },
       ],
     },
     {

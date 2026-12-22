@@ -1737,7 +1737,7 @@ type OptionWords = { label?: string; hint?: string; part?: string };
 type ChoiceCopy = {
   choices?: Record<string, OptionWords | undefined>;
   choicesFrom?: string;
-  none?: { form?: "cards"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
+  none?: { form?: "cards" | "select"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
   as?: string;
   hint?: string;
 };

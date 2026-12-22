@@ -223,7 +223,7 @@ function ModelRowShellFor<T>(props: ModelRowShellProps<T>): JSX.Element {
     const wrote = !part || (field as { written(): boolean }).written();
     return err.setting === named && wrote ? `${sentence(err.message)} ${refused}` : null;
   };
-  const switchSaysChanged = () => copy()?.hideLabel === true && none?.form === "switch" && field.form.loaded();
+  const switchSaysChanged = () => copy()?.hideLabel === true && (none?.form === "switch" || none?.form === "select") && field.form.loaded();
   const head = () => {
     if (none === undefined || !field.form.loaded() || props.none === undefined) return undefined;
     return props.none.Head({ field: field as RowProps<unknown>["field"], id, fid, copy: copy()!, on, describedBy, choose, changed: switchSaysChanged() ? <Show when={field.dirty()}><ChangedMark fid={fid} /></Show> : undefined });

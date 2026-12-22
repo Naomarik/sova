@@ -1,5 +1,5 @@
 /**
- * Settings kit (items 9/163/169/182): a model row's "none" control — the switch form and the cards form — with its
+ * Settings kit (items 9/163/169/182): a model row's "none" control — the switch, select and cards forms — with its
  * chooseNone/fillNoneSeed rules, in their own module so a row that draws no none (Overseer's explorer row) never
  * loads them. A row wrapper that may hold none passes NONE_SUPPORT as ModelRowShell's `none` prop (the delegate and
  * background worker rows, the ref and pick rows); the shell keeps the choosing state and the picker's show rule.
@@ -43,7 +43,7 @@ export function chooseNone(field: RowProps<any>["field"], choice: "none" | "some
   if (field.value() !== null) field.pick(null);
 }
 
-/** The row's "none" head above the picker: the switch form (items 9/163) or the cards form (items 9/169). */
+/** The row's "none" head above the picker: the switch form (items 9/163), the select form, or the cards form (items 9/169). */
 function NoneHead(props: NoneHeadProps): ReturnType<NonNullable<NoneSupport["Head"]>> {
   const field = props.field;
   const { id, fid, none } = { id: props.id, fid: props.fid, none: props.copy.none! };
@@ -76,6 +76,51 @@ function NoneHead(props: NoneHeadProps): ReturnType<NonNullable<NoneSupport["Hea
             {none.offLine}
           </p>
         </Show>
+      </div>
+    );
+  }
+  if (none.form === "select") {
+    // The row's own line: its name, then None or A model where every control of the list starts.
+    const options = [
+      { key: "none", label: none.none.label, mark: `${id}#none`, chosen: () => !props.on() },
+      { key: "some", label: none.some.label, mark: `${id}#model`, chosen: () => props.on() },
+    ] as const;
+    return (
+      <div class="form-row row-none">
+        <div class="form-row-text">
+          <div class="cluster">
+            <label class="field-label" for={`${fid}-none`}>
+              {field.decl.label}
+            </label>
+            {props.changed}
+          </div>
+        </div>
+        <div class="form-row-control">
+          <div class="select-wrap">
+            <select
+              class="select"
+              id={`${fid}-none`}
+              disabled={ctl().disabled}
+              aria-disabled={ctl().ariaDisabled}
+              aria-describedby={props.describedBy() || undefined}
+              onChange={(e) => {
+                if (ctl().ignore) e.currentTarget.value = props.on() ? "some" : "none";
+                else props.choose(e.currentTarget.value === "none" ? "none" : "some");
+              }}
+            >
+              <For each={options}>
+                {(o) => (
+                  <option value={o.key} data-item={o.mark} selected={o.chosen()}>
+                    {o.label}
+                  </option>
+                )}
+              </For>
+            </select>
+            <span class="select-caret" aria-hidden="true">
+              ▾
+            </span>
+          </div>
+        </div>
       </div>
     );
   }

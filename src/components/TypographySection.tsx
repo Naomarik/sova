@@ -6,12 +6,15 @@
 import { Show, type JSX } from "solid-js";
 import { fontById, type FontKind } from "../lib/typography";
 
-export function TypographyPreview(props: { text: () => string | null; code: () => string | null }): JSX.Element {
+export function TypographyPreview(props: { text: () => string | null; code: () => string | null; action?: JSX.Element }): JSX.Element {
   const picked = () => props.text() !== null || props.code() !== null;
   const name = (kind: FontKind, value: string | null) => fontById(kind, value)?.label ?? "theme default";
   return (
     <div class="settings-type-preview" data-item="themes.text-font#preview" aria-label="Preview of the current fonts">
-      <p class="field-hint">Preview of the current fonts</p>
+      <div class="settings-type-preview-head">
+        <p class="field-hint">Preview of the current fonts</p>
+        {props.action}
+      </div>
       <p class="settings-type-preview-heading">Changed 7 files in src/api</p>
       <p class="settings-type-preview-body">
         The run stopped at step 4 and nothing was merged. 3 runs are waiting on you — review them, or discard the one that failed.

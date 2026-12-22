@@ -8,13 +8,14 @@
 // .cache/settings-kit-ssr by content hash (about 0.3-0.9 s fresh on a quiet machine, up to 1.9 s under heavy load, the compile included).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ThemeList } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
 import { THEMES_FORM, FORMS } from "./settings-forms/themes";
 import { PAGE } from "./settings-pages/themes";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
-import { elementsOf, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
+import { compileSsr, elementsOf, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
 import { themesActions, announcementsFor, themeList, themeListError, noteThemeList, noteThemeListError, resetThemeList } from "./themes-source";
 import { activeThemeId, clearTheme, clearTypography, droppedTheme, readThemeRecord, setTextSize, setTypography, textSize, themeMode, typography } from "./theme";
 import { announcement, unannounce } from "./ui-state";
@@ -30,6 +31,7 @@ const screen = await loadR1Screen("themes", {
   facts: "THEMES_FACTS",
   actions: "THEMES_ACTIONS",
 });
+const { themesScreen: screenOf } = (await import(pathToFileURL(compileSsr(fileURLToPath(new URL("./themes-screen.tsx", import.meta.url)))).href)) as typeof import("./themes-screen");
 const { renderToString } = await import("solid-js/web");
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -61,8 +63,14 @@ async function loaded() {
 }
 
 const pick = (form: ReturnType<typeof createForm<any>>, id: string, value: unknown) => (form.field(id as never) as unknown as { pick(v: unknown): void }).pick(value);
-const render = (form: ReturnType<typeof createForm<any>>, actions = themesActions([form], transport).actions) =>
-  html(() => screen.PageView({ page: PAGE, forms: [form], words: screen.words, views: screen.views, editors: screen.editors, rowDrawers: screen.rowDrawers, facts: screen.facts, actions } as never));
+/** The screen's own parts over a form (or over a test's own actions), made once each: the file count is read once. */
+const made = new WeakMap<object, ReturnType<typeof screenOf>>();
+const render = (form: ReturnType<typeof createForm<any>>, own?: ReturnType<typeof themesActions>["actions"]) => {
+  const key = own ?? form;
+  const parts = made.get(key) ?? screenOf([form], transport, own ? { actions: own } : {});
+  made.set(key, parts);
+  return html(() => screen.PageView({ page: PAGE, forms: [form], words: screen.words, views: parts.views, editors: screen.editors, rowDrawers: screen.rowDrawers, facts: parts.facts, actions: parts.actions } as never));
+};
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 test("one immediate form holds the six browser values; nothing stored reads as Dark, both built-ins, the theme's fonts and Medium", async () => {
@@ -163,7 +171,7 @@ test("the sections are the brief's, in order, with today's hints, the count and 
   noteThemeList(served);
   const form = await loaded();
   const out = render(form);
-  assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["appearance", "dark-themes", "light-themes", "theme-files", "typography"]);
+  assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["list-problem", "appearance", "dark-themes", "light-themes", "theme-files", "typography"]);
   assert.deepEqual(
     [...out.matchAll(/<h3 class="form-title"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => textOf(m[1]!)),
     ["Appearance", "Dark themes · 2", "Light themes · 2", "Theme files", "Typography"],
@@ -322,8 +330,7 @@ test("Theme files shows the folder error, the failed files, the count and the pa
   assert.match(textOf(elementsOf(out, "themes.files#folder-error")[0]!), /Retry or check the folder's permissions\./);
   const failed = elementsOf(out, "themes.files#failed")[0]!;
   assert.match(textOf(failed), /neon\.json/);
-  assert.match(textOf(failed), /Broken/);
-  assert.match(textOf(failed), /Expected double-quoted property name/);
+  assert.match(textOf(elementsOf(out, "themes.files#broken")[0]!), /Expected double-quoted property name/, "its card in the list says why");
   await tick();
   assert.match(textOf(elementsOf(render(form), "themes.files")[0]!), /Theme files 3 themes loaded/);
   assert.match(textOf(elementsOf(out, "themes.files#folder")[0]!), new RegExp(`Drop a \\.json file in ${THEMES_DIR.replace(/\//g, "\\/")}/ and it shows up here\\.`));
@@ -337,6 +344,8 @@ test("Theme files shows the folder error, the failed files, the count and the pa
   assert.match(textOf(banner), /Couldn't load the theme list/);
   assert.match(textOf(banner), /The theme you're wearing is unchanged\. The Sova server isn't reachable/);
   assert.match(banner, />Try Again</);
+  assert.ok(failedOut.indexOf("frame:themes#load-error") < failedOut.indexOf('data-section="appearance"'), "it stands above the first section");
+  assert.doesNotMatch(failedOut, /Dark themes · 0/, "a list that wasn't read is not counted as empty");
   served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA]);
   const a = themesActions([form], transport);
   assert.deepEqual(await a.refresh.press(() => Promise.resolve(true)), { status: "saved", notes: [] });

@@ -9,6 +9,7 @@ import type { CompositeGridCopy, Page } from "../../../shared/settings-kit";
  */
 const TEXT_HINT = "Everything you read: the sidebar, messages, and headings.";
 const CODE_HINT = "Paths, ids, diffs, and code blocks.";
+const SIZE_HINT = "Every text on the page, in this browser. Medium is the default.";
 
 /** Today's TypographySection hint for a chosen face: the font's own note, else the kind's hint. */
 const PLEX_MONO_NOTE = "Static weights: medium and display text render one step heavier.";
@@ -22,6 +23,7 @@ const GRID_COPY = {
 export const PAGE = {
   screen: "themes",
   sections: [
+    { id: "list-problem", items: [{ view: "list-problem", parts: ["frame:themes#load-error"], actions: ["themes.refresh"] }] },
     {
       id: "appearance",
       title: "Appearance",
@@ -39,12 +41,14 @@ export const PAGE = {
       id: "dark-themes",
       title: "Dark themes",
       suffix: "dark-count",
+      end: "dark-showing",
       items: [{ editor: "dark-themes", settings: ["themes.dark"], copy: { grid: GRID_COPY } }],
     },
     {
       id: "light-themes",
       title: "Light themes",
       suffix: "light-count",
+      end: "light-showing",
       items: [{ editor: "light-themes", settings: ["themes.light"], copy: { grid: GRID_COPY } }],
     },
     {
@@ -53,12 +57,10 @@ export const PAGE = {
       items: [
         {
           view: "theme-files",
-          parts: ["frame:themes#load-error", "themes.files#folder-error", "themes.files#failed"],
+          parts: ["themes.files#count", "themes.files#folder-error", "themes.files#failed", "themes.files#folder"],
+          facts: ["themes.files"],
           actions: ["themes.refresh"],
         },
-        { fact: "themes.files" },
-        { button: "themes.refresh" },
-        { view: "theme-files-folder", parts: ["themes.files#folder"] },
       ],
     },
     {
@@ -95,13 +97,9 @@ export const PAGE = {
         },
         {
           row: "themes.text-size",
-          copy: {
-            hint: "Every text on the page, in this browser. Medium is the default.",
-            choices: { small: { label: "Small" }, medium: { label: "Medium" }, large: { label: "Large" } },
-          },
+          copy: { as: "select", choices: { small: { label: "Small", hint: SIZE_HINT }, medium: { label: "Medium", hint: SIZE_HINT }, large: { label: "Large", hint: SIZE_HINT } } },
         },
-        { button: "themes.theme-fonts" },
-        { view: "preview", parts: ["themes.text-font#preview"] },
+        { view: "preview", parts: ["themes.text-font#preview"], actions: ["themes.theme-fonts"] },
       ],
     },
   ],

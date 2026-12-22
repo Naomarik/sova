@@ -49,21 +49,10 @@ const metaLine = (t: ThemeInfo) => {
 /**
  * One theme list (Dark themes or Light themes): Kit 146's card grid — today's cards (name, meta, 5 swatches, Aa/0x1F
  * sample in the faces the theme would wear, the check on the list's pick, broken files kept with their reason, the
- * dropped-pick notice) and today's picking and grid keyboard, plus the "Showing now" / "Shows in …" note under the
- * section heading. The count "· {n}" rides on the heading line through the page's Kit 59 suffix views.
+ * dropped-pick notice) and today's picking and grid keyboard. The count "· {n}" and the "Showing now" / "Shows in …"
+ * note ride on the heading's line through the page's suffix and end views.
  */
 type ThemePickValue = ValueOf<"themes.dark">;
-
-/** Whether a field's form is the screen's branded form binding (the kit contract types `FieldBinding.form` with FormStatus only). */
-function isThemesForm(form: FieldBinding<ThemePickValue>["form"]): form is FormBinding<ThemeSettingId> {
-  return "field" in form && typeof form.field === "function";
-}
-
-/** The form a Theme field belongs to, typed by the screen's declared setting ids. */
-function themesFormOf(field: FieldBinding<ThemePickValue>): FormBinding<ThemeSettingId> {
-  if (!isThemesForm(field.form)) throw new Error("settings kit: a Themes field's form is not its form binding");
-  return field.form;
-}
 
 /** The page editor's declared card-grid copy (the `grid` entry of EditorCopy), when it is one. */
 function gridCopyOf(copy: EditorCopy | undefined): CompositeGridCopy | undefined {
@@ -74,15 +63,8 @@ function gridCopyOf(copy: EditorCopy | undefined): CompositeGridCopy | undefined
 }
 
 function ThemeCards(props: { field: FieldBinding<ThemePickValue>; copy?: CompositeGridCopy; slot: ThemeBase }): JSX.Element {
-  const form = themesFormOf(props.field);
-  const mode = (): ThemeMode => form.field("themes.mode").value() ?? "dark";
   const all = () => themeList()?.themes ?? [];
   const rows = () => all().filter((t) => t.base === props.slot);
-  const note = (): string => {
-    const m = mode();
-    const wearing: ThemeBase = m === "auto" ? (systemPrefersLight() ? "light" : "dark") : m;
-    return props.slot === wearing ? "Showing now" : m === "auto" ? `Shows while your system is ${props.slot}` : `Shows in ${baseWord(props.slot)} mode`;
-  };
   const dropped = () => {
     const d = droppedTheme();
     return d && d.slot === props.slot ? d : null;
@@ -152,12 +134,6 @@ function ThemeCards(props: { field: FieldBinding<ThemePickValue>; copy?: Composi
   const labelId = `themes-${props.slot}-label`;
   return (
     <>
-      <span class="visually-hidden" id={labelId}>
-        {slotLabel(props.slot)}
-      </span>
-      <p class="field-hint">
-        <span data-item="themes.mode#showing">{note()}</span>
-      </p>
       <Show when={dropped()}>
         {(d) => {
           const notice = () => droppedNotice(d());
@@ -181,12 +157,15 @@ function ThemeCards(props: { field: FieldBinding<ThemePickValue>; copy?: Composi
         when={themeList()}
         fallback={
           <Show when={themeListError() === null}>
-            <div class="settings-theme-list" aria-hidden="true" style={{ "grid-template-columns": "repeat(auto-fill, minmax(180px, 1fr))" }}>
+            <div class="choices composite-grid-list" aria-hidden="true">
               <For each={[0, 1, 2, 3, 4, 5]}>{() => <div class="skeleton settings-theme-skeleton" />}</For>
             </div>
           </Show>
         }
       >
+        <span class="visually-hidden" id={labelId}>
+          {slotLabel(props.slot)}
+        </span>
         <CompositeGrid field={props.field} options={options()} label={slotLabel(props.slot)} copy={props.copy} body={body} labelledBy={labelId} />
       </Show>
     </>
@@ -202,7 +181,23 @@ export function themesScreen(forms: readonly FormBinding<ThemeSettingId>[], t: T
   const { actions, refresh, themeFonts } = themesActions(forms, t, o);
   const facts = themesFacts(t, solidCells);
 
-  /** Theme files: the load error, the folder error and the failed files gathered with their reasons. */
+  /** The list could not be fetched: said above the first section, since both lists wait on it. */
+  const listProblem = (): JSX.Element => (
+    <Show when={!themeList() ? themeListError() : null}>
+      {(message) => (
+        <div data-item="frame:themes#load-error">
+          <Banner
+            tone="error"
+            title="Couldn't load the theme list"
+            body={`The theme you're wearing is unchanged. ${message()}`}
+            action={<ButtonRow action={refresh} label="Try Again" />}
+          />
+        </div>
+      )}
+    </Show>
+  );
+
+  /** Theme files: how many are loaded with Refresh, the files that couldn't be used, and the folder a new one goes in. */
   const themeFiles = (): JSX.Element => {
     const list = () => themeList();
     const dir = () => {
@@ -210,20 +205,9 @@ export function themesScreen(forms: readonly FormBinding<ThemeSettingId>[], t: T
       return d ? tildePath(d, home()) : null;
     };
     const failed = () => (list()?.themes ?? []).filter((x) => x.error);
+    const count = facts["themes.files"];
     return (
-      <>
-        <Show when={!list() ? themeListError() : null}>
-          {(message) => (
-            <div data-item="frame:themes#load-error">
-              <Banner
-                tone="error"
-                title="Couldn't load the theme list"
-                body={`The theme you're wearing is unchanged. ${message()}`}
-                action={<ButtonRow action={refresh} label="Try Again" />}
-              />
-            </div>
-          )}
-        </Show>
+      <div class="form-stack">
         <Show when={list()?.error && dir()}>
           {(folder) => (
             <div data-item="themes.files#folder-error">
@@ -240,63 +224,80 @@ export function themesScreen(forms: readonly FormBinding<ThemeSettingId>[], t: T
             </div>
           )}
         </Show>
-        <Show when={failed().length > 0}>
-          <div data-item="themes.files#failed" class="stack-2">
-            <p class="field-hint">Theme files that couldn't be used</p>
-            <div class="list">
-              <For each={failed()}>
-                {(x) => (
-                  <div class="list-row">
-                    <div class="list-main">
-                      <p class="list-title">
-                        <span class="text-mono">{fileName(x.path)}</span> <Chip tone="error">Broken</Chip>
-                      </p>
-                      <p class="list-meta">{x.error}</p>
-                    </div>
-                  </div>
+        <div class="form-list">
+          <div class="form-row form-row-short" data-item="themes.files#count">
+            <div class="form-row-text" data-item="themes.files" aria-busy={count.loading() ? "true" : undefined}>
+              <span class="visually-hidden">Theme files </span>
+              <span class="form-row-label">{count.text() ?? (count.loading() && !themeListError() ? "Reading…" : "Not read")}</span>
+              <Show when={count.error()}>
+                {(e) => (
+                  <span class="field-error" role="alert">
+                    {e()}
+                  </span>
                 )}
-              </For>
+              </Show>
+            </div>
+            <div class="form-row-control">
+              <ButtonRow action={refresh} size="sm" />
             </div>
           </div>
-        </Show>
-      </>
+          <Show when={failed().length > 0}>
+            <div class="form-row form-row-wide" data-item="themes.files#failed">
+              <div class="form-row-text">
+                <span class="form-row-label">Theme files that couldn't be used</span>
+                <span class="form-row-hint text-mono">{failed().map((x) => fileName(x.path)).join(", ")}</span>
+              </div>
+            </div>
+          </Show>
+          <Show when={dir()}>
+            {(folder) => (
+              <div class="form-row form-row-short" data-item="themes.files#folder">
+                <span class="form-row-text form-row-hint">
+                  <span>
+                    Drop a <code>.json</code> file in <code>{folder()}/</code> and it shows up here.
+                  </span>
+                </span>
+                <div class="form-row-control">
+                  <CopyButton label="Copy Path" text={() => folder()} onCopy={(text) => copyText(text, "Path copied.")} />
+                </div>
+              </div>
+            )}
+          </Show>
+        </div>
+      </div>
     );
   };
 
-  /** The footer after Refresh: the folder a dropped-in theme goes in, with Copy Path beside it. */
-  const themeFilesFolder = (): JSX.Element => {
-    const dir = () => {
-      const d = themeList()?.dir;
-      return d ? tildePath(d, home()) : null;
-    };
-    return (
-      <Show when={dir()}>
-        {(folder) => (
-          <div class="settings-theme-footer" data-item="themes.files#folder">
-            <span>
-              Drop a <code>.json</code> file in <code>{folder()}/</code> and it shows up here.
-            </span>
-            <CopyButton label="Copy Path" text={() => folder()} onCopy={(text) => copyText(text, "Path copied.")} />
-          </div>
-        )}
-      </Show>
-    );
-  };
-
-  const preview = (): JSX.Element => <TypographyPreview text={() => typography().text} code={() => typography().mono} />;
+  const preview = (): JSX.Element => <TypographyPreview text={() => typography().text} code={() => typography().mono} action={<ButtonRow action={themeFonts} size="sm" />} />;
 
   const editors = {
     "dark-themes": (p: EditorProps<"themes.dark">) => <ThemeCards field={p.fields["themes.dark"]} copy={gridCopyOf(p.copy)} slot="dark" />,
     "light-themes": (p: EditorProps<"themes.light">) => <ThemeCards field={p.fields["themes.light"]} copy={gridCopyOf(p.copy)} slot="light" />,
   };
 
-  const listCount = (slot: ThemeBase): string => ` · ${(themeList()?.themes ?? []).filter((t) => t.base === slot).length}`;
+  /** The heading's count; nothing while there is no list to count. */
+  const listCount = (slot: ThemeBase): string => {
+    const list = themeList();
+    return list ? ` · ${list.themes.filter((t) => t.base === slot).length}` : "";
+  };
+  /** At the heading's end: when this list is the one worn. */
+  const showing = (slot: ThemeBase): JSX.Element => {
+    const mode = (): ThemeMode => (forms.find((f) => f.label === "Themes") ?? forms[0])!.field("themes.mode").value() ?? "dark";
+    const wearing = (): ThemeBase => (mode() === "auto" ? (systemPrefersLight() ? "light" : "dark") : (mode() as ThemeBase));
+    return (
+      <span class="settings-theme-showing" data-item="themes.mode#showing">
+        {slot === wearing() ? "Showing now" : mode() === "auto" ? `Shows while your system is ${slot}` : `Shows in ${baseWord(slot)} mode`}
+      </span>
+    );
+  };
 
   const views = {
     "dark-count": () => listCount("dark"),
     "light-count": () => listCount("light"),
+    "dark-showing": () => showing("dark"),
+    "light-showing": () => showing("light"),
+    "list-problem": listProblem,
     "theme-files": themeFiles,
-    "theme-files-folder": themeFilesFolder,
     preview,
   };
 

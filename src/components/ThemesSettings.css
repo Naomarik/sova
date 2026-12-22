@@ -24,12 +24,15 @@
 
 .settings-theme-showing { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
 .settings-type-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
-/* With no list to show there is no section: the banner above the page says why. */
-.settings-modal .form-section:has(> .form-body > .editor-host:only-child:empty) { display: none; }
 
 @container form (width < 620px) {
   .choices.composite-grid-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container form (width < 480px) {
   .composite-grid-card { padding-inline: var(--space-2); }
+}
+/* Appearance's three cards stand on one line, or on three: never two and one. */
+.choices:has([name="setting-themes.mode"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container form (width < 420px) {
+  .choices:has([name="setting-themes.mode"]) { grid-template-columns: minmax(0, 1fr); }
 }

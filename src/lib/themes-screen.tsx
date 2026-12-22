@@ -227,8 +227,10 @@ export function themesScreen(forms: readonly FormBinding<ThemeSettingId>[], t: T
         <div class="form-list">
           <div class="form-row form-row-short" data-item="themes.files#count">
             <div class="form-row-text" data-item="themes.files" aria-busy={count.loading() ? "true" : undefined}>
-              <span class="visually-hidden">Theme files </span>
-              <span class="form-row-label">{count.text() ?? (count.loading() && !themeListError() ? "Reading…" : "Not read")}</span>
+              <span class="form-row-label">
+                <span class="visually-hidden">Theme files </span>
+                {count.text() ?? (count.loading() && !themeListError() ? "Reading…" : "Not read")}
+              </span>
               <Show when={count.error()}>
                 {(e) => (
                   <span class="field-error" role="alert">

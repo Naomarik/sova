@@ -1763,8 +1763,21 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 /* A long list of one kind of row that people scan. */
 .form-list-dense :is(.form-row-label, .field-label, .form-switch .toggle-title) { font-size: var(--fs-caption); font-weight: var(--fw-semibold); }
 
-/* Three selects that make one value, on one line in the same proportions everywhere. */
-.form-picks { display: grid; grid-template-columns: minmax(0, 3.5fr) minmax(0, 5.5fr) minmax(0, 3fr); gap: var(--space-2); width: 100%; min-width: 0; }
+/* Three selects that make one value, on one line. The outer two are as wide as their longest words; the middle one, the
+   value people come to read, has the rest. The box around them is asked, never the form: a list may be narrow in a
+   wide panel. */
+:is(.form-row-control, fieldset):has(> .form-picks) { container: form-picks / inline-size; }
+.form-picks { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 9rem; gap: var(--space-2); width: 100%; min-width: 0; }
+.form-picks > .field { gap: var(--space-1); min-width: 0; }
+:is(.form-picks, .form-table-row) > .field > .field-label { font-weight: var(--fw-medium); color: var(--color-ink-2); }
+.form-picks .select { width: 100%; text-overflow: ellipsis; }
+@container form-picks (width < 42rem) {
+  .form-picks { grid-template-columns: minmax(0, 1fr) 9rem; }
+  .form-picks > :nth-child(2) { grid-column: 1; }
+}
+@container form-picks (width < 30rem) {
+  .form-picks { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* Items that each hold several controls. One set of columns, --form-columns, for the names and every item, so each
    control stands under its name. Too narrow for that, the names go, each control shows its own label, and the item's
@@ -1902,12 +1915,17 @@ kbd { padding: 0 var(--space-1); border: var(--stroke-thin) solid var(--color-bo
 }
 @container form (width < 480px) {
   .form-row:not(.form-row-short) { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-3); }
+  /* A short control keeps its label's line; a hint has the width under both. */
+  .form-row-short > .form-row-text { display: contents; }
+  .form-row-short > .form-row-text > * { grid-column: 1 / -1; }
+  .form-row-short > .form-row-text > :first-child { grid-column: 1; }
+  .form-row-short > .form-row-control { grid-column: 2; grid-row: 1; }
+  .form-row-short:has(> .form-row-text > :nth-child(2)) { row-gap: 0; padding-bottom: var(--space-2); }
   /* A fact's chip stays at the end of its label's line; the value has the next line to itself. */
   .form-row-fact:not(.form-row-short) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-bottom: var(--space-1); }
   .form-row-fact > .form-row-control { grid-column: 1 / -1; grid-row: 2; }
-  .form-switch > .chip ~ .field-hint { margin-top: var(--space-1); }
-  .form-picks { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
-  .form-picks > :first-child { grid-column: 1 / -1; }
+  /* A tag under a long name stands clear of the hint. */
+  .form-switch > :not(.toggle, .field-hint, .field-error, .visually-hidden) ~ .field-hint { margin-top: var(--space-1); }
   /* The words stack; the chevron keeps the row's right edge, level with the middle of both. */
   .open-row:not(.is-open) > .open-row-head:has(.open-row-toggle) { padding-inline-end: calc(var(--space-3) + 2 * var(--space-4)); }
   .open-row:not(.is-open) > .open-row-head .open-row-chevron { position: absolute; inset-inline-end: var(--space-3); top: calc(50% - var(--space-2)); }

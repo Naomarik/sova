@@ -81,9 +81,18 @@ const PICKS = `<div class="form-row form-row-wide" role="group" aria-labelledby=
   <div class="form-row-text"><span class="form-row-label" id="planner">Planner</span></div>
   <div class="form-row-control">
     <div class="form-picks">
-      <div class="select-wrap"><select class="select" aria-label="Provider">…</select><span class="select-caret" aria-hidden="true">▾</span></div>
-      <div class="select-wrap"><select class="select" aria-label="Model">…</select><span class="select-caret" aria-hidden="true">▾</span></div>
-      <div class="select-wrap"><select class="select" aria-label="Effort">…</select><span class="select-caret" aria-hidden="true">▾</span></div>
+      <div class="field">
+        <label class="field-label" for="planner-provider">Provider</label>
+        <div class="select-wrap"><select class="select" id="planner-provider"><option>Anthropic</option></select><span class="select-caret" aria-hidden="true">▾</span></div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="planner-model">Model</label>
+        <div class="select-wrap"><select class="select" id="planner-model"><option>claude-opus-4-1</option></select><span class="select-caret" aria-hidden="true">▾</span></div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="planner-effort">Effort</label>
+        <div class="select-wrap"><select class="select" id="planner-effort"><option>High</option></select><span class="select-caret" aria-hidden="true">▾</span></div>
+      </div>
     </div>
   </div>
 </div>`;
@@ -226,7 +235,7 @@ export const FORM = {
     ['.form-row-wide', 'Control under the words, full width', 'Long text, lists'],
     ['.form-row-fact', 'Label, value, then chip or button', 'A list of its own: its columns are not the other rows\''],
     ['.form-table / .form-table-names / .form-table-row', 'Items that each hold several controls', 'Columns from `--form-columns`, set on `.form-table`'],
-    ['.form-picks', 'Three selects on one line', 'In a `.form-row-wide`; 3.5 : 5.5 : 3'],
+    ['.form-picks', 'Three selects on one line', 'In a `.form-row-wide`\'s control, or straight in a `<fieldset>`. 11rem, the rest, 9rem'],
     ['.form-row-text / -label / -hint', 'The row\'s left side', 'Label 14.5 medium, hint 12.5 muted'],
     ['.form-row-control / -value / -end', 'The row\'s right side', '`-value` for plain text, `-end` for what follows it'],
     ['.open-row / .open-row-head / .open-row-toggle / .open-row-control', 'A row that opens', '`.is-open` while open. The toggle is the label\'s button; its target is the whole row'],
@@ -292,7 +301,7 @@ Never mix the two in one block. A stacked field's hint goes under its control; a
 
 **A control is as wide as what goes in it.** A select or short text: the control column. A number: 7.5rem. A switch, chip or button: itself. Only long text, paths and item lists take the full row.
 
-**Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label: \`.form-picks\` in a \`.form-row-wide\`, in the same proportions everywhere, 3.5 : 5.5 : 3. When the row is too narrow, the first select takes a line of its own. When the form asks for only one or two of them, each is a row of its own in the control column.
+**Three selects that make one value**, such as provider, model and effort, stand on one line under the row's label: \`.form-picks\` in a \`.form-row-wide\`, each in a \`.field\` with its label. The outer two are 11rem and 9rem, as wide as their longest words, and the middle one, the value people come to read, has the rest. They ask the width of the box around them, not the form's: under 42rem the first takes a line of its own above the second, and under 30rem each has its own. When the form asks for only one or two of them, each is a row of its own in the control column.
 
 **Items that each hold several controls** share one set of columns down the whole list, with the column names above it. Use \`.form-table\`: set \`--form-columns\` on it, put the names in \`.form-table-names\` above the \`.form-list\`, and give each control its own \`<label>\`. The labels show only when the form is under 40rem; then the names go, and the item's name takes a line of its own over two columns of controls. An item's name is never broken to save a line.`],
     ['Headings and gaps', `Each heading is nearer to what it names than to what is above it. These are the only gaps:

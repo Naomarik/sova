@@ -1,3 +1,4 @@
+/// <reference path="./card-views-babel.d.ts" />
 // `extension_dev`: a chat's own reload tool for a Sova extension in Development mode. A chat has it only while such
 // an extension's folder equals, contains or is inside the folder it works in or a worktree it tracks. The tool isn't
 // even registered before that, so with no extension in Development mode no chat's tools or prompt change. Its state
@@ -131,7 +132,8 @@ export interface ExtensionDevPort {
   log(id: string, lines: number): Promise<{ t: string; text: string }[]>;
 }
 
-/** Loaded at a call: a chat's own process imports this module and never runs the loader. */
+/** Loaded at a call: a chat's own process imports this module and never runs the loader. (The reference at the top: the
+    scripts' type check reaches this file, and through the loader Babel, whose types only the server's own check lists.) */
 const loader: ExtensionDevPort = {
   // The mode is for the folder it was turned on for: a list that names another one since has it off.
   devs: () => devExtensions().filter((d) => devModeOn(d.id)),

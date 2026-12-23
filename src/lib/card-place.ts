@@ -12,6 +12,7 @@
 import { createSignal, onCleanup, type Accessor } from "solid-js";
 import type { ExtensionInfo } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
+import { onExtensionReloaded } from "./extension-reloads";
 import { CHIP_TONES, OFF_KEY, createSlotPolicy, readCappedJson, SLOT_TIMEOUT_MS, type ChipTone, type SlotPolicy, type SlotStorage } from "./reply-slot";
 
 /** A status line's text past this many characters is refused whole. */
@@ -93,6 +94,7 @@ const storage = (): SlotStorage | null => {
 
 /** One switch and one mute record for the card place, shared by the page. */
 export const cardPolicy = createSlotPolicy(storage(), CARD_OFF_KEY);
+onExtensionReloaded(cardPolicy.fresh);
 const [cardPolicyVersion, setCardPolicyVersion] = createSignal(0);
 cardPolicy.subscribe(() => setCardPolicyVersion((v) => v + 1));
 /** The user's switch for one extension's card line, reactive. */
@@ -133,9 +135,11 @@ export function createCardAdditions(opts: { fetch?: Fetch; policy?: SlotPolicy; 
           if (stopped) return;
           const v = validateCardAnswer(raw, id);
           policy.note(id, !v.bad);
-          if (!v.line) return;
+          // Nothing to say now takes away what it said before its reload; a bad answer leaves it.
+          if (!v.line && (v.bad || !lines()?.has(id))) return;
           const next = new Map(lines() ?? []);
-          next.set(id, v.line);
+          if (v.line) next.set(id, v.line);
+          else next.delete(id);
           setLines(next);
         },
         () => {
@@ -148,6 +152,8 @@ export function createCardAdditions(opts: { fetch?: Fetch; policy?: SlotPolicy; 
       });
   };
 
+  // Its code was reloaded: asked again, for a drawing that asked it before.
+  onCleanup(policy.onFresh((id) => asked.has(id) && !policy.isOff(id) && askOne(id)));
   onCleanup(() => {
     stopped = true;
     for (const ac of controllers) ac.abort();

@@ -75,6 +75,7 @@ import { playbookHost } from "./playbook-host";
 import { projectEngine } from "./project-services/routes";
 import type { ProjectEngine } from "./project-services/engine";
 import { sessionInstanceNote, sessionVerbsTool } from "./project-services/tools";
+import { extensionDevTool } from "./extension-dev-tool";
 import { coordinatorTools } from "./design/coordinator";
 import { agentRoot, stateRoot } from "./state-root";
 import { backgroundJobTool, realRequestDeps, type JobsHere, type ToolOwner } from "./background-jobs-request";
@@ -807,6 +808,7 @@ export function servedWorkerTools(chatId: ChatId, spec?: Pick<WorkerSpec, "flags
   if (spec) servedWorkerFlags.set(chatId, spec.flags);
   const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine(), spec?.flags), jobTool({ path: chatId, ...(spec ? { worker: { flags: spec.flags, workerId: spec.parent.workerId } } : {}) }), ...(web ? webTools({ path: chatId, sessionId: web.sessionId }) : [])];
   serveTools(chatId, specs);
+  serveTools(chatId, [extensionDevTool()]);
   return specs.map(declOfTool);
 }
 
@@ -827,6 +829,8 @@ export async function servedToolsForChat(chatId: ChatId, sessionId: string, know
   const web = (kind === null || kind === "powers") && (await webOffered(chatId));
   const decls = servedToolsFor(chatId, sessionId, known, kind === "powers", kind === null, web);
   if (kind !== null && kind !== "powers") return decls;
+  // Run here, declared by the chat itself once it applies (server/extension-dev-tool.ts), so never among these.
+  serveTools(chatId, [extensionDevTool()]);
   // Then its `card` tool when its snapshot has a type the agent may raise (§chat.transcript-cards/card-tool), and a
   // Transport agent's own `transport_setup` (§app.transport/agent), for that chat only.
   const extra = [...(await sessionOfferTools(sessionId, chatId)), ...(await sessionCardTools(sessionId, chatId)), ...(kind === null && agentTidOf(stateRoot(), sessionId, chatId) ? [transportSetupTool(sessionId)] : [])];

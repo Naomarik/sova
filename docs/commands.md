@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 756 |
+| Routes registered | 758 |
 | Routes a catalogue entry points at | 265 |
 | Catalogue entries | 343 |
 | Class: Peer protocol | 59 |
@@ -24,18 +24,18 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: The catalogue itself | 1 |
 | Class: Test only | 0 |
 | Class: Pages and assets | 7 |
-| Class: Trust grants | 26 |
+| Class: Trust grants | 27 |
 | Class: A card view's own calls | 5 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 299 |
-| Class: Page plumbing | 32 |
+| Class: Page plumbing | 33 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
 | Document/window keydown listeners | 17 |
-| Hand-written tool specs | 160 |
+| Hand-written tool specs | 161 |
 
 ## Catalogue entries
 
@@ -552,7 +552,7 @@ The app shell, design CSS and explanation pages: what the browser loads to draw.
 | `ALL /explain/*` | full |
 | `GET /explain/:id` | full |
 
-### Trust grants (26)
+### Trust grants (27)
 
 Approving what a project's files may make Sova do (an offers file's run buttons, §chat.offers/approval; a project's transcript cards, §chat.transcript-cards/trust), applying a settings card with its approvals (§app.project-overseer/settings), adding, approving, signing in to and changing an MCP server (§app.mcp/approval), adding, approving and changing an extension and setting this machine's copy limit, whose raise is a grant (§app.project-services/services-ui; an agent proposes it through sova_settings): the operator's own grant of trust, never an action a script or an agent runs.
 
@@ -560,6 +560,7 @@ Approving what a project's files may make Sova do (an offers file's run buttons,
 | --- | --- |
 | `DELETE /api/extensions/:id` | full |
 | `POST /api/extensions/:id/approve` | full |
+| `POST /api/extensions/:id/dev` | full |
 | `POST /api/extensions/:id/folder` | full |
 | `POST /api/extensions/:id/link-trust` | full |
 | `POST /api/extensions/:id/off` | full |
@@ -912,7 +913,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/voice/transcribe` | admin |
 | `POST /api/voice/warm` | admin |
 
-### Page plumbing (32)
+### Page plumbing (33)
 
 Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).
 
@@ -929,6 +930,7 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/design/shots/:file` | full |
 | `GET /api/explanations` | sessions |
 | `GET /api/extensions/:id/log` | full |
+| `GET /api/extensions/:id/rev` | full |
 | `GET /api/extensions/installed` | full |
 | `POST /api/links/:id/seen` | sessions |
 | `GET /api/links/:id/thread` | sessions |
@@ -1315,6 +1317,7 @@ Per file, the tool names its object literals declare (`<computed: …>` where th
 | `server/design/coordinator.ts` | 14 | `design_status`, `design_brief`, `design_browse`, `design_capture`, `design_send`, `design_new`, `design_stop`, `design_remove`, `design_restore`, `design_start_again`, `design_models`, `coordinator_card`, `project_verbs`, `design_images` |
 | `server/design/describe.ts` | 1 | `asset_report` |
 | `server/design/tools.ts` | 6 | `lookbook`, `design_skill`, `design_look`, `design_stream`, `design_page`, `design_hand_in` |
+| `server/extension-dev-tool.ts` | 1 | `extension_dev` |
 | `server/feature-chat-align.ts` | 1 | `align` |
 | `server/harness/pi/session.ts` | 1 | `<computed: t.name>` |
 | `server/memory/tools.ts` | 3 | `<computed: MEMORY_ZOOM_TOOL>`, `<computed: MEMORY_DATE_TOOL>`, `<computed: MEMORY_RECALL_TOOL>` |

@@ -3,7 +3,7 @@
 // (0600, written whole), outside every repository. Each trust is tied to what was approved when it was turned on
 // (the approval's version and moment; on a list the server's environment names, the entry and its code as read), so
 // approving the extension again, or a new version, turns it off for good, and while the row reads Changed (its
-// code isn't what was approved) it does nothing. Remove forgets it. Read only when an extension proposes a link or
+// code isn't what was approved) it does nothing. While Development mode is on it is off and can't be turned on. Remove forgets it. Read only when an extension proposes a link or
 // the screen draws its rows; a server whose extensions never ask writes nothing.
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -11,6 +11,7 @@ import { inForce } from "../shared/settings/in-force";
 import type { InForceOf } from "../shared/settings-kit/read-point";
 import { EXTENSIONS } from "../shared/settings/extensions";
 import { approvalOf, codeReadingOf, entryHash, trustDecided } from "./extension-gate";
+import { devModeOn } from "./extension-dev";
 import { listedExtension } from "./extensions";
 import { stateRoot } from "./state-root";
 import { writeFileAtomic } from "./sync/logins-stores";
@@ -75,7 +76,8 @@ function approvalKey(id: string): string | null {
 /** The person lets this extension link computers without asking, for the version now approved and on. */
 export function linkTrusted(id: string): boolean {
   const t = linkTrustInForce()["extensions.link-trust"].value[id] as { approval?: string } | undefined;
-  if (!t) return false;
+  // Development mode takes every edit unseen, so no edit may link a computer unasked.
+  if (!t || devModeOn(id)) return false;
   const key = approvalKey(id);
   return key !== null && t.approval === key;
 }
@@ -93,6 +95,7 @@ export class LinkTrustRefusal extends Error {
 export function setLinkTrust(id: string, on: boolean): void {
   if (!listedExtension(id)) throw new LinkTrustRefusal("No such extension.", 404);
   if (!on) return forgetLinkTrust(id);
+  if (devModeOn(id)) throw new LinkTrustRefusal("Development mode is on, so this extension can't link computers without asking. Nothing was changed.", 409);
   const key = approvalKey(id);
   if (key === null) throw new LinkTrustRefusal("Turn this extension on, approved as it is now, first. Nothing changed.", 409);
   const file = readLinkTrustFile();

@@ -470,6 +470,58 @@ const LINK_TRUST: SettingBinding<Record<string, unknown>> = {
   places: { mesh: { provenIn: PROGRAM_PROOF, by: "server/mesh/index.ts" } },
 };
 
+/**
+ * Development mode, saved as its switch saves it (POST /api/extensions/:id/dev { on }), the extension installed again
+ * first: on, as approved now. Each place makes its own act, and leaves the extension as it found it.
+ */
+const DEV_MODE: SettingBinding<Record<string, unknown>> = {
+  values: [{ [ID]: true }, {}],
+  save: async (v, env) => {
+    await ok(await install(env, folderOf("main")), "Install and Turn On");
+    return env.request(`/api/extensions/${ID}/dev`, json("POST", { on: ID in v }));
+  },
+  places: {
+    extensions: {
+      seam: "server/extension-loader.ts loaderPass → acceptEdits: an edit to its page, read by the next pass; its row (GET /api/extensions/installed) after it",
+      observe: async (env) => {
+        const { loaderPass } = await import("../../extension-loader");
+        const index = join(root!, "main", "dist", "index.html");
+        const state = async () => ((await (await env.request("/api/extensions/installed")).json()) as { rows: { id: string; state: string }[] }).rows.find((r) => r.id === ID)?.state;
+        writeFileSync(index, `${PAGE}<!-- an edit -->`);
+        await loaderPass();
+        const after = await state();
+        writeFileSync(index, PAGE);
+        await loaderPass();
+        return after === "changed" ? "waits for approval" : after === "running" ? "live" : `${after}`;
+      },
+      expect: (v) => (ID in v ? "live" : "waits for approval"),
+      opened: { none: "the pass reads the mode at each pass, and an edit is judged by the pass that finds it" },
+    },
+    "open-chats": {
+      seam: "server/extension-dev-tool.ts devExtensionsHere over server/extension-dev.ts devExtensions, as a chat asks at each message: whether a chat working in its folder is offered extension_dev",
+      observe: async () => {
+        const { devExtensionsHere } = await import("../../extension-dev-tool");
+        const { devExtensions } = await import("../../extension-dev");
+        const chat = { cwd: folderOf("main"), state: () => ({ latest: () => undefined }) } as unknown as Parameters<typeof devExtensionsHere>[0];
+        return devExtensionsHere(chat, devExtensions()).some((d) => d.id === ID);
+      },
+      expect: (v) => ID in v,
+      opened: { none: "an open chat holds no answer: it asks again at its next message, from the file as it is then" },
+    },
+    mesh: {
+      seam: "server/extension-link-trust.ts setLinkTrust (POST /api/extensions/:id/link-trust { on: true }): whether it can be let to link computers without asking",
+      observe: async (env) => {
+        const res = await env.request(`/api/extensions/${ID}/link-trust`, json("POST", { on: true }));
+        if (res.ok) await ok(await env.request(`/api/extensions/${ID}/link-trust`, json("POST", { on: false })), "off again");
+        return res.ok ? "allowed" : ((await res.json()) as { error: string }).error;
+      },
+      expect: (v) => (ID in v ? "Development mode is on, so this extension can't link computers without asking. Nothing was changed." : "allowed"),
+      opened: { none: "the switch asks the mode at each press; turning the mode on takes back a trust given before (server/extension-dev.test.ts)" },
+    },
+  },
+  malformed: [{ body: { on: "yes" }, error: "Expected {on: true | false}.", send: (body, env) => env.request(`/api/extensions/${ID}/dev`, json("POST", body)) }],
+};
+
 export const EXTENSIONS_BINDINGS = {
   ...INSTALLED,
   "extensions.add": ADD,
@@ -478,4 +530,5 @@ export const EXTENSIONS_BINDINGS = {
   "extensions.remove": REMOVE,
   "extensions.program": PROGRAM,
   "extensions.link-trust": LINK_TRUST,
+  "extensions.dev-mode": DEV_MODE,
 };

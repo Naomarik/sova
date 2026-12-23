@@ -409,6 +409,7 @@ export const READ_BACK_EXCEPTIONS: Readonly<Record<string, string>> = {
   // The binding's value is what the screen sends, and the store keeps another shape of it.
   "accounts.pool-keeper": "the screen sends \"this host\"; the pool keeps the host's own id",
   "accounts.pool-logins": "each field is kept stamped with when and by which host it was set",
+  "extensions.dev-mode": "the screen sends on; the store keeps the folder it was turned on for, when, and its last reload",
   "extensions.link-trust": "the screen sends on; the store keeps the approval and when it was given",
   "mcp-servers.servers": "the screen sends one command line; the list keeps the program and its arguments apart",
   "mcp-servers.tools": "the tools switched off are a set, kept in the order they were switched off",

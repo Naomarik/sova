@@ -13,7 +13,7 @@ import { hostOf, isOrgHostOpen, onOrgChange, onOrgHostOpened, openEngineIds, typ
 import type { Envelope } from "./org-envelope";
 import { canonicalPath } from "./paths";
 import { carryOnCut } from "./draft-carry";
-import { jobOfBuild, jobSeed } from "./chat-job";
+import { jobKept, jobOfBuild, jobSeed } from "./chat-job";
 import { projectOf, projectOverseerPaths, readPoState } from "./project-overseer-store";
 import { buildSid, engineOf, projectHost } from "./projects/spaces";
 import type { CodingModeSwitch, ProjectCodingMode } from "../shared/project-overseer";
@@ -327,6 +327,7 @@ async function createBuildSession(cwd: string, sessionId: string, d: Record<stri
   const job = jobOfBuild(sessionId) ?? (PLAYBOOK_RUN_KINDS.includes(str(d.kind)) ? "verbs" : undefined);
   const seed: NewSessionFile["seed"] = [...(job ? [jobSeed(job)] : []), ...(cut ? [[WORKTREES, cutTreeEntry(cut, sessionId)] as const] : [])];
   const path = await sessionMaker(cwd, sessionId, seed.length ? seed : undefined);
+  jobKept(sessionId);
   fresh.set(sessionId, path);
   let choice = { model: typeof d.model === "string" && d.model ? d.model : null, thinking: typeof d.thinking === "string" && d.thinking ? d.thinking : null };
   // A build the item statechart started itself (L3) names no model: the project's coding model, as Start coding gives it.

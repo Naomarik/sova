@@ -30,12 +30,9 @@ export function expectJob(sessionId: string, job: ChatJob): () => void {
   expected.set(sessionId, job);
   return () => void expected.delete(sessionId);
 }
-/** The job expected under the id of a build's session, which is made now. */
-export function jobOfBuild(sessionId: string): ChatJob | undefined {
-  const job = expected.get(sessionId);
-  expected.delete(sessionId);
-  return job;
-}
+/** The job expected under the id of a build's session. Kept until its file has it (jobKept): making one may be tried again. */
+export const jobOfBuild = (sessionId: string): ChatJob | undefined => expected.get(sessionId);
+export const jobKept = (sessionId: string): void => void expected.delete(sessionId);
 
 /**
  * The job of a chat from before the mark, as the server knows it: the project's Setup and Project verbs records (its

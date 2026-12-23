@@ -138,5 +138,55 @@
       }
     ],
     "note": "Changed sentence: once reservations are set up, a session or copy made with a chat's key belongs to whoever started that chat. Read starterFor. Tests: login-reservations.test.ts 'a session made by a session…' (the route with a chat's key, a dead one, a made-up one, none); sova.test.ts and sova-cli.integration.test.ts for the command line; approvals-routes.test.ts for what a key can't approve. No test runs the command line inside a chat against reservations. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
+  },
+  "§app.commands/reply-slot": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "c6cb5297b3e12bcd8b49b13a77fe4a6cd731ac7cc6598b2825dad78022f0e050",
+    "wordsSha256": "282fc6011e53903cbffe1419e4af896c8dd946ffbf54b069255e886a5ce7dd5c",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+      },
+      {
+        "path": "src/components/ReplySlot.tsx",
+        "state": "present",
+        "sha256": "475e9c5d0761db17708e3d411bca19a4754290be021a564643e50495bbd7bc5a"
+      },
+      {
+        "path": "src/extensions.css",
+        "state": "present",
+        "sha256": "cf77d68316d7bcc196c96d1b768cdec0f70214ca7c26770cfa3aa22566d28b14"
+      },
+      {
+        "path": "src/lib/reply-chip-timeout.browser.test.ts",
+        "state": "present",
+        "sha256": "f4f7a4d4880b8c943aced627abd634a3aacf25b7cdbbd215a197d973c52bab71"
+      },
+      {
+        "path": "src/lib/reply-place.ts",
+        "state": "present",
+        "sha256": "0eaaeace5af2342f2f2d6c83d1e9f618a96284e850850a6148d2ae0bab9c8c94"
+      },
+      {
+        "path": "src/lib/reply-slot-answers.test.ts",
+        "state": "present",
+        "sha256": "6a0b877c25e0bfcec8a6e9b1d95adb81c8a0b0a5e986b3b23e669173bb152561"
+      },
+      {
+        "path": "src/lib/reply-slot.test.ts",
+        "state": "present",
+        "sha256": "f5ac0a4ecc12a34079e1fdd4d624df8618e7e3a00cfdac81d9100055f458dc63"
+      },
+      {
+        "path": "src/lib/reply-slot.ts",
+        "state": "present",
+        "sha256": "187ff48cc4ff02af45bc0e9adf22245586abe81a6a7c7926d13128e5ad6d6112"
+      }
+    ],
+    "note": "At 6f80e51e4, compared with the code by reading. A reload clears misses, mute and a frame's breach (reply-slot fresh); extension-reloads.browser.test.ts passed."
   }
 }

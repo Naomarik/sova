@@ -334,7 +334,11 @@
   "§chat.create-mode/sova-extensions": {
     "kind": "behavior",
     "requires": [
-      "§app/extensions"
+      "§app/extensions",
+      "§app.extensions/dev-mode",
+      "§app.extensions/dev-tool",
+      "§app.extensions/folder",
+      "§app.extensions/dev-page"
     ],
     "authority": "accepted",
     "evidence": "verified",

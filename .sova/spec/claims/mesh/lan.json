@@ -176,13 +176,16 @@
       "docs/customization.md",
       "server/extension-doors.test.ts",
       "server/commands-inventory/baseline.json",
-      "docs/commands.md"
+      "docs/commands.md",
+      "server/extension-dev.ts",
+      "server/extension-dev.test.ts"
     ],
     "requires": [
       "§mesh.lan/proposal-dialog",
       "§app.access/your-click",
       "§app.extensions/loader",
-      "§app.extensions/not-you"
+      "§app.extensions/not-you",
+      "§app.extensions/dev-mode"
     ],
     "evidence": "verified",
     "agreed": {

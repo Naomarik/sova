@@ -59,7 +59,8 @@
     "code": [
       "src/App.tsx",
       "src/components/ExtensionView.tsx",
-      "src/extensions.css"
+      "src/extensions.css",
+      "src/components/ExtensionCards.tsx"
     ],
     "agreed": {
       "by": "Omar (user)",
@@ -114,6 +115,93 @@
       "vite.config.ts"
     ]
   },
+  "§app.extensions/dev-mode": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.extensions/loader",
+      "§app.extensions/program",
+      "§app.extensions/folder",
+      "§app.access/your-click"
+    ],
+    "code": [
+      "server/extension-dev.ts",
+      "server/extension-loader.ts",
+      "server/extension-routes.ts",
+      "server/extension-gate.ts",
+      "server/extensions.ts",
+      "server/page-only.ts",
+      "shared/extension-loader.ts",
+      "shared/settings/extensions.ts",
+      "shared/settings/stores.ts",
+      "docs/customization.md",
+      "server/extension-dev.test.ts",
+      "server/extension-dev-program.integration.test.ts",
+      "server/settings-proof/read-point-extension-dev.test.ts",
+      "server/settings-proof/read-points.test.helper.ts",
+      "server/settings-owners/stores/extension-dev.test.helper.ts",
+      "server/settings-readers/readers/extension-dev.test.helper.ts"
+    ],
+    "evidence": "reviewed"
+  },
+  "§app.extensions/dev-page": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app.extensions/dev-mode",
+      "§app.extensions/page",
+      "§design.copy-deck/settings-extensions-page"
+    ],
+    "code": [
+      "src/components/ExtensionView.tsx",
+      "src/components/ExtensionCards.tsx",
+      "src/components/ListTopView.tsx",
+      "src/App.tsx",
+      "src/extensions.css",
+      "src/lib/api.ts",
+      "src/lib/ext-follow.ts",
+      "src/lib/ext-frame.ts",
+      "src/lib/extension-reloads.ts",
+      "src/lib/reply-slot.ts",
+      "server/extension-dev.ts",
+      "server/extension-routes.ts",
+      "src/lib/ext-follow.browser.test.ts",
+      "src/lib/extension-reloads.browser.test.ts",
+      "server/extension-dev.test.ts",
+      "docs/customization.md"
+    ]
+  },
+  "§app.extensions/dev-tool": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.extensions/dev-mode",
+      "§app.extensions/program",
+      "§app.project-services/tool-offered",
+      "§app.claude-code-provider/continuity"
+    ],
+    "code": [
+      "server/extension-dev-tool.ts",
+      "server/extension-loader.ts",
+      "server/extension-fingerprint.ts",
+      "server/chat-manager.ts",
+      "server/chat-handle.ts",
+      "server/extension-dev-tool.test.ts",
+      "server/extension-dev-tool.integration.test.ts",
+      "server/extension-dev-claude.integration.test.ts",
+      "server/extension-dev-program.integration.test.ts",
+      "agents/server/commands/overview.md",
+      "scripts/look.mjs",
+      "shared/extension-loader.ts",
+      "server/extension-program.ts",
+      "server/project-services/drivers.ts",
+      "server/project-services/drivers.test.ts",
+      "server/project-services/drivers.integration.test.ts",
+      "docs/customization.md"
+    ],
+    "evidence": "reviewed"
+  },
   "§app.extensions/folder": {
     "kind": "behavior",
     "authority": "accepted",
@@ -153,7 +241,8 @@
       "server/index.ts",
       "shared/protocol.ts",
       "src/lib/api.ts",
-      "server/extension-loader.test.ts"
+      "server/extension-loader.test.ts",
+      "server/extension-dev.ts"
     ],
     "agreed": {
       "by": "Omar (user)",
@@ -321,13 +410,29 @@
       "server/extension-link-trust.ts",
       "server/extension-link-trust.test.ts",
       "server/extension-program.ts",
-      "server/extension-program-named.integration.test.ts"
+      "server/extension-program-named.integration.test.ts",
+      "server/extension-dev.ts",
+      "server/extension-dev.test.ts"
     ],
     "agreed": {
-      "by": "Omar (user)",
-      "at": "2026-11-06T21:55Z",
-      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
-    }
+      "by": "the user",
+      "at": "2026-12-23T08:28Z",
+      "source": "pi-session:e8484621-8641-4ff2-af8c-07cd6d22628f#c69555da"
+    },
+    "decisions": [
+      {
+        "id": "dec_372f376f-dbeb-4aa5-93b7-a8d967bfee30",
+        "ask": "In development mode, when an edit changes what the extension asks for (a different program to run, a new place on Sova's screens, new commands or cards, reading your chats), should it still wait for your Review?",
+        "chosenOption": "Apply silently",
+        "recommendation": "Wait for one Review",
+        "rationale": "It keeps the one promise the review really makes (you know what it adds to Sova), costs 2 clicks on rare edits, and reuses the existing review, so it is also the smallest build.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-23T08:22:39.144Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Apply silently"
+      }
+    ]
   },
   "§app.extensions/login-reservations": {
     "kind": "behavior",
@@ -562,10 +667,25 @@
       "src/lib/reply-place.ts"
     ],
     "agreed": {
-      "by": "Omar (user)",
-      "at": "2026-11-06T21:56Z",
-      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
-    }
+      "by": "the user",
+      "at": "2026-12-23T08:28Z",
+      "source": "pi-session:e8484621-8641-4ff2-af8c-07cd6d22628f#c69555da"
+    },
+    "decisions": [
+      {
+        "id": "dec_ae28f091-339a-4a66-9feb-a30790824a48",
+        "ask": "After a reload, should the AI also be handed the errors your open extension page shows in the browser, or only the program's log?",
+        "chosenOption": "No, program log only",
+        "recommendation": "Yes, the first few errors",
+        "rationale": "Most extension edits are page edits, and this is the part of the loop where you are still the go-between. It can be built after the rest without holding it up.",
+        "basis": "stated",
+        "reason": "The AI developing an extension should already check its work by looking at screenshots of the page.",
+        "recordedBy": "agent",
+        "at": "2026-12-23T08:22:39.144Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "No, program log only"
+      }
+    ]
   },
   "§app.extensions/page-badge": {
     "kind": "behavior",
@@ -610,12 +730,14 @@
       "server/extension-reads-chats.test.ts",
       "server/extension-loader.ts",
       "server/extension-program.test.ts",
-      "server/extension-program-named.integration.test.ts"
+      "server/extension-program-named.integration.test.ts",
+      "server/extension-fingerprint.ts",
+      "server/extension-dev-program.integration.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "by": "the user",
+      "at": "2026-12-23T08:28Z",
+      "source": "pi-session:e8484621-8641-4ff2-af8c-07cd6d22628f#c69555da"
     },
     "decisions": [
       {
@@ -629,6 +751,18 @@
         "at": "2026-12-18T18:35:56.541Z",
         "recordedByModel": "claude-opus-5-5",
         "statement": "Only a new folder or command"
+      },
+      {
+        "id": "dec_4c58a9c6-dff0-4526-af86-b6777b22c32f",
+        "ask": "Should the extension restart and its open page refresh only when the AI (or you) reloads it, or also by itself after every save?",
+        "chosenOption": "On the AI's reload or your Reload button",
+        "recommendation": "On the AI's reload or your Reload button",
+        "rationale": "It matches how you described it (the AI restarts the extension), never shows a half-written state, and each reload hands the AI the outcome, which is what shortens the loop.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T08:22:39.144Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "On the AI's reload or your Reload button"
       }
     ]
   },
@@ -665,7 +799,8 @@
       "src/components/ExtensionsSettings.tsx",
       "src/lib/extensions-settings.ts",
       "server/extension-reads-chats.test.ts",
-      "docs/customization.md"
+      "docs/customization.md",
+      "server/extension-dev-program.integration.test.ts"
     ]
   },
   "§app.extensions/row-chips": {
@@ -884,7 +1019,8 @@
     "requires": [
       "§app.extensions/manifest",
       "§app.extensions/serving",
-      "§app.extensions/offers"
+      "§app.extensions/offers",
+      "§app.extensions/dev-mode"
     ],
     "agreed": {
       "by": "Omar (user)",

@@ -1266,6 +1266,16 @@ waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-e
 - **Linking without asking.** A row that is on (Stopped, Starting or Running) has a second switch,
   **Let {name} link computers without asking**, off at first, with one line under it saying what it
   allows (§mesh.lan/proposal-trust). It applies at once, as every switch here does.
+- **Development mode** (§app.extensions/dev-mode). A row that is on has a **Development mode** switch, off at
+  first, with a line under it saying what it means: edits to this folder go live without your review, new
+  requests included, and anything that can write the folder can change what runs as you. The review has the same
+  as a tick, unticked, at Install and Turn On and at Approve, for an extension that is turned off too, but not
+  from Choose Folder, which ends the mode.
+  Only your click sets either, and it stays on until you switch it off: no timer, quiet period or restart
+  ends it. While it is on, the row keeps the switch in every state but Not Usable, has a Development chip, says when the last
+  edit was, and never reads Changed for an edit. It also says when program edits wait for a reload, and why a
+  description can't be used. **Let {name} link computers without asking** is then off, disabled, with why
+  under it.
 - **Other computers.** Peers' extensions are in a group of their own as Not Installed Here, with the computer's
   name and no actions (§mesh.sync/categories). Installing one means doing it on this computer from a
   folder here.

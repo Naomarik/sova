@@ -204,12 +204,12 @@ function RequestEditorDialog(props: { editor: RequestEditor; kept: SetupOpenStat
             }}
             onSelect={keepCaret}
             onKeyUp={keepCaret}
-          onPaste={(e) => {
-            const files = [...(e.clipboardData?.files ?? [])];
-            if (!files.length) return;
-            if (!e.clipboardData?.getData("text/plain")) e.preventDefault();
-            attach.add(files, true);
-          }}
+            onPaste={(e) => {
+              const files = [...(e.clipboardData?.files ?? [])];
+              if (!files.length) return;
+              if (!e.clipboardData?.getData("text/plain")) e.preventDefault();
+              attach.add(files, true);
+            }}
           />
         </div>
         <Show when={error()} fallback={<p class="text-caption text-muted design-request-hint">{attach.uploading() > 0 ? "Uploading…" : "Paste a link to use a page's images or its feel."}</p>}>

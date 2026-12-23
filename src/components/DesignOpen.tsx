@@ -13,7 +13,7 @@ import { createDesignWaits } from "../lib/design-waits";
 import { coordinatorOf, designHoldEnds, designIsBusy, designIsWriting, designNoteLine, designLatest, designEffortWord, designMeta, designQueuedLine, designReadsQueued, designStatusWord, designWaitLine, parentsLine } from "../lib/design-ui";
 import { useMinuteNow } from "../lib/minute-clock";
 import { DesignActionsMenu, designStatusTone, DesignTiles, designGrid, designWaiting, type DesignOpenTarget } from "./DesignCard";
-import { outboxOf, waitingItem, type OutboxApi, type OutboxTarget } from "../lib/design-outbox";
+import { cameBackShort, outboxOf, waitingItem, type OutboxApi, type OutboxTarget } from "../lib/design-outbox";
 import { latestMessageRow } from "../lib/design-chat-bar";
 import { announce } from "../lib/ui-state";
 import { createWaitingChat, DesignWaitingRows, type WaitingChat } from "./DesignWaiting";
@@ -79,7 +79,7 @@ function PageFrame(props: { d: DesignRecord; wait?: ProviderWait; version: numbe
  * The view's chat. Always mounted, so its typed words, its scroll place and its bar's line live as long
  * as the view: on a phone it starts folded to a bar (the newest message on one line) that shows it.
  */
-function ChatPane(props: { sessionFile?: string; host: string | null; name: string; author: string; streaming: boolean; children: any; note?: string; rows?: (items: TranscriptItem[]) => TranscriptItem[]; fold: ChatFold; empty: string; waiting: WaitingChat }) {
+function ChatPane(props: { sessionFile?: string; host: string | null; name: string; author: string; streaming: boolean; children: any; note?: string; rows?: (items: TranscriptItem[]) => TranscriptItem[]; fold: ChatFold; empty: string; waiting: WaitingChat; problem: string }) {
   const id = createUniqueId();
   const line = createMemo(() => props.fold.line(props.author));
   let bar!: HTMLButtonElement;
@@ -101,13 +101,16 @@ function ChatPane(props: { sessionFile?: string; host: string | null; name: stri
       >
         <span class="visually-hidden">Show Chat: </span>
         <Icon name="chat" class="design-open-bar-icon" />
-        <Show when={line()} fallback={<span class="design-open-bar-text text-muted">{props.empty}</span>}>
-          {(l) => (
-            <>
-              <b class="design-open-bar-who">{l().who}</b>
-              <span class="design-open-bar-text">{l().text}</span>
-            </>
-          )}
+        {/* Folded, the box is out of sight: words that came back to it say so here, with why. */}
+        <Show when={!props.problem} fallback={<span class="design-open-bar-text field-error" title={props.problem}>{cameBackShort(props.problem)}</span>}>
+          <Show when={line()} fallback={<span class="design-open-bar-text text-muted">{props.empty}</span>}>
+            {(l) => (
+              <>
+                <b class="design-open-bar-who">{l().who}</b>
+                <span class="design-open-bar-text">{l().text}</span>
+              </>
+            )}
+          </Show>
         </Show>
         <Icon name="chevron-down" small class="design-open-bar-up" />
       </button>
@@ -264,6 +267,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
               <ChatPane
                 fold={chat}
                 waiting={waiting}
+                problem={box.error()}
                 empty={`Message ${x().label}`}
                 sessionFile={x().sessionFile}
                 host={hostOf()}
@@ -284,7 +288,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
                 <DesignCoordinatorPanel coordinator={c()} view={view()} store={props.store} bare />
                 <DesignTiles designs={designGrid(view())} store={props.store} cacheKey={props.path} class="design-open-grid" onOpen={(label) => props.onSwitch({ kind: "design", label })} />
               </div>
-              <ChatPane fold={chat} waiting={waiting} empty="Message the Creative Director" sessionFile={c().sessionFile} host={hostOf()} name="the Creative Director" author="Creative Director" streaming={c().status === "running"} note="It knows each design and can open its saved page." rows={withPromptItems}>
+              <ChatPane fold={chat} waiting={waiting} problem={box.error()} empty="Message the Creative Director" sessionFile={c().sessionFile} host={hostOf()} name="the Creative Director" author="Creative Director" streaming={c().status === "running"} note="It knows each design and can open its saved page." rows={withPromptItems}>
                 <DesignMessageBox label="Message the Creative Director" placeholder="Message the Creative Director" box={box} api={api} path={props.path} />
               </ChatPane>
             </>

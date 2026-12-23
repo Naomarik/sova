@@ -5,8 +5,9 @@ import type { TranscriptItem } from "../../shared/protocol";
 import { coordinatorMessageRow, designMessageRow, type LookbookRow, type LookbookSend } from "../../shared/lookbook-words";
 import { readHistory } from "./history";
 import { designChatDeleted, designSessions, readDesigns } from "./store";
+import { imageAttachment, MAX_ATTACHMENTS_PER_ROW } from "../attachments";
 import { withoutPages } from "./stream-decode";
-import { COORDINATOR_LANE, keyOfRow } from "./waiting";
+import { COORDINATOR_LANE, sentOfRow } from "./waiting";
 
 /** The note a page between markers leaves behind. */
 export const PAGE_NOTE = "\n(The page is on its card.)\n";
@@ -48,11 +49,14 @@ export function lookbookNormalize(base: Normalize, s: LookbookSession, sends: (s
   let used = new Set<string>();
   /** The listed messages' keys its rows have answered to: one row each. */
   let keyed = new Set<string>();
-  const withKey = (row: LookbookRow, text: string): LookbookRow => {
-    const key = keyOfRow(s.sessionId, s.kind === "design" ? s.label : COORDINATOR_LANE, text, keyed);
-    if (!key) return row;
-    keyed.add(key);
-    return { ...row, key };
+  /** The row as it reads, with the key it was sent under and the pictures attached to it, there or gone. */
+  const asSent = (r: TranscriptItem & { text: string }, row: LookbookRow): TranscriptItem => {
+    const sent = sentOfRow(s.sessionId, s.kind === "design" ? s.label : COORDINATOR_LANE, r.text, keyed);
+    if (!sent) return { ...r, lookbook: row };
+    keyed.add(sent.key);
+    const have = r.attachments ?? [];
+    const attachments = [...have, ...(sent.images ?? []).filter((p) => !have.some((x) => x.path === p)).flatMap((p) => imageAttachment(p) ?? [])].slice(0, MAX_ATTACHMENTS_PER_ROW);
+    return { ...r, ...(attachments.length ? { attachments } : {}), lookbook: { ...row, key: sent.key } };
   };
   return (text, part) => {
     const rows = base(text, part);
@@ -63,14 +67,15 @@ export function lookbookNormalize(base: Normalize, s: LookbookSession, sends: (s
     }
     let left: (LookbookSend & { id: string })[] | null = null;
     return rows.map((r) => {
-      if (r.kind !== "user" || typeof r.text !== "string") return r;
+      const text = r.text;
+      if (r.kind !== "user" || typeof text !== "string") return r;
       const first = seen++ === 0;
-      if (s.kind === "coordinator") return { ...r, lookbook: withKey(coordinatorMessageRow(r.text), r.text) };
+      if (s.kind === "coordinator") return asSent({ ...r, text }, coordinatorMessageRow(text));
       left ??= sends(s).filter((x) => !used.has(x.id));
       const before = new Set(left.map((x) => x.id));
-      const row = designMessageRow(r.text, { first, sends: left });
+      const row = designMessageRow(text, { first, sends: left });
       for (const id of before) if (!left.some((x) => x.id === id)) used.add(id);
-      return row ? { ...r, lookbook: withKey(row, r.text) } : r;
+      return row ? asSent({ ...r, text }, row) : r;
     });
   };
 }

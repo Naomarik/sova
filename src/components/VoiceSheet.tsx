@@ -223,6 +223,7 @@ export function VoiceSheet(props: { onClose(): void }) {
         ref={(el) => trapFocus(el)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
+            e.preventDefault(); // inside a modal view, Esc closes this sheet, never the view
             e.stopPropagation();
             props.onClose();
           }

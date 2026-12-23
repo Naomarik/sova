@@ -31,8 +31,9 @@ export interface Lane {
   hand(m: HeldMessage, again: boolean): Promise<HandedOver>;
   /** Its session file, when it has one. */
   file(): string | null;
-  /** A message of its line won't be delivered. `told`: whoever sent it hears so from its own call. */
-  undelivered?(m: HeldMessage, why: string, told: boolean): void;
+  /** A message of its line won't be delivered. `told`: whoever sent it hears so from its own call. True: its sender knows
+      or will be told, so the page has nothing to give back and it leaves the list. */
+  undelivered?(m: HeldMessage, why: string, told: boolean): boolean | void;
 }
 
 const NOT_TAKEN = "The session didn't take this message.";
@@ -50,6 +51,9 @@ const mine = new Set<string>();
 /** Senders waiting to hear what became of their message. */
 const listeners = new Map<string, { ok(r: { queued: boolean }): void; no(err: Error): void }>();
 const rechecks = new Map<string, NodeJS.Timeout>();
+/** Lines whose session's process went, or whose feed lost frames, since a message was handed over: its feed may never
+    say what became of it, and a queue the process held went with it. */
+const unsure = new Set<string>();
 
 const line = (l: Pick<Lane, "sid" | "id">): readonly HeldMessage[] => readDesigns(l.sid).waiting?.[l.id] ?? [];
 const live = (m: HeldMessage): boolean => m.state !== "undelivered";
@@ -100,18 +104,20 @@ export function noteHandOver(l: Pick<Lane, "sid" | "id">, key: string, a: { body
     if (m?.hidden) return;
     const sent = ((s.sent ??= {})[l.id] ??= []);
     const had = sent.find((x) => x.key === key);
-    if (had) had.body = digest(a.body);
-    else sent.push({ key, at: new Date().toISOString(), body: digest(a.body) });
+    const kept = { body: digest(a.body), ...(m?.by === "user" && m.images?.length ? { images: m.images } : {}) };
+    if (had) Object.assign(had, kept);
+    else sent.push({ key, at: new Date().toISOString(), ...kept });
     if (sent.length > SENT_MAX) sent.splice(0, sent.length - SENT_MAX);
   });
 }
 
-/** The key of the listed message a transcript row is, by its exact text. `used`: keys earlier rows already answered to. */
-export function keyOfRow(sid: string, id: string, text: string, used: ReadonlySet<string>): string | undefined {
+/** The listed message a transcript row is, by its exact text: its key, and the images a person attached to it. `used`:
+    keys earlier rows already answered to. */
+export function sentOfRow(sid: string, id: string, text: string, used: ReadonlySet<string>): { key: string; images?: string[] } | undefined {
   const sent = readDesigns(sid).sent?.[id];
   if (!sent?.some((x) => x.body)) return undefined;
   const d = digest(text);
-  return sent.find((x) => x.body === d && !used.has(x.key))?.key;
+  return sent.find((x) => x.body === d && !used.has(x.key));
 }
 
 /** Join the line. `entry`: how it stands now, for the page; none when this key left the line before. `done`: whether it
@@ -130,7 +136,7 @@ export function enqueue(l: Lane, m: Omit<HeldMessage, "at" | "state">): { entry?
   const done = new Promise<{ queued: boolean }>((ok, no) => listeners.set(keyOf(l, key), { ok, no }));
   // A sender that doesn't wait for it reads the list instead.
   done.catch(() => {});
-  pumpLane(l);
+  laneIdle(l);
   // Behind something: it waits, and its sender hears so now.
   const now = line(l).find((x) => x.key === key);
   if (now && !now.handed) told(l, key, { queued: true });
@@ -187,9 +193,10 @@ async function handOver(l: Lane, m: HeldMessage, again: boolean): Promise<void> 
   laneIdle(l);
 }
 
-/** `key` reached the model. What the Creative Director couldn't send earlier has been told and is behind it now. */
+/** `key` reached the model. */
 function took(l: Pick<Lane, "sid" | "id">, key: string): void {
-  leave(l, (m) => m.key === key || (m.state === "undelivered" && m.by === "coordinator"));
+  unsure.delete(keyOf(l));
+  leave(l, (m) => m.key === key);
 }
 
 /** One message is undelivered from here on, its words kept; Sova's own just goes. */
@@ -197,8 +204,10 @@ function giveBack(l: Lane, key: string, why: string): void {
   const m = line(l).find((x) => x.key === key && live(x));
   if (!m) return;
   mine.delete(keyOf(l, key));
+  if (m.handed) unsure.delete(keyOf(l));
   const heard = told(l, key, new Error(why));
-  if (m.hidden) leave(l, (x) => x.key === key);
+  const known = l.undelivered?.(m, why, heard);
+  if (m.hidden || known) leave(l, (x) => x.key === key);
   else
     change(l, key, (x) => {
       x.state = "undelivered";
@@ -207,7 +216,6 @@ function giveBack(l: Lane, key: string, why: string): void {
       delete x.given;
       delete x.fresh;
     });
-  l.undelivered?.(m, why, heard);
 }
 
 /** The session's feed: a message it was given began its turn. */
@@ -229,6 +237,17 @@ export function giveBackAll(l: Lane, why: string): void {
   for (const m of [...line(l)]) if (live(m)) giveBack(l, m.key, why);
 }
 
+/** Its target goes on, but nothing more should be spent on it now: what still waits here goes back. One its session has
+    already stays, since the model may yet take it. */
+export function giveBackHeld(l: Lane, why: string): void {
+  for (const m of [...line(l)]) if (live(m) && !m.handed) giveBack(l, m.key, why);
+}
+
+/** Its session's process went, or its feed lost frames: what became of a message handed over is read from its file. */
+export function laneUnsure(l: Lane): void {
+  if (line(l).some((m) => live(m) && m.handed)) unsure.add(keyOf(l));
+}
+
 /** Take one message out: it will never be delivered. Only a message nobody is handing over goes. */
 export function takeBack(l: Pick<Lane, "sid" | "id">, key: string): { removed: DesignWaiting } | "handed" | "unknown" {
   const m = line(l).find((x) => x.key === key && !x.hidden);
@@ -240,8 +259,9 @@ export function takeBack(l: Pick<Lane, "sid" | "id">, key: string): { removed: D
 }
 
 /**
- * The target is at rest: the next message goes. One it was handed and hasn't mentioned since (a feed that names no
- * messages, a process that went with it) is looked for in its session file after a while, so nothing waits for ever.
+ * The target is at rest: the next message goes. One it was handed and hasn't mentioned since is looked for in its session
+ * file every so often, and leaves the line as taken when it is there. It is given back only when nothing could still hand
+ * it to the model: its session's process went, and its file doesn't hold it. Silence alone says nothing.
  */
 export function laneIdle(l: Lane): void {
   pumpLane(l);
@@ -250,16 +270,17 @@ export function laneIdle(l: Lane): void {
   const head = line(l).find(live)!.key;
   const t = setTimeout(() => {
     rechecks.delete(k);
-    const now = line(l).find(live);
-    if (!now || handing.has(k) || l.working()) return;
-    if (now.key !== head) return laneIdle(l);
+    if (handing.has(k) || l.working()) return;
+    // At rest all this while: whatever it was given before is over.
     l.atRest();
-    const file = l.file();
-    if (now.handed) {
+    const now = line(l).find(live);
+    if (!now) return;
+    if (now.key === head && now.handed) {
+      const file = l.file();
       if (now.given && file && sessionHolds(file, { text: now.given.body, from: now.given.from })) took(l, now.key);
-      else giveBack(l, now.key, NOT_TAKEN);
+      else if (unsure.has(k)) giveBack(l, now.key, NOT_TAKEN);
     }
-    pumpLane(l);
+    laneIdle(l);
   }, recheckMs);
   t.unref?.();
   rechecks.set(k, t);
@@ -271,5 +292,6 @@ export function forgetLanes(): void {
   rechecks.clear();
   handing.clear();
   mine.clear();
+  unsure.clear();
   listeners.clear();
 }

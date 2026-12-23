@@ -23,7 +23,7 @@ import {
   useDesignStore,
   type DesignStore,
 } from "../lib/design-store";
-import { hasQueued, undeliveredLine, undeliveredOf,
+import {
   batchLine,
   briefTitle,
   lookbookTitle,
@@ -43,11 +43,14 @@ import { hasQueued, undeliveredLine, undeliveredOf,
   designReadsQueued,
   designStatusWord,
   designWaitLine,
+  hasQueued,
   parentsLine,
   setupBlocked,
   setupCount,
   setupSummary,
   statusCounts,
+  undeliveredLine,
+  undeliveredOf,
   type DesignRunView,
 } from "../lib/design-ui";
 import { designPageText } from "../lib/design-store";

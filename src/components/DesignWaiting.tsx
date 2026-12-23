@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, type Accessor } from "solid-js";
 import type { DesignWaiting } from "../../shared/design";
 import type { TranscriptItem } from "../../shared/protocol";
-import { HANDOVER_MS, nextHeld, NOTHING_HELD, waitingRows, type Held, type Outbox, type OutboxApi, type WaitingRow } from "../lib/design-outbox";
+import { nextHeld, NOTHING_HELD, waitingRows, type Held, type Outbox, type OutboxApi, type WaitingRow } from "../lib/design-outbox";
 import { queueRowActions } from "../lib/queue-actions";
 import { MessageActions } from "./MessageActions";
 import { LookbookMessage } from "./MessageRows";
@@ -10,7 +10,7 @@ import { LookbookMessage } from "./MessageRows";
 export interface WaitingChat {
   rows(transcript: readonly TranscriptItem[]): WaitingRow[];
   removing: Accessor<readonly string[]>;
-  remove(key: string): void;
+  remove(row: WaitingRow): void;
   sends: Accessor<number>;
 }
 
@@ -23,15 +23,26 @@ export function createWaitingChat(o: { box: Outbox; api: OutboxApi; waiting: Acc
   }, NOTHING_HELD);
   // One that left and never shows in the transcript goes after a while.
   createEffect(() => {
-    if (!held().left.length) return;
-    const t = setTimeout(() => setTick((n) => n + 1), HANDOVER_MS + 50);
+    const next = Math.min(...held().left.map((x) => x.until));
+    if (next === Infinity) return;
+    const t = setTimeout(() => setTick((n) => n + 1), Math.max(0, next - Date.now()) + 50);
     onCleanup(() => clearTimeout(t));
   });
-  createEffect(on(o.waiting, (list) => o.box.settle(list, o.api)));
+  createEffect(
+    on(o.waiting, (list) => {
+      let t: ReturnType<typeof setTimeout> | undefined;
+      const settle = () => {
+        const again = o.box.settle(list, o.api);
+        if (again !== null) t = setTimeout(settle, again);
+      };
+      settle();
+      onCleanup(() => clearTimeout(t));
+    }),
+  );
   return {
     rows: (transcript) => waitingRows(held(), o.box.local(), o.box.own, transcript, o.where, o.box.restored()),
     removing: o.box.removing,
-    remove: (key) => void o.box.remove(key, o.api),
+    remove: (row) => void o.box.remove(row.key, o.api, { undelivered: row.state === "undelivered" }),
     sends: o.box.sends,
   };
 }
@@ -44,19 +55,23 @@ export function DesignWaitingRows(props: { rows: readonly WaitingRow[]; chat: Wa
     <For each={keys()}>
       {(key) => {
         const row = createMemo<WaitingRow>((prev) => props.rows.find((r) => r.key === key) ?? prev, props.rows.find((r) => r.key === key)!);
-        const actions = () => (row().canRemove ? queueRowActions({ id: key, state: "queued", text: row().text }, { removing: props.chat.removing(), sharedQueue: [], remove: props.chat.remove }) : []);
+        const actions = () => {
+          if (!row().canRemove) return [];
+          const items = queueRowActions({ id: key, state: "queued", text: row().text }, { removing: props.chat.removing(), sharedQueue: [], remove: () => props.chat.remove(row()) });
+          return row().state === "undelivered" ? items.map((i) => ({ ...i, label: "Remove this message" })) : items;
+        };
         return (
           <div class="message-actions-host">
             <LookbookMessage
               row={{ from: row().by === "coordinator" ? "coordinator" : "you", where: row().where, words: row().text }}
-              state={row().state === "sent" ? undefined : (row().state as DesignWaiting["state"])}
+              state={row().state}
               error={row().error}
               time={row().at}
               attachments={row().images.map((x) => ({ path: x.path, name: x.name, mimeType: x.mimeType, available: true, ...(x.size ? { size: x.size } : {}) }))}
             />
             {/* A row with nothing to press keeps the strip's height, so becoming Queued moves nothing. */}
             <Show when={actions().length > 0} fallback={<div class="message-actions message-actions-end" aria-hidden="true" />}>
-              <MessageActions label="Actions for your queued message" align="end" items={actions()} />
+              <MessageActions label={row().state === "undelivered" ? "Actions for this message" : "Actions for your queued message"} align="end" items={actions()} />
             </Show>
           </div>
         );

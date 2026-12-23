@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { after, afterEach, beforeEach, test } from "node:test";
 import type { DesignModelChoice, DesignRecord, DesignRun } from "../../shared/design";
 import type { ToolSpec } from "../../shared/harness";
+import type { CoordinatorNews } from "./coordinator";
 import type { DesignPicture } from "./pictures";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-coordinator-"));
@@ -17,13 +18,13 @@ after(() => rmSync(agentDir, { recursive: true, force: true }));
 const PNG = new Uint8Array([137, 80, 78, 71]);
 let n = 0;
 let parent = { sessionId: "", path: "" };
-let log: { starts: { key: string; model: string }[]; stops: string[]; sends: { text: string; key: string }[]; launches: { brief: string; pictures: DesignPicture[] }[]; looks: unknown[]; news: unknown[]; verbs: { verb: string; body: unknown; caller: { granted?: true } }[]; sites: string[]; delivered: unknown[] };
+let log: { starts: { key: string; model: string }[]; stops: string[]; sends: { text: string; key: string }[]; failed: number; launches: { brief: string; pictures: DesignPicture[] }[]; looks: unknown[]; news: unknown[]; verbs: { verb: string; body: unknown; caller: { granted?: true } }[]; sites: string[]; delivered: unknown[] };
 type Outcome = Awaited<ReturnType<typeof import("./browse").designBrowse>>;
 let nextBrowse: Outcome;
 let workerState: "running" | "idle" | "ended";
 let lastTask = "";
 let readLook: (a: { key: string; png: Uint8Array; url: string }) => Promise<{ text: string; model: string } | "none">;
-let turnListener: (() => void) | null = null;
+let turnListener: ((news?: CoordinatorNews) => void) | null = null;
 let capture: (...a: unknown[]) => Promise<never>;
 let describingNow = false;
 let browseCalls = 0;
@@ -34,6 +35,10 @@ let lookedAt: string[] = [];
 let designList: DesignRecord[] = [];
 /** Whether a send lands behind a turn under way (queued) or starts one. */
 let sendQueued = false;
+/** While set, a start waits for it. */
+let startGate: Promise<void> | null = null;
+/** Every send is refused. */
+let sendFails = false;
 const DESIGN_A = { label: "A", direction: "D0", model: "zai/m0", parents: [], status: "ready", route: "tool", versions: [{ n: 1, at: "t", chars: 50000, note: { layout: "l", sections: "s", type: "t", color: "c" } }], vision: true, createdAt: "", updatedAt: "", runId: "r" } as unknown as DesignRecord;
 
 const model = (ref: string, over: Partial<DesignModelChoice> = {}): DesignModelChoice => ({ ref, name: ref, design: true, coordinator: false, vision: true, route: "tool", ...over });
@@ -45,7 +50,7 @@ const runWith = (designers: number, directions: number, over: Partial<DesignRun>
 
 beforeEach(() => {
   parent = { sessionId: `sid${++n}`, path: join(agentDir, `p${n}.jsonl`) };
-  log = { starts: [], stops: [], sends: [], launches: [], looks: [], news: [], verbs: [], sites: [], delivered: [] };
+  log = { starts: [], stops: [], sends: [], failed: 0, launches: [], looks: [], news: [], verbs: [], sites: [], delivered: [] };
   workerState = "idle";
   turnListener = null;
   describingNow = false;
@@ -56,14 +61,28 @@ beforeEach(() => {
   lookedAt = [];
   designList = [DESIGN_A];
   sendQueued = false;
+  startGate = null;
+  sendFails = false;
   capture = async () => ({ kind: "refused", message: "no capture in this test" }) as never;
   readLook = async () => ({ text: "Calm navy on white.", model: "zai/vision" });
   nextBrowse = { kind: "pictures", url: "/settings", origin: "http://127.0.0.1:4810", outline: "OUTLINE", signedIn: false, shots: [{ size: "desktop", png: PNG, viewport: { w: 1440, h: 960 } }] };
   setCoordinatorPorts({
     workers: () => ({
-      start: async (req) => ((lastTask = req.task ?? ""), log.starts.push({ key: req.key, model: (req.spec as { model?: string }).model ?? "" }), { chatId: `worker-${parent.sessionId}-${log.starts.length}`, sessionFile: "/w.jsonl" }),
+      start: async (req) => ((lastTask = req.task ?? ""), log.starts.push({ key: req.key, model: (req.spec as { model?: string }).model ?? "" }), await startGate, log.starts.length > 1 && (workerState = "idle"), { chatId: `worker-${parent.sessionId}-${log.starts.length}`, sessionFile: "/w.jsonl" }),
       stop: async (c) => void log.stops.push(c),
-      send: async (_c, i) => (log.sends.push(i), { queued: sendQueued }),
+      // As a real session tells it: the message begins a turn, and that turn ends.
+      send: async (_c, i) => {
+        if (sendFails) {
+          log.failed++;
+          throw new Error("It won't reopen.");
+        }
+        log.sends.push(i);
+        if (!sendQueued) {
+          turnListener?.({ taken: i.key });
+          turnListener?.({ turnOver: {} });
+        }
+        return { queued: sendQueued };
+      },
       state: () => workerState,
       watch: (_c, fn) => ((turnListener = fn), () => {}),
     }),
@@ -137,6 +156,10 @@ const startRefused = async (run: DesignRun, label: RegExp) => {
 };
 const start = (run: DesignRun) => startBrief(parent, run.id, { rev: brief(run.id).rev });
 const ask = (over: Record<string, unknown> = {}) => ({ topic: "Which prices?", ask: "Lead with which?", options: [{ label: "Monthly", tradeoff: "as today" }, { label: "Yearly", tradeoff: "cheaper" }], recommendation: { choice: "Monthly", why: "matches" }, ...over });
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(ok(), "never happened");
+};
 const turnEnds = () => {
   workerState = "running";
   turnListener!();
@@ -845,19 +868,19 @@ test("a pick sent in the turn before it hears of a skill added late keeps that s
   const t = await started(run);
   // It is at work preparing the brief: the news queues behind its turn.
   workerState = "running";
-  sendQueued = true;
   const tokens = await kit("tokens");
   await (await mainChat())({ op: "edit", skills: [tokens.dir] });
-  assert.match(log.sends.at(-1)!.text, /Take this into the brief you are preparing\./);
+  assert.equal(log.sends.length, 0, "it waits for the turn under way to end");
   const r = await t.design_brief({ baseRev: 0, summary: "S", skills: ["brand"] });
   assert.match(textOf(r), /Kept tokens in skills: the user added it to this run after your last message\./);
   assert.deepEqual(brief(run.id).skills, ["brand", "tokens"]);
   // Having heard, a pick without it stands.
   await t.design_brief({ baseRev: brief(run.id).textRev, skills: ["brand"] });
   assert.deepEqual(brief(run.id).skills, ["brand"]);
+  turnEnds();
+  await until(() => log.sends.length > 0);
+  assert.match(log.sends[0]!.text, /Take this into the brief you are preparing\./);
   // Heard at once (its turn starts with the news): its first pick may leave the skill out.
-  workerState = "idle";
-  sendQueued = false;
   const more = await kit("motion");
   await (await mainChat())({ op: "edit", skills: [more.dir] });
   await t.design_brief({ baseRev: brief(run.id).textRev, skills: ["brand"] });
@@ -1693,3 +1716,334 @@ test("a written file handed over after Start Creative Director is told to it by 
   assert.ok(log.launches[0]!.brief.includes("The audit's findings."), "the material rides in what Start sends");
   assert.deepEqual(runOf(parent.sessionId, run.id)!.material!.map((m) => [m.name, m.text]), [[name, "The audit's findings."]]);
 });
+
+// ---- its line of waiting messages -----------------------------------------------------------------
+
+const { forgetLanes } = await import("./waiting");
+const { lookbookNormalize } = await import("./transcript");
+const { sendCoordinator, takeBackCoordinator } = await import("./coordinator");
+/** What the page sees waiting for the Creative Director. */
+const waits = () => (viewOf(parent.sessionId).coordinator?.waiting ?? []).map((m) => `${m.text}: ${m.state}${m.handed ? ", handed" : ""}`);
+const box = (text: string, key: string) => sendCoordinator(parent, { text, key, vouches: true });
+const settled = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+test("two messages at once to a Creative Director whose session ended start it once and arrive in order", async () => {
+  await started(runWith(2, 3));
+  workerState = "ended";
+  let open!: () => void;
+  startGate = new Promise((r) => (open = r));
+  const m1 = messageCoordinator(parent, "m1", "k1");
+  const m2 = messageCoordinator(parent, "m2", "k2");
+  await settled();
+  assert.equal(log.starts.length, 2, "its first session, and one for both messages");
+  assert.deepEqual(waits(), ["m1: sending, handed", "m2: queued"]);
+  assert.equal(takeBackCoordinator(parent, "k1"), "handed");
+  open();
+  assert.deepEqual(await Promise.all([m1, m2]), [{ queued: false }, { queued: true }]);
+  await settled();
+  assert.equal(log.starts.length, 2);
+  assert.match(lastTask, /\nm1\nu-[0-9a-f]{12}>>>$/);
+  assert.deepEqual(log.sends.map((x) => /\nm2\n/.test(x.text)), [true]);
+  assert.deepEqual(waits(), []);
+});
+
+test("a busy Creative Director's messages wait in order, Sova's own among them unlisted; Remove takes one out", async () => {
+  const run = runWith(2, 3, { skills: [await kit("brand")] });
+  await started(run);
+  workerState = "running";
+  assert.equal(box("one", "k1")?.state, "queued");
+  await (await mainChat())({ op: "edit", skills: [(await kit("tokens")).dir] });
+  box("two", "k2");
+  await tellCoordinator(parent, "from the main chat", "k3");
+  assert.deepEqual(waits(), ["one: queued", "two: queued", "from the main chat: queued"]);
+  assert.equal(log.sends.length, 0);
+  // Its page reads the list from disk after a restart too.
+  forgetDesignCache();
+  assert.equal(waits().length, 3);
+  assert.equal((takeBackCoordinator(parent, "k2") as { removed: { text: string } }).removed.text, "two");
+  assert.equal(takeBackCoordinator(parent, "k2"), "unknown");
+  assert.equal(box("two", "k2"), undefined, "the same send again never brings it back");
+  turnEnds();
+  await until(() => log.sends.length >= 3);
+  // Then, with nothing left waiting, the one reminder of its unwritten brief.
+  assert.deepEqual(log.sends.slice(0, 3).map((x) => (/\none\n/.test(x.text) ? "one" : /design skills/.test(x.text) ? "skills" : /from the main chat/.test(x.text) ? "main" : "?")), ["one", "skills", "main"]);
+  assert.equal(takeBackCoordinator(parent, "k1"), "unknown", "once taken there is nothing to remove");
+  // The row it became carries the sender's key, so the page never shows the message twice.
+  const rows = lookbookNormalize(() => log.sends.slice(0, 3).map((x, i) => ({ id: `e${i}`, kind: "user" as const, text: x.text })), { sessionId: parent.sessionId, kind: "coordinator" })("", "snapshot");
+  assert.deepEqual(rows.map((x) => [x.lookbook?.words, x.lookbook?.key]), [["one", "k1"], [undefined, undefined], ["from the main chat", "k3"]]);
+});
+
+for (const [how, act, why] of [
+  ["its session's end", () => ((workerState = "ended"), turnListener!()), /session ended before it took this message/],
+  ["a reply that failed", () => ((workerState = "idle"), turnListener!({ turnOver: { failed: "usage limit reached" } })), /usage limit reached/],
+  ["another model taking over", async () => {
+    const next = runWith(2, 3);
+    next.setup.models[0] = model("zai/other", { design: false, coordinator: true });
+    changeDesigns(parent.sessionId, (s) => void s.runs.push(next));
+    await startCoordinator(parent, next, "/cwd");
+  }, /took over before this message was taken/],
+] as const)
+  test(`${how} while messages wait for the Creative Director delivers none and keeps every word`, async () => {
+    await started(runWith(2, 3));
+    workerState = "running";
+    turnListener!();
+    box("one", "k1");
+    box("two", "k2");
+    await act();
+    await settled();
+    assert.equal(log.sends.length, 0);
+    assert.deepEqual(waits(), ["one: undelivered", "two: undelivered"]);
+    assert.match(viewOf(parent.sessionId).coordinator!.waiting![0]!.error!, why);
+  });
+
+test("messages waiting for the Creative Director when Sova stops go once it is back", async () => {
+  await started(runWith(2, 3));
+  workerState = "running";
+  box("one", "k-after-stop");
+  forgetLanes();
+  forgetDesignCache();
+  workerState = "idle";
+  const { reattachCoordinators } = await import("./coordinator");
+  reattachCoordinators();
+  await settled();
+  // Every chat of this file came back with it: only this one's message counts here.
+  assert.deepEqual(waits(), []);
+  assert.equal(log.sends.filter((x) => x.key === "user:k-after-stop").length, 1);
+});
+
+test("a message taken back stops the brief waiting for it, and asking because of it; one still waiting holds Start", async () => {
+  const run = runWith(2, 3);
+  await ready(run);
+  await editBrief(parent, run.id, { field: "prompt", text: "My own words." });
+  await settled();
+  workerState = "running";
+  turnListener!();
+  box("make it shorter", "k1");
+  assert.equal(brief(run.id).conflict?.cause, "told");
+  takeBackCoordinator(parent, "k1");
+  assert.equal(brief(run.id).conflict, null, "nobody was told anything");
+  turnEnds();
+  await start(run);
+  assert.equal(log.launches[0]!.brief, "My own words.");
+});
+
+test("a design_send that waits and is then never delivered reaches the Creative Director with its next message", async () => {
+  await started(runWith(2, 3));
+  const { noteUndelivered } = await import("./coordinator");
+  noteUndelivered(parent.sessionId, "A", "bigger type", "Design A was stopped before it took this message.");
+  assert.equal(log.sends.length, 0, "it wakes nothing");
+  await messageCoordinator(parent, "go on", "k1");
+  assert.match(log.sends[0]!.text, /Your message to A was not delivered \("bigger type"\)\. Design A was stopped/);
+});
+
+test("the routes: a send answers with its place in the line, Remove with the message or why not, and only the page attaches images", async () => {
+  const { Hono } = await import("hono");
+  const { mountCoordinatorRoutes } = await import("./coordinator-routes");
+  const { setOwnImageDepsForTest } = await import("./asset-routes");
+  const { SESSIONS_DIR } = await import("../paths");
+  const { pageHeaders } = await import("../testing/page");
+  const { mkdirSync } = await import("node:fs");
+  const sid = `01a2b3c4-0000-7000-8000-${String(++n).padStart(12, "0")}`;
+  mkdirSync(join(SESSIONS_DIR, "--wait--"), { recursive: true });
+  parent = { sessionId: sid, path: join(SESSIONS_DIR, "--wait--", `2026-12-01T00-00-00-000Z_${sid}.jsonl`) };
+  writeFileSync(parent.path, "");
+  await started(runWith(2, 3));
+  const app = new Hono();
+  mountCoordinatorRoutes(app);
+  const q = `?path=${encodeURIComponent(parent.path)}`;
+  const post = async (body: unknown, headers: Record<string, string> = pageHeaders()) => {
+    const res = await app.request(`/api/design/coordinator/message${q}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    return { status: res.status, body: (await res.json()) as { waiting?: { state: string; images?: string[] } } };
+  };
+  const drop = async (key: string) => (await app.request(`/api/design/coordinator/waiting/${key}${q}`, { method: "DELETE", headers: pageHeaders() })).status;
+  workerState = "running";
+  assert.equal((await post({ text: "hello", key: "k1" })).body.waiting?.state, "queued");
+  assert.equal(await drop("k1"), 200);
+  assert.equal(await drop("k1"), 404);
+  assert.deepEqual(await post({ text: "hello", key: "k1" }), { status: 200, body: {} });
+  const pic = `/tmp/sova-test-cd-${process.pid}.png`;
+  writeFileSync(pic, REAL_PNG);
+  const v = { bytes: new Uint8Array(REAL_PNG), w: 1, h: 1 };
+  setOwnImageDepsForTest({ context: async () => ({}) as never, draw: async (_c, images) => images.map(() => ({ width: 80, height: 60, full: v, small: v, describe: v }) as never) });
+  try {
+    assert.equal((await post({ text: "", key: "k2", images: [pic] }, { "x-sova-token": "t" })).status, 403);
+    assert.deepEqual((await post({ text: "like this", key: "k2", images: [pic] })).body.waiting?.images, [pic]);
+    turnEnds();
+    for (let i = 0; i < 200 && !log.sends.length; i++) await new Promise((r) => setTimeout(r, 5));
+    const sent = log.sends[0] as { text: string; images?: unknown[] };
+    assert.match(sent.text, /\nlike this\nu-[0-9a-f]{12}>>>\n\n\[The user added an image of their own: a1\./);
+    assert.equal(sent.images?.length, 1);
+    const read = () => lookbookNormalize(() => [{ id: "e", kind: "user" as const, text: sent.text }], { sessionId: sid, kind: "coordinator" })("", "snapshot")[0]!;
+    const row = read().lookbook!;
+    // The picture stays on the row, from the server's own note of it: a model that reads none leaves none in the session.
+    assert.deepEqual(read().attachments?.map((x) => [x.path, x.available]), [[pic, true]]);
+    rmSync(pic);
+    assert.deepEqual([read().lookbook!.words, read().attachments?.[0]!.available], ["like this", false], "the row still draws once the file is gone");
+    assert.equal(row.words, "like this", "the person's bubble holds their words alone");
+    assert.match(row.note!, /added an image of their own/);
+  } finally {
+    setOwnImageDepsForTest(null);
+    rmSync(pic, { force: true });
+  }
+});
+
+test("what the main chat passed on and never arrived is told in its next lookbook call, once, and leaves the list; a call that fails leaves it", async () => {
+  await started(runWith(2, 3));
+  const main = await mainChat();
+  workerState = "running";
+  assert.match(await main({ op: "tell", text: "bigger prices" }), /^Passed on\./);
+  workerState = "ended";
+  turnListener!();
+  assert.deepEqual(waits(), ["bigger prices: undelivered"]);
+  await assert.rejects(main({ op: "nonsense" }));
+  assert.deepEqual(waits(), ["bigger prices: undelivered"]);
+  assert.match(await main({ op: "read" }), /Not passed on to the Creative Director: "bigger prices"\. The Creative Director's session ended before it took this message\./);
+  assert.deepEqual(waits(), []);
+  assert.doesNotMatch(await main({ op: "read" }), /Not passed on/);
+});
+
+test("a pass-on's list row is the person's words alone; what Sova says of its pictures only goes with it", async () => {
+  await started(runWith(2, 3));
+  workerState = "running";
+  void tellCoordinator(parent, "like this", "k1", [], { line: "[The user added an image of their own: a1.]", paths: ["/tmp/a.png"] });
+  const w = viewOf(parent.sessionId).coordinator!.waiting![0]!;
+  assert.deepEqual([w.text, w.images], ["like this", ["/tmp/a.png"]]);
+  turnEnds();
+  await until(() => log.sends.length > 0);
+  assert.match(log.sends[0]!.text, /\nlike this\nu-[0-9a-f]{12}>>>\n\n\[The user added an image of their own: a1\.\]/);
+});
+
+test("Start Creative Director while its ended session is being started again for a message is refused, never a second session", async () => {
+  await started(runWith(2, 3));
+  workerState = "ended";
+  let open!: () => void;
+  startGate = new Promise((r) => (open = r));
+  const sent = messageCoordinator(parent, "m1", "k1");
+  const next = runWith(2, 3);
+  changeDesigns(parent.sessionId, (s) => void s.runs.push(next));
+  await assert.rejects(startCoordinator(parent, next, "/cwd"), /already being started/);
+  open();
+  await sent;
+  assert.equal(log.starts.length, 2);
+});
+
+test("a restart in the middle of starting an ended Creative Director again takes up that start under its own key", async () => {
+  await started(runWith(2, 3));
+  workerState = "ended";
+  startGate = new Promise(() => {});
+  void messageCoordinator(parent, "m1", "k1").catch(() => {});
+  await settled();
+  const key = log.starts.at(-1)!.key;
+  // Another server: its memory is new, and what it reads is what the first one wrote.
+  const { forgetCoordinatorMemory, reattachCoordinators } = await import("./coordinator");
+  forgetLanes();
+  forgetCoordinatorMemory();
+  forgetDesignCache();
+  startGate = null;
+  reattachCoordinators();
+  await until(() => waits().length === 0);
+  assert.deepEqual(log.starts.filter((x) => x.key.startsWith(parent.sessionId)).slice(1).map((x) => x.key), [key, key], "the same start asked for twice is one session to the registry");
+});
+
+test("a turn's end with a message waiting reminds of nothing yet: the message goes first, and the brief's reminder comes once, after it", async () => {
+  await started(runWith(2, 3));
+  workerState = "running";
+  turnListener!();
+  box("one", "k1");
+  sendQueued = true;
+  workerState = "idle";
+  turnListener!();
+  await until(() => log.sends.length === 1);
+  await settled();
+  assert.match(log.sends[0]!.text, /\none\n/, "the person's message, not the reminder");
+  sendQueued = false;
+  turnListener!({ taken: log.sends[0]!.key });
+  turnEnds();
+  await until(() => log.sends.length === 2);
+  assert.match(log.sends[1]!.text, /no Design Brief/);
+  turnEnds();
+  await settled();
+  assert.equal(log.sends.length, 2, "one reminder");
+});
+
+test("a turn that ends once the brief is written settles it: no reminder, and Start may go", async () => {
+  const run = runWith(2, 3);
+  const t = await started(run);
+  workerState = "running";
+  turnListener!();
+  await t.design_brief({ baseRev: 0, summary: "S", prompt: "The whole prompt." });
+  workerState = "idle";
+  turnListener!();
+  await settled();
+  assert.equal(log.sends.length, 0);
+  await start(run);
+  assert.equal(log.launches.length, 1);
+});
+
+test("a turn that ends with no brief while a message waits asks for nothing: when that message's turn writes the brief, no reminder ever comes", async () => {
+  const run = runWith(2, 3);
+  const t = await started(run);
+  workerState = "running";
+  turnListener!();
+  box("one", "k1");
+  sendQueued = true;
+  turnListener!({ turnOver: {} });
+  workerState = "idle";
+  turnListener!();
+  await until(() => log.sends.length === 1);
+  turnListener!({ taken: log.sends[0]!.key });
+  workerState = "running";
+  turnListener!();
+  await t.design_brief({ baseRev: 0, summary: "S", prompt: "The whole prompt." });
+  sendQueued = false;
+  turnListener!({ turnOver: {} });
+  workerState = "idle";
+  turnListener!();
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(log.sends.length, 1, "a reminder put in the line at the first turn's end would go now, for a brief already written");
+  assert.equal(runOf(parent.sessionId, run.id)!.error, undefined);
+});
+
+test("a turn that ends with no brief while a message waits reminds of nothing until that message's own turn has ended", async () => {
+  await started(runWith(2, 3));
+  workerState = "running";
+  turnListener!();
+  box("one", "k1");
+  sendQueued = true;
+  turnListener!({ turnOver: {} });
+  workerState = "idle";
+  turnListener!();
+  await until(() => log.sends.length === 1);
+  // Handed over and running: still nothing to remind of.
+  turnListener!({ taken: log.sends[0]!.key });
+  workerState = "running";
+  turnListener!();
+  await settled();
+  assert.deepEqual(log.sends.map((x) => /no Design Brief/.test(x.text)), [false]);
+  sendQueued = false;
+  workerState = "idle";
+  turnListener!();
+  await until(() => log.sends.length === 2);
+  assert.match(log.sends[1]!.text, /no Design Brief/);
+});
+
+for (const [how, act] of [
+  ["is taken back", async () => void takeBackCoordinator(parent, "k1")],
+  ["can't be handed over", async () => void (sendFails = true)],
+] as const)
+  test(`the reminder put off for a waiting message comes after all when that message ${how}, once`, async () => {
+    await started(runWith(2, 3));
+    workerState = "running";
+    turnListener!();
+    box("one", "k1");
+    turnListener!({ turnOver: {} });
+    workerState = "idle";
+    turnListener!();
+    await act();
+    await until(() => log.sends.some((x) => /no Design Brief/.test(x.text)) || log.failed > 1);
+    await settled();
+    assert.equal(log.sends.length + log.failed, sendFails ? 2 : 1, "the reminder, once");
+    if (sendFails) assert.deepEqual(waits(), ["one: undelivered"]);
+  });

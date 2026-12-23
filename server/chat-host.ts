@@ -423,13 +423,7 @@ export class ChatHostRouter {
     this.workers = new WorkerRegistry(procs, deps.workersDir ? { dir: deps.workersDir } : {});
     installCoordinatorRegistry({
       workers: (parent) => this.workers.bind(parent),
-      status: (chatId) => {
-        const rec = this.workers.record(chatId);
-        if (!rec) return undefined;
-        if (rec.state === "ended") return "ended";
-        const m = this.get(rec.path)?.mirror;
-        return m?.running || m?.starting || m?.compacting ? "running" : "idle";
-      },
+      status: (chatId) => this.workerStatus(chatId),
     });
     installDesignHost({
       workers: (parent) => this.workers.bind(parent),
@@ -832,6 +826,16 @@ export class ChatHostRouter {
   /** The take-back of this path's chat, if one of it was left running (bounded). */
   settled(path: string): Promise<void> {
     return this.takenBack(path);
+  }
+  /** A worker chat's state for the Lookbook's Creative Director. Not by `get`, which answers for ordinary chats only:
+      through it a worker's own turns never showed. */
+  private workerStatus(chatId: string): "running" | "idle" | "ended" | undefined {
+    const rec = this.workers.record(chatId);
+    if (!rec) return undefined;
+    if (rec.state === "ended") return "ended";
+    const h = this.remotes.get(rec.path);
+    const m = h && !h.closed ? h.mirror : undefined;
+    return m?.running || m?.starting || m?.compacting ? "running" : "idle";
   }
   get(path: string): ChatHandle | undefined {
     const h = this.remotes.get(path);

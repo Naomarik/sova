@@ -17,6 +17,8 @@
     "DELETE /api/claude/accounts/:id": {"need":"admin","is":"opted-out"},
     "DELETE /api/claude/accounts/flow": {"need":"admin","is":"opted-out"},
     "DELETE /api/design/:label": {"need":"full","is":"command","ids":["design.delete"]},
+    "DELETE /api/design/:label/waiting/:key": {"need":"full","is":"command","ids":["design.waiting.remove"]},
+    "DELETE /api/design/coordinator/waiting/:key": {"need":"full","is":"command","ids":["design.coordinator.waiting.remove"]},
     "DELETE /api/extensions/:id": {"need":"full","is":"trust-grants"},
     "DELETE /api/login-reservations/groups/:id": {"need":"admin","is":"command","ids":["login-reservations.group.delete"]},
     "DELETE /api/mcp/rows/:id": {"need":"full","is":"trust-grants"},

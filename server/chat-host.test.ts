@@ -1462,3 +1462,24 @@ test("a chat's MCP list, asked while it opens, is answered before its open is, s
   // A folder with no servers lists none: the server's own answer, as request() frames it.
   assert.deepEqual(answers, [{ method: "mcp.list", frame: { t: "answer", id: "q1", ok: true, result: { v: 1, servers: [] } } }]);
 });
+
+test("a Lookbook's Creative Director at work reads as running, though its chat is no ordinary one", async () => {
+  const t = setup();
+  const inside = t.router as unknown as { workers: { record(id: string): unknown }; remotes: Map<string, unknown>; workerPaths: Set<string>; workerStatus(id: string): string | undefined };
+  const mirror = { running: false, starting: false, compacting: false };
+  const rec = { chatId: "cd", path: "/w/cd.jsonl", state: "open" };
+  inside.workers.record = (id) => (id === "cd" ? rec : undefined);
+  inside.workerPaths.add(rec.path);
+  inside.remotes.set(rec.path, { closed: false, path: rec.path, mirror });
+  try {
+    assert.equal(t.router.get(rec.path), undefined, "never handed out as an ordinary chat");
+    assert.equal(inside.workerStatus("cd"), "idle");
+    mirror.running = true;
+    assert.equal(inside.workerStatus("cd"), "running");
+    assert.equal(inside.workerStatus("other"), undefined);
+    rec.state = "ended";
+    assert.equal(inside.workerStatus("cd"), "ended");
+  } finally {
+    inside.remotes.delete(rec.path);
+  }
+});

@@ -39,16 +39,22 @@ export interface WaitingRow {
   where: DesignWaiting["where"];
   by: DesignWaiting["by"];
   at: string;
-  /** sent: it left the list and its transcript row hasn't come yet. */
-  state: DesignWaiting["state"] | "sent";
+  /** Where it stands, or stood when it left the list and its transcript row hasn't come yet. */
+  state: DesignWaiting["state"];
   error?: string;
   images: UploadResult[];
-  /** The server can still take it back. */
+  /** The server can still take it back: a queued one of the person's, or another sender's that never arrived. */
   canRemove: boolean;
 }
 
-/** How long a message that left the list waits for its transcript row (its session may have been replaced). */
+/** How long a message its session was given waits for its transcript row (the session may have been replaced). */
 export const HANDOVER_MS = 8000;
+/** The same for one last heard of as only queued: taken back or dropped somewhere else, or taken so fast that its
+    hand-over was never heard of, and then its row is here at once. */
+export const QUEUED_GONE_MS = 1500;
+
+/** How long undelivered words are left to the page that sent them, before any other page with this box open takes them. */
+export const OTHERS_WAIT_MS = 4000;
 
 // ---- pure rules ----------------------------------------------------------------------------------
 
@@ -69,7 +75,10 @@ export const imageAt = (path: string): UploadResult => {
 };
 
 /** The reason a message came back, then where its words are. */
-export const cameBack = (why: string): string => `${why.trim().replace(/[.\s]*$/, ".")} Your message is back in the box.`;
+const BACK = "Your message is back in the box.";
+export const cameBack = (why: string): string => `${why.trim().replace(/[.\s]*$/, ".")} ${BACK}`;
+/** The same for a line that is cut at its end (the folded chat's bar): what happened to the words first. */
+export const cameBackShort = (error: string): string => (error.endsWith(BACK) ? `${BACK} ${error.slice(0, -BACK.length).trim()}` : error);
 
 /** The words of an undelivered entry that go back to this box: a person's own, typed here or in Refine. */
 export const returnsToBox = (w: DesignWaiting): boolean => w.state === "undelivered" && w.by === "user";
@@ -77,20 +86,26 @@ export const returnsToBox = (w: DesignWaiting): boolean => w.state === "undelive
 /** The waiting messages as they stood, plus the ones that left the list and haven't been seen in the transcript. */
 export interface Held {
   listed: readonly DesignWaiting[];
-  left: readonly { was: WaitingRow; since: number }[];
+  left: readonly { was: WaitingRow; until: number }[];
 }
 export const NOTHING_HELD: Held = { listed: [], left: [] };
 
+/** The main chat's own files may not be ones this page can show: they are counted in its words instead. */
+const shownWords = (w: DesignWaiting): string => {
+  const n = w.by === "user" ? 0 : (w.images?.length ?? 0);
+  return [w.text, n ? `${n} image${n === 1 ? "" : "s"}` : ""].filter(Boolean).join("\n\n");
+};
+
 const listedRow = (w: DesignWaiting, own?: LocalSend): WaitingRow => ({
   key: w.key,
-  text: w.text,
+  text: shownWords(w),
   where: w.where,
   by: w.by,
   at: w.at,
   state: w.state,
   ...(w.error ? { error: w.error } : {}),
-  images: own?.images.length ? own.images : (w.images ?? []).map(imageAt),
-  canRemove: w.by === "user" && w.state === "queued" && !w.handed,
+  images: w.by !== "user" ? [] : own?.images.length ? own.images : (w.images ?? []).map(imageAt),
+  canRemove: w.by === "user" ? w.state === "queued" && !w.handed : w.state === "undelivered",
 });
 
 /**
@@ -101,8 +116,8 @@ export function nextHeld(prev: Held, waiting: readonly DesignWaiting[], o: { tak
   const listed = new Set(waiting.map((w) => w.key));
   const gone = prev.listed.filter((w) => !listed.has(w.key) && w.state !== "undelivered" && !o.takenBack.has(w.key));
   const left = [
-    ...prev.left.filter((x) => !listed.has(x.was.key) && o.now - x.since < HANDOVER_MS),
-    ...gone.map((w) => ({ was: { ...listedRow(w, o.own.get(w.key)), state: "sent" as const, canRemove: false }, since: o.now })),
+    ...prev.left.filter((x) => !listed.has(x.was.key) && o.now < x.until),
+    ...gone.map((w) => ({ was: { ...listedRow(w, o.own.get(w.key)), canRemove: false }, until: o.now + (w.handed || w.state === "sending" ? HANDOVER_MS : QUEUED_GONE_MS) })),
   ];
   return { listed: waiting, left };
 }
@@ -140,11 +155,12 @@ export interface Outbox {
   error: Accessor<string>;
   /** Hands the box's words and images on and empties it at once. False: nothing to send. */
   send(api: OutboxApi): boolean;
-  /** Takes a queued message back into the box; its key while that is under way. */
-  remove(key: string, api: OutboxApi): Promise<void>;
+  /** Takes a queued message back into the box, or another sender's undelivered one off the list. */
+  remove(key: string, api: OutboxApi, how?: { undelivered: boolean }): Promise<void>;
   removing: Accessor<readonly string[]>;
-  /** Puts back what couldn't be delivered; only a box on screen calls it. */
-  settle(waiting: readonly DesignWaiting[], api: OutboxApi): void;
+  /** Puts back what couldn't be delivered; only a box on screen calls it. Answers how long until it should be asked
+      again (words sent from another page are left to that page first), or null. */
+  settle(waiting: readonly DesignWaiting[], api: OutboxApi): number | null;
   local: Accessor<readonly LocalSend[]>;
   own: ReadonlyMap<string, LocalSend>;
   takenBack: ReadonlySet<string>;
@@ -163,7 +179,7 @@ const refused = (e: unknown): boolean => {
 };
 const sentence = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
-export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: () => string; now?: () => string; announce?: (text: string) => void } = {}): Outbox {
+export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: () => string; now?: () => string; clock?: () => number; announce?: (text: string) => void } = {}): Outbox {
   const pause = o.pause ?? wait;
   const [text, setText] = createSignal("");
   const [images, setImages] = createSignal<UploadResult[]>([]);
@@ -175,6 +191,9 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
   const own = new Map<string, LocalSend>();
   const takenBack = new Set<string>();
   const acking = new Set<string>();
+  /** When another page's undelivered words were first seen here. */
+  const seenAt = new Map<string, number>();
+  const clock = o.clock ?? Date.now;
   /** One POST at a time, in the order sent; a failed one never holds the next. */
   let chain: Promise<void> = Promise.resolve();
   /** The last send whose fate the network hid, back in the box: sent again unchanged, it keeps its key, so it can't go twice. */
@@ -242,16 +261,21 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
       chain = chain.then(() => post(m, api));
       return true;
     },
-    remove: async (key, api) => {
+    remove: async (key, api, how = { undelivered: false }) => {
       if (removing().includes(key)) return;
       setRemoving((l) => [...l, key]);
       setError("");
       try {
         const { removed } = await api.takeBack(key);
         takenBack.add(key);
-        putBack({ key, text: removed.text, images: own.get(key)?.images ?? (removed.images ?? []).map(imageAt) }, null);
+        if (doubt?.key === key) doubt = null;
+        // Another sender's words were never typed here: they only leave the list.
+        if (removed.by !== "user") o.announce?.("Removed.");
+        else putBack({ key, text: removed.text, images: own.get(key)?.images ?? (removed.images ?? []).map(imageAt) }, null);
       } catch (e) {
         const status = statusOf(e);
+        // Already off the list is what was asked for, for a message that never arrived.
+        if (status === 404 && how.undelivered) return;
         // Taken in the same moment (it shows as sent), or gone from the list another way: the row says which.
         if (status === 404 || status === 409) {
           setError("Already sent. It can't be removed now.");
@@ -263,6 +287,10 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
       }
     },
     settle: (waiting, api) => {
+      // The server's list speaks for these from here on.
+      const listed = new Set(waiting.map((w) => w.key));
+      if (local().some((l) => listed.has(l.key))) setLocal((l) => l.filter((x) => !listed.has(x.key)));
+      let again: number | null = null;
       // The network hid that it was listed after all: it is in the chat, so the copy in the box goes if it is untouched.
       const d = doubt;
       if (d && waiting.some((w) => w.key === d.key && w.state !== "undelivered")) {
@@ -274,8 +302,19 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
           setError("");
         }
       }
-      for (const w of waiting) {
+      // Newest first, each going ahead of what the box holds: they read in the order they were sent.
+      for (const w of [...waiting].reverse()) {
         if (!returnsToBox(w) || takenBack.has(w.key)) continue;
+        if (!own.has(w.key) && !restored().has(w.key)) {
+          if (!seenAt.has(w.key)) seenAt.set(w.key, clock());
+          const left = seenAt.get(w.key)! + OTHERS_WAIT_MS - clock();
+          if (left > 0) {
+            again = Math.max(again ?? 0, left);
+            continue;
+          }
+        }
+        // The server has heard this key now and never delivers it: the words go again as a message of their own.
+        if (doubt?.key === w.key) doubt = null;
         // In the box first, then acknowledged: a lost answer shows them again rather than losing them.
         putBack({ key: w.key, text: w.text, images: own.get(w.key)?.images ?? (w.images ?? []).map(imageAt) }, w.error || "That message couldn't be delivered.");
         if (acking.has(w.key)) continue;
@@ -288,6 +327,7 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
           },
         ).finally(() => api.refresh());
       }
+      return again;
     },
   };
 }

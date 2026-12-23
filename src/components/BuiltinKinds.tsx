@@ -72,7 +72,10 @@ export const BUILTIN_VIEWS = {
   "overseer-answer": (props: KindViewProps<Extract<NonNullable<TranscriptItem["overseerMark"]>, { kind: "dialog-answer" }>>) => <OverseerChoiceRow title={props.value.title} answer={props.value.answer} />,
   "profile-mark": ProfileMarkRow,
   "lookbook-item": (props: KindViewProps<LookbookHistoryRow>) => <LookbookHistoryItem row={props.value} />,
-  lookbook: (props: KindViewProps<NonNullable<TranscriptItem["lookbook"]>>) => <LookbookMessage row={props.value} time={props.item.at} images={props.item.images} attachments={props.item.attachments} />,
+  lookbook: (props: KindViewProps<NonNullable<TranscriptItem["lookbook"]>>) => (
+    // A message sent from its box shows the pictures its waiting row showed; the copies the model was given are the same ones.
+    <LookbookMessage row={props.value} time={props.item.at} images={props.value.key && props.item.attachments?.length ? undefined : props.item.images} attachments={props.item.attachments} />
+  ),
   "setup-start": (props: KindViewProps<SetupStart>) => <SetupStartRow start={props.value} text={props.item.text ?? ""} time={props.item.at} />,
   brief: (props: KindViewProps) => <BriefRow text={props.item.text ?? ""} time={props.item.at} />,
   "playbook-run": (props: KindViewProps<RunMessageInfo>) => <PlaybookRunMessage run={props.value} text={props.item.text ?? ""} time={props.item.at} />,

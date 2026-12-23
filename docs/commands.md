@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 770 |
-| Routes a catalogue entry points at | 266 |
-| Catalogue entries | 344 |
+| Routes registered | 772 |
+| Routes a catalogue entry points at | 268 |
+| Catalogue entries | 346 |
 | Class: Peer protocol | 59 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -362,6 +362,8 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `design.remove` | Remove a Design | changes | `POST /api/design/:label/remove` | full |
 | `design.restore` | Restore a Design | changes | `POST /api/design/:label/restore` | full |
 | `design.history` | Read Lookbook History | looks | `GET /api/design/history` | full |
+| `design.waiting.remove` | Remove a Design's Waiting Message | changes | `DELETE /api/design/:label/waiting/:key` | full |
+| `design.coordinator.waiting.remove` | Remove a Creative Director's Waiting Message | changes | `DELETE /api/design/coordinator/waiting/:key` | full |
 | `design.delete` | Delete a Design | changes | `DELETE /api/design/:label` | full |
 | `login-reservations.get` | Show Login Reservations | looks | `GET /api/login-reservations` | sessions |
 | `login-reservations.set` | Set Login Reservations | changes | `PUT /api/login-reservations` | admin |
@@ -1050,7 +1052,9 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `POST /api/design/:label/restore` | full | `design.restore` |
 | `POST /api/design/:label/retry` | full | `design.retry` |
 | `POST /api/design/:label/stop` | full | `design.stop` |
+| `DELETE /api/design/:label/waiting/:key` | full | `design.waiting.remove` |
 | `POST /api/design/coordinator/message` | full | `design.coordinator.message` |
+| `DELETE /api/design/coordinator/waiting/:key` | full | `design.coordinator.waiting.remove` |
 | `GET /api/design/history` | full | `design.history` |
 | `POST /api/design/runs/:run/hidden` | full | `design.setup.hide` |
 | `PATCH /api/design/runs/:run/setup` | full | `design.setup.set` |

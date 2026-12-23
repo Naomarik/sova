@@ -722,6 +722,8 @@
    "design.remove": "scripts",
    "design.restore": "scripts",
    "design.history": "scripts",
+   "design.waiting.remove": "scripts",
+   "design.coordinator.waiting.remove": "scripts",
    "usage.prices": "scripts",
    "usage.prices.refresh": "scripts",
    "insights.usage": "scripts",

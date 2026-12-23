@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DesignWaiting } from "../../shared/design";
 import type { TranscriptItem, UploadResult } from "../../shared/protocol";
-import { createOutbox, HANDOVER_MS, nextHeld, NOTHING_HELD, outboxOf, waitingItem, waitingRows, type Held, type OutboxApi } from "./design-outbox";
+import { cameBackShort, createOutbox, HANDOVER_MS, nextHeld, NOTHING_HELD, OTHERS_WAIT_MS, outboxOf, QUEUED_GONE_MS, waitingItem, waitingRows, type Held, type OutboxApi } from "./design-outbox";
 import { chatBarLine, latestMessageRow } from "./design-chat-bar";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
@@ -27,7 +27,15 @@ function rig(over: Partial<OutboxApi> = {}) {
     ...over,
   };
   let n = 0;
-  return { posts, taken, api, box: createOutbox({ pause: async () => {}, key: () => `k${++n}` }) };
+  let now = 0;
+  const box = createOutbox({ pause: async () => {}, key: () => `k${++n}`, clock: () => now });
+  /** The list as this page hears it, and again once another page's words have waited their time. */
+  const settleOthers = (list: DesignWaiting[]) => {
+    const wait = box.settle(list, api);
+    if (wait !== null) now += wait;
+    return box.settle(list, api);
+  };
+  return { posts, taken, api, box, settleOthers };
 }
 
 test("Send empties the box at once; the next message is its own, posted only after the first is answered, in order", async () => {
@@ -61,6 +69,7 @@ test("a refused message returns ahead of what was typed since, images too, once,
   assert.equal(box.text(), "one\n\nthree");
   assert.deepEqual(box.images().map((x) => x.path), ["/a.png", "/b.png"]);
   assert.equal(box.error(), "Design A is stopped. Your message is back in the box.");
+  assert.equal(cameBackShort(box.error()), "Your message is back in the box. Design A is stopped.", "the folded bar cuts its end, never this");
   assert.equal(posts[1]!.key, "k2");
   box.settle([w("k1", { state: "undelivered" })], api);
   assert.equal(box.text(), "one\n\nthree", "the same failure heard twice restores once");
@@ -95,19 +104,66 @@ test("a lost answer whose message was listed after all: the untouched copy leave
   }
 });
 
+test("a lost answer whose message was then undelivered: sent again unchanged, it goes under a new key", async () => {
+  const keys: string[] = [];
+  let lost = true;
+  const { box, api } = rig({ send: async (_t, key) => (keys.push(key), lost ? Promise.reject(http(0)) : {}) });
+  box.setText("one");
+  box.send(api);
+  await tick();
+  box.settle([w("k1", { text: "one", state: "undelivered", error: "It was stopped." })], api);
+  assert.equal(box.text(), "one", "already back: not twice");
+  lost = false;
+  box.send(api);
+  await tick();
+  assert.equal(keys.at(-1), "k2", "the server remembers k1 and would deliver nothing under it");
+  assert.equal(box.text(), "");
+});
+
 test("undelivered: a person's words are in the box before they are acknowledged, once; others' never come here", async () => {
   const seen: string[] = [];
-  const { box, api } = rig({ takeBack: async (key) => (seen.push(box.text()), Promise.reject(http(404))) });
+  const { box, settleOthers } = rig({ takeBack: async (key) => (seen.push(box.text()), Promise.reject(http(404))) });
   box.setText("typed since");
   const list = [w("k9", { state: "undelivered", error: "It was stopped.", images: ["/x/a.png"] }), w("m", { state: "undelivered", by: "main" }), w("c", { state: "undelivered", by: "coordinator" }), w("q")];
-  box.settle(list, api);
-  box.settle(list, api);
+  settleOthers(list);
   await tick();
-  box.settle(list, api);
+  settleOthers(list);
   assert.equal(box.text(), "words k9\n\ntyped since");
   assert.deepEqual(box.images().map((x) => [x.path, x.name]), [["/x/a.png", "a.png"]]);
   assert.equal(box.error(), "It was stopped. Your message is back in the box.");
   assert.deepEqual(seen, ["words k9\n\ntyped since"], "acknowledged once, with the words already back");
+});
+
+test("words go back to the page that sent them: it takes them at once, another page only after leaving it time", async () => {
+  const list = (key: string) => [w(key, { state: "undelivered", error: "It was stopped." })];
+  const sender = rig();
+  sender.box.setText("words k1");
+  sender.box.send(sender.api);
+  assert.equal(sender.box.settle(list("k1"), sender.api), null);
+  assert.deepEqual([sender.box.text(), sender.taken], ["words k1", ["k1"]]);
+  const other = rig();
+  assert.equal(other.box.settle(list("k1"), other.api), OTHERS_WAIT_MS);
+  assert.deepEqual([other.box.text(), other.taken], ["", []], "left to its sender first");
+  assert.equal(other.settleOthers(list("k1")), null);
+  assert.deepEqual([other.box.text(), other.taken], ["words k1", ["k1"]], "the sender is gone: they aren't lost");
+});
+
+test("once the server lists a send, this page's own copy is done: removed elsewhere, it never reads Sending… again", async () => {
+  const { box, api } = rig();
+  box.setText("words k1");
+  box.send(api);
+  assert.equal(box.local().length, 1);
+  box.settle([w("k1")], api);
+  assert.equal(box.local().length, 0);
+  assert.equal(rows(step(step(NOTHING_HELD, [w("k1")]), [], QUEUED_GONE_MS), [], box.local()).map((r) => r.state).includes("sending"), false);
+});
+
+test("several undelivered at once read in the order they were sent, ahead of what was typed since", async () => {
+  const { box, settleOthers } = rig();
+  box.setText("typed since");
+  settleOthers([w("a", { state: "undelivered", error: "First reason." }), w("b", { state: "undelivered", images: ["/b.png"] })]);
+  assert.equal(box.text(), "words a\n\nwords b\n\ntyped since");
+  assert.equal(box.error(), "First reason. Your message is back in the box.");
 });
 
 test("Remove: the words return with no reason; taken in the same moment they don't, and it says so", async () => {
@@ -119,6 +175,15 @@ test("Remove: the words return with no reason; taken in the same moment they don
     await late.box.remove("k1", late.api);
     assert.deepEqual([late.box.text(), late.box.error()], ["", "Already sent. It can't be removed now."]);
   }
+});
+
+test("another sender's undelivered message is only taken off the list: nothing enters the box, gone already is fine", async () => {
+  const main = rig({ takeBack: async (key) => ({ removed: w(key, { by: "main", state: "undelivered" }) }) });
+  await main.box.remove("m", main.api, { undelivered: true });
+  assert.deepEqual([main.box.text(), main.box.error()], ["", ""]);
+  const gone = rig({ takeBack: async () => Promise.reject(http(404)) });
+  await gone.box.remove("m", gone.api, { undelivered: true });
+  assert.deepEqual([gone.box.text(), gone.box.error()], ["", ""]);
 });
 
 test("each target of each chat has its own box, and it is the same one when the view opens again", () => {
@@ -159,8 +224,12 @@ test("two messages with the same words are told apart by their keys", () => {
 });
 
 test("a message that left the list waits for its row, by its words where the row has no key, and not for ever", () => {
-  const held = step(step(NOTHING_HELD, [w("a")]), [], 1000);
-  assert.deepEqual(rows(held, []).map((r) => [r.key, r.state, r.canRemove]), [["a", "sent", false]]);
+  // Last heard of as being handed over: it still says so. Only queued: gone soon, never shown as sent.
+  const held = step(step(NOTHING_HELD, [w("a", { state: "sending", handed: true })]), [], 1000);
+  assert.deepEqual(rows(held, []).map((r) => [r.key, r.state, r.canRemove]), [["a", "sending", false]]);
+  const queued = step(step(NOTHING_HELD, [w("a")]), [], 1000);
+  assert.deepEqual(rows(queued, []).map((r) => [r.key, r.state, r.canRemove]), [["a", "queued", false]]);
+  assert.equal(rows(step(queued, [], 1000 + QUEUED_GONE_MS), []).length, 0);
   assert.equal(rows(held, [row(undefined, "words a")]).length, 0);
   assert.equal(rows(held, [row(undefined, "words a", "2026-12-23T09:00:00.000Z")]).length, 1, "an older message with the same words isn't it");
   assert.equal(rows(step(held, [], 1000 + HANDOVER_MS), []).length, 0);
@@ -171,9 +240,14 @@ test("one taken back, here or by its sender's other page, leaves nothing behind"
   assert.equal(rows(step(step(NOTHING_HELD, [w("a", { state: "undelivered" })]), []), []).length, 0);
 });
 
-test("others' waiting words show without a Remove; one with its session already has none either", () => {
-  const held = step(NOTHING_HELD, [w("a", { by: "main", where: "main" }), w("b", { by: "coordinator" }), w("c", { handed: true }), w("d", { where: "refine" })]);
-  assert.deepEqual(rows(held, []).map((r) => r.canRemove), [false, false, false, true]);
+test("others' waiting words show without a Remove until they are undelivered; one with its session already has none", () => {
+  const held = step(NOTHING_HELD, [w("a", { by: "main", where: "main" }), w("b", { by: "coordinator" }), w("c", { handed: true }), w("d", { where: "refine" }), w("e", { by: "main", state: "undelivered" })]);
+  assert.deepEqual(rows(held, []).map((r) => r.canRemove), [false, false, false, true, true]);
+});
+
+test("the main chat's images are counted, never drawn from paths this page may not read", () => {
+  const held = step(NOTHING_HELD, [w("a", { by: "main", where: "main", text: "", images: ["/x/1.png"] }), w("b", { by: "main", where: "main", text: "use these", images: ["/x/1.png", "/x/2.png"] })]);
+  assert.deepEqual(rows(held, []).map((r) => [r.text, r.images.length]), [["1 image", 0], ["use these\n\n2 images", 0]]);
 });
 
 test("the folded chat's bar shows the newest waiting message", () => {

@@ -31,7 +31,7 @@ import { pageInReply } from "./stream-decode";
 import { designerSkillsBlock } from "./skills";
 import { SCREENSHOTS_HEADING, WORDS_ONLY_NOTE } from "../../shared/design-assets";
 import { changeDesign, changeDesigns, designOf, designRoot, designSessions, nextLabel, pendingPage, readDesigns, readPage, runOf, setPendingPage, setRunPhase, viewOf, writePage, writeStill, type HeldMessage } from "./store";
-import { enqueue, giveBackAll, hasWaiting, knownSend, laneIdle, noteHandOver, pumpLane, sendDropped, sendTaken, stillWaiting, takeBack, type HandedOver, type Lane } from "./waiting";
+import { enqueue, giveBackAll, giveBackHeld, hasWaiting, knownSend, laneIdle, laneUnsure, noteHandOver, pumpLane, sendDropped, sendTaken, stillWaiting, takeBack, type HandedOver, type Lane } from "./waiting";
 
 export interface DesignParent {
   sessionId: string;
@@ -383,6 +383,7 @@ async function startSession(parent: DesignParent, label: string, seed?: DesignFi
       x.sessionEnded = false;
       x.workerState = "working";
     });
+    given.set(key, "its first message");
     follow(parent, label, ref.chatId);
   } catch (err) {
     starting.delete(key);
@@ -526,11 +527,12 @@ function follow(parent: DesignParent, label: string, chatId: string, quiet = fal
             if (i) i.settleKey = k;
           });
           settling.add(key);
+          given.delete(key);
           void settled(parent, label, f.state).finally(() => {
             settling.delete(key);
             const last = f.state.lastSettled;
             // The next message would meet the same failure (a usage limit, a login): the words go back instead of being spent on it.
-            if (last?.outcome === "error" && !given.has(key)) giveBackAll(lane, `The reply before it failed: ${last.error ?? "the model gave no reason."}`);
+            if (last?.outcome === "error") giveBackHeld(lane, `The reply before it failed: ${last.error ?? "the model gave no reason."}`);
             laneIdle(lane);
           });
         } else if (f.state.status !== "running" && f.state.status !== "starting") restLater(lane);
@@ -542,10 +544,12 @@ function follow(parent: DesignParent, label: string, chatId: string, quiet = fal
         if (e.type === "message_end" && e.message?.role === "assistant" && d.sessionFile) void noteUsage(parent.sessionId, label, d.sessionFile);
         // The first words of its reply: past the wait for a provider slot, so Queued ends here.
         if (e.type === "message_start" && e.message?.role === "assistant" && d.status === "queued") changeDesign(parent.sessionId, label, (x) => void (x.status = "writing"));
-        if (e.sendKey && given.get(key) === e.sendKey) given.delete(key);
         if (e.type === "message_start" && e.message?.role === "user" && e.sendKey) sendTaken(lane, e.sendKey);
         if (e.type === "message_start" && e.message?.role === "user" && e.sendKey && readDesigns(parent.sessionId).internal?.[label]?.dropDraftOn === e.sendKey) dropDraft(parent.sessionId, label);
-        if (e.type === "send_dropped" && e.sendKey) sendDropped(lane, e.sendKey);
+        if (e.type === "send_dropped" && e.sendKey) {
+          if (given.get(key) === e.sendKey) given.delete(key);
+          sendDropped(lane, e.sendKey);
+        }
       } else if (f.t === "ended" && (f.cause === "killed" || f.cause === "died") && !f.resuming) {
         changeDesign(parent.sessionId, label, (x) => {
           x.sessionEnded = true;
@@ -570,8 +574,13 @@ function follow(parent: DesignParent, label: string, chatId: string, quiet = fal
       } else if (f.t === "ended" && f.cause === "idle") {
         changeDesign(parent.sessionId, label, (x) => void (x.workerState = "stopped"));
         given.delete(key);
+        laneUnsure(lane);
         laneIdle(lane);
-      } else if (f.t === "ended" && f.cause === "reload") restLater(lane);
+      } else if (f.t === "ended" || f.t === "gap") {
+        // Reloaded, or continuing after a crash; or frames were lost.
+        laneUnsure(lane);
+        restLater(lane);
+      }
     });
     following.set(key, off);
     if (designOf(parent.sessionId, label)?.status !== "ready") heard(parent, label);
@@ -1104,11 +1113,13 @@ export interface DesignSend {
 
 /** A person's send from a page: the upload paths of the images attached, and a Refine's parts. */
 export interface DesignPost extends DesignSend {
+  by: "user" | "coordinator" | "main";
   paths?: string[];
   refine?: { quick: string[]; text: string };
 }
 
-/** Messages Sova handed a design's session whose turn hasn't begun, by line: until it does, the session only looks idle. */
+/** Messages Sova handed a design's session, or started it with, by line, until its state says it runs or a turn of it
+    ended: meanwhile it only looks idle, its message taken or not. */
 const given = new Map<string, string>();
 /** Designs whose finished turn is being dealt with: what it wrote lands before the next message goes. */
 const settling = new Set<string>();
@@ -1142,9 +1153,7 @@ function laneOf(parent: DesignParent, label: string): Lane {
     hand: (m, again) => handDesign(parent, label, m.job as DesignPost, m, again),
     file: () => designOf(sid, label)?.sessionFile ?? null,
     // The Creative Director's own call has long answered: it hears with its next message.
-    undelivered: (m, why, told) => {
-      if (m.by === "coordinator" && !told) noteUndelivered(sid, label, m.text, why);
-    },
+    undelivered: (m, why, told) => m.by !== "user" && (told || (m.by === "coordinator" && noteUndelivered(sid, label, m.text, why))),
   };
 }
 
@@ -1171,7 +1180,7 @@ export function postDesign(parent: DesignParent, label: string, send: DesignPost
     sendKey: `design-send:${send.key}`,
     text: send.historyText ?? send.text,
     where: send.version === "refine" ? "refine" : send.by === "main" ? "main" : "chat",
-    by: send.by === "server" ? "main" : send.by,
+    by: send.by,
     ...(send.paths?.length ? { images: send.paths } : {}),
     ...(send.refine ? { refine: send.refine } : {}),
     job: send,
@@ -1180,7 +1189,9 @@ export function postDesign(parent: DesignParent, label: string, send: DesignPost
 
 /** Send a design a message and hear what became of it: handed over, or waiting behind its work (`queued`). */
 export async function deliverDesign(parent: DesignParent, label: string, send: DesignSend): Promise<{ queued: boolean }> {
-  return postDesign(parent, label, send).done;
+  // Sova's own fix request is part of the work under way: it waits behind nothing and isn't listed.
+  if (send.by === "server") return { queued: (await handDesign(parent, label, send)) === "queued" };
+  return postDesign(parent, label, { ...send, by: send.by }).done;
 }
 
 /** Take a waiting message back before it is handed over. */
@@ -1191,7 +1202,7 @@ export const takeBackDesign = (parent: DesignParent, label: string, key: string)
  * stopped as idle comes back by itself. One that has ended is replaced by a fresh session seeded from the stored page.
  * Throws when it can't be handed over. `held`: its place in the design's line; none for Sova's own fix request.
  */
-async function handDesign(parent: DesignParent, label: string, send: DesignPost, held?: HeldMessage, again = false): Promise<HandedOver> {
+async function handDesign(parent: DesignParent, label: string, send: DesignSend & { paths?: string[] }, held?: HeldMessage, again = false): Promise<HandedOver> {
   const sid = parent.sessionId;
   const lane = laneOf(parent, label);
   const key = `design-send:${send.key}`;
@@ -1539,6 +1550,16 @@ export function reattachDesigns(): void {
     pump(parent, true);
     for (const d of view.designs) pumpLane(laneOf(parent, d.label));
   }
+}
+
+/** Tests: a server that stopped and came back watches nothing and holds nothing it was in the middle of. */
+export function forgetFollowing(): void {
+  for (const off of following.values()) off();
+  for (const t of rests.values()) clearTimeout(t);
+  for (const m of [following, rests, given]) m.clear();
+  starting.clear();
+  settling.clear();
+  haltedWhileStarting.clear();
 }
 
 export { readPage };

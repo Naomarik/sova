@@ -72,8 +72,12 @@ function recordIn(all: Record<string, unknown>, id: string): DevRecord | undefin
   };
 }
 
+/** A server whose environment names its list counts every entry as approved as it appears: the mode isn't there. */
+export const devModeOffered = (): boolean => !process.env.SOVA_EXTENSIONS_FILE;
+
 /** Whether the mode is on for the entry `id` with this folder. */
 export function devRecordFor(id: string, folder: unknown): DevRecord | undefined {
+  if (!devModeOffered()) return undefined;
   const r = recordIn(stored(), id);
   return r && typeof folder === "string" && resolve(folder) === resolve(r.folder) ? r : undefined;
 }
@@ -86,12 +90,15 @@ export const setListedFolder = (fn: (id: string) => unknown): void => {
 
 /** On for the extension on the list now, from the folder it was turned on for. */
 export function devRecordOf(id: string): DevRecord | undefined {
-  return listedFolder ? devRecordFor(id, listedFolder(id)) : recordIn(stored(), id);
+  // Asked first: with nothing in the mode, no list is read.
+  const r = devModeOffered() ? recordIn(stored(), id) : undefined;
+  return r && listedFolder ? devRecordFor(id, listedFolder(id)) : r;
 }
 export const devModeOn = (id: string): boolean => devRecordOf(id) !== undefined;
 
 /** Every extension in Development mode under `root`, from its file alone. */
 export function devExtensions(root = stateRoot()): { id: string; title: string; folder: string }[] {
+  if (!devModeOffered()) return [];
   const all = stored(root);
   return Object.keys(all).flatMap((id) => {
     const r = recordIn(all, id);
@@ -140,7 +147,7 @@ export function forgetDevMode(id: string): void {
 
 const lines = new Map<string, string>();
 export const devLineOf = (id: string): string | undefined => lines.get(id);
-/** Why its description isn't used, or that its program waits; a page waiting on the revision hears a new one. */
+/** Why its description isn't used; a page waiting on the revision hears a new one. */
 export function setDevLine(id: string, line: string | undefined): void {
   if (lines.get(id) === line) return;
   if (line === undefined) lines.delete(id);
@@ -159,10 +166,13 @@ export function releaseDevWaiters(id: string): void {
   for (const done of [...(waiters.get(id) ?? [])]) done();
 }
 
+/** How many of its pages are open, waiting for a reload. */
+export const devPagesOf = (id: string): number => waiters.get(id)?.size || (Date.now() - (lastWait.get(id) ?? 0) < BETWEEN_WAITS_MS ? 1 : 0);
+
 /** A reload happened: the next revision, and every page waiting on it told. How many were. */
 export function bumpDevRev(id: string): { rev: number; pages: number } {
   const was = devRecordOf(id);
-  const pages = waiters.get(id)?.size || (Date.now() - (lastWait.get(id) ?? 0) < BETWEEN_WAITS_MS ? 1 : 0);
+  const pages = devPagesOf(id);
   const next = was && change(id, { rev: Math.max(was.rev + 1, Date.now()), reloaded: true });
   lastWait.delete(id);
   releaseDevWaiters(id);

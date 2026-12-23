@@ -32,8 +32,6 @@
 
 /* The add flow: the folder step, then what the extension asks for, one term and its words per row. */
 .exts-flow .form-stack p { margin: 0; }
-/* Its words stand beside its box, not a line's width away (base.css spreads a .toggle row). */
-.exts-dev-tick > .toggle { justify-content: flex-start; gap: var(--space-2); }
 .exts-picked { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
 .exts-asks { margin: 0; }
 .exts-asks dd { margin: 0; }

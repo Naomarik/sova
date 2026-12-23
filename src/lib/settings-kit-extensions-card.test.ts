@@ -79,6 +79,15 @@ test("Development mode on a row: the switch and what it means wherever it can be
   assert.equal(count(through, 'data-item="extensions.dev-mode#chip"'), 1, "and still said");
 });
 
+test("a renamed extension's switches all say its new name, though the page was open before", async () => {
+  await drawn(installedInfo([rowOf("running", { key: "renamed", title: "Trial", on: true, linkTrust: false, dev: { on: true } })]));
+  const out = await drawn(installedInfo([rowOf("running", { key: "renamed", title: "Trial Two", on: true, linkTrust: false, dev: { on: true } })]));
+  assert.match(text(out), /Turn on Trial Two/);
+  assert.match(text(out), /Let Trial Two link computers without asking/);
+  assert.match(out, /aria-label="Development mode for Trial Two"/);
+  assert.doesNotMatch(text(out), /Trial (?!Two)/);
+});
+
 test("the review offers Development mode, unticked and with what it means, at Install and at Approve, never for a chosen folder", async () => {
   for (const mode of ["install", "approve", "folder"] as const) {
     const out = await drawn(installedInfo([]), (live) => live.setAdd({ step: "review", mode, review: SAMPLE_REVIEW, folder: "/home/me/x", forId: "notes" }));

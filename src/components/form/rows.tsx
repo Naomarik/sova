@@ -311,13 +311,13 @@ export function RowTail(props: { field: RowBinding<any>; id: string; copy?: RowC
 }
 
 /** A switch (`tag`: a chip a screen draws right after its label; `end`: chips and buttons beside the switch; `name`: its
- * spoken name, when its label is the same in every row of a list): the whole row is the target, the label first and the switch at the end. `copy.form: "checkbox"` draws
+ * spoken name, when its label is the same in every row of a list; `label`: its words now, when they name something that can be renamed): the whole row is the target, the label first and the switch at the end. `copy.form: "checkbox"` draws
  * today's Profiles checkbox look instead (item 114: a checkbox with its label beside it, no switch track, no
  * role=switch). */
-export function SwitchRow(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.Element; name?: string }) {
+export function SwitchRow(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.Element; name?: string; label?: string }) {
   return followField(props, SwitchRowFor);
 }
-function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.Element; name?: string }) {
+function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.Element; name?: string; label?: string }) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -356,7 +356,7 @@ function SwitchRowFor(props: RowProps<boolean> & { tag?: JSX.Element; end?: JSX.
           fallback={
             <label class="toggle toggle-switch spread">
               <span class={bare() ? "toggle-text visually-hidden" : "toggle-text"}>
-                <span class="toggle-title">{field.decl.label}</span>
+                <span class="toggle-title">{props.label ?? field.decl.label}</span>
               </span>
               {control("switch")}
               <span class="toggle-box" aria-hidden="true" />

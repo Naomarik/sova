@@ -264,7 +264,7 @@ export function ExtensionView(props: {
                 <Show when={info().dev}>
                   <DevChip />
                 </Show>
-                <Show when={info().status === "down"} fallback={<Show when={info().description}><span>{info().description}</span></Show>}>
+                <Show when={info().status === "down"} fallback={<Show when={info().description}><span class="ext-head-desc">{info().description}</span></Show>}>
                   <span title={info().error}>Backend not answering: {info().error ?? "no reason given"}</span>
                 </Show>
                 <Show when={offersPlace(info().offers, "reply") && !additionsOff(info().id) && additionsMuted(info().id)}>

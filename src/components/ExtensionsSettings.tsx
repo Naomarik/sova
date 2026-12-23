@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch, type JSX } from "solid-js";
 import type { ExtensionAsks, ExtensionReview, ExtensionRow } from "../../shared/extension-loader";
 import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
-import { devPart, onPart, trustPart } from "../lib/extensions-parts";
+import { devPart, onLabel, onPart, trustLabel, trustPart } from "../lib/extensions-parts";
 import {
   countLine,
   EXT_CARDS_NOTE,
@@ -35,7 +35,6 @@ import { PAGE } from "../lib/settings-pages/extensions";
 import { copyText, home } from "../lib/ui-state";
 import { readingId, rowReading, SwitchRow } from "./form/rows";
 import { ButtonRow, ConfirmOptions } from "./form/button-row";
-import { Toggle } from "./form";
 import { PageView, type FormWords } from "./form/page";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, Chip, CopyButton, trapFocus } from "./ui";
@@ -116,7 +115,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
         {/* Its label ("Turn on {title}") is for screen readers: the row already names the extension. */}
         <Show when={r().on !== undefined && !props.through}>
           <div class="form-row-control exts-card-on" data-item="extensions.installed">
-            <SwitchRow field={props.part("extensions.installed", onPart(r()))} copy={{ hideLabel: true }} />
+            <SwitchRow field={props.part("extensions.installed", onPart(r()))} label={onLabel(r().title)} copy={{ hideLabel: true }} />
           </div>
         </Show>
       </div>
@@ -143,6 +142,7 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
         <div class="exts-card-switch" data-item="extensions.link-trust">
           <SwitchRow
             field={props.part("extensions.link-trust", trustPart(r()))}
+            label={trustLabel(r().title)}
             copy={{ hint: "It may then add or widen links to other computers, full access included, with no dialog." }}
           />
         </div>
@@ -317,6 +317,9 @@ function AskRow(props: { part: string; term: string; children: JSX.Element }) {
   );
 }
 
+/** What the review's own button also does, when ticked. */
+const DEV_OPTION = [{ key: "dev-mode", label: EXT_DEV_TICK, default: false }];
+
 /** The approval/review view (EXT-022…EXT-045): what the extension is and asks for, before anything runs. */
 function ReviewStep(props: { source: ExtensionsViewSource }) {
   const at = () => props.source.add() as ReviewAdd;
@@ -435,9 +438,7 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
           </p>
         </Show>
         <Show when={at().mode !== "folder"}>
-          <div class="exts-dev-tick" data-item="extensions.approve#dev-mode">
-            <Toggle label={EXT_DEV_TICK} checked={at().dev === true} onChange={(on) => props.source.setReviewDev(on)} hint={EXT_DEV_LINE} />
-          </div>
+          <ConfirmOptions id="extensions.approve" options={DEV_OPTION} values={{ "dev-mode": at().dev === true }} onChange={(_, on) => props.source.setReviewDev(on)} hints={{ "dev-mode": EXT_DEV_LINE }} />
         </Show>
         <p>{EXT_TRUST}</p>
         <Show when={props.source.flowError()}>

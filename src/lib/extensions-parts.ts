@@ -18,6 +18,10 @@ type Trust = Record<string, unknown>;
 
 const safeKey = (key: string): string => key.toLowerCase().replace(/[^a-z0-9-]/g, "-");
 
+/** The switches' words, by the title the row has now: a part keeps the ones it was made with. */
+export const onLabel = (title: string): string => `Turn on ${title}`;
+export const trustLabel = (title: string): string => `Let ${title} link computers without asking`;
+
 const ON = new Map<string, PartSpec<Installed, boolean>>();
 /** The "Turn on {title}" switch, as a part of `extensions.installed`. */
 export function onPart(row: ExtensionRow): PartSpec<Installed, boolean> {
@@ -25,7 +29,7 @@ export function onPart(row: ExtensionRow): PartSpec<Installed, boolean> {
   if (!spec) {
     spec = {
       key: `on-${safeKey(row.key)}`,
-      label: `Turn on ${row.title}`,
+      label: onLabel(row.title),
       kind: "switch",
       // Until the form has read its own entries (a redraw over a standing only), the row's own switch says.
       read: (whole) => {
@@ -63,7 +67,7 @@ export function trustPart(row: ExtensionRow): PartSpec<Trust, boolean> {
   if (!spec) {
     spec = {
       key: `trust-${safeKey(row.key)}`,
-      label: `Let ${row.title} link computers without asking`,
+      label: trustLabel(row.title),
       kind: "switch",
       ...inRecord(row.key, row.linkTrust === true),
       inForce: (whole) => (whole?.value[row.key] === false ? { value: false, why: "overridden", stored: whole.stored?.[row.key] === true, from: EXT_TRUST_HELD } : undefined),

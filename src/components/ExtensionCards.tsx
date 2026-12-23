@@ -63,10 +63,10 @@ export function ExtensionCards(props: { extensions: ExtensionInfo[] }) {
                 <div class="ext-card-head">
                   <ExtIcon name={ext.icon} />
                   <h3 class="ext-card-title">{ext.title}</h3>
+                  <ExtStatus info={ext} />
                   <Show when={ext.dev}>
                     <DevChip />
                   </Show>
-                  <ExtStatus info={ext} />
                 </div>
                 <Show when={ext.description}>
                   <p class="ext-card-body">{ext.description}</p>

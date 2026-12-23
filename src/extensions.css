@@ -83,6 +83,8 @@
   .ext-head-dev > .session-head-main { min-width: calc(100% - 3 * (var(--tap-min) + var(--space-3))); }
   .ext-head-dev > :is(.button-sm, .ext-cards-trust) { order: 1; }
   .ext-head-dev .session-head-meta > .chip { flex: none; }
+  /* No room for more than a letter of it beside two chips. */
+  .ext-head-dev .ext-head-desc { display: none; }
 }
 
 /* The extension's own UI takes the rest of the pane under the head. */

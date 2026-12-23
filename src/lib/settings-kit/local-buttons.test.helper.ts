@@ -103,6 +103,11 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     why: "view-only: opens or closes a provider's models in the list; changes no setting, saves nothing",
   },
   {
+    file: "src/components/ModelsSettings.tsx",
+    name: "Open instructions",
+    why: "view-only: opens or closes a model's two Instructions boxes under its row; changes no setting, saves nothing",
+  },
+  {
     file: "src/vis/Visual.tsx",
     name: "Visual Source",
     why: "view-only: switches the diagram between its drawing and its source; changes no setting, sends no write",

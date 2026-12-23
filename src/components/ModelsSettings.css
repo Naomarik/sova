@@ -68,7 +68,11 @@ div.models-provider-head { padding-inline-start: var(--models-indent); }
 .models-body { padding-bottom: var(--space-2); }
 .models-body[hidden] { display: none; }
 .models-model-row { padding-block: 0; }
-.models-model-name { align-content: center; min-height: var(--tap-min); padding-inline-start: var(--models-indent); overflow-wrap: anywhere; }
+.models-model-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); min-width: 0; min-height: var(--tap-min); padding-inline-start: var(--models-indent); }
+.models-model-name { min-width: 0; overflow-wrap: anywhere; }
+/* Which of its texts a model has, and the button that opens them: at the name's end, or under a name that needs the line. */
+.models-instructions-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-inline-start: auto; }
+.models-instructions { grid-column: 1 / -1; padding: var(--space-1) 0 var(--space-3) var(--models-indent); }
 .fireworks-kept { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
 .models-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: 0 var(--space-3) var(--space-2) calc(var(--space-3) + var(--models-indent)); }
 .models-check-line { min-width: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); overflow-wrap: anywhere; }

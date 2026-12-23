@@ -2,6 +2,7 @@ import { createMemo, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
 import type { FireworksModelState, ModelCheckStatus, ModelInfo } from "../../shared/protocol";
 import type { FormStatus } from "../../shared/settings-kit";
+import { INSTRUCTION_FIELDS, INSTRUCTION_LABEL, type InstructionField } from "../../shared/model-instructions";
 import { LIMIT_RULE } from "../../shared/provider-limits";
 import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { fireworksLine, keptNote, newFireworksRefs, reasonText, checkNowBlocked } from "../lib/fireworks-check";
@@ -12,44 +13,62 @@ import { CLAUDE_CODE_PROVIDER, modelEnabled, providerEnabled, providerSubagentEn
 import type { ModelsSource } from "../lib/models-live";
 import { modelsLive } from "../lib/models-draft";
 import { accountFor, fireworksUnoffered, groupMatches, loweredNote, providerMetaText, providerName } from "../lib/models-view";
-import { limitPartSpec, modelOffSpec, providerOffSpec, subagentModelSpec, subagentProviderSpec } from "../lib/models-parts";
+import { instructionSpec, limitPartSpec, modelOffSpec, providerOffSpec, subagentModelSpec, subagentProviderSpec } from "../lib/models-parts";
 import { providerGrouper, type ProviderGroup } from "../lib/provider-groups";
 import { MODELS_FORM_OPTIONS } from "../lib/settings-forms/models";
 import { PAGE } from "../lib/settings-pages/models";
 import { PageView, type FormWords, type MultiFormWords, type ViewContext } from "./form/page";
 import { LIST_ROW_DRAWER } from "./form/list-row";
-import { NumberRow, readLineId, rowBusy, SwitchRow } from "./form/rows";
+import { TextArea } from "./form/index";
+import { boxProps, ChangedChip, NumberRow, readLineId, rowBusy, SwitchRow, type LinesCopy } from "./form/rows";
 import { ButtonRow } from "./form/button-row";
 import { ModelsSearch } from "./ModelsSearch";
 import { Banner, Icon } from "./ui";
+import type { PartBinding } from "../../shared/settings-kit";
 import { sentence } from "../lib/sentence";
 import "./ModelsSettings.css";
 
 const OLLAMA_CLOUD = "ollama-cloud";
 
 /**
- * The words each form's failures are said in (MOD-003, MOD-009, MOD-010, MOD-012). With both forms failed the one
- * banner keeps today's policy title (the list is replaced by it, as today) and, by Kit 151's readFailedCovers, only
- * the policy sentence — the limits read is covered (master SettingsDialog.tsx:813-827); one form failed keeps that
- * form's own words (limits alone: master :1022-1033).
+ * The words each form's failures are said in (MOD-003, MOD-009, MOD-010, MOD-012, MOD-040, MOD-041). With several
+ * failed, the one banner keeps today's policy title when the policy is among them (the list is replaced by it, as
+ * today) and, by Kit 151's readFailedCovers, only the policy sentence (master SettingsDialog.tsx:813-827); with the
+ * policy read, it names the two that failed in one sentence, which both give and the banner says once. One form failed
+ * keeps that form's own words (limits alone: master :1022-1033). `failed`: the forms whose read failed, by label.
  */
-export const MODELS_WORDS: MultiFormWords & ((form: FormStatus) => FormWords) = Object.assign(
-  (form: FormStatus): FormWords =>
-  form.label === "Models"
-    ? {
-        readFailed: "Couldn't read the model policy",
-        readUnchanged: "The list below may not match the server. Nothing was changed.",
-        saveFailed: "Couldn't save the model policy.",
-        saveUnchanged: "Your saved policy is unchanged.",
-      }
-    : {
-        readFailed: "Couldn't load the request limits.",
-        readUnchanged: "The At once fields are off until they load. Nothing was changed.",
-        saveFailed: "Couldn't save the request limits.",
-        saveUnchanged: "Your saved limits are unchanged.",
-      },
-  { readFailedPage: "Couldn't read the model policy", readFailedCovers: ["Models"] },
-);
+export const modelsWords = (failed: () => readonly string[]): MultiFormWords & ((form: FormStatus) => FormWords) => {
+  const bothBoxes = () => !failed().includes("Models") && failed().length === 2;
+  const offTogether = "The At once fields and the Instructions boxes are off until they load. Nothing was changed.";
+  const words = (form: FormStatus): FormWords =>
+    form.label === "Models"
+      ? {
+          readFailed: "Couldn't read the model policy",
+          readUnchanged: "The list below may not match the server. Nothing was changed.",
+          saveFailed: "Couldn't save the model policy.",
+          saveUnchanged: "Your saved policy is unchanged.",
+        }
+      : form.label === "Model instructions"
+        ? {
+            readFailed: "Couldn't load the model instructions.",
+            readUnchanged: bothBoxes() ? offTogether : "The Instructions boxes are off until they load. Nothing was changed.",
+            saveFailed: "Couldn't save the model instructions.",
+            saveUnchanged: "Your saved instructions are unchanged.",
+          }
+        : {
+            readFailed: "Couldn't load the request limits.",
+            readUnchanged: bothBoxes() ? offTogether : "The At once fields are off until they load. Nothing was changed.",
+            saveFailed: "Couldn't save the request limits.",
+            saveUnchanged: "Your saved limits are unchanged.",
+          };
+  // A getter: which forms failed is known only when the banner is drawn.
+  Object.defineProperty(words, "readFailedPage", {
+    get: () => (bothBoxes() ? "Couldn't load the request limits and the model instructions." : "Couldn't read the model policy"),
+  });
+  return Object.assign(words as typeof words & { readFailedPage: string }, { readFailedCovers: ["Models"] });
+};
+
+export const MODELS_WORDS = modelsWords(() => [modelsLive.policyForm, modelsLive.limitsForm, modelsLive.instructionsForm].filter((f) => f.loadError() !== null).map((f) => f.label));
 
 const listOf = (f: { value(): unknown }): string[] => (f.value() as string[] | undefined) ?? [];
 
@@ -98,6 +117,35 @@ function SwitchCell(props: { field: unknown }) {
   );
 }
 
+/** What each Instructions box's text does, and when. */
+const INSTRUCTION_HINT: Record<InstructionField, string> = {
+  main: "Added last to what your own chats on this model are told. An open chat takes a change at its next turn.",
+  subagents: "Added last to what workers on this model are told, when they start or resume.",
+};
+
+/** One model's text as its row reads it. White space alone is no text, so typing it is no change. */
+interface InstructionText {
+  field: PartBinding<string>;
+  has(): boolean;
+}
+
+/** One Instructions box: the model is in its name for screen readers; the row above says it to everyone else. */
+function InstructionBox(props: { which: InstructionField; modelRef: string; text: InstructionText }) {
+  const field = props.text.field;
+  const fid = `setting-${field.decl.id}`;
+  const label = (
+    <>
+      {INSTRUCTION_LABEL[props.which]}
+      <span class="visually-hidden"> instructions for {props.modelRef}</span>
+    </>
+  );
+  return (
+    <div data-item={field.decl.id} aria-busy={rowBusy(field)}>
+      <TextArea {...boxProps(field, { hint: INSTRUCTION_HINT[props.which] } as LinesCopy, fid, field.decl.id)} label={label} rows={4} />
+    </div>
+  );
+}
+
 function ModelRow(props: {
   m: ModelInfo;
   word(m: ModelInfo, id: string): string;
@@ -106,29 +154,68 @@ function ModelRow(props: {
   freshFireworks: ReadonlySet<string>;
   enable: () => unknown;
   subagent: () => unknown;
+  text: (which: InstructionField) => InstructionText;
+  open: boolean;
+  onOpen(): void;
 }) {
   const m = () => props.m;
+  const texts = INSTRUCTION_FIELDS.map((which) => ({ which, ...props.text(which) }));
+  const bodyId = () => `models-instructions-${m().ref}`;
   const tip = () => (m().provider === FIREWORKS_PROVIDER ? "This key could first use it in the last week" : "Added from Ollama Cloud's list in the last week");
   const mark = () => (m().provider === FIREWORKS_PROVIDER ? "models.fireworks-check#new" : "models.ollama-check#new");
   return (
     <li class="models-row models-model-row">
-      <div class="models-model-name" data-item="models.list#model-id" title={m().ref}>
-        {props.word(m(), m().id)}
-        <Show when={props.freshOllama.has(m().ref) || props.freshFireworks.has(m().ref)}>
-          {" "}
-          <span data-item={mark()} title={tip()}>
-            <span class="chip chip-info">
-              <i class="chip-dot" aria-hidden="true" />
-              New
+      <div class="models-model-head">
+        <div class="models-model-name" data-item="models.list#model-id" title={m().ref}>
+          {props.word(m(), m().id)}
+          <Show when={props.freshOllama.has(m().ref) || props.freshFireworks.has(m().ref)}>
+            {" "}
+            <span data-item={mark()} title={tip()}>
+              <span class="chip chip-info">
+                <i class="chip-dot" aria-hidden="true" />
+                New
+              </span>
             </span>
-          </span>
-        </Show>
-        <Show when={props.kept.get(m().ref)}>{(why) => <div class="fireworks-kept" data-item="models.fireworks-check#kept">{why()}</div>}</Show>
+          </Show>
+          <Show when={props.kept.get(m().ref)}>{(why) => <div class="fireworks-kept" data-item="models.fireworks-check#kept">{why()}</div>}</Show>
+        </div>
+        <span class="models-instructions-end">
+          <For each={texts}>
+            {(t) => (
+              <Show when={t.has()}>
+                <span class="chip" data-item="models.instructions#has">{INSTRUCTION_LABEL[t.which]}</span>
+              </Show>
+            )}
+          </For>
+          {/* Open, each box says it itself. */}
+          <Show when={!props.open && texts.some((t) => t.field.dirty())}>
+            <ChangedChip />
+          </Show>
+          <button
+            type="button"
+            class="button button-ghost button-sm"
+            data-local="Open instructions"
+            data-item="models.instructions#open"
+            aria-label={`Instructions for ${m().ref}`}
+            aria-expanded={props.open}
+            aria-controls={props.open ? bodyId() : undefined}
+            onClick={() => props.onOpen()}
+          >
+            <Icon name="chevron-right" small class={props.open ? "icon-twist models-twist-open" : "icon-twist"} />
+            Instructions
+          </button>
+        </span>
       </div>
       <SwitchCell field={props.enable()} />
       <SwitchCell field={props.subagent()} />
       {/* A model row has no At once box: the limit is its provider's (MOD-034). */}
       <span aria-hidden="true" data-item="models.request-limits#per-provider" />
+      <Show when={props.open}>
+        <div class="form-stack models-instructions" id={bodyId()} role="group" aria-label={`Instructions for ${m().ref}`} data-item="models.instructions">
+          <span class="field-label visually-hidden">Instructions</span>
+          <For each={texts}>{(t) => <InstructionBox which={t.which} modelRef={m().ref} text={t} />}</For>
+        </div>
+      </Show>
     </li>
   );
 }
@@ -237,7 +324,7 @@ export function FireworksUnoffered(props: { refused: FireworksModelState[]; unan
   );
 }
 
-/** The providers editor (gate G3): the provider groups, their switches, At once boxes, checks and model rows, all over the two forms' field bindings. */
+/** The providers editor (gate G3): the provider groups, their switches, At once boxes, checks and model rows, all over the three forms' field bindings. */
 function ProvidersEditor(props: {
   fields: Record<string, { value(): unknown; form: { loaded(): boolean; loadError(): string | null }; disabled(): string | null }>;
   part: (id: string, spec: never) => unknown;
@@ -256,7 +343,8 @@ function ProvidersEditor(props: {
   // MOD-005: the three skeleton rows stay until the policy and the model list are both in (the limits have their own
   // banner and disabled boxes, as today); while the limits load, only the At once boxes wait.
   const reading = () => !policyForm.loaded() && policyForm.loadError() === null;
-  const loading = () => reading() || source.modelsLoading();
+  // A list read again under an open Instructions box stays: skeleton rows would take the box and its focus away.
+  const loading = () => reading() || (source.modelsLoading() && source.instructionsOpen().length === 0);
 
   const policyNow = createMemo(() => policyOfFields({ providers: pf, models: mf, subProviders: spf, subModels: smf }));
   const models = () => source.models() ?? [];
@@ -368,6 +456,12 @@ function ProvidersEditor(props: {
         return null;
       },
     };
+  };
+
+  const instruction = (ref: string, which: InstructionField): InstructionText => {
+    const part = props.part("models.instructions", instructionSpec(ref, which) as never) as PartBinding<string>;
+    const has = () => part.text().trim() !== "";
+    return { has, field: { ...part, dirty: () => part.dirty() && (has() || (part.saved() ?? "") !== "") } };
   };
 
   return (
@@ -488,6 +582,9 @@ function ProvidersEditor(props: {
                                         freshFireworks={freshFireworks()}
                                         enable={() => modelOff(m)}
                                         subagent={() => modelSubagent(m)}
+                                        text={(which) => instruction(m.ref, which)}
+                                        open={source.instructionsOpen().includes(m.ref)}
+                                        onOpen={() => source.toggleInstructions(m.ref)}
                                       />
                                     )}
                                   </For>
@@ -614,8 +711,8 @@ export { MODELS_FORM_OPTIONS };
 /**
  * Settings → Models (§app.settings-dialog/models): which providers and models may be used, what subagents may be
  * given, and how many requests each provider may run at once on this device. Drawn by the Settings kit from its page
- * (src/lib/settings-pages/models.ts) over its two staged forms (settings-forms/models.ts: "Models" and "Request
- * limits"), so every control is a kit row over a field binding. The live wiring is one DOM-free factory
+ * (src/lib/settings-pages/models.ts) over its three staged forms (settings-forms/models.ts: "Models", "Request
+ * limits" and "Model instructions"), so every control is a kit row over a field binding. The live wiring is one DOM-free factory
  * (src/lib/models-live.ts createModelsLive); the component hands it the page's transport, cells and Accounts' opener.
  */
 export function ModelsPanel() {
@@ -630,7 +727,7 @@ export function ModelsPanel() {
   return (
     <PageView
       page={PAGE}
-      forms={[modelsLive.policyForm, modelsLive.limitsForm]}
+      forms={[modelsLive.policyForm, modelsLive.limitsForm, modelsLive.instructionsForm]}
       words={MODELS_WORDS}
       views={MODELS_VIEWS}
       editors={MODELS_EDITORS}

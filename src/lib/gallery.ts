@@ -188,12 +188,13 @@ export function galleryOf(rows: readonly TranscriptItem[], explanations: readonl
     }
 
     it.images?.forEach((_, index) => {
-      // Same means the same bytes: a picture without a key is only ever itself, whatever its file is called.
+      // Same means the same bytes: a stored picture without a key is only ever itself, whatever its file is called.
       const bytes = it.imageKeys?.[index];
       images.add(row, { key: bytes ? `b:${bytes}` : `r:${it.id}#${index}`, picture: bytes ? { rowId: it.id, index } : null, from, name, at, target: { ...target, part: "image", index } });
     });
+    // Named by path alone, the file on disk now is what every mention shows: one tile per path, apart from any stored picture.
     for (const a of it.attachments ?? [])
-      if (a.available) images.add(row, { key: `p:${it.id}#${a.path}`, picture: { file: a.path }, from, name: a.name, at, target: { ...target, part: "image", file: a.path } });
+      if (a.available) images.add(row, { key: `p:${a.path}`, picture: { file: a.path }, from, name: a.name, at, target: { ...target, part: "image", file: a.path } });
     it.drawings?.forEach((d, index) => drawings.add(row, { key: `${it.id}#${index}`, ...d, at, target: { ...target, part: "drawing", index } }));
     if (own) for (const raw of documentsNamedIn(it.text ?? "")) addFile(row, raw, "named", at, target);
     if (it.report?.explain) explained.set(it.report.explain.id, it.id);

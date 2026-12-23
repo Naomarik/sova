@@ -49,15 +49,18 @@ test("the same bytes are one tile, counted, leading to the newest; the same path
   assert.deepEqual(images.map((i) => [i.key, i.count, i.target.rowId, i.name]), [["b:same", 3, "c:1", "copy.png"], ["b:other", 1, "b:1", "s.png"]]);
 });
 
-test("a picture without a key never merges: not a path named twice, not with a stored picture of that name", () => {
-  const at = { path: "/tmp/s.png", name: "s.png", mimeType: "image/png", available: true };
-  const { images } = of(user("u", "", { attachments: [at] }), tool("t", "read", "/tmp/s.png", picture("k")), reply("a:0", { attachments: [at, { ...at, path: "/tmp/gone.png", available: false }] }));
-  assert.deepEqual(images.map((i) => [i.from.kind, i.count, i.picture]), [
-    ["reply", 1, { file: "/tmp/s.png" }],
-    ["tool", 1, { rowId: "t-r", index: 0 }],
-    ["you", 1, { file: "/tmp/s.png" }],
+test("a picture named only by its path is one tile per path, leading to the newest; never one with a stored picture of that name", () => {
+  const at = (path: string, available = true) => ({ path, name: path.slice(5), mimeType: "image/png", available });
+  const { images } = of(
+    user("u", "", { attachments: [at("/tmp/s.png"), at("/tmp/other.png")] }),
+    tool("t", "read", "/tmp/s.png", picture("k")),
+    reply("a:0", { attachments: [at("/tmp/s.png"), at("/tmp/gone.png", false)] }),
+  );
+  assert.deepEqual(images.map((i) => [i.from.kind, i.count, i.picture, i.target]), [
+    ["reply", 2, { file: "/tmp/s.png" }, { rowId: "a:0", part: "image", file: "/tmp/s.png" }],
+    ["tool", 1, { rowId: "t-r", index: 0 }, { rowId: "t:1", callId: "c-t", part: "image", index: 0 }],
+    ["you", 1, { file: "/tmp/other.png" }, { rowId: "u", part: "image", file: "/tmp/other.png" }],
   ]);
-  assert.deepEqual(images[0]!.target, { rowId: "a:0", part: "image", file: "/tmp/s.png" }, "the file says which one, not a place");
 });
 
 test("an older host's rows, without the new fields, give tiles with no picture that still jump", () => {

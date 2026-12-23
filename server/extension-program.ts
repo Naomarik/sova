@@ -8,7 +8,7 @@ import { accessSync, constants, mkdirSync, realpathSync, rmSync } from "node:fs"
 import { createServer } from "node:net";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { selectDriver } from "./project-services/adapters";
-import { DetachedDriver, DriverError, realExec, SystemdDriver, type Driver, type UnitStatus } from "./project-services/drivers";
+import { DetachedDriver, DriverError, realExec, SystemdDriver, type Driver, type RunLog, type UnitStatus } from "./project-services/drivers";
 import { inheritedEnv } from "./project-services/env-allow";
 import { stateHash } from "./project-services/store";
 import { extensionKeys, keyFileName } from "./extension-keys";
@@ -42,7 +42,7 @@ let chosen: { root: string; pending: Promise<Chosen> } | null = null;
 function choice(): Promise<Chosen> {
   const root = stateRoot();
   if (chosen?.root === root) return chosen.pending;
-  const detached = () => new DetachedDriver(15_000, { restart: false, procsDir: () => join(programsRoot(), "procs"), logsDir: () => join(programsRoot(), "logs") });
+  const detached = () => new DetachedDriver(15_000, { restart: false, markStarts: true, procsDir: () => join(programsRoot(), "procs"), logsDir: () => join(programsRoot(), "logs") });
   const pending = selectDriver({ detached }).then((s): Chosen => ({ id: s.id, driver: s.id === "systemd" ? new SystemdDriver(realExec, { restart: false }) : s.driver }));
   chosen = { root, pending };
   return pending;
@@ -213,6 +213,62 @@ function dropNote(id: string): void {
   }
 }
 
+// ---- what code it last ran ------------------------------------------------------------------------
+
+/** The program code of the last start, kept through a stop, a Chats folder move and a Sova restart: Development mode
+    starts by itself only what was started before (server/extension-loader.ts). A file of its own beside the start
+    notes, so a note is what it always was, to an older Sova too. */
+export interface RanCode {
+  /** The code as read before that start. */
+  code: string;
+  /** It exited before it ever answered: nothing but a reload or you starts it again. */
+  failed?: true;
+  /** It was handed the chats folder. */
+  readsChats?: true;
+}
+
+const ranDir = (): string => join(programsRoot(), "ran");
+const ranFile = (id: string): string => join(ranDir(), `${id}.json`);
+const rans = new Map<string, RanCode | null>();
+
+function parseRan(raw: unknown): { ok: true; value: RanCode } | { ok: false; why: string; newer?: true } {
+  const r = raw as { version?: unknown; code?: unknown; failed?: unknown; readsChats?: unknown } | null;
+  if (!r || typeof r !== "object") return { ok: false, why: "not an object" };
+  if (typeof r.version === "number" && r.version > 1) return { ok: false, why: `version ${r.version}`, newer: true };
+  if (r.version !== 1 || typeof r.code !== "string") return { ok: false, why: "the wrong shape" };
+  return { ok: true, value: { code: r.code, ...(r.failed === true ? { failed: true as const } : {}), ...(r.readsChats === true ? { readsChats: true as const } : {}) } };
+}
+
+export function ranCodeOf(id: string): RanCode | null {
+  refuseBadId(id);
+  if (rans.has(id)) return rans.get(id)!;
+  const r = readStore(ranFile(id), parseRan, { label: "extension program last code" });
+  const value = r.state === "ok" ? r.value : null;
+  rans.set(id, value);
+  return value;
+}
+
+export function keepRanCode(id: string, ran: RanCode): void {
+  refuseBadId(id);
+  rans.set(id, ran);
+  try {
+    mkdirSync(ranDir(), { recursive: true });
+    writeJsonStore(ranFile(id), { version: 1, ...ran });
+  } catch (err) {
+    console.warn(`[extensions] ${id}: the code it was started with was not written (${(err as Error).message}); kept in memory`);
+  }
+}
+
+export function forgetRanCode(id: string): void {
+  refuseBadId(id);
+  rans.delete(id);
+  try {
+    rmSync(ranFile(id), { force: true });
+  } catch {
+    // read again only for an extension added under the same id
+  }
+}
+
 const running = (st: UnitStatus): boolean => st.state === "active" || st.state === "activating";
 
 /**
@@ -231,20 +287,20 @@ export function runsAsStarted(spec: ProgramSpec, st: UnitStatus): boolean {
  * running with anything else is stopped first, and when it still runs after that stop nothing starts (the port is
  * still its own): the next pass tries again. The old one stops even when the new command can't be found. Whether a
  * restart is due at all (approved, on, not stopped, the limit of starts) is the caller's: the loader's watch
- * (server/extension-loader.ts).
+ * (server/extension-loader.ts). Whether it started one: false, one was left running.
  */
-export async function startProgram(spec: ProgramSpec): Promise<void> {
+export async function startProgram(spec: ProgramSpec): Promise<boolean> {
   const d = await driverOf();
   const unit = unitOf(spec.id);
   const st = await d.status(unit);
   if (running(st)) {
-    if (runsAsStarted(spec, st)) return;
+    if (runsAsStarted(spec, st)) return false;
     await d.stop(unit);
     dropNote(spec.id);
     clearHealthOf(spec.id);
     if (running(await d.status(unit))) {
       console.warn(`[extensions] ${spec.id}: still running after its stop; not started again yet`);
-      return;
+      return false;
     }
   }
   const exe = resolveProgram(spec.run[0]!, spec.folder);
@@ -257,6 +313,7 @@ export async function startProgram(spec: ProgramSpec): Promise<void> {
   await d.start({ unit, argv: [exe, ...spec.run.slice(1)], cwd: spec.folder, env: programEnv(spec, new URL(spec.api).port, extensionKeys.fileOf(spec.id), dataDir) });
   const now = await d.status(unit).catch((): UnitStatus => ({ state: "missing", pid: null }));
   keepNote(spec.id, { stamp, pid: now.pid });
+  return true;
 }
 
 export async function stopProgram(id: string): Promise<void> {
@@ -268,6 +325,14 @@ export async function stopProgram(id: string): Promise<void> {
 export const programStatus = async (id: string): Promise<UnitStatus> => (await choice()).driver?.status(unitOf(id)) ?? { state: "missing", pid: null };
 
 export const programLog = async (id: string, lines: number): Promise<{ t: string; text: string }[]> => (await choice()).driver?.logs(unitOf(id), lines) ?? [];
+
+/** The same lines, told apart by its last start. */
+export async function programRunLog(id: string, lines: number): Promise<RunLog> {
+  const d = (await choice()).driver;
+  if (d?.runLogs) return d.runLogs(unitOf(id), lines);
+  const log = (await d?.logs(unitOf(id), lines)) ?? [];
+  return { log, from: log.length ? null : 0, silent: !log.length };
+}
 
 /** The ids of this state root's units, running or recorded. */
 export async function programUnits(): Promise<string[]> {
@@ -298,4 +363,5 @@ export const resetProgramDriverForTest = (): void => {
 /** Tests: forget the notes held in memory, as a fresh process would (the files stay). */
 export const forgetStartNotesForTest = (): void => {
   notes.clear();
+  rans.clear();
 };

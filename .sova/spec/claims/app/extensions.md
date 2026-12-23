@@ -36,6 +36,9 @@ extensions (§app.extensions/list), additions only: an extension that doesn't na
 but `slow`. v1.26 added the labels an extension shows on sessions (§app.extensions/shown-labels), additions
 only: an extension that doesn't name `labels` sees no change.
 
+An extension you are building can have development mode on, where its edits go live without your approval
+(§app.extensions/dev-mode).
+
 An extension is a guest with a name badge. It can hear what happens, show things, ask the user with a
 card and say things to a chat, always under its own name. It can never be the user.
 
@@ -118,7 +121,8 @@ Three more answers, none of them a 502 or the Sova shell:
 
 - **An extension that reads Changed** (§app.extensions/loader): its UI paths are a 404 with the text
   `This extension changed and is waiting for your approval.` Its API and sockets still forward, to the
-  program running on the code you approved.
+  program running on the code you approved. One in development mode doesn't read Changed for an edit: its
+  files are served as they are now (§app.extensions/dev-mode).
 - **An entry with no `dist`:** its UI paths are a 404 with the text `This extension has no page.`
 - **An entry with no `api`:** `/api` is a 404, `{"error":"This extension has no program"}`, and `/ws`
   refuses the upgrade the same way.
@@ -151,7 +155,9 @@ The active manifest entries (§app.extensions/loader), in manifest order, as `Ex
 `id`, `title`, `description?`, `icon?`, `status: "ok" | "down"`, `error?`, `offers?`
 (§app.extensions/offers). An entry with no page adds `page: false` and one that reads Changed adds
 `changed: true`; one whose health check only ran out of time adds `slow: true` to its `down`
-(§app.extensions/list-top tells slow from stopped by it); any other entry's item is byte for byte what it was. `dist` and `api` are never sent.
+(§app.extensions/list-top tells slow from stopped by it); one in development mode adds `dev`, with the number of
+its last reload, why its description can't be used, and whether its page's files are missing
+(§app.extensions/dev-page); any other entry's item is byte for byte what it was. `dist` and `api` are never sent.
 An entry with no `api` is `ok`, and nothing is probed. Otherwise `status` comes from `GET <api>/api/health` with a 1.5 s limit: a 2xx is `ok`;
 anything else is `down` with the reason in `error`: `connection refused`, `no answer in 1.5 s`,
 `health check answered HTTP 503`, or the socket error's code. Each answer is cached for 10 s per id
@@ -226,7 +232,7 @@ route `#/<sub>`. The sessions list stays beside it. At folded width it
 is a main-pane page like a session (`data-view="session"`), with the back link.
 
 - **A page head** (`.session-head`, as on Usage and Agents): back link to `#/`, the title, and a
-  meta line with the status chip (`Running` in success, or `Down` in error) and the description, or
+  meta line with the status chip (`Running` in success, or `Down` in error), and the description, or
   for a `down` extension "Backend not answering: {error}". Two icon buttons: `Reload Extension`
   (reloads the iframe's document) and `Open in New Tab` (`/ext/<id>/`, `target="_blank"`). For an
   extension whose offers name the reply place, a text button before them is the user's switch for
@@ -250,12 +256,14 @@ is a main-pane page like a session (`data-view="session"`), with the back link.
   calls get the 502.
 - **Not installed, or off.** Once the list has loaded, an id it doesn't have shows the empty state "No
   extension named “{id}” is on." / "Extensions are in Settings → Extensions. This one is off, or
-  isn't on this computer's list." with `Back to Sessions`. While the list is still loading, the page
-  renders with the id as its title rather than flashing that state.
+  isn't on this computer's list." with `Back to Sessions`. While the list loads, the page has the
+  id as its title.
 - **No page, or Changed.** In place of the iframe, an entry with `page: false` says "{title} has no page
   of its own." and one with `changed: true` says "{title} changed, so its page is off until you
   approve it." with `Open Settings`, which opens Settings → Extensions.
-- The list is polled every 15 s while the tab is visible. A poll never reloads the iframe.
+- The list is polled every 15 s while the tab is visible, and every 3 s while any extension is in
+  development mode. A poll never reloads the iframe. In development mode a reload does: that, and what
+  else the page shows then, is §app.extensions/dev-page.
 - **Sub-routes.** The extension's own route is its iframe's hash. The page mirrors it in both
   directions:
   - The page opened at `#/ext/<id>/<sub>` loads the iframe at `/ext/<id>/#/<sub>`. A `<sub>` with
@@ -276,13 +284,12 @@ is a main-pane page like a session (`data-view="session"`), with the back link.
   when the event's origin is Sova's own AND its source is this page's iframe window. Any other
   message is ignored without a word. The session must be a whole `SessionSummary`, as
   `POST /api/sessions` returns it: every required field has its type, `path` is an absolute
-  `.jsonl` path, `cwd` isn't empty, and an optional string field is a string when present. The
-  list, the sidebar's sort and the view read these fields at once. An incomplete session is refused
-  and logged once in the console with the reason, and it never throws. An accepted session opens exactly as New Session opens its own
+  `.jsonl` path, `cwd` isn't empty, and an optional string field is a string when present. An
+  incomplete one is refused and logged once in the console with the reason. An accepted session opens exactly as New Session opens its own
   (§app/new-session-dialog): the route resolves at once, although a message-less session is not in
   the list, and the composer takes the focus. Setting `parent.location.hash` to `#/s/<path>`
   still opens a session the list already has. For a brand-new one it shows "Couldn't find this
-  session", and that is why the message exists.
+  session", hence the message.
 - **New Session from the page** (v1.23). The page also takes `sova:open-new-session`,
   `sova:start-session` and `sova:start-session-ack`, under the same origin and source check
   (§app.extensions/new-session-tab). While a session it started is opening, the meta line says
@@ -296,7 +303,8 @@ an **Extensions** section between the opening and the Explanations card: the sam
 manifest order. With none installed it renders nothing: no head, no empty state.
 
 Each card is one link to `#/ext/<id>`: the icon (the manifest's, else `sliders`), the title, the
-status chip (`Running` or `Down`, dot and word), the description, and for a `down` one the reason
+status chip (`Running` or `Down`, dot and word), a `Development` chip in development mode
+(§app.extensions/dev-mode), the description, and for a `down` one the reason
 in the error colour: "Its backend isn't answering: {error}.". **A down card is still a link**: the
 extension's own UI may say more than the host can. Hover and a focus ring, like the Mesh and
 Explanations cards.
@@ -315,7 +323,8 @@ with a tone dot like the status chip's; anything else, an answer past 2 s, over 
 HTTP 2xx, draws nothing and counts as a miss.
 
 - **Off and mute.** The extension's page has `Hide on Home Card` / `Show on Home Card` for one that
-  names `card`, kept in this browser. Three misses in a row mute it until the page reloads, and its
+  names `card`, kept in this browser. Three misses in a row mute it until the page reloads or a
+  development reload (§app.extensions/dev-mode), and its
   page then says so. An extension that doesn't name `card` is never asked and its card is as before.
 
 ## §app.extensions/trust — What an extension can do
@@ -326,7 +335,8 @@ every Sova API, including adding other extensions: Sova's refusal of a request i
 extension's page stops accidents, not a hostile page (§app.extensions/loader). For example, it can create a
 session with `POST /api/sessions`. That is acceptable
 for Sova's one local user, who approves that before it is on. Nothing loads that the user didn't approve
-(§app.extensions/loader), and the
+(§app.extensions/loader), but for later edits to an extension they put in development mode: there anything
+that can write its folder can change what runs as them (§app.extensions/dev-mode). The
 manifest holds only loopback backends. Its page keeps acting with the user's login: Sova doesn't tell it
 apart from the user, but for a badge on the sends it can place (§app.extensions/page-badge). Its backend
 has the same power through its own key (§app.extensions/backend-key), less what a key can't do
@@ -542,7 +552,8 @@ folder stays where it is: Sova points at it and never copies, moves, changes or 
   (a string because `1.20` as a number is `1.2`), compared part by part as numbers with this Sova's
   `ext-contract-v<major>.<minor>`. Higher than this Sova's is **Needs a Newer Sova**, and nothing runs.
 - **What it runs.** `backend.run` is the program as words, never a shell line: the first is the program,
-  the rest its arguments. `backend.folder` is the program's own code, for what approval covers
+  the rest its arguments. It starts in the extension's own folder, never in `backend.folder`, so it names
+  its file from there, as above. `backend.folder` is the program's own code, for what approval covers
   (§app.extensions/loader); with none, that is the whole extension folder.
 - **Code stays where approval can see it.** Approval never counts the folders named under
   §app.extensions/loader. So a `page` or `backend.folder` inside one of them (`data` or `logs` directly in the
@@ -572,14 +583,15 @@ to it, and nothing on it is live until it is approved.
 
 - **Adding.** Install and Turn On writes one entry made from the description file: the fields it declares
   plus `folder`, and `dist`, `run`, `programFolder` and a free loopback `api` as it has a page and a
-  program. It is written atomically by read, change and write, keeping other entries and every key it
+  program. It is written atomically, keeping other entries and every key it
   doesn't know. Install, Approve and Choose Folder each give a program a free port when it has none. A list file that can't be read whole, or is a link into a git checkout, is never written:
   the action is refused, says why, and changes nothing.
 - **Two readers.** Everything that acts reads the **active** entries: serving and forwarding, the key sync,
   `GET /api/extensions`, a chat's snapshot, commands, the Overseer's commands and what the mesh publishes.
   Only Settings → Extensions reads **every entry with its state**. An entry is active when it is approved
   and on, with its folder there and no Needs a Newer Sova; Changed stays active, with its page off.
-- **Approval is per version.** It covers the exact entry (all but `off`, and the port Sova assigned) and the
+- **Approval is per version**, but in development mode, where Sova accepts each edit by itself
+  (§app.extensions/dev-mode). It covers the exact entry (all but `off`, and the port Sova assigned) and the
   **code folders**: the description file, the page folder and the program folder, every file by its bytes.
   Inside them, folders named `.git`, `node_modules`, `.worktrees` or `.agent` at any depth, `data` or `logs`
   directly in the extension's folder, and files ending `.log` never count, so data, logs, libraries and git
@@ -598,12 +610,10 @@ to it, and nothing on it is live until it is approved.
   entry is approved once as it stands, and the file is written even with none, so anything later waits.
 - **A named list.** Only a server started with `SOVA_EXTENSIONS_FILE` set is exempt: the entries of that file
   count as approved as they appear and never read Changed, because that server's own environment named
-  the file, and no chat sets it. They can still be turned off and removed. With no Approve to restart it,
-  a running program whose entry names a new folder or command is restarted by Sova's pass
+  the file, and no chat sets it. They can still be turned off and removed. A running program whose entry names a new folder or command is restarted by Sova's pass
   (§app.extensions/program); its files replaced in the same folder restart nothing until **Restart
-  Program**. Every server started without the variable holds to this section whole. This is what test
-  copies use.
-- **Changed.** A background pass, about every 3 s, compares the code folders' sizes and times and hashes
+  Program**. Test copies use this.
+- **Changed** (not in development mode). A background pass, about every 3 s, compares the code folders' sizes and times and hashes
   only when those moved; a request reads its last result, and no list read, served file, key check or
   forwarded call ever walks a folder. So within about 3 s of an edit the row reads Changed and its page
   stops being served. Its views stop at once (§app.extensions/views). Review, Approve, each program start and
@@ -611,23 +621,23 @@ to it, and nothing on it is live until it is approved.
   requests. The running program goes on with its old code until it stops, and it won't start again until
   approved. Approving re-reads the description file into the entry, records the new version, and restarts
   the program if the extension is on. While the row reads Changed, **Let {name} link computers without
-  asking** does nothing, and approving again turns it off (§mesh.lan/proposal-trust). A new version with no program stops the old one. An extension that is off stays off, and while off it isn't active, though
-  its row reads Changed.
+  asking** does nothing, and approving again turns it off (§mesh.lan/proposal-trust). A new version with no program stops the old one (in development mode, at a reload). One that is off stays off and isn't active,
+  though its row reads Changed.
 - **Folder Not Found.** A folder that is gone stops the program and takes the extension out of active.
   Its entry, approval and data stay. When the folder is back unchanged, it is as it was; changed, it reads
-  Changed. Choose Folder points the entry at a folder holding the same id, after the same review. A folder describing another id is refused at the pick, with no Review.
+  Changed. Choose Folder points the entry at a folder holding the same id, after the same review, and ends
+  development mode. A folder describing another id is refused at the pick.
 - **On at once, no restart.** Approving and turning on start the program and take effect at once: Sova
-  re-reads its list per request, and this page refreshes it right away, any other page within its 15 s
-  poll. The page, chips, menu rows and commands reach every chat. Cards reach new chats only: an open chat
+  re-reads its list per request, and this page shows it right away, others within 15 s. The page, chips, menu rows and commands reach every chat. Cards reach new chats only: an open chat
   keeps the cards it started with (§app.extensions/views), and the screen says so.
 - **Turn Off.** The entry gains `off: true`. Its program stops and its key is refused at once. Its home card,
-  chips, menu rows and Overseer commands go. Its old cards say it is turned off. Its open cards leave Needs
-  You and return on Turn On. Its place on the list, data and approval stay, so Turn On brings it back
-  without another review unless it changed.
+  chips, menu rows and Overseer commands go. Old cards say it is turned off; open ones leave Needs
+  You and return on Turn On. Its place, data and approval stay, so Turn On needs no
+  other review unless it changed.
 - **Remove.** All of Turn Off, and the entry leaves the list with its approval. Old cards show "{title} is
-  no longer installed.", open cards close, and its card trust is forgotten, and so is letting it link
-  computers without asking, so another extension using the id later inherits nothing. The folder stays. Its data, `<state root>/extension-data/<id>`, stays
-  unless **Also delete its data** is ticked, and the folder is never touched either way. Removing an entry
+  no longer installed.", open cards close, and its card trust is forgotten, and so are letting it link
+  computers without asking and development mode, so another extension using the id later inherits nothing. Its data, `<state root>/extension-data/<id>`, stays
+  unless **Also delete its data** is ticked, and the folder is never touched. Removing an entry
   whose id isn't valid only takes it off the list: no unit, cards or data folder is touched.
 - **An id is never a path unless it is valid.** An id no valid entry can have (`.`, `..`, anything with a slash)
   never names a unit or a folder. One in a hand-edited `extension-trust.json` stops nothing and deletes
@@ -640,16 +650,16 @@ to it, and nothing on it is live until it is approved.
   row says so.
 - **Who may.** Only your own page changes any of this (§app.access/your-click). Adding, approving, Turn
   On, Turn Off, Remove, Choose Folder, starting or stopping a program, and turning **Let {name} link
-  computers without asking** on or off refuse a chat, a script, an
+  computers without asking** or development mode on or off refuse a chat, a script, an
   extension's key, the Overseer and another computer, and each refusal says where to click. A request whose
   `Referer` is a page under `/ext/` is refused the same way, which stops accidents, not a hostile page
-  (§app.extensions/trust). None of it is a catalogue command or an agent tool, and the only command here
-  stays `extensions.list`. A chat can build an extension and send you to this screen.
+  (§app.extensions/trust). None of it is a catalogue command or an agent tool: the only command here
+  is `extensions.list`, and the only tool the reload of §app.extensions/dev-tool. A chat can build an extension and send you to this screen.
 - **The routes.** `GET /api/extensions/installed` is every entry with its state, version, folder and what
   it asks for, and needs `full` from another computer, since it names folders and commands;
   `GET /api/extensions/:id/log` is the same, and answers 404 unless the id is on the list or among the units.
   `POST /api/extensions/inspect` reads a folder, and with
-  `POST /api/extensions/install`, `POST /api/extensions/:id/approve|folder|on|off|program|link-trust` and
+  `POST /api/extensions/install`, `POST /api/extensions/:id/approve|folder|on|off|program|link-trust|dev` and
   `DELETE /api/extensions/:id` it answers only your own page. `GET /api/extensions` stays as it was for its
   callers (§app.extensions/list).
 
@@ -665,7 +675,8 @@ It runs as you with no sandbox, and the review says so before anything is on.
   offered as a leftover process (§app.overseer/copies).
 - **Sova restarts it, not the driver.** Both drivers run it with their own restart off, so nothing can bring
   changed code back by itself. Sova's background pass restarts a failed program, at most 5 starts in
-  60 s, then it stays Stopped until you press Start. It never restarts one that reads Changed.
+  60 s, then it stays Stopped until you press Start. It never restarts one that reads Changed, nor starts
+  code in development mode that waits for a reload (below).
 - **What it was started with.** Sova keeps a note of what it started each program with: its folder, its
   command as listed, and the port, address, key file, data folder and chats folder it handed it (not the
   inherited environment, nor where a bare program name resolved, so a new runtime alone restarts nothing).
@@ -675,13 +686,24 @@ It runs as you with no sandbox, and the review says so before anything is on.
   a named list (§app.extensions/loader), a new address for Sova, a new chats folder. That restart counts
   toward the 5 starts in 60 s. It never touches one that reads Changed, one you stopped, one that is off,
   or one held for a Chats folder move (§app.chat-homes/chats-folder). Files replaced inside the same folder
-  are no new folder or command: under approvals they read Changed and Approve restarts the program; in a
+  are no new folder or command: under approvals they read Changed and Approve restarts the program; in
+  development mode they wait for a reload; in a
   named list, **Restart Program** picks them up. The first start of the Sova that brought the note has none
-  for programs already running, so each running program restarts once then, and after that only when
+  for programs already running, so each restarts once then, and later only when
   something differs. A program still running after that stop is not started beside it: the next pass
   tries again. Stopping a program forgets its note. When the new command can't be found, the old program
-  still stops and the row reads Stopped with the reason; Sova doesn't look for that same entry again pass
-  after pass, and the pass after the entry changes starts it.
+  still stops and the row reads Stopped with the reason; Sova doesn't look for it again until the
+  entry changes, and the next pass then starts it.
+- **In development mode** (§app.extensions/dev-mode) new code or a new command waits for a reload, or for your
+  Start, Restart Program or Turn On. Sova notes the program code it starts: the AI's reload
+  (§app.extensions/dev-tool) restarts the program only when its code or command differs from that, it isn't running, or
+  it is asked to, and the 5 starts in 60 s hold it back only from code and a command already tried. `Reload Extension`
+  always restarts it, with no limit. Neither starts one you stopped. A program that exits before it ever answers
+  after a reload isn't started again by itself, not even after a Sova restart. A removed `backend` lets the program run until a reload stops it.
+  Sova's own starts, after a crash, a restart, a Chats folder move or a changed address, need the code and
+  command last started, which it remembers; else a stopped program stays Stopped, waiting for a reload.
+- **Your later word wins.** A Stop or Turn Off made while a start of yours still reads the folder wins, in
+  development mode or not.
 - **What it is given.** It runs from the extension's folder, with the same small allow-listed environment
   and Sova's `PATH`, plus `PORT` (the port in its `api`), `SOVA_URL` (where to call Sova), `SOVA_EXTENSION_ID`,
   `SOVA_EXTENSION_KEY_FILE` (§app.extensions/backend-key), `SOVA_CHATS_DIR` for one that reads chats
@@ -697,7 +719,7 @@ It runs as you with no sandbox, and the review says so before anything is on.
   reads Running within seconds, not after the cache's 10 s.
 - **A Sova restart.** The program keeps running through one, and Turn Off still stops it afterwards. At each
   server start Sova brings units back to the list: an active, approved one not running is started; a Changed
-  one is not; a unit whose id isn't active, or whose active entry names no program, is stopped, and the
+  one, or one waiting for a reload, is not; a unit whose id isn't active, or whose active entry names no program (but one waiting for a reload), is stopped, and the
   3 s pass stops those too. Only a start checks the version, and a running program whose start note no
   longer matches its entry is started again (above).
 - **While Sova isn't running,** nothing brings a program back, with a service manager or without one (macOS
@@ -706,8 +728,132 @@ It runs as you with no sandbox, and the review says so before anything is on.
 - **The log.** **View Log** shows the unit's last lines, from the driver.
 - **Names come only from a valid id.** A program's unit name and data folder refuse an id no valid entry can
   have (§app.extensions/loader).
-- **Stopping Sova for good** leaves the program running, as it leaves a project's services. The docs say so
-  plainly.
+- **Stopping Sova for good** leaves the program running, as it leaves a project's services. The docs say so.
+
+## §app.extensions/dev-mode — Development mode
+
+An extension you are building can have development mode on. You approve it once, and from then on every edit
+to its folder goes live with no trip to Settings. Without it nothing here applies, and an edit reads Changed
+(§app.extensions/loader).
+
+- **Only your click.** Its switch is on the extension's row in Settings → Extensions, and a tick in the review
+  at Install and Turn On and at Approve, so the first approval can be the only trip
+  (§app.settings-dialog/extensions). Only your own click in Sova's page turns it on or off
+  (§app.access/your-click): a chat, a script, an extension's key, the Overseer, another computer and a page
+  under `/ext/` are refused and told where to click. The switch turns it on only for an extension with a folder
+  that is on as approved now, and off at any time. The tick counts for one that is turned off too, and applies
+  once you turn it on. A browser that a chat without a sandbox drives on this computer counts as you here, as for
+  every action that needs your click (§app.access/click-limits), and the AI is told never to press Sova's own
+  controls there.
+- **What you give up.** Every edit applies silently, with no Review and no notice, new requests included: a
+  different program to run, commands, cards, places on Sova's screens, reading your chats. Sova can't tell who
+  wrote a file, so anything that can write the folder (any chat or worker, a git pull, any program) can change
+  what runs as you, a sandboxed chat included (§chat.sandbox/limits). The switch says so.
+- **Accepting an edit.** Within about 3 s of an edit to its code folders, at a Sova start, and before a new view
+  build is handed over, Sova re-reads the description file into the entry and records that version as approved.
+  The row doesn't read Changed for it, the page and the cards' views stay on, and what the description asks for
+  takes effect, cards in new chats only (§app.extensions/views).
+- **Accepting never starts a program.** A running program goes on with the code it has, and new program code or
+  a different command waits for a reload. When the program has stopped, or Sova restarts, while such an edit
+  waits, it stays stopped and the row says it is waiting for a reload (§app.extensions/program).
+- **What reloads.** The program restarts and the open page refreshes only on the AI's reload
+  (§app.extensions/dev-tool) or yours, with `Reload Extension` on its page (§app.extensions/dev-page), never by
+  itself after a save. Your own Start, Restart Program and Turn On run the files as they are too, and only they
+  start a program you stopped.
+- **A description that can't be used** (broken, or naming a page that isn't built yet) leaves the last good one
+  live: the row and the page say why, and a reload, the AI's or yours, restarts nothing and gives the reason. Edits
+  to the other files are still accepted, and your Start, Restart Program and Turn On still run the program files as
+  they are, with the last good description's command. Sova tries again on each pass, so it comes back by itself
+  once fixed, with no click. A description that now has another `id` is refused the same way: an edit never turns
+  the folder into a different extension. So is one Sova can't write into its list.
+- **Its folder only.** It holds for the folder it was turned on for. An entry edited in the list file, to name
+  another folder or to add a key, waits for you (§app.extensions/loader), and is on again once put back.
+- **No errors from your browser.** Sova collects none from the extension's page. The AI gets the program's
+  log, and checks its page work by looking at a picture of the page (§app.extensions/dev-tool).
+- **How it ends.** It stays on until you switch it off, or press Remove or Choose Folder. It never turns itself
+  off, and a Sova restart, Turn Off and Folder Not Found keep it. A Development chip on the row, the page and the
+  home card shows that it is on. When it goes off, the last version accepted stays approved, and the next edit
+  reads Changed. If program edits were waiting for a reload, switching it off starts the program on them,
+  unless you stopped it; otherwise it restarts nothing.
+- **Where it holds.** On this computer only: it is kept in `<state root>/extension-dev.json`, outside every
+  repository, and never copied to another computer. One a newer Sova wrote is left as it is, and turning the mode
+  on, by switch or tick, is refused before anything is approved. While it is on, **Let {name} link computers
+  without asking** is off and can't be turned on (§mesh.lan/proposal-trust). A server started with
+  `SOVA_EXTENSIONS_FILE` doesn't offer it and refuses turning it on: its entries already count as approved
+  (§app.extensions/loader).
+
+## §app.extensions/dev-page — An extension's page in development mode
+
+While an extension is in development mode (§app.extensions/dev-mode), its page (§app.extensions/page) follows its
+reloads.
+
+- **One refresh for each reload,** the AI's or yours, and none for a mere save. A page out of sight refreshes when
+  you look at it again. The page hears of a reload by waiting on `GET
+  /api/extensions/:id/rev`, asked only in this mode and only while the page is looked at.
+- **What a refresh keeps** is the page's address alone: its document loads afresh at the same hash. So an extension
+  keeps its view in the hash, told to Sova with `sova:route` (§app.extensions/page), and what is half typed in
+  `sessionStorage`, under names that start with its id, since Sova and every extension share that storage. Anything
+  else in the page starts over.
+- **`Reload Extension`** restarts the program on the files as they are, unchanged code included, then the page
+  refreshes; meanwhile its title reads "Reloading…". It never starts a program you stopped, though the page still
+  refreshes. When the program can't be reloaded, as while the description can't be used, the page refreshes all
+  the same and a toast says why.
+- **Its head** has a `Development` chip after the status chip. Why the description can't be used stands on a line of its
+  own under the head, whole at every width, but while the page is maximized. On a phone the head's worded buttons
+  take a second row and the description isn't shown.
+- **No files to show yet.** Opened while its page's files are missing, as in the middle of a build, it says "{title}
+  has no page to show yet." and "It shows here by itself once its files are built.", and does. A page that did load
+  is left alone when its files go missing after.
+- **What it adds to Sova's screens** (chips, rows, tabs, its drawing at the top of the session list) is asked for
+  again at a reload, at once in the window that shows its page and within about 3 s in any other in sight. A place
+  Sova hid after bad answers comes back for that extension. Its tab in New Session shows new code the next time New
+  Session opens.
+
+## §app.extensions/dev-tool — The AI's reload tool
+
+A chat working in the folder of an extension in development mode (§app.extensions/dev-mode) has one tool,
+`extension_dev`, to reload that extension, read its state and read its program's log.
+
+- **Reload** accepts the files as they are. It restarts the program when its code or command differs from what
+  was last started, when it isn't running, or when asked to. It waits until the program answers, at most about 20 s,
+  and tells open pages to refresh. A program an edit no longer names is stopped.
+- **What counts as the program's code** is its program folder and the files its command names, never the
+  description, nor the page's folder where that lies apart from the program. So an edit to the page alone leaves the
+  program running, and a file the program only imports from the page's folder doesn't restart it.
+- **What it answers.** Running, or Stopped with the reason; whether the program was restarted; its log since its last
+  start; what is wrong with the description, or was left out of it; and how many open pages refreshed. With no page being
+  looked at, it says so and that one in a background tab refreshes when it is looked at again, never that none is open.
+  While an edit still waits it says the program runs its old code, never a plain Running. Reading the state gives the
+  same, and starts and refreshes nothing.
+- **A fix always starts.** Program code or a command that differs from what Sova last started, or tried to, starts at
+  the next reload, however often the program has started. Only unchanged code and command are held to 5 starts in 60 s,
+  Sova's own restarts after a crash counted; past that the reload starts nothing and says to change them and reload, or
+  wait a minute. Sova's background pass keeps its limit either way (§app.extensions/program).
+- **Never over you.** It starts nothing you stopped and nothing you turned off, changed code included, and says so. It
+  can't turn development mode on or off, or approve, add or remove an extension.
+- **Which chats.** An ordinary chat, a worker and a team member, Claude Code's included, when the extension's
+  folder is the folder the chat works in, or a worktree it tracks, or lies inside or around one of them. Never
+  a hidden chat, a design session, one of the merge queue's own chats, a baton or an Overseer, and never a chat
+  whose folder is on another computer. With no extension in development mode, no chat sees any change.
+- **Coming and going.** Sova looks as `project_verbs` does (§app.project-services/tool-offered): as a chat
+  opens, at each message and after each step of a reply. Its arrival costs one uncached message, and in a Claude
+  Code chat one condensed restart. Unlike `project_verbs` it goes again when development mode goes off, at the
+  same cost, and a call made after that is refused.
+- **Served by Sova itself**, so a sandboxed chat can use it. It is no catalogue command, and no script or other
+  chat reaches it by a route.
+- **Which run the log is from.** A reload and a state read show only lines since the program's last start, so an error
+  already fixed doesn't read as today's. Two exceptions, each said: when that start can't be told, as for a program an
+  older Sova started, the lines may include earlier runs; and when the same code has just started again and has
+  written nothing yet, they are the run before's. Reading the log itself goes further back, 100 lines unless asked for
+  up to 200, with the last start marked by Sova outside the program's own words.
+- **Looking at the page.** Sova ships `scripts/look.mjs`, and the tool's description names it by
+  `$SOVA_CHAT_LIVE_ROOT`, so a chat in any folder finds it. It saves a picture of the extension's page at a given size,
+  with this computer's Chromium or Chrome on a fresh profile and no sign-in. It can open one view, for a page that
+  shows the view its hash names, and first click one thing, only ever inside the extension's own frame: with no such
+  frame or no match it clicks nothing, takes no picture and says why. Where it
+  can't look, as in a sandboxed chat, the AI is told to say so.
+- **The log is the program's words.** Its lines reach the AI marked as untrusted and redacted as `project_verbs`'
+  are, with long lines cut and the newest kept. No error from your browser is ever among them.
 
 ## §app.extensions/maximize — Maximize and restore
 
@@ -752,7 +898,7 @@ its `screens` (v1.23). Each time the dialog opens, Sova asks every running exten
 - **Off and mute.** The extension's page has `Hide in New Session`, which becomes `Show in New Session`
   while hidden (§app.extensions/page), kept in this browser; while it is hidden Sova asks it nothing and
   draws no tab. Three missed answers in a row (wrong, failed or late) mute it in New Session until the
-  page reloads, and its page then says so. An extension that doesn't name `new-session` is never asked.
+  page reloads or a development reload (§app.extensions/dev-mode), and its page then says so. An extension that doesn't name `new-session` is never asked.
 - **What the tab says to Sova** (`postMessage` to its parent; Sova takes a message only from Sova's own
   origin and that tab's frame, ignores an unknown type and warns once about a bad one):
   - `{type: "sova:size", height}` sets its height in px; one sent while another tab is shown is ignored,
@@ -847,7 +993,7 @@ every row is exactly the row it was, and the pane asks nothing.
 - **Bad answers.** An answer that is late, malformed, too large or not a 2xx is dropped whole, and
   the extension's last good answer stays drawn. An answer with any part dropped counts as bad, and
   the rest of it is drawn. After 3 bad answers in a row, the pane stops asking that extension and
-  draws none of its chips until the page reloads. Its extension page then says "Hidden on session
+  draws none of its chips until the page reloads or a development reload (§app.extensions/dev-mode). Its extension page then says "Hidden on session
   rows until you reload: what it sent broke Sova's rules for them."
 - **The user's switch.** The page of an extension that adds to rows has `Hide on Session Rows`,
   which becomes `Show on Session Rows` while hidden. The choice is kept in this browser. While an
@@ -1036,7 +1182,7 @@ as text; the extension says only which of its own labels and where.
 - **When it asks.** On the row place's lane (§app.extensions/row-chips): when the page has its session
   list, when the set of such extensions changes, and after the list changes at most once every 10 s. It
   never asks per row. A late, malformed or oversized answer is dropped and the last good one stays; after
-  3 such answers in a row Sova stops asking it until the page reloads.
+  3 such answers in a row Sova stops asking it until the page reloads or a development reload.
 - **What is read.** The named labels come with the session list, for this computer's sessions and each
   linked computer's, through the label pairs the list reads (§app.extensions/list-top-filter). This
   browser remembers them, so the first list after a reload already has them. They come after the owner
@@ -1150,6 +1296,8 @@ change.
   whose extension is no longer on the list shows its error box, "{title} is no longer installed."
   While it is on the list but not active, the box reads "{title} is turned off." when it is Off, and
   otherwise "{title} can't run right now. Settings → Extensions says why."
+- **In development mode** an edit is accepted, not Changed (§app.extensions/dev-mode): a saved view is checked
+  afresh, accepted and redrawn within about a second. A new card type still reaches new chats only.
 - **While it reads Changed**, an open chat's and a new chat's cards keep the declarations you approved,
   and its views stop, because new code never runs unseen. A card or drawing drawn by its view shows the plain
   state "{title} changed and is waiting for your approval." until it is approved, then draws again on its
@@ -1171,9 +1319,11 @@ it needs to read the chats well.
   extension asks for, above the closing "Install only what you trust." and the approve button: "Reads
   every chat on this computer: conversations as written, titles, tags, memory, attachments and
   helpers' work. It never gets your unsent drafts." A change of `reads` is a new
-  version, and asks again (§app.extensions/loader).
+  version, and asks again (§app.extensions/loader), except in development mode, where it applies with no
+  review (§app.extensions/dev-mode) and the program is given the folder below, or loses it, at the next reload.
 - **What it is given.** Its program gets `SOVA_CHATS_DIR`, this server's homes folder
-  (§app.chat-homes/location). One that doesn't declare the key doesn't get it.
+  (§app.chat-homes/location). One that doesn't declare the key doesn't get it, and a new version
+  that drops `reads` ends the access: the entry no longer has it, and the program's next start is without the folder.
 - **Reading.** It reads any file of any home, conversations as written, with nothing redacted. The
   one exception is the unsent draft. Sova never hands an extension a chat's draft: no route, command,
   event or answer its key reaches includes it, and it is not in any home: it stays in Sova's own
@@ -1245,7 +1395,7 @@ while one typed on the page of the computer that holds the chat reads "You", as 
 
 - **Asking.** An extension asks with `"records": ["senders"]` in its description file
   (§app.extensions/folder); the review says so under **Records**, and a change of it asks again
-  (§app.extensions/loader). Nothing is recorded before it asks or while it is off. With nothing asking,
+  (§app.extensions/loader), except in development mode (§app.extensions/dev-mode). Nothing is recorded before it asks or while it is off. With nothing asking,
   and login reservations never set up (§app.extensions/login-reservations), Sova writes nothing new, to a
   chat's file or beside it.
 - **What is recorded.** Who started each chat Sova makes on request, kept beside the chat, and who typed

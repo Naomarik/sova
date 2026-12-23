@@ -274,6 +274,31 @@ describe("the lane", () => {
     assert.equal(l.policy.isMuted("a"), true);
   });
 
+  test("a reload forgets one extension's misses, a mute included, and asks it alone, at once; the switch stays", async () => {
+    let good = false;
+    const l = lane({ a: () => (good ? { sessions: { "s-1": { chips: [{ label: "A", tone: "ok" }] } } } : { nope: 1 }), b: () => ({ nope: 1 }) });
+    for (let i = 0; i < MUTE_AFTER; i++) {
+      l.a.ask(l.sources(["a", "b"]));
+      await flush();
+    }
+    assert.deepEqual([l.policy.isMuted("a"), l.policy.isMuted("b")], [true, true]);
+    good = true;
+    l.asked.length = 0;
+    l.policy.fresh("a");
+    await flush();
+    assert.deepEqual([l.asked, l.last()!.get("s-1")], [["a"], ["a:A"]], "with no wait for the list to change");
+    assert.equal(l.policy.isMuted("b"), true, "another's mute stays");
+    l.policy.setOff("a", true);
+    l.policy.fresh("a");
+    await flush();
+    assert.deepEqual([l.asked, l.policy.isOff("a")], [["a"], true], "one you hid stays hidden");
+    l.a.stop();
+    l.policy.setOff("a", false);
+    l.policy.fresh("a");
+    await flush();
+    assert.deepEqual(l.asked, ["a"], "a lane that closed asks nothing");
+  });
+
   test("the user's switch: off asks nothing and draws nothing, kept apart from the reply place's", async () => {
     const store = memory();
     const policy = createSlotPolicy(store, ROW_OFF_KEY);

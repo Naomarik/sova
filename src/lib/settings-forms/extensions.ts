@@ -1,5 +1,6 @@
 import type { ExtensionsInstalled } from "../../../shared/extension-loader";
 import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
+import type { InForce } from "../../../shared/settings/in-force";
 import { EXTENSIONS } from "../../../shared/settings/extensions";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute, route, type RouteAnswer } from "../settings-kit/http";
@@ -36,11 +37,25 @@ export function trustValueOf(info: ExtensionsInstalled): Record<string, unknown>
   return Object.fromEntries(info.rows.flatMap((r) => (r.linkTrust === true ? [[r.key, true] as const] : [])));
 }
 
-/** Both composites' values from the list answer. */
+/** The rows in Development mode: what the form's read holds for `extensions.dev-mode`. */
+export function devValueOf(info: ExtensionsInstalled): Record<string, unknown> {
+  return Object.fromEntries(info.rows.flatMap((r) => (r.dev?.on ? [[r.key, true] as const] : [])));
+}
+
+/** What acts for link trust: Development mode holds it off, each extension it holds named `false`. */
+export function trustInForceOf(info: ExtensionsInstalled): InForce<Record<string, unknown>> {
+  const stored = trustValueOf(info);
+  const held = Object.fromEntries(Object.keys(devValueOf(info)).map((key) => [key, false]));
+  return { value: { ...stored, ...held }, why: "stored", stored };
+}
+
+/** The composites' values from the list answer. */
 export const valuesOf = (info: ExtensionsInstalled): Values<Ids> => ({
   "extensions.installed": installedValueOf(info),
   "extensions.link-trust": trustValueOf(info),
+  "extensions.dev-mode": devValueOf(info),
 });
+const readOf = (info: ExtensionsInstalled): FormRead<Ids> => ({ values: valuesOf(info), inForce: { "extensions.link-trust": trustInForceOf(info) } });
 
 /** The on/off changes between two installed values: each entry whose `off` differs, as the route wants it. */
 export function installedChanges(next: unknown, was: unknown): { id: string; on: boolean }[] {
@@ -48,7 +63,7 @@ export function installedChanges(next: unknown, was: unknown): { id: string; on:
   return installedEntries(next).flatMap((e) => (before.has(e.id) && before.get(e.id) !== e.off ? [{ id: e.id, on: !e.off }] : []));
 }
 
-/** The link-trust changes between two values: each extension whose trust differs. */
+/** The changes between two link-trust or two Development mode values: each extension whose switch differs. */
 export function trustChanges(next: unknown, was: unknown): { id: string; on: boolean }[] {
   const a = isRecord(next) ? next : {};
   const b = isRecord(was) ? was : {};
@@ -59,13 +74,13 @@ export function trustChanges(next: unknown, was: unknown): { id: string; on: boo
 const extPath = (id: string, tail = ""): string => `/api/extensions/${encodeURIComponent(id)}${tail}`;
 
 async function read(t: Transport): Promise<FormRead<Ids>> {
-  return { values: valuesOf(await readRoute<ExtensionsInstalled>(t, EXTENSIONS_LIST)) };
+  return readOf(await readRoute<ExtensionsInstalled>(t, EXTENSIONS_LIST));
 }
 
 /**
- * One immediate write of the screen's two composites: each extension whose switch changed is turned on or off
+ * One immediate write of the screen's three composites: each extension whose switch changed is turned on or off
  * (POST /api/extensions/:id/on|off), each whose link trust changed is set (POST /api/extensions/:id/link-trust
- * { on }), then the list is read again and its answer is the form's new saved state. A refusal stops there, in the
+ * { on }) and each whose Development mode changed too (POST /api/extensions/:id/dev { on }), then the list is read again and its answer is the form's new saved state. A refusal stops there, in the
  * server's words, naming the setting it belonged to and whether an earlier press of this write had landed.
  */
 async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
@@ -78,6 +93,10 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
       setting: "extensions.link-trust" as const,
       run: () => route<unknown>(t, extPath(c.id, "/link-trust"), { method: "POST", body: { on: c.on } }),
     })),
+    ...trustChanges(next["extensions.dev-mode"], fresh.values["extensions.dev-mode"]).map((c) => ({
+      setting: "extensions.dev-mode" as const,
+      run: () => route<unknown>(t, extPath(c.id, "/dev"), { method: "POST", body: { on: c.on } }),
+    })),
   ];
   let landed = 0;
   for (const step of steps) {
@@ -86,15 +105,15 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
     landed++;
   }
   const info = await readRoute<ExtensionsInstalled>(t, EXTENSIONS_LIST);
-  return { ok: true, read: { values: valuesOf(info) } };
+  return { ok: true, read: readOf(info) };
 }
 
-/** Settings → Extensions' one immediate form: the installed list's switches and the link-trust switches. */
+/** Settings → Extensions' one immediate form: the installed list's switches, the link-trust ones and Development mode's. */
 export const EXTENSIONS_FORM: FormSpec<Ids> & { readonly screen: "extensions" } = {
   screen: "extensions",
   label: "Extensions",
   save: "immediate",
-  settings: ["extensions.installed", "extensions.link-trust"],
+  settings: ["extensions.installed", "extensions.link-trust", "extensions.dev-mode"],
   read,
   write,
 };

@@ -3,6 +3,7 @@
 import type { ExtensionAsks, ExtensionRow, ExtensionRowState } from "../../shared/extension-loader";
 import type { ScreenPlace } from "../../shared/protocol";
 import { SCREEN_PLACES } from "../../shared/extension-offers";
+import { relativeTime } from "./format";
 
 export const EXT_INTRO = "On this computer, for every project and chat. Install only what you trust.";
 export const EXT_CARDS_NOTE = "New chats can use an extension's cards. Open chats keep the cards they started with. Its page, chips and commands work everywhere right away.";
@@ -34,6 +35,14 @@ export const PLACE_WORDS: Record<ScreenPlace, string> = {
 /** The places' lines, one each, in the order Sova draws them. */
 export const placeLines = (screens: readonly string[] | undefined): string[] =>
   SCREEN_PLACES.filter((p) => screens?.includes(p)).map((p) => PLACE_WORDS[p]);
+/** Development mode, in the row and the review. */
+export const EXT_DEV_CHIP = "Development";
+export const EXT_DEV_LINE =
+  "Edits to this folder go live without your review, new requests included: commands, places on Sova's screens, reading your chats. Anything that can write the folder can change what runs as you.";
+export const EXT_DEV_TICK = "Turn on development mode";
+export const EXT_TRUST_HELD = "Off while development mode is on.";
+/** When Sova last took an edit by itself. */
+export const lastEditLine = (lastChange: string | undefined, now: number): string => (lastChange ? `Last edit ${relativeTime(lastChange, now)}.` : "No edits yet.");
 export const EXT_APPROVE_CHANGED = "This extension changed since you looked. Check what it asks for, then approve it again.";
 
 export const STATE_WORD: Record<ExtensionRowState, string> = {

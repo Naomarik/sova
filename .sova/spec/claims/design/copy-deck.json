@@ -680,7 +680,15 @@
     ],
     "requires": [
       "§design.copy-deck/settings-extensions-review",
-      "§design.copy-deck/settings-extensions-page"
+      "§design.copy-deck/settings-extensions-page",
+      "§design.copy-deck/settings-extensions-dev"
+    ]
+  },
+  "§design.copy-deck/settings-extensions-dev": {
+    "kind": "note",
+    "authority": "accepted",
+    "about": [
+      "§app.extensions/dev-mode"
     ]
   },
   "§design.copy-deck/settings-extensions-page": {

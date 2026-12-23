@@ -10,6 +10,7 @@ import type { ExtensionInfo } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { PEER_ID_RE } from "../../shared/mesh-id";
 import { createSignal } from "solid-js";
+import { onExtensionReloaded } from "./extension-reloads";
 import { createSlotPolicy, readCappedJson, SLOT_TIMEOUT_MS, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import { isIconName } from "./icon-names";
 import { parseStartAck, parseStartSession, START_SESSION, START_SESSION_ACK, type StartRefusal, type StartRequest } from "./start-session";
@@ -84,6 +85,7 @@ const storage = (): SlotStorage | null => {
 /** The user's switch (Hide in New Session on the extension's page) and Sova's mute for the place, shared by the page:
     an off or muted extension isn't asked; MUTE_AFTER bad, failed or late answers in a row mute it until the page reloads. */
 export const nsTabPolicy = createSlotPolicy(storage(), NS_TAB_OFF_KEY);
+onExtensionReloaded(nsTabPolicy.fresh);
 const [nsTabPolicyVersion, setNsTabPolicyVersion] = createSignal(0);
 nsTabPolicy.subscribe(() => setNsTabPolicyVersion((v) => v + 1));
 /** The user turned this extension's New Session tab off, reactive. */

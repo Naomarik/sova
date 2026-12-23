@@ -15,6 +15,7 @@ import { EXTENSION_CONTRACT } from "../shared/extension-contract";
 import { stateRoot } from "./state-root";
 import { contractTooNew, parseContract } from "../shared/extension-loader";
 import { approvalOf, codeReadingOf, entryHash, trustDecided } from "./extension-gate";
+import { devLineOf, devRecordFor, setListedFolder } from "./extension-dev";
 import { viewOffersOf } from "./extension-views";
 import { isExtensionKey, sovaToken } from "./auth";
 import { inForce } from "../shared/settings/in-force";
@@ -202,7 +203,7 @@ export function installedIdsForKeys(): string[] | null {
   return manifestEntries()?.map((m) => m.entry.id) ?? null;
 }
 
-type Valid = { entry: ExtensionEntry; offers?: ExtensionOffers; commands?: unknown };
+type Valid = { entry: ExtensionEntry; offers?: ExtensionOffers; commands?: unknown; folder?: unknown };
 
 /** Where one entry on the list stands. `active`: everything that acts reads it. */
 export type ListedState = "not-usable" | "folder-not-found" | "needs-newer" | "waiting" | "changed" | "off" | "on";
@@ -309,7 +310,7 @@ export function listedExtensions(): ListedExtension[] | null {
     if (seen.has(v.entry.id)) return notUsable(`a second entry with id ${v.entry.id}`);
     seen.add(v.entry.id);
     if (raw.needsContract !== undefined && !parseContract(raw.needsContract)) return notUsable(`${v.entry.id}: needsContract must read like "1.20"`);
-    out.push({ raw, index, valid: { ...v, commands: raw.commands }, ...stateOf(raw, v.entry.id) });
+    out.push({ raw, index, valid: { ...v, commands: raw.commands, folder: raw.folder }, ...stateOf(raw, v.entry.id) });
   });
   return out;
 }
@@ -346,6 +347,7 @@ export const listedIds = (): string[] => (listedExtensions() ?? []).flatMap((l) 
 
 /** One entry on the list whatever its state: a title, an old card's words. */
 export const listedExtension = (id: string): ListedExtension | undefined => listedExtensions()?.find((l) => l.valid?.entry.id === id);
+setListedFolder((id) => listedExtension(id)?.raw.folder);
 
 /**
  * A peer host's extension (server/sync/extensions.ts), listed here only while the mesh syncs
@@ -431,13 +433,18 @@ export const clearHealthOf = (id: string): void => {
 
 export async function listExtensions(): Promise<ExtensionInfo[]> {
   const local = await Promise.all(
-    readManifest().map(async ({ entry: e, offers }) => {
+    readManifest().map(async ({ entry: e, offers, folder }) => {
       const info: ExtensionInfo = { id: e.id, title: e.title, ...(await health(e)) };
       if (e.description) info.description = e.description;
       if (e.icon) info.icon = e.icon;
       if (offers) info.offers = offers;
       if (!e.dist) info.page = false;
       if (e.changed) info.changed = true;
+      const dev = devRecordFor(e.id, folder);
+      if (dev) {
+        const line = devLineOf(e.id);
+        info.dev = { rev: dev.rev, ...(line ? { line } : {}), ...(e.dist && !existsSync(join(e.dist, "index.html")) ? { noPage: true as const } : {}) };
+      }
       return info;
     }),
   );

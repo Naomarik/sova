@@ -80,6 +80,8 @@ export interface ConfirmOptionsProps {
   onChange(key: string, on: boolean): void;
   /** While the action runs or the screen is busy: the boxes wait. */
   disabled?: boolean;
+  /** What an option means, by its key: a line under its box, read with it. */
+  hints?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -90,6 +92,7 @@ export interface ConfirmOptionsProps {
  */
 export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
   const value = (o: ConfirmOptionAsk): boolean => props.values[o.key] ?? o.default;
+  const hintId = (o: ConfirmOptionAsk): string => `${props.id}-${o.key}-hint`;
   const inBox = useContext(InConfirmBox);
   // A directly drawn ConfirmOptions owns Escape (item 187): while drawn, it registers on the window capture stack
   // and cancels its enclosing screen confirm as that confirm's Keep/Cancel would. Inside ConfirmBox, ConfirmBox owns it.
@@ -109,17 +112,27 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
       <div class="confirm-options" ref={(el) => setRoot(el)}>
         <For each={props.options}>
           {(o) => (
-            <label class="confirm-option toggle" data-item={`${props.id}#${o.key}`}>
-              <input
-                type="checkbox"
-                checked={value(o)}
-                aria-disabled={props.disabled ? "true" : undefined}
-                onClick={(e) => props.disabled && e.preventDefault()}
-                onChange={(e) => void checkboxChange(e.currentTarget, value(o), props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))}
-              />
-              <span class="toggle-box" aria-hidden="true" />
-              <span class="confirm-option-label">{o.label}</span>
-            </label>
+            <>
+              <label class="confirm-option toggle" data-item={`${props.id}#${o.key}`}>
+                <input
+                  type="checkbox"
+                  checked={value(o)}
+                  aria-disabled={props.disabled ? "true" : undefined}
+                  aria-describedby={props.hints?.[o.key] ? hintId(o) : undefined}
+                  onClick={(e) => props.disabled && e.preventDefault()}
+                  onChange={(e) => void checkboxChange(e.currentTarget, value(o), props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))}
+                />
+                <span class="toggle-box" aria-hidden="true" />
+                <span class="confirm-option-label">{o.label}</span>
+              </label>
+              <Show when={props.hints?.[o.key]}>
+                {(hint) => (
+                  <p class="field-hint" id={hintId(o)}>
+                    {hint()}
+                  </p>
+                )}
+              </Show>
+            </>
           )}
         </For>
       </div>

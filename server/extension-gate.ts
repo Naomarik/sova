@@ -65,6 +65,11 @@ export function recordApproval(id: string, a: Omit<ExtensionApproval, "at">): vo
   write({ version: 1, approved: { ...doc.approved, [id]: { ...a, at: new Date().toISOString() } } });
 }
 
+/** Put an approval back exactly as it was: what it approved couldn't be written after all. */
+export function restoreApproval(id: string, a: ExtensionApproval): void {
+  write({ version: 1, approved: { ...read().approved, [id]: a } });
+}
+
 export function forgetApproval(id: string): void {
   const doc = read();
   if (!(id in doc.approved)) return;

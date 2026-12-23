@@ -151,6 +151,30 @@ describe("when it asks", () => {
     await tick();
     assert.equal(p.calls.length, 6, "looked at again");
   });
+  test("a reload asks at once, its misses forgotten; while the page isn't looked at, as soon as it is again", async () => {
+    const p = page();
+    await tick();
+    p.answers.desk = HANG;
+    for (let i = 0; i < 4; i++) {
+      p.setSessions([...ROWS]);
+      await p.advance(60_000);
+    }
+    assert.equal(p.top.places()[0]?.stale, true, "slow, and marked as old");
+    p.answers.desk = { controls: [tabs()] };
+    let before = p.calls.length;
+    p.policy.fresh("desk");
+    await tick();
+    assert.deepEqual([p.calls.length - before, p.top.places()[0]?.stale], [1, false]);
+    p.setVisible(false);
+    before = p.calls.length;
+    p.policy.fresh("desk");
+    await tick();
+    assert.equal(p.calls.length, before);
+    p.setVisible(true);
+    await tick();
+    assert.equal(p.calls.length, before + 1);
+  });
+
   test("running a command posts {} and asks again at once; only a declared one runs", async () => {
     const p = page();
     await tick();

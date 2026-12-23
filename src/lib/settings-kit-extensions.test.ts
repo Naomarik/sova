@@ -11,12 +11,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
 import type { SaveOutcome, Transport } from "../../shared/settings-kit";
-import { onPart, trustPart } from "./extensions-parts";
+import { devPart, onPart, trustPart } from "./extensions-parts";
 import { countLine } from "./extensions-settings";
 import { createExtensionsLive } from "./extensions-screen";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
-import { EXTENSIONS_FORM, installedChanges, installedEntries, installedValueOf, trustChanges, trustValueOf } from "./settings-forms/extensions";
+import { devValueOf, EXTENSIONS_FORM, installedChanges, installedEntries, installedValueOf, trustChanges, trustValueOf } from "./settings-forms/extensions";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -62,6 +62,11 @@ function server(rows: ExtensionRow[] = ROWS()) {
     }
     if (req.method === "POST" && /\/link-trust$/.test(path)) {
       s.rows = s.rows.map((r) => (path.includes(`/${r.key}/link-trust`) ? { ...r, linkTrust: body.on === true } : r));
+      return Response.json({ ok: true });
+    }
+    if (req.method === "POST" && /\/dev$/.test(path)) {
+      // As the server does: Development mode holds link trust off, and a trust given before is gone.
+      s.rows = s.rows.map((r) => (path.includes(`/${r.key}/dev`) ? { ...r, linkTrust: false, dev: { on: body.on === true } } : r));
       return Response.json({ ok: true });
     }
     if (req.method === "DELETE" && /^\/api\/extensions\/[^/]+$/.test(path)) {
@@ -171,6 +176,59 @@ test("the per-card part bindings the SwitchRows use: each reads its entry and wr
   assert.deepEqual(await settle(form), { status: "saved", notes: [] });
   assert.deepEqual(s.posts, ['POST /api/extensions/notes/link-trust {"on":true}']);
   assert.equal(trustNotes.value(), true);
+});
+
+test("Development mode saves through its own route for its own extension, and holds linking without asking off, with why", async () => {
+  const notes = row({ key: "notes", title: "Notes", state: "running", on: true, linkTrust: true, dev: { on: false } });
+  const tasks = row({ key: "tasks", title: "Tasks", state: "running", on: true, linkTrust: true, dev: { on: false } });
+  const { s, form, info } = await loaded([notes, tasks]);
+  const [devNotes, devTasks] = [notes, tasks].map((r) => form.part("extensions.dev-mode", devPart(r)));
+  const [trustNotes, trustTasks] = [notes, tasks].map((r) => form.part("extensions.link-trust", trustPart(r)));
+  assert.deepEqual([devNotes!.value(), trustNotes!.disabled()], [false, null]);
+  devNotes!.pick(true);
+  assert.deepEqual(await settle(form), { status: "saved", notes: [] });
+  assert.deepEqual(s.posts, ['POST /api/extensions/notes/dev {"on":true}']);
+  assert.deepEqual([devNotes!.value(), devTasks!.value()], [true, false]);
+  assert.deepEqual([trustNotes!.disabled(), trustTasks!.disabled()], ["Off while development mode is on.", null]);
+  const drawn = html(() => rowComponents.SwitchRow({ field: trustNotes, copy: {} }));
+  assert.match(drawn, /<input[^>]*\bdisabled/);
+  assert.doesNotMatch(drawn, /<input[^>]*\bchecked(?!=["']?false)/, "and drawn off");
+  assert.match(drawn, /Off while development mode is on\./);
+  assert.match(html(() => rowComponents.SwitchRow({ field: devNotes, name: "Development mode for Notes", copy: {} })), /aria-label="Development mode for Notes"/);
+
+  s.posts.length = 0;
+  devNotes!.pick(false);
+  await settle(form);
+  assert.deepEqual(s.posts, ['POST /api/extensions/notes/dev {"on":false}']);
+  assert.equal(trustNotes!.disabled(), null, "and lets it go again");
+  assert.deepEqual(devValueOf(info()), {});
+
+  // Refused (not on as approved, or from a page Sova doesn't take for your click): the switch goes back, with the server's words.
+  s.fail = { match: "/tasks/dev", status: 409, error: "This extension isn't on as you approved it." };
+  devTasks!.pick(true);
+  assert.equal((await settle(form)).status, "refused");
+  assert.equal(devTasks!.value(), false);
+  assert.match(html(() => rowComponents.SwitchRow({ field: devTasks, copy: {} })), /This extension isn't on as you approved it\./);
+});
+
+test("a switch whose row was on when it was first drawn reads off once it is turned off, here or elsewhere", async () => {
+  for (const [id, over, part] of [
+    ["extensions.dev-mode", { dev: { on: true } }, devPart],
+    ["extensions.link-trust", { linkTrust: true }, trustPart],
+  ] as const) {
+    const first = row({ key: `was-on-${id}`, state: "running", on: true, ...over });
+    const { s, form } = await loaded([first]);
+    const field = form.part(id, part(first));
+    assert.equal(field.value(), true);
+    field.pick(false);
+    assert.equal((await settle(form)).status, "saved");
+    assert.equal(field.value(), false, `${id}, by its own press`);
+    s.rows = [first];
+    await form.load();
+    s.rows = [{ ...first, dev: { on: false }, linkTrust: false }];
+    await form.load();
+    assert.equal(field.value(), false, `${id}, elsewhere`);
+  }
 });
 
 test("a refused switch goes back to its saved value, says the server's words and names its setting", async () => {

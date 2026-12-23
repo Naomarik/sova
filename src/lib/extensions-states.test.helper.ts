@@ -63,5 +63,7 @@ export const EXTENSIONS_SNAPSHOTS = {
   stopped: installedInfo([onRow("stopped", { hasProgram: true, line: "Its program exited." })]),
   starting: installedInfo([onRow("starting", { hasProgram: true })]),
   running: installedInfo([onRow("running", { hasProgram: true, linkTrust: true })]),
+  developing: installedInfo([onRow("running", { hasProgram: true, linkTrust: false, dev: { on: true, lastChange: "2026-02-01T01:55:00.000Z", line: "Its program's code changed. It runs at the next reload." } })]),
+  "developing-unedited": installedInfo([onRow("running", { hasProgram: true, linkTrust: false, dev: { on: true } })]),
   "other-computers": installedInfo([], { others: [{ id: "relnotes", title: "Release notes writer", from: "laptop" }] }),
 } as const;

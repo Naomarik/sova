@@ -326,11 +326,16 @@
   },
   "§app.settings-dialog/extensions": {
     "by": "the user (Land)",
-    "at": "2026-12-22T17:46:34.729Z",
-    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
-    "recordSha": "afdc3b5c070007813cfd2df2ac509b19aa4b73e21d2746b0bcebab099ae6e8db",
-    "wordsSha256": "678bc26421e6efde0104052691aec565238b0f330892c43f9e32594f361054a6",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "078178ee3749eec2ea882f490cfb437d3a542c703c0f46a7455f348080551dc3",
+    "wordsSha256": "927e52d45c7104ad8ff735a2290a0c17db6f6217821e4171450e9dfbbb60bb8c",
     "files": [
+      {
+        "path": "server/extension-dev.ts",
+        "state": "present",
+        "sha256": "cba40900a0da719958a48d62c817f0c77cc547a1cc05ca6997afe1f4de5ac5b6"
+      },
       {
         "path": "server/forms-mcp-browser.integration.test.ts",
         "state": "present",
@@ -339,7 +344,7 @@
       {
         "path": "server/settings-proof/bindings/extensions.test.helper.ts",
         "state": "present",
-        "sha256": "e576fbe3709b172b6ef5c94b89c8ea001ed8b0bc3bb26baa36fdf41db4ed1b5f"
+        "sha256": "078a4ef9c654ab654167d001b48a29be07b757911f9f56a1982748ca4bee9a0f"
       },
       {
         "path": "shared/extension-questions.ts",
@@ -349,17 +354,17 @@
       {
         "path": "shared/settings/extensions.ts",
         "state": "present",
-        "sha256": "7df646390aab64fa38e1a5e397b0b60e0424f22e44ea0db6f6b775028f8d732e"
+        "sha256": "02756d6700fa52d61731324bf4825234939edb5a6b8163bc6157c5e640d87966"
       },
       {
         "path": "src/components/ExtensionsSettings.css",
         "state": "present",
-        "sha256": "5e3cffb0350120886f210c2b346a2eb92eea3a2c0dee9032e0e7bff318679231"
+        "sha256": "ac11935176893cd35a93c8cd5268a200e0d78ae9a114c412b460dabe1aa62706"
       },
       {
         "path": "src/components/ExtensionsSettings.tsx",
         "state": "present",
-        "sha256": "946c7f6b8c5a50cc52129a94d2ddd8f44599c9e9a88edd4825a10d2ed48abffa"
+        "sha256": "9ca08a1a5c7f2946a76ef82c8e1a6bde009257ec1c9cc3d8a53fbb4b1907d2a4"
       },
       {
         "path": "src/components/GeneralSettings.tsx",
@@ -377,9 +382,14 @@
         "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4"
       },
       {
+        "path": "src/components/form/button-row.tsx",
+        "state": "present",
+        "sha256": "e4b3d00fbbc0af319001eb6e2a28926850761cc001b17ffa46f2457a093626a7"
+      },
+      {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+        "sha256": "709ba826083e4426fb32c748fe76b20b9d4e70468c5f17699df8affec8de3e1c"
       },
       {
         "path": "src/lib/extension-list-refresh.ts",
@@ -387,24 +397,59 @@
         "sha256": "66b2079f7b5e540fa723951d473edd8a5f45f50fcc03f25541274e721a54af47"
       },
       {
+        "path": "src/lib/extensions-live.browser.test.ts",
+        "state": "present",
+        "sha256": "1e6b81818d47a17bd34cdae1f49b4af2740670bbb9caef7197ce4d0c78ada1c4"
+      },
+      {
         "path": "src/lib/extensions-parts.ts",
         "state": "present",
-        "sha256": "398e92cf1e2ccae235e68cd21b13629ca72aab41c7514b6dc539a30e609f0af1"
+        "sha256": "337cf96d88043a860646dc72953cb30400690872f561dacfad3bfb2b1d21cf25"
+      },
+      {
+        "path": "src/lib/extensions-r1.test.helper.tsx",
+        "state": "present",
+        "sha256": "58d39d3b987053b4823a51fc6fbb0101b6f651dcf3197854381a3adfa1053a61"
+      },
+      {
+        "path": "src/lib/extensions-screen.test.ts",
+        "state": "present",
+        "sha256": "7faa3fc12980cc463eb0046ba02e70c87127d1e4f5fa52fe69adc3f5b9bc43e2"
       },
       {
         "path": "src/lib/extensions-screen.ts",
         "state": "present",
-        "sha256": "533d425f78ec6bb70693bb1e3c61d5d21262dd517ffdb966e402ac19a97471be"
+        "sha256": "158cd0bb5a9ee3706f17277918fc604a44a58258da49891f5902dacd4946711f"
       },
       {
         "path": "src/lib/extensions-settings.test.ts",
         "state": "present",
-        "sha256": "2db7ba31205965ae38dde6c9897f449c4fe31312ad19e1228eb8a6329a5dc8b5"
+        "sha256": "bacfb8df11cf2d9bf9a5a408dc3e7e8431c6c0995325f8a5ae0a9534d7df4c47"
       },
       {
         "path": "src/lib/extensions-settings.ts",
         "state": "present",
-        "sha256": "e40c6099af0f916b5f191ee9c6f171e4401c99b0711b25a93d5108cf944aab1b"
+        "sha256": "c2f03539df792ed5986474743766e15b49295be00ab9abe1fc1ab58fd4dc2513"
+      },
+      {
+        "path": "src/lib/extensions-states.test.helper.ts",
+        "state": "present",
+        "sha256": "7c1ddd54f2df03b5aa6ee1c4b1c8c5b6f664a5b02c002d461ea7218ba15577d1"
+      },
+      {
+        "path": "src/lib/settings-forms/extensions.ts",
+        "state": "present",
+        "sha256": "20c81e78065bcb60c63f34902469dffed4d44afc8417c703224de9efc56053fe"
+      },
+      {
+        "path": "src/lib/settings-kit-extensions-card.test.ts",
+        "state": "present",
+        "sha256": "a7b8130d163fbee30d709c7ef5ef732340ff80c4dab7d9a4813a89588bfa9024"
+      },
+      {
+        "path": "src/lib/settings-kit-extensions.test.ts",
+        "state": "present",
+        "sha256": "82f13d7ae5b78cc3e70f9f23ac3bb975a5613784ef0c2402b6421ab94ec61f2a"
       },
       {
         "path": "src/lib/settings-nav.test.ts",
@@ -422,7 +467,7 @@
         "sha256": "b7acfb4d7c5448c5b35124496b1b15b54e4a0f307fc85f221cf245f9586c84f7"
       }
     ],
-    "note": "Compared the heading button in ExtensionsSettings.tsx and the page; settings-texts-apart.test.ts passes. No extension was installed."
+    "note": "At 6f80e51e4, compared with the code by reading. Read the card, the review, the form and rowDevOf. Render and form tests passed: the switch, tick, chip and lines in every state, read-only through another computer, and linking held off with why. No browser run by me."
   },
   "§app.settings-dialog/find": {
     "by": "the user (Land)",

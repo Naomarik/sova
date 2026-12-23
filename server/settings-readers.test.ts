@@ -36,6 +36,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   outreach: "server/settings-proof/read-point-outreach.test.ts",
   "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
   extensions: "server/settings-proof/read-point-extensions.test.ts",
+  "extension-dev": "server/settings-proof/read-point-extension-dev.test.ts",
   "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",
   "claude-accounts": "server/settings-proof/read-point-claude-accounts.test.ts",
   "session-profiles": "server/settings-proof/read-point-session-profiles.test.ts",

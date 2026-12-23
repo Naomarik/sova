@@ -4,7 +4,7 @@
 // generators that yield every few files, so the same walk runs whole at a server's start and in steps
 // after, never holding a page's request. Nothing on a request's path calls these.
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, type Stats } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync, type Stats } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
 export const EXTENSION_DESCRIPTION = "sova-extension.json";
@@ -31,6 +31,8 @@ export interface CodeFolders {
   skip?: string;
   /** The extension's folder, where `data` and `logs` don't count. An entry with none has no such place. */
   top?: string;
+  /** Files and folders inside a counted folder that don't count, by path. */
+  without?: string[];
 }
 
 /** What an entry's approval covers. An entry with no `folder` covers its `dist`. */
@@ -43,6 +45,30 @@ export function codeFoldersOf(raw: Record<string, unknown>, skip?: string): Code
   const folders = [...new Set([dist, program].filter((p): p is string => !!p))].sort();
   return { files: [join(folder, EXTENSION_DESCRIPTION)], folders, top: folder, ...(skip ? { skip } : {}) };
 }
+
+/**
+ * What an entry's program is made of: its program folder, and the files its command names. Its page's folder and the
+ * description aren't, wherever they lie apart from the program, so an edit to the page alone is none of the program's.
+ * With no program folder of its own the whole extension folder counts.
+ */
+export function programFoldersOf(raw: Record<string, unknown>, skip?: string): CodeFolders {
+  const all = codeFoldersOf(raw, skip);
+  const folder = all.top;
+  if (folder === undefined || !Array.isArray(raw.run)) return { files: [], folders: [] };
+  const program = typeof raw.programFolder === "string" ? raw.programFolder : folder;
+  const files = [...new Set((raw.run as unknown[]).flatMap((w) => (typeof w === "string" ? [resolve(folder, w)] : [])))].filter((p) => within(p, folder) && isFile(p));
+  const dist = typeof raw.dist === "string" ? raw.dist : undefined;
+  const apart = dist !== undefined && dist !== program && within(dist, program) && !files.some((f) => within(f, dist));
+  return { files, folders: [program], top: folder, ...(skip ? { skip } : {}), without: [...all.files, ...(apart ? [dist] : [])] };
+}
+const within = (p: string, folder: string): boolean => p === folder || p.startsWith(folder.endsWith(sep) ? folder : folder + sep);
+const isFile = (p: string): boolean => {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false;
+  }
+};
 
 type Mode = "sig" | "hash";
 
@@ -62,6 +88,8 @@ function* lines(code: CodeFolders, mode: Mode): Generator<void, string[]> {
     }
   };
   const top = code.top === undefined ? undefined : real(code.top);
+  // By the path as named, and by where it leads once links are followed.
+  const without = new Set([...(code.without ?? []), ...(code.without ?? []).flatMap((p) => real(p) ?? [])]);
   const one = (label: string, path: string, st: Stats): void => {
     if (st.isSymbolicLink()) out.push(`${label}\0link:${readlinkSync(path)}`);
     else if (!st.isFile()) out.push(`${label}\0other`);
@@ -93,6 +121,7 @@ function* lines(code: CodeFolders, mode: Mode): Generator<void, string[]> {
       for (const name of names) {
         const child = rel ? `${rel}/${name}` : name;
         const path = join(root, child);
+        if (without.size && (without.has(path) || (realRoot !== undefined && without.has(join(realRoot, child))))) continue;
         try {
           const st = lstatSync(path);
           if (st.isDirectory()) {

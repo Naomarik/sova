@@ -301,7 +301,7 @@ names its extension.
   frame's `csp` attribute, which browsers that support it (Chromium) also hold any later document
   to. It sends no referrer, takes no pointer and no keyboard focus, so no link inside it can be
   followed. Should it load a second document anyway, it is removed at once and its extension is
-  muted until the page reloads. Its height is the one it declared, held between 32 and 320 px,
+  muted until the page reloads or a development reload. Its height is the one it declared, held between 32 and 320 px,
   and its document is at most 64 KB.
 - **The reply never waits.** Nothing is drawn until an answer lands. Each extension gets 2 s; an
   answer that is late, malformed, too large or throws is dropped whole while that extension's last
@@ -310,7 +310,8 @@ names its extension.
 - **The user's switch, and Sova's.** The user turns one extension's additions off, or back on, from
   its page (§app.extensions/page), and the page remembers it; they leave every reply at once. An
   extension whose answers are dropped, or have a part dropped, 3 times in a row, or whose frame
-  navigated, is muted: no longer asked, and nothing of it drawn, until the page reloads.
+  navigated, is muted: no longer asked, and nothing of it drawn, until the page reloads or a
+  development reload (§app.extensions/dev-mode).
 
 ## §app.commands/opted-out — Areas left as is, by choice
 

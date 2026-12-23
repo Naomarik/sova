@@ -114,6 +114,7 @@ import { GlobalRegions } from "./components/GlobalRegions";
 import { Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extension-list-refresh";
+import { DEV_LIST_POLL_MS, noteExtensionList } from "./lib/extension-reloads";
 import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
 import { createLabelShow, LabelShowContext } from "./lib/label-show-page";
@@ -768,6 +769,14 @@ export function App() {
   });
   const extensions = createPoll(fetchExtensions, EXTENSIONS_POLL_MS);
   setExtensionListRefresh(() => extensions.refetch());
+  // While one is in Development mode the list is read more often, so this window hears of its reloads soon. Never otherwise.
+  const [developing, setDeveloping] = createSignal(false);
+  createEffect(() => setDeveloping(noteExtensionList(extensions.data())));
+  createEffect(() => {
+    if (!developing()) return;
+    const timer = setInterval(() => !document.hidden && extensions.refetch(), DEV_LIST_POLL_MS);
+    onCleanup(() => clearInterval(timer));
+  });
   /** The landing page shows the Extensions section only when something is installed. */
   const installed = createMemo(() => {
     const items = extensions.data();

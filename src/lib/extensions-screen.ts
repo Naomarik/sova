@@ -13,7 +13,7 @@ import { createForm, same } from "./settings-kit/form";
 import { route, type RouteAnswer } from "./settings-kit/http";
 import { pageTransport, solidCells } from "./settings-kit/solid";
 import { announce as appAnnounce, toast as appToast } from "./ui-state";
-import { EXTENSIONS_FORM, installedEntries, installedValueOf, trustValueOf } from "./settings-forms/extensions";
+import { devValueOf, EXTENSIONS_FORM, installedEntries, installedValueOf, trustValueOf } from "./settings-forms/extensions";
 
 /** How often the tab reads the installed list again while it is open. */
 export const EXTENSIONS_POLL_MS = 3000;
@@ -30,6 +30,8 @@ export type ReviewAdd = {
   folder?: string;
   forId?: string;
   changed?: boolean;
+  /** "Turn on development mode" is ticked: unticked in every new review, and never offered for a chosen folder. */
+  dev?: boolean;
 };
 export type AddState = { step: "closed" } | FolderAdd | ReviewAdd;
 
@@ -114,6 +116,8 @@ export interface ExtensionsViewSource {
   closePicker(): void;
   openReview(): void;
   closeAdd(): void;
+  /** Tick or untick "Turn on development mode" in the open review. */
+  setReviewDev(on: boolean): void;
   pressReviewPrimary(): Promise<void>;
   pressReview(row: ExtensionRow): Promise<void>;
   pressStart(row: ExtensionRow): Promise<void>;
@@ -318,6 +322,11 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     state.add.set({ step: "closed" });
   };
 
+  const setReviewDev = (on: boolean): void => {
+    const at = state.add.get();
+    if (at.step === "review" && at.mode !== "folder") state.add.set({ ...at, dev: on });
+  };
+
   const reviewNow = (): ExtensionReview | null => {
     const at = state.add.get();
     return at.step === "review" ? at.review : null;
@@ -328,7 +337,7 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     async (t) => {
       const at = state.add.get();
       if (at.step !== "review" || !at.folder) return failed("Nothing is being reviewed.");
-      const a = await route<unknown>(t, "/api/extensions/install", { method: "POST", body: { folder: at.folder, version: at.review.version } });
+      const a = await route<unknown>(t, "/api/extensions/install", { method: "POST", body: { folder: at.folder, version: at.review.version, ...(at.dev ? { dev: true } : {}) } });
       if (!a.ok) return refused(a);
       return done;
     },
@@ -342,7 +351,7 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     async (t) => {
       const at = state.add.get();
       if (at.step !== "review") return failed("Nothing is being reviewed.");
-      const a = await route<unknown>(t, extPath(at.review.id, "/approve"), { method: "POST", body: { version: at.review.version } });
+      const a = await route<unknown>(t, extPath(at.review.id, "/approve"), { method: "POST", body: { version: at.review.version, ...(at.dev ? { dev: true } : {}) } });
       if (!a.ok) return refused(a);
       return done;
     },
@@ -661,6 +670,7 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     closePicker,
     openReview,
     closeAdd,
+    setReviewDev,
     pressReviewPrimary,
     pressReview,
     pressStart,
@@ -692,15 +702,17 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     if (!d || form.saving()) return;
     const savedInstalled = form.field("extensions.installed").saved();
     const savedTrust = form.field("extensions.link-trust").saved();
-    if (savedInstalled === undefined || savedTrust === undefined) return;
-    if (!same(installedValueOf(d), savedInstalled) || !same(trustValueOf(d), savedTrust)) void form.load();
+    const savedDev = form.field("extensions.dev-mode").saved();
+    if (savedInstalled === undefined || savedTrust === undefined || savedDev === undefined) return;
+    if (!same(installedValueOf(d), savedInstalled) || !same(trustValueOf(d), savedTrust) || !same(devValueOf(d), savedDev)) void form.load();
   });
 
   // A landed save refreshes the list (the answer, the states) and tells the app's extensions about the change.
   createEffect(() => {
     const a = form.field("extensions.installed").atOnce();
     const b = form.field("extensions.link-trust").atOnce();
-    if (a?.state === "saved" || b?.state === "saved") refresh();
+    const c = form.field("extensions.dev-mode").atOnce();
+    if (a?.state === "saved" || b?.state === "saved" || c?.state === "saved") refresh();
   });
 
   // Turning an extension on says so: on, and whether only new chats gain its cards (EXT-048).

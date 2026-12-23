@@ -1,13 +1,13 @@
 // M2 at the API/WS level (frontend covers the browser half): from host A's main listener, list B's
-// sessions, create a session on B, drive a glm-5.3 chat on it through /peer/b/ws/chat and prove
+// sessions, create a session on B, drive a glm-5.4 chat on it through /peer/b/ws/chat and prove
 // the JSONL lands on B's disk only; a 4409 busy refusal passes through the proxy exactly; killing
 // B shows it down on A while A's own sessions and chat keep working; B comes back.
-//   scripts/mesh-lab/lab e2e m2        (spends two short glm-5.3 turns; needs the zai key on a, b)
+//   scripts/mesh-lab/lab e2e m2        (spends two short glm-5.4 turns; needs the zai key on a, b)
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 import { chaos, hostUrl, lab, labTokenHeaders, laptopFetch, requireLab, sh, waitFor, writeAgentFile } from "./lib.mjs";
 
-const MODEL = "zai/glm-5.3";
+const MODEL = "zai/glm-5.4";
 /** ws://127.0.0.1:<node's laptop port> */
 const wsBase = (n) => hostUrl(n).replace(/^http/, "ws");
 let cfg;
@@ -109,7 +109,7 @@ describe("drive a peer's session from A", () => {
     assert.equal(onDisk(A, created.id), false, "not on A");
   });
 
-  test("a glm-5.3 turn through /peer/b/ws/chat streams to A and is written on B only", async () => {
+  test("a glm-5.4 turn through /peer/b/ws/chat streams to A and is written on B only", async () => {
     assert.ok(created, "needs the created session");
     const url = `${wsBase(A)}/peer/${B}/ws/chat?path=${encodeURIComponent(created.path)}`;
     const r = await chat(url, "Reply with exactly the word: mesh-ok");

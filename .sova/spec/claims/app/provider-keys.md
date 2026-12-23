@@ -157,3 +157,19 @@ Ollama Cloud, DeepSeek, Z.ai and Fireworks each show, top to bottom:
   level.
 - None of them has a commands-catalogue entry or any other road for an agent; Settings stays an
   opted-out area (§app.commands/opted-out).
+
+## §app.provider-keys/zai-glm — GLM-5.4
+
+Sova's model list (`pi-config/models.json`) adds **GLM-5.4**, `zai/glm-5.4`, on the Z.ai subscription
+key: the same API and address as GLM-5.3, a 1,000,000-token context window, a 131,072-token reply
+limit, text and image input, and thinking Low, High and Max with no Off, as GLM-5.3. It is priced as
+Z.ai prices it: $1.40 input, $4.40 output and $0.26 cached input per million tokens. It is offered
+wherever Z.ai's models are (the chat model menu, the worker model list, the profile editors, the
+design model picker and Settings' model lists), and only with a Z.ai key. Sova's entry wins over a
+definition of the same id that pi's model catalog adds later. The entry only adds a model: nothing
+else in Z.ai's list changes.
+
+- **The design picker ranks it first.** GLM-5.4 leads the ranked models of the Z.ai section, ahead of
+  GLM-5.3; your favorites still come before them (§chat.design-mode/model-picker).
+- **Saved choices stay.** A profile, setting, favorite or chat that names another model keeps it;
+  nothing is moved.

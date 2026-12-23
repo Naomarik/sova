@@ -4,7 +4,7 @@
 // Stop on B, through B's own /ws/chat exactly as the page sends it, must hand nothing of it back
 // (no link text in `queue_cleared` or any other frame that returns text to a composer), must not
 // have put it on B's branch, and B's next turn must take it in exactly once.
-//   LAB_STATE=… scripts/mesh-lab/lab e2e m6-links-stop     (spends two short glm-5.3 turns on b)
+//   LAB_STATE=… scripts/mesh-lab/lab e2e m6-links-stop     (spends two short glm-5.4 turns on b)
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { hostUrl, lab, labTokenHeaders, laptopFetch, requireLab, waitFor } from "./lib.mjs";

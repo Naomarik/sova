@@ -90,7 +90,7 @@ export function realHead(repo, ref) {
  * .agent for the run (removed by stop()); every chat defaults to `model`.
  */
 export class SovaUnderTest {
-  constructor({ ws, port, model = "zai/glm-5.3", realModel = false, tag = "qa", env = {} }) {
+  constructor({ ws, port, model = "zai/glm-5.4", realModel = false, tag = "qa", env = {} }) {
     this.ws = guardPath(ws);
     this.dir = join(this.ws, "server");
     this.agent = join(this.dir, ".agent");

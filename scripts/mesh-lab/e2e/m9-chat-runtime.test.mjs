@@ -3,7 +3,7 @@
 // rollout, the operator stop, and the idle exit with no server. Runs on `plain` (Sova with no tailscale):
 //
 //   scripts/mesh-lab/lab up [--rev <commit>]        (a PASS needs "built from: … (git archive, clean)")
-//   scripts/mesh-lab/lab e2e m9-chat-runtime        (takes the lab LOCK; ~15 short zai/glm-5.3 turns)
+//   scripts/mesh-lab/lab e2e m9-chat-runtime        (takes the lab LOCK; ~15 short zai/glm-5.4 turns)
 //   M9_NEXT=<B>      the new code of step 6: a descendant of the image's commit A, with A's lockfile and
 //                    package.json byte for byte (no install in the container); unset, step 6 is skipped
 //   M9_CODE=copy     assert the copy path (code "copy", node_modules copied across filesystems); live|any
@@ -34,7 +34,7 @@
 // - Sockets: <state root>/chats/s/<hash>.sock, well under 107 bytes. Sandbox: not exercised (no bwrap in the
 //   image; Sova's tool sandbox is per session, off by default, never turned on here; no tracked worktree).
 // - Auth: only the zai api_key enters the lab (the lab's default); every chat, worker and side command is on
-//   zai/glm-5.3. No Claude Code.
+//   zai/glm-5.4. No Claude Code.
 // Leaves: plain recreated from its image (when step 7 changed /sova), sova.env cleared, every chat process stopped,
 // settings.json as found; the sessions it made stay on plain's agent volume.
 import assert from "node:assert/strict";
@@ -47,7 +47,7 @@ import { container, exec, hostUrl, lab, labToken, readAgentFile, requireLab, sh,
 import { releaseLock, takeLock } from "./links-lib.mjs";
 
 const N = "plain";
-const MODEL = "zai/glm-5.3";
+const MODEL = "zai/glm-5.4";
 const CHATS = "/sova/.agent/sova/chats";
 const AGENT = "/sova/.agent";
 const CHAT_MAIN = "server/chat-runtime/main.ts";
@@ -258,7 +258,7 @@ describe("M9 chat runtime: a fresh deploy in a container", { concurrency: false 
     }
     assert.equal(pids.size, 3);
     await turn(chats.A, "Reply with exactly: M9-A-READY");
-    assert.ok(entries(chats.A.path).some((e) => e.message?.role === "assistant" && text(e.message).includes("M9-A-READY")), "A answered on zai/glm-5.3");
+    assert.ok(entries(chats.A.path).some((e) => e.message?.role === "assistant" && text(e.message).includes("M9-A-READY")), "A answered on zai/glm-5.4");
   });
 
   test("4. /btw, /explain and /compact-handoff each run in a hidden chat process of their own", async () => {
@@ -321,7 +321,7 @@ describe("M9 chat runtime: a fresh deploy in a container", { concurrency: false 
     const { B, C } = chats;
     // A worker from C, on zai, busy for a while.
     const spawnText =
-      'Use the agent_spawn tool now to start exactly one worker with name "m9w", model "zai/glm-5.3", and this task: ' +
+      'Use the agent_spawn tool now to start exactly one worker with name "m9w", model "zai/glm-5.4", and this task: ' +
       '"Run the bash command `sleep 75; echo M9-WORKER-DONE` and reply with its output only." Do not wait for it. After spawning, reply with the single word: spawned';
     let w = null;
     for (let i = 0; i < 2 && !w; i++) {

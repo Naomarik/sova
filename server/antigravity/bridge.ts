@@ -330,11 +330,12 @@ export class AgyBridge {
           turn.wake = null;
           continue;
         }
+        // Ended before its last event is handed over: a reader that stops at it (a `return` in a `for await`, as
+        // streamAntigravity's) never comes back here, and the next message would then go in as a steer of this turn,
+        // without the instructions or tools that changed.
+        if (ev.type === "error" || (ev.type === "done" && ev.stopReason !== "toolUse")) this.endTurn(turn);
         yield ev;
-        if (ev.type === "done" || ev.type === "error") {
-          if (ev.type === "error" || ev.stopReason !== "toolUse") this.endTurn(turn);
-          return;
-        }
+        if (ev.type === "done" || ev.type === "error") return;
       }
     } finally {
       turn.draining = false;

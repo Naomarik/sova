@@ -139,6 +139,7 @@ import { subagentProfilesInfo, requireSubagentProfile, restoreReplacedProfiles, 
 import { saveSpecSettings, specInfo, specOptions } from "./spec-settings";
 import { saveTeamDefaults, teamDefaultsInfo, teamOptions } from "./team-defaults";
 import { providerLimitsInfo, providerWaiting, saveProviderLimits } from "./provider-limits";
+import { modelInstructionsInfo, saveModelInstructions } from "./model-instructions";
 import { modelDenial, readModelPolicy, writeModelPolicy } from "./model-policy";
 import { listThemes } from "./themes";
 import { registerScheduleRoutes } from "./schedule-routes";
@@ -1380,6 +1381,23 @@ export function buildApp(deps: AppDeps) {
     }
     const result = writeModelPolicy(body);
     return "error" in result ? c.json({ error: result.error }, 400) : c.json(result);
+  });
+
+  // Settings → Models' instructions per model (shared/model-instructions.ts): PUT is a patch by field, applied to what
+  // is saved at that moment, so a text this form didn't change is never put back.
+  app.get("/api/settings/model-instructions", (c) => {
+    const result = modelInstructionsInfo();
+    return c.json(result.body, result.status);
+  });
+  app.put("/api/settings/model-instructions", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Expected a JSON body { models }" }, 400);
+    }
+    const result = saveModelInstructions(body);
+    return c.json(result.body, result.status);
   });
 
   // Settings → Models' "At once" field: how many of each provider's model requests may run at once on

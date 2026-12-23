@@ -2308,6 +2308,64 @@ describe("pi contract", () => {
     assert.equal(apiKeyInForce("deepseek", { file: authPath, env: {} })["accounts.api-keys"].why, "stored", "the key map reads the same with a byte-order mark");
   });
 
+  test("P60 prompt-last-section: a run agent.continue() starts sends its first request on the transcript's prompt, with no before_agent_start or agent_settled and the session idle in its agent_start, and leaves its prompt options for the next such run; pi replays a section where the transcript first had it; a context_with_system handler sees each request's system messages, and what it adds is sent, never saved", async () => {
+    const heard: string[] = [];
+    let get: (() => any) | undefined;
+    let add = false;
+    const seen: string[][] = [];
+    const ext = (api: any) => {
+      api.registerCommand("contract-last", { description: "contract fixture", handler: async (_args: string, ctx: any) => void (get = ctx.getSystemPromptOptions) });
+      api.registerTool({ name: "echo", label: "echo", description: "Echo.", parameters: Type.Object({}), execute: async () => ({ content: [], details: {} }) });
+      api.on("before_agent_start", (e: any) => (heard.push("before_agent_start"), Object.assign(e.systemPromptOptions.sections, get!().sections)) && undefined);
+      api.on("agent_start", (_e: any, ctx: any) => void heard.push(ctx.isIdle() ? "agent_start idle" : "agent_start"));
+      api.on("agent_settled", () => void heard.push("agent_settled"));
+      api.on("context_with_system", (e: any) => {
+        seen.push(e.messages.filter((m: any) => m.role === "system").flatMap((m: any) => Object.keys(m.sections ?? {})));
+        return add ? { messages: [...e.messages, { role: "system", content: "", sections: { own: "ADDED" }, timestamp: 1 }] } : undefined;
+      });
+    };
+    const { session, model } = await quirkSession({ extensions: [ext] });
+    await session.extensionRunner.getCommand("contract-last")!.handler("", session.extensionRunner.createCommandContext());
+    /** The own section, and the sections' order, as a request's system messages replay. */
+    const replayed = (n: number) => {
+      const out = new Map<string, string>();
+      for (const m of (model.calls[n]!.context as any).messages) for (const [k, v] of Object.entries(m.role === "system" ? (m.sections ?? {}) : {})) v === null ? out.delete(k) : out.set(k, v as string);
+      return { own: /OWN-\w+|ADDED/.exec(out.get("own") ?? "")?.[0], names: [...out.keys()] };
+    };
+    const wake = async () => {
+      session.agent.steer({ role: "user", content: [{ type: "text", text: "queued" }], timestamp: Date.now() } as never);
+      await session.agent.continue();
+    };
+    get!().sections.own = "OWN-ONE";
+    await session.prompt("one");
+    assert.deepEqual(heard.splice(0), ["before_agent_start", "agent_start", "agent_settled"], "the control: an ordinary run");
+    assert.equal(replayed(0).own, "OWN-ONE");
+    assert.ok(seen[0]!.includes("own"), "the handler sees the system messages");
+
+    get!().sections.own = "OWN-TWO";
+    model.reply({ toolCall: { name: "echo", arguments: {} } }, { text: "ok" });
+    await wake();
+    assert.deepEqual(heard.splice(0), ["agent_start idle"], "fixed: a woken run is prepared as any other; the hold's own start and end for it may go");
+    assert.deepEqual([replayed(1).own, replayed(2).own], ["OWN-ONE", "OWN-TWO"], "fixed: a woken run's first request has the prompt options' text");
+    get!().sections.own = "OWN-THREE";
+    model.reply({ toolCall: { name: "echo", arguments: {} } }, { text: "ok" });
+    await wake();
+    assert.deepEqual([replayed(3).own, replayed(4).own], ["OWN-TWO", "OWN-TWO"], "fixed: a woken run's prompt options end with it");
+
+    // A section that joins later, before the text in the options.
+    delete get!().sections.own;
+    Object.assign(get!().sections, { joined: "JOINED", own: "OWN-THREE" });
+    await session.prompt("later");
+    assert.deepEqual(Object.keys(get!().sections), ["joined", "own"]);
+    assert.deepEqual(replayed(5).names.slice(-2), ["own", "joined"], "fixed: pi sends the sections in the options' order; moving the text behind a later one may go");
+    add = true;
+    await session.prompt("added");
+    add = false;
+    assert.equal(replayed(6).own, "ADDED", "what the handler adds is sent");
+    assert.ok(!JSON.stringify(session.sessionManager.getEntries()).includes("ADDED"), "and never saved");
+    session.dispose();
+  });
+
   test("T1 scripted-model: the members the test double replaces exist, and it runs a turn", async () => {
     const { session } = await scriptedSession();
     const s = session as any;

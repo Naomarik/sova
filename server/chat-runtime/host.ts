@@ -49,6 +49,7 @@ import {
   setLinkToken,
   setOpeningChoice,
   setFolderRule,
+  setOlderSovaJob,
   setProjectFact,
   setRunRecorder,
   serverToolSpec,
@@ -497,6 +498,7 @@ export class ChatRuntimeHost {
     setFolderRule(this.o.path, f.folderRule ?? null);
     // Every kind's: an older server that sends none says it is in no project (its folder's git and home alone decide).
     setProjectFact(this.o.path, f.inProject ?? false);
+    setOlderSovaJob(this.o.path, f.sovaJob === true);
     setServedTools(f.served);
     // A special loadout opens from the server's data, its kind answered over this socket.
     if (f.special) {

@@ -50,6 +50,9 @@ export interface WorkerSpec {
 	    `sova-loadout` entry data: the mode it decided in and its lists; opaque here). Stamped by Sova's
 	    worker host from the parent chat, never taken from the request; absent = `offSkills` alone. */
 	loadout?: unknown;
+	/** The user's own text for workers on its model, as saved when it was started or resumed: the last thing its
+	    system prompt says. Stamped by Sova's worker host, never taken from the request; absent = none. */
+	modelInstructions?: string;
 }
 
 /** How its session file comes to be, before the chat opens it. */

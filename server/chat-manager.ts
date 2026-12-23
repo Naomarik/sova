@@ -68,9 +68,12 @@ import { contextOfBranch } from "./harness/pi/usage";
 import { extensionEntries } from "./harness/pi/state";
 import { workerModePaths } from "./harness/pi/own-code";
 import { modesBridgeExtension, type ModesHandle } from "./harness/pi/modes";
+import { type InstructionsHandle, modelInstructionsExtension } from "./harness/pi/model-instructions";
+import { subagentTextFor } from "./model-instructions";
+import { isLegacyClaudeId, resolveLegacyClaude } from "../pi-config/extensions/claude-code/catalog.ts";
 import { isAlreadyProcessing } from "./harness/pi/session";
 import { isCompactionInProgress } from "./harness/pi/history-ops";
-import { ALIGN_LAUNCH, type AlignLaunchData, BATON_SENT, FANOUT_MEMBER, LINK_MEMBER, LOADOUT, MCP_NOTE, MEMORY, MODE, CHAT_PROFILE, OVERSEER, OVERSEER_DIALOG_ANSWER, OVERSEER_SENT, PROFILE, SESSION_SENT, MEMBER_SENT, SHELL_CLOSED, SHELL_RUN, SUBAGENT_PROFILE, TOPIC_DELIVERED, stateKindOf } from "./harness/state-kinds";
+import { ALIGN_LAUNCH, type AlignLaunchData, BATON_SENT, CHAT_JOB, FANOUT_MEMBER, LINK_MEMBER, LOADOUT, MCP_NOTE, MEMORY, MODE, CHAT_PROFILE, OVERSEER, OVERSEER_DIALOG_ANSWER, OVERSEER_SENT, PROFILE, SESSION_SENT, MEMBER_SENT, SHELL_CLOSED, SHELL_RUN, SUBAGENT_PROFILE, TOPIC_DELIVERED, stateKindOf } from "./harness/state-kinds";
 import { ChatShell } from "./chat-shell";
 import { piPrepare, toolCtx, toPiTool } from "./harness/pi/tools";
 import { forgetSpecial, specialLoadout, specialWriter } from "./chat-special";
@@ -368,6 +371,12 @@ const presetProjectFact = new Map<string, boolean>();
 export function setProjectFact(path: string, inProject: boolean | null): void {
   if (inProject === null) presetProjectFact.delete(path);
   else presetProjectFact.set(path, inProject);
+}
+/** The chats the server's open named as Sova's own from before their files said so (server/chat-job.ts), by path. */
+const olderSovaJobs = new Set<string>();
+export function setOlderSovaJob(path: string, own: boolean): void {
+  if (own) olderSovaJobs.add(path);
+  else olderSovaJobs.delete(path);
 }
 /** The same as each chat's latest build took it, by path: its / menu reads it. */
 const builtProjectFact = new Map<string, boolean>();
@@ -899,7 +908,7 @@ function workerHostExtension() {
       const host = c.key && workerHostSource ? workerHostSource({ sessionId: c.sessionId, path: c.key }) : null;
       // Its workers take this chat's skills as fixed at its first message, read at each start.
       // `modes: "sova"` always: Sova runs every chat's modes (a subagents extension on older code keys on it).
-      announcement = host ? { version: 1, host: skillsStamped(modesStamped(host), () => loadoutOnBranch(c.branch())), modes: "sova" as const } : null;
+      announcement = host ? { version: 1, host: modelInstructionsStamped(skillsStamped(modesStamped(host), () => loadoutOnBranch(c.branch()))), modes: "sova" as const } : null;
       announce();
     });
   };
@@ -936,6 +945,30 @@ export function skillsStamped(host: WorkerHost, entry: () => LoadoutEntryData | 
       return host.start({ ...req, spec: { ...spec, ...(off.length ? { offSkills: off } : {}), ...(leavesOut(d) ? { loadout: d } : {}) } });
     },
   };
+}
+
+/**
+ * A parent's worker host with the user's Subagents text for the worker's model on every start, a resume's too:
+ * what is saved then, kept in the worker's recorded loadout, so a process
+ * started again from it says the same. Sova's word, never the request's. Workers and team members alone, never a
+ * hidden chat (Explain, a compact hand-off, /btw).
+ */
+export function modelInstructionsStamped(host: WorkerHost): WorkerHost {
+  return {
+    ...host,
+    start: (req) => {
+      const { modelInstructions: _given, ...spec } = req.spec;
+      const text = spec.kind === "worker" && spec.model ? subagentTextFor(catalogRef(spec.model)) : "";
+      return host.start({ ...req, spec: { ...spec, ...(text ? { modelInstructions: text } : {}) } });
+    },
+  };
+}
+
+/** The model a ref runs as: an old Claude id is its catalog model. */
+function catalogRef(ref: string): string {
+  const [provider, id] = [ref.slice(0, ref.indexOf("/")), ref.slice(ref.indexOf("/") + 1)];
+  const now = provider === "claude-code-cli" && isLegacyClaudeId(id) ? resolveLegacyClaude(id) : undefined;
+  return now ? `${provider}/${now.id}` : ref;
 }
 
 /** A worker's own fixed list: its parent's entry (WorkerSpec.loadout), else its older off list by name. */
@@ -5255,6 +5288,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
   // Sova's engine runs this chat's modes (§chat.mode-menu/sova-runs-modes): whether modes apply to it (never to a
   // loadout that loads no extension), and the engine's handle in the runtime built last, once it announced itself.
   const modes: { applies: boolean; handle: ModesHandle | null } = { applies: true, handle: null };
+  // The user's own text for its model (Settings → Models), in the runtime built last; null where none applies.
+  const instructions: { handle: InstructionsHandle | null } = { handle: null };
   const build = async ({ cwd, read }: { cwd: string; read: OpenRead }): Promise<PiBuild> => {
     // Whether its folder is a project's (server/skill-descent.ts), for every kind: read at each build, so a project
     // added while the chat is open counts from its next reload.
@@ -5271,7 +5306,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
         ...b,
         exclude: (present) => withLookalikes(b.exclude(present), lookalikes),
         // Sova's engine's handle, in a worker whose list has a mode slot (Sova's engine is there; the bridge only listens).
-        loader: { ...b.loader, extensionFactories: [...(b.loader.extensionFactories ?? []), modesBridgeExtension((handle) => (modes.handle = handle))] },
+        // Its model's Subagents text, as its start took it, last of all (whatever else it loads).
+        loader: { ...b.loader, extensionFactories: [...(b.loader.extensionFactories ?? []), modesBridgeExtension((handle) => (modes.handle = handle)), ...(worker.modelInstructions ? [modelInstructionsExtension({ for: "worker", text: worker.modelInstructions }, (handle) => (instructions.handle = handle))] : [])] },
         built: (session) => (sendKeys.watch(session), b.built?.(session)),
       };
     }
@@ -5353,6 +5389,11 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     const lookalikes = !special && (await lookalikesHidden(path)) ? LOOKALIKE_WEB_TOOLS : [];
     // A link member's tools are fixed by its creation marker, read at every build (§mesh.links/tools).
     const linkTools = isLinkMember(read) ? "member" : "legacy";
+    const named = sovaNamedKind(snap);
+    const agent = agentLaunchFlags(stateRoot(), read.id, path);
+    // A chat Sova runs for a job of its own, by what lasts: its marker, its profile, a Transport agent's record, the job
+    // in its file, or (older than that mark) the server's word with this open.
+    const sovaOwn = !!special || !!named || !!agent || read.state.file().first(CHAT_JOB) !== null || olderSovaJobs.has(path);
     return {
       loader: built
         ? // A special chat that loads extensions (the Overseer, whose subagents start its explorers) has
@@ -5413,6 +5454,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               ...powers,
               // Spec lookup and session review: stable declarations whatever the chat's modes.
               specToolExtension(),
+              // In every chat the user talks to, their own text for its model: last of all, so its section ends the prompt.
+              ...(sovaOwn ? [] : [modelInstructionsExtension({ for: "main" }, (handle) => (instructions.handle = handle))]),
             ],
             ...overrides,
           },
@@ -5422,7 +5465,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       // Those and the special loadouts (the Overseer's own chat): no built-in helper profile while no default is chosen.
       // A Transport agent's chat (§app.transport/agent): its sandbox On from its first tool call, confined to its scope.
       // A special loadout (the Overseer's own chat) keeps the long tool forms: no slim tools flag.
-      flags: () => launchFlagsOf({ cwd, outline, linkTools, launch: launch.data ?? undefined, special: !!special, named: sovaNamedKind(snap), agent: () => agentLaunchFlags(stateRoot(), read.id, path) }),
+      flags: () => launchFlagsOf({ cwd, outline, linkTools, launch: launch.data ?? undefined, special: !!special, named, agent: () => agentLaunchFlags(stateRoot(), read.id, path) }),
       // Removals: the SDK's excludeTools, a filter on the registry itself, so no extension's
       // setActiveTools or re-registration brings a removed tool back.
       // The look-alikes join them, never the profile's own list (what the profile card says it removed).
@@ -5518,6 +5561,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     onStep("extensions start");
     try {
       await chat.bind();
+      instructions.handle?.adopt(chat.harness.commandContext());
     } catch (err) {
       await chat.dispose();
       throw err;

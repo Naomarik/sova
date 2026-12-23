@@ -39,7 +39,8 @@
     "<inline:sova-create-settings>",
     "<inline:sova-transcript-cards>",
     "<inline:sova-web>",
-    "<inline:sova-spec>"
+    "<inline:sova-spec>",
+    "<inline:sova-model-instructions>"
    ]
   },
   {
@@ -339,7 +340,8 @@
     "<inline:sova-create-settings>",
     "<inline:sova-transcript-cards>",
     "<inline:sova-web>",
-    "<inline:sova-spec>"
+    "<inline:sova-spec>",
+    "<inline:sova-model-instructions>"
    ]
   },
   {
@@ -638,7 +640,8 @@
     "<inline:sova-create-settings>",
     "<inline:sova-transcript-cards>",
     "<inline:sova-web>",
-    "<inline:sova-spec>"
+    "<inline:sova-spec>",
+    "<inline:sova-model-instructions>"
    ]
   },
   {

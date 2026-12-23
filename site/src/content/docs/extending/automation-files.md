@@ -34,7 +34,7 @@ and everything that playbook's session may do and runs on.
 | `playbook` | Required. The id of the project playbook it runs |
 | `session` | Required. Today only `long-running`: one session, woken by every fire |
 | `settings` | Optional: `model` (`provider/id`), `thinking`, `mode`, `minorModes`, `memory` |
-| `permissions` | Optional: `remove`, `grant`, `oneAtATime`, `limits`, `overseerMayStart` |
+| `permissions` | Optional: `remove`, `grant`, `oneAtATime`, `limits` |
 
 `settings.mode` is `normal` or `delegate`. `settings.minorModes` is any of `align`, `spec`, `vis` and
 `memory`, and names the whole set. What `settings` leaves out stays as the session has it: a new session has the modes you saved yourself, else
@@ -42,8 +42,8 @@ normal with no add-ons, also when you're [new to Sova](/docs/modes/#if-youre-new
 is `{"type": …}`: the summary size stays Settings → Memory's.
 
 `permissions.remove` takes `shell`, `edit`, `workers`, `web`, `worktrees` and `timers`. `permissions.grant`
-takes `sessions.read`, `sessions.message` and `sessions.all`, as a session profile's do. `oneAtATime`,
-`limits` and `overseerMayStart` are a profile's too.
+takes `sessions.read`, `sessions.message` and `sessions.all`, as a session profile's do. `oneAtATime` and
+`limits` are a profile's too. `overseerMayStart`, which older files may carry, is read and ignored.
 
 The file is read strictly: an unknown key or a wrong value makes it invalid, with the exact error, and
 it never runs in part. Settings change cards don't reach these files: one changes as a file in the project, on a

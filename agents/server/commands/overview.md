@@ -154,6 +154,8 @@ list, or an extension, by default, without anyone re-implementing it. Spec: `§a
 | A chat's open pane hears its cards change at once by a `cards_changed` frame with no content, and only for its own chat; a key-raised card names its extension's title | `server/extension-openings.integration.test.ts` |
 | A page's Referer under `/ext/<id>/` badges a send only for an installed extension on this host: an accident guard, never a proof | `server/extension-openings.integration.test.ts` |
 | With no extension installed nothing moves: same tools, prompts, goldens and loadouts | `server/harness/pi/golden/golden.test.ts`, `server/agent-loadouts.test.ts` |
+| `extension_dev` is offered only where an extension in development mode has its folder at, in or around the chat's; it goes when the mode goes, never starts what the user stopped, and hands log lines over redacted and marked untrusted | `server/extension-dev-tool.test.ts`, `server/extension-dev-tool.integration.test.ts` |
+| Only the user's own click turns development mode on or off, by its switch or a review's tick | `server/extension-dev.test.ts` |
 | A key names its chat only while its process runs; a take-back's prune runs only after a whole take-back; a loadout can't choose a key | `server/caller-keys.test.ts`, `server/chat-host-caller-key.test.ts` |
 | `command.ran` reaches only a socket that asked; the stream's ring, seqs and resumes are the same with it as without | `server/command-audit-events.test.ts` |
 | `list`/`describe` use the served list and print the copy's output exactly when the server has none; `watch` hears hosted turns through the stream and falls back to the diff | `server/commands-served.integration.test.ts`, `scenarios/served.json` |
@@ -167,9 +169,14 @@ When a rule changes, change its test in the same change; a rule without a test i
   `ui_response` with a 400. (Stop, Compact, Rewind, Regenerate, Remove and Reload Now are `chat.*`
   entries now, above.)
 - Adding, approving, turning on or off and removing an extension (`POST /api/extensions/inspect|install`,
-  `/api/extensions/:id/approve|folder|on|off|program`, `DELETE /api/extensions/:id`, §app.extensions/loader): Trust
+  `/api/extensions/:id/approve|folder|on|off|program|link-trust|dev`, `DELETE /api/extensions/:id`, §app.extensions/loader): Trust
   grants, each at the `extensions` door of `server/page-only.ts`. `GET /api/extensions/installed` and `:id/log` are
-  page plumbing, `full` from another computer. `extensions.list` stays the only command here.
+  page plumbing, `full` from another computer, and so is `:id/rev`, what an open page waits on for a reload in
+  development mode. `extensions.list` stays the only command here.
+- Reloading an extension in development mode, or reading its state and log (`server/extension-dev-tool.ts`,
+  §app.extensions/dev-tool): the `extension_dev` tool, which calls the loader in the server's own process. No route
+  or entry does it for a script or another chat, as with `project_verbs`' offer; the page's Reload Extension is the
+  `program` route above.
 - Running a command from shell mode (`!`/`!!` in a chat's message box, §chat.shell-mode/who): the `shell` frame
   goes only over a live `/ws/chat` socket. `POST /api/chat/action` refuses it with a 400, `POST /api/chat/frames`
   drops it and `shell_stop` (`postedFrames`/`deliverFrames`, `server/ws.ts`), and no route, entry or

@@ -186,7 +186,8 @@ moves, changes or deletes it. A folder is an extension when it holds `sova-exten
   file by its bytes, skipping those same folders and files ending `.log`. So libraries, and data and logs kept in
   `SOVA_EXTENSION_DATA_DIR` or that top-level `data/` and `logs/`, never ask again. A file its program writes
   anywhere else in what counts, say `./state.json`, is a code change like any other. When its code changes, within about 3 s the row reads **Changed**: its page and its views stop, its
-  program goes on with the old code and won't start again until you approve.
+  program goes on with the old code and won't start again until you approve. While you build one, development mode
+  skips this ([below](#developing-one)).
 - **Only your own page** adds, approves, turns on, turns off and removes. A chat, a script, an extension's key and
   another computer are refused and told where to click. A request whose `Referer` is under `/ext/` is refused too,
   but that stops accidents, not a hostile page: a page you installed can do what you can.
@@ -208,6 +209,59 @@ moves, changes or deletes it. A folder is an extension when it holds `sova-exten
   data, `<state root>/extension-data/<id>`, unless you tick **Also delete its data**.
 - **An older Sova ignores `off`: after a downgrade it serves an off entry that has a `dist` and an `api`.** It also
   drops an entry with no `dist` or no `api`, on that computer's list and from what a peer shares.
+
+### Developing one
+
+Approving every edit gets in the way while you build. **Development mode** is a switch per extension: you approve
+once, and from then on edits to its folder go live with no trip to Settings.
+
+**Turn it on** with **Turn on development mode** in the review, at Install and Turn On or at Approve, or later with
+the **Development mode** switch on its row in **Settings → Extensions**. Only your own click there turns it on or
+off, and it can be turned on only while the extension is on as you approved it. A **Development** chip on the row,
+the extension's page and its home card shows that it is on.
+
+**What you give up.** Every edit applies silently, new requests included: another program to run, commands, cards,
+places on Sova's screens, reading your chats. Sova can't tell who wrote a file, so anything that can write the
+folder (any chat or worker, a git pull, any program) can change what runs as you, with no sandbox. That includes a
+chat whose own sandbox is on. Turn it on only for a folder you would trust that way, and off when you're done.
+
+**What changes when:**
+
+| You edit | It shows |
+| --- | --- |
+| The page | In open pages at the next reload: each refreshes at the same place inside it, one in a background tab when you look at it again. A page you open meanwhile already has the edit |
+| The program, or the command that runs it | At the next reload, which restarts it. Until then the old code runs; if it stops first, it stays stopped and the row says it's waiting for a reload. One that exits before it ever answers isn't started again by itself |
+| What it adds: commands, places, `reads` | Within about 3 seconds, once the description can be used. The program gets the chats folder, or loses it, at the next reload |
+| A card's or drawing's view | Within about a second, in chats already open |
+| A new card or drawing type | In new chats only |
+| Its New Session tab | The next time New Session opens |
+
+A place Sova stopped asking after three bad answers is asked again at each reload.
+
+**Reloading.** An agent reloads with `extension_dev`, a tool Sova gives a chat (a worker too) that works in the
+extension's folder, in one inside it or in one around it, or tracks such a worktree. `reload` takes the files as they
+are, restarts the program if its code or command changed, refreshes open pages, and answers with the program's
+state, anything wrong with the description and the last log lines. `status` and `log` only read. Yourself, press **Reload
+Extension** on the extension's page: it restarts the program and refreshes the page. Neither starts a program you
+stopped or an extension you turned off; press **Start** or **Turn On** in Settings for that, which runs the files as
+they are too. An agent's reloads keep to 5 starts in 60 seconds.
+
+**Keep the page and the program in separate folders,** as in the example above: `"page": "dist"` and
+`"backend": { …, "folder": "backend" }`. Then an agent's reload after an edit to the page alone leaves the program
+running, with whatever it holds in memory. With no `backend.folder`, every file in the extension's folder counts as the
+program's, a README too, but for the description, the page's folder and what approval skips. A page built into the
+program's own folder counts as the program's.
+
+**A broken description** (bad JSON, or a `page` that isn't built yet) breaks nothing: the last good one stays on,
+the row and the page say why, and it is used again by itself once fixed. A reload meanwhile restarts nothing and
+answers with the reason. An edit that changes the `id` is refused the same way.
+
+**How it ends.** It stays on until you switch it off, press Remove or choose another folder. It never turns itself
+off: Turn Off and a restart of Sova keep it. Once it is off, the last version stays approved and the next edit
+reads **Changed**. If edits to the program were still waiting, switching it off restarts the program on them.
+
+**On this computer only.** It is never copied to your other computers. While it is on, **Let {name} link computers
+without asking** is off, and it stays off afterwards until you turn it on again. A server started with `SOVA_EXTENSIONS_FILE` doesn't offer it.
 
 ### Reading your chats (extension contract v1.21)
 

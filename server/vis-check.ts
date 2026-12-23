@@ -23,11 +23,11 @@
  * run settles once, the queue keeps waiting behind it, and nothing else sees an idle gap.
  */
 
-import MarkdownIt from "markdown-it";
 import type { PiExtensionAPI } from "./harness/pi/extension-types";
 import type { HookCtx, StateView, ToolSpec } from "../shared/harness";
 import { FRAME_HARD_CHARS, FRAME_SOFT_CHARS } from "../src/vis/kinds/frame/parse";
-import { parseVis, visKindWord, type ParseResult } from "../src/vis/parse";
+import { parseVis, type ParseResult } from "../src/vis/parse";
+import { visFences, type VisFence } from "./vis-fences";
 import type { VisBase } from "../src/vis/core/grammar";
 import { ownKindOf, parseOwnDrawing, type DrawingDecl } from "../shared/drawing-kinds";
 import { wireframeCramped, type Cramp } from "../src/vis/kinds/wireframe/layout";
@@ -44,37 +44,7 @@ import { registerSlimToolsFlag, slimToolsOf } from "../pi-config/extensions/mode
 export const VIS_RETRY_MESSAGE = "sova-vis-retry";
 export const VIS_CHECK_TOOL = "vis_check";
 
-
-// The renderer's settings (src/lib/markdown.ts): html and linkify don't change what a fence is, but
-// the same parser is what makes "a fence" mean exactly what the reader's view draws.
-const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
-
-/** One `vis` fence in a text block. `index` counts the reply's vis fences, 1…; `line` is the opening
-    fence's 1-based line in its text block. */
-export interface VisFence {
-  index: number;
-  kind: string;
-  body: string;
-  line: number;
-}
-
-/**
- * Every `vis` fence in a reply, in order, the way the reader's view finds them: each text block is
- * rendered on its own (one transcript row per block), so each is tokenized on its own. A fence left
- * open at the end of a finished block is still a fence there (markdown-it closes it at the end).
- */
-export function visFences(blocks: readonly string[]): VisFence[] {
-  const out: VisFence[] = [];
-  for (const text of blocks) {
-    for (const t of md.parse(text, {})) {
-      if (t.type !== "fence") continue;
-      const kind = visKindWord(t.info);
-      if (kind === null) continue;
-      out.push({ index: out.length + 1, kind, body: t.content, line: (t.map?.[0] ?? 0) + 1 });
-    }
-  }
-  return out;
-}
+export { visFences, type VisFence };
 
 /** A block that does not draw, or (`cramped`) a wireframe that draws with text that has no room. */
 export interface VisFailure {

@@ -24,6 +24,7 @@ import { isDirectLocal } from "./compression";
 import { replyTimingsOf, sessionIdOfPath } from "./reply-facts";
 import { asksForRows, type RowsQuery, transcriptLight, transcriptRows } from "./transcript-rows";
 import { rowsFor, wireOf } from "./wire-rows";
+import { etagMatches, imageIndex, transcriptImage } from "./transcript-image";
 import { claudeToolContent, parseToolIds, piToolContent } from "./transcript-tool";
 import { resolveClaudeSession } from "./claude-transcript";
 import { registerOrgRoutes } from "./org-routes";
@@ -1923,6 +1924,26 @@ export function buildApp(deps: AppDeps) {
     if ("error" in read) return c.json({ error: read.error }, 404);
     const items = await piToolContent(read.file, ids, { branch: async () => chatHandle(path)?.branch() });
     return c.json({ items } satisfies ToolContentResponse);
+  });
+
+  // One picture a row carries inline (TranscriptItem.images), as bytes: the light view names them by content
+  // key (`imageKeys`) and sends none. Only raster types, never SVG or HTML. A row's pictures never change, so
+  // the browser keeps them. Read-only.
+  app.get("/api/transcript/image", async (c) => {
+    const row = c.req.query("row");
+    const i = imageIndex(c.req.query("i"));
+    if (!row || i === null) return c.json({ error: "Missing or invalid ?row= (a row id) or ?i= (the picture's place in it)" }, 400);
+    const path = resolveSessionPath(c.req.query("path"));
+    if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
+    if (!isReadable(path)) return c.json({ error: "Session file not found" }, 404);
+    const read = await readableOrError(path);
+    if ("error" in read) return c.json({ error: read.error }, 404);
+    const image = await transcriptImage(read.file, row, i, { branch: async () => chatHandle(path)?.branch() });
+    if (!image) return c.json({ error: "No such picture in this conversation" }, 404);
+    if (!image.mime) return c.json({ error: "That picture's type isn't shown" }, 415);
+    const headers = { ETag: `"${image.key}"`, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
+    if (etagMatches(c.req.header("If-None-Match"), image.key)) return c.body(null, 304, headers);
+    return c.body(image.bytes(), 200, { ...headers, "Content-Type": image.mime });
   });
 
   // Bytes of an image a user message names by path (TranscriptItem.attachments). Only image files

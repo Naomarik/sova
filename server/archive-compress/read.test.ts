@@ -43,7 +43,7 @@ function conversation(id: string): string {
     parent = e.id as string;
   };
   for (let i = 0; i < 120; i++) {
-    push({ type: "message", id: `u${i}`, message: { role: "user", content: [{ type: "text", text: `ask ${i} ${"q".repeat(3000)}` }], timestamp: 0 } });
+    push({ type: "message", id: `u${i}`, message: { role: "user", content: [{ type: "text", text: `ask ${i} ${"q".repeat(3000)}` }, ...(i === 7 ? [{ type: "image", data: Buffer.from("picture 7").toString("base64"), mimeType: "image/png" }] : [])], timestamp: 0 } });
     if (i % 10 === 5) {
       push({ type: "message", id: `c${i}`, message: { role: "assistant", content: [{ type: "toolCall", id: `t${i}`, name: "bash", arguments: { command: `ls ${i}` } }], stopReason: "toolUse", timestamp: 0 } });
       push({ type: "message", id: `r${i}`, message: { role: "toolResult", toolCallId: `t${i}`, toolName: "bash", content: [{ type: "text", text: `out ${i} `.repeat(300) }], isError: false, timestamp: 0 } });
@@ -143,6 +143,8 @@ for (const kind of ["files", "home"] as const) {
       // A new build of the rows: a new `set` id (LightTranscript), everything else as it was.
       assert.deepEqual({ ...(await get("/api/transcript", { path, view: "light" })).body, set: "" }, { ...before.light, set: "" }, "view=light");
       assert.deepEqual((await get("/api/transcript/tool", { path, ids: "c5,r5" })).body, before.tool, "a tool row's content");
+      const picture = await app.request(`/api/transcript/image?${new URLSearchParams({ path, row: "u7", i: "0" })}`);
+      assert.deepEqual([picture.status, Buffer.from(await picture.arrayBuffer()).toString()], [200, "picture 7"], "a message's picture");
       assert.deepEqual((await get("/api/transcript", { path, from: "u7" })).body, before.jump, "a jump's from=");
       assert.deepEqual((await get("/api/transcript", { path })).body, before.whole, "the whole branch");
     });

@@ -309,15 +309,55 @@ test("whatever the extension wrote stays inside the untrusted fence, with secret
   await assert.rejects(tool({ fails: `broke with ${SECRET}`, secrets: { MY_TOKEN: SECRET } }).run({ verb: "reload" }), (e: Error) => /broke with \[redacted\]/.test(e.message), "an error too");
 });
 
-test("a long log keeps its newest lines, says it was cut, and a secret on the cut never shows its tail", async () => {
-  const lines = (pad: number) => [{ t: "", text: `old ${"x".repeat(30_000)}` }, { t: "", text: `MY_KEY=${"9f8e7d6c5b4a".repeat(4)}` }, { t: "", text: `${"y".repeat(pad)} newest` }];
-  // The cut falls at every place inside the secret in turn.
-  for (let pad = 23_940; pad <= 24_000; pad += 3) {
-    const { inside } = parts(await tool({ log: lines(pad) }).run({ verb: "log" }));
-    assert.match(inside, /^\(the oldest \d+ characters are left out\)/);
-    assert.match(inside, /newest$/);
-    assert.doesNotMatch(inside, /9f8e|7d6c|5b4a/, `pad ${pad}`);
+const KEY = "9f8e7d6c5b4a".repeat(4);
+const lineOf = (text: string) => ({ t: "", text });
+
+test("a long log keeps its newest lines whole and says how many it left out; a long line is cut and says so", async () => {
+  const log = Array.from({ length: 60 }, (_, i) => lineOf(`line ${i} ${"x ".repeat(490)}`));
+  const { inside } = parts(await tool({ log }).run({ verb: "log" }));
+  const kept = inside.split("\n").slice(1);
+  assert.match(inside, new RegExp(`^\\(the oldest ${60 - kept.length} lines are left out\\)\n`));
+  assert.ok(kept.length > 10, `${kept.length} kept`);
+  assert.deepEqual(kept, log.slice(-kept.length).map((l) => l.text));
+  const long = parts(await tool({ log: [lineOf(`head ${"y ".repeat(5_000)}`), lineOf("newest")] }).run({ verb: "log" })).inside;
+  assert.match(long, /^head y [y ]*\(cut: this line has 10005 characters\)\nnewest$/);
+});
+
+test("a secret on a cut never shows a part of itself: at every place in a long line, and a private key whose first line was left out", async () => {
+  // Coloured, or with an odd mark inside, it is still one run.
+  for (const secret of [KEY, `${KEY.slice(0, 20)}\u001b[31m${KEY.slice(20)}`, `${KEY.slice(0, 20)}\ufeff${KEY.slice(20)}`])
+    for (let pad = 1_930; pad <= 2_001; pad++) {
+      const { inside } = parts(await tool({ secrets: { MY_TOKEN: KEY }, log: [lineOf(`${"z".repeat(pad - 1)} ${secret} after`)] }).run({ verb: "log" }));
+      assert.doesNotMatch(inside, /9f8e|7d6c|5b4a/, `pad ${pad}`);
+    }
+  const pem = [lineOf("-----BEGIN PRIVATE KEY-----"), ...Array.from({ length: 30 }, () => lineOf("Qm9keU9mQUtleQ".repeat(4))), lineOf("-----END PRIVATE KEY-----")];
+  for (const rest of [[lineOf("after the key"), lineOf("w ".repeat(990))], []]) {
+    const log = [...pem, ...rest, ...Array.from({ length: rest.length ? 11 : 12 }, () => lineOf("w ".repeat(980)))];
+    const { inside } = parts(await tool({ log }).run({ verb: "log" }));
+    assert.match(inside, /^\(the oldest 32 lines are left out\)/, "all of the key and no more");
+    assert.doesNotMatch(inside, /Qm9keU9m/);
+    if (rest.length) assert.match(inside, /left out\)\nafter the key/, "what follows the key stays");
   }
+});
+
+test("nothing long reaches the redactor, whose time grows by the square of a line, wherever the words come from", async () => {
+  const huge = "abc-".repeat(25_000);
+  const longest = { line: 0, all: 0 };
+  class Watching extends Redactor {
+    override redact(text: string): string {
+      longest.all = Math.max(longest.all, text.length);
+      for (const l of text.split("\n")) longest.line = Math.max(longest.line, l.length);
+      return text;
+    }
+  }
+  const many = Array.from({ length: 200 }, () => ({ t: "12:00:00", text: huge }));
+  const results: Partial<ExtensionReloadResult>[] = [{ log: many }, { line: huge }, { healthError: huge }, { description: { ok: false, reason: huge } }, { description: { ok: true, leftOut: Array.from({ length: 200 }, () => `a ${"b ".repeat(900)}`) } }];
+  for (const result of results) {
+    const spec = extensionDevTool({ devs: () => [{ id: "one", folder: here }], reload: async () => ({ ...RUNNING, ...result }), status: async () => RUNNING, log: async () => many }, () => new Watching([], {}));
+    for (const verb of ["reload", "log"]) await spec.execute("c", { verb }, undefined, undefined, ctxOf(here));
+  }
+  assert.ok(longest.line > 1_000 && longest.line < 2_200, `a line of ${longest.line}`);
+  assert.ok(longest.all > 10_000 && longest.all < 30_000, `${longest.all} at once`);
 });
 
 test("log takes the lines asked for, within its limits", async () => {

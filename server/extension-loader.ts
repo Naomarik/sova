@@ -343,8 +343,12 @@ export async function chooseFolder(id: string, folder: string, version: unknown)
 export async function turnOn(id: string): Promise<void> {
   const l = listedExtension(id);
   if (!l) throw new LoaderRefusal("No such extension.", 404);
-  if (devModeOn(id)) await acceptEdits(id, true);
   setOff(id, false);
+  if (devModeOn(id)) {
+    // On first, then the files as they are: a Turn Off that comes while they are read is the later word.
+    activeMoved();
+    await acceptEdits(id, true).catch((err: unknown) => console.warn(`[extensions] ${id}: its edit wasn't accepted: ${(err as Error).message}`));
+  }
   const now = listedExtension(id);
   const started = now?.state === "on" ? startIfProgram(now.raw, false) : Promise.resolve();
   activeMoved();
@@ -783,10 +787,11 @@ function needDevOffered(): void {
   if (!devModeOffered()) throw new LoaderRefusal("This server's extensions come from a list its environment names, so development mode isn't needed here. Nothing was changed.", 409, "dev");
 }
 
-/** An approval was just written with its entry: the review's tick turns the mode on, and one kept for another folder ends. */
+/** An approval was just written with its entry: the review's tick turns the mode on, for one that is off too (it applies
+    once that is on), and one kept for another folder ends. */
 function settleDevMode(raw: Record<string, unknown>, tick: boolean): void {
   const id = raw.id as string;
-  if (tick && raw.off !== true && typeof raw.folder === "string") {
+  if (tick && typeof raw.folder === "string") {
     recordDevMode(id, raw.folder, typeof raw.title === "string" ? raw.title : id);
     forgetLinkTrust(id);
   } else if (devModeOffered() && !devRecordFor(id, raw.folder)) forgetDevMode(id);

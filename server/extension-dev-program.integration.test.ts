@@ -262,6 +262,11 @@ for (const driver of DRIVERS) {
       assert.equal(await x.up(), false);
       await loader.turnOn(x.id);
       await until("Turn On runs the edit", async () => (await x.now())?.version === "four");
+      await Promise.all([loader.turnOff(x.id), loader.turnOn(x.id), loader.turnOff(x.id)]);
+      await passes();
+      assert.deepEqual([await x.up(), x.raw().off], [false, true], "the last of them holds");
+      await loader.turnOn(x.id);
+      await until("on again", async () => !!(await x.now()));
 
       // A stop while a reload waits for an answer isn't undone by it.
       put(join(x.folder, "s.mjs"), "setInterval(() => {}, 1000);\n");
@@ -351,8 +356,20 @@ for (const driver of DRIVERS) {
       await x.remove();
     });
 
-    test("switched off with edits waiting: the last version is approved and runs, but not one you stopped", { timeout: 90_000 }, async () => {
+    test("switched off: with edits waiting the last version runs, whether the old one ran or had stopped; with none nothing restarts, and one you stopped stays stopped", { timeout: 90_000 }, async () => {
       const x = await developing();
+      const first = await x.pid();
+      await loader.setDevMode(x.id, false);
+      await passes();
+      assert.equal(await x.pid(), first, "nothing was waiting");
+      await loader.setDevMode(x.id, true);
+      x.edit("stopped and waiting");
+      await x.crash();
+      await passes();
+      assert.equal(await x.up(), false);
+      await loader.setDevMode(x.id, false);
+      await until("it starts, as approved code does", async () => (await x.now())?.version === "stopped and waiting");
+      await loader.setDevMode(x.id, true);
       x.edit("two");
       await loader.setDevMode(x.id, false);
       await until("the approved version runs", async () => (await x.now())?.version === "two");

@@ -156,6 +156,19 @@ describe("who turns it on and off", () => {
     assert.equal(dev.devModeOn("notes"), false);
   });
 
+  test("a review's tick on one that is turned off turns the mode on and leaves it off", async () => {
+    const folder = folderOf();
+    await install(folder);
+    await post("/api/extensions/notes/off", {});
+    writeFileSync(join(folder, "dist", "index.html"), "<p>second");
+    await loader.loaderPass();
+    const res = await post("/api/extensions/notes/approve", { version: await reviewed({ id: "notes" }), dev: true });
+    assert.equal(res.status, 200);
+    assert.deepEqual([(await row())!.state, (await row())!.dev], ["off", { on: true }]);
+    await post("/api/extensions/notes/on", {});
+    assert.deepEqual([(await row())!.state, (await row())!.dev], ["running", { on: true }]);
+  });
+
   test("a server whose environment names its list doesn't offer it, and refuses it with the reason", async () => {
     const folder = folderOf();
     await install(folder);
@@ -328,6 +341,12 @@ describe("what isn't an edit to its folder waits for you", () => {
     await pass;
     await loader.loaderPass();
     assert.deepEqual([rawEntry().off, rawEntry().title, (await row())!.state], [true, "One", "off"], "accepted, and still off");
+    slow("One and a half");
+    const on = loader.turnOn("notes");
+    await midway();
+    await loader.turnOff("notes");
+    await on;
+    assert.deepEqual([rawEntry().off, (await row())!.state], [true, "off"], "a Turn Off after a Turn On is the later word");
     slow("Two");
     pass = loader.loaderPass();
     await midway();

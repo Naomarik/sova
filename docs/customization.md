@@ -257,7 +257,8 @@ of the page's folder, or have the agent pass `restart: true`, or press **Reload 
 
 **A broken description** (bad JSON, or a `page` that isn't built yet) breaks nothing: the last good one stays on,
 the row and the page say why, and it is used again by itself once fixed. A reload meanwhile restarts nothing and
-answers with the reason. An edit that changes the `id` is refused the same way.
+answers with the reason. An edit that changes the `id` is refused the same way. A page opened while its
+files are missing, in the middle of a build, says it has no page to show yet, and shows it by itself once they are there.
 
 **How it ends.** It stays on until you switch it off, press Remove or choose another folder. It never turns itself
 off: Turn Off and a restart of Sova keep it. Once it is off, the last version stays approved and the next edit

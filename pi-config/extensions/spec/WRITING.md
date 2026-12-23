@@ -1,6 +1,6 @@
 # Spec: the writing procedure
 
-Read before changing behavior. Use `$core` from the prompt's shell line, never a guessed path.
+Read before changing behavior. Chats, not workers, also read `$core/../AGREED.md`: the agreed list. Use `$core` from the prompt's shell line, never guessed.
 
 Exempt from drafts, not census: work changing no behavior (refactor, tests, tooling), decided from passages you read, never memory; a test that fails or flakes because of product code is that code's behavior fix, never test-only; say you claim the exemption.
 
@@ -23,13 +23,13 @@ Documentation changes only through drafts, never by editing current `claims/` or
 - Your drafts become official when your branch lands: the landing runs `land` after its checks pass and commits the docs with the code. You may commit drafts on your branch (pull requests show them); Land sets them aside as local files; the default branch gets only official spec. Edit them there, uncommitted; merging it in is safe. Drafts that don't fit come back to you: fix them in the draft, no commit needed (a clash: `refresh <name> --write`, then rewrite what it marks). Where nothing lands branches (no Git, or work on the default branch), drafts stay uncommitted (the main checkout's Git ignores them, even after a branch switch); run `land --commit HEAD --by <who> --verification <text> --write` once before your last commit and commit the spec files it names. A refusal is resolved, never forced. A spec conflict in a Git merge: follow the census note. After an interruption, `recover`, then `recover --write`.
 
 Before finishing:
-- Before landing, you or your spec writer compare each affected promise with the implementation. Update approved changes only. Already stale? Ask before rewriting. Falls short of agreed behavior? Surface the disagreement for decision, never weaken the promise. Where offered, use `spec_review`: `begin` per §id before comparing; report `unchanged`, `updated`, `stale` or `disagreement` with its version afterward. Repeat after edits. Record `intent` separately per changed version (`authored:true` for your own edits). Keep verification notes too.
+- Before landing, you or your spec writer compare each affected promise with the implementation. Update approved changes only. Already stale? Ask before rewriting. Falls short of agreed behavior? Surface the disagreement for decision, never weaken the promise. Where offered, use `spec_review`: `begin` per §id before comparing; report `unchanged`, `updated`, `stale` or `disagreement` with its version afterward. Repeat after edits. Record `intent` separately per changed version (`authored:true` for your own edits).
 - Read each § the census note's `Unread § your change landed in` line (once, after your last edit) marks read first; its `census --changed --related` command lists the rest. Every changed file in the boundary is claimed; any outside it whose change a user sees is spec'd.
 - `$core/../PROMOTE.md` has the rest, and the manual path. A branch isn't done or ready to land until each promise it changed has your note; say in your reply what you didn't verify. A draft its branch landed without lands with that branch's next Land.
 
 The task's go-ahead authorizes its drafts and notes as one bounded batch; no dialog per claim, and nothing at session start. A go-ahead to build or merge covers committing them with the code, never asked separately; told not to commit, say what is ready; never commit unrelated changes. Review packets: `sova-spec-review.mjs`, see `$core/../README.md`. No check, record, evidence or promotion proves correctness; no tool checks meaning.
 
-Machine inspection, beside the reading commands: `node "$core/sova-spec.mjs"` also takes `check`, `census`, and whole-chain `packet`/`scope '<§id>'` (machine inspection); `--spec <dir>` reads a draft.
+Beside the reading commands: `node "$core/sova-spec.mjs"` also takes `check`, `census`, and whole-chain `packet`/`scope '<§id>'` (machine inspection); `--spec <dir>` reads a draft.
 
 ## Workers
 

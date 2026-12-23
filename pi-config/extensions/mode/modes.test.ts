@@ -24,6 +24,7 @@ import {
 	SPEC_WORKER_NOTE,
 	WORKER_CARD_PARAGRAPH,
 	statusLabel,
+	SPEC_AGREED_PARAGRAPH,
 	withReplyShape,
 	WORKER_PROMPTS,
 	WORKER_PROMPTS_BRIEFED,
@@ -393,7 +394,7 @@ test("spec: a registered minor mode, composed after align and never bridged", ()
 	assert.deepEqual(MINOR_MODES, ["align", "spec", "vis", "memory"], "registry order is prompt and status order");
 	assert.deepEqual(Object.keys(MINOR_DESCRIPTIONS), [...MINOR_MODES], "one description per minor mode, nothing else");
 	assert.deepEqual(parseMinorFlag("spec,align"), { minorModes: ["align", "spec"], unknown: [] });
-	const spec = buildMinorPrompt("spec");
+	const spec = `${buildMinorPrompt("spec")}\n\n${SPEC_AGREED_PARAGRAPH}`;
 	const align = buildMinorPrompt("align");
 	assert.match(spec, /^# Minor mode: spec\n/);
 
@@ -681,7 +682,7 @@ test("spec: shipped task-reading argv lists contents, then delivers one passage 
 		assert.equal(scope.status, 0, scope.stderr);
 		assert.equal(joined, JSON.parse(scope.stdout).passages.find((p: { id: string }) => p.id === rule).text, "the guide's continuation argv recovers the exact passage");
 		// A main chat's block names the spec tool's reads where the guide spells the shell forms (SPEC_INSTRUCTIONS_FOLD).
-		assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), SPEC_INSTRUCTIONS_FOLD);
+		assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), `${SPEC_INSTRUCTIONS_FOLD}\n\n${SPEC_AGREED_PARAGRAPH}`);
 		assert.equal(composeWorkerPrompt({ minorModes: ["spec"] }), `${guide}\n\n${SPEC_WORKER_NOTE}`, "workers inherit the same reading guide");
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
@@ -837,8 +838,34 @@ const WRITER: SpecSettings = {
 };
 const piOffering = (...ids: string[]): Discovery => ({ models: ids.map((id) => ({ id, efforts: ["off", "low", "medium", "high"] })) });
 
-test("spec writer: a paragraph after the spec block only while spec is on and a writer is set", () => {
+test("the agreed list's paragraph: once, right after the spec block, in the prompt and in a mid-chat note; never with spec off, for a worker, or where the chat's tools run on another machine", () => {
+	const words = SPEC_AGREED_PARAGRAPH.split(/\s+/).length;
+	assert.ok(words <= 150, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
+	assert.match(SPEC_AGREED_PARAGRAPH, /`\$core\/\.\.\/AGREED\.md`/);
+	const count = (text: string | undefined) => (text ?? "").split(SPEC_AGREED_PARAGRAPH).length - 1;
 	const spec = buildMinorPrompt("spec");
+	const none = { head: [] as MinorMode[], guides: [] as MinorMode[] };
+	for (const mode of ["normal", "delegate", "create"] as const) {
+		for (const others of [[], ["align", "vis"]] as MinorMode[][]) {
+			const off = { mode, strict: false, minorModes: others };
+			const on = { mode, strict: false, minorModes: [...others, "spec"] as MinorMode[] };
+			const label = `${mode}+${others.join(",")}`;
+			const compose = (agreedList: boolean) => composePrompt(on, ALL_OK, null, on.minorModes, undefined, [], false, false, agreedList)!;
+			assert.equal(count(composePrompt(off, ALL_OK)), 0, `${label}, spec off`);
+			assert.ok(compose(true).includes(`${spec}\n\n${SPEC_AGREED_PARAGRAPH}`), `${label}: right after the spec block`);
+			assert.equal(count(compose(true)), 1, label);
+			assert.equal(compose(false), compose(true).replace(`\n\n${SPEC_AGREED_PARAGRAPH}`, ""), `${label}, tools on another machine: the same prompt without it`);
+			assert.equal(count(composeWorkerPrompt(on)), 0, `${label}, a worker`);
+		}
+	}
+	assert.equal(count(buildModeNote([], ["spec"], none)!.text), 1, "turned on mid-chat");
+	assert.equal(count(buildModeNote([], ["spec"], none, null, false, undefined, false)!.text), 0, "turned on mid-chat, tools on another machine");
+	assert.equal(count(buildModeNote([], ["spec"], none, null, true)!.text), 0, "a worker's note");
+	assert.equal(count(buildModeNote([], ["vis"], none)!.text), 0);
+});
+
+test("spec writer: a paragraph after the spec block only while spec is on and a writer is set", () => {
+	const spec = `${buildMinorPrompt("spec")}\n\n${SPEC_AGREED_PARAGRAPH}`;
 	const writer = routeWriter(WRITER, { "claude-code": offering("claude-opus-5-6"), pi: piOffering("zai/glm-5.3") }, () => null)!;
 	const paragraph = buildSpecWriterPrompt(writer);
 	const specOn = withMinor(defaults(), "spec", true);
@@ -1191,7 +1218,7 @@ test("parseModeWorkerEvent keeps a v1 payload and drops everything else", () => 
 
 test("composePrompt: minor blocks follow the head's set, the delegate bridge the active align", () => {
 	const active = { mode: "normal" as const, strict: false, minorModes: ["vis"] as MinorMode[] };
-	assert.equal(composePrompt(active, DEFAULT_ROUTES, null, ["spec"]), buildMinorPrompt("spec"), "the head's blocks, not the active ones");
+	assert.equal(composePrompt(active, DEFAULT_ROUTES, null, ["spec"]), `${buildMinorPrompt("spec")}\n\n${SPEC_AGREED_PARAGRAPH}`, "the head's blocks, not the active ones");
 	assert.equal(composePrompt(active, DEFAULT_ROUTES, null, []), undefined);
 	assert.equal(composePrompt(active, DEFAULT_ROUTES), buildMinorPrompt("vis"), "no head: the active set, as before");
 	const delegate = { mode: "delegate" as const, strict: false, minorModes: ["align"] as MinorMode[] };
@@ -1218,7 +1245,7 @@ test("buildModeNote: whole guide on first turning on, a pointer after, a line fo
 	assert.match(parts[1] ?? "", /^the user turned the vis minor mode off\. .*given earlier in this conversation/);
 	assert.ok(parts[2]?.startsWith("the user turned the align minor mode on") && parts[2].endsWith(buildMinorPrompt("align")), "offs first, then ons");
 	const writer = routeWriter({ version: 1, writer: { primary: { backend: "claude-code", model: "claude-opus-5-6", effort: "medium" }, fallback: null } }, {}, () => null)!;
-	assert.ok(buildModeNote([], ["spec"], none, writer)!.text.endsWith(foldToolNames(`${buildMinorPrompt("spec")}\n\n${buildSpecWriterPrompt(writer)}`)), "spec carries its writer paragraph, as in the prompt, naming the chat's folded tools");
+	assert.ok(buildModeNote([], ["spec"], none, writer)!.text.endsWith(foldToolNames(`${buildMinorPrompt("spec")}\n\n${SPEC_AGREED_PARAGRAPH}\n\n${buildSpecWriterPrompt(writer)}`)), "spec carries its writer paragraph, as in the prompt, naming the chat's folded tools");
 	// A worker's note: the whole spec block, every tool name as it is.
 	assert.ok(buildModeNote([], ["spec"], none, null, true)!.text.endsWith(`${buildMinorPrompt("spec", undefined, true)}\n\n${SPEC_WORKER_NOTE}`));
 });

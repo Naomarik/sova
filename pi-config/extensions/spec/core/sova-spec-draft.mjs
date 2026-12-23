@@ -7,6 +7,9 @@
 //   evidence NAME --id §x... --by WHO --verification TEXT (--commit REV | --snapshot | --doc-only)
 //            [--path P]... [--log FILE] [--write]        record implementation + verification evidence
 //   decision NAME --id §x (--decision JSON | --from-align JSON) [--write]
+//   first-wording NAME [--write]                         save the promises as first written, once (first-wording/ in the draft)
+//   reworded NAME                                        never writes: each promise against its first wording, and the
+//                                                        user's real reply behind each line of the agreed list (agreed.md)
 //   agree NAME --id §x... --by WHO --verification TEXT [--at ISO] [--write]
 //                                                        stamp agreed {by, at}; with no code, doc-only evidence + a clean promote
 //   promote NAME (--id §x... | --all) [--meta KEY]... [--file PATH]... [--plan SHA] [--write]
@@ -35,7 +38,7 @@
 // span): one changed on both sides, differently, is a conflict, never merged as text. The lock and the before-hash checks keep COOPERATING
 // writers apart; a writer racing between a check and a rename, or a parent directory swapped for a
 // symlink, is not fully prevented with portable fs calls.
-import { open, lstat, mkdir, writeFile, rename, link, unlink, rm, readdir, rmdir, mkdtemp } from "node:fs/promises";
+import { chmod, open, lstat, mkdir, writeFile, rename, link, unlink, rm, readdir, rmdir, mkdtemp } from "node:fs/promises";
 import { constants } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -44,9 +47,11 @@ import { realpathSync, existsSync, mkdtempSync, writeFileSync, rmSync, readdirSy
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, promisesBetween, promisesIn, readAgreed } from "./agreed.mjs";
+import { repliesOf } from "./replies.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf } from "./layout.mjs";
-import { decisionTextProblem, decisionsProblem } from "./fields.mjs";
+import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf, onlyKeptBeside, ROOT_FILE } from "./layout.mjs";
+import { decisionTextProblem, decisionsOf, decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
 
@@ -85,7 +90,7 @@ const uniqSorted = (a) => [...new Set(a)].sort();
 const FLAGS = { new: ["purpose", "write", "all"], status: [], diff: ["against"], check: ["base", "all"],
   evidence: ["id", "by", "verification", "commit", "snapshot", "doc-only", "note", "path", "log", "test", "write"],
   land: ["commit", "by", "verification", "draft", "share-results", "prior", "write"], refresh: ["write"],
-  decision: ["id", "decision", "from-align", "write"],
+  decision: ["id", "decision", "from-align", "write"], "first-wording": ["write"], reworded: [],
   agree: ["id", "by", "verification", "at", "source", "write"],
   promote: ["id", "all", "meta", "file", "plan", "write", "own-base", "days"], recover: ["write"],
   drafts: ["days", "worktrees"], prune: ["approved", "official", "from", "write"], "merge-manifest": ["base", "ours", "theirs", "write"],
@@ -182,7 +187,7 @@ function parseArgs(argv) {
 const USAGE = "usage: sova-spec-draft <new NAME [--purpose T] | status NAME | diff NAME [--against base|current] | check NAME | " +
   "evidence NAME --id §x --by WHO --verification T (--commit REV|--snapshot|--doc-only|--note) [--path P] [--log FILE] [--test NAME]... | " +
   "land --commit REV --by WHO --verification T [--draft NAME]... [--share-results FILE --prior SHA] | refresh NAME | " +
-  "decision NAME --id §x (--decision JSON|--from-align JSON) | " +
+  "decision NAME --id §x (--decision JSON|--from-align JSON) | first-wording NAME | reworded NAME | " +
   "agree NAME --id §x --by WHO --verification T [--source REF] [--at ISO] | " +
   "promote NAME (--id §x|--all) [--meta K] [--file P] [--plan SHA] [--own-base REV]... [--days N] | check NAME [--base REV] | recover | " +
   "drafts [--days N] [--worktrees] | prune (--approved FILE | --official [--from DIR]) | " +
@@ -449,9 +454,14 @@ function blobAt(root, g, oid, path) {
 
 // ---------------------------------------------------------------- draft storage
 const draftRel = (name) => `${DRAFTS}/${name}`;
+// A draft's folder, or null: none there, or one where what is kept beside a draft is all there is.
+async function draftDir(root, name) {
+  const dir = await ownDir(root, draftRel(name), false);
+  return dir && !onlyKeptBeside(dir) ? dir : null;
+}
 async function loadDraft(root, name) {
   const rel = draftRel(name);
-  if (!(await ownDir(root, rel, false))) throw new Fail(2, "draft-missing", `no draft ${rel}`);
+  if (!(await draftDir(root, name))) throw new Fail(2, "draft-missing", `no draft ${rel}`);
   const raw = await readSource(root, `${rel}/draft.json`);
   if (raw.state !== "present") throw new Fail(2, "draft-corrupt", `${rel}/draft.json: ${raw.why ?? raw.state}`);
   let d;
@@ -699,7 +709,8 @@ function chatHomesRoot() {
   }
   return { root: join(homedir(), ".local", "state", "sova", "chats", createHash("sha256").update(state).digest("hex").slice(0, 12)) };
 }
-function resolvePiSource(sessionId, entryId) {
+// The saved conversation of one session. → {file | undefined, where: the folders searched, at: chatHomesRoot's}
+function findSession(sessionId) {
   const dir = piSessionsDir(), at = chatHomesRoot(), homes = at.root ?? null;
   const jsonl = (d) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".jsonl")).map((e) => join(d, e.name)); } catch { return []; } };
   // The chat's own home first (its id names it), then every other home's (a helper's file is in its top chat's home),
@@ -728,7 +739,10 @@ function resolvePiSource(sessionId, entryId) {
     } catch { return undefined; } finally { if (fd !== undefined) closeSync(fd); }
   };
   const file = files.find((f) => f.endsWith(`_${sessionId}.jsonl`)) ?? files.find((f) => headerId(f) === sessionId);
-  const where = homes ? `${join(homes, "<chat id>", "sessions")} or ${dir}` : dir;
+  return { file, at, where: homes ? `${join(homes, "<chat id>", "sessions")} or ${dir}` : dir };
+}
+function resolvePiSource(sessionId, entryId) {
+  const { file, at, where } = findSession(sessionId);
   const need = `it needs pi-session:<session id>#<entry id> of a user message in a session under ${where}`;
   if (!file) return `pi-session:${sessionId}#${entryId} does not resolve: no session ${sessionId} under ${where}${at.problem ? ` (${at.problem}, so Sova chats' homes were not searched)` : ""}; ${need}`;
   let text;
@@ -1117,6 +1131,114 @@ async function cmdDiff(root, o) {
   const meta = a.meta.map((m) => m.key).filter((k) => canon(left.manifest?.[k]) !== canon(a.prop.manifest?.[k]))
     .map((key) => ({ key, diff: lineDiff(JSON.stringify(left.manifest?.[key] ?? null, null, 2), JSON.stringify(a.prop.manifest?.[key] ?? null, null, 2)) }));
   return { exit: 0, name: o.name, against, files, records, meta };
+}
+
+// ---------------------------------------------------------------- the first wording, and what changed since
+// The agreed list and the first wording kept out of Git (never committed, never uncommitted files): an untracked
+// `.gitignore` in the draft's folder that ignores itself too. Nothing where Git ignores them already; an ignore file
+// that is there is left as it is. → {localRule: path} | {localRuleLeft: path} (there, and it doesn't ignore them) | {}
+async function keepBesideLocal(root, name) {
+  if (!(await gitInfo(root)).git) return {};
+  const rel = draftRel(name), rule = `${rel}/.gitignore`;
+  if ([AGREED_FILE, `${FIRST_WORDING_DIR}/x`].every((p) => git(root, ["check-ignore", "-q", "--no-index", "--", `${rel}/${p}`]).status === 0)) return {};
+  try {
+    await writeFile(join(root, rule), `# Kept beside the draft, never committed (this file ignores itself too).\n/.gitignore\n/${AGREED_FILE}\n/${FIRST_WORDING_DIR}/\n`, { flag: "wx" });
+    return { localRule: rule };
+  } catch (e) { if (e.code === "EEXIST") return { localRuleLeft: rule }; throw e; }
+}
+async function cmdFirstWording(root, o) {
+  const rel = draftRel(o.name), at = `${rel}/${FIRST_WORDING_DIR}`;
+  // The claim and record files that hold a promise the draft adds or changes, as the draft has them now.
+  const survey = async () => {
+    await loadDraft(root, o.name);
+    const tree = await readTree(root, `${rel}/spec`, false);
+    const { promises, problems } = changedPromises(join(root, rel)), held = promises.filter((p) => p.state !== "removed"), files = new Set();
+    for (const { file } of held) for (const f of [file, tree.layout === 2 ? file.replace(/\.md$/, ".json") : ROOT_FILE]) if (tree.files.has(f)) files.add(f);
+    return { tree, ids: held.map((p) => p.id), files: uniqSorted([...files]), problems };
+  };
+  const show = (s) => ({ name: o.name, draft: rel, firstWording: at, ids: s.ids, files: s.files, ...(s.problems.length ? { problems: s.problems } : {}) });
+  const refuse = async (s, extra) => {
+    if (await exists(join(root, at))) throw new Fail(1, "first-wording-exists", `${at} is already there: the first wording is saved once, and never overwritten or added to`, { written: false, ...show(s), ...extra });
+    if (!s.files.length) throw new Fail(1, "nothing-to-save", `draft ${o.name} adds or changes no promise yet: write its promises first`, { written: false, ...show(s), ...extra });
+  };
+  if (!o.write) { const s = await survey(); await refuse(s, {}); return { exit: 0, written: false, ...show(s) }; }
+  await survey(); // a draft that can't be read is refused before anything is written
+  return withLock(root, async () => {
+    await refusePending(root);
+    const s = await survey(), local = await keepBesideLocal(root, o.name).catch(() => ({}));
+    await refuse(s, local);
+    const tmp = join(root, DRAFTS, `.first-wording-${randomBytes(6).toString("hex")}`); // outside the draft: a crash leaves nothing in it
+    try {
+      for (const f of s.files) { await mkdir(join(tmp, dirname(f)), { recursive: true }); await writeFile(join(tmp, f), s.tree.files.get(f).buf, { flag: "wx" }); }
+      await rename(tmp, join(root, at));
+    } catch (e) { await rm(tmp, { recursive: true, force: true }); throw e; }
+    return { exit: 0, written: true, ...show(s), ...local };
+  });
+}
+
+// Each promise the draft or its first wording changes from the draft's base, against that first wording.
+function rewordedPromises(dir, saved) {
+  const { sides: [b, p, f], problems } = promisesIn([join(dir, "base"), join(dir, "spec"), ...(saved ? [join(dir, FIRST_WORDING_DIR)] : [])]);
+  const rows = new Map(promisesBetween(b, p, problems).map((x) => [x.id, x]));
+  // By its words; only a promise with none anywhere goes by its record.
+  const has = (s, id) => s.text.has(id) || (s.rec.has(id) && ![b, p, f].some((x) => x?.text.has(id))), txt = (s, id) => s.text.get(id) ?? "";
+  const recordMoved = (id) => f.rec.has(id) && f.rec.get(id).h !== b.rec.get(id)?.h;
+  // What the first wording itself changed from the base, read in the files it kept.
+  const wordsMoved = (id) => (f.text.has(id) || f.files.has(b.at.get(id)?.file)) && txt(f, id) !== txt(b, id);
+  if (f) for (const id of new Set([...f.text.keys(), ...f.rec.keys(), ...b.text.keys()])) if (!rows.has(id) && (wordsMoved(id) || recordMoved(id))) {
+    const at = f.at.get(id) ?? b.at.get(id);
+    rows.set(id, { id, title: headingTitle(txt(f, id) || txt(b, id)), file: at?.file ?? f.rec.get(id).file });
+  }
+  const promises = [...rows.values()].map(({ id, title, file }) => {
+    const row = { id, title, file }, now = txt(p, id), base = txt(b, id);
+    if (!f) return { ...row, state: "unknown" };
+    const decisions = decisionsSince(f.raw.get(id) ?? b.raw.get(id), p.raw.get(id));
+    const out = (state, from, to, why) => ({ ...row, state, ...(why ? { why } : {}), diff: proseDiff(from, to), ...(decisions.length ? { decisions } : {}) });
+    const kept = f.files.has(file), first = txt(f, id), changedFirst = has(f, id) ? first !== base || recordMoved(id) : kept && has(b, id);
+    if (!has(p, id)) {
+      if (has(f, id)) return out("removed", first, "");
+      return kept ? out("same", "", "") : out("unknown", base, "", "the draft deletes it, and its file isn't in the first wording: whether it was deleted before or after that was saved can't be told");
+    }
+    if (changedFirst) return first === now ? out("same", now, now) : out("reworded", first, now);
+    // In no first wording as a change. Its record alone changed since: it reads as it did then.
+    return now === base ? out("same", now, now) : out("added", base, now);
+  });
+  return { promises, problems };
+}
+const proseDiff = (from, to) => {
+  const [a, b] = [from, to].map((t) => t.replace(/\n$/, ""));
+  return a === b ? [] : !a ? b.split("\n").map((l) => `+ ${l}`) : !b ? a.split("\n").map((l) => `- ${l}`) : lineDiff(a, b);
+};
+const headingTitle = (text) => text.split("\n", 1)[0].replace(/^#+\s+\S+\s*(?:[—–:-]+\s*)?/, "").trim();
+const decisionsSince = (was, now) => {
+  const had = new Set((decisionsOf(was).decisions ?? []).map((d) => d.id));
+  return (decisionsOf(now).decisions ?? []).filter((d) => !had.has(d.id));
+};
+async function cmdReworded(root, o) {
+  await loadDraft(root, o.name);
+  await readTree(root, `${draftRel(o.name)}/spec`, false);
+  const dir = join(root, draftRel(o.name)), at = join(dir, FIRST_WORDING_DIR);
+  const st = await lstat(at).catch((e) => (e.code === "ENOENT" ? null : { isDirectory: () => false }));
+  let saved = false, message = "No first wording was saved for this draft, so what was reworded since can't be told.";
+  if (st) try { if (!st.isDirectory()) throw new Error("it is not a folder"); saved = (await readdir(at)).length > 0; message = saved ? null : "The first wording holds no file, so what was reworded since can't be told."; }
+    catch (e) { message = `The first wording can't be read (${e.code ?? e.message}), so what was reworded since can't be told.`; }
+  const { promises, problems } = rewordedPromises(dir, saved), counts = {};
+  for (const p of promises) counts[p.state] = (counts[p.state] ?? 0) + 1;
+  return { exit: 0, name: o.name, draft: draftRel(o.name), firstWording: saved ? "saved" : st ? "unreadable" : "none", ...(message ? { message } : {}), counts, promises,
+    ...(problems.length ? { problems } : {}), agreed: agreedReplies(dir) };
+}
+// The agreed list with the chat's own words behind each line. It says what is there, never whether it agrees.
+function agreedReplies(dir) {
+  const a = readAgreed(dir);
+  if (a.state === "none") return { state: "none", message: `This draft has no agreed list (${AGREED_FILE}).` };
+  if (a.state === "unreadable") return { state: "unreadable", message: `The agreed list can't be read: ${a.why}.` };
+  let session = { missing: "the list names no chat its message ids are in" };
+  if (a.chat) {
+    const { file, at } = findSession(a.chat);
+    session = file ? { file } : at.problem ? { unreadable: at.problem } : { missing: "no saved conversation of the chat the list names was found" };
+  }
+  const { chatState, why, lines, unlisted } = repliesOf(a.lines, session);
+  return { state: "ok", chat: a.chat, chatState, ...(why ? { message: `${why[0].toUpperCase()}${why.slice(1)}.` } : a.lines.length ? {} : { message: "The list holds no numbered line (- A1. …)." }), lines, unlisted };
 }
 
 // Words that never make a phrase on their own ("the count", "is shown" say nothing about one claim).
@@ -2342,7 +2464,7 @@ const daysOf = (o) => (o.days === undefined ? STALE_DAYS : Number(o.days));
 async function draftNames(root) {
   const dir = await ownDir(root, DRAFTS, false);
   if (!dir) return [];
-  return (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() && NAME_RE.test(e.name)).map((e) => e.name).sort();
+  return (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() && NAME_RE.test(e.name) && !onlyKeptBeside(join(dir, e.name))).map((e) => e.name).sort();
 }
 // Made, evidence recorded or promoted, whichever is latest. → ms | null
 function lastActivity(d) {
@@ -2471,6 +2593,17 @@ async function approvedList(file) {
   }
   return [...list.values()];
 }
+// A draft's folder deleted whole, what is kept beside it included: a folder of theirs that can't be listed is opened
+// first (rm reports one while it is still deleting the rest, so it can't be tried again after).
+async function rmDraft(dir) {
+  const unlock = async (d) => {
+    if (!(await lstat(d).catch(() => null))?.isDirectory()) return;
+    await chmod(d, 0o700).catch(() => {});
+    for (const x of await readdir(d).catch(() => [])) await unlock(join(d, x));
+  };
+  for (const x of [AGREED_FILE, FIRST_WORDING_DIR]) await unlock(join(dir, x));
+  await rm(dir, { recursive: true, force: true });
+}
 async function cmdPrune(root, o) {
   if (o.official) return pruneOfficial(root, o);
   const list = await approvedList(o.approved);
@@ -2478,7 +2611,7 @@ async function cmdPrune(root, o) {
     const refusals = [], targets = [];
     if (await exists(join(root, TXN))) refusals.push({ code: "pending-transaction", message: `${TXN} exists: a promotion was interrupted; run recover first` });
     for (const x of list) {
-      const dir = await ownDir(root, draftRel(x.name), false).catch((e) => { refusals.push({ code: "storage-refused", message: e.message }); return undefined; });
+      const dir = await draftDir(root, x.name).catch((e) => { refusals.push({ code: "storage-refused", message: e.message }); return undefined; });
       if (dir === undefined) continue;
       if (dir === null) { refusals.push({ code: "draft-missing", message: `no draft ${draftRel(x.name)}` }); continue; }
       const h = await draftHash(root, x.name);
@@ -2499,7 +2632,7 @@ async function cmdPrune(root, o) {
       // Out of the name first, so a draft is either whole under its name or gone.
       const gone = join(dir, `.prune-${randomBytes(6).toString("hex")}`);
       await rename(join(dir, t.name), gone);
-      await rm(gone, { recursive: true, force: true });
+      await rmDraft(gone);
       deleted.push(t);
     }
     return { exit: 0, written: true, deleted, refusals: [] };
@@ -2518,7 +2651,7 @@ async function pruneOfficial(root, o) {
     const refusals = here && (await exists(join(root, TXN))) ? [{ code: "pending-transaction", message: `${TXN} exists: a promotion was interrupted; run recover first` }] : [];
     const targets = [], kept = [], dir = here ? await ownDir(root, DRAFTS, false) : from;
     for (const e of dir ? (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1)) : []) {
-      if (!NAME_RE.test(e.name)) continue;
+      if (!NAME_RE.test(e.name) || (e.isDirectory() && onlyKeptBeside(join(dir, e.name)))) continue;
       const where = join(dir, e.name), draft = here ? draftRel(e.name) : where, r = e.isDirectory() ? draftOfficial(specDir, where, dir, here ? STORED_IO : undefined) : undefined;
       if (!r) kept.push({ name: e.name, draft, state: "unreadable", reasons: [e.isDirectory() ? "draft.json is missing or unreadable" : "not a plain directory"] });
       else if (r.official && r.changed) targets.push({ name: e.name, draft });
@@ -2537,7 +2670,7 @@ async function pruneOfficial(root, o) {
       // Out of the name first, so a draft is either whole under its name or gone.
       const gone = join(p.dir, `.prune-${randomBytes(6).toString("hex")}`);
       await rename(join(p.dir, t.name), gone);
-      await rm(gone, { recursive: true, force: true });
+      await rmDraft(gone);
       deleted.push(t);
     }
     return out(p, true, deleted);
@@ -2822,7 +2955,7 @@ async function cmdMigrate(root, o) {
   const g = await gitInfo(root);
   const cur = await readTree(root, SPEC, true, { raw: true });
   const names = o.drafts ? await draftNames(root) : o.draft !== undefined ? [o.draft] : [];
-  for (const n of names) if (!(await ownDir(root, draftRel(n), false))) throw new Fail(2, "draft-missing", `no draft ${draftRel(n)}`);
+  for (const n of names) if (!(await draftDir(root, n))) throw new Fail(2, "draft-missing", `no draft ${draftRel(n)}`);
   // What converts: the current spec (unless only --draft is named) and the named drafts' base/ and spec/.
   const onlyDraft = o.draft !== undefined;
   const pick = (r) => (o.reverse ? 1 : r.layout === "mixed" ? tipLayout(root, g) ?? 2 : 2);
@@ -2947,6 +3080,14 @@ function human(out) {
     for (const r of out.records) L.push(`── record ${r.id}`, ...r.diff);
     for (const m of out.meta) L.push(`── manifest ${m.key}`, ...m.diff);
   }
+  if (out.command === "first-wording" && out.files) L.push(`first-wording ${out.name}: ${out.ids.length} promise(s) in ${out.files.length} file(s) ${out.written ? `saved in ${out.firstWording}` : out.findings.length ? "(nothing written)" : "(nothing written — pass --write to save them)"}`,
+    ...out.files.map((f) => `  ${f}`), ...(out.localRule ? [`kept out of Git by ${out.localRule}`] : []), ...(out.localRuleLeft ? [`${out.localRuleLeft} was already there and doesn't ignore them: left as it is`] : []));
+  if (out.command === "reworded" && out.promises) {
+    L.push(`reworded ${out.name}: ${Object.entries(out.counts).map(([k, n]) => `${n} ${k}`).join(", ") || "no promise changed"}`, ...(out.message ? [out.message] : []));
+    for (const p of out.promises) L.push(`── ${p.id}${p.title ? ` — ${p.title}` : ""} [${p.state}]${p.why ? `: ${p.why}` : ""}`, ...(p.diff ?? []), ...(p.decisions ?? []).map((d) => `  decision since: ${d.statement} (${d.basis}${d.by ? `, by ${d.by}` : ""})`));
+    for (const x of out.problems ?? []) L.push(`  not read: ${x.file}: ${x.why}`);
+    L.push(...agreedLines(out.agreed));
+  }
   if (out.command === "check" && out.spec) {
     L.push(`check ${out.spec}`, ...(out.coreFindings ?? []).map((f) => `${f.severity} ${f.code}: ${f.message}`));
     const pre = Object.entries(out.preexisting ?? {});
@@ -3003,6 +3144,27 @@ function human(out) {
   return L.join("\n") + "\n";
 }
 
+// `reworded`'s agreed list, for a reader: each line, then what each message it cites holds.
+function agreedLines(a) {
+  const L = ["", `agreed list${a.chat ? ` (chat ${a.chat})` : ""}`, ...(a.message ? [a.message] : [])];
+  const block = (label, x) => [`     ${label}${x.cut ? ` (${x.cut})` : ""}:`, ...x.text.split("\n").map((l) => `     | ${l}`)];
+  const shown = new Map(); // each message whole once, under the first line that cites it
+  for (const l of a.lines ?? []) {
+    L.push("", `[${l.state}] ${l.text}`);
+    if (l.state !== "replaced") for (const s of l.sources) {
+      if (shown.has(s.id)) { L.push(`   ${s.id}: ${s.state}, shown under ${shown.get(s.id)}`); continue; }
+      if (s.text !== undefined) shown.set(s.id, l.id);
+      L.push(`   ${s.id}: ${s.state}${s.by ? `, sent by ${s.by}` : ""}${s.at ? `, ${s.at}` : ""}${s.undone ? ", undone later" : ""}${s.why ? ` (${s.why})` : ""}`);
+      if (s.text !== undefined) L.push(...block(s.state === "user" ? "the user wrote" : "it says", s));
+      if (s.before?.text) L.push(...block(`the agent had last said, ${s.before.at}`, s.before));
+      for (const q of s.before?.questions ?? []) L.push(`     the alignment asked, ${s.before.questionsAt}: ${q.ask}`, ...q.options.map((x) => `     | ${x}`), ...(q.recommended ? [`     recommended: ${q.recommended}`] : []));
+    }
+  }
+  if (a.unlisted?.length) L.push("", "the user's messages no line cites");
+  for (const u of a.unlisted ?? []) L.push(...block(`${u.id}, ${u.at}`, u));
+  return L;
+}
+
 async function evaluate(argv, readPolicy) {
   let out = { tool: "sova-spec-draft", command: null, findings: [] };
   try {
@@ -3020,7 +3182,7 @@ async function evaluate(argv, readPolicy) {
     // A kept draft (set aside at Land: untracked, its own `.gitignore` of `*`) the chat put back in Git (`git add -f`):
     // the ignore file goes at the draft's next write, so its new files show to Git; the next Land sets it aside again.
     const unkept = o.write && o.name && ["evidence", "agree", "promote", "refresh"].includes(o.cmd) && (await unkeepTracked(root, o.name));
-    const cmds = { new: cmdNew, status: cmdStatus, diff: cmdDiff, check: cmdCheck, evidence: cmdEvidence, decision: cmdDecision, agree: cmdAgree, promote: cmdPromote, land: cmdLand, refresh: cmdRefresh, recover: cmdRecover, drafts: cmdDrafts, prune: cmdPrune, "merge-manifest": cmdMergeManifest, "merge-claims": cmdMergeClaims, migrate: cmdMigrate };
+    const cmds = { new: cmdNew, status: cmdStatus, diff: cmdDiff, check: cmdCheck, evidence: cmdEvidence, decision: cmdDecision, "first-wording": cmdFirstWording, reworded: cmdReworded, agree: cmdAgree, promote: cmdPromote, land: cmdLand, refresh: cmdRefresh, recover: cmdRecover, drafts: cmdDrafts, prune: cmdPrune, "merge-manifest": cmdMergeManifest, "merge-claims": cmdMergeClaims, migrate: cmdMigrate };
     out = { ...out, ...(await cmds[o.cmd](root, o)) };
     if (unkept) out.findings = [...(out.findings ?? []), { severity: "note", code: "kept-draft-tracked", message: `draft ${o.name} is in Git again, so its keep-local ${DRAFTS}/${o.name}/.gitignore was removed: its new files show to Git; the next Land sets it aside again` }];
   } catch (e) {

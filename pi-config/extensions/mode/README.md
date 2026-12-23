@@ -136,10 +136,15 @@ writer**).
   the agent says it is claiming the exemption. The documentation changes only
   through drafts; a promotion `conflict` is per declaration, and it is
   re-applied in a new draft from current. The discipline itself is two
-  files, each one copy: [`spec-mode.md`](spec-mode.md), the short
+  files, plus a third for chats, each one copy: [`spec-mode.md`](spec-mode.md), the short
   finding-your-way part that rides every turn, and
   [`../spec/WRITING.md`](../spec/WRITING.md), the writing procedure (drafts,
-  agreeing, verification notes, landing, a worker's duties). `minor.ts` reads
+  agreeing, verification notes, landing, a worker's duties). The third,
+  [`../spec/AGREED.md`](../spec/AGREED.md), says how a chat lists what the user
+  decided, builds against that list and shows each difference before it calls
+  the work done; a chat's spec block ends with one paragraph on it
+  (`SPEC_AGREED_PARAGRAPH`, `prompt.ts`), never a worker's, nor in a chat whose
+  tools run on another machine. `minor.ts` reads
   `spec-mode.md` at load: the injected block is that file byte for byte, minus
   trailing whitespace, and its one `sh` block is the shell prefix `minor.ts`
   exports as `SPEC_CORE_SHELL`. A missing, repeated or multi-line block fails
@@ -148,13 +153,17 @@ writer**).
   changes behavior, and the session's first `[spec census]` note of any kind,
   or an `align` go-ahead, hands it over once (`CensusHook.takeProcedure`)
   unless the agent read it itself; a compaction re-arms it, and a reopened
-  session restores it from its history (`procedureToldIn`). A project may
+  session restores it from its history (`procedureToldIn`). A chat's hand-over
+  is followed by `AGREED.md` under the same rules, tracked apart; a worker's
+  never is. A worker given an agreed list (`../subagents/agreed-handout.ts`) is
+  told of later changes to it by `agreed-watch.ts`. A project may
   point its agents at both files without the mode; Sova's `AGENTS.md` does. The tools it runs without asking are the three linked into
   the agent directory (`<agent dir>/extensions/spec/core/`, resolved like pi's
   own agent dir: an exact `~` or a leading `~/` is home), always through that
   `sh` recipe, never a guessed path. A copy inside the
-  project is read and asked about first. Replies carry one requested spec line, "Also updates §X:
-  <what>" (below), and nothing checks it: a turn ends when the model stops, with no re-prompt, warning, record or card about
+  project is read and asked about first. Replies carry "Also updates §X:
+  <what>" (below) and, where the chat keeps an agreed list, that list and how the
+  result compares with it; nothing checks either: a turn ends when the model stops, with no re-prompt, warning, record or card about
   its spec changes. A foreign § (one that existed before the task started) that
   the change contradicts or visibly extends is updated in the task's draft
   without asking and listed in the reply ("Also updates §X: <what>").

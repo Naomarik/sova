@@ -103,6 +103,8 @@ export function fakePi(entries: Entry[], opts: { cwd?: string; flags?: Record<st
     /** The engine's background routing probe now in flight (ModeEngine.routingSettled): resolves once that probe
         has landed, its routes and notices in; at once when none runs. */
     probed: () => handle.engine.routingSettled(),
+    /** Another extension announcing something on the bus. */
+    emit: (event: string, data: unknown) => (base.events as { emit: (e: string, d: unknown) => void }).emit(event, data),
     on: (event: string, fn: (data: unknown) => void) => (base.events as { on: (e: string, f: (d: unknown) => void) => void }).on(event, fn),
     activeTools: () => [...active],
     /** Another extension changing the loadout. */

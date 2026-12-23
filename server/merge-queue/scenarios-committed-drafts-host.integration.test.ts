@@ -9,7 +9,7 @@ import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
 import { draftsLeftOutWords } from "../../shared/merge-queue";
 import { writeOverride } from "./strategy";
-import { ancestor, assertSetAside, catchUp, clean, commitDrafts, DRAFTS, draftTree, keptFiles, oldDraftOnTarget, specKeptInGit } from "./testing/committed-drafts.test.helper";
+import { ancestor, assertSetAside, catchUp, clean, commitDrafts, DRAFTS, draftTree, firstWording, keptFiles, oldDraftOnTarget, specKeptInGit, writeList } from "./testing/committed-drafts.test.helper";
 
 /**
  * Spec drafts a project keeps in git (al_1 revision 2), landed the host's way: a request (pull request) or a pushed
@@ -205,6 +205,23 @@ for (const how of ["github-pr", "push-branch"] as const) {
       assert.match(claimOn(fx, tip2, "doc") ?? "", /does its one thing/, "the draft landed later");
       assert.deepEqual(draftTree(fx, tip2, fx.origin), old);
       assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
+      assert.equal(clean(b.checkout), "");
+    });
+
+    test("an agreed list and first wording beside the draft, ignored since first-wording ran: published, never pushed, left as they are", async () => {
+      const { fx, h, old } = await hostSetup(how);
+      const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
+      fx.draft(b.checkout, "doc");
+      writeList(b.checkout, "doc");
+      firstWording(b.checkout, "doc");
+      commitDrafts(b.checkout, "doc: its spec draft");
+      const before = keptFiles(b.checkout, "doc", { receipt: false });
+      const { pushed } = await publish(fx, h, how, b.branch);
+      assert.deepEqual(draftTree(fx, pushed, fx.origin), old);
+      assert.equal(git(fx.origin, ["log", "--format=%H", pushed, "--", ...["agreed.md", "first-wording", ".gitignore"].map((n) => `${DRAFTS}/doc/${n}`)]), "", "in no pushed commit");
+      assert.match(claimOn(fx, pushed, "doc") ?? "", /does its one thing/);
+      assert.ok(before["agreed.md"] && before["first-wording/claims/b/doc.md"]);
+      assert.deepEqual(keptFiles(b.checkout, "doc", { receipt: false }), before);
       assert.equal(clean(b.checkout), "");
     });
 

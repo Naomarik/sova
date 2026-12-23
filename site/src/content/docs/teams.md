@@ -18,7 +18,8 @@ Teams aren't Delegate's alone: the agent can start one in any major mode.
 A team starts with:
 
 - **a name and a shared objective**, which every member is given;
-- **one role per member**, such as `api`, `web` or `checker`, each with its own task;
+- **one role per member**, such as `api`, `web` or `checker`, each with its own task, from your chat or
+  from the team's coordinator (see [Team briefing](#team-briefing-experimental));
 - **declared ownership**: the files or folders each member owns. Every member is told what it owns
   and what each teammate owns. It's a plan, not a lock: members share one folder, and they keep
   out of each other's paths unless their task says otherwise.
@@ -47,6 +48,13 @@ stays waiting across a restart.
 **How the coordinator briefs** chooses whether it briefs every member at once in its first turn (the
 default) or one at a time as the work needs it. A team keeps Team briefing on or off as it was when
 the team was created. Off, every member gets its own task and starts at once, as before.
+
+**A team that builds from a list of what you agreed** is always briefed by its coordinator, whether
+Team briefing is on or off (see [Keeping what you agreed](/docs/modes/spec/#keeping-what-you-agreed)).
+Any tasks your chat wrote go to the coordinator, not to the members. It divides the promises, writes
+down who has each one before anyone builds, then briefs each member; until then they read **Waiting
+for brief**. With Team briefing off, it briefs them all at once. This is settled when the team is
+created, so a team you already had when the list was written stays as it was.
 
 ## How members talk
 
@@ -96,7 +104,8 @@ none (the built-in OpenAI profile, for one), the coordinator runs on your chat's
 - **It sees the whole team.** It's given every member's assignment, and its roster shows each
   member's state, how full its context is and how many items it has open.
 - **It steers by role.** It can redirect a member's current task, or queue a follow-up, with
-  `team_steer`. It never invents work, and never cancels what your chat assigned.
+  `team_steer`. It never invents work, and never cancels what your chat assigned. In a team that
+  builds from an agreed list it may move work between members, and tells your chat what it moved.
 - **It answers the team's questions.** A member's `team_ask` goes to the coordinator, and its
   answer comes back as a reply.
 - **It's the one voice back to your chat.** Members' results go to the coordinator, not to you.

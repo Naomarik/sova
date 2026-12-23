@@ -18,6 +18,7 @@ const LEDGER_ENV = "SOVA_SPEC_LEDGER";
 import { workerSpecBrief } from "./spec-brief.ts";
 import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, type WorkerLaunch } from "../sandbox/state.ts";
 import { SHARED_DIR_ENV } from "../sandbox/shared-folder.ts";
+import { C, CD, LIST, tree as agreedTree } from "./tests/agreed-tree.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../mode/events.ts";
 import { workerCardHeldText } from "../mode/align.ts";
 import workerMarkExtension from "./worker-mark.ts";
@@ -92,6 +93,11 @@ const withKinds = (name: string, params: any): any => {
 	if ((name !== "team_create" && name !== "team_add") || !Array.isArray(params?.members)) return params;
 	return { ...params, members: params.members.map((m: any) => (m && typeof m === "object" && m.kind === undefined && m.model === undefined && m.backend === undefined ? { ...m, kind: "routine" } : m)) };
 };
+/** The session's folder: under no spec, so no draft of this checkout can change what a worker is handed. */
+const NO_SPEC_DIR = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-cwd-")));
+/** pi-config itself, for the tests that name its files by relative path; none of them turns spec on. */
+const PI_CONFIG_DIR = path.resolve(fileURLToPath(new URL("../../", import.meta.url)));
+process.on("exit", () => fs.rmSync(NO_SPEC_DIR, { recursive: true, force: true }));
 function harness(bus = eventBus(), options: SubagentsOptions = {}, flags: Record<string, unknown> = {}) {
 	const ownAgentDir = options.agentDir === undefined ? freshAgentDir() : undefined;
 	options = { policyFile: NO_POLICY_FILE, agentDir: ownAgentDir, ...options };
@@ -105,7 +111,7 @@ function harness(bus = eventBus(), options: SubagentsOptions = {}, flags: Record
 	const updates: any[] = [];
 	const appended: any[] = [];
 	const ctx: any = {
-		cwd: path.resolve(fileURLToPath(new URL("../../", import.meta.url))),
+		cwd: NO_SPEC_DIR,
 		mode: "tui",
 		hasUI: true,
 		thinkingLevel: "high",
@@ -1006,6 +1012,7 @@ test("rollback attempts every worker and retains failed cleanup ownership for sh
 
 test("backend prepare receives the same resolved cwd as its worker", async () => {
 	const h = harness();
+	h.ctx.cwd = PI_CONFIG_DIR;
 	const created: any[] = [];
 	const backend = fakeBackend(created);
 	const preparedCwds: string[] = [];
@@ -1595,6 +1602,7 @@ test("constructor exit callbacks do not retain unregistered workers", async () =
 
 test("missing cwd reports the resolved working directory before starting any worker", async () => {
 	const h = harness();
+	h.ctx.cwd = PI_CONFIG_DIR;
 	const cwd = "definitely-missing-subagent-cwd-847392";
 	try {
 		await assert.rejects(h.call("agent_spawn", { agents: [{ prompt: "valid" }, { prompt: "bad", cwd }] }), (error: Error) => {
@@ -3179,6 +3187,7 @@ test("worker session marker: every pi worker loads worker-mark.ts first; another
 	assert.ok(fs.existsSync(MODEL_LEVELS_EXTENSION), "the model levels load right after the limits (a worker chat counts its own model calls)");
 	assert.equal(path.basename(path.dirname(MODEL_LEVELS_EXTENSION)), "model-levels");
 	const h = harness();
+	h.ctx.cwd = PI_CONFIG_DIR;
 	const created: any[] = [];
 	h.bus.emit(BACKEND_REGISTER_EVENT, fakeBackend(created));
 	try {
@@ -3439,6 +3448,7 @@ test("sandbox: the state is asked for at load, malformed announcements are ignor
 
 test("sandbox on: every worker is checked by the extension first, and its refusal fails the whole batch before any start; an on state without a check or flags fails closed", async () => {
 	const h = harness();
+	h.ctx.cwd = PI_CONFIG_DIR;
 	const created: any[] = [];
 	h.bus.emit(BACKEND_REGISTER_EVENT, fakeBackend(created));
 	const outside = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-sandbox-outside-"));
@@ -5009,6 +5019,7 @@ test("worktrees: a worker starts only in the session cwd or an active tracked wo
 	fs.mkdirSync(path.join(wt, "src"), { recursive: true });
 	fs.mkdirSync(dropped);
 	const h = teamHarness();
+	h.ctx.cwd = PI_CONFIG_DIR;
 	const created: any[] = [];
 	h.bus.emit(BACKEND_REGISTER_EVENT, fakeBackend(created));
 	let branch: unknown[] = [];
@@ -5393,6 +5404,237 @@ test("mode: team members get the block on both backends, the coordinator too; th
 		assert.ok(!(monitor.systemPrompt ?? "").includes(WORKER_BLOCK), "the monitor gets none");
 		assert.deepEqual(manifestOf(h, "ag_04")[0].modes, []);
 		assert.deepEqual(manifestOf(h, "ag_02")[0].modes, ["spec"]);
+	} finally { await h.cleanup(); }
+});
+
+test("agreed hand-out: every spec worker's way in: a spawn, a team at its start, a steer, another backend; never a monitor, never spec off; the assignment stays the brief", async () => {
+	const t = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C}\n${CD}` } } });
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	h.ctx.cwd = t.root;
+	const text = (r: any): string => r.content[0].text;
+	try {
+		await h.call("agent_spawn", { prompt: "Build §a.b/c" });
+		const off = h.workers.at(-1);
+		assert.deepEqual([off.systemPrompt, off.afterTask, off.env.SOVA_SPEC_AGREED_FILE], [undefined, undefined, undefined], "spec off: as today, whatever drafts there are");
+
+		h.bus.emit(MODE_STATE_EVENT, STATE_SPEC_ON);
+		h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+		const spawned = text(await h.call("agent_spawn", { prompt: "Build §a.b/c", name: "solo" }));
+		const solo = h.workers.at(-1);
+		assert.ok(solo.systemPrompt.startsWith(WORKER_BLOCK) && solo.systemPrompt.includes(LIST));
+		assert.equal(solo.task, "Build §a.b/c", "the task is the brief alone");
+		assert.ok(solo.afterTask.includes(C) && !solo.afterTask.includes(CD));
+		assert.match(spawned, /Handed to ag_02: draft feature-x, 2 agreed lines and 1 promise/);
+		const more = text(await h.call("agent_steer", { id: solo.id, message: "And §a.b/cd" }));
+		assert.ok(solo.lastSteer.message.startsWith("And §a.b/cd\n\n") && solo.lastSteer.message.includes(CD));
+		assert.match(more, /Handed to ag_02: draft feature-x, 1 promise/);
+		await h.call("agent_steer", { id: solo.id, message: "Faster on §a.b/c" });
+		assert.equal(solo.lastSteer.message, "Faster on §a.b/c", "given already: the message as it is");
+
+		await h.call("agent_spawn", { prompt: "Build §a.b/c", backend: "native-cli" });
+		assert.ok(h.created.at(-1).systemPrompt.includes(LIST) && h.created.at(-1).systemPrompt.includes(C), "a backend that sends only the task has the promises in its instructions");
+		assert.equal(h.created.at(-1).task, "Build §a.b/c");
+
+		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "Build §a.b/c" }] });
+		const [coordinator, dev, monitor] = ["coordinator", "dev", "monitor"].map((role) => h.workers.find((w: any) => w.name === role));
+		assert.ok(coordinator.afterTask.includes(C) && coordinator.afterTask.includes(CD), "the coordinator gets every promise");
+		assert.match(dev.systemPrompt, /Ask with `team_ask`/);
+		await h.ask(coordinator.id, { type: "steer", to: "dev", message: "Build §a.b/c" });
+		assert.ok(dev.lastSteer.message.includes(C) && !dev.lastSteer.message.includes(CD), "a member's come with its brief");
+		assert.deepEqual([(monitor.systemPrompt ?? "").includes("agreed-list"), monitor.afterTask], [false, undefined], "the monitor gets nothing");
+		await h.ask(coordinator.id, { type: "steer", to: "dev", message: "Also §a.b/cd" });
+		assert.ok(dev.lastSteer.message.includes(CD), "a coordinator's instruction too");
+		const roster = (await h.ask(coordinator.id, { type: "roster" })).text!;
+		assert.ok(roster.includes("Build §a.b/c") && !roster.includes("Words of c"), "the roster repeats the brief, never what was added");
+		assert.ok(!JSON.stringify(h.appended).includes("Words of c"), "nor does any record of this session");
+	} finally { await h.cleanup(); }
+});
+
+for (const setting of ["off", "one"] as const)
+	test(`agreed team, Team briefing ${setting}: members wait for their coordinator, which gets the chat's tasks whole and writes the division first; kept for team_add, a successor and a reload`, async () => {
+		const t = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C}\n${CD}` } } });
+		const h = coordinatedHarness(DEFAULTS_FILE);
+		if (setting !== "off") fs.writeFileSync(path.join(h.agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: setting }));
+		const text = (r: any): string => r.content[0].text;
+		const long = `Keep the header blue. ${"x".repeat(9000)} END-OF-TASK`;
+		// The chat's own folder has no spec: the list is in the member's work tree (its cwd), and the coordinator gets it all the same.
+		h.ctx.sessionManager.getBranch = () => worktreesBranch([{ path: t.root }]);
+		h.bus.emit(SANDBOX_STATE_EVENT, { ...SANDBOX_OFF, workerLaunch: workerLaunchOf() });
+		try {
+			h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+			const made = text(await h.call("team_create", { name: "Crew", objective: "Ship", members: [
+				{ role: "dev", prompt: long, cwd: t.root, kind: "routine" }, { role: "reader", cwd: t.root, kind: "investigation", prompt: "Look at §a.b/cd" }, { role: "spare", cwd: t.root },
+			] }));
+			assert.ok(made.includes("This team builds from an agreed list (feature-x). The tasks you wrote went to its coordinator, which divides the promises and briefs each member; members wait for its brief."), made);
+			const by = (role: string) => h.workers.find((w: any) => w.name === role);
+			const [coordinator, dev, reader] = ["coordinator", "dev", "reader"].map(by);
+			for (const w of [dev, reader, by("spare")]) assert.deepEqual([w.unbriefed, w.task, w.afterTask], [true, "", undefined], `${w.name} waits for its brief`);
+			assert.ok(!dev.systemPrompt.includes("Keep the header blue"), "its task is not sent to it");
+			assert.ok(dev.systemPrompt.includes(LIST), "its list stands in its instructions");
+			assert.match(reader.systemPrompt, /do not edit, create or delete project files/, "its kind's line too");
+			assert.ok(coordinator.task.includes("### dev\nKeep the header blue") && coordinator.task.includes("END-OF-TASK") && coordinator.task.includes("### reader\nLook at §a.b/cd"), "every task, whole, under its member's role");
+			assert.ok(!coordinator.task.includes("### spare"));
+			assert.ok(coordinator.systemPrompt.includes(LIST) && coordinator.afterTask.includes(C) && coordinator.afterTask.includes(CD), "the whole list and every promise, from its members' work tree");
+			assert.match(coordinator.systemPrompt, /Write the division before you send any brief/);
+			assert.match(coordinator.systemPrompt, /Name each promise in a brief by its full §.*A brief that names none is followed by every changed promise\./);
+			assert.ok(coordinator.systemPrompt.includes(path.join(h.root, "shared/reports/feature-x/division.md")));
+			assert.match(coordinator.task, setting === "one" ? /brief the next when the work needs it/ : /brief every member whose brief is still owed/, "the setting's mode, all at once with it off");
+			assert.ok(!dev.systemPrompt.includes("Dividing the promises"));
+			const entry = h.appended.find((e: any) => e.customType === "subagents-team-v1").data;
+			assert.deepEqual([entry.team.agreed, entry.team.briefing], [["feature-x"], setting === "off" ? "all" : setting], "settled at its creation");
+
+			assert.match((await h.ask(coordinator.id, { type: "roster" })).text!, /yours to divide:\n\s+\| Keep the header blue/);
+			await h.ask(coordinator.id, { type: "steer", to: "dev", message: "Your part: §a.b/c" });
+			assert.ok(dev.lastSteer.message.includes(C) && !dev.lastSteer.message.includes(CD));
+
+			// The list is gone and spec is off by the time a member is added: the team is what it was made.
+			fs.rmSync(t.dirOf("feature-x"), { recursive: true });
+			h.bus.emit(MODE_WORKER_EVENT, SPEC_OFF);
+			const addedText = text(await h.call("team_add", { team: "Crew", members: [{ role: "late", prompt: long }] }));
+			assert.match(addedText, /This team builds from an agreed list \(feature-x\)\. The tasks you wrote went to its coordinator/);
+			assert.equal(by("late").unbriefed, true);
+			const items = readMemberItems(h.memberOf(coordinator.id)!.dir).filter((i: any) => /yours to divide/.test(i.subject));
+			assert.equal(items.map((i: any) => i.body).join("").split("### late\n")[1], long, "whole, over two items");
+
+			h.writeNote("coordinator");
+			coordinator.exit();
+			await h.call("team_succeed", { team: "Crew", role: "coordinator" });
+			const next = by("coordinator-2");
+			assert.ok(next.task.includes("### late\nKeep the header blue") && next.task.includes("END-OF-TASK"), "its successor still has what is to be divided");
+			assert.ok(!next.task.includes("### dev\n"), "a member already briefed is not");
+			// A reload: the record alone says it.
+			const { decodeTeamEntry } = await import("./teams.ts");
+			const back = decodeTeamEntry(JSON.parse(JSON.stringify(entry))) as any;
+			assert.deepEqual([back.team.agreed, back.members.find((m: any) => m.role === "dev").chatTask], [["feature-x"], long]);
+		} finally { await h.cleanup(); }
+	});
+
+test("agreed hand-out: a list written after a worker started, or while a member waits for its brief, reaches it with the next instruction or the brief", async () => {
+	const t = agreedTree({ "feature-x": { claims: { "a/b.md": `${C}\n${CD}` } } });
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	fs.writeFileSync(path.join(h.agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "all" }));
+	h.ctx.cwd = t.root;
+	const by = (role: string) => h.workers.find((w: any) => w.name === role);
+	try {
+		h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+		await h.call("agent_spawn", { prompt: "Build §a.b/c", name: "solo" });
+		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "named", kind: "routine" }, { role: "plain", kind: "routine" }] });
+		const [solo, coordinator, namedMember, plain] = ["solo", "coordinator", "named", "plain"].map(by);
+		assert.deepEqual([solo.systemPrompt, solo.afterTask], [WORKER_BLOCK, undefined], "no list yet: as today");
+		await h.call("agent_steer", { id: solo.id, message: "On §a.b/c first" });
+		assert.equal(solo.lastSteer.message, "On §a.b/c first");
+
+		fs.writeFileSync(path.join(t.dirOf("feature-x"), "agreed.md"), LIST);
+		await h.call("agent_steer", { id: solo.id, message: "Hurry" });
+		assert.equal(solo.lastSteer.message, "Hurry", "an instruction that names no promise stays as it is");
+		const answer = (await h.call("agent_steer", { id: solo.id, message: "Now §a.b/c" })).content[0].text;
+		assert.ok(solo.lastSteer.message.includes(LIST) && solo.lastSteer.message.includes(C) && !solo.lastSteer.message.includes(CD));
+		assert.match(answer, /2 agreed lines and 1 promise/);
+		assert.match(solo.lastSteer.message, /`Stopped: A<n>`/, "with the rules, in its own form");
+		const reportsOf = () => fs.readdirSync(path.join(h.root, "shared/reports/feature-x"));
+		assert.deepEqual(reportsOf(), ["solo.md"]);
+		const steer = namedMember.steer;
+		namedMember.steer = async () => ({ ok: false, reason: "no" });
+		await h.ask(coordinator.id, { type: "steer", to: "named", message: "Your brief: §a.b/cd" });
+		assert.deepEqual(reportsOf(), ["solo.md"], "a refused brief gives its report file back");
+		namedMember.steer = steer;
+		await h.ask(coordinator.id, { type: "steer", to: "named", message: "Your brief: §a.b/cd" });
+		assert.ok(namedMember.lastSteer.message.includes(LIST) && namedMember.lastSteer.message.includes(CD) && !namedMember.lastSteer.message.includes(C));
+		assert.match(namedMember.lastSteer.message, /Ask with `team_ask`/);
+		await h.ask(coordinator.id, { type: "steer", to: "plain", message: "Your brief: build it" });
+		assert.ok([LIST, C, CD].every((text) => plain.lastSteer.message.includes(text)), "a brief that names none brings them all");
+	} finally { await h.cleanup(); }
+});
+
+test("agreed team: the argument check before the call (team_create's, which team_ops create runs) takes a member with no task from a session's first call, with Team briefing off; any other team is still refused there", async () => {
+	const args = (cwd?: string) => ({ name: "Crew", objective: "Ship", members: [{ role: "dev", kind: "routine", ...(cwd ? { cwd } : {}) }] });
+	const listed = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": C } } });
+	const plain = agreedTree({ "feature-x": { claims: { "a/b.md": C } } });
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	const check = (raw: unknown) => h.tools.get("team_create").prepareArguments(raw);
+	const refused = /members\[0\] \(dev\) has no prompt: give every member its own task\./;
+	try {
+		h.ctx.cwd = listed.root;
+		await h.start(); // nothing was called in this session yet
+		assert.throws(() => check(args()), refused, "spec off");
+		h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+		assert.deepEqual(check(args()), args());
+		assert.deepEqual(check({ ...args(), members: JSON.stringify(args().members) }), args(), "a list given as text too");
+		assert.throws(() => check(args(plain.root)), refused, "its member's work tree has no list");
+		assert.deepEqual(check(args(listed.root)), args(listed.root));
+		assert.throws(() => check({ ...args(), members: [{ kind: "routine" }] }), /has no role/, "every other rule stands");
+	} finally { await h.cleanup(); }
+});
+
+test("agreed team: its coordinator is shown each member's kind of work and whether it may edit, at the start, in the roster, for an addition and to its successor", async () => {
+	const t = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": C } } });
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	h.ctx.cwd = t.root;
+	const by = (role: string) => h.workers.find((w: any) => w.name === role);
+	const lineOf = (text: string, role: string) => text.slice(text.search(new RegExp(`(- |ag_\\d+ )${role}:`))).match(/Kind of work: [^\n]*/)?.[0];
+	try {
+		h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+		await h.call("team_create", { name: "Crew", objective: "Ship", members: [
+			{ role: "planner", kind: "planning" }, { role: "builder", kind: "routine" }, { role: "reader", kind: "routine", tools: ["read", "grep"] },
+		] });
+		const coordinator = by("coordinator");
+		const wanted = { planner: /; told not to edit$/, builder: /; may edit$/, reader: /; has no tool that edits$/ };
+		const roster = async (id: string) => (await h.ask(id, { type: "roster" })).text!;
+		const shown = await roster(coordinator.id);
+		for (const [role, line] of Object.entries(wanted)) {
+			assert.match(lineOf(coordinator.task, role) ?? "", line, `${role} in its task`);
+			assert.match(lineOf(shown, role) ?? "", line, `${role} in the roster`);
+		}
+		assert.match(coordinator.systemPrompt, /has only members who are told not to edit, or have no tool that edits, counts as nobody's/);
+		assert.ok(!by("builder").systemPrompt.includes("Kind of work:"), "only the coordinator divides");
+		await h.call("team_add", { team: "Crew", members: [{ role: "scout", kind: "investigation" }] });
+		assert.ok(readMemberItems(h.memberOf(coordinator.id)!.dir).some((i: any) => /scout .*Kind of work: .*told not to edit/.test(i.body)));
+		coordinator.exit();
+		await h.call("team_succeed", { team: "Crew", role: "coordinator" });
+		const next = by("coordinator-2");
+		for (const [role, line] of Object.entries({ ...wanted, scout: /; told not to edit$/ })) assert.match(lineOf(next.task, role) ?? "", line, `${role}, to the successor`);
+
+		await h.call("team_create", { name: "Planners", objective: "Ship", members: [{ role: "one", kind: "planning" }, { role: "two", kind: "investigation" }] });
+		const second = h.workers.filter((w: any) => w.name === "coordinator").at(-1);
+		assert.deepEqual([...second.task.matchAll(/Kind of work: [^\n]*; ([^\n]*)/g)].map((m: any) => m[1]), ["told not to edit", "told not to edit"], "a team of only planners: nobody can build, and it can see so");
+	} finally { await h.cleanup(); }
+});
+
+test("agreed team: with no list, or spec off, a team is exactly today's, under all three values of Team briefing", async () => {
+	const members = [{ role: "dev", prompt: "Build §a.b/c", kind: "routine" }];
+	/** What a team's workers and answers come to, its folders' names taken out. */
+	const run = async (list: boolean, spec: boolean, setting: "off" | "all" | "one") => {
+		const t = agreedTree({ "feature-x": { ...(list ? { list: LIST } : {}), claims: { "a/b.md": C } } });
+		const h = coordinatedHarness(DEFAULTS_FILE);
+		if (setting !== "off") fs.writeFileSync(path.join(h.agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: setting }));
+		h.ctx.cwd = t.root;
+		try {
+			if (spec) h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+			const made = await h.call("team_create", { name: "Crew", objective: "Ship", members });
+			const added = await h.call("team_add", { team: "Crew", members: [{ role: "late", prompt: "More" }] });
+			const missing = await h.call("team_create", { name: "Two", objective: "o", members: [{ role: "x", kind: "routine" }] }).then(() => "made", (e: Error) => e.message);
+			const all = JSON.stringify({ made: made.content[0].text, added: added.content[0].text, missing, entry: h.appended.find((e: any) => e.customType === "subagents-team-v1").data.team, roster: (await h.ask(h.workers[0].id, { type: "roster" })).text, workers: h.workers.filter((w: any) => w.env).map((w: any) => ({ task: w.task, after: w.afterTask, prompt: w.systemPrompt, unbriefed: w.unbriefed })) });
+			return all.replaceAll(h.root, "ROOT").replaceAll(t.root, "TREE").replace(/"createdAt":\d+/g, "").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "");
+		} finally { await h.cleanup(); }
+	};
+	for (const setting of ["off", "all", "one"] as const) {
+		const plain = await run(false, true, setting);
+		assert.equal(plain.match(/.{60}(?:agreed.list|divide|kind of work:).{60}/i)?.[0], undefined, `Team briefing ${setting}, no list: nothing of this`);
+		assert.ok(plain.includes("Build §a.b/c"), "its task goes to it");
+		assert.match(plain, setting !== "off" ? /"missing":"made"/ : /"missing":"members\[0\] \(x\) has no prompt/);
+		assert.equal(await run(true, false, setting), (await run(false, false, setting)), "spec off: a list changes nothing");
+	}
+});
+
+test("agreed hand-out: a rolled-back batch gives its report files back", async () => {
+	const t = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": C } } });
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	h.ctx.cwd = t.root;
+	try {
+		h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+		h.bus.emit(BACKEND_REGISTER_EVENT, { ...fakeBackend([]), id: "broken-cli", create: () => { throw new Error("no start"); } });
+		await assert.rejects(h.call("agent_spawn", { agents: [{ prompt: "a", name: "one" }, { prompt: "b", name: "two", backend: "broken-cli" }] }), /no start/);
+		assert.deepEqual(fs.readdirSync(path.join(h.root, "shared", "reports", "feature-x")), []);
 	} finally { await h.cleanup(); }
 });
 

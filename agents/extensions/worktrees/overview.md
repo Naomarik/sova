@@ -33,6 +33,13 @@ and each merge becomes a card.
   alone). The one rule for every landing to the main branch: `spec.ts` `landDocs` and `git.ts`
   `mergeKeepingTargetDrafts` use it, and Sova's merge queue imports it (`server/merge-queue/`), so a change to it is
   a change to both: run the queue's tests too.
+- `draft-files.ts` (builtins and `spec/core/layout.mjs` only): which files in a draft's folder are the draft's (`draft.json`, `base/`, `spec/`,
+  `evidence/`) and every copy of a folder that keeps to that. An agreed list (`agreed.md`), a first wording
+  (`first-wording/`) or anything else beside them is never read by a landing or a readiness reading, never counts as a
+  change, stops nothing whatever state it is in, and is never lost: a copy that leaves it out is put back file by file
+  (`putBackDraftParts`), never by deleting the folder. A folder is no draft only when those two and their ignore file are all it holds (`onlyKeptBeside`).
+  Sova's server imports it (`spec-drafts-state.ts`, `draft-carry.ts`, `spec-draft-writer.ts`, `merge-queue/`): a new
+  copy, restore or reading of a draft's folder goes through it.
 - `set-aside.ts` (builtins only, git through a passed runner that applies `env`): `setAsideDrafts`, the one step
   every landing to the main branch takes first: the draft folders tracked at the branch's head that the target doesn't
   track leave Git in one guarded plumbing commit ("Spec drafts set aside for landing: <names>"), the files kept in the
@@ -99,4 +106,4 @@ its restart.
 - `served.ts`'s file shape or name: its writer (`server/merge-queue/served.ts`) in the same branch.
 - `mark.ts`'s route or shapes: the server's mark route in the same branch.
 - `spec.ts`: [modes/spec](../../modes/spec/overview.md) (its MODE.md row).
-- `own-drafts.ts` or `set-aside.ts`: the merge queue's use of it (`server/merge-queue/`) in the same branch.
+- `own-drafts.ts`, `set-aside.ts` or `draft-files.ts`: the merge queue's use of it (`server/merge-queue/`) in the same branch.

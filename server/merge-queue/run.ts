@@ -42,6 +42,7 @@ import { realGit } from "./guard";
 import { removeReviewChange, reviewChangeDir, writeReviewChange } from "./review-change";
 import { conflictsBetween } from "./conflicts";
 import { draftsNeutral, gitPath, keepTargetDrafts, removedDrafts } from "./drafts-out";
+import { isDraftPart } from "../../pi-config/extensions/worktrees/draft-files.ts";
 import { nonDraftConflicts, ownDrafts as sharedOwnDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { factsOf, runScan, SCAN_STEP_ID, SCAN_STEP_LABEL, scanDetail, scanResultOf } from "./names-step";
 import type { ScanResult } from "./publish-scan";
@@ -1643,10 +1644,10 @@ async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident:
 }
 
 /** A bare commit's dry run: the drafts committed in it (the copy is at that commit), copied out file by file so no
- *  untracked draft of any folder rides along. undefined: it commits none. */
+ *  untracked draft of any folder rides along, each draft's own files alone (draft-files.ts). undefined: it commits none. */
 async function committedDrafts(copy: string, runDir: string): Promise<string | undefined> {
   const prefix = ".sova/spec/drafts/";
-  const files = (await gitProc(copy, ["ls-files", "-z", "--", prefix])).out.split("\0").filter((f) => f.startsWith(prefix));
+  const files = (await gitProc(copy, ["ls-files", "-z", "--", prefix])).out.split("\0").filter((f) => f.startsWith(prefix) && isDraftPart(f.slice(prefix.length).split("/").slice(1).join("/")));
   if (!files.length) return undefined;
   const dir = join(runDir, "drafts");
   rmSync(dir, { recursive: true, force: true });

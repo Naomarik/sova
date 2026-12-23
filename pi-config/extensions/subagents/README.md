@@ -324,6 +324,33 @@ team's member gets one line naming its coordinator instead (`workerCardHeldText`
 `useWorktreeConfig` worker get nothing. The plan a worker was given is recorded with it (`plan` in the
 manifest and in the workers snapshot), so Sova's row can name it.
 
+**The agreed list and its promises** (`§tools.spec-agreed/handout`; `agreed-handout.ts`, `../mode/agreed-watch.ts`).
+A worker that gets the spec block (a `useWorktreeConfig` one included; never a monitor or a remote worker), and whose
+work tree holds a draft with an `agreed.md` that isn't official yet, is also given, by Sova itself:
+- in its system prompt, last: the whole list, the § and title of every promise the draft changes, when to stop and ask,
+  and its own report file (`<shared folder>/reports/<draft>/<role or name>.md`, taken when it starts; `-2`, `-3` … when
+  another worker has it; a worker that can't write files reports in its final answer);
+- after its brief (`SpawnOptions.afterTask`, or in the steer that carries it): the whole text of the changed promises the
+  brief names by their full §, or of all when it names none. A later instruction adds only promises it wasn't given.
+  None of it is in the recorded task, so the roster, a handover note and a successor repeat the brief alone.
+
+Two listed drafts: the ones the brief names, else both. A successor gets the promises its predecessor was given; a
+resumed worker gets its own in its system prompt, as they are now. The answer of the spawn, steer or resume says what was
+handed over (`Handed to ag_02: draft x, 16 agreed lines and 3 promises (12.4 KB).`), also when the list can't be read,
+which never stops a worker. What a worker was handed is kept in `<agent dir>/spec-hooks/agreed/<worker>.json`, named to it in
+`SOVA_SPEC_AGREED_FILE`: its census (`spec-worker.ts`, or the host's engine) tells it once per change, at its next tool
+result, and gives it all again after a compaction. A worker with no census (read-only) isn't told. With no list,
+every prompt, message and answer is what it was; the file and the variable are there all the same, so a list written
+later reaches a running worker with its brief, or with the next instruction that names a changed promise, together with
+the rules and its report file.
+
+**A team that builds from an agreed list** (`§app.teams/briefing`, last rule). When spec is on and a named member's work
+tree holds a listed draft, `team_create` makes the team role-only whatever `team-briefing.json` says (all at once with
+it off), and records it (`team.agreed`, the drafts; `chatTask` on a member, the task the chat wrote). No task is sent to
+a member: they go whole to the coordinator, which gets every promise and is told to write
+`reports/<draft>/division.md` before any brief. Its task and `team_roster` name each member's kind of work and whether it
+may edit (`kindText`; `readOnly` on a member whose named tools edit nothing). `team_add` and a successor follow the record, not the setting.
+
 A project mode's tools follow only to a local pi worker that has `bash` and isn't a
 `useWorktreeConfig` worker: the parent's copies are written to a file (`PROJECT_TOOLS_FILE_ENV`)
 and the worker loads `mode/project-tools-worker.ts` with `-e`, which registers them from that

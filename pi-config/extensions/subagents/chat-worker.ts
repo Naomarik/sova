@@ -55,7 +55,7 @@ export function workerStartOf(o: SpawnOptions, parent: WorkerParent, key: string
 			lowered: true,
 		},
 		session,
-		task: o.resume || o.unbriefed ? null : o.task,
+		task: o.resume || o.unbriefed ? null : o.afterTask ? `${o.task}\n\n${o.afterTask}` : o.task,
 	};
 }
 

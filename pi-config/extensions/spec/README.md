@@ -15,7 +15,8 @@ the short finding-your-way part that rides every turn, and
 [`WRITING.md`](WRITING.md), the writing procedure (drafts, agreeing, evidence,
 promoting, a worker's duties) an agent reads before its first edit that
 changes behavior, or is handed once by the mode's census note or an
-alignment's go-ahead. A project may point its agents at both files without
+alignment's go-ahead. A chat, never a worker, is handed [`AGREED.md`](AGREED.md)
+with it: how it keeps and checks the list of what the user agreed. A project may point its agents at both files without
 the mode, as Sova's `AGENTS.md` does; that instruction alone does not activate
 the mode's automatic checks, so it must name `WRITING.md` itself. With the mode on, its hooks run
 census and change checks. Sova's requirements reconciler is another consumer:
@@ -37,8 +38,11 @@ to assert that those decisions have been implemented.
 | `core/graph.mjs`, `core/map.mjs`, `core/where.mjs` | Look: `map` (every area on one page), `where` (the claims for a file or a name, plus claims ranked by a topic's words; `core/topic.mjs` ranks; `core/parts.mjs` reads a split topic and its parts as one), `impact --near` (one reverse hop) and `graph --json` (the computed graph, paged) |
 | `core/README.md` | The core's reference: commands, exit codes, the manifest format it reads, evidence states |
 | `core/sova-spec-draft.mjs` | Drafts: full-copy proposals of `.sova/spec`, their evidence, and guarded promotion into the current docs |
+| `core/agreed.mjs`, `core/agreed.d.mts` | What a chat keeps beside a draft: the agreed list read into its lines, the promises a draft changes with their words, and the drafts of a work tree that hold a list. For `reworded` and Sova's hand-out to workers; no landing reads a draft through it |
+| `core/replies.mjs` | The user's real reply behind each agreed line, read from the chat's saved conversation, for `reworded` |
 | `DRAFTS.md` | The draft workflow's reference |
 | `WRITING.md` | The writing procedure: the spec mode's second part, read before the first behavior-changing edit (`$core/../WRITING.md`) and handed over once per chat by the census note or an alignment's go-ahead |
+| `AGREED.md` | For chats: the agreed list, from writing it to showing each difference (`$core/../AGREED.md`); handed over after `WRITING.md`, never to a worker |
 | `PROMOTE.md` | What promotion needs that the draft tool can't check; the spec mode points at it before a commit |
 | `core/sova-spec-review.mjs` | The review companion: `prepare`, `record`, `status`. It keeps the exact bytes a review compared |
 | `tests/*.test.mjs` | Black-box fixture tests that spawn the CLIs against temporary projects |
@@ -172,6 +176,8 @@ node core/sova-spec-draft.mjs status NAME --root DIR [--json]
 node core/sova-spec-draft.mjs diff NAME [--against base|current] --root DIR [--json]
 node core/sova-spec-draft.mjs check NAME --root DIR [--json]
 node core/sova-spec-draft.mjs decision NAME --id '<§id>' (--decision JSON | --from-align JSON) --root DIR [--write] [--json]
+node core/sova-spec-draft.mjs first-wording NAME --root DIR [--write] [--json]
+node core/sova-spec-draft.mjs reworded NAME --root DIR [--json]
 node core/sova-spec-draft.mjs evidence NAME --id '<§id>' --by WHO --verification TEXT \
   (--commit REV | --snapshot | --doc-only | --note) [--test NAME]... [--path P] [--log FILE] --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs agree NAME --id '<§id>' --by WHO --verification TEXT [--source REF] [--at ISO] \

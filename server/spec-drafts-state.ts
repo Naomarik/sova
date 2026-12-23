@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { hostname, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { draftOfficial } from "../pi-config/extensions/spec/core/official.mjs";
+import { DRAFT_DIRS, DRAFT_JSON, onlyKeptBeside } from "../pi-config/extensions/worktrees/draft-files.ts";
 
 /**
  * Which of a worktree's spec drafts aren't official yet (§chat.worktrees/readiness), by the draft tool's own
@@ -187,9 +188,11 @@ function keptDrafts(dir: string): string[] | undefined {
   return [...hit.names];
 }
 
-/** The drafts a proof reads in `<dir>/.sova/spec/drafts/`, by name, sorted: real folders whose names don't start with a dot. Undefined: the folder can't be read. */
+/** The drafts a proof reads in `<dir>/.sova/spec/drafts/`, by name, sorted: real folders whose names don't start with a dot,
+    but one holding only what a chat keeps beside a draft (its agreed list, its first wording), which is none. Undefined: the folder can't be read. */
 export function draftNamesIn(dir: string): string[] | undefined {
-  return subdirsOf(join(dir, ".sova", "spec", "drafts"))?.filter((n) => !n.startsWith("."));
+  const draftsDir = join(dir, ".sova", "spec", "drafts");
+  return subdirsOf(draftsDir)?.filter((n) => !n.startsWith(".") && !onlyKeptBeside(join(draftsDir, n)));
 }
 
 /** The real folders directly in `dir`, by name, sorted (listed); undefined: it can't be read. */
@@ -215,12 +218,14 @@ export function unofficialDrafts(dir: string): string[] | undefined {
   draftWork.folders++;
   const left: string[] = [];
   const read = new Set<string>([draftsDir]);
+  // A folder that is no draft now may become one with nothing else moving: the answer rests on it too.
+  for (const n of subdirsOf(draftsDir) ?? []) if (!n.startsWith(".") && !names.includes(n)) read.add(join(draftsDir, n));
   const pass = draftPass(read);
   for (const n of names) {
     const r = draftOfficial(specRoot, join(draftsDir, n), draftsDir, pass);
     // Unreadable: nobody knows its state, so it isn't official (as the merge queue's docs step reads it too).
     if (r) for (const p of r.read) read.add(p);
-    else read.add(join(draftsDir, n, "draft.json"));
+    else read.add(join(draftsDir, n)).add(join(draftsDir, n, "draft.json"));
     if (!r?.official) left.push(n);
   }
   const stamps = [...read].map((p): [string, string] => [p, stamp(p)]);
@@ -775,9 +780,34 @@ function walk(dir: string, rel: string, reading: (dir: string) => void): string[
   return out;
 }
 
+/** Every file of the drafts themselves under a drafts folder, relative to it, sorted: each draft's `draft.json`, `base/`,
+    `evidence/` and `spec/` (draft-files.ts), in the folders draftNamesIn may name. What else is there (an agreed list, a
+    first wording, a stray file, the draft tool's lock) is neither walked nor named, so it is never a change. */
+function draftFilesUnder(draftsDir: string): readonly string[] {
+  return listed("draft-files", draftsDir, (reading) => {
+    const out: string[] = [];
+    for (const n of subdirsOf(draftsDir) ?? []) {
+      if (n.startsWith(".")) continue;
+      const folder = join(draftsDir, n);
+      reading(folder);
+      let entries: import("node:fs").Dirent[];
+      try {
+        entries = readdirSync(folder, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const e of entries) {
+        if (e.name === DRAFT_JSON && e.isFile()) out.push(`${n}/${DRAFT_JSON}`);
+        else if (e.isDirectory() && (DRAFT_DIRS as readonly string[]).includes(e.name)) out.push(...walk(draftsDir, `${n}/${e.name}`, reading));
+      }
+    }
+    return out.sort();
+  });
+}
+
 export function draftsHash(dir: string): DraftsHash | undefined {
   const draftsDir = join(dir, ".sova", "spec", "drafts");
-  const names = subdirsOf(draftsDir)?.filter((n) => DRAFT_NAME.test(n));
+  const names = subdirsOf(draftsDir)?.filter((n) => DRAFT_NAME.test(n) && !onlyKeptBeside(join(draftsDir, n)));
   if (!names?.length) return undefined;
   const all: string[] = [];
   const each: Record<string, string> = {};
@@ -810,13 +840,13 @@ export function draftsChanged(pressed: { hash: string; names: string[]; each?: R
   return names.filter((n) => (pressed.each![n] ?? null) !== (now?.each[n] ?? null));
 }
 
-/** A cheap stamp of a worktree's drafts folder (every file under `.sova/spec/drafts/`, by path, inode, size and both
+/** A cheap stamp of a worktree's drafts (every file of theirs, draftFilesUnder, by path, inode, size and both
     times, so a rewrite that puts the time back moves it too): a drafts edit moves it, with no commit (the merge queue's
     watch on a branch sent back for its drafts). "" when none. Stats only: no file is read. */
 export function draftsStamp(dir: string): string {
   const draftsDir = join(dir, ".sova", "spec", "drafts");
   const parts: string[] = [];
-  for (const rel of filesUnder(draftsDir)) {
+  for (const rel of draftFilesUnder(draftsDir)) {
     try {
       const st = statSync(join(draftsDir, rel), { bigint: true });
       parts.push(`${rel}:${fileStamp(st)}`);
@@ -827,7 +857,7 @@ export function draftsStamp(dir: string): string {
   return parts.join("\n");
 }
 
-/** A content hash over every file under a worktree's `.sova/spec/drafts/` (each draft's `draft.json`, where notes and
+/** A content hash over every file of a worktree's drafts (draftFilesUnder: each draft's `draft.json`, where notes and
     evidence go, included): what a fix that only records a note moves, which `draftsHash` leaves out by design.
     undefined: no drafts folder. */
 export function draftsFingerprint(dir: string): string | undefined {
@@ -838,6 +868,6 @@ export function draftsFingerprint(dir: string): string | undefined {
     return undefined;
   }
   const lines: string[] = [];
-  for (const rel of filesUnder(draftsDir)) lines.push(`${rel} ${hashFile(join(draftsDir, rel)) ?? "-"}`);
+  for (const rel of draftFilesUnder(draftsDir)) lines.push(`${rel} ${hashFile(join(draftsDir, rel)) ?? "-"}`);
   return createHash("sha256").update(lines.join("\n")).digest("hex");
 }

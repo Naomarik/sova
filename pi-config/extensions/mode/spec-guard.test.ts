@@ -38,6 +38,9 @@ import {
 	parseRanked,
 	UNREAD_PREFIX,
 	PROCEDURE_HEAD,
+	AGREED_PROCEDURE_FILE,
+	AGREED_PROCEDURE_HEAD,
+	agreedProcedurePath,
 	procedurePath,
 	procedureToldIn,
 	readsProcedure,
@@ -340,6 +343,7 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		git("add", "-A");
 		git("commit", "-qm", "base");
 		const writing = readFileSync(procedurePath(CORE), "utf8").trimEnd();
+		const agreed = `${AGREED_PROCEDURE_HEAD}; also at ${agreedProcedurePath(CORE)}):\n\n${readFileSync(join(CORE, "..", "AGREED.md"), "utf8").trimEnd()}`;
 		assert.equal(procedurePath(CORE), join(CORE, "..", "WRITING.md"), "the copy beside the trusted tools: $core/../WRITING.md");
 		let n = 0;
 		const edit = async (hook: CensusHook, toolName = "bash") => {
@@ -353,7 +357,7 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		put("README.md", "changed\n");
 		const first = await hook.after({ cwd: project, toolName: "bash", input: { command: "true" } });
 		assert.ok(first.text?.startsWith(DIGEST_TAG), "the census note itself is unchanged");
-		assert.equal(first.procedure, `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}`);
+		assert.equal(first.procedure, `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}\n\n${agreed}`, "a chat's: the writing procedure, then the agreed list's");
 		assert.ok(!first.text?.includes(PROCEDURE_HEAD), "never folded into the digest's own lines");
 		// Once per session: later notes don't repeat it.
 		const second = await edit(hook);
@@ -363,7 +367,8 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		hook.rearmProcedure();
 		const silent = await hook.after({ cwd: project, toolName: "bash", input: { command: "true" } });
 		assert.equal(silent.procedure, undefined, "a call with no note hands nothing over");
-		assert.ok((await edit(hook)).procedure?.startsWith(PROCEDURE_HEAD), "after a compaction, with the next note");
+		const rearmed = (await edit(hook)).procedure;
+		assert.ok(rearmed?.startsWith(PROCEDURE_HEAD) && rearmed.endsWith(agreed), "after a compaction, with the next note, both");
 
 		// The agent read it itself first: no hand-over. A read tool, or a shell command that prints it.
 		for (const [toolName, input] of [["read", { path: procedurePath(CORE) }], ["bash", { command: 'core=/a/core; cat "$core/../WRITING.md"' }]] as const) {
@@ -372,26 +377,43 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 			assert.deepEqual(await reader.after({ cwd: project, toolName, input }), {}, `${toolName}: the read itself is no note`);
 			const note = await edit(reader);
 			assert.ok(note.text?.startsWith(DIGEST_TAG));
-			assert.equal(note.procedure, undefined, `${toolName}: read first, never handed over`);
+			assert.equal(note.procedure, agreed, `${toolName}: read first, never handed over; the agreed list's, unread, still is`);
+			assert.equal((await edit(reader)).procedure, undefined, `${toolName}: and that once`);
 			// F4: read, then compacted, then a note: it is handed over again.
 			reader.rearmProcedure();
 			assert.ok((await edit(reader)).procedure?.includes(writing), `${toolName}: read before a compaction is not read after it`);
 		}
 
+		// It read only the agreed list's: the writing procedure alone. Both: nothing.
+		const other = new CensusHook({ core: () => CORE });
+		await other.prime(project);
+		await other.after({ cwd: project, toolName: "read", input: { path: agreedProcedurePath(CORE) } });
+		assert.equal((await edit(other)).procedure, `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}`);
+		const both = new CensusHook({ core: () => CORE });
+		await both.prime(project);
+		await both.after({ cwd: project, toolName: "bash", input: { command: 'cat "$core/../WRITING.md" "$core/../AGREED.md"' } });
+		assert.equal((await edit(both)).procedure, undefined);
+
 		// A reopened session whose history shows it told starts told; reset() alone starts untold.
 		const reopened = new CensusHook({ core: () => CORE });
-		reopened.reset(true);
+		reopened.reset(true, true);
 		await reopened.prime(project);
 		assert.equal((await edit(reopened)).procedure, undefined);
+		reopened.reset(true);
+		await reopened.prime(project);
+		assert.equal((await edit(reopened)).procedure, agreed, "a chat told only the writing procedure (before this file existed) gets the other");
 		reopened.reset();
 		await reopened.prime(project);
 		assert.ok((await edit(reopened)).procedure);
 
 		// An older install without the file: a one-line pointer, still once.
-		const missing: SpecIO = { ...localIO, readFile: (path) => (path.endsWith("WRITING.md") ? (() => { throw new Error("ENOENT"); })() : localIO.readFile(path)) };
+		const missing: SpecIO = { ...localIO, readFile: (path) => (/(WRITING|AGREED)\.md$/.test(path) ? (() => { throw new Error("ENOENT"); })() : localIO.readFile(path)) };
 		const older = new CensusHook({ io: missing, core: () => CORE });
 		await older.prime(project);
-		assert.equal((await edit(older)).procedure, `${PROCEDURE_HEAD}): before your next edit that changes behavior, read ${procedurePath(CORE)}.`);
+		assert.equal(
+			(await edit(older)).procedure,
+			`${PROCEDURE_HEAD}): before your next edit that changes behavior, read ${procedurePath(CORE)}.\n\n${AGREED_PROCEDURE_HEAD}): before your next edit that changes behavior, read ${agreedProcedurePath(CORE)}.`,
+		);
 		assert.equal((await edit(older)).procedure, undefined);
 
 		// A worker: its Workers section first.
@@ -401,6 +423,10 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		assert.ok(told.startsWith(`${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}; you are a worker, so its Workers section comes first):\n\n## Workers\n`), told.slice(0, 200));
 		assert.ok(told.includes("If you are a worker: a parent session started you"));
 		assert.equal(told.split("\n").filter((l) => l.startsWith("Before coding:")).length, 1, "the whole procedure still follows");
+		// Never the agreed list's: not with its own hand-over, not after it, not after a compaction.
+		assert.equal((await edit(worker)).procedure, undefined, "nothing left to hand a worker");
+		worker.rearmProcedure();
+		for (const text of [told, (await edit(worker)).procedure!]) assert.ok(text.startsWith(PROCEDURE_HEAD) && !text.includes(AGREED_PROCEDURE_HEAD));
 	} finally {
 		rmSync(project, { recursive: true, force: true });
 	}
@@ -417,12 +443,19 @@ test("readsProcedure, workerFirst and procedureToldIn: a self-read, a worker's o
 	assert.ok(!readsProcedure("edit", { path: "/p/WRITING.md" }), "an edit is no read");
 	assert.equal(workerFirst("# T\n\nA.\n\n## Workers\n\nW.\n"), "## Workers\n\nW.\n\n# T\n\nA.");
 	assert.equal(workerFirst("# T\n\nA."), "# T\n\nA.", "no Workers section: as it is");
+	// The agreed list's file, by name: neither stands for the other.
+	assert.ok(readsProcedure("read", { path: "/a/spec/AGREED.md" }, AGREED_PROCEDURE_FILE));
+	assert.ok(!readsProcedure("read", { path: "/a/spec/WRITING.md" }, AGREED_PROCEDURE_FILE));
+	assert.ok(!readsProcedure("read", { path: "/a/spec/AGREED.md" }));
 	const result = (text: string) => ({ type: "message", message: { role: "toolResult", content: [{ type: "text", text }] } });
 	const call = (name: string, args: object) => ({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", name, arguments: args }] } });
 	assert.equal(procedureToldIn([]), false);
 	assert.equal(procedureToldIn([result(`out\n${DIGEST_TAG} x\n\n${PROCEDURE_HEAD}; also at /c/../WRITING.md):\n\nbody`)]), true, "handed over in a tool result");
 	assert.equal(procedureToldIn([call("read", { path: "/a/spec/WRITING.md" })]), true, "read by the agent");
 	assert.equal(procedureToldIn([result(`${PROCEDURE_HEAD}; …`), { type: "compaction" }]), false, "a compaction starts afresh");
+	assert.equal(procedureToldIn([result(`${PROCEDURE_HEAD}; …`)], AGREED_PROCEDURE_FILE), false);
+	assert.equal(procedureToldIn([result(`${AGREED_PROCEDURE_HEAD}; …`)], AGREED_PROCEDURE_FILE), true);
+	assert.equal(procedureToldIn([call("read", { path: "/a/spec/AGREED.md" }), { type: "compaction" }], AGREED_PROCEDURE_FILE), false);
 	assert.equal(procedureToldIn([{ type: "compaction" }, call("bash", { command: "cat x/WRITING.md" })]), true);
 	assert.equal(procedureToldIn([{ type: "message", message: { role: "user", content: [{ type: "text", text: PROCEDURE_HEAD }] } }]), false, "only a tool result counts, never a user's words");
 });

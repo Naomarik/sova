@@ -15,6 +15,7 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { KEPT_BESIDE, onlyKeptBeside, there } from "./draft-files.ts";
 import { DRAFTS_DIR } from "./own-drafts.ts";
 import { type GitEnvRun, KEEP_LOCAL, setAsideDrafts, trackedDraftFolders } from "./set-aside.ts";
 
@@ -109,7 +110,10 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 		const store = gitDir ? join(gitDir, "sova", "landed-drafts.json") : undefined;
 		const proof = proofs(store && existsSync(store) ? store : undefined, draftsDir);
 		const tracked = existsSync(draftsDir) ? await trackedDraftFolders(git, folder, "HEAD") : [];
-		const missing = [...proof.keys()].filter((n) => !existsSync(join(draftsDir, n)) && !tracked.includes(n));
+		// What a chat keeps beside a draft (its agreed list, its first wording) stays when a catch-up deletes the draft:
+		// alone, it is no draft, so the draft is still missing.
+		const gone = (n: string) => !existsSync(join(draftsDir, n)) || onlyKeptBeside(join(draftsDir, n));
+		const missing = [...proof.keys()].filter((n) => gone(n) && !tracked.includes(n));
 		const inGit = tracked.filter((n) => proof.has(n));
 		if (!missing.length && !inGit.length) return { kind: "none" };
 		if ((await git(["cat-file", "-e", `${o.target}^{commit}`], folder)).code !== 0) return { kind: "failed", why: `${o.target} is not a commit`, restored };
@@ -125,7 +129,18 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 			const parts = m ? m[1]!.split("/") : [];
 			return !!m && parts.length === 5 && `${parts.slice(0, 3).join("/")}` === DRAFTS_DIR && parts[4] === "draft.json" && inGit.includes(parts[3]!);
 		};
-		const work = dirty.filter((l) => !receiptOnly(l));
+		// Nor is what a chat keeps beside a draft work in the way, ignored by git or not. Git names an untracked folder
+		// alone (the draft's, or one above it), so its files are asked for.
+		const beside = (p: string) => p.startsWith(`${DRAFTS_DIR}/`) && KEPT_BESIDE.includes(p.slice(DRAFTS_DIR.length + 1).split("/")[1] ?? "");
+		const keptOnly = async (l: string) => {
+			const p = l.startsWith("?? ") ? l.slice(3) : "";
+			if (!p || !(`${DRAFTS_DIR}/`.startsWith(p) || p.startsWith(`${DRAFTS_DIR}/`))) return false;
+			const files = (await git(["ls-files", "-o", "--exclude-standard", "-z", "--", p], folder)).stdout.split("\0").filter(Boolean);
+			return files.length > 0 && files.every(beside);
+		};
+		const receipts = dirty.some(receiptOnly);
+		const work: string[] = [];
+		for (const l of dirty) if (!receiptOnly(l) && !(await keptOnly(l))) work.push(l);
 		if (work.length) return { kind: "not-at-rest", why: `${work.length} uncommitted file${work.length === 1 ? "" : "s"}` };
 		if ((await git(["rev-parse", "-q", "--verify", "MERGE_HEAD"], folder)).code === 0) return { kind: "not-at-rest", why: "a merge is in progress" };
 
@@ -138,7 +153,7 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 		for (const n of missing) {
 			const copy = await deletedByCatchUp(git, folder, n);
 			if (!copy || !(await proved(n, copy))) continue;
-			const r = await git(["restore", `--source=${copy}`, "--worktree", "--", `${DRAFTS_DIR}/${n}`], folder);
+			const r = await git(["restore", `--source=${copy}`, "--worktree", "--", `${DRAFTS_DIR}/${n}`, ...KEPT_BESIDE.filter((k) => there(join(draftsDir, n, k))).map((k) => `:(exclude)${DRAFTS_DIR}/${n}/${k}`)], folder);
 			if (r.code !== 0) return { kind: "failed", why: `restoring draft ${n} failed: ${(r.stderr ?? "").trim()}`, restored };
 			if ((await git(["check-ignore", "-q", "--no-index", "--", `${DRAFTS_DIR}/${n}/draft.json`], folder)).code !== 0) writeFileSync(join(draftsDir, n, ".gitignore"), KEEP_LOCAL);
 			restored.push(n);
@@ -153,7 +168,7 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 			if (touch && !(await contains(git, folder, o.target, touch)) && (await proved(n, touch))) only.push(n);
 		}
 		if (!only.length) return restored.length ? { kind: "settled", restored, setAside: [] } : { kind: "none" };
-		const a = await setAsideDrafts(git, folder, { target: o.target, expect: head, only, force: dirty.length > 0 });
+		const a = await setAsideDrafts(git, folder, { target: o.target, expect: head, only, force: receipts });
 		if (a.kind === "busy") return { kind: "busy", why: a.why, restored };
 		if (a.kind === "failed") return { kind: "failed", why: a.why, restored };
 		if (a.kind === "none") return restored.length ? { kind: "settled", restored, setAside: [] } : { kind: "none" };

@@ -11,7 +11,8 @@
  *   names rewritten (a rebase after evidence), are said in the same digest by the call that did it.
  * - **Promote drift** (driftNote): a promote call's drift warnings, relayed in the same digest.
  * - **The writing procedure** (CensusHook.takeProcedure): the session's first note of any kind carries
- *   `$core/../WRITING.md` once, unless the agent read it first; a compaction re-arms it.
+ *   `$core/../WRITING.md` once, unless the agent read it first; a compaction re-arms it. A chat's, never a
+ *   worker's, is followed by `$core/../AGREED.md` under the same rules.
  *
  * Plain node: builtins only, erasable TypeScript only, no pi types — the mode extension's hooks
  * (index.ts) and the Claude Code workers' hook script (subagents) import the same code. Everything that
@@ -468,9 +469,13 @@ export const failureNote = (why: string): string => `${DIGEST_TAG} incomplete: $
 export const PROCEDURE_FILE = "WRITING.md";
 /** The opening words of every hand-over, so a session's history shows whether it was told. */
 export const PROCEDURE_HEAD = "Writing procedure (once";
+/** How a chat keeps and checks its agreed list, beside the writing procedure: a chat's hand-over only, never a worker's. */
+export const AGREED_PROCEDURE_FILE = "AGREED.md";
+export const AGREED_PROCEDURE_HEAD = "Agreed list procedure (once";
 
 /** Where the trusted tools' own copy of the procedure is. */
 export const procedurePath = (core: string): string => join(dirname(core), PROCEDURE_FILE);
+export const agreedProcedurePath = (core: string): string => join(dirname(core), AGREED_PROCEDURE_FILE);
 
 /** A worker reads its own duties first: the procedure's `## Workers` section moved ahead of the rest. */
 export function workerFirst(text: string): string {
@@ -491,30 +496,38 @@ export function procedureNote(core: string, worker: boolean, read: (path: string
 	return `${PROCEDURE_HEAD}; also at ${path}${who}):\n\n${(worker ? workerFirst(text) : text).trimEnd()}`;
 }
 
-const READERS = new Set(["cat", "sed", "head", "tail", "less", "more", "bat", "nl", "awk", "node", "bun", "python3", "python"]);
-const namesProcedure = (word: unknown): boolean => typeof word === "string" && (word === PROCEDURE_FILE || word.endsWith(`/${PROCEDURE_FILE}`));
+/** The agreed list's procedure, headed and pointed at as procedureNote does. */
+export function agreedProcedureNote(core: string, text: string | undefined): string {
+	const path = agreedProcedurePath(core);
+	if (text === undefined || !text.trim()) return `${AGREED_PROCEDURE_HEAD}): before your next edit that changes behavior, read ${path}.`;
+	return `${AGREED_PROCEDURE_HEAD}; also at ${path}):\n\n${text.trimEnd()}`;
+}
 
-/** Whether a tool call reads the procedure itself: a read tool on a file named WRITING.md, or a shell command that prints one. */
-export function readsProcedure(toolName: string, input: unknown): boolean {
+const READERS = new Set(["cat", "sed", "head", "tail", "less", "more", "bat", "nl", "awk", "node", "bun", "python3", "python"]);
+
+/** Whether a tool call reads the procedure itself: a read tool on a file named `file` (WRITING.md), or a shell command that prints one. */
+export function readsProcedure(toolName: string, input: unknown, file: string = PROCEDURE_FILE): boolean {
+	const names = (word: unknown): boolean => typeof word === "string" && (word === file || word.endsWith(`/${file}`));
 	const args = (input ?? {}) as { path?: unknown; file_path?: unknown; command?: unknown };
-	if (toolName === "read" || toolName === "Read") return namesProcedure(args.path) || namesProcedure(args.file_path);
+	if (toolName === "read" || toolName === "Read") return names(args.path) || names(args.file_path);
 	if (toolName.toLowerCase() !== "bash" || typeof args.command !== "string") return false;
-	return simpleCommands(args.command).some((words) => READERS.has(words[0]?.split("/").pop() ?? "") && words.slice(1).some(namesProcedure));
+	return simpleCommands(args.command).some((words) => READERS.has(words[0]?.split("/").pop() ?? "") && words.slice(1).some(names));
 }
 
 /**
  * Whether a pi session branch shows the procedure told since its last compaction: a hand-over in a tool
  * result, or a call that read it. What a reopened session restores; a compaction starts it afresh.
  */
-export function procedureToldIn(branch: readonly unknown[]): boolean {
+export function procedureToldIn(branch: readonly unknown[], file: string = PROCEDURE_FILE): boolean {
+	const head = file === AGREED_PROCEDURE_FILE ? AGREED_PROCEDURE_HEAD : PROCEDURE_HEAD;
 	let told = false;
 	for (const entry of branch) {
 		const e = entry as { type?: string; message?: { role?: string; content?: unknown } };
 		if (e.type === "compaction") told = false;
 		if (e.type !== "message" || !Array.isArray(e.message?.content)) continue;
 		for (const part of e.message.content as { type?: string; text?: unknown; name?: unknown; arguments?: unknown }[]) {
-			if (e.message.role === "toolResult" && part?.type === "text" && typeof part.text === "string" && part.text.includes(PROCEDURE_HEAD)) told = true;
-			if (e.message.role === "assistant" && part?.type === "toolCall" && typeof part.name === "string" && readsProcedure(part.name, part.arguments)) told = true;
+			if (e.message.role === "toolResult" && part?.type === "text" && typeof part.text === "string" && part.text.includes(head)) told = true;
+			if (e.message.role === "assistant" && part?.type === "toolCall" && typeof part.name === "string" && readsProcedure(part.name, part.arguments, file)) told = true;
 		}
 	}
 	return told;
@@ -1030,6 +1043,8 @@ export class CensusHook {
 	private readonly worker: () => boolean;
 	/** The writing procedure is told in this session (since its last compaction): handed over, or read by the agent. */
 	private told = false;
+	/** The same for the agreed list's procedure, which only a chat is handed. */
+	private agreedTold = false;
 
 	constructor(options: { io?: SpecIO; core: () => string; worker?: boolean | (() => boolean) }) {
 		this.io = options.io ?? localIO;
@@ -1038,17 +1053,19 @@ export class CensusHook {
 		this.worker = typeof worker === "function" ? worker : () => worker === true;
 	}
 
-	/** A new session (or a switch to another): nothing seen yet; `told` is what its history shows (procedureToldIn). */
-	reset(told = false): void {
+	/** A new session (or a switch to another): nothing seen yet; `told` and `agreedTold` are what its history shows (procedureToldIn, per file). */
+	reset(told = false, agreedTold = false): void {
 		this.states = new Map();
 		this.open = 0;
 		this.pending.clear();
 		this.told = told;
+		this.agreedTold = agreedTold;
 	}
 
 	/** A compaction: the procedure is handed over again at the next moment, even if it was told before. */
 	rearmProcedure(): void {
 		this.told = false;
+		this.agreedTold = false;
 	}
 
 	/** The procedure counts as told: the agent opened it itself. */
@@ -1056,15 +1073,29 @@ export class CensusHook {
 		this.told = true;
 	}
 
-	/** The hand-over, once: its text if the session hasn't been told yet (and from now on it has), else undefined. */
+	/**
+	 * The hand-over, once: what the session hasn't been told yet (and from now on it has), else undefined. The
+	 * writing procedure, then, for a chat and never a worker, the agreed list's.
+	 */
 	async takeProcedure(): Promise<string | undefined> {
-		if (this.told) return undefined;
+		const worker = this.worker();
+		const writing = !this.told;
+		const agreed = !this.agreedTold && !worker;
+		if (!writing && !agreed) return undefined;
 		this.told = true;
+		if (agreed) this.agreedTold = true;
 		const core = this.core();
-		const text = await Promise.resolve()
-			.then(() => this.io.readFile(procedurePath(core)))
-			.catch(() => undefined);
-		return procedureNote(core, this.worker(), () => text);
+		const read = (path: string) =>
+			Promise.resolve()
+				.then(() => this.io.readFile(path))
+				.catch(() => undefined);
+		const notes: string[] = [];
+		if (writing) {
+			const text = await read(procedurePath(core));
+			notes.push(procedureNote(core, worker, () => text));
+		}
+		if (agreed) notes.push(agreedProcedureNote(core, await read(agreedProcedurePath(core))));
+		return notes.join("\n\n");
 	}
 
 	/** Each work tree's census state, by top: what a worker's landed line is read from. */
@@ -1131,6 +1162,7 @@ export class CensusHook {
 
 	after(call: CensusCall): Promise<CensusResult> {
 		if (readsProcedure(call.toolName, call.input)) this.told = true;
+		if (readsProcedure(call.toolName, call.input, AGREED_PROCEDURE_FILE)) this.agreedTold = true;
 		if (CENSUS_SKIP_TOOLS.has(call.toolName)) return Promise.resolve({});
 		// A failed call (an error result) is closed here like any other: what it changed is its own.
 		if (!call.id || this.pending.delete(call.id) || !this.pending.size) this.open = Math.max(0, this.open - 1);

@@ -181,6 +181,9 @@ export function composePrompt(
 	workerCard = false,
 	/** Settings → Experimental's team-briefing switch as it stands now (§app.teams/briefing), read here unless passed. */
 	teamBriefing = teamBriefingOn(),
+	/** The spec block's agreed-list paragraph (SPEC_AGREED_PARAGRAPH). False only where the chat's tools run on another
+	    machine: Sova can't read its draft there (§tools/spec-agreed). */
+	agreedList = true,
 ): string | undefined {
 	const blocks: string[] = [];
 	// The switch's sentence, said once: the align bridge carries it in a Delegate chat, in place of its own clause.
@@ -191,7 +194,7 @@ export function composePrompt(
 	}
 	// Create's own block follows Delegate's, whole, and changes none of it.
 	if (state.mode === "create") blocks.push(CREATE_INSTRUCTIONS);
-	for (const minor of promptedMinorModes(headMinors)) blocks.push(minorBlock(minor, writer, false, align));
+	for (const minor of promptedMinorModes(headMinors)) blocks.push(minorBlock(minor, writer, false, align, agreedList));
 	if (workerCard === true && !saidByBridge) blocks.push(WORKER_CARD_PARAGRAPH);
 	blocks.push(...projectBlocks);
 	if (blocks.length === 0) return undefined;
@@ -261,11 +264,19 @@ export function workerProjectModes(builtIn: number, snapshots: readonly ProjectM
 	return snapshots.filter((snapshot) => snapshot.workers).slice(0, Math.max(0, WORKER_MODES_CAP - builtIn));
 }
 
-/** One minor mode's block exactly as the prompt carries it: spec gains the writer paragraph while a writer is set, align its style and Visuals. */
-function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions): string {
+/**
+ * A main chat's paragraph after its spec block (§tools.spec-agreed/every-spec-chat), never a worker's: what the user
+ * decided is listed and shown before any code, and checked before the work is called done. The whole procedure is
+ * `spec/AGREED.md`, handed over after the writing procedure (spec-guard.ts). modes.test.ts caps both.
+ */
+export const SPEC_AGREED_PARAGRAPH = `Before any code for a behavior change, read \`$core/../AGREED.md\`, how the agreed list works. List what the user decided in the draft's \`agreed.md\`, each line with the message it came from, and show it in your reply. "You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one, even if they saw it and didn't object. When an agreed line can't be met, stop and ask: never build a workaround and call it met. Before calling the work done, have the result checked against the list and show the user each difference. A small change is one line and you check it yourself. A draft begun without a list finishes as it began, with no list or check; work that changes no behavior needs neither.`;
+
+/** One minor mode's block exactly as the prompt carries it: spec gains the agreed-list paragraph (unless `agreedList` is off) and the writer paragraph while a writer is set, align its style and Visuals. */
+function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions, agreedList = true): string {
 	if (worker) return buildWorkerMinorPrompt(minor);
 	const block = buildMinorPrompt(minor, align);
-	return minor === "spec" && writer ? `${block}\n\n${buildSpecWriterPrompt(writer)}` : block;
+	if (minor !== "spec") return block;
+	return [block, agreedList ? SPEC_AGREED_PARAGRAPH : undefined, writer ? buildSpecWriterPrompt(writer) : undefined].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -277,7 +288,7 @@ function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, 
  * `guides` in the result: the modes whose whole block this note carries. `worker`: a block goes in
  * its worker form (composeWorkerPrompt), and the caller passes only worker-scope modes. A promptless mode
  * (MINOR_PROMPTLESS) is never told. `align`: the style and Visuals
- * an align block this note carries is built with (the ones in effect now).
+ * an align block this note carries is built with (the ones in effect now). `agreedList`: as composePrompt's.
  */
 export function buildModeNote(
 	told: readonly MinorMode[],
@@ -286,6 +297,7 @@ export function buildModeNote(
 	writer: SlotRoute | null = null,
 	worker = false,
 	align?: AlignPromptOptions,
+	agreedList = true,
 ): { text: string; guides: MinorMode[] } | undefined {
 	const where = (minor: MinorMode) => (known.head.includes(minor) ? "in your system prompt" : "given earlier in this conversation");
 	const parts: string[] = [];
@@ -302,7 +314,7 @@ export function buildModeNote(
 				parts.push(`Mode change: the user turned the ${minor} minor mode back on. Its instructions (the "# Minor mode: ${minor}" block ${where(minor)}) apply again from now on.`);
 			} else {
 				guides.push(minor);
-				parts.push(`Mode change: the user turned the ${minor} minor mode on. Its instructions follow and apply from now on, as if they were part of your system prompt.\n\n${minorBlock(minor, writer, worker, align)}`);
+				parts.push(`Mode change: the user turned the ${minor} minor mode on. Its instructions follow and apply from now on, as if they were part of your system prompt.\n\n${minorBlock(minor, writer, worker, align, agreedList)}`);
 			}
 		}
 	}

@@ -3,7 +3,8 @@
 The spec minor mode is a discipline for coding agents. Behavior is written into `.sova/spec/` and agreed
 before code, and every change goes through a draft. The mode has two halves:
 - **Text.** It puts one short text into the agent's system prompt (finding your way) and hands the
-  writing procedure over once, as a tool result, when the agent starts to change behavior.
+  writing procedure over once, as a tool result, when the agent starts to change behavior. A chat, never
+  a worker, also gets one paragraph on the agreed list, and that list's procedure with the hand-over.
 - **Mechanical checks.** It runs the census after tool calls, so the text holds without the model remembering it. Nothing runs at the end of a turn: a turn ends when the model stops.
 
 Workers get a reduced copy of both. This page names each piece, where it lives, and how they connect.
@@ -18,9 +19,11 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
 |---|---|---|
 | The guide | `mode/spec-mode.md` | The short part, injected while the mode is on: search, read, verify in the code, cite files, and where the writing procedure is. It is the only copy: everything else quotes or loads it. |
 | The writing procedure | `spec/WRITING.md` | The second part: drafts, agreeing, evidence, promotion, a worker's duties (its `## Workers` section). Never in the prompt; the agent opens it as `$core/../WRITING.md`. The only copy. |
-| Hand-over | `mode/spec-guard.ts` (`CensusHook.takeProcedure`, `procedureToldIn`, `readsProcedure`), Sova's mode engine, `mode/align-tool.ts`, `mode/spec-worker.ts` | Once per chat, the session's first census note of any kind (or, with align on, the go-ahead's result) appends the procedure read from the installed copy, unless the agent read it itself. A compaction re-arms it; a reopened session restores it from its history. A worker's copy leads with its Workers section. |
+| The agreed list's procedure | `spec/AGREED.md` | For chats only: list what the user decided, build against it, have the result checked, show each difference. Never in the prompt; `WRITING.md` names it as `$core/../AGREED.md`. The only copy, capped at 1,000 words. |
+| The agreed-list paragraph | `mode/prompt.ts` (`SPEC_AGREED_PARAGRAPH`) | Follows the spec block in a chat's prompt, or in the note that turns spec on midway. Never a worker's, and never in a chat whose tools run on another machine. Capped at 150 words. |
+| Hand-over | `mode/spec-guard.ts` (`CensusHook.takeProcedure`, `procedureToldIn`, `readsProcedure`), Sova's mode engine, `mode/align-tool.ts`, `mode/spec-worker.ts` | Once per chat, the session's first census note of any kind (or, with align on, the go-ahead's result) appends the procedure read from the installed copy, unless the agent read it itself. A compaction re-arms it; a reopened session restores it from its history. A worker's copy leads with its Workers section. A chat's hand-over is followed by `AGREED.md`, by the same rules but tracked apart (`agreedTold`), so a chat that has had only one is given the other. |
 | Loading | `mode/minor.ts` | Reads `spec-mode.md` once at load (`SPEC_INSTRUCTIONS`, trailing whitespace trimmed) and extracts its one `sh` block as `SPEC_CORE_SHELL`, the line that finds the trusted tools. |
-| Prompt composition | `mode/prompt.ts` | `composePrompt` appends minor blocks after the major mode's in registry order; with a spec writer set, the spec block gains the writer paragraph (`buildSpecWriterPrompt`), including the handoff of project-safe tradeoffs from discussion, align or delegation. The writer keeps who chose and why separate from who recommended what and why, and from who recorded it. `composeWorkerPrompt` gives a worker the spec block plus `SPEC_WORKER_NOTE`. |
+| Prompt composition | `mode/prompt.ts` | `composePrompt` appends minor blocks after the major mode's in registry order; a chat's spec block gains the agreed-list paragraph and, with a spec writer set, the writer paragraph (`buildSpecWriterPrompt`), including the handoff of project-safe tradeoffs from discussion, align or delegation. The writer keeps who chose and why separate from who recommended what and why, and from who recorded it. `composeWorkerPrompt` gives a worker the spec block plus `SPEC_WORKER_NOTE`. |
 | Agree step | `mode/align-tool.ts` (`alignSpecAgreeText`), Sova's mode engine (`specOn`) | With align on too, the `align` call that sets an alignment implementing ends its result text (never its `details`) with the Agree step: write the decisions as promises in a draft, `agree` them (which promotes the ones that map no code). Neither mode's prompt block changes. |
 | Session hooks | Sova's mode engine (`server/modes/`) | `before_agent_start` injects the block. `tool_call`/`tool_result` run the census. Worker modes are published on an event. |
 | The census note | `mode/spec-guard.ts` (`CensusHook`, `CENSUS_SKIP_TOOLS`) | After a tool call that can write, it compares the work tree's `git status` with the last look. On the first changed file in the spec boundary, and on each new file, it runs `sova-spec.mjs census --changed` and appends a short `[spec census]` digest to that tool result. At the first call after the session's last edit it runs `census --changed --related` once and adds one line, `Unread § your change landed in`, naming the foreign § the session's own files landed in that it hasn't `read` (`specReads` over its shell commands and its `spec` tool reads, both from `bashCommands`), at most 10 marked read first (census relevance 0.036 or more, or a stale literal), the rest left, uncounted, to the census command that lists them ("lower-ranked: <command>"). |
@@ -28,7 +31,9 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
 | pi worker checks | `mode/spec-worker.ts` | The same census for a pi worker, a Claude Code worker included (it is a pi worker on the Claude Code provider). Workers start with `--no-extensions`, so the spawn path loads this file with `-e`. |
 | The `spec` tool | `server/spec-coding-tool.ts`, `server/spec-runner.ts`, `mode/spec-guard.ts` (`SPEC_TOOL_NAME`, `specToolReadCommand`) | Sova's read-only tool in every ordinary chat and worker, mode on or off: `where`, `map`, `toc`, `read`, `impact` on the chat's own tree (or a tracked worktree, or a draft by name), run as `sova-spec.mjs` with an argument list. The census skips it and counts its `read` as the shell read; `spec-mode.md` and the worker brief each name it in one sentence. |
 | Worker brief | `subagents/spec-brief.ts` | A fixed excerpt of both parts (`spec-mode.md`, then `WRITING.md`) for a code-writing worker whose prompt doesn't already carry the spec block. Each rule is found by an anchor and quoted whole, so the brief is generated, never hand-copied; it keeps every writing rule up front. |
-| Landing a branch's drafts | `worktrees/own-drafts.ts`, `worktrees/spec.ts` (`landDocs`), `worktrees/git.ts` (`mergeKeepingTargetDrafts`), Sova's merge queue | Only the branch's own drafts are made official at a landing (`land --draft NAME…`); the main branch receives the official spec, never a draft folder, and keeps its old drafts as they are. One rule, `ownDrafts`, for the worktree tool's merge and the merge queue. In the main checkout on the default branch, `new --write` keeps drafts out of Git there (an untracked, self-ignoring `drafts/.gitignore`). |
+| The agreed hand-out | `subagents/agreed-handout.ts`, `mode/agreed-watch.ts` | What a spec worker is given of a listed draft (one with an `agreed.md`, not official yet): the whole list, the changed promises its brief names (all when it names none), when to stop and ask, and its report file. The watch tells a worker with a census once when either changed, and gives both again after a compaction. |
+| What is kept beside a draft | `spec/core/agreed.mjs`, `spec/core/replies.mjs`, `sova-spec-draft.mjs` `first-wording` and `reworded` | Reads `agreed.md`, saves the promises as first written, compares them with the draft now, and looks up each cited message in the chat's saved conversation. |
+| Landing a branch's drafts | `worktrees/own-drafts.ts`, `worktrees/spec.ts` (`landDocs`), `worktrees/git.ts` (`mergeKeepingTargetDrafts`), Sova's merge queue | Only the branch's own drafts are made official at a landing (`land --draft NAME…`); the main branch receives the official spec, never a draft folder, and keeps its old drafts as they are. One rule, `ownDrafts`, for the worktree tool's merge and the merge queue. `worktrees/draft-files.ts` says which files in a draft's folder are the draft's; anything else there, `agreed.md` and `first-wording/` included, is not read, copied for a landing or deleted. In the main checkout on the default branch, `new --write` keeps drafts out of Git there (an untracked, self-ignoring `drafts/.gitignore`). |
 | Merge note | `worktrees/spec.ts` | When a worktree merge is recorded, it adds the landing's warnings to the merge note: changed files no claim maps, draft records left behind, hand-resolved §, orphaned evidence. This applies in any project with a spec, mode on or off. |
 | Spec writer setting | `mode/spec.ts`, `server/spec-settings.ts` | Which worker (backend · model · effort) writes draft claims and evidence while spec is on. The legacy file is `<agent dir>/mode-spec.json`; Sova's Settings → Profiles now edits it per profile, in its Models part. `null` means the session writes the spec itself. |
 | The tools | `spec/core/*.mjs` | Read-only `sova-spec.mjs`, `sova-spec-draft.mjs` (drafts, evidence, promotion, `merge-manifest`, `migrate`), the review companion, and the modules they load. `layout.mjs` is the one reader and writer of records, in both layouts (one list in `manifest.json`, or one beside each claim file); Sova's server readers, the merge queue and the release check use it or `sova-spec.mjs records`. |
@@ -40,8 +45,8 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    modes, imports it (a plain pi terminal has no modes). If the file doesn't hold exactly one single-line `sh` block, or that line
    appears again outside it, the load throws. So a malformed guide stops both pi and the server from
    starting; it never ships half-read.
-2. **Inject.** With spec on, Sova's mode engine's `before_agent_start` appends the composed block to the system prompt (`prompt.ts`). The block is `spec-mode.md` byte for byte, plus the writer paragraph
-   when a spec writer is set. `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin the text:
+2. **Inject.** With spec on, Sova's mode engine's `before_agent_start` appends the composed block to the system prompt (`prompt.ts`). The block is `spec-mode.md` byte for byte, plus the agreed-list paragraph
+   (not when the chat's tools run on another machine) and the writer paragraph when a spec writer is set. `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin the text:
    - every flag it spells is parsed by the command it is paired with;
    - its `--doc-only` cases are the draft tool's own;
    - its word count is capped.
@@ -59,6 +64,11 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    it after the Agree step if it comes first. It is said once per chat: a compaction re-arms it, and a
    reopened session restores whether it was told from its branch since the last compaction. It never
    enters the system prompt or the `<mode>` section, so a Claude Code chat never restarts for it.
+3b. **The agreed list's procedure.** In a chat, `AGREED.md` follows the writing procedure in the same tool
+   result, headed `Agreed list procedure (once; also at <path>)`, with the same pointer when the file is
+   missing. A compaction re-arms both. Everything it asks of the chat is instruction: the list, the check
+   and the card of differences (an ordinary alignment) are the chat's to do, and nothing in Sova enforces
+   or waits for them.
 4. **Census while working.** After each tool call (bash included), `CensusHook` compares `git status`.
    - Tools that cannot write are skipped by name (`CENSUS_SKIP_TOOLS`). A skipped call doesn't move the
      baseline.
@@ -93,6 +103,13 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    - its census: `spec-worker.ts` (every worker is a pi worker, a Claude Code one included).
    - a finished code-writing worker's completion ends with one line naming the § its own changes landed
      in.
+
+   Any worker that gets the spec block, read-only ones included, and whose work tree holds a listed draft also gets the agreed hand-out: the
+   list and the rules end its system prompt, the promises follow its brief. What it was given is kept in
+   `<agent dir>/spec-hooks/agreed/`, named to it in `SOVA_SPEC_AGREED_FILE`, for the watch, a resume and a
+   successor. A team whose members' work tree holds a listed draft is briefed by its coordinator whatever
+   the Team briefing setting is (subagents README). With no list, a worker's prompt, brief and answer are
+   what they were; only that file and its variable are there.
 7. **Merge.** A recorded worktree merge names the changed files no claim maps and any draft records
    left behind.
    - Git merges `manifest.json` and `claims/*.md` through the drivers.
@@ -126,7 +143,8 @@ conflict that `merge-manifest --write` finishes.
 | Piece | Claim |
 |---|---|
 | What the guide teaches about reading | §tools.spec/mode-reading |
-| The writing procedure's hand-over | §tools.spec/writing-on-demand |
+| The writing procedure's hand-over, and `AGREED.md`'s | §tools.spec/writing-on-demand |
+| Keeping what the user agreed | §tools/spec-agreed and the H2s under it |
 | The census note | §tools.spec/census-note |
 | The unread line after the last edit | §tools.spec/unread-landed |
 | The census's ranking by changed lines | §tools.spec/census-rank |

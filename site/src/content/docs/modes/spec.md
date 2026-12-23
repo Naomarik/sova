@@ -19,7 +19,9 @@ draft.
 Spec is a minor mode: turn it on in the chat's mode menu (see [Modes](/docs/modes/)), in either
 major mode. While it's on, the agent follows a guide in two parts. A short **finding-your-way**
 part rides every turn. The **writing procedure** (drafts, agreement, evidence, promotion) reaches
-the agent once, when it starts to change what the product does.
+the agent once, when it starts to change what the product does. Your chat's agent also
+gets a short paragraph every turn, and a second procedure with the first, for
+[keeping what you agreed](#keeping-what-you-agreed); workers get neither.
 
 ## Finding its way
 
@@ -123,8 +125,10 @@ itself before its last commit; drafts made on the default branch in the project'
 uncommitted there (Git ignores them in that folder only). A draft whose branch already landed without it lands with that
 branch's next Land.
 
-A turn with spec on ends when the model stops, as one with spec off does. Nothing re-prompts it,
-and the "Also updates" line is the only spec line a reply carries; nothing checks it.
+A turn with spec on ends when the model stops, as one with spec off does. Nothing re-prompts it, and
+nothing checks what a reply says about the spec. The agent is asked to include the "Also updates"
+lines and, where it keeps a list of what you agreed, that list and how the result compares with it
+(see [Keeping what you agreed](#keeping-what-you-agreed)).
 
 The tools check structure: that a claim exists, maps to files and is labelled. No check proves a
 claim is true. That is still a reading of the code. Two readings a claim's line shows beside its labels
@@ -155,12 +159,111 @@ guide gets a brief quoting the rules from both parts. The note says:
   the branch;
 - its final report lists each claim it updated that existed before the task.
 
+When the draft has a list of what you agreed, the worker is given that too, and leaves the draft and
+its notes to the chat unless its brief says otherwise (see
+[What workers are given](#what-workers-are-given)).
+
 When a worker that wrote code finishes, its summary carries one line naming the claims its changes
 landed in, and the changed files no claim covers.
 
 A worker gets the modes its parent has when it starts, so turning spec on or off later doesn't reach
 a worker that's already running. A team's monitor gets no guide. A worker that runs on its worktree's
 own agent folder has spec only while its parent has it on, too.
+
+## Keeping what you agreed
+
+With spec on, the agent writes down what you decided before it builds, builds against that, and shows
+you each place the result differs before it calls the work done. There is nothing to switch on. A
+small change stays small: one request is one line in the reply that says what the agent is about to
+do, and one line at the end if nothing differs.
+
+### The agreed list
+
+Before any code, the agent's reply shows the **agreed list** and asks you to correct it. Each line is
+one decision and names the message of yours it came from:
+
+- **You said** holds your own words, quoted or closely put.
+- **You accepted** is a choice the agent offered. It counts only when you typed the reply yourself,
+  after you were shown that exact choice, and the reply answers it.
+
+A "go" or "looks good" accepts what the message it answers showed, and nothing asked elsewhere or
+later. Silence, pressing Land and the agent's own recommendation never count as your answer. Neither
+does a message in the chat that you didn't type, such as one from another session or the merge queue.
+
+Everything else sits apart from your decisions. **Left to us** holds what you left open and small
+things nobody raised. **Needs you** holds what matters and you haven't answered, and only the work
+that rests on it waits. If you already said to build and nothing needs you, the agent shows the list
+and carries on.
+
+To change the list, say so in the chat. Your new decision becomes a new line, and what it replaces
+stays, struck through.
+
+### What workers are given
+
+Sova gives each worker that has spec the whole agreed list and the full text of the promises its brief
+names, or of every promise the draft changes when the brief names none. A line you agreed outranks
+the brief. The chat's answer says what was handed over.
+
+If the list or one of its promises changes while a worker runs, a worker that can edit files gets the
+new text at its next step; the chat tells the others. A worker that was already running when the list
+was first written gets it with the next instruction that names one of the promises.
+
+When a team does the work, its coordinator divides the promises among the members and writes down who
+has each one before anyone builds. If nobody can take one, your chat is told why. This holds whether
+[Team briefing](/docs/teams/#team-briefing-experimental) is on or off.
+
+Each worker is asked to report on its own part, promise by promise: what it built, whether the promise is met,
+what it chose and why, and what it didn't check.
+
+### When a worker stops and asks
+
+Where your decisions leave something open, a worker takes the simple answer and reports it. It stops
+that part and asks when a line you agreed can't be met, when meeting it would break another, or when
+it can't tell whether a choice is yours. Its other parts go on. The question reaches you in the chat,
+with what can't be done, why, and the options. Nobody else answers it for you.
+
+### Where the result differs
+
+Before it calls the work done, the agent has it compared with your list and the promises, by a worker
+that built none of it. An agent that did the whole job alone may compare it itself, and says so.
+
+With align on, the differences come as an ordinary alignment card, titled for example "5 places where
+this work differs from what you agreed". Each difference is one question: what was agreed, what was
+built, why, and what it costs. What you answer decides what happens:
+
+| Your answer | What happens |
+|---|---|
+| Accept it as built | The promise is rewritten to match what was built, and your decision is recorded on it. |
+| Change it to what was agreed | It goes back to be fixed, and that part is compared again. |
+| No answer | Nothing is accepted. The promise keeps the agreed wording, and the question stays open on the card. |
+
+The card is the whole report. Under **Findings** it also lists the small **choices made** along the
+way, the promises **reworded** since they were first written, each with why, and anything that wasn't
+checked. The reply beside it is a sentence or two that names the card.
+
+There is no card when nothing differs: the agent says in one line that the work was checked against
+what you agreed and all of it is met. It says so only when the whole comparison ran. With align off
+there is no card either: the differences come in the reply as numbered questions with lettered
+options, and you answer there. Without a card, the reply carries the choices made, what was reworded
+and what is **still open**, each only when there is something to list.
+
+If the comparison couldn't run, the agent says the work was not checked, and why.
+
+### What it never does
+
+You can land at any time, with one exception (below). The agent is told to wait for your answers
+before it marks the branch done, but Sova doesn't enforce it, and no landing reads what is kept for
+this. The agreed list, the first wording of the promises and the workers' reports never land: only
+the official spec does, with the decisions recorded on its promises.
+
+The exception is a project that keeps its spec drafts in Git. There a new agreed list counts as an
+uncommitted file, so marking the branch done, and Land, can be refused. That ends once the agent has
+saved the first wording, which makes Git ignore these files. If the draft's folder already has an
+ignore file that doesn't cover them, the agent leaves it alone, and they still count.
+
+Work that started without an agreed list finishes as it began. Work that doesn't change what the
+product does has no list, and neither does writing down what existing code already does. A chat whose
+tools run on another machine doesn't get any of this.
 
 ## Project coding sessions
 

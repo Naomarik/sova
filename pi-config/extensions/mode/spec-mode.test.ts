@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { buildMinorPrompt, SPEC_CORE_SHELL, SPEC_INSTRUCTIONS, SPEC_INSTRUCTIONS_FOLD } from "./minor.ts";
+import { SPEC_AGREED_PARAGRAPH } from "./prompt.ts";
 import { coreDir } from "./spec-guard.ts";
 
 test("spec: the prompt is spec-mode.md, byte for byte", () => {
@@ -86,6 +87,37 @@ test("spec: the writer records a tradeoff once, without turning a recommendation
 	assert.match(writing, /basis `delegated`, `decidedByModel`, no `by` or `agree`\. Keep `recordedBy`\/`recordedByModel` separate/);
 	assert.match(writing, /Only use model ids from the action's runtime metadata; writers supply only their own recorder id/);
 	assert.match(writing, /Omit unknown identities and reasons; no guesses from settings, Git or silence, quotes, private pointers, history scans or backfill/);
+});
+
+test("spec: AGREED.md is the whole procedure, short: its example parses, its commands are the draft tool's, and the writing procedure names it", async () => {
+	const agreed = readFileSync(new URL("../spec/AGREED.md", import.meta.url), "utf8");
+	const words = agreed.trim().split(/\s+/).length;
+	assert.ok(words <= 1000, `handed over whole: growing it is a deliberate change (${words} words)`);
+	assert.match(readFileSync(new URL("../spec/WRITING.md", import.meta.url), "utf8"), /`\$core\/\.\.\/AGREED\.md`/);
+	// The example is a second statement of the format, so the tool that reads lists reads it: both kinds, every line sourced, one replaced.
+	const { parseAgreed } = await import("../spec/core/agreed.mjs");
+	const example = parseAgreed(agreed.match(/^```\n([\s\S]*?)^```$/m)![1]!);
+	assert.ok(example.chat, "it names the chat its ids are in");
+	assert.deepEqual(example.lines.map((l) => [l.id, l.kind, l.replaced]), [["A1", "said", true], ["A2", "accepted", false], ["A3", "said", false]]);
+	for (const line of example.lines) assert.equal(line.sources.length, 1, `${line.id} cites its message`);
+	// The commands it tells a chat to run.
+	const usage = spawnSync(process.execPath, [fileURLToPath(new URL("../spec/core/sova-spec-draft.mjs", import.meta.url)), "--no-such-flag"], { encoding: "utf8" });
+	for (const cmd of ["first-wording", "reworded"]) {
+		assert.match(agreed, new RegExp(`\`${cmd}\\b`), `${cmd} is named`);
+		assert.match(`${usage.stdout}${usage.stderr}`, new RegExp(`[<|] ?${cmd}[ >|]`), `${cmd} is a draft command`);
+	}
+	// A refused done or Land says "commit or remove" an uncommitted file, here the list's only copy, without naming it: the right answer is the command that takes it out of Git's sight.
+	assert.match(agreed, /If `git status` lists `agreed\.md` or its folder, run it again; never commit or delete the list\./);
+	// A worker that ended with its question isn't running, so nothing but the chat takes the answer back to it; and a chat that built alone has no division to check.
+	assert.match(agreed, /Pass the answer to whoever stopped; restart an ended worker\./);
+	assert.match(agreed, /^2\. If divided: has every changed promise a worker and a report/m);
+	// The closing lists never lengthen a reply that names a card (align's rule: a sentence or two): the card's findings carry them, a reply only where there is no card.
+	assert.match(agreed, /The card is the whole report: its findings carry \*\*Choices made\*\*[^.]*\*\*Reworded\*\* \(which, why\) and anything unchecked\. Your reply is a sentence or two naming it\./);
+	assert.match(agreed, /With no card, your reply carries those two and \*\*Still open\*\* \(unanswered, unchecked\), leaving out empty lists;/);
+	// What the first try got wrong: a chat listed its own suggestion as the user's. The conditions stay whole, in the file and in the paragraph.
+	assert.match(agreed, /only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it\./);
+	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\*/);
+	assert.match(SPEC_AGREED_PARAGRAPH, /"You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one/);
 });
 
 test("spec: the trusted-tools line rides the short part only, in its exact words", () => {

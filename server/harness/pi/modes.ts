@@ -96,7 +96,7 @@ function modeCtx(ctx: ExtensionContext, probe: WorkerProbe, extra?: () => Record
       align: () => foldAlignments(branch()),
       pick: () => restorePick(branch() as never),
       pickEntry: (profile) => pickEntryFor(branch() as never, profile),
-      procedureTold: () => procedureToldIn(branch()),
+      procedureTold: (file) => procedureToldIn(branch(), file),
       bashCommands: () => bashCommands(branch()),
       setAgreeSource: (specOn) => setAgreeSource(sm, specOn),
     },

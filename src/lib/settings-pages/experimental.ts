@@ -32,7 +32,7 @@ export const PAGE = {
         {
           group: { switch: "experimental.team-briefing" },
           copy: {
-            hint: "A new team's members start with their role and nothing to do. Its coordinator writes each brief and starts it, instead of the chat writing every member's prompt. Off, a team is created as today: the chat writes each member's task.",
+            hint: "A new team's members start with their role and nothing to do. Its coordinator writes each brief and starts it, instead of the chat writing every member's prompt. Off, a team is created as today: the chat writes each member's task. A team that builds from a list of what you agreed is always briefed by its coordinator.",
           },
           items: [
             {

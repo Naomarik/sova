@@ -1,0 +1,349 @@
+// What a chat keeps beside a draft: the agreed list and the first wording (core/agreed.mjs, core/replies.mjs, and the
+// draft tool's `first-wording` and `reworded`), and that no other verb of the draft tool reads them. Black-box through
+// sova-spec-draft.mjs where there is a command. Node stdlib only; each fixture in its own temp dir.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { layoutFromEnv, writeSpec } from "./spec-fixture.mjs";
+import { agreedStamp, changedPromises, listedDrafts, parseAgreed, readAgreed } from "../core/agreed.mjs";
+import { machineSender, SENT_MARKERS } from "../core/replies.mjs";
+import { SENT_MARKERS as LAND_MARKERS, typedGoAhead } from "../../worktrees/landing.ts";
+
+const HERE = dirname(fileURLToPath(import.meta.url)), CLI = resolve(HERE, "../core/sova-spec-draft.mjs"), CORE = resolve(HERE, "../core/sova-spec.mjs");
+const roots = [];
+process.on("exit", () => { for (const r of roots) { spawnSync("chmod", ["-R", "u+rwx", r]); rmSync(r, { recursive: true, force: true }); } });
+const put = (root, rel, text) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), text); };
+const env = (root) => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GIT_|SOVA_|PI_|SPEC_AGREE)/.test(k))), HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "home") });
+const git = (root, ...a) => { const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", root, ...a], { encoding: "utf8", env: env(root) }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+function run(root, ...args) {
+  const r = spawnSync(process.execPath, [CLI, ...args, "--root", root, "--json"], { encoding: "utf8", cwd: root, env: env(root) });
+  const j = JSON.parse(r.stdout);
+  assert.equal(r.status, j.exit);
+  return j;
+}
+const rec = (extra = {}) => ({ kind: "behavior", authority: "accepted", requires: [], code: ["lib/a.txt"], ...extra });
+const A = (lede, one, two = "Two stays.") => `# §a/top — Top\n\n${lede}\n${one ? `\n## §a.top/one — One thing\n\n${one}\n` : ""}\n## §a.top/two — Two\n\n${two}\n`;
+const DIR = ".sova/spec/drafts/feat";
+/** A project with §a/top, §a.top/one, §a.top/two and §b/other, and a draft `feat` of it. */
+function project({ layout = layoutFromEnv(), inGit = false } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "sova-agreed-list-"));
+  roots.push(root);
+  writeSpec(root, { layout, records: { "§a/top": rec(), "§a.top/one": rec(), "§a.top/two": rec(), "§b/other": rec() }, claims: { "a/top.md": A("Lede.", "One does X."), "b/other.md": "# §b/other — Other\n\nOther.\n" } });
+  put(root, "lib/a.txt", "a\n");
+  put(root, ".gitignore", "/home/\n");
+  if (inGit) { git(root, "init", "-q", "-b", "trunk"); git(root, "add", "-A"); git(root, "commit", "-qm", "base"); }
+  assert.equal(run(root, "new", "feat", "--write").exit, 0);
+  return root;
+}
+const say = (root, text) => put(root, `${DIR}/spec/claims/a/top.md`, text);
+const byId = (out) => Object.fromEntries(out.promises.map((p) => [p.id, p]));
+
+test("the list's lines: ids cited outside the user's quotes, wrapped text kept as written, and only a whole struck line is replaced", () => {
+  const text = `Replies are message ids in chat 01a2-b3.
+
+- A1. You said (ab0114b6): "not (deadbeef)"; (fd062903, \`3981f47b\`): "y"
+- A2. You accepted (ab0114b6, "yes, b", replying to
+  question 2): b
+
+  and its reason
+- A3. You accepted (ab0114b6, "ok", replying to the plan): keep this; ~~a switch;~~ (replaced 2026-12-23 by A5)
+- ~~A4. You said (0d343c69): "old"~~ (replaced 2026-12-23 by A5)
+
+Added 2026-12-23, after the user's reply 862f6497:
+
+1. **A5.** You said: "nothing cited"
+Left to us: the names (fd062903).
+- not a line
+`;
+  const { chat, lines } = parseAgreed(text);
+  assert.equal(chat, "01a2-b3");
+  assert.deepEqual(lines.map((l) => [l.id, l.kind, l.replaced, l.sources.join()]), [
+    ["A1", "said", false, "ab0114b6,fd062903,3981f47b"], ["A2", "accepted", false, "ab0114b6"], ["A3", "accepted", false, "ab0114b6"], ["A4", "said", true, "0d343c69"], ["A5", "said", false, ""]]);
+  for (const l of lines) assert.ok(text.includes(l.text), `${l.id} is word for word`);
+  assert.ok(lines[1].text.endsWith("  and its reason"));
+  for (const rubbish of ["", "\0\u{1F600}", "- A\n- A1x. no", undefined, null, 7]) assert.deepEqual(parseAgreed(rubbish), { chat: null, lines: [] });
+});
+
+const RUBBISH = {
+  "a folder": (p) => mkdirSync(p), "a dangling link": (p) => symlinkSync("/nowhere/at/all", p), "bytes that are no text": (p) => writeFileSync(p, Buffer.from([0xff, 0xfe, 0, 1])),
+  "no permission": (p) => { writeFileSync(p, "x"); chmodSync(p, 0); }, "a pipe": (p) => spawnSync("mkfifo", [p]),
+};
+
+const wipe = (p) => spawnSync("rm", ["-rf", p]); // rmSync leaves a dangling link
+
+test("which drafts hold a list, and the stamp that moves with them", () => {
+  const root = project(), list = join(root, DIR, "agreed.md"), names = () => listedDrafts(root).map((d) => `${d.name} ${d.agreed.state}`);
+  assert.deepEqual([names(), agreedStamp(root), readAgreed(join(root, DIR)).state], [[], "", "none"], "an old draft with no list is no listed draft");
+  for (const [what, make] of Object.entries(RUBBISH)) {
+    make(list);
+    if (what === "no permission" && process.getuid?.() === 0) { wipe(list); continue; }
+    assert.deepEqual(names(), ["feat unreadable"], what);
+    wipe(list);
+  }
+  put(root, `${DIR}/agreed.md`, "- A1. You said (ab0114b6): x\n");
+  assert.deepEqual(names(), ["feat ok"], "a draft that changes nothing yet is listed");
+  const was = agreedStamp(root);
+  assert.equal(agreedStamp(root), was);
+  say(root, A("Lede.", "One does X, faster."));
+  assert.notEqual(agreedStamp(root), was, "a promise's edit moves it");
+  // Official: current says what the draft says.
+  const cur = join(root, ".sova/spec/claims/a/top.md"), before = readFileSync(cur);
+  writeFileSync(cur, A("Lede.", "One does X, faster."));
+  assert.deepEqual(names(), []);
+  writeFileSync(cur, before);
+  // Landed by the merge queue: `drafts` and this give one verdict, until the draft is edited again.
+  const json = join(root, DIR, "draft.json"), d = readFileSync(json, "utf8"), hash = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { createHash } from "node:crypto"; import { readdirSync, readFileSync } from "node:fs";
+    const sha = (b) => createHash("sha256").update(b).digest("hex"), dir = process.argv[1];
+    const rows = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => { const p = e.parentPath + "/" + e.name; return "feat/" + p.slice(dir.length + 1) + " " + sha(readFileSync(p)); });
+    process.stdout.write(sha(rows.sort().join("\\n")));`, join(root, DIR, "spec")], { encoding: "utf8" }).stdout;
+  writeFileSync(json, JSON.stringify({ ...JSON.parse(d), landed: { commit: "a".repeat(40), target: "trunk", hash } }));
+  assert.equal(run(root, "drafts").drafts[0].official, true);
+  assert.deepEqual(names(), []);
+  say(root, A("Lede.", "One does X, faster still."));
+  assert.equal(run(root, "drafts").drafts[0].official, false);
+  assert.deepEqual(names(), ["feat ok"]);
+  writeFileSync(json, "{");
+  assert.deepEqual(names(), ["feat ok"], "a draft that can't be read is never official");
+  rmSync(json);
+  for (const x of ["base", "spec"]) rmSync(join(root, DIR, x), { recursive: true });
+  assert.deepEqual(names(), [], "alone, the list is no draft");
+  assert.deepEqual(run(root, "drafts").drafts, []);
+});
+
+test("the promises a draft changes, by claim: words whole, a record's change told apart, a broken file named and the rest still given", () => {
+  const root = project();
+  say(root, A("Lede.", "", "Two stays.") + "\n## §a.top/three — Three\n\nThree.\n");
+  assert.deepEqual(changedPromises(join(root, DIR)).promises.map((p) => [p.id, p.state, p.prose, p.title, p.text]), [
+    ["§a.top/one", "removed", true, "One thing", ""], ["§a.top/three", "added", true, "Three", "## §a.top/three — Three\n\nThree.\n"]], "a record left without its words is no promise");
+  put(root, `${DIR}/spec/claims/b/other.md`, Buffer.from([0xff, 0xfe]));
+  const r = changedPromises(join(root, DIR));
+  assert.deepEqual(r.problems.map((p) => p.file), ["claims/b/other.md"]);
+  assert.deepEqual(r.promises.map((p) => p.id), ["§a.top/one", "§a.top/three"]);
+  assert.deepEqual(changedPromises(join(root, "nowhere")).promises, []);
+});
+
+for (const layout of [1, 2]) test(`first-wording saves each file holding a changed promise, once (layout ${layout})`, () => {
+  const root = project({ layout }), at = join(root, DIR, "first-wording");
+  const none = run(root, "first-wording", "feat");
+  assert.deepEqual([none.exit, none.findings[0].code], [1, "nothing-to-save"]);
+  say(root, A("Lede.", "One does X, faster."));
+  const files = layout === 1 ? ["claims/a/top.md", "manifest.json"] : ["claims/a/top.json", "claims/a/top.md"];
+  const preview = run(root, "first-wording", "feat");
+  assert.deepEqual([preview.exit, preview.written, preview.files, preview.ids, existsSync(at)], [0, false, files, ["§a.top/one"], false]);
+  const saved = run(root, "first-wording", "feat", "--write");
+  assert.deepEqual([saved.exit, saved.written, saved.files], [0, true, files]);
+  for (const f of files) assert.deepEqual(readFileSync(join(at, f)), readFileSync(join(root, DIR, "spec", f)));
+  assert.deepEqual(readdirSync(join(root, DIR, "..")).filter((n) => n.startsWith(".first")), []);
+  say(root, A("Lede.", "One does Y."));
+  const again = run(root, "first-wording", "feat", "--write");
+  assert.deepEqual([again.exit, again.findings[0].code], [1, "first-wording-exists"]);
+  assert.match(readFileSync(join(at, "claims/a/top.md"), "utf8"), /One does X, faster/);
+  assert.equal(run(root, "first-wording", "nope").exit, 2);
+});
+
+test("first-wording --write keeps both out of Git, refused or not, and changes no ignore file that is there", () => {
+  const seen = (root) => git(root, "status", "--porcelain", "-uall").split("\n").filter((l) => /agreed|first-wording|\.gitignore/.test(l));
+  const root = project({ inGit: true });
+  put(root, `${DIR}/agreed.md`, "- A1. x\n");
+  assert.equal(seen(root).length, 1);
+  assert.equal(run(root, "first-wording", "feat").exit, 1);
+  assert.equal(seen(root).length, 1, "a preview writes nothing");
+  const refused = run(root, "first-wording", "feat", "--write");
+  assert.deepEqual([refused.findings[0].code, refused.localRule], ["nothing-to-save", `${DIR}/.gitignore`]);
+  say(root, A("Lede.", "One does X, faster."));
+  assert.equal(run(root, "first-wording", "feat", "--write").exit, 0);
+  assert.deepEqual(seen(root), []);
+  assert.match(git(root, "status", "--porcelain", "-uall"), /drafts\/feat\/draft\.json/, "the draft itself stays an ordinary file");
+
+  const own = project({ inGit: true });
+  put(own, `${DIR}/.gitignore`, "mine\n");
+  put(own, `${DIR}/agreed.md`, "- A1. x\n");
+  assert.equal(run(own, "first-wording", "feat", "--write").localRuleLeft, `${DIR}/.gitignore`);
+  assert.equal(readFileSync(join(own, DIR, ".gitignore"), "utf8"), "mine\n");
+
+  // Its rule gone, the command that is refused for having saved already brings it back.
+  rmSync(join(root, DIR, ".gitignore"));
+  assert.ok(seen(root).length >= 2);
+  const again = run(root, "first-wording", "feat", "--write");
+  assert.deepEqual([again.findings[0].code, again.localRule, seen(root)], ["first-wording-exists", `${DIR}/.gitignore`, []]);
+
+  // A kept draft put back in Git loses its `*` at the next write, as ever: the list counts until the command is run.
+  const kept = project({ inGit: true });
+  say(kept, A("Lede.", "One does X, faster."));
+  put(kept, `${DIR}/agreed.md`, "- A1. x\n");
+  git(kept, "add", `${DIR}/draft.json`, `${DIR}/spec`, `${DIR}/base`);
+  put(kept, `${DIR}/.gitignore`, "*\n");
+  assert.ok(run(kept, "evidence", "feat", "--id", "§a.top/one", "--by", "t", "--verification", "read", "--note", "--write").findings.some((f) => f.code === "kept-draft-tracked"));
+  assert.equal(seen(kept).length, 1);
+  run(kept, "first-wording", "feat", "--write");
+  assert.deepEqual(seen(kept), []);
+});
+
+test("reworded: one state per promise either wording changes, by its words alone", () => {
+  const root = project();
+  say(root, A("Lede.", "One does X, faster.") + "\n## §a.top/gone — Gone\n\nGone soon.\n\n## §a.top/kept — Kept\n\nKept.\n");
+  const none = run(root, "reworded", "feat");
+  assert.equal(none.exit, 0);
+  assert.match(none.message, /^No first wording was saved/);
+  assert.deepEqual([...new Set(none.promises.map((p) => p.state))], ["unknown"]);
+  assert.equal(run(root, "first-wording", "feat", "--write").exit, 0);
+  assert.deepEqual(run(root, "reworded", "feat").promises.map((p) => [p.id, p.state]), [["§a.top/one", "same"], ["§a.top/gone", "same"], ["§a.top/kept", "same"]], "a promise neither changes isn't listed");
+  say(root, A("Lede.", "One does X, slower.", "Two moves.") + "\n## §a.top/kept — Kept\n\nKept.\n");
+  put(root, `${DIR}/spec/claims/b/other.md`, "# §b/other — Other\n\nOther, later.\n");
+  // A record alone changed since: a decision, and code on a promise the draft never touched.
+  const file = layoutFromEnv() === 2 ? "claims/a/top.json" : "manifest.json", path = join(root, DIR, "spec", file), j = JSON.parse(readFileSync(path, "utf8")), records = layoutFromEnv() === 2 ? j : j.claims;
+  records["§a/top"].code = ["lib/a.txt", "lib/b.txt"];
+  records["§a.top/one"].decisions = [{ id: "dec_00000000-0000-4000-8000-000000000001", statement: "Slower is fine", basis: "delegated", recordedBy: "t", at: "2026-12-23" }];
+  writeFileSync(path, JSON.stringify(j, null, 2) + "\n");
+  const out = run(root, "reworded", "feat"), p = byId(out);
+  assert.deepEqual(Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.state])), { "§a/top": "same", "§a.top/one": "reworded", "§a.top/two": "added", "§a.top/gone": "removed", "§a.top/kept": "same", "§b/other": "added" });
+  assert.deepEqual(p["§a.top/one"].diff.filter((l) => /^[-+]/.test(l)), ["- One does X, faster.", "+ One does X, slower."]);
+  assert.deepEqual(p["§a.top/one"].decisions.map((d) => d.statement), ["Slower is fine"]);
+  assert.ok(p["§a.top/gone"].diff.includes("- Gone soon."));
+  assert.deepEqual(p["§a/top"].diff, []);
+  // Back to the base's words is still a rewording of what was first written.
+  say(root, A("Lede.", "One does X."));
+  assert.equal(byId(run(root, "reworded", "feat"))["§a.top/one"].state, "reworded");
+  for (const [what, make] of Object.entries(RUBBISH).filter(([k]) => k !== "a folder")) {
+    wipe(join(root, DIR, "first-wording"));
+    make(join(root, DIR, "first-wording"));
+    const r = run(root, "reworded", "feat");
+    assert.deepEqual([r.exit, r.firstWording, r.promises.every((x) => x.state === "unknown")], [0, "unreadable", true], what);
+  }
+});
+
+/** A chat's saved file: each step an entry under the one before it, or under `on`. */
+function chat(root, id, steps, where = `home/.pi/agent/sessions/p`) {
+  let last = null, n = 0;
+  const lines = [{ type: "session", version: 3, id, timestamp: "2026-12-23T10:00:00.000Z", cwd: "/x" }];
+  for (const { on, ...e } of steps) { lines.push({ parentId: on ?? last, timestamp: `2026-12-23T10:${String(++n).padStart(2, "0")}:00.000Z`, ...e }); last = e.id; }
+  put(root, `${where}/2026-12-23_${id}.jsonl`, lines.map((l) => JSON.stringify(l)).join("\n") + "\nnot json\n");
+}
+const user = (id, text, more) => ({ type: "message", id, message: { role: "user", content: [{ type: "text", text }] }, ...more });
+const agent = (id, text, ops) => ({ type: "message", id, message: { role: "assistant", content: [{ type: "text", text }, ...(ops ? [{ type: "toolCall", id: `c-${id}`, name: "align", arguments: { ops } }] : [])] } });
+const mark = (id, customType, targetId, data = {}) => ({ type: "custom", id, customType, data: { v: 1, targetId, ...data } });
+const asked = (ask) => [{ op: "create", questions: [{ topic: "T", ask, options: [{ label: "yes", tradeoff: "slow" }, { label: "no" }], recommendation: { choice: "yes", why: "w" } }] }];
+
+test("behind each agreed line: what the user typed and what they had been shown, never a machine's or another's message", () => {
+  const root = project(), long = "w".repeat(2500);
+  chat(root, "chat-1", [
+    user("aaaaaa00", "before the first cited"),
+    agent("bbbbbb01", "Plan one.", asked("Shown first?")),
+    user("aaaaaa01", "yes"),
+    agent("bbbbbb02", "Plan two.", asked("Asked later?")),
+    user("aaaaaa02", "[wake_nudge n1] Scheduled wakeup fired (set 4m ago).\nReason: go"),
+    user("aaaaaa03", "ok, build it"), mark("cccccc01", "sova-overseer-sent", "aaaaaa03"),
+    user("aaaaaa04", "go"), mark("cccccc02", "sova-session-sent", "aaaaaa04"),
+    user("aaaaaa05", "undone words"),
+    { ...user("aaaaaa06", long), on: "cccccc02" }, mark("cccccc03", "sova-baton-sent", "aaaaaa06", { by: "operator" }),
+    user("aaaaaa07", "left off the list"),
+    user("aaaaaa08", "[merge-queue] land it"),
+  ]);
+  put(root, `${DIR}/agreed.md`, `Replies are message ids in chat chat-1.\n\n${["aaaaaa01", "aaaaaa02", "aaaaaa03", "aaaaaa04", "aaaaaa05", "aaaaaa06", "bbbbbb01", "ffffffff", "aaaaaa0"].map((x, i) => `- A${i + 1}. You said (${x}): x`).join("\n")}\n- A10. You said: no id\n- ~~A11. You said (ffffffff): x~~ (replaced 2026-12-23 by A1)\n`);
+  const a = run(root, "reworded", "feat").agreed, src = Object.fromEntries(a.lines.map((l) => [l.id, l.sources[0]]));
+  assert.deepEqual(a.lines.map((l) => (l.state === "cited" ? l.sources[0].state : l.state)), ["user", "not-user", "not-user", "not-user", "user", "user", "not-user", "not-found", "not-found", "unsourced", "replaced"]);
+  assert.deepEqual([src.A1.text, src.A1.at, src.A1.before.text], ["yes", "2026-12-23T10:03:00.000Z", "Plan one."]);
+  assert.deepEqual(src.A1.before.questions.map((q) => [q.ask, q.options, q.recommended]), [["Shown first?", ["yes: slow", "no"], "yes"]], "a question asked later is not shown to it");
+  assert.deepEqual([src.A2.by, src.A3.by, src.A4.by, src.A7.by], ["a wake-up", "the Overseer", "another session", "the agent"]);
+  assert.equal(src.A5.undone, true);
+  assert.deepEqual([src.A6.text.length, src.A6.cut, src.A6.before.text], [2000, "the first 2,000 of 2,500 characters", "Plan two."]);
+  assert.deepEqual(a.unlisted.map((u) => u.id), ["aaaaaa07"]);
+  const text = spawnSync(process.execPath, [CLI, "reworded", "feat", "--root", root], { encoding: "utf8", env: env(root) }).stdout;
+  assert.match(text, /the user's messages no line cites\n.*aaaaaa07/);
+});
+
+test("the chat is looked for in a chat's home and pi's sessions; a worker's brief is no reply; what can't be looked up is said", () => {
+  const root = project(), at = (list) => { put(root, `${DIR}/agreed.md`, list); return run(root, "reworded", "feat").agreed; };
+  const line = (id, m) => `Replies are message ids in chat ${id}.\n- A1. You said (${m}): x\n`;
+  put(root, "home/.pi/agent/sova/chat-homes.json", JSON.stringify({ v: 1, homes: join(root, "home/chats") }));
+  chat(root, "chat-2", [user("aaaaaa01", "yes")], "home/chats/chat-2/sessions");
+  assert.equal(at(line("chat-2", "aaaaaa01")).lines[0].sources[0].state, "user");
+  assert.deepEqual(at("Replies are message ids in chat chat-2.\n").unlisted.map((u) => u.id), ["aaaaaa01"], "a list that cites nothing yet gets them all");
+  chat(root, "chat-3", [{ type: "custom", id: "cccccc01", customType: "subagents-worker-session", data: {} }, user("aaaaaa01", "Build it")]);
+  assert.equal(at(line("chat-3", "aaaaaa01")).lines[0].sources[0].state, "not-user");
+  assert.deepEqual([at(line("chat-9", "aaaaaa01")).chatState, at("- A1. You said (aaaaaa01): x\n").lines[0].sources[0].state], ["not-found", "not-found"]);
+  put(root, "home/.pi/agent/sessions/p/x_chat-4.jsonl", "rubbish\n");
+  assert.equal(at(line("chat-4", "aaaaaa01")).lines[0].sources[0].state, "unreadable");
+  rmSync(join(root, DIR, "agreed.md"));
+  const { exit, agreed } = run(root, "reworded", "feat");
+  assert.deepEqual([exit, agreed.state], [0, "none"]);
+});
+
+test("the marks that say someone else sent a message are the ones `worktree land` goes by, and more", () => {
+  for (const k of Object.keys(LAND_MARKERS)) assert.ok(Object.hasOwn(SENT_MARKERS, k), k);
+  const LAND_REFUSES = ["sova: ", "[from session \"x\" (1), hop 1]\n", "[schedule s1] ", "[topic a tb_1, 1 note] ", "[merge-queue] ", "[merge-queue held note rq_1] ", "[overseer-brief] ", "go ahead: land "];
+  for (const t of LAND_REFUSES) { assert.equal(typedGoAhead(`${t}land it`), null, t); assert.ok(machineSender(`${t}land it`), t); }
+  for (const t of ["[job j1] Background job ended.", "[Team inbox: 1 new]", "[Instruction from coordinator x]", "[link_msg lk_1 lm_1] from x", "[tour_sign_in t1] x", "[playbook_align pr_1] x"]) assert.ok(machineSender(t), t);
+  for (const t of ["land it", "[1] is fine", "[image] this one", "Team inbox is broken", "[draft] keep it"]) assert.equal(machineSender(t), null, t);
+});
+
+test("no other verb reads what is kept beside a draft: the same answers and exits, whatever state it is in; refresh keeps it, deletion takes it", () => {
+  const root = project({ inGit: true });
+  say(root, A("Lede.", "One does X, faster."));
+  git(root, "add", "-A"); git(root, "commit", "-qm", "work");
+  assert.equal(run(root, "evidence", "feat", "--id", "§a.top/one", "--by", "t", "--verification", "read", "--note", "--write").exit, 0);
+  const list = join(root, "approved.txt");
+  writeFileSync(list, "feat\n");
+  const VERBS = [["status", "feat"], ["diff", "feat"], ["check", "feat"], ["evidence", "feat", "--id", "§a.top/one", "--by", "t", "--verification", "v", "--snapshot"], ["promote", "feat", "--all"], ["refresh", "feat"],
+    ["land", "--commit", "HEAD", "--by", "t", "--verification", "v"], ["drafts"], ["prune", "--official"], ["prune", "--approved", list], ["recover"]];
+  const answers = () => [...VERBS.map((v) => JSON.stringify(run(root, ...v)).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "T")), ...[["check"], ["foreign", "--base", "HEAD", "--landing"]].map((v) => { const r = spawnSync(process.execPath, [CORE, ...v, "--root", root, "--json"], { encoding: "utf8", env: env(root) }); return `${r.status} ${r.stdout}`; })];
+  const was = answers(), beside = ["agreed.md", "first-wording"].map((n) => join(root, DIR, n));
+  assert.equal(JSON.parse(was[6]).exit, 0, "it would land");
+  const kinds = Object.entries(RUBBISH);
+  for (let i = 0; i < kinds.length; i += 2) { // two kinds a round, one for each
+    const pair = [kinds[i], kinds[(i + 1) % kinds.length]];
+    pair.forEach(([, make], k) => make(beside[k]));
+    assert.deepEqual(answers(), was, pair.map(([what]) => what).join(", "));
+    for (const p of beside) wipe(p);
+  }
+  put(root, `${DIR}/agreed.md`, "- A1. x\n");
+  put(root, `${DIR}/first-wording/claims/a/top.md`, "junk");
+  // A folder that holds these alone is no draft to any of them.
+  put(root, ".sova/spec/drafts/lonely/agreed.md", "- A1. x\n");
+  put(root, ".sova/spec/drafts/lonely/.gitignore", "/.gitignore\n");
+  assert.deepEqual(answers(), was);
+  // Named, it is as good as not there, and nothing deletes the user's list with it.
+  writeFileSync(list, "lonely\n");
+  for (const v of [["status", "lonely"], ["refresh", "lonely", "--write"], ["evidence", "lonely", "--id", "§a/top", "--by", "t", "--verification", "v", "--note", "--write"], ["migrate", "--draft", "lonely", "--write"], ["first-wording", "lonely", "--write"], ["prune", "--approved", list, "--write"], ["land", "--draft", "lonely", ...VERBS[6].slice(1), "--write"]]) {
+    const [there, never] = ["lonely", "nowhere"].map((n) => { writeFileSync(list, `${n}\n`); const { exit, findings } = run(root, ...v.map((x) => (x === "lonely" ? n : x))); return JSON.stringify([exit, findings]).replaceAll(n, "N"); });
+    assert.equal(there, never, v[0]);
+    assert.match(there, /draft-missing/, v[0]);
+  }
+  assert.equal(readFileSync(join(root, ".sova/spec/drafts/lonely/agreed.md"), "utf8"), "- A1. x\n");
+  writeFileSync(list, "feat\n");
+  // With anything else in it, or closed to reading, a folder is held as it is without them.
+  const held = () => [["drafts"], ["prune", "--official"], VERBS[6]].map((v) => { const j = run(root, ...v); return [j.exit, JSON.stringify(j).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "T")]; });
+  put(root, ".sova/spec/drafts/half/spec/x.md", "x");
+  const half = held();
+  put(root, ".sova/spec/drafts/half/agreed.md", "- A1. x\n");
+  assert.deepEqual(held(), half);
+  assert.notDeepEqual(half.map(([exit]) => exit), [0, 0, 0]);
+  wipe(join(root, ".sova/spec/drafts/half"));
+  if (process.getuid?.() !== 0) {
+    mkdirSync(join(root, ".sova/spec/drafts/shut"), { mode: 0 });
+    assert.deepEqual(held().map(([exit]) => exit), [1, 0, 1], "reported and refused, never a crash");
+    wipe(join(root, ".sova/spec/drafts/shut"));
+  }
+  // Current moves; refresh rewrites the draft around them.
+  put(root, ".sova/spec/claims/b/other.md", "# §b/other — Other\n\nOther, moved.\n");
+  assert.equal(run(root, "refresh", "feat", "--write").rebased, true);
+  assert.deepEqual(beside.map((p) => readFileSync(p.endsWith(".md") ? p : join(p, "claims/a/top.md"), "utf8")), ["- A1. x\n", "junk"]);
+  // An interrupted land is rolled back: the draft's own file comes back, these are not touched.
+  const json = join(root, DIR, "draft.json"), own = readFileSync(json);
+  put(root, ".sova/spec/drafts/.land/f-0", own);
+  put(root, ".sova/spec/drafts/.land/journal.json", JSON.stringify({ format: "sova-spec-draft/1", kind: "land", files: [{ rel: `${DIR}/draft.json`, i: 0, sha256: createHash("sha256").update(own).digest("hex") }] }));
+  writeFileSync(json, "{}");
+  const back = run(root, "recover", "--write");
+  assert.deepEqual([back.exit, readFileSync(json).equals(own)], [0, true], JSON.stringify(back.findings));
+  assert.deepEqual(beside.map((p) => readFileSync(p.endsWith(".md") ? p : join(p, "claims/a/top.md"), "utf8")), ["- A1. x\n", "junk"]);
+  chmodSync(beside[1], 0);
+  const gone = run(root, "prune", "--approved", list, "--write");
+  assert.equal(gone.exit, 0, JSON.stringify(gone.findings));
+  assert.deepEqual(readdirSync(join(root, ".sova/spec/drafts")).filter((n) => n !== ".gitignore"), ["lonely"]);
+});

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { REQUIREMENTS_NS, type DecisionRow } from "../shared/decisions";
 import { provenanceOf, specSlug } from "./decisions";
 import { LOCAL_ONLY_IGNORE } from "./project-worktrees";
+import { setKeptAside } from "../pi-config/extensions/worktrees/draft-files.ts";
 import { readSpecFs, serialize } from "../pi-config/extensions/spec/core/layout.mjs";
 
 /**
@@ -96,11 +97,28 @@ function ensureLocalOnlyIgnore(root: string): void {
   writeFileSync(file, LOCAL_ONLY_IGNORE);
 }
 
+function refuseInFlight(root: string): void {
+  if (existsSync(join(draftsDir(root), ".txn"))) throw new SpecToolError("A spec promotion is pending recovery in this project (drafts/.txn); run the draft tool's recover first.", ["pending-transaction"]);
+}
+
 /** Remove one of Sova's own drafts. Refuses while any promotion is in flight. */
 function removeOwnDraft(root: string, name: string): void {
   if (name !== PROJECT_DRAFT && !name.startsWith(BATCH_PREFIX) && !name.startsWith(CONVERSATION_PREFIX)) throw new Error(`not a Sova draft: ${name}`);
-  if (existsSync(join(draftsDir(root), ".txn"))) throw new SpecToolError("A spec promotion is pending recovery in this project (drafts/.txn); run the draft tool's recover first.", ["pending-transaction"]);
+  refuseInFlight(root);
   rmSync(join(draftsDir(root), name), { recursive: true, force: true });
+}
+
+/** Remove one of Sova's own drafts and `make` it again in its place. What a chat keeps beside it (its agreed list, its
+    first wording) is its only copy, so it stays, whether or not the draft could be made. */
+async function replaceOwnDraft<T>(root: string, name: string, make: () => T | Promise<T>): Promise<T> {
+  refuseInFlight(root);
+  const back = setKeptAside(join(draftsDir(root), name), join(draftsDir(root), `.kept-${name}-${process.pid}-${Date.now()}`));
+  try {
+    removeOwnDraft(root, name);
+    return await make();
+  } finally {
+    back();
+  }
 }
 
 // ---- rendering --------------------------------------------------------------------------------------
@@ -446,13 +464,17 @@ export async function writeProjectDraft(root: string, edit: SpecEdit): Promise<{
  */
 export async function rebuildOwnDraft(root: string, name: string, purpose: string, edit: SpecEdit, opts: { keepEmpty: boolean }): Promise<{ draft: string | null; changed: string[] }> {
   ensureLocalOnlyIgnore(root);
-  removeOwnDraft(root, name);
-  if (!edit.rows.length && !opts.keepEmpty) return { draft: null, changed: [] };
-  await must(root, ["new", name, "--purpose", purpose, "--write"]);
-  const changed = edit.rows.length ? applyToSpecDir(draftSpecDir(root, name), edit) : [];
-  const check = await runDraftTool(root, ["check", name]);
-  if (check.exit === 2) throw new SpecToolError(`the draft does not load: ${findingText(check)}`, findingCodes(check));
-  return { draft: name, changed };
+  if (!edit.rows.length && !opts.keepEmpty) {
+    removeOwnDraft(root, name);
+    return { draft: null, changed: [] };
+  }
+  return replaceOwnDraft(root, name, async () => {
+    await must(root, ["new", name, "--purpose", purpose, "--write"]);
+    const changed = edit.rows.length ? applyToSpecDir(draftSpecDir(root, name), edit) : [];
+    const check = await runDraftTool(root, ["check", name]);
+    if (check.exit === 2) throw new SpecToolError(`the draft does not load: ${findingText(check)}`, findingCodes(check));
+    return { draft: name, changed };
+  });
 }
 
 /**
@@ -466,7 +488,7 @@ export async function rebuildOwnDraft(root: string, name: string, purpose: strin
 export async function rebuildOwnDraftOn(root: string, baseRoot: string | null, name: string, purpose: string, edit: SpecEdit): Promise<{ draft: string; changed: string[] }> {
   if (baseRoot !== null && canonicalDir(baseRoot) === canonicalDir(root)) return rebuildOwnDraft(root, name, purpose, edit, { keepEmpty: true }) as Promise<{ draft: string; changed: string[] }>;
   ensureLocalOnlyIgnore(root);
-  if (existsSync(join(draftsDir(root), ".txn"))) throw new SpecToolError("A spec promotion is pending recovery in this project (drafts/.txn); run the draft tool's recover first.", ["pending-transaction"]);
+  refuseInFlight(root);
   const scratch = join(draftsDir(root), `.build-${name}-${process.pid}-${Date.now()}`);
   try {
     const spec = specDirOf(scratch);
@@ -482,8 +504,7 @@ export async function rebuildOwnDraftOn(root: string, baseRoot: string | null, n
     const changed = edit.rows.length ? applyToSpecDir(draftSpecDir(scratch, name), edit) : [];
     const check = await runDraftTool(scratch, ["check", name]);
     if (check.exit === 2) throw new SpecToolError(`the draft does not load: ${findingText(check)}`, findingCodes(check));
-    removeOwnDraft(root, name);
-    renameSync(join(draftsDir(scratch), name), join(draftsDir(root), name));
+    await replaceOwnDraft(root, name, () => renameSync(join(draftsDir(scratch), name), join(draftsDir(root), name)));
     return { draft: name, changed };
   } finally {
     rmSync(scratch, { recursive: true, force: true });

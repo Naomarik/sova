@@ -45,3 +45,8 @@ export declare function readSpecFs(root: string, specRel?: string, options?: { w
 export declare function gitBlobs(root: string, specs: string[]): Map<string, string | null> | { error: string };
 export declare function readSpecGit(root: string, commit: string, options?: { prefix?: string; specRel?: string; withProse?: boolean; blobs?: typeof gitBlobs }): SpecRead;
 export declare function readRecords(root: string, options?: { specRel?: string; at?: string; prefix?: string }): { layout: Layout; meta: Record<string, unknown>; records: Records } | null;
+/** What a chat keeps beside a draft, in its folder: never read by a landing (agreed.mjs). */
+export declare const AGREED_FILE: "agreed.md";
+export declare const FIRST_WORDING_DIR: "first-wording";
+/** A draft's folder where those and their ignore file are all there is: not a draft. */
+export declare function onlyKeptBeside(dir: string): boolean;

@@ -58,7 +58,8 @@ import { agentSlotReason, backendsOf, routeAll, routeNotice, routeWriter, slotNo
 import { SPEC_WRITER_LABEL, specBackends, specKey } from "../../pi-config/extensions/mode/spec.ts";
 import { NO_HELPER_PROFILE_FLAG, OFF_PROFILE_ID, pickableHelpers, profilesReader, resolveSubagents, type ResolvedSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { readConnectedAccounts } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
-import { CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
+import { AGREED_STATE_ENV, AgreedWatch } from "../../pi-config/extensions/mode/agreed-watch.ts";
+import { AGREED_PROCEDURE_FILE, CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
 import {
   activeOf,
   DEFAULT_MODES,
@@ -236,6 +237,8 @@ export class ModeEngine {
   private reviewRegistered = false;
   private readonly specCensus: CensusHook;
   private readonly specWrites = new SpecWriteGuard();
+  /** What a worker was handed of an agreed list and its promises, and whether it changed since. */
+  private readonly agreedWatch = new AgreedWatch(() => this.env[AGREED_STATE_ENV]);
   private readonly hoistedNotes = new Map<string, string[]>();
   private readonly hoistedProcedure = new Map<string, string>();
   /** The align tool's host (align-tool.ts), registered by the adapter. */
@@ -425,6 +428,8 @@ export class ModeEngine {
       this.alignOptions(this.headStyle ?? now!.style, this.headEagerness ?? now!.eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
       this.workerCardOn(),
+      undefined,
+      this.remoteTarget === undefined,
     );
     return this.port.flag(REPLY_SHAPE_OFF_FLAG) === true ? blocks : withReplyShape(blocks);
   }
@@ -461,7 +466,7 @@ export class ModeEngine {
     const worker = this.workerRole;
     const note = worker
       ? buildModeNote(workerMinorModes(this.told), workerMinorModes(this.active.minorModes), { head: workerMinorModes(head), guides: this.guides }, null, true)
-      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness));
+      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.remoteTarget === undefined);
     const instruction = this.writerInstruction();
     const routeNote =
       !worker && this.active.minorModes.includes("spec") && !head.includes("spec") && !note?.guides.includes("spec") && this.toldWriter !== instruction
@@ -1023,12 +1028,16 @@ export class ModeEngine {
   sessionStart(reason: string | undefined, ctx: ModeCtx): void {
     this.running = false;
     let told = false;
+    let agreedTold = false;
     try {
       told = ctx.branch.procedureTold();
+      agreedTold = ctx.branch.procedureTold(AGREED_PROCEDURE_FILE);
     } catch {
       told = false;
+      agreedTold = false;
     }
-    this.specCensus.reset(told);
+    this.specCensus.reset(told, agreedTold);
+    this.agreedWatch.reset();
     this.toldWriter = undefined;
     this.reviewFlag = this.port.flag(REVIEW_FLAG) === true;
     this.registerReview();
@@ -1157,6 +1166,7 @@ export class ModeEngine {
     this.headEagerness = undefined;
     this.toldEagerness = undefined;
     this.specCensus.rearmProcedure();
+    if (this.workerRole) this.agreedWatch.rearm();
     this.syncHostSection();
   }
 
@@ -1209,13 +1219,15 @@ export class ModeEngine {
     writeLanded(this.env[LANDED_FILE_ENV], this.specCensus.snapshot());
     const text = [forbidden, driftNote(event.toolName, event.input, event.content), census, failure].filter(Boolean).join("\n");
     const parent = event.parentToolCallId;
+    // Not on a call inside another: the model never reads that result.
+    const agreed = this.workerRole && typeof parent !== "string" ? this.agreedWatch.note(event.toolName, event.input, ctx.cwd()) : undefined;
     if (typeof parent === "string" && text) this.hoistedNotes.set(parent, [...(this.hoistedNotes.get(parent) ?? []), text]);
     if (typeof parent === "string" && procedure) this.hoistedProcedure.set(parent, procedure);
     const hoisted = this.hoistedNotes.get(event.toolCallId);
     this.hoistedNotes.delete(event.toolCallId);
     const handedOver = this.hoistedProcedure.get(event.toolCallId) ?? procedure;
     this.hoistedProcedure.delete(event.toolCallId);
-    const all = [[...new Set((hoisted ?? []).flatMap((t) => t.split("\n")))].join("\n"), text, handedOver ? `\n${handedOver}` : ""].filter(Boolean).join("\n");
+    const all = [[...new Set((hoisted ?? []).flatMap((t) => t.split("\n")))].join("\n"), text, handedOver ? `\n${handedOver}` : "", agreed].filter(Boolean).join("\n");
     if (!all) return undefined;
     const structured = event.structuredContent;
     return { content: [...event.content, { type: "text" as const, text: all }], ...(structured !== undefined ? { structuredContent: structured } : {}) };

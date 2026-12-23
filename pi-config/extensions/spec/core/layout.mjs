@@ -14,6 +14,20 @@ import { join, posix } from "node:path";
 export const ROOT_FILE = "manifest.json";
 export const CLAIMS_POINTER = "records live beside each claim file, in claims/**/*.json";
 export const DEFAULT_SPEC = ".sova/spec";
+// What a chat keeps beside a draft, in its folder: the agreed list and the first wording (agreed.mjs). No landing reads them.
+export const AGREED_FILE = "agreed.md", FIRST_WORDING_DIR = "first-wording";
+/** A draft-named folder where those and their ignore file are all there is: not a draft to any reader. With anything
+ *  else beside them, or unreadable, it counts as it would without them. */
+export function onlyKeptBeside(dir) {
+  let names;
+  try {
+    // An ordinary draft costs one stat: this is asked of every draft on every pass.
+    if (lstatSync(join(dir, "draft.json"), { throwIfNoEntry: false })) return false;
+    names = readdirSync(dir);
+  } catch { return false; }
+  const kept = [AGREED_FILE, FIRST_WORDING_DIR];
+  return names.some((n) => kept.includes(n)) && names.every((n) => kept.includes(n) || n === ".gitignore");
+}
 const ID_RE = /^§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?\/[a-z][a-z-]*$/;
 const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const toPosix = (p) => String(p).split("\\").join("/");

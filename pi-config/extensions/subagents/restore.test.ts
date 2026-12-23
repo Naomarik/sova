@@ -18,6 +18,7 @@ import { resolvedModel } from "./worker-transcript.ts";
 import { MODE_WORKER_EVENT } from "../mode/events.ts";
 import { WAKE_DIR_ENV, cancelWakesBefore, readWakeRecords } from "./wake-store.ts";
 import { profileOff } from "./tests/profile-off.ts";
+import { C, CD, LIST, put, tree as agreedTree } from "./tests/agreed-tree.ts";
 
 const SNAPSHOT = "subagents:workers-snapshot";
 const NO_POLICY_FILE = path.join(os.tmpdir(), "subagents-tests-absent-policy.json");
@@ -194,6 +195,43 @@ test("branches: only the active branch's workers are listed; the Σ covers every
 	assert.deepEqual(m.snapshot().workers.map((w: any) => w.id), ["ag_01", "ag_02", "ag_03"]);
 	assert.deepEqual([m.snapshot().workerUsage.input, m.snapshot().workerUsage.workers], [147, 3]);
 	await m.shutdown();
+});
+
+test("resume: a spec worker starts with its agreed list and the promises it was given as they are now, said in the answer", async () => {
+	const t = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C}\n${CD}` } } });
+	const agentDir = path.join(t.root, "agent");
+	fs.mkdirSync(agentDir);
+	const inherited = process.env.SOVA_SHARED_DIR;
+	process.env.SOVA_SHARED_DIR = path.join(t.root, "shared");
+	const spec = { version: 1, minorModes: ["spec"], prompt: "SPEC BLOCK" };
+	const file = sessionFile();
+	try {
+		const first = manager(file, { agentDir });
+		first.ctx.cwd = t.root;
+		first.start();
+		first.bus.emit(MODE_WORKER_EVENT, spec);
+		await first.call("agent_spawn", { prompt: "Build §a.b/c", name: "solo", tools: ["read", "bash"] });
+		first.workers[0].identify("/nowhere/solo.jsonl");
+		await new Promise((r) => setTimeout(r, 150));
+		first.workers[0].settle();
+		await new Promise((r) => setTimeout(r, 150));
+		const now = C.replace("Words", "New words");
+		put(t.claims("feature-x", "a/b.md"), `${now}\n${CD}`);
+		const m = manager(file, { agentDir });
+		m.ctx.cwd = t.root;
+		m.start();
+		m.bus.emit(MODE_WORKER_EVENT, spec);
+		await until(() => (m.snapshot()?.workers ?? []).length === 1, "restored worker");
+		const out = (await m.call("agent_resume", { id: "ag_01" })).content[0].text;
+		const runner = m.workers.at(-1);
+		assert.ok(runner.systemPrompt.includes(LIST) && runner.systemPrompt.includes(now) && !runner.systemPrompt.includes("Words of cd"));
+		assert.equal(runner.afterTask, undefined, "nothing is sent to it");
+		assert.match(out, /Handed to ag_01: draft feature-x, 2 agreed lines and 1 promise/);
+		assert.deepEqual(fs.readdirSync(path.join(t.root, "shared/reports/feature-x")), ["solo.md"], "the report it had");
+		await m.shutdown();
+	} finally {
+		if (inherited === undefined) delete process.env.SOVA_SHARED_DIR; else process.env.SOVA_SHARED_DIR = inherited;
+	}
 });
 
 test("resume: idle in its own session, no prompt, no completion; usage kept as a base; recorded", async () => {

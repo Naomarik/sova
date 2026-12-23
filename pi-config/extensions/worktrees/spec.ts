@@ -9,6 +9,7 @@ import { execFile } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { carryDraftFolder, copyDraftParts, putBackDraftParts } from "./draft-files.ts";
 import { type Git, mergeTreeOf } from "./git.ts";
 import { isDraftPath, nonDraftConflicts, ownDrafts } from "./own-drafts.ts";
 import { KEEP_LOCAL, setAsideDrafts, takeBackSetAside } from "./set-aside.ts";
@@ -197,15 +198,13 @@ export async function landDocs(git: Git, req: { path: string; branch: string; ta
 		return !!m && !(req.targetDrafts ? nonDraftConflicts(m.conflicts) : m.conflicts).length;
 	};
 	if (!(await clean(head))) return { state: "none" };
-	// The own drafts as they are, kept: a docs commit taken back puts them back byte for byte.
+	// The own drafts' files as they are, kept: a docs commit taken back puts them back byte for byte. What a chat keeps
+	// beside a draft (draft-files.ts) is neither copied nor touched.
 	const keep = mkdtempSync(join(tmpdir(), "worktree-docs-"));
 	try {
-		for (const n of own) cpSync(join(req.path, DRAFTS, n), join(keep, n), { recursive: true });
+		for (const n of own) copyDraftParts(join(req.path, DRAFTS, n), join(keep, n));
 		const putBack = () => {
-			for (const n of own) {
-				rmSync(join(req.path, DRAFTS, n), { recursive: true, force: true });
-				cpSync(join(keep, n), join(req.path, DRAFTS, n), { recursive: true });
-			}
+			for (const n of own) putBackDraftParts(join(keep, n), join(req.path, DRAFTS, n));
 		};
 		// Into the main branch, the branch's own drafts in Git are set aside first (kept as local files): the main branch
 		// never gets one, and the draft lands as it is on disk.
@@ -336,7 +335,8 @@ export function specLines(r: MergeSpecReport, said?: Set<string>): string[] {
 /**
  * Decisions agreed in the main checkout ride with a new worktree's branch (§chat.worktrees/tool): each draft there
  * holding a record not yet official that carries `agreed` is copied, whole, into the new worktree's drafts, unless
- * one of that name is there already, so it becomes official when that branch lands. The main checkout keeps its copy.
+ * one of that name is there already, so it becomes official when that branch lands. An agreed list or first wording
+ * beside it goes along; one that can't be copied stops nothing. The main checkout keeps its copy.
  * Read through the draft tool (`drafts`) and the spec's own record reader. → the names copied
  */
 export async function carryAgreedDrafts(git: Git, req: { from: string; to: string }, opts: { coreDir?: string; node?: Node } = {}): Promise<string[]> {
@@ -355,7 +355,7 @@ export async function carryAgreedDrafts(git: Git, req: { from: string; to: strin
 		if (!name || !pending.length || existsSync(join(req.to, DRAFTS, name))) continue;
 		const spec = readSpecFs(top, `${DRAFTS}/${name}/spec`);
 		if (spec?.state !== "present" || !pending.some((id) => spec.records?.[id]?.agreed)) continue;
-		cpSync(join(top, DRAFTS, name), join(req.to, DRAFTS, name), { recursive: true, errorOnExist: true });
+		carryDraftFolder(join(top, DRAFTS, name), join(req.to, DRAFTS, name));
 		out.push(name);
 	}
 	return out;

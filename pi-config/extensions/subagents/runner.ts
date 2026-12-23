@@ -74,6 +74,11 @@ export interface SpawnOptions {
 	name: string;
 	task: string;
 	/**
+	 * Sent after the task in the first message, and no part of it: the promises Sova hands a spec worker
+	 * (agreed-handout.ts). `task` alone is what the records, the roster and a successor repeat.
+	 */
+	afterTask?: string;
+	/**
 	 * A team member created with its role and no task (§app.teams/briefing): no first message, no
 	 * process at creation. Its coordinator's first instruction starts it (`task` is empty).
 	 */
@@ -118,6 +123,8 @@ export interface SteerResult {
 	reason?: string;
 	/** Not ok, but the message may have been delivered all the same (no answer came). */
 	unknown?: true;
+	/** What was handed over with it (agreed-handout.ts handedLine), for the answer; absent: nothing was. */
+	handed?: string;
 }
 
 export function summarizeToolCall(name: string, args: Record<string, any>): string {

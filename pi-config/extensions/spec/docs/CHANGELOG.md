@@ -1507,6 +1507,50 @@ hashes are not on master; they are listed only to map old references.
     output and was repeated without tuning. Unlike the final dev run, the held-out run preceded
     the fix that lets `where` find test names recorded only in check data.
 
+### 2026-12-23
+
+**Spec mode keeps what the user agreed** (branch `feat/spec-agreed`, alignment al_1; not on master yet).
+
+- Goal: 1 (decide what we build before we build it) and 4 (code and spec agree after building). A chat lists what
+  the user decided, each line with the message it came from, builds against it, and shows each difference
+  before it calls the work done. Constraint 1 holds for the texts and the tools, which name no project; the hand-out to
+  workers and the lookup of cited messages read Sova's and pi's own files. Constraint 5: the three things kept
+  beside a draft never land, and nobody keeps them up to date.
+- Changed:
+  - `AGREED.md` (new, chats only, 1,000 words, its cap): the list, the first wording, the division, the check, the card
+    of differences. `WRITING.md` names it and drops a few words to stay under its cap (1,289 of 1,290).
+  - `mode/prompt.ts`: `SPEC_AGREED_PARAGRAPH` (140 words, cap 150) after a chat's spec block; never a worker's, nor where
+    the chat's tools run on another machine. `spec-mode.md` is unchanged.
+  - `mode/spec-guard.ts`: a chat's hand-over is `WRITING.md`, then `AGREED.md`, tracked apart; a compaction re-arms both.
+  - `core/sova-spec-draft.mjs`: `first-wording NAME [--write]` saves the promises as first written, once, and keeps
+    the list and that copy out of Git with an untracked `.gitignore` in the draft's folder; `reworded NAME` compares them
+    with the draft now and shows the real message behind each agreed line (`core/agreed.mjs`, `core/replies.mjs`,
+    new). A folder that holds only these files is no draft to any command (`core/layout.mjs` `onlyKeptBeside`).
+  - `subagents/agreed-handout.ts`, `mode/agreed-watch.ts` (new): Sova hands each spec worker the list and its
+    promises, word for word, and tells a worker with a census when they change. A team that builds from a list is always
+    briefed by its coordinator, whatever the Team briefing setting is; the setting's hint says so.
+  - `worktrees/draft-files.ts` (new): what counts as a draft's own files. Landing, readiness and the merge queue read
+    and copy only those, and no copy or restore of a draft loses the rest. Rebuilding a conversation's draft used to
+    delete its whole folder; it now keeps them too.
+  - `DRAFTS.md`, `README.md`, `core/README.md`, `MODE.md`, `.sova/spec/USAGE.md`, the site's Spec and Teams pages.
+- Limits:
+  - Everything asked of a chat or a worker is instruction; nothing enforces it, and no real model has followed it yet.
+  - Where a project keeps drafts in Git, the list counts as an uncommitted file until `first-wording --write` has run,
+    and still does where the draft's folder already has an ignore file that doesn't cover it.
+  - A coordinator whose members' work trees hold two differing copies of one draft isn't told of a later change to the second.
+- §: 32, by `sova-spec.mjs foreign --base HEAD --spec .sova/spec/drafts/spec-agreed/spec` on the draft, base `7fa24482a`.
+  - Created: +§tools/spec-agreed, +§tools.spec-agreed/check, +§tools.spec-agreed/differences-card,
+    +§tools.spec-agreed/division, +§tools.spec-agreed/every-spec-chat, +§tools.spec-agreed/first-wording,
+    +§tools.spec-agreed/handout, +§tools.spec-agreed/list, +§tools.spec-agreed/never-lands,
+    +§tools.spec-agreed/reports, +§tools.spec-agreed/stop-and-ask.
+  - Changed: §app.requirements/conversation-drafts, §app.team-briefing/mode, §app.team-briefing/switch,
+    §app.teams/briefing, §app.teams/requests, §app.worker-restore/resume, §app/teams, §chat.alignment/worker-handoff,
+    §chat.mode-menu/team-briefs, §chat.mode-menu/workers, §chat.worktrees/drafts-safety-net,
+    §chat.worktrees/landing-specs, §design.copy-deck/settings-experimental, §site.docs/spec-mode, §site.docs/teams,
+    §teams.defaults/coordinator, §teams.defaults/coordinator-assigns, §tools.spec/main-checkout-drafts,
+    §tools.spec/mode-reading, §tools.spec/no-turn-end-check, §tools.spec/writing-on-demand.
+- Numbers: none measured; no ranking or reading command changed. The replay suite was not run on the branch.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -1763,3 +1807,11 @@ The tools are Node standard library only. Nothing is installed.
     separate from `--whole`. Don't write derived `replacedBy` back into records. `where` and `toc`
     references are current too.
     A `where` topic row can carry `because` for matches on decision text or a named test.
+25. **The agreed list** (branch `feat/spec-agreed`). Copy every `core/*.mjs` again, the new `agreed.mjs` and `replies.mjs`
+    included (and `agreed.d.mts` if a TypeScript host imports it), and take `AGREED.md` together with `WRITING.md`, which now
+    names it. No data migration, and no existing command's exit codes change: a draft with no `agreed.md` or `first-wording/` is an
+    ordinary draft. A project that points its agents at `WRITING.md` without the mode sends its chats to `AGREED.md` too; its
+    hand-out to workers is Sova's, so elsewhere the chat pastes the list and the promises into each brief. A merge process
+    of your own reads and copies only a draft's own files (`draft.json`, `base/`, `spec/`, `evidence/`) and never deletes the
+    rest of its folder. In a project that keeps drafts in Git, `first-wording NAME --write` writes an untracked
+    `.gitignore` in that draft's folder; never commit it, `agreed.md` or `first-wording/`.

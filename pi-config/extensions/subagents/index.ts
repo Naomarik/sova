@@ -45,6 +45,10 @@ import {
 	checkStandingRoles,
 	synthesizedMember,
 	workerSuccessorTask,
+	agreedCoordinatorTask,
+	agreedTeamLine,
+	kindText,
+	chatTasksText,
 	noEditLine,
 	type AssignmentEntryData,
 	type PersistedMember,
@@ -121,6 +125,8 @@ import { canonicalClaudeId, claudeBareId, claudeOffer, unverifiedClaudeNote } fr
 import { CLAUDE_CODE_BACKEND, PROVIDER as CLAUDE_CLI_PROVIDER, claudeOnPi, continuationMessage, continuationOptions, continuationTools, seedContinuationSession } from "./claude-workers.ts";
 import { readConnectedAccounts } from "./builtin-profiles.ts";
 import { workerSpecBrief, writesCode } from "./spec-brief.ts";
+import { draftsFor, handedLine, specRootOf, startHandout, steerHandout, type Handed } from "./agreed-handout.ts";
+import { AGREED_STATE_ENV, readAgreedState, writeAgreedState } from "../mode/agreed-watch.ts";
 import { usageOut } from "../provider-limits/usage-out.ts";
 import { PROJECT_TOOLS_FILE_ENV, PROJECT_TOOLS_WORKER_SLOT, writeWorkerToolsFile } from "../mode/project-tools.ts";
 import { restoreActive as restoreWorktrees, treeOf, workerCwdRefusal as worktreeCwdRefusal, type WorktreesActive } from "../worktrees/state.ts";
@@ -334,6 +340,8 @@ export function refuseUnrouted(members: readonly Record<string, unknown>[], defa
 	});
 	if (missing.length) throw new Error(missing.join(" "));
 }
+/** How much of the chat's tasks one inbox item carries to a coordinator (an item's body is cut at 8,000). */
+const CHAT_TASK_ITEM_CHARS = 7500;
 const TEAM_CREATE_KEYS = ["name", "objective", "defaults", "members"] as const;
 const TEAM_ADD_KEYS = ["team", "members"] as const;
 /** team_create's and team_add's arguments as read: members from a JSON string, then checkTeamKeys. */
@@ -640,7 +648,7 @@ interface BatchRequest {
 	specs: Spec[];
 	groupLabel?: string;
 	/** Team membership per spec (same order); every member gets an identity and mailbox, and the member tools where its backend can load them (memberTooling). */
-	team?: { teamId: string; teamName: string; members: TeamIdentity[] };
+	team?: { teamId: string; teamName: string; members: TeamIdentity[]; /** It builds from an agreed list: the drafts, and at its creation its members' work trees (later the coordinator's own record has them). */ agreed?: { drafts: readonly string[]; roots?: readonly string[] } };
 	/**
 	 * Runs after every factory returned and before the batch is published. Throwing
 	 * rolls the whole batch back exactly like a factory failure.
@@ -652,6 +660,10 @@ interface BatchRequest {
 	 * hosted, and its durable record is written only once it is up (resumeWorker).
 	 */
 	resume?: { id: string; groupId: string; groupLabel: string; sessionId?: string; sessionFile?: string; startedAt?: number };
+	/** team_succeed: the member this one takes over from; the promises it was handed are the successor's too. */
+	succeeds?: string;
+	/** Each spec's own task without its team header (same order): what its § are read from. */
+	briefs?: (string | undefined)[];
 	/** Who asks, for the running-limit refusal's wording (default: agent_spawn's). */
 	need?: RunningNeed;
 }
@@ -967,6 +979,25 @@ export function registerSubagents(
 		const dir = sharedFolder();
 		try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); } catch { /* named all the same */ }
 		return `Shared folder (this chat and all its workers read and write it; put briefs and reports here): ${dir}`;
+	};
+	/** A worker's session-qualified id: the sandbox's owner of its scope, and the name of its state files. */
+	const workerKey = (id: string) => `${sessionKey().slice(0, 112)}-${id}`;
+	/** What a spec worker was handed of the agreed list and its promises (agreed-handout.ts): its own file, durable across a reload and a resume. */
+	const agreedFile = (id: string) => path.join(agentDir(), SPEC_HOOK_STATE, "agreed", `${workerKey(id)}.json`);
+	/** What the hand-out of a worker's start came to, for the answer that names it. */
+	const handedAtStart = new WeakMap<Worker, Handed[]>();
+	/** One line per different hand-out, naming its workers; none when nobody was handed anything. */
+	const handedLines = (workers: readonly Worker[]): string[] => {
+		const by = new Map<string, { ids: string[]; handed: Handed[] }>();
+		for (const a of workers) {
+			const handed = handedAtStart.get(a);
+			if (!handed?.length) continue;
+			const key = JSON.stringify(handed);
+			const same = by.get(key);
+			if (same) same.ids.push(a.id);
+			else by.set(key, { ids: [a.id], handed });
+		}
+		return [...by.values()].map((h) => handedLine(h.ids.join(", "), h.handed)!);
 	};
 	/** A coordinated member's own note folder, `<shared>/teams/<session key>/<team_id>/<role slug>`. */
 	const memberNoteDir = (teamId: string, role: string): string => noteDirOf(handoffDir(sharedTeamsDir(sharedFolder()), sessionKey(), teamId), role);
@@ -1668,8 +1699,6 @@ export function registerSubagents(
 			if (denied) throw new Error(spawnRefusal(denied));
 			return claudeOnPi(spec);
 		});
-		/** A worker's session-qualified id: the sandbox's owner of its scope. */
-		const workerKey = (id: string) => `${sessionDirKey(ctx.sessionManager.getSessionId?.(), unsavedSessionKey).slice(0, 112)}-${id}`;
 		const total = specs.reduce((sum, s) => sum + (s.count ?? 1), 0);
 		if (
 			!Number.isInteger(total) ||
@@ -1801,7 +1830,8 @@ export function registerSubagents(
 				if (modePrompt || handout) prepared = { ...prepared, systemPrompt: [prepared.systemPrompt ?? spec.systemPrompt, modePrompt, handout].filter(Boolean).join("\n\n") };
 				return { spec, cwd, model: spec.model, tools: spec.tools, systemPrompt: spec.systemPrompt, mcp,
 					extensions: undefined, forkSession: undefined, backend, prepared, flags: undefined,
-					givenModes: modePrompt ? givenModesOf(modes!) : [], plan: planGiven, landed: false, projectToolsFile: undefined };
+					givenModes: modePrompt ? givenModesOf(modes!) : [], plan: planGiven, landed: false, projectToolsFile: undefined,
+					agreedRoot: specInPrompt ? specRootOf(cwd) : undefined, getsAgreed: specInPrompt };
 			}
 			if (spec.backendOptions !== undefined) throw new Error("backendOptions are not supported by the pi backend.");
 			const definition = spec.agentType !== undefined ? loadDefinition(spec.agentType) : undefined;
@@ -1875,6 +1905,9 @@ export function registerSubagents(
 				// Its census (spec-worker.ts, or a tree-config worker's mode slot) writes what landed.
 				landed: specOn && !remote && writesCode(tools) && (!treeConfig || !!treeConfig.modeExtension),
 				projectToolsFile,
+				// Where its agreed list and promises are (agreed-handout.ts): a worker that gets the spec block, on this machine.
+				agreedRoot: remote ? undefined : specRootOf(cwd),
+				getsAgreed: !remote && member?.duty !== "monitor" && (specInPrompt || (specOn && !!treeConfig?.modeExtension)),
 			};
 		});
 		const resuming = request.resume;
@@ -1888,8 +1921,10 @@ export function registerSubagents(
 		let committed = false;
 		let abandoned = false;
 		const earlySettled = new Set<Worker>();
+		/** Report files this batch took: given back if it is rolled back. */
+		const reports: string[] = [];
 		try {
-			for (const [index, { spec, cwd, model, tools, systemPrompt, mcp, extensions, forkSession, backend, prepared: backendPrepared, flags, treeConfig, givenModes, plan: planGiven, landed, projectToolsFile }] of prepared.entries()) {
+			for (const [index, { spec, cwd, model, tools, systemPrompt, mcp, extensions, forkSession, backend, prepared: backendPrepared, flags, treeConfig, givenModes, plan: planGiven, landed, projectToolsFile, agreedRoot, getsAgreed }] of prepared.entries()) {
 				for (let i = 0; i < (spec.count ?? 1); i++) {
 					const base = spec.name ?? spec.agentType ?? "agent";
 					const id = resuming ? resuming.id : `ag_${String(++counter).padStart(2, "0")}`;
@@ -1912,20 +1947,40 @@ export function registerSubagents(
 					const toolsEnv = projectToolsFile ? { ...landedEnv, [PROJECT_TOOLS_FILE_ENV]: projectToolsFile } : landedEnv;
 					// Every worker, any backend, learns the chat's shared folder (shared-folder.ts); a
 					// backend's own prepared env is kept under it, never replaced.
-					const env: Record<string, string> = { ...(backendPrepared?.env as Record<string, string> | undefined), ...toolsEnv, [SHARED_DIR_ENV]: sharedFolder() };
 					const name = (spec.count ?? 1) > 1 ? `${base}-${i + 1}` : base;
+					// The agreed list and its promises, as its work tree's drafts have them now; what it had before, for a
+					// resume and a successor. A worker with none starts exactly as it would without this.
+					const prior = !getsAgreed ? undefined : resuming ? readAgreedState(agreedFile(id)) : request.succeeds ? readAgreedState(agreedFile(request.succeeds)) : undefined;
+					// A coordinator's list is in its members' work trees, wherever it runs itself.
+					const divides = teamMember?.duty === "coordinator" ? request.team?.agreed : undefined;
+					const roots = divides?.roots ?? (divides && prior?.roots.length ? prior.roots : agreedRoot === undefined ? [] : [agreedRoot]);
+					const given = !getsAgreed || !roots.length ? undefined : startHandout({
+						roots, ...(divides ? { only: divides.drafts } : {}), reportsDir: path.join(sharedFolder(), "reports"), resumed: !!resuming,
+						worker: { name: teamMember?.role ?? name, coordinator: teamMember?.duty === "coordinator", divides: divides !== undefined, teamAsk: tooling === "pi", writes: writesCode(tools ?? [...BUILTIN_TOOLS]), unbriefed: teamMember?.unbriefed === true },
+						brief: request.briefs?.[index] ?? spec.prompt, context: `${spec.prompt}\n${spec.systemPrompt ?? ""}`,
+						prior,
+					});
+					// Kept with no list too: one written later reaches the worker with its next brief or instruction.
+					if (given) writeAgreedState(agreedFile(id), given.state, true);
+					if (given && !resuming) reports.push(...Object.values(given.state.drafts).flatMap((d) => (d.report ? [d.report] : [])));
+					const standing = (own: string | undefined, ...more: (string | undefined)[]) => [own, given?.standing, ...more].filter(Boolean).join("\n\n") || undefined;
+					const agreedEnv = given ? { [AGREED_STATE_ENV]: agreedFile(id) } : undefined;
+					const env: Record<string, string> = { ...(backendPrepared?.env as Record<string, string> | undefined), ...toolsEnv, ...agreedEnv, [SHARED_DIR_ENV]: sharedFolder() };
 					const runner = (backend?.create ?? createRunner)(
 						{
 							model,
 							effort: spec.effort ?? (backend ? undefined : ctx.thinkingLevel),
 							tools,
-							systemPrompt,
+							systemPrompt: standing(systemPrompt),
 							extensions,
 							forkSession,
 							...(mcp ? { mcp } : {}),
 							backendOptions: spec.backendOptions,
 							...(flags ? { flags } : {}),
 							...backendPrepared,
+							// Another backend sends only the task, so its promises stand in its instructions.
+							...(backend && given?.standing ? { systemPrompt: standing((backendPrepared as { systemPrompt?: string } | undefined)?.systemPrompt ?? spec.systemPrompt, given.brief) } : {}),
+							...(!backend && given?.brief ? { afterTask: given.brief } : {}),
 							backend: spec.backend ?? "pi",
 							...(env ? { env } : {}),
 							...(treeConfig ? { sessionDir: treeConfig.sessionDir } : {}),
@@ -1946,6 +2001,7 @@ export function registerSubagents(
 						},
 					);
 					group.agents.push(runner);
+					if (given?.handed.length) handedAtStart.set(runner, given.handed);
 					workerModes.set(runner, givenModes);
 					if (planGiven !== undefined) workerPlans.set(runner, { ...planGiven });
 					if (sandboxNotes[index] !== undefined) workerSandbox.set(runner, sandboxNotes[index]!);
@@ -1975,6 +2031,7 @@ export function registerSubagents(
 			// disposal) ends only at confirmed termination, never because a kill
 			// promise resolved early or the caller stopped waiting.
 			for (const worker of group.agents) rollingBack.add(worker);
+			for (const file of reports) fs.rmSync(file, { force: true });
 			const cleanup = group.agents.map(async (worker) => {
 				try { await worker.kill("spawn batch rolled back after factory failure"); }
 				catch { await worker.dispose(); }
@@ -2041,10 +2098,19 @@ export function registerSubagents(
 	 * ahead of queued ones (never the one in flight), and "still starting" is waited out while live.
 	 */
 	const lanes = new DeliveryLanes();
-	const laneSteer = (a: Worker, message: string, mode: SteerMode | undefined, signal?: AbortSignal): Promise<SteerResult> =>
+	const laneSteer = (a: Worker, message: string, mode: SteerMode | undefined, signal?: AbortSignal, instruction = false): Promise<SteerResult> =>
 		lanes.run(a.id, async () => {
 			if (signal?.aborted) return { ok: false, unknown: true, reason: "steering wait cancelled; delivery unknown — worker was not stopped; inspect status/transcript before retrying" } as SteerResult;
-			return await steerUntilTaken(() => a.steer(message, signal, mode), () => !shuttingDown && !a.isFinished() && !a.isStopping?.(), { signal }) as SteerResult;
+			// Its turn in the lane has come: the promises are added as the draft has them now, after what was delivered before.
+			const file = instruction ? agreedFile(a.id) : undefined;
+			const state = file ? readAgreedState(file) : undefined;
+			const added = state ? steerHandout(state, message) : undefined;
+			const text = added?.text ? `${message}\n\n${added.text}` : message;
+			const taken = await steerUntilTaken(() => a.steer(text, signal, mode), () => !shuttingDown && !a.isFinished() && !a.isStopping?.(), { signal }) as SteerResult;
+			// Only what was taken counts as given: a refused instruction is added to again when it is sent again.
+			if (taken.ok && added && (added.text || state!.unbriefed)) writeAgreedState(file!, added.state);
+			else if (!taken.ok && !taken.unknown) for (const report of added?.reports ?? []) fs.rmSync(report, { force: true });
+			return taken.ok && added?.handed.length ? { ...taken, handed: handedLine(a.id, added.handed) } : taken;
 		}, { jump: mode === "redirect" });
 	/** Members whose first instruction was just accepted: the run in flight is the brief's, so their held items go out in it. */
 	const briefingRuns = new Set<string>();
@@ -2090,7 +2156,8 @@ export function registerSubagents(
 		const action = teams.recordAction(a.id, kind ?? mode ?? "steer", source, message);
 		if (action) scheduleRefresh();
 		try {
-			const accepted = await laneSteer(a, message, mode, signal);
+			// A handover's words are Sova's own; every other steer here is an instruction.
+			const accepted = await laneSteer(a, message, mode, signal, kind !== "handover");
 			if (accepted.ok) {
 				teams.settleAction(action, "accepted-or-queued");
 				// The main thread's steers are assignments too: the coordinator's roster lists them.
@@ -3314,6 +3381,7 @@ export function registerSubagents(
 		if (!list.length) return [];
 		// The switch on, a brief the coordinator wrote is an assignment too: the heading says what it may not
 		// do instead of what it may not replace (§app.teams/briefing).
+		const agreed = teams.find(teamId).coordination?.agreed !== undefined;
 		const briefed = list.some((m) => m.taskFrom === "coordinator" || m.unbriefed === true);
 		return [
 			briefed
@@ -3321,11 +3389,12 @@ export function registerSubagents(
 				: "  Assignments from the main thread (the work you route; never replace or cancel it):",
 			...list.flatMap((m) => [
 				`    ${m.workerId} ${m.role}:`,
+				...(agreed ? [`      ${kindText(m)}`] : []),
 				// With the switch off a member's task came from the chat and the roster prints it as it always has:
 				// the author's line appears only for a brief the coordinator wrote (§app.teams/briefing).
 				...(m.task
 					? [...(m.taskFrom === "coordinator" ? [`      ${assignmentLabel(m)}`] : []), ...assignmentText(m.task, m.role).split("\n").map((line) => `      | ${line}`)]
-					: [m.unbriefed ? "      waiting for its brief: it does nothing until you send one" : "      (not known in this session; ask the member with team_msg)"]),
+					: [m.unbriefed ? `      waiting for its brief: it does nothing until you send one${m.chatTask ? `; the task the chat wrote for it, yours to divide:\n${m.chatTask.trim().split("\n").map((line) => `      | ${line}`).join("\n")}` : ""}` : "      (not known in this session; ask the member with team_msg)"]),
 				...(m.steers.length
 					? [
 						`      ${bindingSteersLabel(m.role, m.inheritedFrom)}`,
@@ -3561,7 +3630,7 @@ export function registerSubagents(
 					const text = [`[Instruction from coordinator ${me.role} (${me.workerId}), ${info.team.id}${where.forwardedFrom ? ` — sent to ${where.forwardedFrom.role} (${where.forwardedFrom.workerId}), whom you succeeded` : ""}]`, request.message].join("\n");
 					const accepted = await deliverToMember(target, text, request.mode, "orchestrator", request.mode ?? "steer", { kind: "instruction", from: me.role, fromId: me.workerId, text: request.message });
 					if (!accepted.ok) throw new Error(`Cannot steer ${target.role} (${target.workerId}): ${accepted.reason}`);
-					reply({ ok: true, text: `Accepted or queued for ${target.role} (${target.workerId})${where.forwardedFrom ? ` — ${where.forwardedFrom.role} (${where.forwardedFrom.workerId}) was replaced: forwarded to its successor` : ""}; this is not execution or completion. Verify with team_roster.`, details: { workerId: target.workerId, mode: request.mode ?? "default", ...(where.forwardedFrom ? { forwardedFrom: where.forwardedFrom.workerId } : {}) } });
+					reply({ ok: true, text: `Accepted or queued for ${target.role} (${target.workerId})${where.forwardedFrom ? ` — ${where.forwardedFrom.role} (${where.forwardedFrom.workerId}) was replaced: forwarded to its successor` : ""}; this is not execution or completion. Verify with team_roster.${accepted.handed ? ` ${accepted.handed}` : ""}`, details: { workerId: target.workerId, mode: request.mode ?? "default", ...(where.forwardedFrom ? { forwardedFrom: where.forwardedFrom.workerId } : {}) } });
 					return;
 				}
 				case "roster": {
@@ -3847,8 +3916,9 @@ export function registerSubagents(
 			// Its duty and routing come from the team's recorded members (a coordinator duty makes the team coordinated).
 			const recorded = teams.memberInfo(id);
 			const duty = recorded?.member.duty;
+			const agreed = recorded?.team.coordination?.agreed;
 			team = {
-				teamId: manifest.team.teamId, teamName,
+				teamId: manifest.team.teamId, teamName, ...(agreed ? { agreed: { drafts: agreed } } : {}),
 				members: [{
 					role: manifest.team.role, orchestrator: manifest.team.orchestrator === true || launch.orchestrator === true,
 					...(duty ? { duty } : {}), ...(recorded?.team.coordination && duty !== "coordinator" ? { coordinated: true } : {}),
@@ -3945,7 +4015,8 @@ export function registerSubagents(
 			refresh();
 		}
 	};
-	const resumedText = (a: Worker) => {
+	const resumedText = (a: Worker) => [resumedHow(a), ...handedLines([a])].join("\n");
+	const resumedHow = (a: Worker) => {
 		const paused = pausedMonitorTeam(a.id);
 		if (continuedFiles.has(a.id)) {
 			const earlier = continuedFiles.get(a.id);
@@ -4070,6 +4141,7 @@ export function registerSubagents(
 				[
 					`Started ${group.agents.length} background subagent(s) in ${groupId} (${label}). Task acceptance is asynchronous; inspect status for startup failures.`,
 					...retiredWebLines(specs),
+					...handedLines(group.agents),
 					remoteNotice(ctx),
 					sharedFolderLine(),
 					...unverifiedClaudeModels(group.agents),
@@ -4200,7 +4272,7 @@ export function registerSubagents(
 			const a = findAgent(params.id);
 			const accepted = await steerWorker(a, params.message, params.mode, signal, "parent");
 			if (!accepted.ok) throw new Error(accepted.unknown ? `Steer to ${a.id}: ${accepted.reason}` : `Cannot steer ${a.id}: ${accepted.reason}`);
-			return result(`Accepted or queued new instructions for ${a.id} (${a.name}); this does not confirm execution or completion.`, { id: a.id, steerCount: a.steerCount });
+			return result(`Accepted or queued new instructions for ${a.id} (${a.name}); this does not confirm execution or completion.${accepted.handed ? ` ${accepted.handed}` : ""}`, { id: a.id, steerCount: a.steerCount });
 		},
 	});
 	registerFamilyTool({
@@ -4343,7 +4415,7 @@ export function registerSubagents(
 			if (m === undefined) throw new Error(`No member entry for ${a.id}.`);
 			return [a, m];
 		});
-	const memberRecords = (members: readonly { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOfId?: string; modelOverride?: PersistedMember["modelOverride"]; kind?: PersistedMember["kind"]; unbriefed?: true }[], group: AgentGroup, addedAt: number): PersistedMember[] =>
+	const memberRecords = (members: readonly { chatTask?: string; readOnly?: true; role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOfId?: string; modelOverride?: PersistedMember["modelOverride"]; kind?: PersistedMember["kind"]; unbriefed?: true }[], group: AgentGroup, addedAt: number): PersistedMember[] =>
 		paired(group.agents, members).map(([a, m]) => ({
 			workerId: a.id,
 			role: m.role,
@@ -4354,16 +4426,18 @@ export function registerSubagents(
 			...(m.modelOverride ? { modelOverride: { ...m.modelOverride } } : {}),
 			...(m.kind ? { kind: m.kind } : {}),
 			...(m.unbriefed ? { unbriefed: true as const } : {}),
+			...(m.chatTask ? { chatTask: m.chatTask } : {}),
+			...(m.readOnly ? { readOnly: true as const } : {}),
 			backend: a.backend ?? "pi",
 			...(a.model === undefined ? {} : { model: a.model }),
 			groupId: group.id,
 			addedAt,
 		}));
 	/** Membership for spawnBatch; creating the mailbox root here keeps ad hoc workers free of it. */
-	const teamRequest = (teamId: string, teamName: string, members: readonly TeamIdentity[]): NonNullable<BatchRequest["team"]> => {
+	const teamRequest = (teamId: string, teamName: string, members: readonly TeamIdentity[], agreed?: { drafts: readonly string[]; roots?: readonly string[] }): NonNullable<BatchRequest["team"]> => {
 		ensureMailbox();
 		return {
-			teamId, teamName,
+			teamId, teamName, ...(agreed ? { agreed } : {}),
 			members: members.map((m) => ({
 				role: m.role, orchestrator: m.orchestrator, ...(m.duty ? { duty: m.duty } : {}),
 				...(m.coordinated ? { coordinated: true } : {}), ...(m.successorOf ? { successorOf: m.successorOf } : {}),
@@ -4371,6 +4445,31 @@ export function registerSubagents(
 			})),
 		};
 	};
+	/**
+	 * Whether a new team builds from an agreed list (§app.teams/briefing): the drafts with one, by the hand-out's
+	 * rule, in the work trees of the members the chat names, and those trees. Only while its workers get spec, on
+	 * this machine. `args` as given: an argument list nobody can read is refused where it is read.
+	 */
+	const agreedTeam = (ctx: ExtensionContext, args: unknown): { drafts: string[]; roots: string[] } | undefined => {
+		if (remoteSessionFor(ctx)) return undefined;
+		pi.events?.emit(MODE_WORKER_DISCOVER_EVENT, { version: 1 });
+		if (!modeWorker?.prompt || !modeWorker.minorModes.includes("spec")) return undefined;
+		let params: { objective?: unknown; members: { prompt?: unknown; systemPrompt?: unknown; cwd?: unknown }[] };
+		try { params = readTeamArgs(args, TEAM_CREATE_KEYS, true) as typeof params; } catch { return undefined; }
+		const drafts = new Set<string>();
+		const roots = new Set<string>();
+		for (const m of params.members) {
+			const root = specRootOf(resolvePath(typeof m.cwd === "string" ? m.cwd : ctx.cwd, ctx.cwd));
+			if (root === undefined) continue;
+			for (const name of draftsFor(root, [params.objective, m.prompt, m.systemPrompt].filter((t) => typeof t === "string").join("\n"))) {
+				drafts.add(name);
+				roots.add(root);
+			}
+		}
+		return drafts.size ? { drafts: [...drafts].sort(), roots: [...roots] } : undefined;
+	};
+	/** A member of such a team as it is created: its role alone, the chat's task kept for its coordinator. */
+	const toDivide = (m: MemberList[number]): TeamMemberInput => ({ ...m, prompt: "", ...(m.prompt?.trim() ? { chatTask: m.prompt } : {}), ...(m.tools && !writesCode(m.tools) ? { readOnly: true as const } : {}) });
 	/** The extensions a member was given, without its team tools. */
 	const memberExtensions = (a: Worker): string[] => listedExtensions(a).filter((source) => source !== MEMBER_EXTENSION);
 	const teamSpawnResult = (headline: string, teamId: string, group: AgentGroup, members: readonly PersistedMember[], extra: readonly string[] = []) => {
@@ -4378,6 +4477,7 @@ export function registerSubagents(
 			[
 				headline,
 				...extra,
+				...handedLines(group.agents),
 				...unverifiedClaudeModels(group.agents),
 				...paired(group.agents, members).map(([a, m]) =>
 					`${a.id}  ${m.role}${dutyMark(m)}  ${a.status}  backend=${a.backend ?? "pi"}  model=${a.model ?? "child default"}  effort=${a.effort ?? "default"}  owns=${m.ownedPaths.join(",") || "none declared"}${memberExtensions(a).length ? `  extensions=${memberExtensions(a).join(",")}` : ""}${a.wake ? "" : "  wake=false"}`,
@@ -4389,13 +4489,16 @@ export function registerSubagents(
 		);
 	};
 	/** team_add's spawn path, shared with team_succeed: validated, persisted and committed as one batch. */
-	const addPrepared = async (ctx: ExtensionContext, prepared: ReturnType<TeamStore["prepareAdd"]>, signal: AbortSignal | undefined, need: RunningNeed) => {
+	const addPrepared = async (ctx: ExtensionContext, prepared: ReturnType<TeamStore["prepareAdd"]>, signal: AbortSignal | undefined, need: RunningNeed, succeeds?: string) => {
 		const addedAt = Date.now();
+		const agreed = teams.find(prepared.teamId).coordination?.agreed;
 		let members: PersistedMember[] = [];
 		const group = await spawnBatch(ctx, {
 			specs: prepared.members.map((m) => m.spec as Spec),
 			groupLabel: `${prepared.teamId} · ${prepared.name}`,
-			team: teamRequest(prepared.teamId, prepared.name, prepared.members),
+			team: teamRequest(prepared.teamId, prepared.name, prepared.members, agreed && { drafts: agreed }),
+			briefs: prepared.members.map((m) => m.brief),
+			...(succeeds === undefined ? {} : { succeeds }),
 			need,
 			beforeCommit: (group) => {
 				members = memberRecords(prepared.members, group, addedAt);
@@ -4417,18 +4520,23 @@ export function registerSubagents(
 		// With the switch on a new member waits for its brief, so the coordinator is asked for it; with it off
 		// the chat already gave the member its task and the notice says what it is (§app.teams/briefing).
 		const roleOnly = added.every(({ m }) => m.unbriefed === true);
+		const agreed = teams.find(teamId).coordination?.agreed !== undefined;
 		const text = [
 			roleOnly
 				? `[Team change from the main thread, ${teamId}: ${added.length} member(s) added — each waits for its brief: write one and send it with team_steer]`
 				: `[Team change from the main thread, ${teamId}: ${added.length} member(s) added — their assignments are legitimate work for you to route, not to replace]`,
 			...added.flatMap(({ m, task }) => roleOnly
-				? [`- ${m.role} (${m.workerId}), owns: ${m.ownedPaths.join(", ") || "none declared"} — waiting for its brief`]
+				? [`- ${m.role} (${m.workerId}), owns: ${m.ownedPaths.join(", ") || "none declared"} — waiting for its brief${agreed ? `. ${kindText(m)}` : ""}`]
 				: [`- ${m.role} (${m.workerId}), owns: ${m.ownedPaths.join(", ") || "none declared"}`, ...assignmentText(task ?? "", m.role).split("\n").map((line) => `  | ${line}`)]),
 			roleOnly ? "It does nothing until its brief arrives; team_roster shows who still waits." : "team_roster lists every assignment.",
 		].join("\n");
 		const subject = `${added.length} member(s) added: ${added.map(({ m }) => m.role).join(", ")}`;
 		const queued = queueItem(routing, { kind: "notice", from: MAIN_THREAD, body: text, subject });
 		teams.settleAction(teams.recordAction(queued.ok ? queued.to.workerId : routing.workerId, "message", "parent", subject), queued.ok ? "accepted-or-queued" : "failed", queued.ok ? undefined : queued.reason);
+		// The tasks the chat wrote are the coordinator's to divide: whole, over as many items as one item's limit makes them.
+		const written = chatTasksText(added.map(({ m }) => m));
+		if (queued.ok) for (let at = 0, part = 1; at < written.length; at += CHAT_TASK_ITEM_CHARS, part++)
+			queueItem(routing, { kind: "notice", from: MAIN_THREAD, body: written.slice(at, at + CHAT_TASK_ITEM_CHARS), subject: `The chat's tasks for the added member(s), yours to divide${written.length > CHAT_TASK_ITEM_CHARS ? ` (part ${part})` : ""}` });
 		scheduleRefresh();
 		return queued.ok
 			? `Queued for coordinator ${queued.to.role} (${queued.to.workerId}): item ${queued.item.id}, naming the new member(s) and their assignments.`
@@ -4553,11 +4661,13 @@ export function registerSubagents(
 		const assignment = teams.taskOf(target.workerId);
 		const assignmentFrom = teams.taskFromOf(target.workerId);
 		const { steers, omitted } = teams.steersOf(target.workerId);
+		// A coordinator's successor still has the chat's tasks to divide, whole, for the members it must yet brief.
+		const toBrief = target.duty === "coordinator" ? chatTasksText(teams.assignments(team.id)) : "";
 		const input: TeamMemberInput = {
 			role,
 			prompt: monitor
 				? monitorSuccessorTask(target.role, target.workerId, oldLive)
-				: workerSuccessorTask({ oldRole: target.role, oldId: target.workerId, note, oldLive, ...(missing ? { missing } : {}), ...(assignment ? { assignment } : {}), ...(assignmentFrom ? { assignmentFrom } : {}), steers, steersOmitted: omitted, ...(target.duty === "coordinator" ? { coordinator: true } : {}), ...(target.kind && !target.duty ? { kind: target.kind } : {}) }),
+				: workerSuccessorTask({ oldRole: target.role, oldId: target.workerId, note, oldLive, ...(missing ? { missing } : {}), ...(assignment ? { assignment } : {}), ...(assignmentFrom ? { assignmentFrom } : {}), steers, steersOmitted: omitted, ...(target.duty === "coordinator" ? { coordinator: true } : {}), ...(target.kind && !target.duty ? { kind: target.kind } : {}) }) + (toBrief ? `\n\n${toBrief}` : ""),
 			...(assignment ? { assignment } : {}),
 			ownedPaths: [...target.ownedPaths],
 			...(target.orchestrator ? { orchestrator: true } : {}),
@@ -4574,6 +4684,7 @@ export function registerSubagents(
 			...(target.kind && !target.duty ? { kind: target.kind } : {}),
 			successorOf: target.role,
 			successorOfId: target.workerId,
+			...(target.readOnly ? { readOnly: true as const } : {}),
 		};
 		const explicit = target.modelOverride;
 		input.modelOverride = explicit ?? {};
@@ -4609,7 +4720,7 @@ export function registerSubagents(
 		const prepared = teams.prepareAdd(team.id, [input], observeWorker, defaults);
 		let added: Awaited<ReturnType<typeof addPrepared>>;
 		try {
-			added = await addPrepared(activeCtx, prepared, undefined, { kind: "successor", of: `${target.role} (${target.workerId})` });
+			added = await addPrepared(activeCtx, prepared, undefined, { kind: "successor", of: `${target.role} (${target.workerId})` }, target.workerId);
 		} finally {
 			prepared.release();
 		}
@@ -4650,7 +4761,7 @@ export function registerSubagents(
 				: `${target.role} could not be told to brief it (${told.reason}); it is retired when ${role} calls team_ready, or after ${retireMinutes} min.`;
 		const text = `Started ${role} (${successor.id}) to succeed ${target.role} (${target.workerId}) on ${successor.backend}/${successor.model ?? "default model"}${successor.effort ? `/${successor.effort}` : ""}. ${oldLine}${missing ? ` The note may be missing (${missing}); the successor was told so.` : ""}${
 			// N8: the coordinator is shown, unasked, that these are the successor's binding assignment.
-			steers.length ? `\n${bindingSteersLabel(role, `${target.role} (${target.workerId})`)}\n${steers.map((t) => `> ${steerPreview(t)}`).join("\n")}` : ""}${memberNotes.length ? `\n${memberNotes.join("\n")}` : ""}`;
+			steers.length ? `\n${bindingSteersLabel(role, `${target.role} (${target.workerId})`)}\n${steers.map((t) => `> ${steerPreview(t)}`).join("\n")}` : ""}${memberNotes.length ? `\n${memberNotes.join("\n")}` : ""}${handedLines([successor]).map((line) => `\n${line}`).join("")}`;
 		return { text, successorId: successor.id };
 	};
 	/** "Monitor", "Coordinator", or "Monitor watcher" for a role named apart from its duty. */
@@ -4856,11 +4967,14 @@ export function registerSubagents(
 			},
 			{ additionalProperties: false },
 		),
-		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_CREATE_KEYS, teamBriefingOf(agentDir()) !== "off") as never,
+		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_CREATE_KEYS, teamBriefingOf(agentDir()) !== "off" || (activeCtx !== undefined && agreedTeam(activeCtx, args) !== undefined)) as never,
 		async execute(_id, raw, signal, _update, ctx) {
 			context(ctx);
 			signal?.throwIfAborted();
-			const briefing = teamBriefingOf(agentDir());
+			const setting = teamBriefingOf(agentDir());
+			// A team that builds from an agreed list is briefed by its coordinator whatever the switch says, all at once with it off.
+			const agreed = agreedTeam(ctx, raw);
+			const briefing = agreed && setting === "off" ? "all" : setting;
 			const params = readTeamArgs(raw, TEAM_CREATE_KEYS, briefing !== "off") as Omit<typeof raw, "members"> & { members: MemberList };
 			// Every team gets Sova's coordinator and monitor, on the settings read now (or the chat's own model).
 			const storeDefaults = params.defaults ?? {};
@@ -4869,14 +4983,21 @@ export function registerSubagents(
 			const standing = teamDefaultsNow(ctx, subagentsForTeam);
 			const { coordinator: c, monitor: m } = standing.value;
 			// A member named with its role alone has no task (§app.team-briefing): "" is "no task", never a guessed one.
-			const members: TeamMemberInput[] = params.members.map((m) => ({ ...m, prompt: m.prompt ?? "" }));
+			const members: TeamMemberInput[] = params.members.map((m) => (agreed ? toDivide(m) : { ...m, prompt: m.prompt ?? "" }));
 			checkStandingRoles(standing.value, members);
 			const lines = standing.warning ? [standing.warning] : [];
 			lines.push(...routeMembers(ctx, members, storeDefaults, subagentsForTeam, "Team not created"));
 			withNoEdit(members);
 			const coordinatorPick = pickTuple(ctx, "coordinator", c.role, c.primary, c.fallback, standing.chatsOwn);
 			const monitorPick = pickTuple(ctx, "monitor", m.role, m.primary, m.fallback, standing.chatsOwn);
-			members.unshift(synthesizedMember("coordinator", c.role, coordinatorPick.tuple, briefing));
+			const coordinator = synthesizedMember("coordinator", c.role, coordinatorPick.tuple, briefing);
+			if (agreed) {
+				const tasks = chatTasksText(members);
+				coordinator.assignment = agreedCoordinatorTask(coordinator.prompt, agreed.drafts);
+				coordinator.prompt = [coordinator.assignment, tasks].filter(Boolean).join("\n\n");
+				lines.push(agreedTeamLine(agreed.drafts, tasks !== ""));
+			}
+			members.unshift(coordinator);
 			members.push(synthesizedMember("monitor", m.role, monitorPick.tuple, briefing));
 			lines.push(coordinatorPick.line, monitorPick.line);
 			const added = [`coordinator "${c.role}"`, `monitor "${m.role}"`];
@@ -4887,6 +5008,7 @@ export function registerSubagents(
 				...(Object.keys(storeDefaults).length ? { defaults: storeDefaults } : {}),
 				coordination: { defaults: standing.value },
 				briefing,
+				...(agreed ? { agreed: agreed.drafts } : {}),
 			});
 			try {
 				try {
@@ -4899,7 +5021,8 @@ export function registerSubagents(
 				const group = await spawnBatch(ctx, {
 					specs: prepared.members.map((m) => m.spec as Spec),
 					groupLabel: `${prepared.teamId} · ${prepared.name}`,
-					team: teamRequest(prepared.teamId, prepared.name, prepared.members),
+					team: teamRequest(prepared.teamId, prepared.name, prepared.members, agreed),
+					briefs: prepared.members.map((m) => m.brief),
 					need: { kind: "team_create", named: params.members.length, added },
 					beforeCommit: (group) => {
 						persisted = memberRecords(prepared.members, group, createdAt);
@@ -4936,10 +5059,11 @@ export function registerSubagents(
 			const params = readTeamArgs(raw, TEAM_ADD_KEYS, true) as Omit<typeof raw, "members"> & { members: MemberList };
 			// Re-read now: a coordinated team's new members get the current standing text; a malformed file is reported.
 			const now = subagentsNow(ctx);
-			const teamDefaults = teams.find(params.team).defaults;
+			const { defaults: teamDefaults, coordination } = teams.find(params.team);
+			const agreed = coordination?.agreed;
 			if (now.delegate) refuseUnrouted(params.members, teamDefaults);
 			const standing = teamDefaultsNow(ctx, now);
-			const additions: TeamMemberInput[] = params.members.map((m) => ({ ...m, prompt: m.prompt ?? "" }));
+			const additions: TeamMemberInput[] = params.members.map((m) => (agreed ? toDivide(m) : { ...m, prompt: m.prompt ?? "" }));
 			checkStandingRoles(standing.value, additions);
 			const membersLine = routeMembers(ctx, additions, teamDefaults, now, "Members not added");
 			withNoEdit(additions);
@@ -4950,7 +5074,7 @@ export function registerSubagents(
 				return teamSpawnResult(
 					`Added ${group.agents.length} member(s) to ${prepared.teamId} (${prepared.name}) in ${group.id}. Task acceptance is asynchronous; inspect status for startup failures.`,
 					prepared.teamId, group, members,
-					[...(standing.warning ? [standing.warning] : []), ...membersLine, ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), ...(told ? [told] : [])],
+					[...(standing.warning ? [standing.warning] : []), ...membersLine, ...(agreed ? [agreedTeamLine(agreed, members.some((m) => m.chatTask))] : []), ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), ...(told ? [told] : [])],
 				);
 			} finally {
 				prepared.release();

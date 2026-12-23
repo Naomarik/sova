@@ -140,6 +140,15 @@ implemented, the event carries no `card` and every worker's prompt is exactly to
 again (`mode:worker-discover`) before it takes its snapshot, so a save of the switch reaches the next worker; pi's bus
 calls listeners as it emits, so the engine has answered by then.
 
+**The agreed hand-out** (§tools.spec-agreed/handout, /division; the README has the rules). `agreed-handout.ts` composes
+what a spec worker is given of a draft's `agreed.md` and changed promises; `mode/agreed-watch.ts` holds the per-worker
+state file and the midway note, run by `mode/spec-worker.ts` and, for a worker on its worktree's own agent dir, by
+`server/modes/engine.ts`. Drafts are read only through `spec/core/agreed.mjs`. Added text goes after the brief
+(`afterTask`, or inside `laneSteer`), never into the recorded task. Its environment name, `SOVA_SPEC_AGREED_FILE`, is in
+both lists of what a test must not inherit (`scripts/test-env.mjs`, claude-code's `tests/chat-env.mjs`), with
+`SOVA_SHARED_DIR`: a spawn takes a report file in that folder. A test that turns spec on runs in a folder under no spec,
+or on `tests/agreed-tree.ts`; this checkout may hold a listed draft of its own.
+
 **Slim tools** (`slim.ts`; [modes](../../modes/overview.md) says who gets the flag). At `session_start`, a chat whose
 `slim-tools` flag is `fold` (every main chat Sova hosts) registers the 13 agent_* and team_* tools again hidden
 (`exposure: "hidden"`: they still run, and the Overseer calls `agent_spawn`, `agent_steer`, `agent_transcript` and

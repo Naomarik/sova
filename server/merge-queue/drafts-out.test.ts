@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { draftsNeutral, keepTargetDrafts } from "./drafts-out";
+import { realGit } from "./guard";
 import { copyDraftForRun } from "./landed-drafts";
-import { pushedWithoutDrafts } from "./publish";
+import { promoteDocs, pushedWithoutDrafts } from "./publish";
 import { landedReceiptOf, receiptStoreOf, storedDraftJson, storeLandedReceipt } from "../spec-drafts-state";
 
 /** al_1: a branch's committed spec drafts never reach the target through the queue's merge (drafts-out.ts), and a
@@ -150,6 +151,26 @@ describe("what a request or push publishes (publish.ts pushedWithoutDrafts)", ()
     sh(root, "remote", "add", "origin", `${root}-missing.git`);
     assert.deepEqual(await pushedWithoutDrafts(git, root, { branch: "feat", head, base }), { sha: head });
   });
+});
+
+test("publishing a commit Land couldn't set the drafts aside on: done now, an ignored agreed list beside the draft never in the way; one git doesn't ignore waits as an uncommitted file", async () => {
+  for (const ignored of [true, false]) {
+    const main = repo();
+    commit(main, { ".sova/spec/claims/a.md": "# a\n" }, "base");
+    const base = sh(main, "rev-parse", "HEAD");
+    const wt = join(dirname(main), `${main.split("/").pop()}-pub`);
+    roots.push(wt);
+    sh(main, "worktree", "add", "-q", "-b", "feat", wt);
+    const head = commit(wt, { [`${D}/doc/draft.json`]: "{}\n", "c.txt": "c\n" }, "feat");
+    put(wt, { [`${D}/doc/agreed.md`]: "- A1. x\n", [`${D}/doc/first-wording/m`]: "first", ...(ignored ? { [`${D}/doc/.gitignore`]: "/.gitignore\n/agreed.md\n/first-wording/\n" } : {}) });
+    const r = await promoteDocs(realGit, main, { branch: "feat", commit: head, mergeSha: head, tip: head, runId: "mr_1", worktree: wt, base });
+    if (ignored) {
+      assert.equal(r.kind, "none", JSON.stringify(r));
+      assert.equal(sh(wt, "ls-files", "--", D), "", "the draft is set aside");
+      assert.equal(sh(wt, "status", "--porcelain"), "");
+    } else assert.ok(r.kind === "wait" && /uncommitted file/.test(r.why), JSON.stringify(r));
+    assert.deepEqual(["agreed.md", "first-wording/m"].map((n) => readFileSync(join(wt, D, "doc", n), "utf8")), ["- A1. x\n", "first"]);
+  }
 });
 
 describe("the receipt store (a tracked draft.json's landing, outside the tree)", () => {

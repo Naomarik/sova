@@ -51,10 +51,11 @@ export type InstructionsOutcome = { status: 200; body: ModelInstructions } | { s
 /** The saved texts as Settings reads and saves them, or why the file must be left as it is. */
 export function modelInstructionsInfo(): InstructionsOutcome {
   const file = modelInstructionsPath();
-  readStore(file, parseInstructionsFile, { label: "model instructions" });
+  // One read, judged and used: a second that failed for a moment would read as no texts, and a save over it lose them all.
+  const read = readStore<ModelInstructions>(file, parseInstructionsFile, { label: "model instructions" });
   const block = storeBlocked(file);
   if (block) return { status: 409, body: { error: new StoreBlockedError(file, block.state, block.why).message } };
-  return { status: 200, body: readModelInstructions() };
+  return { status: 200, body: read.state === "ok" ? read.value : { models: {} } };
 }
 
 /** Save a patch (shared/model-instructions.ts) over what is saved now: only the fields it names change, or nothing does. */

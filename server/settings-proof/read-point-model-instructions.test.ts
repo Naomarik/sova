@@ -1,18 +1,20 @@
 // Settings → Models' instructions (the `model-instructions` store, <state root>/model-instructions.json), one read point
 // (rule R3): server/model-instructions.ts modelInstructionsInForce, which the texts a run and a worker's start read
-// (mainTextFor, subagentTextFor), the row's GET and a Create chat's card all answer through. For every ordered pair of
+// (mainTextFor, subagentTextFor) and a Create chat's card answer through. The row's GET and the save judge the file as
+// a state file, in the owner, and use that same read: held here to the same answers. For every ordered pair of
 // values: save A, read; save B, read; rewrite the file by hand keeping its time, size and inode, read. Then what is
 // stored and why, document by document, and a scan over every form of import: only the owner opens the file, and only a
 // place the declaration names, or a show-only module, reads the texts.
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { INSTRUCTION_FIELDS, type ModelInstructions } from "../../shared/model-instructions";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import { mainTextFor, modelInstructionsInForce, modelInstructionsInfo, modelInstructionsPath, readModelInstructions, saveModelInstructions, subagentTextFor } from "../model-instructions";
 import { SOVA_ADAPTERS } from "../sova-settings";
+import { reachableBody } from "./function-body.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
 
 const ID = "models.instructions";
@@ -68,6 +70,12 @@ test("the read point says what is stored and why: no usable document is the defa
   assert.deepEqual(at('{"version":1,"models":{}}'), { value: {}, why: "stored", stored: {} });
   const v = { [REF]: { main: "kept" } };
   assert.deepEqual(at(JSON.stringify({ version: 1, models: { ...v, bad: { main: "x" } } })), { value: v, why: "stored", stored: v }, "a bad entry is left out alone");
+});
+
+test("a save merges into the read it judged: it opens the file once, so a second read failing for a moment can't pass for no texts", () => {
+  const body = reachableBody(readFileSync(join(import.meta.dirname, "..", "..", OWNER), "utf8"), "saveModelInstructions", []);
+  assert.equal((body.match(/\breadStore\b/g) ?? []).length, 1, body);
+  assert.ok(!/readFileSync|modelInstructionsInForce|readModelInstructions/.test(body), body);
 });
 
 // ── The scan ────────────────────────────────────────────────────────────────

@@ -172,6 +172,54 @@
       "source": "pi-session:0b818e61-c9b3-4e6b-bc95-df17af92f201#1f7e3b92"
     }
   },
+  "§app.subagents-pane/gallery-tab": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app.subagents-pane/tabs",
+      "§app.subagents-pane/session-rows",
+      "§chat.design-mode/gallery",
+      "§chat.timeline/jumping",
+      "§chat.images/lightbox",
+      "§chat.images/path-attachments",
+      "§app.tours/one-card",
+      "§chat.transcript/gallery-open-file"
+    ],
+    "code": [
+      "src/components/SessionGallery.tsx",
+      "src/components/SessionGallery.css",
+      "src/components/SessionPane.tsx",
+      "src/components/SessionTimeline.tsx",
+      "src/design/base.css",
+      "src/lib/gallery.ts",
+      "src/lib/gallery.test.ts",
+      "shared/document-files.ts",
+      "shared/document-files.test.ts",
+      "src/lib/saved-rows.ts",
+      "src/lib/saved-rows.browser.test.ts",
+      "src/components/ChatView.tsx",
+      "src/lib/jump.ts",
+      "src/lib/path-attachments.ts",
+      "src/lib/path-attachments.test.ts",
+      "src/lib/api.ts",
+      "server/transcript-rows.ts",
+      "server/vis-fences.ts",
+      "shared/protocol.ts",
+      "server/gallery-files.test.ts",
+      "server/gallery-tab.integration.test.ts",
+      "shared/link-tools.ts",
+      "shared/drawing-kinds.ts",
+      "src/lib/design-rows.ts",
+      "src/lib/design-ui.test.ts",
+      "server/transcript-rows.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T08:35Z",
+      "source": "pi-session:e561121c-7ecb-4897-9b49-46f8589f6013#90e7eb89"
+    }
+  },
   "§app.subagents-pane/head": {
     "kind": "behavior",
     "authority": "accepted",
@@ -313,8 +361,22 @@
       "shared/wire-areas.json",
       "server/testing/wire-shape.ts",
       "server/transcript-rows-incremental.test.ts",
-      "server/transcript-rows.test.ts"
-    ]
+      "server/transcript-rows.test.ts",
+      "server/transcript-image.ts",
+      "server/transcript-image.test.ts",
+      "server/vis-fences.ts",
+      "server/vis-check.ts",
+      "src/lib/path-attachments.ts",
+      "src/lib/path-attachments.test.ts",
+      "src/lib/saved-rows.ts",
+      "src/lib/saved-rows.browser.test.ts",
+      "src/components/ChatView.tsx",
+      "server/gallery-tab.integration.test.ts",
+      "shared/link-tools.ts",
+      "shared/drawing-kinds.ts",
+      "shared/document-files.ts"
+    ],
+    "evidence": "verified"
   },
   "§app.subagents-pane/shell-a-third-column": {
     "kind": "behavior",
@@ -471,7 +533,8 @@
       "src/lib/pane-tabs.ts",
       "src/lib/pane-tabs.test.ts",
       "server/context-tab-sheet.integration.test.ts",
-      "server/session-spec-tab-browser.integration.test.ts"
+      "server/session-spec-tab-browser.integration.test.ts",
+      "src/components/SessionGallery.tsx"
     ],
     "agreed": {
       "by": "naomarik",

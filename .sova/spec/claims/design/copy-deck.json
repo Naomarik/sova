@@ -129,6 +129,17 @@
       "shared/form-rules.ts"
     ]
   },
+  "§design.copy-deck/gallery-tab": {
+    "kind": "note",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "about": [
+      "§app.subagents-pane/gallery-tab"
+    ],
+    "code": [
+      "src/components/SessionGallery.tsx"
+    ]
+  },
   "§design.copy-deck/gathering-abilities": {
     "kind": "note",
     "authority": "accepted",

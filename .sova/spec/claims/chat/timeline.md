@@ -590,7 +590,7 @@ gets `rewound` with the text. Refusals come back as `rewind_refused`, never as a
 ## §chat.timeline/jumping — Jumping
 
 `jumpToEntry` in `src/lib/jump.ts`, the one helper the outline strip and this tab
-share. The transcript lands on the row, in the middle, at once (§chat.transcript/jump-landing),
+share; the Gallery's Show in Chat lands by the same rules, and on more (below). The transcript lands on the row, in the middle, at once (§chat.transcript/jump-landing),
 and it tints for ~1.5s (`.entry-jumped`,
 `JUMP_HIGHLIGHT_MS`). **The filter doesn't change a jump**: with Inputs Only on, pressing a row's
 body lands on that message exactly as it would unfiltered, and the filter stays as it was.
@@ -601,6 +601,14 @@ body lands on that message exactly as it would unfiltered, and the filter stays 
   at those widths: "… A row jumps to its message and closes this pane; Rewind takes the chat back
   to just before it." A user who has never seen the pane stay open has no reason to be told it
   usually does.
+- **The Gallery's Show in Chat** (§app.subagents-pane/gallery-tab) lands on the item itself, where the
+  thread draws it, and opens only what hides it. A picture a tool returned lands on that picture, in the
+  step that made the call, opening the step when the picture is folded inside it. A step in a folded run
+  of work (§chat.transcript/work-chain) unfolds that run. A step hidden by "Hide tool calls" opens the
+  hidden group that holds it, and the setting stays as it is. One drawing among several in a message, or
+  on an alignment's card, lands on that drawing, not on the top of its row. An item of a run still going
+  lands on what the run is drawing. When the row is there but the picture or drawing in it isn't, it
+  lands on the row.
 - **A message the transcript doesn't show** — compacted away, or not on the branch on screen —
   can't be landed on, so the jump says so instead of scrolling nowhere: "That message isn't in
   the transcript on screen." A jump to a message older than the rows the transcript holds fetches

@@ -60,13 +60,21 @@
       "src/components/InsightStrip.tsx",
       "src/lib/older-rows-view.ts",
       "src/lib/older-rows-view.browser.test.ts",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/lib/jump-reveal.ts",
+      "src/lib/jump-reveal.test.ts",
+      "src/lib/jump.test.ts",
+      "src/components/SessionGallery.tsx",
+      "server/gallery-tab.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-11-11T11:29Z",
       "source": "pi-session:aa091ab1-90ed-46fe-bcc3-022cc5217eb1#36110031"
-    }
+    },
+    "requires": [
+      "§chat.transcript/work-chain"
+    ]
   },
   "§chat.timeline/marker-runs": {
     "kind": "behavior",

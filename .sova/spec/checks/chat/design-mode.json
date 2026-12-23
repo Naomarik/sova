@@ -1152,6 +1152,91 @@
     ],
     "note": "Checked at b5df668b9: batch.ts settled() gives a turn whose last reply stopped at the output limit its own reason (before writing the page, or partway through it) with the registry's limit and the session's effort, on the tile while fixed, in the fix note, the Creative Director's note, the Failed reason and an unchanged-page note; a model that simply stopped keeps the no-page reason; fixes and Retry keep the picked effort. batch.test.ts covers both cut-off cases and the plain stop; full pnpm test, typecheck and build pass. The real failed run's designer transcripts read as a length stop, thinking only, effort max. Not verified: a live cut-off on a running server, or a real DeepSeek designer at Max (no provider auth on the hermetic copy)."
   },
+  "§chat.design-mode/gallery": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "c0418676a2f81a28fbc8b78f386f9d0c1fadaa8f0891b7581f467db9ed12d86b",
+    "wordsSha256": "59c877f7d8bfb2ec8e10e2c87ad48faf2dc2eca24c9f514b744c1638b26dd714",
+    "files": [
+      {
+        "path": "server/gallery-tab.integration.test.ts",
+        "state": "present",
+        "sha256": "67d6c4d4fa8445b3b843600ccfea7b9f439e69b711df2643b0563c7a074cae2f"
+      },
+      {
+        "path": "server/transcript-rows.test.ts",
+        "state": "present",
+        "sha256": "9a2a0f8e828c796f92b1219e9aac370924c350f5f9de58529b877ae784fa6234"
+      },
+      {
+        "path": "server/transcript-rows.ts",
+        "state": "present",
+        "sha256": "4fa63dc6d18466c7883c811918ab1de31a10bd65298366f79f22d6610099ed6d"
+      },
+      {
+        "path": "src/components/DesignBriefImages.tsx",
+        "state": "present",
+        "sha256": "b82bb0333aa339ebc956dd45448e7d05f2fe89969a43ea92f59d80e4c01a01e5"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "47877b3b2794afddda242b9edfb96a0ecaaf8f0c778fa7ac0536b91a26cd7ea9"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "4c80da97005fa9b5907a7b6502cb4509c878bb727bb361e2939ea5a5a46ba271"
+      },
+      {
+        "path": "src/components/DesignGallery.tsx",
+        "state": "present",
+        "sha256": "0eca3524eb2aa52642a5f48ef741c2ff95a207ac4b6376fe9e8f2960d8271c75"
+      },
+      {
+        "path": "src/components/SessionGallery.css",
+        "state": "present",
+        "sha256": "2f4bef734b373412c6a740c3a998cfec4ff9f0daf4ad331a5b82472e2fbbb110"
+      },
+      {
+        "path": "src/components/SessionGallery.tsx",
+        "state": "present",
+        "sha256": "8881f91617c97a3792fd78930488c3cfb94d30455f2dfd881d58896644f76e93"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "fa611f214da80b1927910cc12b8608ddfb44be3b2c4a4c33c5bdf5dd9096e7df"
+      },
+      {
+        "path": "src/lib/design-brief.test.ts",
+        "state": "present",
+        "sha256": "1771bc23b7a5cf41d638282bb9f17f9fbe716d93ca11825f749c2f5676de6dd0"
+      },
+      {
+        "path": "src/lib/design-brief.ts",
+        "state": "present",
+        "sha256": "c1967a580e14ae5fbf605ed1b8a263c8776f5e9da62fc0583d98f5a43fb9f2d5"
+      },
+      {
+        "path": "src/lib/design-rows.ts",
+        "state": "present",
+        "sha256": "61e067929e09df6bfb71c6cd87a3555fecbf5df646491d69ab0aa139e7d8f283"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "e8154590a98da9bfbe3735a05f04b3adb571e2e9ec66a57599f99996358d6a27"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "0046b84969bdd9fb48f1b0e516b91a0b59ab6568a2212636053a8c7276aada7d"
+      }
+    ],
+    "note": "Read the code at c14ff498d. The section, Show in Chat on designs, removed ones and page assets, how an image's run is chosen, the line when a run has no card, and no button when the rows name no run all match. Ran 16 unit files fresh at c14ff498d: 207 pass, 0 fail. Saw the browser test of the tab (12 cases) pass at 8a3dbc265, before the four fixes; its three cases added since were read, not seen run. The landings on a Lookbook card were read in code and test, not seen."
+  },
   "§chat.design-mode/guide": {
     "by": "the user (Land)",
     "at": "2026-12-21T17:47:19.068Z",

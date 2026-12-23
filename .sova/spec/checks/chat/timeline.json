@@ -85,20 +85,25 @@
   },
   "§chat.timeline/jumping": {
     "by": "the user (Land)",
-    "at": "2026-12-17T13:29:14.379Z",
-    "commit": "a16258977649648b4d64df7da7522789874bc82d",
-    "recordSha": "496684e908b8acfba268fc9106bc5f810e5267bf9fe49d3a20ea0b4a6bc4ff43",
-    "wordsSha256": "b293c787b5c50d079bdef81b56fe297f8a468647527f995585e934ca3797ead3",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "0cb9eb0b6c740f1486bd60b2cb9aefb576cfc4b472183a4102fee20e3e352aeb",
+    "wordsSha256": "008e3ede5d1e28a8ae829294bc5c34a8a6bd10314e43b523fd3f4d1b1d100cc9",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
+        "sha256": "2601a59671cee2084194c3d798b2c1fa0282ad31884b1ff5fbd292e2820ff958"
+      },
+      {
+        "path": "server/gallery-tab.integration.test.ts",
+        "state": "present",
+        "sha256": "67d6c4d4fa8445b3b843600ccfea7b9f439e69b711df2643b0563c7a074cae2f"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
       },
       {
         "path": "server/transcript-rows.integration.test.ts",
@@ -108,22 +113,22 @@
       {
         "path": "server/transcript-rows.test.ts",
         "state": "present",
-        "sha256": "ce9c00e4b2876d9b93cf79b8d4ef84efb3691c6123c82aeb3f60d209de13c42e"
+        "sha256": "9a2a0f8e828c796f92b1219e9aac370924c350f5f9de58529b877ae784fa6234"
       },
       {
         "path": "server/transcript-rows.ts",
         "state": "present",
-        "sha256": "3da3c041f293369bbc6ab1322d8cd44bd90fe3329267e6cb9799249091ccc5e3"
+        "sha256": "4fa63dc6d18466c7883c811918ab1de31a10bd65298366f79f22d6610099ed6d"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "bfd8cb4dc756c07529275a60213a2c23504483a23f0c9f10e2f75ff972870707"
+        "sha256": "fa07d3824d8e9b10179332ff9dafe2af7a09f0cf84e1b38b89d7b4705aa55c8d"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+        "sha256": "e567621c2b7805ffe3c7a2a9eb935abe820aed110f5668171474583b059c5483"
       },
       {
         "path": "src/components/InsightStrip.tsx",
@@ -131,39 +136,59 @@
         "sha256": "311fcf1b828d512355405a70e9383269eda9b2c00774a365b0b4d75323db068a"
       },
       {
+        "path": "src/components/SessionGallery.tsx",
+        "state": "present",
+        "sha256": "8881f91617c97a3792fd78930488c3cfb94d30455f2dfd881d58896644f76e93"
+      },
+      {
         "path": "src/components/SessionPane.tsx",
         "state": "present",
-        "sha256": "92c34e4e798bb5687fd05bd3b8f6d8c5b9ee133cc3cb918e2843710c3832520a"
+        "sha256": "fa611f214da80b1927910cc12b8608ddfb44be3b2c4a4c33c5bdf5dd9096e7df"
       },
       {
         "path": "src/components/SessionTimeline.tsx",
         "state": "present",
-        "sha256": "6aab5e6324051ee3777bd79d09f0c791b55266e33917855ec485b27eb8edf7c5"
+        "sha256": "d1c4ff5dde98553732fa50e7bb15cd51dd5962da1e95af550b4b013fd0120b31"
       },
       {
         "path": "src/components/Thread.tsx",
         "state": "present",
-        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+        "sha256": "8f12f55cdd94f7d13df8851a9f671659eb7a361844ad70c3ce4f4d4002c9440f"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "e4514d4a156f481dd7e5e67993e613fdae883b5c012e7a15c155a0969ca5fa02"
+        "sha256": "f89b24a044a029a0cd0a13628269491b8cf687d73d4f15f84da5dbf4d6750992"
+      },
+      {
+        "path": "src/lib/jump-reveal.test.ts",
+        "state": "present",
+        "sha256": "85ae2ce624ab13e331a05a530390f781353f814a03bbf1dfb709562b0049e867"
+      },
+      {
+        "path": "src/lib/jump-reveal.ts",
+        "state": "present",
+        "sha256": "9f9bfee16437541d7d062c20d5e6c2f1cf6bcaefdd4da6d87ebc4e205a7d89d9"
+      },
+      {
+        "path": "src/lib/jump.test.ts",
+        "state": "present",
+        "sha256": "9e620d90fc90781feee668129df778172062e8e1b046f48a226c6b4847e3bbb5"
       },
       {
         "path": "src/lib/jump.ts",
         "state": "present",
-        "sha256": "1eb6c303128a4f9fa081771e71e7acaebe6b35b417b2f488130acacca1210686"
+        "sha256": "86c93c17d0099e66998d4d3f7e6ae0ec1369059094afb9143429231d96143777"
       },
       {
         "path": "src/lib/older-rows-view.browser.test.ts",
         "state": "present",
-        "sha256": "1effd0a60be94bae9c13f052bbe4932e8661e396e1630e9c93d4dc79135bd54a"
+        "sha256": "3aedc290aea7ece211995da208c5b2fccfa3cb25496d4294f509cd283b19649a"
       },
       {
         "path": "src/lib/older-rows-view.ts",
         "state": "present",
-        "sha256": "822da73a36f858e9f81e43fd2894bc43d6f5c794e92f89f214027f01d01c3f69"
+        "sha256": "6789e455ec2264a9d3436108a6e18356f5b8e3156ef66b56df0147f5b2e99f0a"
       },
       {
         "path": "src/lib/older-rows.ts",
@@ -176,7 +201,7 @@
         "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
       }
     ],
-    "note": "Read SessionTimeline.tsx: only a row with an entry is a button; tests assert that a subagent's end with nothing behind it has no entry. Only the changed line was checked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+    "note": "Read the code at c14ff498d. The landing code is untouched by the fixes; Lookbook items use the same landing on their run's card. Ran 16 unit files fresh at c14ff498d: 207 pass, 0 fail. Saw the browser test of the tab (12 cases) pass at 8a3dbc265, before the four fixes; its three cases added since were read, not seen run. The alignment-card drawing was read in code, not seen landing."
   },
   "§chat.timeline/marker-runs": {
     "by": "the user (Land)",

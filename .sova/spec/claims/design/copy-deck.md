@@ -460,7 +460,7 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Path chip, gone | · No longer on disk (`title`: "{path} · No longer on disk. Select to copy the path.") · on copy: Copied path. |
 | Tool card section label (paths) | Attachments · {n} |
 | Lightbox counter | {i} / {n} |
-| Lightbox buttons | Close Image · Previous Image · Next Image · a drawing's picture only: Save Image |
+| Lightbox buttons | Close Image · Previous Image · Next Image · a drawing's picture only: Save Image · opened from the Gallery only: Show in Chat |
 
 ## §design.copy-deck/model-menu — Model menu
 
@@ -1222,6 +1222,26 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 | Crashed too often | whisper-server stopped 3 times in a minute. Repair to try again. |
 | Load failed (banner-error) | **Couldn't read the voice status.** {message} |
 | A press refused (banner-error) | **That didn't work.** {server message} — e.g. "Setup is already running." |
+
+## §design.copy-deck/gallery-tab — Gallery tab (§app.subagents-pane/gallery-tab)
+
+| Where | Copy |
+|---|---|
+| Section headings, each with its count | Lookbook · Images · Drawings · Tours · Explanations · Files · Links |
+| Every item | Show in Chat |
+| A section with more than 12 items | Show All {n} |
+| Every item's button, `aria-label` | Show in Chat: {item} |
+| Image, under its thumbnail | {file name} (none: where it came from), then ×{n} when seen more than once, where it came from and the time · where: You · {tool} · Message · Reply · Report · Note |
+| Image with no picture to show | No picture |
+| Drawing row | {title} (none: the kind's name) · In a reply · On Alignment {al_N}, then the time |
+| Tour row | {title} · {n} steps (1: 1 step), then the time |
+| File row | {name} · {folder} · Written · Read · Named by you, each with ×{n} when more than once, then the time · button on one that doesn't open: Copy Path · on copy: Copied path. |
+| Link row | {address without its scheme} · ×{n} when read more than once, then the time · hidden: (opens in a new tab) |
+| A file that can't be opened (toast) | Couldn't open that file. {reason} |
+| Show in Chat with nothing on screen to land on (toast) | That message isn't in the transcript on screen. |
+| The chat couldn't be read | Couldn't read this chat for its gallery. Nothing was changed. {error} |
+| Empty | **0 images, drawings or files in this chat yet.** They show up here as you and the agent add them. |
+| Foot, in a chat with workers | Workers' pictures and drawings are in each worker's transcript, on the Agents tab. |
 
 ## §design.copy-deck/timeline-tab — Timeline tab (§chat/timeline)
 

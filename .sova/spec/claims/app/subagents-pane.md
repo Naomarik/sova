@@ -257,8 +257,8 @@ strip, empty or not, so the strip never shifts under the reader.
 - **Sharing** is the Session tab's last section, after Memory (§app.session-share/sheet); its read
   and its live viewing count are that claim's.
 - **Context** is what fills this chat's context window (§app.subagents-pane/context-tab).
-- **Time Spent** is §app.message-labels/time-spent-tab, **Timeline** §chat/timeline, **Agents** the list and transcript below, and **Gallery** holds the chat's
-  prototypes on top (§chat.design-mode/gallery) and the session's /explain pages below them. Which skills the chat has read is Context's Skills offered; which it and its workers opened, Context's Everyone.
+- **Time Spent** is §app.message-labels/time-spent-tab, **Timeline** §chat/timeline, **Agents** the list and transcript below, and **Gallery** lists what was
+  shown or made in the chat, by kind, each with its way back to its place in the chat (§app.subagents-pane/gallery-tab). Which skills the chat has read is Context's Skills offered; which it and its workers opened, Context's Everyone.
 
 ## §app.subagents-pane/tab-strip — The tab strip never wraps
 
@@ -356,9 +356,92 @@ a failed request gives its reason and **Try Again**. The tab doesn't expose conv
 tool output, local session ids or absolute checkout paths. Relative references in the wording stay.
 The tab and its saved draft evidence are never served on a public share.
 
-## §app.subagents-pane/session-rows — The Session and Timeline tabs read only the new rows
+## §app.subagents-pane/gallery-tab — The Gallery tab: everything shown or made in the chat
 
-The Session and Timeline tabs draw from the pane's own copy of the chat's rows, read from its saved
+The Gallery tab lists the chat's images, drawings, Lookbook designs, tours, explanations, documents
+and links in one scrolling list, by kind, and every item leads back to its place in the conversation.
+
+**Sections**, in this order, each a heading with its count that folds and unfolds: **Lookbook**
+(§chat.design-mode/gallery), **Images**, **Drawings**, **Tours**, **Explanations**, **Files**,
+**Links**. A section with nothing in it isn't drawn. Inside a section the newest item is first. A folded
+section stays folded for that chat while the page is open.
+
+- **Images** is a grid of square thumbnails: every picture you sent, every picture a tool returned,
+  and every image named by its path that is still on disk (§chat.images/path-attachments). Under each:
+  where it came from ("You", or the tool and the file's name when there is one; for an image named in a
+  reply, a report or someone else's message, that) and its time.
+- **Drawings** is one row per drawing in the chat's replies and on its alignments: its kind's icon, its
+  title (its kind's name when it has none), where it sits ("In a reply", "On Alignment al_2") and its
+  time. It is a titled row, never a small picture of the drawing. An alignment's drawings are listed
+  once, from its newest version.
+- **Tours** is one row per tour, with its title and step count, at its newest card
+  (§app.tours/one-card).
+- **Explanations** is one row per /explain page of this session, with its topic, summary, time and
+  model; one that failed or was interrupted says so and opens nothing. Every session's are on the
+  Explanations page (§app.insights/explanations-page).
+- **Files** holds documents only: PDFs, office files, spreadsheets, CSV, audio and video the agent read
+  or wrote; Markdown, text and HTML documents it wrote, never one it only read; and documents of any of
+  these kinds you named in a message. Source code and settings files are never listed (Review Changes
+  shows code the chat changed). An edit counts as Written, and a read, write or edit counts only when it
+  succeeded. A row shows the file's name, its folder, when it was last used and every way the chat used
+  it: "Written", "Read", "Named by you", each with "×2" when more than once.
+- **Links** is one row per web address the agent read, with any of the tools that open one page by its
+  address (Sova's own and the coding agents'), with the address, the time of its newest read and "×2"
+  when it was read more than once. A long address is listed like any other. A read that failed isn't
+  listed.
+
+**Pressing.** Every item has **Show in Chat**, always visible, never only on hover. Pressing the item
+itself opens it where there is something to open: an image in the image viewer, which steps through
+all of the Gallery's images (§chat.images/lightbox); a design full size; an explanation's page; a text
+document in the reading window (§chat.transcript/gallery-open-file); a link in a new browser tab.
+Where there is nothing to open (a drawing, a tour, a document of another kind), pressing the item is
+the same as Show in Chat. A document that doesn't open here has **Copy Path** too.
+
+**Show in Chat** brings the item itself into view, tinted for a moment, by the Timeline's jump
+(§chat.timeline/jumping): that very drawing in a reply that holds several, the tool step that returned
+a picture, a tour's card, an alignment's full card, the Lookbook card a design or page asset belongs
+to. Below the column band (1280) the pane closes
+first. Only an item that isn't in the conversation on screen gets the jump's "isn't in the transcript"
+line.
+
+**The same thing twice.** The same picture shows once, marked "×3" for three appearances, and leads to
+its newest one. Same means the same picture, never the same file name: a screenshot overwritten
+between two reads shows as two tiles. A picture the chat only names by its path has no kept content to
+compare, so it goes by its path: named several times it is one tile, with its count, at its newest
+appearance, and it is never taken for a picture kept in the chat, even one of the same name. A document,
+a link and a tour are each listed once, at their newest use.
+
+**Live and long chats.** The sections follow the chat's saved messages: in a running chat they change
+about a second after each reply or tool finishes, never while a reply is being written, and a section
+appears with its first item. Behind another tab or in a hidden window nothing is read, and coming back
+brings what was missed. After a
+rewind, what was in the messages taken back is gone from the list. A section with more than 12 items
+shows its newest 12 and **Show All {n}**. Thumbnails load as they scroll into view, and the tab reads
+the chat through the pane's one read (§app.subagents-pane/session-rows), so opening it costs no more
+than opening the Timeline.
+
+**Empty.** With nothing in any section, the whole tab holds one message: "0 images, drawings or files
+in this chat yet." and "They show up here as you and the agent add them." It isn't shown before the
+first read has landed. When that read fails, the tab says it couldn't read the chat, and why.
+
+**This chat only.** What a worker read or made isn't listed. In a chat with workers, a line at the foot
+of the tab says their pictures and drawings are in each worker's transcript, on the Agents tab.
+
+**Not listed:** source code the agent read or edited, web searches, an image whose file is gone and
+that was never kept in the chat, and alignments themselves (the Timeline lists them).
+
+**On a phone** the tab is one column with thumbnails 3 across, and rows and their controls keep a 44px
+touch target.
+
+**Other chats.** A chat running in a terminal, or held on another computer, shows the same sections; its
+files never open here when they are on another computer (§chat.transcript/gallery-open-file). One held on
+a computer with an older Sova shows what that computer can say: its files, links, Lookbook and
+explanations, and image tiles with no picture that still lead to their place in the chat; its Lookbook
+items have no Show in Chat (§chat.design-mode/gallery).
+
+## §app.subagents-pane/session-rows — The Session, Timeline and Gallery tabs read only the new rows
+
+The Session, Timeline and Gallery tabs draw from the pane's own copy of the chat's rows, read from its saved
 file as light rows (`GET /api/transcript?view=light`), never from the open thread. The pane reads it
 when it opens and again after each change to the file (a reply's end in a hosted chat, an append in
 a watched one) and after a rewind.
@@ -372,11 +455,24 @@ a watched one) and after a rewind.
   timed), or the row the pane names isn't on the branch, the answer is the whole branch (`whole:
   true`) and the pane replaces its copy with it. A row the pane already holds never reads
   differently from the same row in a whole answer.
+- **What a light row says for the Gallery.** A light row still carries no picture and no reply text, but
+  it names what the Gallery lists (§app.subagents-pane/gallery-tab): a reply's drawings in order, each
+  by kind and title; for each picture a short key of its content, the same for identical pictures;
+  a tour's title and step count; the run a Lookbook card stands for; and the path or web address a call that uses a file or opens a link
+  names, long ones included. A picture itself is fetched one at a time, by its row and its place in
+  it (`GET /api/transcript/image`), only when its tile scrolls into view or the viewer shows it; it is
+  read under the same rules as the transcript it belongs to, and the browser keeps it. A row that isn't
+  on the branch, or has no such picture, is a 404, and only raster pictures are sent, never an SVG or a
+  page.
+- **While the Gallery is on screen** the pane also reads the new rows during a run, about a second after
+  a reply or a tool finishes, those that finish together in one read. The other tabs wait for the run
+  to end.
 - **One read at a time.** A change that comes while a read is on its way is read once, after it,
   never as a second read at once; closing the pane stops the read in flight.
 - **Older servers and pages.** A server that predates the ask answers the whole branch, which the
   pane takes as a whole replacement; a page that doesn't ask gets the whole branch, as before.
-  Nothing on screen differs between the two.
+  Nothing on screen differs between the two. Rows from a server that predates the Gallery's facts lack
+  them, and the Gallery lists what it can (§app.subagents-pane/gallery-tab).
 
 ## §app.subagents-pane/time-spent — Time Spent: what the tab shows
 

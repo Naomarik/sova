@@ -644,17 +644,26 @@
   "§chat.design-mode/gallery": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/DesignGallery.tsx",
       "src/components/DesignBriefImages.tsx",
       "src/components/SessionPane.tsx",
       "src/components/DesignCard.tsx",
-      "src/lib/design-ui.ts"
+      "src/lib/design-ui.ts",
+      "src/components/SessionGallery.tsx",
+      "src/components/DesignCard.css",
+      "server/gallery-tab.integration.test.ts",
+      "src/components/SessionGallery.css",
+      "src/lib/design-rows.ts",
+      "src/lib/design-ui.test.ts",
+      "src/lib/design-brief.ts",
+      "src/lib/design-brief.test.ts",
+      "server/transcript-rows.ts",
+      "server/transcript-rows.test.ts"
     ],
     "requires": [
-      "§app.subagents-pane/tabs",
-      "§app.insights/explanations-page",
+      "§app.subagents-pane/gallery-tab",
       "§chat.design-mode/stop-remove"
     ],
     "agreed": {

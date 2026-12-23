@@ -89,7 +89,9 @@
       "src/components/Lightbox.tsx",
       "src/design/base.css",
       "src/components/ImageStrip.tsx",
-      "src/lib/ui-state.ts"
+      "src/lib/ui-state.ts",
+      "src/components/SessionGallery.tsx",
+      "server/gallery-tab.integration.test.ts"
     ]
   },
   "§chat.images/path-attachments": {

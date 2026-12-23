@@ -3694,7 +3694,8 @@ unpacks it.
   images and attachments its rows show. Every other read about it (its draft, cards, offers, session
   details and insights, playbook runs, merge queue cards, a Transport preview, worktrees, tools,
   context, memory, and the public view of a share made before it was compressed) answers as for
-  the same archived chat uncompressed. The Overseer reads it page
+  the same archived chat uncompressed, but for a document kept in the chat's own folder of files, which
+  asks for Unarchive (§chat.transcript/gallery-open-file). The Overseer reads it page
   by page and one row in full (§app.overseer/read-paging), and so do `session_read`
   (§chat.profiles/session-tools) and a peer reading it by id. Searching across chats (the
   Overseer's `sova_search_sessions`, §app.overseer/session-search) finds what was said in it

@@ -89,7 +89,8 @@ terminal has the session open, `new` makes a new one) and a `meshNeed`.
   `session.scratch.create`, `session.scratch.delete`, `session.scratch.delete-all`,
   `login-reservations.get`, `login-reservations.set`, `login-reservations.group.set`,
   `login-reservations.group.delete`, `login-reservations.login.reserve`,
-  `login-reservations.login.unreserve` (§app.claude-logins/reserved).
+  `login-reservations.login.unreserve` (§app.claude-logins/reserved),
+  `session.file` (§chat.transcript/gallery-open-file).
   `project.verb.merge.add-set` is Land All and Land All in Order, the verb `merge.add-set`
   (§app.merge-queue/land-set), passing only on your own click (§app.access/your-click).
   `project.merge-queue.dry-run.start` is Run Dry Run and Run Dry Run Again, `project.merge-queue.dry-run.stop`

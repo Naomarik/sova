@@ -213,6 +213,22 @@
     ],
     "note": "PLUS_COPY in lib/plus-menu.ts: trigger 'More Actions', menu aria-label 'More actions', rows Attach images, Playbooks, Hide tool calls, Hide thinking (fixed words, checkbox state), reasons from the composer or CHAT_REASON.noPlaybooks; test asserts labels equal the palette's ACTION_COPY."
   },
+  "§design.copy-deck/gallery-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "72b505601abb8635cd942f32487e41ac0226303d7a4bf5cb737f87196c1565e5",
+    "wordsSha256": "eb22c27ac14c4febce938ec9fcfc6d931988a96f52ea221089a193ec2774c8b4",
+    "files": [
+      {
+        "path": "src/components/SessionGallery.tsx",
+        "state": "present",
+        "sha256": "8881f91617c97a3792fd78930488c3cfb94d30455f2dfd881d58896644f76e93",
+        "oid": "0ada382dbd58800a5e3dc0712177d6e4160f60e0"
+      }
+    ],
+    "note": "Read the code at c14ff498d. Compared each string with the tab's component again, the Lookbook items' button included; they match."
+  },
   "§design.copy-deck/gathering-files": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",
@@ -233,12 +249,12 @@
   },
   "§design.copy-deck/images": {
     "by": "the user (Land)",
-    "at": "2026-12-20T10:08:43.787Z",
-    "commit": "b3e09ef12c8885bd2634d194bfdcb0ee7171642e",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
     "recordSha": "201e01c3a62ffdea588549516de20d0f4355d6309a15d86ad8d077f428eb1c19",
-    "wordsSha256": "23d5d3c0ec8d5bef77d2c0b3fe0fb9340373a9aacdde1a68df80956b24c3ace4",
+    "wordsSha256": "0fc7380535023e7db7b220ae6e980695662d1d3bcab18abc3298f21efefd6bde",
     "files": [],
-    "note": "Read 81663cec2: Composer.tsx meta line renders '{size} · resized'; images.ts attachAnnouncement says '1 image attached, resized.' and '{n} images attached, {k} of them resized.'; 'Over 5 MB' is produced only by prepareAccepted after shrinkForAttach, i.e. for a GIF or a picture that couldn't be opened or redrawn."
+    "note": "Read the code at 8a3dbc265. Compared only the image viewer's button words; they match."
   },
   "§design.copy-deck/insights": {
     "by": "the user (Land)",

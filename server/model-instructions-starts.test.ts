@@ -5,7 +5,8 @@
 // model-instructions-starts.integration.test.ts, over a whole server.
 import { dropScratchAgentDir, scratchAgentDir as agentDir } from "./testing/scratch-agent-dir"; // first: before any product module
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { WorkerHost, WorkerSpec, WorkerStart } from "../shared/chat-runtime";
@@ -97,5 +98,39 @@ test("a Lookbook's designers and its Creative Director have neither text", async
     const path = canonicalPath(createSessionFile({ cwd, seed: [] }).path);
     setWorkerSpec(path, JSON.parse(JSON.stringify(starts[0]!.spec)) as WorkerSpec);
     assert.deepEqual(await bothTimes(path), [[0, 0], [0, 0]], what);
+  }
+});
+
+test("a Setup build whose session file couldn't be made at first still carries its job when it is tried again", async (t) => {
+  const { registerBuildEffects, setBuildSessionMakerForTest } = await import("./build-loadout");
+  const { expectJob } = await import("./chat-job");
+  const { markOwned } = await import("./write-guard");
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "sova-mi-project-"))); // a project never lives in Sova's own state
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const res = await request("/api/projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "P", root }) });
+  const made = (await res.json()) as { project: { id: string } };
+  assert.ok(made.project, JSON.stringify(made));
+  const projectId = made.project.id;
+  type Effect = (e: { sessionId: string }) => Promise<unknown>;
+  const effects = new Map<string, Effect>();
+  const sessionId = "01a2b3c4-0000-7000-8000-0000000000b1";
+  // Of kind operator-coding, as the Setup chat's build is: nothing but the note under its id names the job.
+  registerBuildEffects({ effects: { register: (name: string, run: Effect) => void effects.set(name, run) }, sessions: () => [], data: () => ({ projectId, sessionId, kind: "operator-coding", worktree: "later", model: MODEL }) } as never, "test");
+  const seeds: unknown[] = [];
+  setBuildSessionMakerForTest(async (at, id, seed) => {
+    seeds.push(seed?.map(([kind, value]) => [kind.type, value]));
+    if (seeds.length === 1) throw new Error("no room on the disk");
+    const path = canonicalPath(createSessionFile({ cwd: at, id, seed: seed ?? [] }).path);
+    markOwned(path);
+    return path;
+  });
+  try {
+    expectJob(sessionId, "setup");
+    await assert.rejects(effects.get("make-worktree")!({ sessionId: "b" }), /no room/);
+    await effects.get("make-worktree")!({ sessionId: "b" });
+    const job = [["sova-chat-job", { v: 1, job: "setup" }]];
+    assert.deepEqual(seeds, [job, job]);
+  } finally {
+    setBuildSessionMakerForTest(null);
   }
 });

@@ -249,8 +249,10 @@ they are too. An agent's reloads keep to 5 starts in 60 seconds.
 **Keep the page and the program in separate folders,** as in the example above: `"page": "dist"` and
 `"backend": { …, "folder": "backend" }`. Then an agent's reload after an edit to the page alone leaves the program
 running, with whatever it holds in memory. With no `backend.folder`, every file in the extension's folder counts as the
-program's, a README too, but for the description, the page's folder and what approval skips. A page built into the
-program's own folder counts as the program's.
+program's, a README too, but for the description, the page's folder and what approval skips. The page's files
+count too when both name the same folder, or when the command names a file in the page's folder. A program that
+only imports a file from there isn't restarted when that file changes: the agent passes `restart: true`, or you press
+**Reload Extension**.
 
 **A broken description** (bad JSON, or a `page` that isn't built yet) breaks nothing: the last good one stays on,
 the row and the page say why, and it is used again by itself once fixed. A reload meanwhile restarts nothing and

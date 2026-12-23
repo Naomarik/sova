@@ -78,7 +78,7 @@ After each change, before you say it's done:
 
 A program the person stopped or turned off stays that way: ask them to start it. A description that can't be used leaves the last good one on, and a reload then restarts nothing and says why. Changing the `id` is refused.
 
-Keep the page and the program in separate folders, and name the program's as `backend.folder`: then an edit to the page alone doesn't restart it. With no `backend.folder`, every file in the extension's folder but the page's and the description counts as the program's. Keep your own scratch files and pictures out of the extension's folder.
+Keep the page and the program in separate folders, and name the program's as `backend.folder`: then an edit to the page alone doesn't restart it. With no `backend.folder`, every file in the extension's folder but the page's and the description counts as the program's. If the program imports a file from the page's folder, pass `restart: true` after changing that file. Keep your own scratch files and pictures out of the extension's folder.
 
 Without development mode, every change to its code waits for the person: finish the whole change first, then ask them to press Review and Approve in Settings → Extensions.
 
@@ -100,6 +100,7 @@ process.on("exit", () => {
   try { process.kill(-browser.pid, "SIGKILL"); } catch {} // The browser and every process it started.
   rmSync(profile, { recursive: true, force: true, maxRetries: 9 });
 });
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(signal, () => process.exit(1));
 browser.on("exit", () => stop("The browser stopped."));
 setTimeout(() => stop("The browser took over 30 seconds."), 30_000);
 const port = await new Promise((ok) => { let said = ""; browser.stderr.on("data", (d) => { const m = /ws:\/\/[^:]+:(\d+)/.exec((said += d)); if (m) ok(m[1]); }); });

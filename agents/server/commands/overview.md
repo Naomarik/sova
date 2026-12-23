@@ -170,7 +170,8 @@ When a rule changes, change its test in the same change; a rule without a test i
   entries now, above.)
 - Adding, approving, turning on or off and removing an extension (`POST /api/extensions/inspect|install`,
   `/api/extensions/:id/approve|folder|on|off|program|link-trust|dev`, `DELETE /api/extensions/:id`, §app.extensions/loader): Trust
-  grants, each at the `extensions` door of `server/page-only.ts`. `GET /api/extensions/installed` and `:id/log` are
+  grants, each at a door of `server/page-only.ts`: `link-trust` at `linkTrust`, `dev` at `devMode`, the rest at
+  `extensions`. `GET /api/extensions/installed` and `:id/log` are
   page plumbing, `full` from another computer, and so is `:id/rev`, what an open page waits on for a reload in
   development mode. `extensions.list` stays the only command here.
 - Reloading an extension in development mode, or reading its state and log (`server/extension-dev-tool.ts`,

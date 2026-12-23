@@ -161,7 +161,7 @@ test("hide and approve act at once over their own routes with the aimed profile;
     providers: ["claude"],
     helperRoles: 0,
     approval: "needed",
-    session: { id: "team", label: "Team", icon: "grid", description: "", remove: [], grant: ["sessions.read"], singleton: false, limits: {}, overseerMayStart: false, source: "project", key: "project:/work#team" },
+    session: { id: "team", label: "Team", icon: "grid", description: "", remove: [], grant: ["sessions.read"], singleton: false, limits: {}, source: "project", key: "project:/work#team" },
   };
   const { world, form, live } = await fresh({ joined: [...(listingOfBase() as any[]), project] as never });
   world.requests.length = 0;
@@ -170,11 +170,11 @@ test("hide and approve act at once over their own routes with the aimed profile;
   assert.equal(hid.status, "saved");
   assert.deepEqual(writes(world), [{ method: "POST", path: "/api/profiles/hidden", body: { key: "user:mine", hidden: true, cwd: "/work" } }]);
   assert.ok(profilesListingNow()?.hidden?.includes("user:mine"), "the answer listing is taken");
-  aimApproveFor(form, "/work", { id: "team", grant: ["sessions.read"], overseerMayStart: false }, "Team");
+  aimApproveFor(form, "/work", { id: "team", grant: ["sessions.read"] }, "Team");
   world.requests.length = 0;
   const ok = await live.actions.approve.press(() => Promise.resolve(true));
   assert.equal(ok.status, "saved");
-  assert.deepEqual(writes(world), [{ method: "POST", path: "/api/profiles/approve", body: { cwd: "/work", id: "team", grant: ["sessions.read"], overseerMayStart: false } }]);
+  assert.deepEqual(writes(world), [{ method: "POST", path: "/api/profiles/approve", body: { cwd: "/work", id: "team", grant: ["sessions.read"] } }]);
   assert.equal(world.listing().joined?.find((j) => j.id === "team")?.approval, "approved");
   // A refused hide says today's sentence and stays after a re-read; switching profiles clears it.
   world.failOnce("/api/profiles/hidden", 500, "disk full");
@@ -189,7 +189,7 @@ test("hide and approve act at once over their own routes with the aimed profile;
   assert.equal(live.actions.hide.error(), null, "switching profiles clears the old item's action error");
   // approve refused: today's sentence.
   world.failOnce("/api/profiles/approve", 409, "The folder is read-only.");
-  aimApproveFor(form, "/work", { id: "team", grant: [], overseerMayStart: false }, "Team");
+  aimApproveFor(form, "/work", { id: "team", grant: [] }, "Team");
   const no = await live.actions.approve.press(() => Promise.resolve(true));
   assert.equal(no.status, "refused");
   assert.equal(live.actions.approve.error()?.message, "Couldn't approve Team. The folder is read-only");

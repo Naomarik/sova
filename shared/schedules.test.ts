@@ -112,7 +112,7 @@ test("daylight saving: a repeated local time fires once, at its first occurrence
 });
 
 test("the pin covers when, tz and the profile's identity and powers; not the task or spacing", () => {
-  const profile = { key: "project:/r#merge-captain", remove: ["web"], grant: ["sessions.read"], singleton: true, overseerMayStart: false };
+  const profile = { key: "project:/r#merge-captain", remove: ["web"], grant: ["sessions.read"], singleton: true };
   const base = pinSource({ triggers: ok("every 30m; claude-limit-reset") }, profile);
   assert.equal(pinSource({ triggers: ok("Every 30m ;claude-limit-reset") }, profile), base, "reformatting is not a change");
   assert.notEqual(pinSource({ triggers: ok("every 1h; claude-limit-reset") }, profile), base);
@@ -120,6 +120,10 @@ test("the pin covers when, tz and the profile's identity and powers; not the tas
   assert.notEqual(pinSource({ triggers: ok("every 30m; claude-limit-reset") }, { ...profile, grant: ["sessions.read", "sessions.message"] }), base);
   assert.notEqual(pinSource({ triggers: ok("every 30m; claude-limit-reset") }, { ...profile, key: "user:merge-captain" }), base);
   assert.notEqual(pinSource({ triggers: ok("every 30m; claude-limit-reset") }, { ...profile, singleton: false }), base);
+  // The string older Sovas hashed, the retired field's value included.
+  const old = (mayStart: boolean) =>
+    `{"when":"every 30m; claude-limit-reset","tz":null,"profile":"project:/r#merge-captain","remove":["web"],"grant":["sessions.read"],"singleton":true,"overseerMayStart":${mayStart}}`;
+  assert.deepEqual([base, pinSource({ triggers: ok("every 30m; claude-limit-reset") }, profile, true)], [old(false), old(true)]);
 });
 
 test("a fire's message parses as a wake card named Scheduled run, reading only its head", () => {

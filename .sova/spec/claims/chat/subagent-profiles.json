@@ -21,7 +21,8 @@
       "server/default-profile-accounts.test.ts",
       "pi-config/extensions/claude-code/accounts.ts",
       "pi-config/extensions/claude-code/login-reservations.ts",
-      "server/plain-node.integration.test.ts"
+      "server/plain-node.integration.test.ts",
+      "server/settings-proof/receiver-builtin-profiles.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -342,7 +343,10 @@
       "server/chat-manager.ts",
       "server/default-start.ts",
       "server/overseer-tools.test.ts",
-      "server/modes/engine.ts"
+      "server/modes/engine.ts",
+      "server/overseer-prompt.md",
+      "server/project-overseer-prompt.md",
+      "server/session-fork-routes.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

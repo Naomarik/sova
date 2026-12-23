@@ -86,13 +86,40 @@
       "server/project-overseer.test.ts",
       "shared/project-overseer-coding-line.test.ts",
       "server/default-profile-accounts.test.ts",
-      "server/coding-mode-default.test.ts"
+      "server/coding-mode-default.test.ts",
+      "statecharts/src/sova/statecharts/proj.cljc"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-16T10:35Z",
-      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
-    }
+      "by": "the user",
+      "at": "2026-12-22T23:25Z",
+      "source": "pi-session:e8484621-8641-4ff2-af8c-07cd6d22628f#dc4cc6ce"
+    },
+    "decisions": [
+      {
+        "id": "dec_3d8222a6-e707-4def-96c5-e393023d74d2",
+        "ask": "The Overseers will be told to use the default unless you ask for a profile. Should anything also be blocked when a project overseer works on its own, with nobody there to ask?",
+        "chosenOption": "Session powers need your turn",
+        "recommendation": "Session powers need your turn",
+        "rationale": "It keeps the one thing the switch protected, at the cost of one sentence of refusal, and leaves models and modes free. Removing the switch then exposes nothing new.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-22T23:20:12.909Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Session powers need your turn"
+      },
+      {
+        "id": "dec_c1616e9f-d4cd-407f-99af-7cdc2666dcc8",
+        "ask": "A project's coding session turns away a profile that takes tools away, has a first message or is One at a time, whatever the removed switch said. Keep that rule?",
+        "chosenOption": "Keep it",
+        "recommendation": "Keep it",
+        "rationale": "The rule protects builds, not permissions, and the switch never affected it; lifting it is a different change with its own risks.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-22T23:20:12.909Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Keep it"
+      }
+    ]
   },
   "§app.project-overseer/coding-worktrees": {
     "kind": "behavior",
@@ -1048,7 +1075,8 @@
       "server/overseer-whatsapp-part.ts",
       "server/overseer-whatsapp.ts",
       "server/projects/contributions.ts",
-      "server/overseer-profiles.ts"
+      "server/overseer-profiles.ts",
+      "server/coding-default-profile.ts"
     ],
     "requires": [
       "§app.baton/goal-and-loadout",

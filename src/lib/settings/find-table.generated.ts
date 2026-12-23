@@ -80,7 +80,7 @@ export const FIND_ROWS: readonly FindRow[] = [
   ["alignment.visuals","switch","Draw when it helps","draw when it helps visuals wireframe flow drawing",["draw when it helps"],0,0,0],
   ["alignment.review","switch","Adversarial review","adversarial review reviewer risky plans review",["adversarial review"],0,0,0],
   ["alignment.reset","action","Reset Alignment to Defaults","reset alignment to defaults reset defaults eagerness writing style visuals",["reset alignment to defaults"],0,0,0],
-  ["profiles.yours","composite","Your profiles","your profiles profile name when a chat starts mode add ons tools session powers hops one at a time first message overseer may start it this chat model effort session profiles",["your profiles","session profiles"],0,0,0],
+  ["profiles.yours","composite","Your profiles","your profiles profile name when a chat starts mode add ons tools session powers hops one at a time first message this chat model effort session profiles",["your profiles","session profiles"],0,0,0],
   ["profiles.helpers","composite","Models","models helpers delegate planning investigation routine complex teams coordinator monitor spec writer reviewer eagerness writing style visuals fallback set all to subagents subagent profiles helper library",["models","subagents","subagent profiles","helper library"],0,0,0],
   ["profiles.default","text","Make Default","make default default profile new chats start on",["make default"],0,0,0],
   ["profiles.hide","action","Hide From Picker","hide from picker show in picker hidden",["hide from picker"],0,0,0],

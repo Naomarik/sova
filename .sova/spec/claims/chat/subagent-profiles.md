@@ -126,7 +126,7 @@ monitor wraps up at 60%
 context, checks every 10 minutes and pauses at 90% usage, resuming with a 5-minute margin, and the
 retire timeout is 10 minutes. None has a spec writer, a reviewer or an alignment override. Their When
 a Chat Starts part sets nothing (no mode, add-ons, tool change or power), so each is
-capability-neutral and the Overseer may start it. Their ids are `claude`, `openai` and `deepseek`,
+capability-neutral. Their ids are `claude`, `openai` and `deepseek`,
 their keys `sova:claude`, `sova:openai` and `sova:deepseek`.
 
 - **Listed only where their account is connected.** Claude with a Claude sign-in, OpenAI with pi's
@@ -551,14 +551,20 @@ switches automatically, and there is no near-limit hint.
   profile's its library id, a built-in one's `claude`, `openai` or `deepseek`; each is taken
   wherever a call names a `profile`), name,
   footprint, which parts it has, the library id `subagent_profile` takes where it differs from the
-  profile's id, whether it is marked "The Overseer may start it" ("needs no mark" for one with only a
-  Models part). Under its other name, `sova_list_subagent_profiles` lists the same; from a peer on an
+  profile's id, and whether it still needs your approval. Under its other name, `sova_list_subagent_profiles` lists the same; from a peer on an
   older build without the joined list, its library is listed, each a profile with only a Models
   part, and the Off that build lists is left out. Each list marks which is the default.
+- **Any profile it can list, and only when you ask.** An Overseer can start a chat on every profile
+  `sova_list_profiles` lists, with no setting on the profile to allow it. Both Overseers are told, in
+  their prompts and tool descriptions, to name a profile only when the user asked for one; otherwise
+  they name none and the chat starts on this computer's default profile (§chat.profiles/default).
+  Nothing checks that you asked. Choosing a mode, add-ons or helpers alone (`subagent_profile`) isn't
+  limited so. A project's coding
+  sessions still turn some profiles away (§app.project-overseer/coding-mode).
 - `sova_create_session` takes one `profile`: the session starts on it, both parts, as a pick on the
-  empty screen does. A profile with a When a Chat Starts part needs "The Overseer may start it" and,
-  from a project, your approval, as before (§chat.profiles/trust); one with only a Models part needs
-  neither, and starts the session as naming its helpers with `subagent_profile` does (below). `sova_set_session` takes `profile` too, and switches that chat's Models part, all at once
+  empty screen does. One from a project that grants session powers needs your approval first
+  (§chat.profiles/trust); one with only a Models part starts the session as naming its helpers with
+  `subagent_profile` does (below). `sova_set_session` takes `profile` too, and switches that chat's Models part, all at once
   (§chat.profiles/switch); its When a Chat Starts part never changes. Neither ever moves this
   computer's default, and each result says what the session now runs.
 - `sova_create_session` and `sova_set_session` take `subagent_profile` too (a library or built-in
@@ -566,9 +572,9 @@ switches automatically, and there is no near-limit hint.
   naming the profiles there are (§chat.subagent-profiles/off). On `sova_set_session` it switches only
   the helpers, and leaves the chat's own model as it is: a chat on a whole profile keeps its name,
   and one on helpers alone is then named by the helpers it runs (§chat.profiles/switch). On
-  `sova_create_session` naming only it, the chat's own model, effort and mode follow this computer's
-  default profile, its tool changes and grants only as for a start naming no profile
-  (§app.overseer/tools), and the named helpers win over the default's helpers. An id this host
+  `sova_create_session` naming only it, the rest of the start is this computer's default profile, as
+  for a start naming no profile (§app.overseer/tools), and the named helpers win over the default's
+  helpers. An id this host
   can't resolve is refused before anything changes; with `host`, the peer's own list is asked first,
   and a peer that doesn't know the id (or can't answer) refuses the create before anything is made
   there.

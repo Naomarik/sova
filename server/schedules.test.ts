@@ -58,7 +58,6 @@ function harness(opts: { when?: string; singleton?: boolean; start?: string } = 
     grant: ["sessions.read"],
     singleton: opts.singleton ?? false,
     limits: {} as ListedProfile["limits"],
-    overseerMayStart: false,
     source: "project",
     key: `project:${ROOT}#merge-captain`,
     project: ROOT,

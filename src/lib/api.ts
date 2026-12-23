@@ -925,11 +925,11 @@ export const pickProfile = (path: string, profile: ProfilePickRef | { remove: st
 export const saveCurrentProfile = (path: string, label: string, cwd?: string | null) =>
   request<ProfilesListing & { savedKey?: string }>("/api/profiles/save-current", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, label, ...(cwd ? { cwd } : {}) }) });
 /** Approve a project profile's powers, exactly the ones shown (§chat.profiles/trust). */
-export const approveProfile = (cwd: string, p: { id: string; grant: string[]; overseerMayStart: boolean }) =>
+export const approveProfile = (cwd: string, p: { id: string; grant: string[] }) =>
   request<ProfilesListing>("/api/profiles/approve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cwd, id: p.id, grant: p.grant, overseerMayStart: p.overseerMayStart }),
+    body: JSON.stringify({ cwd, id: p.id, grant: p.grant }),
   });
 // ── Joined profiles, the chat side (§chat.profiles/switch, §chat.profiles/default) ──────────────
 /** Switch this chat's whole Models part to a joined profile (its id, or "off"): now, or when the

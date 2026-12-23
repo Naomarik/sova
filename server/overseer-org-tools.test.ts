@@ -518,7 +518,7 @@ describe("the organization tools (§app.overseer/org-tools)", async () => {
     mkdirSync(join(agentDir, "sova"), { recursive: true });
     writeFileSync(
       join(agentDir, "sova", "session-profiles.json"),
-      JSON.stringify({ version: 1, profiles: [{ id: "solo", label: "Solo", mode: "delegate", minorModes: ["spec"] }, { id: "wide", label: "Wide", remove: ["web"], grant: ["sessions.message"], overseerMayStart: true }, { id: "reader", label: "Reader", grant: ["sessions.read"], overseerMayStart: true }, { id: "peeker", label: "Peeker", grant: ["sessions.read"] }] }),
+      JSON.stringify({ version: 1, profiles: [{ id: "solo", label: "Solo", mode: "delegate", minorModes: ["spec"] }, { id: "wide", label: "Wide", remove: ["web"], grant: ["sessions.message"] }, { id: "reader", label: "Reader", grant: ["sessions.read"] }] }),
     );
     try {
       const before = limits.count("create");
@@ -538,10 +538,7 @@ describe("the organization tools (§app.overseer/org-tools)", async () => {
       assert.deepEqual(entries.filter((e) => e.type === "custom" && e.customType === "mode").at(-1)?.data.active.minorModes, ["spec"]);
       assert.deepEqual(entries.filter((e) => e.type === "custom" && e.customType === "sova-profile"), [], "never its When a Chat Starts entry");
       await piSession(await acquireChat(sp)).waitForIdle();
-      // Session powers: only with the mark, and then its session half is the coding session's, by the Overseer.
-      const peeker = await call("sova_project_overseer", { op: "code", org: org.id, project: project.id, prompt: "p", title: "t", profile: "peeker" });
-      assert.match(peeker.text, /Peeker grants session powers and isn't marked "The Overseer may start it", so it can't start a coding session\./);
-      // In an organization's project, even a marked profile's powers are refused up front: nothing taken.
+      // In an organization's project, a profile's session powers are refused up front: nothing taken.
       const before2 = limits.count("create");
       const reader = await call("sova_project_overseer", { op: "code", org: org.id, project: project.id, prompt: "Read around", title: "Reader", profile: "reader", already_agreed: true });
       assert.match(reader.text, /Reader grants session powers, which an organization's coding sessions never take, so it can't start one\./);

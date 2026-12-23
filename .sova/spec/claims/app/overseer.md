@@ -237,27 +237,28 @@ host's sender secret never leaves it. The peer's own routes and refusals apply.
   400).
 - **Profiles (§chat/profiles).** `sova_create_session` takes `profile`: a profile's id, on this
   host only, resolved against the new session's folder (its project first, then yours, then built
-  in, §chat.profiles/projects). Only a profile marked "The Overseer may start it" is taken, and a
-  project profile only once you approved it (§chat.profiles/trust); any other refuses before
-  anything is created. A profile sends no playbook (§chat.profiles/playbook): `prompt` alone is the first message. The session is created with that profile's snapshot
+  in, §chat.profiles/projects). Any profile `sova_list_profiles` lists is taken, a project profile
+  that grants session powers only once you approved it (§chat.profiles/trust); that one and an
+  unknown id refuse before anything is created. One that is found but can't be set (its model is
+  turned off, say) leaves the new session made without it, its prompt not sent, and the result says
+  why. The Overseer is told to name one only when the user
+  asked for it (§chat.subagent-profiles/overseer). A profile sends no playbook (§chat.profiles/playbook): `prompt` alone is the first message. The session is created with that profile's snapshot
   (and its mode, minor modes and model unless the call names its own: an explicit
   `minor_modes` replaces the profile's set), and the tool's result renders as a
   **Started from {label}** card with Open Session. A One at a time profile that is live refuses
   with a card saying "{label} is already running. It's set to One at a time, so only 1 session can
   use it." and **Open the Running {Label}**; nothing is created and no cap is taken. A profile with
-  only a Models part (§chat.profiles/joined) needs neither mark nor approval: it starts the session
-  as naming those helpers with `subagent_profile` does (below): the chat's own model, effort and mode
-  follow this computer's default, with that profile's helpers. A session it starts naming no
-  profile starts on this computer's default (§chat.profiles/default), but the default's tool
-  removals and session powers reach it only when that profile is marked "The Overseer may start it"
-  (and, from a project, approved); otherwise only its mode and Models part do, so the default never
-  widens what an Overseer's start can do. A session it starts naming only `subagent_profile` starts
-  the same way, under the same rule for tool removals and session powers: its own model, effort and
-  mode follow this computer's default, and the named helpers win over the default's helpers.
+  only a Models part (§chat.profiles/joined) needs no approval: it starts the session
+  as naming those helpers with `subagent_profile` does (below), with that profile's helpers. A
+  session it starts naming no profile starts on this computer's default whole, tool changes and
+  session powers included, as your own new chat does (§chat.profiles/default). Only a default that is
+  a project's profile still waiting for your approval, or One at a time and live in another session,
+  gives it just its mode and Models part. A session it starts naming only `subagent_profile` starts
+  the same way, and the named helpers win over the default's helpers.
   A start on a target follows this computer's default by the same rule as one in a folder. A start
-  on another computer carries a mark saying an Overseer made it, so that computer's default reaches
-  it by the same rule as a local Overseer start: its mode and Models part, never its tool changes or
-  grants unless the profile is capability-neutral, or marked and approved. When the default can't be
+  on another computer carries a mark saying an Overseer made it, and that computer's default reaches
+  it by the same rule, whole; a computer on an older Sova applies its own older rule and may give only
+  its default's mode and Models part. When the default can't be
   applied the start still succeeds and the result says why ("Not fully on this computer's default
   profile: {why}.", or "Not fully on {computer}'s default profile: {why}."). Where what can't be used
   is the default's model, its mode and add-on modes still hold (§chat.profiles/default), but for any

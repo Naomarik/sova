@@ -481,15 +481,15 @@
   },
   "§app.overseer/tools": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
     "recordSha": "5fcd9e6999417afe2b0fb005adf36aff2465f29280b36846645f7c28e9135636",
-    "wordsSha256": "ce4cbe6e78bd1132fa9a01833ce0395984a9a3912b9b8ac4bcd65014decb33ab",
+    "wordsSha256": "c696e1fce1a2356fae3e7e2988417ad39c9e9a0f2fbab3e7333dcc943ecbf4e9",
     "files": [
       {
         "path": "server/agent-loadouts.snapshot.json",
         "state": "present",
-        "sha256": "50399a6ac9c193068c920bb055b756bac8297f52e4c2f1577134a44282718b28"
+        "sha256": "6e895808793869f472391cff446253eb560b71e2b14c9bda0a342b289ab10d07"
       },
       {
         "path": "server/agent-loadouts.test.ts",
@@ -499,7 +499,7 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
       },
       {
         "path": "server/archive-worktrees.test.ts",
@@ -514,22 +514,22 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
       },
       {
         "path": "server/default-start.ts",
         "state": "present",
-        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+        "sha256": "cfd5485b2dc6fef43fd284bd77804efc8a689d1990152770b7070ea16dc4edb7"
       },
       {
         "path": "server/harness/pi/golden/special-model-view.json",
         "state": "present",
-        "sha256": "8dfb71e076ab90affbcdc874ae6bb1facfe69d955e910807d8a1dcd47e579d07"
+        "sha256": "866b7436fc724257d7e81d58a9669160c41e787755d6a748fa5c7329a6ea8ee2"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "df3b3ecb6da5c4197d6874d662582ec192b024b437f104c6e01d1381d41342b1"
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
       },
       {
         "path": "server/outreach/unit.ts",
@@ -569,7 +569,7 @@
       {
         "path": "server/overseer-org-tools.test.ts",
         "state": "present",
-        "sha256": "964dbf44d96d4b6ec1080e3c7f0a8ddecf0848e65925aa4aab125d7a006237be"
+        "sha256": "348d4f5b7648656350da44935495f467ad451c7421f1d58781f5f7d47e1f03f8"
       },
       {
         "path": "server/overseer-pair-tools.test.ts",
@@ -584,12 +584,12 @@
       {
         "path": "server/overseer-profiles.ts",
         "state": "present",
-        "sha256": "504a90fa770a55ec056268826b9c5730ae6d486d6330b5c3986f602fa0a6ac29"
+        "sha256": "d9e1f319ee11bb9eafd7e26df9bfbfabfa202535e488a5b187d6961c233f1792"
       },
       {
         "path": "server/overseer-prompt.md",
         "state": "present",
-        "sha256": "674ec14c00387c1f35eb47bfa669467e23767cd25dfc39827f67654c8c202826"
+        "sha256": "2b0a7b82cceaf9ab6ad297cda227ef0d228b2a203c8cc9e29d3cfcd5693812de"
       },
       {
         "path": "server/overseer-redact.test.ts",
@@ -609,12 +609,12 @@
       {
         "path": "server/overseer-runtime.test.ts",
         "state": "present",
-        "sha256": "a041a93fe031e098b815efe379b5ba665bb9ce7c0d47d24d2dec5e1c7828dcd5"
+        "sha256": "b3bc68a2013563355d7a36e4ac6584c05abea4af47d01d4cede05be3782d99be"
       },
       {
         "path": "server/overseer-store.ts",
         "state": "present",
-        "sha256": "6a14892cd83a92df26dd1dc223116d5cca914f52a623b8b5ba23da03a249b636"
+        "sha256": "605c5a7ae180ad14cb73f2cd5151f9f21815f5dbe0da3e4aeae631c69dac9b10"
       },
       {
         "path": "server/overseer-todo-tools.ts",
@@ -624,12 +624,12 @@
       {
         "path": "server/overseer-tools.test.ts",
         "state": "present",
-        "sha256": "3575c4c58bd97bea9b7b29f862d943f9e756887a736b0b04e736e9950e39b908"
+        "sha256": "b98a46d985a69580ce4bb6685c1ce8d9e9f75e476540e9047e05643157edb2f2"
       },
       {
         "path": "server/overseer-tools.ts",
         "state": "present",
-        "sha256": "2b4da6f946eccdc7eb251f091ebd553fdf8f64ef3c490086af2f8876325c298a"
+        "sha256": "0bab0004ffd4d56e34ab202f2455127ec0305b8f6c4eebb141cd8cbbe22a91d4"
       },
       {
         "path": "server/overseer-whatsapp.ts",
@@ -639,12 +639,12 @@
       {
         "path": "server/overseer.ts",
         "state": "present",
-        "sha256": "2c480b9f173a851cc182a018b559324e8002021dc70d1215d0d7262e5bb39a48"
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
       },
       {
         "path": "server/profile-sources.ts",
         "state": "present",
-        "sha256": "83a2d37ab97007509d68e644cf750ca8d276455b18e249cfb9f5b0609e7f0b5d"
+        "sha256": "1ed3b987bc38011fe9e4f71d157aa9957d21d4cd060c12c4e7c16b73122e960c"
       },
       {
         "path": "server/project-previews.ts",
@@ -674,7 +674,7 @@
       {
         "path": "server/session-profiles-runtime.test.ts",
         "state": "present",
-        "sha256": "0521f9d4a8672155d3ffc17004ea43f207c4f58fabcec2c717d2e30dd7efbab2"
+        "sha256": "ff8ee331c6a69b08a68063a7f8b502ebf88f1d5da31e0f4d414c618ed344a7bb"
       },
       {
         "path": "server/sessions-index.ts",
@@ -699,7 +699,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "cd57fd3a11722a0807f487d2d7048f33a221504fe98b2c91aea5b51dcf6c986f"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "src/components/ProfileCards.tsx",
@@ -707,6 +707,6 @@
         "sha256": "6353c74a63a0e2ce32a9166ecadc6ef89446d48977a3939d7651e211c502d199"
       }
     ],
-    "note": "Read and compared at 26f726e88. Compared only the added sentence, with startOn in default-start.ts: an Overseer's start never sends ownProfile. Run by me at 26f726e88, passing: automation-default-refused.test.ts (10, one of them an Overseer's start on a refused default), overseer-runtime.test.ts (47). The rest of this long promise was not checked again. Not verified: macOS, real logins, linked computers."
+    "note": "Read at 3a3c8c544: sova_create_session's profile checks, createWebSession and startOnDefault, the peer body's byOverseer, and the create that is refused after the session is made when its profile can't be set. By tests: whole default for local and peer starts, unknown and unapproved refused first (session-fork-routes, session-profile-cards, session-profiles-runtime). Only the profile passages were reviewed; a real start on an older peer was not run. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
   }
 }

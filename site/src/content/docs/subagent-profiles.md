@@ -10,8 +10,7 @@ order: 16
 A profile is one named setup for a chat, in two parts:
 
 - **When a Chat Starts**: the mode and add-on modes a chat starts in, which of the default tools it
-  loses, which session powers it gains, One at a time, a first message, and whether the Overseer
-  may start it. This part is fixed once the chat's first message is sent. You can still change the
+  loses, which session powers it gains, One at a time and a first message. This part is fixed once the chat's first message is sent. You can still change the
   modes in the chat's mode menu.
 - **Models**: the chat's own model and effort, and the models of its helpers. A chat can switch this
   part at any time, all at once.
@@ -153,8 +152,7 @@ A profile's editor has its name, **Make Default** (or the Default chip), and two
   expands to the rest of its controls: backend, fallback, and for the coordinator and monitor their
   instructions, thresholds and handover. If another profile shares these models, it says "Also used
   by {name}": an edit changes it for both.
-- **When a Chat Starts**: Mode, Add-ons, Tools, Session powers, One at a time, the first message and
-  whether the Overseer may start it.
+- **When a Chat Starts**: Mode, Add-ons, Tools, Session powers, One at a time and the first message.
 
 A built-in profile opens in the editor like yours: its first change makes it yours, saved with **Save
 Changes**. An edited built-in one has **Reset to Defaults** in Delete's place: with **Save Changes** it
@@ -164,7 +162,7 @@ Helpers** or **Open {default}**.
 **Save Changes** saves it. A change to Models reaches every chat on that profile from its next turn;
 a change to When a Chat Starts reaches new chats. Your profiles also have **Duplicate**, **Delete**
 (not for the default) and **Hide From Picker**. A project's profiles are files in the project,
-read-only here; one that asks for session powers or Overseer starts needs your **Approve Profile**
+read-only here; one that asks for session powers needs your **Approve Profile**
 first.
 
 Each helper without a fallback says what happens when its model can't run:
@@ -196,8 +194,14 @@ instead. Nothing switches by itself.
 
 The [Overseer](/docs/overseer/) can list your profiles, start a session on one, and switch a chat's
 Models part. Switching never changes a chat's tools or powers, and no Overseer call changes your
-default. It can start a profile with a When a Chat Starts part only when that profile allows the
-Overseer to start it.
+default. It starts a chat on any profile you ask for, both parts, and on your default when you name
+none, as your own new chat does. A project's profile that asks for session powers needs your approval
+first. Older versions had a switch, **The Overseer may start it**: it's gone, and a saved value is
+ignored.
+
+A project's coding session takes a profile's session powers only when you asked for that profile: a
+project's overseer working on its own can't name one that has any, and an organization's projects
+never take them.
 
 ## Where they're stored
 

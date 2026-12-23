@@ -522,8 +522,10 @@ user row.
   project's coding sessions only, and an ordinary session whose folder is inside the project root,
   which is the project's own act: counted as a prompt, held like one; never a
   gathering session; an optional `mode`, `minor_modes`, `profile` and `subagent_profile` too). Both take any
-  mode but Create, any minor modes and any profile; only Create, unknown names, a start's profile that
-  changes tools or powers, and the alignment refusals are refused (§app.project-overseer/coding-mode).
+  mode but Create, any minor modes and any profile; only Create, unknown names, the alignment refusals
+  and some profiles named for a start are refused: one that removes tools, has a first message or is
+  One at a time, and one that grants session powers in a run the operator did not start or in an
+  organization's project (§app.project-overseer/coding-mode).
   `copiesRun`: `sova_project_verbs` create, up, apply, test and conform; `copiesReset`: its reset and
   teardown (always: its `down`, `revoke`, status, logs and doctor; `share`: its `share`, held; above).
   `onboard`: its `onboard {why}`, the project's `verbs/onboard`
@@ -665,7 +667,7 @@ user row.
   column; a limit raised (Unlimited included), the copy limit included (a reset to the file's value
   when that is higher than this machine's); the pace quickened, the hold shortened or the brake
   lifted (Resume); Watch turned on; the extra instructions changed; its gathering abilities changed;
-  a profile that grants a session power or that the Overseer may start, unless its approval already
+  a profile that grants a session power, unless its approval already
   covers those powers (§chat.profiles/trust); a
   schedule's `when:`, `tz:` or `profile:` (§chat.schedules/approval); a project mode with tools,
   commands or hooks (§chat.mode-menu/project-modes); an offers file with run buttons
@@ -787,7 +789,7 @@ user row.
   where set, stay the session's own model; the default's come before the overseer's own model). It
   takes what the three older defaults gave a coding session and no more: never the profile's tool
   removals, session powers, One at a time or first message, so a computer's default never widens what
-  a session an Overseer starts can do. A default nobody chose, the built-in profile the connected
+  a coding session can do. A default nobody chose, the built-in profile the connected
   accounts give, is taken whole the same way: its model after the project's coding model, before the
   older `defaults.json` (§chat.profiles/derived-default). Where the default's model can't be used
   here, its mode and add-on modes still hold (§chat.profiles/default). With no default at all (none
@@ -834,8 +836,9 @@ user row.
   the profiles there are, §chat.subagent-profiles/off; `sova_list_subagent_profiles` is the
   list's other name; a call gives `profile`, `subagent_profile` or neither). There is no
   ceiling but Create, which only a chat picks for itself
-  (§chat.create-mode/per-chat-only): any other mode, any minor modes and any
-  profile are taken. On a start, what the call names
+  (§chat.create-mode/per-chat-only): any other mode, any minor modes and, but for the starts refused
+  below, any profile are taken. Both are told to name a profile only when the operator asked for one
+  (§chat.subagent-profiles/overseer). On a start, what the call names
   replaces that part of this computer's default profile and the rest is the default's, except that a start
   without `already_agreed` also gets align on (§app.project-overseer/confirm-brief); a named profile is
   picked for that session only, never as the default. On a start its Models part and its mode and
@@ -843,11 +846,18 @@ user row.
   (§chat.profiles/switch). A start naming a profile that removes tools, has a first message or is One
   at a time is refused, because a coding session needs its tools, sends its own brief and is counted by
   its build ("Coding sessions need their tools and send their own brief, so {name} can't start one.").
-  A profile that grants session powers starts one only when marked "The Overseer may start it", a mark
-  that counts for both Overseers' coding starts ("{name} grants session powers and isn't marked "The
-  Overseer may start it", so it can't start a coding session."), and, from a project's files, approved
-  ("{name} needs the operator's approval in Settings → Profiles first."); then its session half is
-  written whole as the session's profile, by the Overseer, before the first prompt. In an
+  **Session powers need the operator's turn.** A profile that grants session powers starts one only in
+  a turn the operator started, a message the global Overseer passes to the project overseer included
+  (§app.overseer/org-project-overseers), and the Overseer's own `code`, which runs in no other turn.
+  A project overseer working on its own (a look, Run Now, a wake-up) that names one is refused before
+  anything is created, held or counted ("{name} grants session powers, so it starts a coding session
+  only in a turn the operator started: ask with sova_card."). From a project's files it also needs
+  approval ("{name} needs the operator's approval in Settings → Profiles first."). Then its session
+  half is written whole as the session's profile, by the Overseer, before the first prompt, so those
+  powers apply, and the project overseer's prompt says so. Nothing else brings them: a start naming no
+  profile takes none from the default, `sova_send` moves only a session's Models part, the project's
+  statecharts and the Project Assistant name no profile, and an unattended start that was held is
+  checked again when its hold ends and refused in a standalone project. In an
   organization's project its coding sessions never take a profile's session powers, so such a start is
   refused before anything ("{name} grants session powers, which an organization's coding sessions never
   take, so it can't start one."); their Models part still switches. `profile` and

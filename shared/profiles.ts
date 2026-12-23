@@ -133,7 +133,6 @@ export interface Profile {
   /** The subagent profile id the session picks, or "off"; absent = this device's default. */
   subagents?: string;
   firstMessage?: string;
-  overseerMayStart: boolean;
 }
 
 /** Where a profile comes from (§chat.profiles/projects): Sova's code or shipped files, yours, a project's. */
@@ -319,7 +318,6 @@ export interface ProfileStarts {
   mode?: "normal" | "delegate";
   minorModes?: ProfileMinorMode[];
   firstMessage?: string;
-  overseerMayStart: boolean;
 }
 
 /** POST /api/profiles/mine: save one of yours, both halves (a field left out stays as it is). */
@@ -428,7 +426,6 @@ export const DEFAULT_PROFILE: Profile = {
   grant: [],
   singleton: false,
   limits: DEFAULT_LIMITS,
-  overseerMayStart: false,
 };
 
 /**
@@ -485,10 +482,10 @@ function num(v: unknown, fallback: number): number {
 }
 
 /** Every field a profile file may hold (profileFileError refuses any other; the settings reference covers each). */
-export const PROFILE_FIELDS: readonly string[] = ["id", "label", "icon", "description", "remove", "grant", "singleton", "limits", "mode", "minorModes", "model", "thinking", "subagents", "firstMessage", "overseerMayStart"];
-/** Keys an older Sova wrote that this one accepts and ignores (§chat.profiles/playbook): profiles sync
-    between devices, so a file still naming its playbook must keep parsing. */
-export const RETIRED_PROFILE_FIELDS: readonly string[] = ["playbook"];
+export const PROFILE_FIELDS: readonly string[] = ["id", "label", "icon", "description", "remove", "grant", "singleton", "limits", "mode", "minorModes", "model", "thinking", "subagents", "firstMessage"];
+/** Keys an older Sova wrote that this one accepts and ignores (§chat.profiles/playbook, §chat.profiles/model): profiles
+    sync between devices, so a file still naming its playbook, or whether the Overseer might start it, must keep parsing. */
+export const RETIRED_PROFILE_FIELDS: readonly string[] = ["playbook", "overseerMayStart"];
 
 /**
  * What is wrong with a profile FILE, or null (§chat.profiles/projects): stricter than parseProfile,
@@ -514,7 +511,7 @@ export function profileFileError(raw: unknown): string | null {
   if (listError) return listError;
   for (const k of ["label", "description", "model", "firstMessage"] as const)
     if (o[k] !== undefined && typeof o[k] !== "string") return `"${k}" must be text.`;
-  for (const k of ["singleton", "overseerMayStart"] as const) if (o[k] !== undefined && typeof o[k] !== "boolean") return `"${k}" must be true or false.`;
+  if (o.singleton !== undefined && typeof o.singleton !== "boolean") return `"singleton" must be true or false.`;
   if (o.icon !== undefined && !(PROFILE_ICONS as readonly string[]).includes(o.icon as string)) return `"icon" must be one of ${PROFILE_ICONS.join(", ")}.`;
   if (o.mode === "create") return `"mode": ${createNotNamed("a profile")}`;
   if (o.mode !== undefined && o.mode !== "normal" && o.mode !== "delegate") return `"mode" must be "normal" or "delegate".`;
@@ -572,19 +569,18 @@ export function parseProfile(raw: unknown): Profile | { error: string } {
     ...(thinking ? { thinking } : {}),
     ...(subagents ? { subagents } : {}),
     ...(firstMessage ? { firstMessage } : {}),
-    overseerMayStart: o.overseerMayStart === true,
   };
 }
 
 /** The powers a project profile needs approved for (§chat.profiles/trust), or null when it needs none. */
-export function powersToApprove(p: Pick<Profile, "grant" | "overseerMayStart">): { grant: Grantable[]; overseerMayStart: boolean } | null {
-  return p.grant.length || p.overseerMayStart ? { grant: [...p.grant], overseerMayStart: p.overseerMayStart } : null;
+export function powersToApprove(p: Pick<Profile, "grant">): { grant: Grantable[] } | null {
+  return p.grant.length ? { grant: [...p.grant] } : null;
 }
 
-/** "read other sessions, message other sessions and be started by the Overseer". */
-export function powersText(p: { grant: readonly Grantable[]; overseerMayStart: boolean }): string {
+/** "read other sessions, message other sessions and see all Sova sessions". */
+export function powersText(p: { grant: readonly Grantable[] }): string {
   const verb: Record<Grantable, string> = { "sessions.read": "read other sessions", "sessions.message": "message other sessions", "sessions.all": "see all Sova sessions" };
-  const parts = [...p.grant.map((g) => verb[g]), ...(p.overseerMayStart ? ["be started by the Overseer"] : [])];
+  const parts = p.grant.map((g) => verb[g]);
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 

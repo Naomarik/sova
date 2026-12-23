@@ -5,6 +5,7 @@
 // playbook and automation file); sessions, profiles, logins and the clock are fakes, and a session's
 // branch is the list of messages its fires sent.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,7 +43,7 @@ const AUTOMATION = {
   playbook: "merge-round",
   session: "long-running",
   settings: { model: "zai/glm-5.3", thinking: "high" },
-  permissions: { remove: ["web"], grant: ["sessions.read", "sessions.message"], oneAtATime: true, limits: { targetsPerRun: 10, perDay: 80 }, overseerMayStart: false },
+  permissions: { remove: ["web"], grant: ["sessions.read", "sessions.message"], oneAtATime: true, limits: { targetsPerRun: 10, perDay: 80 } },
 };
 
 /** The header's frontmatter as the playbook reader gives it. */
@@ -78,7 +79,6 @@ function world(opts: { profile?: boolean; automation?: unknown; store?: (w: { ro
     grant: ["sessions.read", "sessions.message"],
     singleton: true,
     limits: { ...DEFAULT_LIMITS, targetsPerRun: 10, perDay: 80 },
-    overseerMayStart: false,
     source: "project",
     key: `project:${root}#merge-captain`,
     project: root,
@@ -159,6 +159,7 @@ function world(opts: { profile?: boolean; automation?: unknown; store?: (w: { ro
     root,
     pbDir,
     pin,
+    profile,
     file,
     now,
     state,
@@ -259,6 +260,72 @@ describe("s1 carries over to the automation file with no gap and no re-approval"
     assert.equal(ok.ok, true);
     assert.equal((await w.keeper().list())[0]!.state, "active");
   });
+});
+
+describe("an approval given while a profile said whether the Overseer may start it still holds (§chat.schedules/approval)", () => {
+  const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
+  /** The pins an older Sova stored, written out here: a header's, and an automation's (or a header's in its terms). */
+  const oldPin = (root: string, mayStart: boolean) =>
+    hash({ when: WHEN, tz: "UTC", profile: `project:${root}#merge-captain`, remove: ["web", "workers"], grant: ["sessions.message", "sessions.read"], singleton: true, overseerMayStart: mayStart });
+  const oldPin2 = (mayStart: boolean) =>
+    hash({ v: 2, when: WHEN, tz: "UTC", playbook: "merge-round", session: "long-running", remove: ["web", "workers"], grant: ["sessions.message", "sessions.read"], oneAtATime: true, limits: [3, 10, 80, 10, 6], overseerMayStart: mayStart });
+  const stateOf = async (w: ReturnType<typeof world>) => {
+    const [s] = await w.keeper().list();
+    return [s!.state, s!.reason];
+  };
+  const ACTIVE = ["active", undefined];
+  const ASKS = ["paused", CHANGED];
+
+  for (const mayStart of [true, false])
+    describe(`approved with it ${mayStart ? "on" : "off"}`, () => {
+      const header = () => world({ store: ({ root }) => s1Fixture(root, oldPin(root, mayStart)) });
+      const automation = (file: unknown) =>
+        world({ automation: file, store: ({ root }) => ({ ...s1Fixture(root, ""), schedules: [{ ...s1Fixture(root, "").schedules[0]!, automation: "merge-round", approved: { pin: oldPin2(mayStart), pin2: oldPin2(mayStart), at: T0 - 40 * HOUR } }] }) });
+
+      test("a header schedule stays active; a power, or a tool taken, asks again", async () => {
+        const w = header();
+        assert.deepEqual(await stateOf(w), ACTIVE);
+        w.profile.grant = ["sessions.read", "sessions.message", "sessions.all"];
+        assert.deepEqual(await stateOf(w), ASKS, "a wider grant");
+        w.profile.grant = ["sessions.read", "sessions.message"];
+        w.profile.remove = ["workers"];
+        assert.deepEqual(await stateOf(w), ASKS, "a tool given back");
+        w.profile.remove = ["workers", "web"];
+        writeFileSync(join(w.pbDir, "PLAYBOOK.md"), ENTRY.replace(WHEN, "every 1h"));
+        assert.deepEqual(await stateOf(w), ASKS, "another when:");
+        writeFileSync(join(w.pbDir, "PLAYBOOK.md"), ENTRY.replace("tz: UTC", "tz: Europe/Berlin"));
+        assert.deepEqual(await stateOf(w), ASKS, "another tz:");
+      });
+
+      test("an automation stays active whether its file still says it or not; other limits ask again", async () => {
+        for (const says of [{ overseerMayStart: true }, { overseerMayStart: false }, {}])
+          assert.deepEqual(await stateOf(automation({ ...AUTOMATION, permissions: { ...AUTOMATION.permissions, ...says } })), ACTIVE, JSON.stringify(says));
+        assert.deepEqual(await stateOf(automation({ ...AUTOMATION, permissions: { ...AUTOMATION.permissions, limits: { targetsPerRun: 11, perDay: 80 } } })), ASKS);
+      });
+
+      test("a header's approval carries to the automation file: while the header holds, and from what was recorded once it is gone", async () => {
+        const holds = header();
+        holds.setAutomation(AUTOMATION);
+        assert.deepEqual(await stateOf(holds), ACTIVE);
+        const gone = world({ automation: AUTOMATION, profile: false, store: ({ root }) => ({ ...s1Fixture(root, ""), schedules: [{ ...s1Fixture(root, "").schedules[0]!, approved: { pin: oldPin(root, mayStart), carry2: oldPin2(mayStart), at: T0 - 40 * HOUR } }] }) });
+        assert.deepEqual(await stateOf(gone), ACTIVE);
+        const other = world({ automation: { ...AUTOMATION, permissions: { ...AUTOMATION.permissions, grant: ["sessions.read"] } }, profile: false, store: ({ root }) => ({ ...s1Fixture(root, ""), schedules: [{ ...s1Fixture(root, "").schedules[0]!, approved: { pin: oldPin(root, mayStart), carry2: oldPin2(mayStart), at: T0 } }] }) });
+        assert.deepEqual(await stateOf(other), ASKS, "a file that says something else");
+      });
+
+      test("Approve from a page opened before the update, which sends the pin it was shown, is taken; another change's isn't", async () => {
+        const w = world({ store: () => ({ version: 1, seq: 0, schedules: [], logins: {} }) });
+        const refused = await w.keeper().approve(w.root, { playbook: "merge-round" }, hash("something else"));
+        assert.equal(refused.ok, false);
+        assert.equal((await w.keeper().approve(w.root, { playbook: "merge-round" }, oldPin(w.root, mayStart))).ok, true);
+        assert.equal(w.store().schedules[0]!.approved!.pin, w.pin, "stored as a new approval is");
+        assert.deepEqual(await stateOf(w), ACTIVE);
+        const a = world({ automation: AUTOMATION });
+        await a.keeper().discover([a.root], async () => []);
+        assert.equal((await a.keeper().approve(a.root, { automation: "merge-round" }, oldPin2(mayStart))).ok, true);
+        assert.deepEqual(await stateOf(a), ACTIVE);
+      });
+    });
 });
 
 describe("the store is never read as empty", () => {

@@ -18,7 +18,6 @@ import {
   MINOR_LABEL,
   modePart,
   noteProfileName,
-  overseerPart,
   singletonPart,
   takesWorkers,
   toolPart,
@@ -68,7 +67,6 @@ function ReadOnlyStarts(props: { starts: Starts }): JSX.Element {
       <div class="form-list">
         {row("One at a time", onOff(s().singleton), ONE_AT_A_TIME)}
         {row("First message", s().firstMessage || "None", FIRST_MESSAGE)}
-        {row("The Overseer may start it", onOff(s().overseerMayStart))}
       </div>
     </>
   );
@@ -154,7 +152,6 @@ export function StartsView(props: { forms: readonly FormBinding<any>[] }): JSX.E
           <div class="form-list">
             <SwitchRow field={part((k) => singletonPart(k))} copy={{ hint: ONE_AT_A_TIME }} />
             <TextRow field={part((k) => firstMessagePart(k))} copy={{ hint: FIRST_MESSAGE, lines: { rows: 3 } }} />
-            <SwitchRow field={part((k) => overseerPart(k))} />
           </div>
         </Show>
       </div>

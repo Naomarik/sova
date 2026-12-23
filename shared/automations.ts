@@ -5,7 +5,7 @@
  * profile snapshot its session gets, and what an approval of it covers (the v2 pin source). Imports
  * only shared modules.
  */
-import { canonicalWhen, parseWhen, validZone, type Trigger } from "./schedules";
+import { canonicalWhen, parseWhen, RETIRED_MAY_START, validZone, type Trigger } from "./schedules";
 import { createNotNamed, DEFAULT_LIMITS, GRANTABLE, LIMIT_KEYS, PROFILE_MINOR_MODES, REMOVABLE, THINKING_LEVELS, normalizeCaps, type Grantable, type ProfileLimits, type ProfileMinorMode, type Removable, type ThinkingLevel } from "./profiles";
 import { MEMORY_SIZES, MEMORY_TYPES } from "./memory";
 import type { MemoryType } from "./protocol";
@@ -18,7 +18,9 @@ export type SessionKind = (typeof SESSION_KINDS)[number];
 
 const KEYS = ["id", "label", "when", "tz", "task", "playbook", "session", "settings", "permissions"];
 const SETTINGS_KEYS = ["model", "thinking", "mode", "minorModes", "memory"];
-const PERMISSION_KEYS = ["remove", "grant", "oneAtATime", "limits", "overseerMayStart"];
+const PERMISSION_KEYS = ["remove", "grant", "oneAtATime", "limits"];
+/** Permissions an older Sova took that this one accepts and ignores, as a profile's (RETIRED_PROFILE_FIELDS). */
+const RETIRED_PERMISSION_KEYS = ["overseerMayStart"];
 /** A session's minor modes as an automation may set them: a profile's, plus memory. */
 export const AUTOMATION_MINOR_MODES = [...PROFILE_MINOR_MODES, "memory"] as const;
 export type AutomationMinorMode = ProfileMinorMode | "memory";
@@ -37,7 +39,6 @@ export interface AutomationPermissions {
   grant: Grantable[];
   oneAtATime: boolean;
   limits: ProfileLimits;
-  overseerMayStart: boolean;
 }
 
 export interface Automation {
@@ -54,8 +55,8 @@ export interface Automation {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const unknownKeys = (o: Record<string, unknown>, known: readonly string[], where: string): string | null => {
-  const bad = Object.keys(o).filter((k) => !known.includes(k));
+const unknownKeys = (o: Record<string, unknown>, known: readonly string[], where: string, retired: readonly string[] = []): string | null => {
+  const bad = Object.keys(o).filter((k) => !known.includes(k) && !retired.includes(k));
   return bad.length ? `${where}has an unknown key ${bad.map((k) => `"${k}"`).join(", ")}. Known: ${known.join(", ")}.` : null;
 };
 
@@ -134,16 +135,16 @@ function parseSettings(v: unknown): AutomationSettings | { error: string } {
 
 /** An automation's `permissions` (also a playbook's `run.permissions`, shared/playbook-format.ts), strictly. */
 export function parsePermissions(v: unknown): AutomationPermissions | { error: string } {
-  if (v === undefined) return { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false };
+  if (v === undefined) return { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS } };
   if (!isObj(v)) return { error: `"permissions" must be an object.` };
-  const bad = unknownKeys(v, PERMISSION_KEYS, `"permissions" `);
+  const bad = unknownKeys(v, PERMISSION_KEYS, `"permissions" `, RETIRED_PERMISSION_KEYS);
   if (bad) return { error: bad };
   for (const [k, known] of [["remove", REMOVABLE], ["grant", GRANTABLE]] as const) {
     const list = v[k];
     if (list === undefined) continue;
     if (!Array.isArray(list) || list.some((x) => !(known as readonly unknown[]).includes(x))) return { error: `"permissions.${k}" must be a list of ${known.join(", ")}.` };
   }
-  for (const k of ["oneAtATime", "overseerMayStart"] as const) if (v[k] !== undefined && typeof v[k] !== "boolean") return { error: `"permissions.${k}" must be true or false.` };
+  if (v.oneAtATime !== undefined && typeof v.oneAtATime !== "boolean") return { error: `"permissions.oneAtATime" must be true or false.` };
   const limits: ProfileLimits = { ...DEFAULT_LIMITS };
   if (v.limits !== undefined) {
     if (!isObj(v.limits)) return { error: `"permissions.limits" must be an object.` };
@@ -154,16 +155,16 @@ export function parsePermissions(v: unknown): AutomationPermissions | { error: s
     }
   }
   const caps = normalizeCaps((v.remove as string[] | undefined) ?? [], (v.grant as string[] | undefined) ?? []);
-  return { ...caps, oneAtATime: v.oneAtATime === true, limits, overseerMayStart: v.overseerMayStart === true };
+  return { ...caps, oneAtATime: v.oneAtATime === true, limits };
 }
 
 /**
  * What an approval of an automation covers (§chat.schedules/approval), as one canonical string: its
  * triggers and zone, the playbook's id, its session kind and every permission. Settings, label, task
  * and the playbook's text are not in it. A legacy header schedule translates to the same string
- * (§chat.schedules/store), so its approval carries when they say the same.
+ * (§chat.schedules/store), so its approval carries when they say the same. `mayStart`: as pinSource's.
  */
-export function pin2Source(a: { triggers: readonly Trigger[]; tz?: string; playbook: string; session: SessionKind | "per-fire"; permissions: AutomationPermissions }): string {
+export function pin2Source(a: { triggers: readonly Trigger[]; tz?: string; playbook: string; session: SessionKind | "per-fire"; permissions: AutomationPermissions }, mayStart: boolean = RETIRED_MAY_START[0]): string {
   const p = a.permissions;
   return JSON.stringify({
     v: 2,
@@ -175,11 +176,11 @@ export function pin2Source(a: { triggers: readonly Trigger[]; tz?: string; playb
     grant: [...p.grant].sort(),
     oneAtATime: p.oneAtATime,
     limits: LIMIT_KEYS.map((k) => p.limits[k]),
-    overseerMayStart: p.overseerMayStart,
+    overseerMayStart: mayStart,
   });
 }
 
 /** A profile's powers in an automation's terms: what a header schedule's profile gives its runs. */
-export function permissionsOfProfile(p: { remove: readonly Removable[]; grant: readonly Grantable[]; singleton: boolean; limits: ProfileLimits; overseerMayStart: boolean }): AutomationPermissions {
-  return { ...normalizeCaps(p.remove, p.grant), oneAtATime: p.singleton, limits: { ...p.limits }, overseerMayStart: p.overseerMayStart };
+export function permissionsOfProfile(p: { remove: readonly Removable[]; grant: readonly Grantable[]; singleton: boolean; limits: ProfileLimits }): AutomationPermissions {
+  return { ...normalizeCaps(p.remove, p.grant), oneAtATime: p.singleton, limits: { ...p.limits } };
 }

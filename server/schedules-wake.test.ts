@@ -41,7 +41,7 @@ const AUTOMATION = {
   playbook: "merge-round",
   session: "long-running",
   settings: { model: "zai/glm-5.3" },
-  permissions: { remove: ["web"], grant: ["sessions.read"], oneAtATime: true, limits: { targetsPerRun: 10, perDay: 80 }, overseerMayStart: false },
+  permissions: { remove: ["web"], grant: ["sessions.read"], oneAtATime: true, limits: { targetsPerRun: 10, perDay: 80 } },
 };
 
 /** A project with its scheduled playbook and its profile, approved in Settings, and its schedule approved at 08:50 (next
@@ -67,7 +67,7 @@ async function world(opts: { own?: boolean; automation?: boolean } = {}) {
   }
   const settingsApprove = async () => {
     const p = (await findProfile("captain", root))!;
-    approve(p, { grant: [...p.grant], overseerMayStart: p.overseerMayStart });
+    approve(p, { grant: [...p.grant] });
   };
   if (!opts.automation) await settingsApprove();
   const now = { t: Date.parse("2026-10-05T08:50:00Z") };

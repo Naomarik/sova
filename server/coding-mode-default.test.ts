@@ -27,7 +27,7 @@ const { codingModeNow } = await import("./project-overseer");
 const policy = { version: 1 as const, disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] };
 const deps = { sources: { piModels: async () => { throw new Error("offline"); }, policy: () => policy } } as never;
 const ok = (r: { ok: boolean; error?: string }) => assert.ok(r.ok, r.error);
-const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true };
+const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 } };
 const modes = (m: { mode: string; minorModes: readonly string[] }) => [m.mode, ...m.minorModes];
 async function same(want: string[], when: string) {
   const chat = newChatStarts(await resolveDefaultProfile());

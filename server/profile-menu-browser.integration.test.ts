@@ -178,7 +178,7 @@ describe("the empty screen stays through what reopens the chat", { skip }, () =>
   const settled = () => page.waitForTimeout(2500);
 
   test("a mode by hand, a card that sets only a mode, and edits before and after them", { timeout: 180_000 }, async () => {
-    const starts = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: false, mode: "delegate" };
+    const starts = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, mode: "delegate" };
     await api("POST", "/api/profiles/mine", { name: "Modeonly", starts });
     const cases: [string, () => Promise<void>][] = [
       ["nothing", async () => {}],

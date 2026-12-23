@@ -116,7 +116,6 @@ function playbookSnapshot(r: PlaybookRunRecord, spec: PlaybookSpec, root: string
     grant: [...p.grant],
     singleton: p.oneAtATime,
     limits: { ...p.limits },
-    overseerMayStart: p.overseerMayStart,
     ...(spec.run.mode ? { mode: spec.run.mode } : {}),
     ...(minors ? { minorModes: minors } : {}),
     source: r.playbook.source === "project" ? "project" : "user",

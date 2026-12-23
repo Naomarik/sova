@@ -1566,10 +1566,10 @@
   },
   "§app.settings-dialog/profile-editor": {
     "by": "the user (Land)",
-    "at": "2026-12-22T17:46:34.729Z",
-    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
-    "recordSha": "9e60aeacc387fbb7be6a67d9a87250166b9ebdb135b0cad12f5146256576cb7f",
-    "wordsSha256": "3685e39f818105a48b252777ef757780ff443618813b8877baf7e4e5881f5cd9",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "906dbcc546826407c646d7138ee49a95edea4ace4a66fe725791163b6015a666",
+    "wordsSha256": "f96056532c1a7b3852f56e3dd0dc554afdef757ec097ea0784cc4073e3bebc12",
     "files": [
       {
         "path": "server/profile-editor-routes.ts",
@@ -1579,7 +1579,7 @@
       {
         "path": "server/profile-editor.ts",
         "state": "present",
-        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+        "sha256": "4d1410a1d53e29ee81cb00f165abb4d6ba7524f09712f584ed5e4670acd4697e"
       },
       {
         "path": "server/profiles-store.ts",
@@ -1589,7 +1589,7 @@
       {
         "path": "server/session-profile-routes.ts",
         "state": "present",
-        "sha256": "2fb5547e786c474b9a9d9f478452471878eb8ea766af0e2d61b88bf708d0ee28"
+        "sha256": "594a232233b1c5213d0816dccdd268d09566d05041069eac34190c23e66f6332"
       },
       {
         "path": "server/subagent-profiles.ts",
@@ -1609,7 +1609,7 @@
       {
         "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "4b4e3c9c20d6a9e6c3c10e15530922d246b3b1404fe75e751ab4cc4ca1a0cbb2"
+        "sha256": "8d3afe2102fcf7802e824ee24cf5f24de4ec4c9a309481be2400c6f2721464b5"
       },
       {
         "path": "src/lib/profiles-desk5.browser.test.ts",
@@ -1647,6 +1647,11 @@
         "sha256": "05ce1faf2b966722832818bfe6439aab02ace160cc4e6ddd9d2c3486a0b96b3a"
       },
       {
+        "path": "src/lib/profiles-live.test.ts",
+        "state": "present",
+        "sha256": "2c00781f58aef0541122e6fa713e0ad6b1a6e1428977d27af699ee97a7439eaf"
+      },
+      {
         "path": "src/lib/profiles-more.tsx",
         "state": "present",
         "sha256": "89353608f4a615400d88b28e79c7d8cdd380168851fbf95e36016c43abb1c234"
@@ -1655,6 +1660,11 @@
         "path": "src/lib/profiles-part-picks.test.ts",
         "state": "present",
         "sha256": "7d9d65ba222a53e31528c93794c58c8d8b18bf62a5c67cfd434aa57d9fa65063"
+      },
+      {
+        "path": "src/lib/profiles-r1-fixtures.test.helper.ts",
+        "state": "present",
+        "sha256": "e38029809e87812950caa946c651c7e6ae1424b0f258d6e83471a5a07954c041"
       },
       {
         "path": "src/lib/profiles-role-rows.test.ts",
@@ -1669,22 +1679,27 @@
       {
         "path": "src/lib/profiles-settings.test.ts",
         "state": "present",
-        "sha256": "884638d5d2fd692d1b6f27149b3a6a537cf8917b0571b32b35bfa9bb66622ea1"
+        "sha256": "8e28ccbf687fec892e31a732c3cbbfeb6c4bb9eddf2e3fe1aeceb17cc2a6b727"
       },
       {
         "path": "src/lib/profiles-settings.ts",
         "state": "present",
-        "sha256": "e01af26532de34dca1e1ea89da5b5394de744a5b37354b8d9b01734eec1e5e4b"
+        "sha256": "2a7eb4830d6e5ced34ca19639615f396e7431a77d4fedbb23ab1bde424b0b6b3"
       },
       {
         "path": "src/lib/profiles-starts-body.tsx",
         "state": "present",
-        "sha256": "2c75a248b2b7c790bc902b5655a00a6a496da3f08330c3c5b148c5cd0b459683"
+        "sha256": "dc653927fd8a997e13678ee2151062e3b007b0560d6c77c926c496ab376e27b6"
       },
       {
         "path": "src/lib/profiles-starts-parts.ts",
         "state": "present",
-        "sha256": "37c0e2fe04b0294158d13d260dc9643362351993897e078621b5adcf4df37dde"
+        "sha256": "cf7a903b0b8cd97028b49c722d18d094707e1734a5d7a42d3488524a2f34e225"
+      },
+      {
+        "path": "src/lib/profiles-test-fixture.test.helper.ts",
+        "state": "present",
+        "sha256": "a0613202b4744e0ed2800fb94694aa3973d133497503edfd61c6d8bca151ac86"
       },
       {
         "path": "src/lib/profiles-user-action.browser.test.ts",
@@ -1712,7 +1727,7 @@
         "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
       }
     ],
-    "note": "Compared ProfilesSettings.tsx, profiles-more.tsx and profiles-role-rows.ts. profiles-folded-rows.test.ts and profiles-role-rows.test.ts pass; a desktop picture was looked at. Approving a project profile not tested."
+    "note": "Read at 3a3c8c544: the row is gone from profiles-starts-body.tsx and profiles-starts-parts.ts, for an own, built-in and project profile. The build's report says it was looked at in a browser at 1440 and 390 wide; I opened no browser. Only that list was reviewed."
   },
   "§app.settings-dialog/profile-set-all": {
     "by": "the user (Land)",

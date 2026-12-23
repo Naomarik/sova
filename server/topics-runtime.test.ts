@@ -49,8 +49,8 @@ after(async () => {
 });
 
 /** A captain: messages other sessions (so it has queue_open), not One at a time here. */
-const CAPTAIN = { ...(parseProfile({ id: "cap", label: "Captain", icon: "branch", remove: [], grant: ["sessions.read", "sessions.message", "sessions.all"], singleton: false, overseerMayStart: false }) as object), source: "user" };
-const READER = { ...(parseProfile({ id: "rd", label: "Reader", icon: "eye", remove: [], grant: ["sessions.read"], singleton: false, overseerMayStart: false }) as object), source: "user" };
+const CAPTAIN = { ...(parseProfile({ id: "cap", label: "Captain", icon: "branch", remove: [], grant: ["sessions.read", "sessions.message", "sessions.all"], singleton: false }) as object), source: "user" };
+const READER = { ...(parseProfile({ id: "rd", label: "Reader", icon: "eye", remove: [], grant: ["sessions.read"], singleton: false }) as object), source: "user" };
 
 let n = 0;
 function makeSession(p?: unknown): string {

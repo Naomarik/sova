@@ -1,7 +1,7 @@
 {
   "families": {
     "overseer": {
-      "bytes": 97351,
+      "bytes": 97658,
       "tools": [
         {
           "name": "sova_attention",
@@ -325,7 +325,7 @@
         {
           "name": "sova_list_profiles",
           "label": "List profiles",
-          "description": "List this host's profiles: each profile's id (what `profile` takes), name, footprint (its models), which parts it has, the library id `subagent_profile` takes when it differs, whether it is marked \"The Overseer may start it\", and which is the default. With cwd, a project's own profiles too.",
+          "description": "List this host's profiles: each profile's id (what `profile` takes), name, footprint (its models), which parts it has, the library id `subagent_profile` takes when it differs, whether it still needs the user's approval, and which is the default. With cwd, a project's own profiles too.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -460,7 +460,7 @@
               },
               "profile": {
                 "type": "string",
-                "description": "A profile id (sova_list_profiles), this host only, looked up in the new session's project, then the user's, then built in: the session starts on it, both parts. One with a When a Chat Starts part only when marked \"The Overseer may start it\", and a project's profile only once the user approved it; one with only a Models part needs neither. Its mode, minor modes and model apply unless you give your own. Not with subagent_profile."
+                "description": "A profile id (sova_list_profiles), only when the user asked for one: with none named, the session starts on this computer's default profile, whole. This host only, looked up in the new session's project, then the user's, then built in: the session starts on it, both parts, its tool changes and session powers included. A project's profile that grants session powers only once the user approved it. Its mode, minor modes and model apply unless you give your own. Not with subagent_profile."
               }
             },
             "required": [],
@@ -2499,7 +2499,7 @@
         {
           "name": "sova_project_overseer",
           "label": "Project overseer",
-          "description": "A project's overseer, for the user (only in a turn the user started). start (create it, as Start Overseer). settings {powers?: {overseer?: {<power>: true|false}, assistant?: {…}}, resume?: true, model?, thinking?, coding_model?, coding_thinking?, gathering_model?, gathering_thinking?, watch?, watch_gap_min?, soon_look_sec?, caps?, extra_instructions?}: one change, refused whole as the page's is. run_now (Run Now). clear (a new conversation; only in the turn a confirm card's click opened, listing the project). idea {action: add|edit, id?, title?, text?, status?} and todo {action: add|edit|tick|untick|remove, id?, text?, idea?}: the project's ideas and to-dos. message {text}: send words into the overseer's conversation as the user (idle it starts a turn; mid-turn it waits as a follow-up); it counts as a prompt to another session. Never a /command, never the About text or a cost figure. code {prompt?, title?, item?, model?, thinking?, mode?, minor_modes?, profile?, subagent_profile?, already_agreed?}: start a coding session as the project's (its own worktree; any mode, minor modes and profile you name, else this computer's default profile), from an item (a td_ to-do or an § idea) or from prompt and title; it counts as a session created. Unless you pass already_agreed: true (only when the user said, in their own words, they want exactly this built), align is turned on in its mode (whatever minor_modes says) and its first turn asks the user whether this is what they want built and waits for their answer. Talk to a coding session with sova_send; never answer its alignment questions: they are the user's. Its reply names the mode and profile it started with.",
+          "description": "A project's overseer, for the user (only in a turn the user started). start (create it, as Start Overseer). settings {powers?: {overseer?: {<power>: true|false}, assistant?: {…}}, resume?: true, model?, thinking?, coding_model?, coding_thinking?, gathering_model?, gathering_thinking?, watch?, watch_gap_min?, soon_look_sec?, caps?, extra_instructions?}: one change, refused whole as the page's is. run_now (Run Now). clear (a new conversation; only in the turn a confirm card's click opened, listing the project). idea {action: add|edit, id?, title?, text?, status?} and todo {action: add|edit|tick|untick|remove, id?, text?, idea?}: the project's ideas and to-dos. message {text}: send words into the overseer's conversation as the user (idle it starts a turn; mid-turn it waits as a follow-up); it counts as a prompt to another session. Never a /command, never the About text or a cost figure. code {prompt?, title?, item?, model?, thinking?, mode?, minor_modes?, profile?, subagent_profile?, already_agreed?}: start a coding session as the project's (its own worktree; any mode and minor modes you name, a profile only when the user asked for one, else this computer's default profile), from an item (a td_ to-do or an § idea) or from prompt and title; it counts as a session created. Unless you pass already_agreed: true (only when the user said, in their own words, they want exactly this built), align is turned on in its mode (whatever minor_modes says) and its first turn asks the user whether this is what they want built and waits for their answer. Talk to a coding session with sova_send; never answer its alignment questions: they are the user's. Its reply names the mode and profile it started with.",
           "promptSnippet": "start, set up, run, clear, message or give ideas/to-dos to a project's overseer; start a coding session as the project's",
           "parameters": {
             "type": "object",
@@ -2632,7 +2632,7 @@
               },
               "profile": {
                 "type": "string",
-                "description": "code: a profile id or off (sova_list_profiles), for that session only: its models, helpers and modes (never its tools or powers). Omitted: this computer's default profile."
+                "description": "code: a profile id (sova_list_profiles), for that session only, and only when the user asked for one: its models, helpers, modes and session powers. One that takes tools away, has a first message or is One at a time is refused, and so are session powers in an organization's project. Omitted: this computer's default profile's models, helpers and modes, never its tool changes or session powers."
               },
               "subagent_profile": {
                 "type": "string",
@@ -2999,7 +2999,7 @@
       ]
     },
     "overseer+copies": {
-      "bytes": 103136,
+      "bytes": 103443,
       "tools": [
         {
           "name": "sova_attention",
@@ -3323,7 +3323,7 @@
         {
           "name": "sova_list_profiles",
           "label": "List profiles",
-          "description": "List this host's profiles: each profile's id (what `profile` takes), name, footprint (its models), which parts it has, the library id `subagent_profile` takes when it differs, whether it is marked \"The Overseer may start it\", and which is the default. With cwd, a project's own profiles too.",
+          "description": "List this host's profiles: each profile's id (what `profile` takes), name, footprint (its models), which parts it has, the library id `subagent_profile` takes when it differs, whether it still needs the user's approval, and which is the default. With cwd, a project's own profiles too.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -3458,7 +3458,7 @@
               },
               "profile": {
                 "type": "string",
-                "description": "A profile id (sova_list_profiles), this host only, looked up in the new session's project, then the user's, then built in: the session starts on it, both parts. One with a When a Chat Starts part only when marked \"The Overseer may start it\", and a project's profile only once the user approved it; one with only a Models part needs neither. Its mode, minor modes and model apply unless you give your own. Not with subagent_profile."
+                "description": "A profile id (sova_list_profiles), only when the user asked for one: with none named, the session starts on this computer's default profile, whole. This host only, looked up in the new session's project, then the user's, then built in: the session starts on it, both parts, its tool changes and session powers included. A project's profile that grants session powers only once the user approved it. Its mode, minor modes and model apply unless you give your own. Not with subagent_profile."
               }
             },
             "required": [],
@@ -5589,7 +5589,7 @@
         {
           "name": "sova_project_overseer",
           "label": "Project overseer",
-          "description": "A project's overseer, for the user (only in a turn the user started). start (create it, as Start Overseer). settings {powers?: {overseer?: {<power>: true|false}, assistant?: {…}}, resume?: true, model?, thinking?, coding_model?, coding_thinking?, gathering_model?, gathering_thinking?, watch?, watch_gap_min?, soon_look_sec?, caps?, extra_instructions?}: one change, refused whole as the page's is. run_now (Run Now). clear (a new conversation; only in the turn a confirm card's click opened, listing the project). idea {action: add|edit, id?, title?, text?, status?} and todo {action: add|edit|tick|untick|remove, id?, text?, idea?}: the project's ideas and to-dos. message {text}: send words into the overseer's conversation as the user (idle it starts a turn; mid-turn it waits as a follow-up); it counts as a prompt to another session. Never a /command, never the About text or a cost figure. code {prompt?, title?, item?, model?, thinking?, mode?, minor_modes?, profile?, subagent_profile?, already_agreed?}: start a coding session as the project's (its own worktree; any mode, minor modes and profile you name, else this computer's default profile), from an item (a td_ to-do or an § idea) or from prompt and title; it counts as a session created. Unless you pass already_agreed: true (only when the user said, in their own words, they want exactly this built), align is turned on in its mode (whatever minor_modes says) and its first turn asks the user whether this is what they want built and waits for their answer. Talk to a coding session with sova_send; never answer its alignment questions: they are the user's. Its reply names the mode and profile it started with.",
+          "description": "A project's overseer, for the user (only in a turn the user started). start (create it, as Start Overseer). settings {powers?: {overseer?: {<power>: true|false}, assistant?: {…}}, resume?: true, model?, thinking?, coding_model?, coding_thinking?, gathering_model?, gathering_thinking?, watch?, watch_gap_min?, soon_look_sec?, caps?, extra_instructions?}: one change, refused whole as the page's is. run_now (Run Now). clear (a new conversation; only in the turn a confirm card's click opened, listing the project). idea {action: add|edit, id?, title?, text?, status?} and todo {action: add|edit|tick|untick|remove, id?, text?, idea?}: the project's ideas and to-dos. message {text}: send words into the overseer's conversation as the user (idle it starts a turn; mid-turn it waits as a follow-up); it counts as a prompt to another session. Never a /command, never the About text or a cost figure. code {prompt?, title?, item?, model?, thinking?, mode?, minor_modes?, profile?, subagent_profile?, already_agreed?}: start a coding session as the project's (its own worktree; any mode and minor modes you name, a profile only when the user asked for one, else this computer's default profile), from an item (a td_ to-do or an § idea) or from prompt and title; it counts as a session created. Unless you pass already_agreed: true (only when the user said, in their own words, they want exactly this built), align is turned on in its mode (whatever minor_modes says) and its first turn asks the user whether this is what they want built and waits for their answer. Talk to a coding session with sova_send; never answer its alignment questions: they are the user's. Its reply names the mode and profile it started with.",
           "promptSnippet": "start, set up, run, clear, message or give ideas/to-dos to a project's overseer; start a coding session as the project's",
           "parameters": {
             "type": "object",
@@ -5722,7 +5722,7 @@
               },
               "profile": {
                 "type": "string",
-                "description": "code: a profile id or off (sova_list_profiles), for that session only: its models, helpers and modes (never its tools or powers). Omitted: this computer's default profile."
+                "description": "code: a profile id (sova_list_profiles), for that session only, and only when the user asked for one: its models, helpers, modes and session powers. One that takes tools away, has a first message or is One at a time is refused, and so are session powers in an organization's project. Omitted: this computer's default profile's models, helpers and modes, never its tool changes or session powers."
               },
               "subagent_profile": {
                 "type": "string",
@@ -6280,7 +6280,7 @@
       ]
     },
     "project-overseer": {
-      "bytes": 41251,
+      "bytes": 41644,
       "tools": [
         {
           "name": "sova_project",
@@ -6940,7 +6940,7 @@
         {
           "name": "sova_create_session",
           "label": "Start coding session",
-          "description": "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. It starts on this computer's default profile unless you name others: `mode`, `minor_modes`, `profile` (its models, helpers and modes; never its tools or powers) and `subagent_profile` (only its helpers) take any mode, minor modes and profile this computer has. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
+          "description": "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. With none named it starts on this computer's default profile's models, helpers and modes, never its tool changes or session powers. `mode`, `minor_modes` and `subagent_profile` (only its helpers) take any this computer has. Name a `profile` only when the operator asked for one: it brings its models, helpers, modes and session powers, and one that grants session powers starts only in a turn the operator started. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
           "promptSnippet": "start a coding session in the project with a first prompt",
           "parameters": {
             "type": "object",
@@ -6978,7 +6978,7 @@
               },
               "profile": {
                 "type": "string",
-                "description": "A profile id or off (sova_list_profiles), for this session only: its models, helpers and modes; never its tools or powers. Omitted: this computer's default profile."
+                "description": "A profile id (sova_list_profiles), for this session only, and only when the operator asked for one: its models, helpers, modes and session powers. One that grants session powers needs a turn the operator started; one that takes tools away, has a first message or is One at a time is refused. Omitted: this computer's default profile's models, helpers and modes, never its tool changes or session powers."
               },
               "subagent_profile": {
                 "type": "string",
@@ -7762,7 +7762,7 @@
       ]
     },
     "project-overseer+onboard": {
-      "bytes": 41917,
+      "bytes": 42310,
       "tools": [
         {
           "name": "sova_project",
@@ -8422,7 +8422,7 @@
         {
           "name": "sova_create_session",
           "label": "Start coding session",
-          "description": "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. It starts on this computer's default profile unless you name others: `mode`, `minor_modes`, `profile` (its models, helpers and modes; never its tools or powers) and `subagent_profile` (only its helpers) take any mode, minor modes and profile this computer has. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
+          "description": "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. With none named it starts on this computer's default profile's models, helpers and modes, never its tool changes or session powers. `mode`, `minor_modes` and `subagent_profile` (only its helpers) take any this computer has. Name a `profile` only when the operator asked for one: it brings its models, helpers, modes and session powers, and one that grants session powers starts only in a turn the operator started. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
           "promptSnippet": "start a coding session in the project with a first prompt",
           "parameters": {
             "type": "object",
@@ -8460,7 +8460,7 @@
               },
               "profile": {
                 "type": "string",
-                "description": "A profile id or off (sova_list_profiles), for this session only: its models, helpers and modes; never its tools or powers. Omitted: this computer's default profile."
+                "description": "A profile id (sova_list_profiles), for this session only, and only when the operator asked for one: its models, helpers, modes and session powers. One that grants session powers needs a turn the operator started; one that takes tools away, has a first message or is One at a time is refused. Omitted: this computer's default profile's models, helpers and modes, never its tool changes or session powers."
               },
               "subagent_profile": {
                 "type": "string",
@@ -8983,7 +8983,7 @@
       ]
     },
     "project-overseer+gaps": {
-      "bytes": 41692,
+      "bytes": 42085,
       "tools": [
         {
           "name": "sova_project",
@@ -9643,7 +9643,7 @@
         {
           "name": "sova_create_session",
           "label": "Start coding session",
-          "description": "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. It starts on this computer's default profile unless you name others: `mode`, `minor_modes`, `profile` (its models, helpers and modes; never its tools or powers) and `subagent_profile` (only its helpers) take any mode, minor modes and profile this computer has. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
+          "description": "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. With none named it starts on this computer's default profile's models, helpers and modes, never its tool changes or session powers. `mode`, `minor_modes` and `subagent_profile` (only its helpers) take any this computer has. Name a `profile` only when the operator asked for one: it brings its models, helpers, modes and session powers, and one that grants session powers starts only in a turn the operator started. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
           "promptSnippet": "start a coding session in the project with a first prompt",
           "parameters": {
             "type": "object",
@@ -9681,7 +9681,7 @@
               },
               "profile": {
                 "type": "string",
-                "description": "A profile id or off (sova_list_profiles), for this session only: its models, helpers and modes; never its tools or powers. Omitted: this computer's default profile."
+                "description": "A profile id (sova_list_profiles), for this session only, and only when the operator asked for one: its models, helpers, modes and session powers. One that grants session powers needs a turn the operator started; one that takes tools away, has a first message or is One at a time is refused. Omitted: this computer's default profile's models, helpers and modes, never its tool changes or session powers."
               },
               "subagent_profile": {
                 "type": "string",
@@ -10210,7 +10210,7 @@
       ]
     },
     "project-overseer+copies": {
-      "bytes": 47269,
+      "bytes": 47662,
       "tools": [
         {
           "name": "sova_project",
@@ -10954,7 +10954,7 @@
         {
           "name": "sova_create_session",
           "label": "Start coding session",
-          "description": "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. It starts on this computer's default profile unless you name others: `mode`, `minor_modes`, `profile` (its models, helpers and modes; never its tools or powers) and `subagent_profile` (only its helpers) take any mode, minor modes and profile this computer has. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
+          "description": "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. With none named it starts on this computer's default profile's models, helpers and modes, never its tool changes or session powers. `mode`, `minor_modes` and `subagent_profile` (only its helpers) take any this computer has. Name a `profile` only when the operator asked for one: it brings its models, helpers, modes and session powers, and one that grants session powers starts only in a turn the operator started. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
           "promptSnippet": "start a coding session in the project with a first prompt",
           "parameters": {
             "type": "object",
@@ -10992,7 +10992,7 @@
               },
               "profile": {
                 "type": "string",
-                "description": "A profile id or off (sova_list_profiles), for this session only: its models, helpers and modes; never its tools or powers. Omitted: this computer's default profile."
+                "description": "A profile id (sova_list_profiles), for this session only, and only when the operator asked for one: its models, helpers, modes and session powers. One that grants session powers needs a turn the operator started; one that takes tools away, has a first message or is One at a time is refused. Omitted: this computer's default profile's models, helpers and modes, never its tool changes or session powers."
               },
               "subagent_profile": {
                 "type": "string",

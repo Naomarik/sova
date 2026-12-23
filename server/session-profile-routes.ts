@@ -380,15 +380,14 @@ export function registerProfileRoutes(app: Hono): void {
   app.post("/api/profiles/approve", async (c) => {
     const notYou = yourClickRefusal(c, "profile");
     if (notYou) return notYou;
-    const body = (await c.req.json().catch(() => null)) as { cwd?: unknown; id?: unknown; grant?: unknown; overseerMayStart?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { cwd?: unknown; id?: unknown; grant?: unknown } | null;
     const cwd = str(body?.cwd);
     const id = str(body?.id);
-    if (!cwd || !id || !Array.isArray(body?.grant) || typeof body?.overseerMayStart !== "boolean")
-      return c.json({ error: "Expected {cwd, id, grant, overseerMayStart}" }, 400);
+    if (!cwd || !id || !Array.isArray(body?.grant)) return c.json({ error: "Expected {cwd, id, grant}" }, 400);
     const p = await findProfile({ source: "project", id }, cwd);
     if (!p) return c.json({ error: (await profileRefusedWhy(id, cwd)) ?? `No profile "${id}" in this folder's project.` }, 404);
     try {
-      approve(p, { grant: body.grant as never, overseerMayStart: body.overseerMayStart });
+      approve(p, { grant: body.grant as never });
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 409);
     }

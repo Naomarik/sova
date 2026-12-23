@@ -212,6 +212,7 @@ describe("the route classifier", () => {
     assert.equal(need("POST", "/api/sessions"), "sessions");
     assert.equal(need("POST", "/api/sessions/prompt"), "sessions");
     assert.equal(need("GET", "/api/transcript"), "sessions");
+    assert.equal(need("GET", "/api/sessions/file"), "sessions");
     assert.equal(need("GET", "/api/transcript/image"), "sessions");
     assert.equal(need("GET", "/api/settings"), "sessions");
     assert.equal(need("PUT", "/api/settings"), "admin");

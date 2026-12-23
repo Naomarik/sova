@@ -6,10 +6,11 @@
 // on the entry's own route. The door's rules in-process: remote-commands.test.ts.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { FILES_OPEN_THERE } from "../../shared/document-files";
 
 const tmp = mkdtempSync(join(tmpdir(), "sova-remote-commands-int-"));
 const agentDir = join(tmp, "agent");
@@ -115,4 +116,26 @@ test("an unknown peer is its own sentence (exit 3)", async () => {
   const r = await sova(["run", "session.list", "--host", "nobody"]);
   assert.equal(r.code, 3, r.err);
   assert.match(r.err, /no peer nobody in this host's mesh/);
+});
+
+test("a chat's documents open only on its own computer: refused by the computer asked to pass it on, and by the one that holds it", async () => {
+  assert.equal(await put("/api/mesh/access", { peer: "b", grant: { preset: "full" } }), 200);
+  const path = session("0197a000-0000-7000-8000-0000000000d1");
+  writeFileSync(join(tmp, "named.md"), "text of named.md\n");
+  appendFileSync(path, `${JSON.stringify({ type: "message", id: "u", parentId: null, timestamp: "2026-01-01T00:00:00.000Z", message: { role: "user", content: [{ type: "text", text: "see named.md" }], timestamp: 0 } })}\n`);
+  const q = `?${new URLSearchParams({ path, file: "named.md" })}`;
+  const get = async (url: string) => {
+    const r = await fetch(url, { headers: { Cookie: `${AUTH_COOKIE}=${sovaToken()}` } });
+    return [r.status, (await r.json()) as unknown];
+  };
+  assert.deepEqual(await get(`${base}/api/sessions/file${q}`), [200, { path: join(tmp, "named.md"), text: "text of named.md\n" }], "its own page");
+  const refusal = [403, { error: FILES_OPEN_THERE }];
+  // The asking side, before anything leaves it, however the route is spelled.
+  for (const spelt of ["/api/sessions/file", "/api/sessions/%66ile", "/api//sessions/file"]) assert.deepEqual(await get(`${base}/peer/b${spelt}${q}`), refusal, spelt);
+  // The holding side, on its peer listener: asked straight, and as a remote command.
+  const { port } = listenerInfo()!;
+  assert.deepEqual(await get(`http://127.0.0.1:${port}/api/sessions/file${q}`), refusal);
+  const run = await sova(["run", "session.file", "--session", path, "--file", "named.md", "--host", "b"]);
+  assert.notEqual(run.code, 0);
+  assert.ok(`${run.out}${run.err}`.includes(FILES_OPEN_THERE), run.err);
 });

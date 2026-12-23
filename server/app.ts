@@ -198,6 +198,7 @@ import { pathOfId, promptSession } from "./session-prompt";
 import { memberOfSend, noteStartedBy, sessionSenders, starterFor } from "./session-senders";
 import { mountClaudeHandover } from "./claude-handover";
 import { parseLabelPairs, rowWithLabels, withLabels } from "./session-labels";
+import { registerSessionFileRoute } from "./session-file-route";
 import { registerLabelRoutes } from "./session-labels-routes";
 import { OVERSEER_SENDER_HEADER, overseerSender } from "./overseer-sender";
 import { checkRename, IdeaConflictError, IdeaError, ideaDetail, ideasInfo, parseIdeaId, updateIdea, type IdeaUpdate } from "./overseer-ideas";
@@ -448,6 +449,8 @@ export function buildApp(deps: AppDeps) {
   });
   // Labels on a chat: an extension's key writes them, the main listener reads them back.
   registerLabelRoutes(app, { pathOfId });
+  // The text of a document a chat used, for the Gallery's Files.
+  registerSessionFileRoute(app);
   registerProfileRoutes(app);
   registerProfileSwitchRoutes(app);
   registerTimeSpentRoutes(app);

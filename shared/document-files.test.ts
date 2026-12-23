@@ -1,12 +1,18 @@
 // Run: pnpm test shared/document-files.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { documentKind, documentPath, documentsNamedIn, fileToolUse } from "./document-files";
+import { documentKind, documentPath, documentQualifies, documentsNamedIn, fileToolUse } from "./document-files";
 
 test("documentKind: text documents, other documents, and nothing else", () => {
   for (const e of ["md", "mdx", "markdown", "txt", "text", "rst", "adoc", "asciidoc", "org", "csv", "tsv", "MD"]) assert.equal(documentKind(`/a/b.${e}`), "text", e);
-  for (const e of ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "epub", "PDF"]) assert.equal(documentKind(`/a/b.${e}`), "other", e);
-  for (const p of ["a.ts", "a.html", "a.json", "a.png", "a.svg", "a.key", "a.md.bak", "md", ".md", "/notes.md/x", "/a.md/", ""]) assert.equal(documentKind(p), null, p);
+  for (const e of ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "epub", "PDF", "html", "htm", "mp3", "wav", "m4a", "mp4", "mov", "webm"]) assert.equal(documentKind(`/a/b.${e}`), "other", e);
+  for (const p of ["a.ts", "a.json", "a.png", "a.svg", "a.key", "a.md.bak", "md", ".md", "/notes.md/x", "/a.md/", ""]) assert.equal(documentKind(p), null, p);
+});
+
+test("documentQualifies: a mere read makes a PDF, office file, table or recording the chat's, never prose or a web page", () => {
+  for (const e of ["pdf", "docx", "xlsx", "pptx", "ods", "csv", "tsv", "mp3", "mp4"]) for (const use of ["read", "written", "named"] as const) assert.equal(documentQualifies(`a.${e}`, use), true, `${e} ${use}`);
+  for (const e of ["md", "txt", "rst", "org", "html", "HTM"]) assert.deepEqual((["read", "written", "named"] as const).map((use) => documentQualifies(`a.${e}`, use)), [false, true, true], e);
+  for (const e of ["ts", "json", "png", "key"]) assert.equal(documentQualifies(`a.${e}`, "written"), false, e);
 });
 
 test("fileToolUse: a chat's own file tools under every name, never another server's", () => {

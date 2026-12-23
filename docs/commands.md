@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 756 |
-| Routes a catalogue entry points at | 265 |
-| Catalogue entries | 343 |
+| Routes registered | 758 |
+| Routes a catalogue entry points at | 266 |
+| Catalogue entries | 344 |
 | Class: Peer protocol | 59 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -28,7 +28,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: A card view's own calls | 5 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 299 |
-| Class: Page plumbing | 32 |
+| Class: Page plumbing | 33 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
@@ -73,6 +73,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `session.workers.checks` | Show Worker Report Checks | looks | `GET /api/sessions/worker-checks` | sessions |
 | `session.context` | Show Session Context | looks | `GET /api/sessions/context` | sessions |
 | `session.context.file` | Read Context File | looks | `GET /api/sessions/context/file` | sessions |
+| `session.file` | Read Chat Document | looks | `GET /api/sessions/file` | sessions |
 | `session.folder-approvals.get` | Show Folder Context Files and Skills | looks | `GET /api/folder-approvals` | sessions |
 | `session.folder-approvals.set` | Set Folder Context Files and Skills | changes | `PUT /api/folder-approvals` | admin |
 | `session.approval.set` | Approve or Disallow in a Chat | changes | `POST /api/sessions/approval` | sessions |
@@ -912,7 +913,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/voice/transcribe` | admin |
 | `POST /api/voice/warm` | admin |
 
-### Page plumbing (32)
+### Page plumbing (33)
 
 Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).
 
@@ -947,6 +948,7 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/sessions/spec` | sessions |
 | `GET /api/targets/:name/folders` | sessions |
 | `POST /api/time-spent/report` | sessions |
+| `GET /api/transcript/image` | sessions |
 | `GET /api/transcript/tool` | sessions |
 | `POST /api/upload` | sessions |
 | `POST /api/worktrees/cleanup` | sessions |
@@ -1194,6 +1196,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `POST /api/sessions/delete-scratch` | sessions | `session.scratch.delete-all` |
 | `GET /api/sessions/draft` | sessions | `session.draft.get` |
 | `PUT /api/sessions/draft` | sessions | `session.draft.set` |
+| `GET /api/sessions/file` | sessions | `session.file` |
 | `POST /api/sessions/fork` | sessions | `session.fork` |
 | `GET /api/sessions/jobs` | sessions | `session.job.list` |
 | `POST /api/sessions/jobs/stop` | sessions | `session.job.stop` |

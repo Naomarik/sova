@@ -4,23 +4,45 @@
  * (server/session-file.ts) can't drift apart. Pure: no DOM, no fs, no Solid.
  */
 
-/** `text`: opens in the reading window. `other`: a document Sova can't show. */
+/** `text`: opens in the reading window. `other`: a document Sova doesn't open; it jumps and copies its path. */
 export type DocumentKind = "text" | "other";
+/** How a chat came to a document. */
+export type DocumentUse = "read" | "written" | "named";
 
-const KINDS: ReadonlyMap<string, DocumentKind> = new Map<string, DocumentKind>([
-  ...["md", "mdx", "markdown", "txt", "text", "rst", "adoc", "asciidoc", "org", "csv", "tsv"].map((e) => [e, "text"] as const),
-  ...["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "epub"].map((e) => [e, "other"] as const),
+const words = (s: string) => s.split(" ");
+/** Prose and pages: an agent reads these by the dozen as it works, so a read alone doesn't make one the chat's. */
+const PROSE = words("md mdx markdown txt text rst adoc asciidoc org");
+const PAGES = words("html htm");
+const TABLES = words("csv tsv");
+const OFFICE = words("pdf doc docx xls xlsx ppt pptx odt ods odp rtf epub");
+const MEDIA = words("mp3 wav m4a aac flac ogg oga opus aif aiff wma mp4 m4v mov webm mkv avi ogv mpg mpeg wmv");
+
+const KINDS: ReadonlyMap<string, DocumentKind> = new Map([
+  ...[...PROSE, ...TABLES].map((e) => [e, "text"] as const),
+  ...[...PAGES, ...OFFICE, ...MEDIA].map((e) => [e, "other"] as const),
 ]);
+const NEEDS_MORE_THAN_A_READ: ReadonlySet<string> = new Set([...PROSE, ...PAGES]);
 
-/** What a path is by its extension, or null for anything that isn't a document (source code, HTML, JSON, pictures;
-    a `.key` too, which is a key). */
-export function documentKind(path: string): DocumentKind | null {
+/** A file's extension, lower case, "" without one (a dotfile's name is not one). */
+function extensionOf(path: string): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
-  return dot > 0 ? (KINDS.get(name.slice(dot + 1).toLowerCase()) ?? null) : null;
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
 }
 
-const FILE_TOOLS: ReadonlyMap<string, "read" | "written"> = new Map([
+/** Said when a chat on another computer is asked to open one of its files, by the page and both computers' servers. */
+export const FILES_OPEN_THERE = "This chat is on another computer. Its files open only there.";
+
+/** What a path is by its extension, or null for anything that isn't a document (source code, JSON, pictures; a
+    `.key` too, which is a key). */
+export const documentKind = (path: string): DocumentKind | null => KINDS.get(extensionOf(path)) ?? null;
+
+/** Whether a document used this way is one of the chat's Files: prose and web pages only when the chat wrote them or
+    the user named them; everything else (PDFs, office files, tables, sound and video) also when it was only read. */
+export const documentQualifies = (path: string, use: DocumentUse): boolean =>
+  documentKind(path) !== null && (use !== "read" || !NEEDS_MORE_THAN_A_READ.has(extensionOf(path)));
+
+const FILE_TOOLS: ReadonlyMap<string, Exclude<DocumentUse, "named">> = new Map([
   ["read", "read"],
   ["write", "written"],
   ["edit", "written"],
@@ -29,7 +51,7 @@ const FILE_TOOLS: ReadonlyMap<string, "read" | "written"> = new Map([
 
 /** What a tool does to the file it names, or null when it isn't one of a chat's own file tools: pi's, Claude Code's,
     and Sova's own under their Claude Code names. Another MCP server's `read` is not one. */
-export const fileToolUse = (tool: string | undefined): "read" | "written" | null => FILE_TOOLS.get((tool ?? "").toLowerCase().replace(/^mcp__sova__/, "")) ?? null;
+export const fileToolUse = (tool: string | undefined): Exclude<DocumentUse, "named"> | null => FILE_TOOLS.get((tool ?? "").toLowerCase().replace(/^mcp__sova__/, "")) ?? null;
 
 /**
  * A path as a call or a message wrote it, as the file's place: absolute, or `~/…` (only the chat's own computer knows

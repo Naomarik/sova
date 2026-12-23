@@ -169,6 +169,7 @@ import type { TargetInfo } from "./remote-session";
 import type { BackgroundJob, SessionTitleSource } from "../../shared/protocol";
 import type { AlignTriage, WorkerChecks, DecisionKeyInfo, DecisionProbeResult, DecisionSaveResult, DecisionSettings, DecisionSettingsInfo } from "../../shared/protocol";
 import { TIME_SPENT_READ_ROUTE, type TimeSpentRecord } from "../../shared/time-spent";
+import { FILES_OPEN_THERE } from "../../shared/document-files";
 import { hostOf, hostUrl, meshReadInit, noteHost, peerBase, routeUrl } from "./mesh";
 import { upgradeLegacyRows } from "./legacy-rows";
 import { COMPOSER_QUERY } from "./wire-stamp";
@@ -1321,6 +1322,12 @@ export const fetchSessionSetup = (path: string, fresh = false, signal?: AbortSig
 /** One file the session's setup lists, as text (§chat.transcript/setup-card-open-file). Never cached. */
 export const fetchSetupFile = (path: string, file: string) =>
   request<SessionSetupFileText>(`/api/sessions/context/file?path=${encodeURIComponent(path)}&file=${encodeURIComponent(file)}`);
+/** The text of one document this chat read, wrote or was pointed at by the user (server/session-file.ts). Never cached.
+    Only of a chat on this computer: another computer's is refused here, with nothing asked of either. */
+export const fetchSessionFile = async (path: string, file: string) => {
+  if (hostOf(path)) throw new ApiError(FILES_OPEN_THERE, 403);
+  return request<SessionSetupFileText>(`/api/sessions/file?path=${encodeURIComponent(path)}&file=${encodeURIComponent(file)}`);
+};
 /** What fills a chat's context window now, for the Context tab; a worker by its own session file. Never cached.
     `background`: the tab's refresh behind the user. */
 export const fetchSessionContextView = (path: string, background = false) =>

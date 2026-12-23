@@ -6,7 +6,7 @@ import { MEMORY_CODING_REFUSAL } from "../shared/memory";
 import { createNotNamed, type CreateNamer } from "../shared/profiles";
 import type { SubagentProfilesInfo } from "../shared/subagent-profiles";
 import { requireSubagentProfile, subagentProfilesInfo } from "./subagent-profiles";
-import { codingDefaultProfile, codingTakesOf, namedCodingProfile, type CodingTakes } from "./coding-default-profile";
+import { codingDefaultProfile, codingTakesOf, namedCodingProfile, type CodingStartAt, type CodingTakes } from "./coding-default-profile";
 
 /**
  * The mode a project's coding sessions run in (§app.project-overseer/coding-mode). A project has no
@@ -133,9 +133,9 @@ export function withProfileModes(mode: ProjectCodingMode, takes: Pick<CodingTake
  * A checked mode with its named profile looked up (§app.project-overseer/coding-mode): on a start, the profile's modes
  * fill in what the call didn't name; on a switch only its Models part moves. Unknown or unusable: the refusal.
  */
-export async function withNamedProfile<M extends Partial<ProjectCodingMode>>(mode: M, req: Pick<ModeRequest, "mode" | "minor_modes">, cwd: string | null, start: boolean, inOrg = false): Promise<{ mode: M; name?: string } | { error: string }> {
+export async function withNamedProfile<M extends Partial<ProjectCodingMode>>(mode: M, req: Pick<ModeRequest, "mode" | "minor_modes">, cwd: string | null, start: boolean, at: CodingStartAt = {}): Promise<{ mode: M; name?: string } | { error: string }> {
   if (mode.profile === undefined) return { mode };
-  const r = await namedCodingProfile(mode.profile, cwd, start, inOrg);
+  const r = await namedCodingProfile(mode.profile, cwd, start, at);
   if ("error" in r) return r;
   const out = start ? (withProfileModes(mode as unknown as ProjectCodingMode, r.takes, req) as unknown as M) : { ...mode };
   return { mode: { ...out, profile: r.takes.id, ...(start && r.takes.grants ? { profileStart: r.takes.grants } : {}) }, name: r.takes.name };

@@ -998,7 +998,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
     if (p.subagent_profile !== undefined) body.subagent_profile = p.subagent_profile;
     // A peer on an earlier build ignores it: every session there has the link tools.
     if (p.link === true) body.link = true;
-    body.byOverseer = true; // the sender header never crosses hosts, and without this the peer's default applies whole
+    body.byOverseer = true; // the sender header never crosses hosts; this says whose start it is
     const created = await peerCall(peer, "POST", "/api/sessions", body);
     if (created.status !== 201) throw failed(created, `Creating the session ${on}`);
     const s = created.json as SessionSummary;
@@ -1482,7 +1482,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
       name: "sova_list_profiles",
       label: "List profiles",
       description:
-        "List this host's profiles: each profile's id (what `profile` takes), name, footprint (its models), which parts it has, the library id `subagent_profile` takes when it differs, whether it is marked \"The Overseer may start it\", and which is the default. With cwd, a project's own profiles too.",
+        "List this host's profiles: each profile's id (what `profile` takes), name, footprint (its models), which parts it has, the library id `subagent_profile` takes when it differs, whether it still needs the user's approval, and which is the default. With cwd, a project's own profiles too.",
       parameters: obj({ host: str("Optional mesh peer id."), cwd: str("A folder, to include its project's profiles.") }),
       execute: read(listProfilesTool),
     },
@@ -1536,7 +1536,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
         project_modes: { type: "array", items: { type: "string" }, description: PROJECT_MODES_PARAM },
         title: str(`A title for the list: ${SESSION_TITLE_HINT}`),
         group: str("Group id to add it to."),
-        profile: str('A profile id (sova_list_profiles), this host only, looked up in the new session\'s project, then the user\'s, then built in: the session starts on it, both parts. One with a When a Chat Starts part only when marked "The Overseer may start it", and a project\'s profile only once the user approved it; one with only a Models part needs neither. Its mode, minor modes and model apply unless you give your own. Not with subagent_profile.'),
+        profile: str('A profile id (sova_list_profiles), only when the user asked for one: with none named, the session starts on this computer\'s default profile, whole. This host only, looked up in the new session\'s project, then the user\'s, then built in: the session starts on it, both parts, its tool changes and session powers included. A project\'s profile that grants session powers only once the user approved it. Its mode, minor modes and model apply unless you give your own. Not with subagent_profile.'),
       }),
       execute: act("sova_create_session", async (p) => {
         const caps = host.caps();
@@ -1562,8 +1562,8 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
           const want = sandboxParam(p.sandbox);
           if (lowers(want, host.sandboxDefault?.() ?? "subagents") && !host.confirmed()) throw new Refusal(SANDBOX_LOWER_CREATE_REFUSAL);
         }
-        // A profile (§chat/profiles): this host's, one the user let the Overseer start, and a One at
-        // a time one only while it isn't live; each refuses before anything is created or capped.
+        // A profile (§chat/profiles): this host's, a project's with session powers only once approved, and a One
+        // at a time one only while it isn't live; each refuses before anything is created or capped.
         if (typeof p.profile === "string" && p.profile) {
           if (onPeer) throw new Refusal("A profile can't be given with host: profiles belong to this host. No session was created.");
           // Resolved in the new session's own project (§chat.profiles/projects); a target's cwd has none.
@@ -1572,7 +1572,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
           if (p.profile.trim().toLowerCase() === "off") throw new Refusal(`${noOffProfile(await listProfiles(null, where ?? undefined).catch(() => []))} No session was created.`);
           const prof = await findProfile(p.profile, where);
           // A profile with only a Models part (a library profile no session profile links to) starts with its helpers
-          // alone: no mark or approval, since it changes no tool or power (§chat.subagent-profiles/overseer).
+          // alone: no approval, since it changes no tool or power (§chat.subagent-profiles/overseer).
           const row = prof ? undefined : await findJoined(p.profile, where);
           if (!prof && row && modelsOnly(row)) p = { ...p, profile: undefined, subagent_profile: row.libraryId ?? row.id, profileModels: row.name };
           else if (!prof) throw new Refusal(`${(await profileRefusedWhy(p.profile, where)) ?? unknownProfile(p.profile)} No session was created.`);
@@ -1581,8 +1581,6 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
           const where = typeof p.cwd === "string" && p.cwd ? p.cwd : null;
           const prof = await findProfile(p.profile, where);
           if (!prof) throw new Refusal(`${(await profileRefusedWhy(p.profile, where)) ?? unknownProfile(p.profile)} No session was created.`);
-          if (!prof.overseerMayStart)
-            throw new Refusal(`The ${prof.label} profile isn't marked "The Overseer may start it" (in its file), so you can't start it. No session was created; ask the user to start it or to allow it.`);
           if (prof.approval === "needed") throw new Refusal(`${approvalRefusal(prof)} No session was created.`);
           p = { ...p, profile: { source: prof.source, id: prof.id } };
           if (prof.singleton) {

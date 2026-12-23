@@ -206,7 +206,7 @@ test("a new chat with no default chosen starts on the built-in profile the conne
     const { BUILTIN_CHAT_MODELS } = await import("../../pi-config/extensions/subagents/builtin-profiles.ts");
     /** The new chat's start record, as handoff-chat.test.ts reads it (server/default-start.ts defaultStartPlan). */
     const startRecord = async () => {
-      const plan = await defaultStartPlan(cwd, false);
+      const plan = await defaultStartPlan(cwd);
       return plan && { profile: plan.row.name, whole: plan.whole, model: plan.half.model, thinking: plan.half.thinking };
     };
     const builtinStart = (id: "claude" | "openai" | "deepseek") => ({ profile: BUILTIN_PROFILE_NAMES[id], whole: true, model: BUILTIN_CHAT_MODELS[id].model, thinking: BUILTIN_CHAT_MODELS[id].thinking });

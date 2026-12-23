@@ -4072,6 +4072,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 }
 .lightbox[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);   /* a caption longer than the bar is cut, never widens the viewer */
   grid-template-rows: auto minmax(0, 1fr);
   animation: enter-fade var(--dur-base) var(--ease-standard);
 }
@@ -6606,6 +6607,11 @@ a.subagent-row { text-decoration: none; }
 
 /* Where a jump landed, for ~1.5s (src/lib/jump.ts owns the timing). */
 .entry-jumped { background: var(--color-accent-tint); border-radius: var(--r-sm); transition: background-color var(--dur-base) var(--ease-standard); }
+/* A step of a run draws no box of its own (`.chain-row .toolcard`), but a landing on it still tints. */
+:is(.entry.chain-row, .chain-live) .entry-jumped { background: var(--color-accent-tint); border-radius: var(--r-sm); }
+/* A drawing or a picture covers its own box, so its tint is a band around it, and a drawing's paper too. */
+:is(.md-vis, .align-visual, .thumb).entry-jumped { border-radius: var(--r-md); box-shadow: 0 0 0 var(--space-1) var(--color-accent-tint); }
+:is(.md-vis, .align-visual).entry-jumped .vis { background: var(--color-accent-tint); }
 
 /* ---- MESSAGE ACTIONS. One quiet strip under each
    delivered message — Copy · Fork · Rewind/Regenerate — and one Remove under a

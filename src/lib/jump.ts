@@ -10,8 +10,12 @@ export const JUMP_HIGHLIGHT_MS = 1500;
 /** The tint's class, on the landed-on row. */
 export const JUMP_CLASS = "entry-jumped";
 /** Dispatched on the transcript with the row to land on (`detail`): the transcript stops following
-    the bottom, places the row and holds it, and cancels the event to say it did. */
+    the bottom, places the row and holds it, and cancels the event to say it did. A `JumpPart` detail
+    is placed and held itself, not its row, by its top when it is taller than the view. */
 export const JUMP_EVENT = "sova-jump";
+export interface JumpPart {
+  part: HTMLElement;
+}
 
 const escape = (id: string) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id.replace(/["\\]/g, "\\$&"));
 
@@ -142,9 +146,16 @@ export function jumpToEntry(entryId: string, path?: string | null): boolean {
   if (!row) return false;
   const taken = root ? !root.dispatchEvent(new CustomEvent<HTMLElement>(JUMP_EVENT, { detail: row, cancelable: true })) : false;
   if (!taken) row.scrollIntoView({ block: "center", behavior: "instant" });
-  row.classList.add(JUMP_CLASS);
-  setTimeout(() => row.classList.remove(JUMP_CLASS), JUMP_HIGHLIGHT_MS);
+  tint(row);
   return true;
+}
+
+const tints = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+/** The landed-on element's brief tint; landing on it again starts it over. */
+function tint(el: HTMLElement): void {
+  clearTimeout(tints.get(el));
+  el.classList.add(JUMP_CLASS);
+  tints.set(el, setTimeout(() => el.classList.remove(JUMP_CLASS), JUMP_HIGHLIGHT_MS));
 }
 
 /** The jump waiting for older rows, if any: a newer jump replaces it. */
@@ -158,9 +169,15 @@ let waitingJump: (() => void) | null = null;
  * anywhere, drops a waiting one. A new hello meanwhile (a rewind, a reconnect) asks again, once.
  */
 export function jumpWhenArrived(entryId: string, path: string | null | undefined, missing: () => void): "jumped" | "waiting" | "missing" {
+  return arrive(entryId, path, missing, () => jumpToEntry(entryId, path) && "jumped");
+}
+
+/** `jumpWhenArrived` for any landing: `land` lands, or says false when no row is there. */
+function arrive(entryId: string, path: string | null | undefined, missing: () => void, land: () => "jumped" | "waiting" | false): "jumped" | "waiting" | "missing" {
   waitingJump?.();
   waitingJump = null;
-  if (jumpToEntry(entryId, path)) return "jumped";
+  const now = land();
+  if (now) return now;
   const first = loadRow(transcriptRoot(path), { entry: entryId });
   if (!first) {
     missing();
@@ -180,7 +197,7 @@ export function jumpWhenArrived(entryId: string, path: string | null | undefined
     done();
     waitingJump = null;
     // Outside the list's update: the rows it added are built by the jump itself (`ensure`).
-    queueMicrotask(() => (r === "here" && jumpToEntry(entryId, path)) || missing());
+    queueMicrotask(() => (r === "here" && land()) || missing());
   };
   void first.then((r) => settle(r, true));
   return "waiting";
@@ -192,12 +209,121 @@ export function jumpWhenArrived(entryId: string, path: string | null | undefined
 export interface JumpTarget {
   rowId: string;
   part?: "drawing" | "image";
+  /** The picture's place in its result or user row. The drawing's place among the reply's, as the light
+      row lists them, or among all of an alignment's visuals: the document's own, then its questions'. */
   index?: number;
+  /** A picture named by path (`part` "image"): the attachment's path as the row has it, in place of `index`. */
+  file?: string;
+  /** The row's tool call, when it has one: a turn still running knows its rows by it. */
+  callId?: string;
 }
 
-/** `jumpWhenArrived` for a target: what hides it is opened first, and it lands on the part. */
+/** Opens only what hides the target's row in one list (a folded run, the disclosure of hidden steps, a
+    folded wrap-up), builds it, and gives the box it is drawn in; null when that list has no such row. */
+export type RevealRow = (target: Pick<JumpTarget, "rowId" | "callId">) => HTMLElement | null;
+
+const reveals = new WeakMap<HTMLElement, Set<RevealRow>>();
+
+/** Called by each list inside a transcript (the settled rows, the running turn); returns its undo. */
+export function registerReveal(root: HTMLElement, reveal: RevealRow): () => void {
+  const set = reveals.get(root) ?? new Set();
+  reveals.set(root, set.add(reveal));
+  return () => void set.delete(reveal);
+}
+
+function revealRow(target: JumpTarget, root: HTMLElement): HTMLElement | null {
+  const lists = reveals.get(root);
+  // A transcript that doesn't register (a worker's) has only what its page shows.
+  if (!lists?.size) return findEntryRow(target.rowId, root)?.closest<HTMLElement>("[data-entry]") ?? null;
+  for (const reveal of lists) {
+    const box = reveal(target);
+    if (box) return box;
+  }
+  return null;
+}
+
+/** What the row draws in its box, past the run's own fold control and wrappers with no box of their own. */
+function drawnIn(box: HTMLElement): HTMLElement | null {
+  let el = box.querySelector<HTMLElement>(":scope > :not(.chain-fold)");
+  while (el && el.getClientRects().length === 0 && el.firstElementChild) el = el.firstElementChild as HTMLElement;
+  return el;
+}
+
+/** A chat's own drawing kind (`vis <owner>.<name>`): counted even where it can only show its source. */
+const ownKindSource = (el: Element) => /^vis \S+\.\S+$/.test(el.querySelector(".md-code-lang")?.textContent?.trim() ?? "");
+
+/** The target's own element inside its row, if it is on the page. */
+function partIn(box: HTMLElement, target: JumpTarget): HTMLElement | null {
+  const all = (selector: string) => [...box.querySelectorAll<HTMLElement>(selector)];
+  const index = target.index ?? 0;
+  if (target.part === "drawing") {
+    const visuals = all(".align-visual");
+    if (visuals.length) return visuals[index] ?? null;
+    // A markdown block opened as Rendered draws its own: they aren't the reply's.
+    const drawings = all(".md-vis[data-vis], .md-vis-source").filter((el) => !el.closest(".md-code-rendered") && (el.matches(".md-vis") || ownKindSource(el)));
+    return drawings[index] ?? null;
+  }
+  if (target.file !== undefined) {
+    const named = all("[data-path-chip], .message-attachment").find((el) => (el.dataset.pathChip ?? (el.title || el.querySelector<HTMLElement>(":scope > summary")?.title)) === target.file);
+    if (named instanceof HTMLDetailsElement) named.open = true;
+    return named ?? null;
+  }
+  return all(".message-images .thumb").filter((el) => !el.closest(".message-attachment, .md"))[index] ?? null;
+}
+
+/** How long a landing waits for a step's card, opened for it, to draw the picture; then it lands on the row. */
+const PART_WAIT_MS = 1500;
+
+/** Lands on `el`, itself placed and held, opening the disclosures it is folded in (its card's own fold). */
+function landOn(el: HTMLElement, box: HTMLElement, root: HTMLElement): void {
+  for (let d = el.parentElement?.closest("details"); d && box.contains(d); d = d.parentElement?.closest("details")) d.open = true;
+  const taken = !root.dispatchEvent(new CustomEvent<JumpPart>(JUMP_EVENT, { detail: { part: el }, cancelable: true }));
+  if (!taken) el.scrollIntoView({ block: el.offsetHeight > root.clientHeight ? "start" : "center", behavior: "instant" });
+  tint(el);
+}
+
+/** Reveals the target's row and lands on its part, or on the row when it has none; false: no such row. */
+function landTarget(target: JumpTarget, path: string | null | undefined): "jumped" | "waiting" | false {
+  const root = transcriptRoot(path);
+  const box = root && revealRow(target, root);
+  const row = box && drawnIn(box);
+  if (!box || !row) return false;
+  const part = target.part ? partIn(box, target) : row;
+  // A picture named by path is in its step's card, whose body is built, and may be fetched, once open.
+  const card = !part && target.file !== undefined ? box.querySelector<HTMLDetailsElement>("details.toolcard-details") : null;
+  if (!card) {
+    landOn(part ?? row, box, root);
+    return "jumped";
+  }
+  card.open = true;
+  const end = (el: HTMLElement | null) => {
+    stop();
+    waitingJump = null;
+    const to = el ?? drawnIn(box);
+    if (to?.isConnected) landOn(to, box, root);
+  };
+  const seen = new MutationObserver(() => {
+    const el = partIn(box, target);
+    if (el) end(el);
+  });
+  const timer = setTimeout(() => end(null), PART_WAIT_MS);
+  const stop = () => {
+    seen.disconnect();
+    clearTimeout(timer);
+  };
+  seen.observe(box, { childList: true, subtree: true });
+  waitingJump = stop;
+  return "waiting";
+}
+
+/**
+ * Show in Chat (the Gallery): `jumpWhenArrived`, except that what hides the row is opened first (only
+ * that; the hide settings stay as they are) and that it lands on the target's own drawing or picture.
+ * A part the row doesn't have lands on the row. `missing` only when the conversation on screen has no
+ * such row.
+ */
 export function jumpToTarget(target: JumpTarget, path: string | null | undefined, missing: () => void): "jumped" | "waiting" | "missing" {
-  return jumpWhenArrived(target.rowId, path, missing);
+  return arrive(target.rowId, path, missing, () => landTarget(target, path));
 }
 
 // ---- A jump asked for before the session is on screen ------------------------------------------

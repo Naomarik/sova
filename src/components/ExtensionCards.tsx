@@ -10,6 +10,13 @@ export function ExtIcon(props: { name?: string }) {
   return <span class="icon ext-card-icon" style={{ "--icon": `url(/icons/${props.name ?? "sliders"}.svg)` }} aria-hidden="true" />;
 }
 
+/** Development mode is on: edits to its folder go live without review (Settings → Extensions). */
+export const DevChip = () => (
+  <Chip tone="info" title="Edits to its folder go live without your review.">
+    Development
+  </Chip>
+);
+
 /** Status is said in a word as well as a colour; "down" also carries the reason the host saw. */
 export function ExtStatus(props: { info: ExtensionInfo }) {
   return (
@@ -56,6 +63,9 @@ export function ExtensionCards(props: { extensions: ExtensionInfo[] }) {
                 <div class="ext-card-head">
                   <ExtIcon name={ext.icon} />
                   <h3 class="ext-card-title">{ext.title}</h3>
+                  <Show when={ext.dev}>
+                    <DevChip />
+                  </Show>
                   <ExtStatus info={ext} />
                 </div>
                 <Show when={ext.description}>

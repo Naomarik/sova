@@ -1,11 +1,14 @@
-import { createEffect, For, Match, Show, Switch, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch, type JSX } from "solid-js";
 import type { ExtensionAsks, ExtensionReview, ExtensionRow } from "../../shared/extension-loader";
 import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
-import { onPart, trustPart } from "../lib/extensions-parts";
+import { devPart, onPart, trustPart } from "../lib/extensions-parts";
 import {
   countLine,
   EXT_CARDS_NOTE,
   EXT_CHANGED_LEAD,
+  EXT_DEV_CHIP,
+  EXT_DEV_LINE,
+  EXT_DEV_TICK,
   EXT_KEY_LINE,
   EXT_NO_MANAGER,
   EXT_NONE,
@@ -16,6 +19,7 @@ import {
   EXT_RECORDS_SENDERS,
   EXT_TRUST,
   found,
+  lastEditLine,
   placeLines,
   rowActions,
   rulesLine,
@@ -31,6 +35,7 @@ import { PAGE } from "../lib/settings-pages/extensions";
 import { copyText, home } from "../lib/ui-state";
 import { readingId, rowReading, SwitchRow } from "./form/rows";
 import { ButtonRow, ConfirmOptions } from "./form/button-row";
+import { Toggle } from "./form";
 import { PageView, type FormWords } from "./form/page";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, Chip, CopyButton, trapFocus } from "./ui";
@@ -54,8 +59,11 @@ function StateChip(props: { state: ExtensionRow["state"] }) {
   );
 }
 
-/** One installed extension card (EXT-046…EXT-071): its name and folder, state, two switches, toolbar and confirm. */
-function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: string | null; through?: string; part: EditorProps<"extensions.installed" | "extensions.link-trust">["part"]; field: FieldBinding<unknown[]> }) {
+/** The ids of the settings one card draws a switch of. */
+type CardSettings = "extensions.installed" | "extensions.link-trust" | "extensions.dev-mode";
+
+/** One installed extension card (EXT-046…EXT-071): its name and folder, state, switches, toolbar and confirm. */
+function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: string | null; through?: string; now: number; part: EditorProps<CardSettings>["part"]; field: FieldBinding<unknown[]> }) {
   const r = () => props.row;
   const key = () => r().key;
   const ui = () => props.source.rowUi(key());
@@ -87,6 +95,11 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
           <p class="exts-card-name">
             <span>{r().title}</span>
             <StateChip state={r().state} />
+            <Show when={r().dev?.on}>
+              <span data-item="extensions.dev-mode#chip">
+                <Chip tone="info">{EXT_DEV_CHIP}</Chip>
+              </span>
+            </Show>
           </p>
           <Show when={r().folder}>
             <p class="exts-card-path">
@@ -107,8 +120,27 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
           </div>
         </Show>
       </div>
+      <Show when={r().dev && !props.through}>
+        <div class="exts-card-switch" data-item="extensions.dev-mode">
+          <SwitchRow field={props.part("extensions.dev-mode", devPart(r()))} name={`Development mode for ${r().title}`} copy={{ hint: EXT_DEV_LINE }} />
+        </div>
+      </Show>
+      <Show when={r().dev?.on && r().dev}>
+        {(dev) => (
+          <>
+            <Show when={dev().line}>
+              <p class="exts-card-dev" role="status" data-item="extensions.dev-mode#line">
+                {dev().line}
+              </p>
+            </Show>
+            <p class="field-hint" data-item="extensions.dev-mode#last-edit">
+              {lastEditLine(dev().lastChange, props.now)}
+            </p>
+          </>
+        )}
+      </Show>
       <Show when={r().linkTrust !== undefined && !props.through}>
-        <div class="exts-card-trust" data-item="extensions.link-trust">
+        <div class="exts-card-switch" data-item="extensions.link-trust">
           <SwitchRow
             field={props.part("extensions.link-trust", trustPart(r()))}
             copy={{ hint: "It may then add or widen links to other computers, full access included, with no dialog." }}
@@ -402,6 +434,11 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
             {EXT_NO_MANAGER}
           </p>
         </Show>
+        <Show when={at().mode !== "folder"}>
+          <div class="exts-dev-tick" data-item="extensions.approve#dev-mode">
+            <Toggle label={EXT_DEV_TICK} checked={at().dev === true} onChange={(on) => props.source.setReviewDev(on)} hint={EXT_DEV_LINE} />
+          </div>
+        </Show>
         <p>{EXT_TRUST}</p>
         <Show when={props.source.flowError()}>
           {(message) => (
@@ -514,14 +551,25 @@ function OtherComputers(props: { source: ExtensionsViewSource }) {
   );
 }
 
-/** The installed cards (gate G3): one card per row over the two composites' part bindings. */
-function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"extensions.installed" | "extensions.link-trust">) {
+/** The installed cards (gate G3): one card per row over the composites' part bindings. */
+function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<CardSettings>) {
   const p = props;
   const field = p.fields["extensions.installed"];
   const info = () => p.source.answer();
   const rows = () => info()?.rows ?? [];
   const homeOf = () => info()?.home ?? home();
   const busy = () => rowReading(field) || rowReading(p.fields["extensions.link-trust"]);
+  // One card per extension, kept while it is listed: a new state, or an edit in Development mode, never takes the
+  // focus, an open question or a log's place away.
+  const keys = createMemo(() => rows().map((r) => r.key), [] as string[], { equals: (a, b) => a.length === b.length && a.every((k, i) => k === b[i]) });
+  // "Last edit 5m ago": told anew while one is in Development mode.
+  const [now, setNow] = createSignal(Date.now());
+  createEffect(() => {
+    if (!rows().some((r) => r.dev?.on)) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    onCleanup(() => clearInterval(timer));
+  });
   return (
     <div role="group" data-item="extensions.installed" aria-labelledby="exts-installed-name" aria-busy={busy() ? "true" : undefined}>
       <span class="visually-hidden" id="exts-installed-name">Turn on</span>
@@ -533,7 +581,12 @@ function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"
               {countLine(rows())}
             </p>
             <div class="form-list">
-              <For each={rows()}>{(row) => <Card source={props.source} row={row} home={homeOf()} through={info()?.through} part={p.part} field={field} />}</For>
+              <For each={keys()}>
+                {(key) => {
+                  const row = createMemo<ExtensionRow>((was) => rows().find((r) => r.key === key) ?? was, rows().find((r) => r.key === key)!);
+                  return <Card source={props.source} row={row()} home={homeOf()} through={info()?.through} now={now()} part={p.part} field={field} />;
+                }}
+              </For>
             </div>
           </Show>
         </Show>
@@ -555,14 +608,14 @@ export function makeExtensionsViews(source: ExtensionsViewSource): Readonly<Reco
 /** Extensions' bespoke editor, by the page's editor name, over the source it draws. */
 export function makeExtensionsEditors(source: ExtensionsViewSource) {
   return {
-    installed: (p: EditorProps<"extensions.installed" | "extensions.link-trust">) => <InstalledEditor source={source} {...p} />,
+    installed: (p: EditorProps<CardSettings>) => <InstalledEditor source={source} {...p} />,
   };
 }
 
 /**
  * Settings → Extensions (§app.settings-dialog/extensions): this computer's extensions. Drawn by the Settings kit from
  * its page (src/lib/settings-pages/extensions.ts) over its one immediate form (settings-forms/extensions.ts), so its
- * two switches per card are parts of the composites, over field bindings. The live wiring (actions, the add flow's
+ * switches per card are parts of the composites, over field bindings. The live wiring (actions, the add flow's
  * inspection, removal, restart, log, list refresh, announcements and the screen's open/leave lifecycle) is one
  * DOM-free assembly (src/lib/extensions-screen.ts createExtensionsScreen), which takes Sova's own calls by default
  * and a test's stand-ins instead; the component only renders PageView over it.

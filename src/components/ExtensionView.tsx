@@ -1,10 +1,14 @@
 import { settingsPath } from "../../shared/settings-screen-names";
-import { createResource, createSignal, onCleanup, Show, untrack, useContext } from "solid-js";
-import { getDrawingRuns, getExtensionCardsTrust, setCardTrust, setDrawingRuns } from "../lib/api";
+import { createEffect, createMemo, createResource, createSignal, on, onCleanup, Show, untrack, useContext } from "solid-js";
+import { extensionProgram, getDrawingRuns, getExtensionCardsTrust, getExtensionRev, setCardTrust, setDrawingRuns } from "../lib/api";
 import { openSettings } from "../lib/settings-nav";
 import { announce, toast } from "../lib/ui-state";
 import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
-import { extFrameSrc, extRouteFromHash, MAXIMIZED, parseExtMessage, subFromExtHash } from "../lib/ext-route";
+import { followReloads } from "../lib/ext-follow";
+import { extensionListChanged } from "../lib/extension-list-refresh";
+import { noteExtensionRev } from "../lib/extension-reloads";
+import { createExtFrame } from "../lib/ext-frame";
+import { extRouteFromHash, MAXIMIZED, parseExtMessage, subFromExtHash } from "../lib/ext-route";
 import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { additionsMuted, additionsOff, slotPolicy } from "../lib/reply-place";
 import { rowAdditionsMuted, rowAdditionsOff, rowPolicy } from "../lib/row-place";
@@ -17,8 +21,11 @@ import { nsTabMuted, nsTabOff, nsTabPolicy } from "../lib/ns-ext-tab";
 import { labelShowMuted, labelShowOff, labelShowPolicy } from "../lib/label-show-page";
 import { Icon } from "./ui";
 import { BUSY_RESULT, type StartRequest, type StartResult, startResultMessage, waitForStartAck } from "../lib/start-session";
-import { ExtIcon, ExtStatus } from "./ExtensionCards";
+import { DevChip, ExtStatus } from "./ExtensionCards";
 import "../extensions.css";
+
+/** How soon a development page whose files weren't there is asked for again. */
+const MISSING_RETRY_MS = 1500;
 
 const warned = new Set<string>();
 /** An extension that keeps posting the same bad request warns once, not per message. */
@@ -36,11 +43,12 @@ function warnOnce(message: string): void {
  * The iframe talks to the page by postMessage (ext-contract §3.6, §3.7): it hands over sessions to
  * open, asks to be maximized (the head and the sidebar go, the iframe fills the viewport) and
  * restored, and reports its own navigation, which the page mirrors into its URL. The iframe is
- * loaded once per mount and never reloaded by any of that.
+ * loaded once per mount and never reloaded by any of that. In Development mode it is refreshed, at the same
+ * place, each time the extension is reloaded (lib/ext-follow).
  */
 export function ExtensionView(props: {
   id: string;
-  /** The sub-route the page was opened at; read once, for the iframe's first URL. */
+  /** The sub-route the page was opened at; read once. */
   sub: string | null;
   /** Its manifest entry; undefined while the list loads, or when nothing by this id is installed. */
   info: ExtensionInfo | undefined;
@@ -67,9 +75,8 @@ export function ExtensionView(props: {
     props.titleRef?.(el);
   };
   focusHeadingOnArrival(() => titleEl);
-  const firstSrc = untrack(() => extFrameSrc(props.id, props.sub));
-  /** Where the extension is now, as far as it has told us: for Open in New Tab and a reload. */
-  const [sub, setSub] = createSignal(untrack(() => props.sub));
+  /** Where the extension is now: for Open in New Tab, a reload, and a frame drawn again. */
+  const place = createExtFrame(untrack(() => props.id), untrack(() => props.sub));
   const [maximized, setMaximized] = createSignal(false);
 
   /** Apply maximize/restore and always answer, so an extension waiting on the reply never times out. */
@@ -139,7 +146,7 @@ export function ExtensionView(props: {
         return restore();
       case "route": {
         const next = subFromExtHash(r.hash);
-        setSub(next);
+        place.setSub(next);
         return props.onRoute(next);
       }
     }
@@ -152,7 +159,7 @@ export function ExtensionView(props: {
     restore();
     const r = extRouteFromHash(location.hash);
     if (r?.id !== props.id) return;
-    setSub(r.sub);
+    place.setSub(r.sub);
     const want = r.sub ? `#/${r.sub}` : "#/";
     try {
       const w = frame?.contentWindow;
@@ -171,11 +178,66 @@ export function ExtensionView(props: {
   });
   const reload = () => {
     restore();
+    place.refresh();
+  };
+  // Development mode: the frame follows each reload, wherever it was started. Nothing is asked otherwise.
+  const dev = createMemo(() => !!props.info?.dev);
+  createEffect(
+    on(dev, (is) => {
+      if (!is) return;
+      const follow = followReloads({
+        ask: (have, wait, signal) => getExtensionRev(props.id, have, wait, signal),
+        loadedAt: place.loadedAt,
+        refresh: reload,
+        heard: (a) => {
+          noteExtensionRev(props.id, a.rev);
+          // What it adds elsewhere, and its commands, come with the list.
+          extensionListChanged();
+        },
+      });
+      const look = () => follow.look(!document.hidden);
+      look();
+      document.addEventListener("visibilitychange", look);
+      onCleanup(() => {
+        document.removeEventListener("visibilitychange", look);
+        follow.stop();
+      });
+    }),
+  );
+  /** The frame shows no page: its files weren't there when it loaded (mid-build, or a page not built yet), so Sova said so
+      in plain text. A frame that did load is never touched for files that go missing later. */
+  const [missing, setMissing] = createSignal(false, { equals: false });
+  const onFrameLoad = () => {
     try {
-      frame?.contentWindow?.location.reload();
+      setMissing(dev() && frame?.contentDocument?.contentType === "text/plain");
     } catch {
-      if (frame) frame.src = extFrameSrc(props.id, sub());
+      setMissing(false);
     }
+  };
+  // Tried again while its files may be there, so the page comes by itself.
+  createEffect(() => {
+    if (!missing() || !dev() || props.info?.dev?.noPage) return;
+    const timer = setTimeout(reload, MISSING_RETRY_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
+  /** Reload Extension: in Development mode its program starts again on the files as they are, then the page. */
+  const [reloading, setReloading] = createSignal(false);
+  const reloadExtension = async () => {
+    if (!dev()) return reload();
+    if (reloading()) return;
+    setReloading(true);
+    const before = place.loadedAt();
+    try {
+      await extensionProgram(props.id, "reload");
+      announce(`${props.info?.title ?? props.id} reloaded.`);
+    } catch (err) {
+      toast(`Its program wasn't reloaded: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (gone.signal.aborted) return;
+    setReloading(false);
+    // The frame may have followed the reload already.
+    if (place.loadedAt() === before) reload();
+    extensionListChanged();
   };
   return (
     <Show
@@ -192,7 +254,7 @@ export function ExtensionView(props: {
         </div>
       }
     >
-      <header class="session-head ext-head">
+      <header class="session-head ext-head" classList={{ "ext-head-dev": dev() }}>
         <a class="button button-icon button-ghost app-back" href="#/" title="Back to Sessions" aria-label="Back to Sessions">
           <Icon name="chevron-left" />
         </a>
@@ -204,6 +266,9 @@ export function ExtensionView(props: {
             {(info) => (
               <p class="session-head-meta">
                 <ExtStatus info={info()} />
+                <Show when={info().dev}>
+                  <DevChip />
+                </Show>
                 <Show when={info().status === "down"} fallback={<Show when={info().description}><span>{info().description}</span></Show>}>
                   <span title={info().error}>Backend not answering: {info().error ?? "no reason given"}</span>
                 </Show>
@@ -285,12 +350,12 @@ export function ExtensionView(props: {
         <Show when={props.info?.offers?.cards?.length}>
           <ExtCardsTrust id={props.id} />
         </Show>
-        <button type="button" class="button button-icon button-ghost" onClick={reload} aria-label="Reload Extension" title="Reload Extension">
+        <button type="button" class="button button-icon button-ghost" onClick={() => void reloadExtension()} aria-disabled={reloading() ? "true" : undefined} aria-label="Reload Extension" title={reloading() ? "Reloading…" : "Reload Extension"}>
           <Icon name="refresh" />
         </button>
         <a
           class="button button-icon button-ghost"
-          href={extFrameSrc(props.id, sub())}
+          href={place.src()}
           target="_blank"
           rel="noopener"
           aria-label="Open in New Tab"
@@ -299,6 +364,14 @@ export function ExtensionView(props: {
           <Icon name="external" />
         </a>
       </header>
+      {/* Why its description can't be used: whole, at every width, where the line above would cut it. */}
+      <Show when={props.info?.dev?.line}>
+        {(line) => (
+          <p class="ext-dev-line" role="status">
+            {line()}
+          </p>
+        )}
+      </Show>
       <Show
         when={props.info?.page !== false && !props.info?.changed}
         fallback={
@@ -312,11 +385,24 @@ export function ExtensionView(props: {
           </div>
         }
       >
+        <Show when={dev() && missing()}>
+          <div class="center-fill">
+            <div class="empty">
+              <p class="empty-title">{props.info?.title ?? props.id} has no page to show yet.</p>
+              <p class="empty-body">It shows here by itself once its files are built.</p>
+            </div>
+          </div>
+        </Show>
         <iframe
           class="ext-frame"
+          hidden={dev() && missing()}
+          onLoad={onFrameLoad}
           classList={{ "ext-frame-max": maximized() }}
-          ref={frame}
-          src={firstSrc}
+          ref={(el) => {
+            frame = el;
+            place.attach(el);
+          }}
+          src={untrack(place.src)}
           title={props.info?.title ?? props.id}
           allow="fullscreen"
           allowfullscreen

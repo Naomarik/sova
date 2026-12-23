@@ -1,16 +1,19 @@
 import type { ExtensionRow } from "../../shared/extension-loader";
 import type { PartSpec } from "../../shared/settings-kit";
+import { EXT_TRUST_HELD } from "./extensions-settings";
 import { installedEntries } from "./settings-forms/extensions";
 
 /**
  * Settings → Extensions' per-card switches, as parts of the two composites (shared/settings-kit/field.ts `PartSpec`):
  * - "Turn on {title}" (EXT-048): a part of `extensions.installed`, reading and writing that entry's `off`;
  * - "Let {title} link computers without asking" (EXT-049): a part of `extensions.link-trust`, reading and writing
- *   whether the extension is trusted.
+ *   whether the extension is trusted; off, with why, while its Development mode is on;
+ * - "Development mode" (`extensions.dev-mode`): the same for its own record.
  * One spec per extension key, made once, so a redraw binds the same part once (the kit refuses a second spec for a
  * key). The part's key is the row's own key, made safe for an address (`extensions.installed#<key>`).
  */
 type Installed = unknown[];
+/** Which extensions a switch is on for, by key: link trust's value and Development mode's. */
 type Trust = Record<string, unknown>;
 
 const safeKey = (key: string): string => key.toLowerCase().replace(/[^a-z0-9-]/g, "-");
@@ -41,6 +44,17 @@ export function onPart(row: ExtensionRow): PartSpec<Installed, boolean> {
   return spec;
 }
 
+/** One extension's place in a value that names the ones a switch is on for. */
+const inRecord = (key: string, standing: boolean): Pick<Required<PartSpec<Trust, boolean>>, "read" | "toValue"> => ({
+  read: (whole) => (whole && typeof whole === "object" && key in whole ? Boolean(whole[key]) : standing),
+  toValue: (whole, on) => {
+    const next = { ...(whole ?? {}) };
+    if (on) next[key] = true;
+    else delete next[key];
+    return next;
+  },
+});
+
 const TRUST = new Map<string, PartSpec<Trust, boolean>>();
 /** The "Let {title} link computers without asking" switch, as a part of `extensions.link-trust`. */
 export function trustPart(row: ExtensionRow): PartSpec<Trust, boolean> {
@@ -50,15 +64,21 @@ export function trustPart(row: ExtensionRow): PartSpec<Trust, boolean> {
       key: `trust-${safeKey(row.key)}`,
       label: `Let ${row.title} link computers without asking`,
       kind: "switch",
-      read: (whole) => (whole && typeof whole === "object" && row.key in whole ? Boolean(whole[row.key]) : row.linkTrust === true),
-      toValue: (whole, on) => {
-        const next = { ...(whole ?? {}) };
-        if (on) next[row.key] = true;
-        else delete next[row.key];
-        return next;
-      },
+      ...inRecord(row.key, row.linkTrust === true),
+      inForce: (whole) => (whole?.value[row.key] === false ? { value: false, why: "overridden", stored: whole.stored?.[row.key] === true, from: EXT_TRUST_HELD } : undefined),
     };
     TRUST.set(row.key, spec);
+  }
+  return spec;
+}
+
+const DEV = new Map<string, PartSpec<Trust, boolean>>();
+/** The "Development mode" switch, as a part of `extensions.dev-mode`. */
+export function devPart(row: ExtensionRow): PartSpec<Trust, boolean> {
+  let spec = DEV.get(row.key);
+  if (!spec) {
+    spec = { key: `dev-${safeKey(row.key)}`, label: "Development mode", kind: "switch", ...inRecord(row.key, row.dev?.on === true) };
+    DEV.set(row.key, spec);
   }
   return spec;
 }

@@ -2124,7 +2124,10 @@ export const turnExtensionOn = (id: string) => extPost(extPath(id, "/on"));
 export const turnExtensionOff = (id: string) => extPost(extPath(id, "/off"));
 /** "Let {title} link computers without asking" (§mesh.lan/proposals): your own click only. */
 export const setExtensionLinkTrust = (id: string, on: boolean) => extPost(extPath(id, "/link-trust"), { on });
-export const extensionProgram = (id: string, action: "start" | "restart" | "stop") => extPost(extPath(id, "/program"), { action });
+export const extensionProgram = (id: string, action: "start" | "restart" | "reload" | "stop") => extPost(extPath(id, "/program"), { action });
+/** The last reload of an extension in Development mode: held up to `wait` ms while it is still `have`. */
+export const getExtensionRev = (id: string, have: number | undefined, wait: number, signal: AbortSignal) =>
+  request<import("./ext-follow").RevAnswer>(extPath(id, `/rev${have === undefined ? "" : `?have=${have}&wait=${wait}`}`), { cache: "no-store", signal });
 export const removeExtension = (id: string, deleteData: boolean) => request<{ ok: true }>(extPath(id), { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deleteData }) });
 
 // -- MCP servers (§app/mcp) --

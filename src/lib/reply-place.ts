@@ -13,6 +13,7 @@ import { createContext, createEffect, createMemo, createSignal, on, onCleanup, u
 import type { ExtensionInfo } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
 import type { MessageActionItem } from "../components/MessageActions";
+import { onExtensionReloaded } from "./extension-reloads";
 import { MENU_RUN_TIMEOUT_MS } from "./menu-place";
 import type { MessageStrip } from "./message-actions";
 import { createReplyAnswers, createSlotPolicy, readCappedJson, type ReplyChip, type SlotExtension, type SlotPolicy, type SlotSource, type SlotState, type SlotStorage } from "./reply-slot";
@@ -72,6 +73,7 @@ const storage = (): SlotStorage | null => {
 
 /** One switch and one mute record for the whole page, shared by every view. */
 export const slotPolicy = createSlotPolicy(storage());
+onExtensionReloaded(slotPolicy.fresh);
 const [policyVersion, setPolicyVersion] = createSignal(0);
 slotPolicy.subscribe(() => setPolicyVersion((v) => v + 1));
 /** The user's switch for one extension, reactive. */

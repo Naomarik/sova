@@ -31,11 +31,16 @@ const postsElsewhere = (src: string) => callsOf(src, "postMessage").filter((args
 
 const views = [
   { file: "NewSessionDialog.tsx", parser: /parseTabMessage\(event, \{ origin: location\.origin, frames \}\)/, src: /src=\{extFrameSrc\(t\.extension, t\.route\)\}/ },
-  { file: "ExtensionView.tsx", parser: /parseExtMessage\(event, \{ origin: location\.origin, frame: frame\?\.contentWindow \}\)/, src: /src=\{firstSrc\}/ },
+  { file: "ExtensionView.tsx", parser: /parseExtMessage\(event, \{ origin: location\.origin, frame: frame\?\.contentWindow \}\)/, src: /src=\{untrack\(place\.src\)\}/ },
 ];
 
 test("the rule's check catches a post to any origin", () => {
   assert.deepEqual(postsElsewhere(`a.postMessage(m, location.origin); b?.postMessage(f(x, y), "*"); c.postMessage(m)`), [`f(x, y), "*"`, "m"]);
+});
+
+test("the page view's frame src is the extension's own page", () => {
+  assert.match(read("ExtensionView.tsx"), /const place = createExtFrame\(untrack\(\(\) => props\.id\), untrack\(\(\) => props\.sub\)\)/);
+  assert.match(read("../lib/ext-frame.ts"), /const src = \(\) => extFrameSrc\(id, sub\(\)\);/);
 });
 
 for (const v of views) {
@@ -54,10 +59,6 @@ for (const v of views) {
     assert.deepEqual(postsElsewhere(src), []);
   });
 }
-
-test("the page view's frame src is the extension's own page", () => {
-  assert.match(read("ExtensionView.tsx"), /const firstSrc = untrack\(\(\) => extFrameSrc\(props\.id, props\.sub\)\)/);
-});
 
 // One session start at a time in the whole page (src/lib/start-session-sova.ts startLock): an extension's start takes
 // it through sovaStart, and every scratch start in the page's code runs inside the lock too, so neither can begin

@@ -10,8 +10,10 @@
 .exts-card-path { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); color: var(--color-ink-muted); overflow-wrap: anywhere; }
 /* Copy Path keeps its target without spreading the lines around it. */
 .exts-card-path > .button { margin-block: calc(var(--space-2) * -1); }
-/* The second switch is a full row, so it ends where the first one does. */
-.exts-card-trust { margin-inline: calc(var(--space-3) * -1); }
+/* A switch under the head is a full row, so it ends where the first one does. */
+.exts-card-switch { margin-inline: calc(var(--space-3) * -1); }
+/* Why its description isn't used, or what waits for a reload. */
+.exts-card-dev { color: var(--status-warn); font-size: var(--fs-caption); line-height: var(--lh-caption); overflow-wrap: anywhere; }
 /* Its press area is taller than the name's line; the card keeps its height. */
 .exts-card-on { margin-block: calc(var(--space-2) * -1); }
 .exts-log {
@@ -30,6 +32,8 @@
 
 /* The add flow: the folder step, then what the extension asks for, one term and its words per row. */
 .exts-flow .form-stack p { margin: 0; }
+/* Its words stand beside its box, not a line's width away (base.css spreads a .toggle row). */
+.exts-dev-tick > .toggle { justify-content: flex-start; gap: var(--space-2); }
 .exts-picked { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
 .exts-asks { margin: 0; }
 .exts-asks dd { margin: 0; }

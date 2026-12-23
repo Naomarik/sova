@@ -217,7 +217,8 @@ once, and from then on edits to its folder go live with no trip to Settings.
 
 **Turn it on** with **Turn on development mode** in the review, at Install and Turn On or at Approve, or later with
 the **Development mode** switch on its row in **Settings → Extensions**. Only your own click there turns it on or
-off, and it can be turned on only while the extension is on as you approved it. A **Development** chip on the row,
+off. The switch turns it on only while the extension is on as you approved it; the tick counts for one that is turned
+off too, and applies once you turn it on. A **Development** chip on the row,
 the extension's page and its home card shows that it is on.
 
 **What you give up.** Every edit applies silently, new requests included: another program to run, commands, cards,
@@ -251,8 +252,8 @@ they are too. An agent's reloads keep to 5 starts in 60 seconds.
 running, with whatever it holds in memory. With no `backend.folder`, every file in the extension's folder counts as the
 program's, a README too, but for the description, the page's folder and what approval skips. The page's files
 count too when both name the same folder, or when the command names a file in the page's folder. A program that
-only imports a file from there isn't restarted when that file changes: the agent passes `restart: true`, or you press
-**Reload Extension**.
+only imports a file from there isn't restarted when that file changes, and nothing says it waits: keep shared code out
+of the page's folder, or have the agent pass `restart: true`, or press **Reload Extension**.
 
 **A broken description** (bad JSON, or a `page` that isn't built yet) breaks nothing: the last good one stays on,
 the row and the page say why, and it is used again by itself once fixed. A reload meanwhile restarts nothing and
@@ -260,7 +261,8 @@ answers with the reason. An edit that changes the `id` is refused the same way.
 
 **How it ends.** It stays on until you switch it off, press Remove or choose another folder. It never turns itself
 off: Turn Off and a restart of Sova keep it. Once it is off, the last version stays approved and the next edit
-reads **Changed**. If edits to the program were still waiting, switching it off restarts the program on them.
+reads **Changed**. If edits to the program were still waiting, switching it off starts the
+program on them, unless you had stopped it.
 
 **On this computer only.** It is never copied to your other computers. While it is on, **Let {name} link computers
 without asking** is off, and it stays off afterwards until you turn it on again. A server started with `SOVA_EXTENSIONS_FILE` doesn't offer it.

@@ -32,6 +32,7 @@ const put = (file: string, text: string) => {
   writeFileSync(file, text);
 };
 const describeAs = (folder: string, over: object = {}) => put(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: "notes", title: "Notes", needsContract: "1.20", page: "dist", ...over }));
+const folderTitle = (folder: string) => (JSON.parse(readFileSync(join(folder, "sova-extension.json"), "utf8")) as { title: string }).title;
 let n = 0;
 function folderOf(over: object = {}): string {
   const folder = join(root, `ext-${++n}`);
@@ -312,17 +313,24 @@ describe("what isn't an edit to its folder waits for you", () => {
   test("Turn Off and Remove while an edit is being read win: off stays off, removed stays gone", async () => {
     const folder = await developing();
     const slow = (title: string) => {
-      for (let i = 0; i < 400; i++) writeFileSync(join(folder, "dist", `f${i}.js`), title);
+      for (let i = 0; i < 1500; i++) writeFileSync(join(folder, "dist", `f${i}.js`), title);
       describeAs(folder, { title });
+    };
+    /** The edit's entry is read, and its files, a few at a time, are not all hashed yet. */
+    const midway = async () => {
+      for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+      assert.notEqual(rawEntry().title, folderTitle(folder), "the edit is still being read");
     };
     slow("One");
     let pass = loader.loaderPass();
+    await midway();
     await loader.turnOff("notes");
     await pass;
     await loader.loaderPass();
     assert.deepEqual([rawEntry().off, rawEntry().title, (await row())!.state], [true, "One", "off"], "accepted, and still off");
     slow("Two");
     pass = loader.loaderPass();
+    await midway();
     await loader.removeExtension("notes", false);
     await pass;
     await loader.loaderPass();

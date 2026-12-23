@@ -4,7 +4,7 @@
 // restarts exactly for that program's code or command; Stop and Turn Off hold; a program its description dropped runs on
 // until a reload; your own start runs the files as they are.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -184,6 +184,23 @@ for (const driver of DRIVERS) {
       await x.remove();
     });
 
+    test("a save while the program starts isn't taken for the code that runs: the next reload runs it", { timeout: 90_000 }, async () => {
+      const x = await developing();
+      for (let i = 0; i < 3000; i++) writeFileSync(join(x.folder, `a${i}.txt`), "1");
+      x.edit("two");
+      const note = join(root, "agent", "sova", "extension-programs", "started", `${x.id}.json`);
+      const before = readFileSync(note, "utf8");
+      const noted = () => (existsSync(note) ? readFileSync(note, "utf8") : before);
+      const reloading = x.reload();
+      while (noted() === before) await new Promise((r) => setImmediate(r));
+      x.edit("saved during the start");
+      const r = await reloading;
+      assert.deepEqual([r.restarted, r.waiting], [true, true]);
+      assert.equal((await x.reload()).restarted, true);
+      assert.equal((await x.now())!.version, "saved during the start");
+      await x.remove();
+    });
+
     test("with edits waiting, a program that exits, or a Sova start, brings nothing back; the code last started comes back by itself", { timeout: 90_000 }, async () => {
       const x = await developing();
       x.edit("two");
@@ -279,6 +296,8 @@ for (const driver of DRIVERS) {
       await passes(3);
       assert.equal(await x.pid(), first);
       assert.equal(x.raw().api, x.api);
+      // Even with nothing noted of how it was started, which starts any other program again.
+      rmSync(join(root, "agent", "sova", "extension-programs", "started", `${x.id}.json`), { force: true });
       await sovaRestart();
       assert.equal(await x.pid(), first, "a Sova start leaves it too");
       const r = await x.reload();
@@ -300,7 +319,6 @@ for (const driver of DRIVERS) {
       assert.ok(Date.now() - at < 15_000, "no 20 s wait on a dead program");
       assert.deepEqual([r.state, r.restarted], ["stopped", true]);
       await until("its log says why", async () => (await loader.extensionDevStatus(x.id)).log.some((l) => l.text.includes("broken on purpose")));
-      appendFileSync(join(x.folder, "ran.log"), "");
       const starts = async () => (await program.programLog(x.id, 200)).filter((l) => l.text.includes("about to fail")).length;
       const before = await starts();
       await passes(3);

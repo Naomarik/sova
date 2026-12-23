@@ -46,6 +46,24 @@
         }
       ]
     },
+    "zai": {
+      "models": [
+        {
+          "id": "glm-5.4",
+          "name": "GLM-5.4",
+          "api": "openai-completions",
+          "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+          "reasoning": true,
+          "thinkingLevelMap": { "off": null, "minimal": null, "low": "low", "medium": null, "high": "high", "xhigh": null, "max": "max" },
+          "input": ["text", "image"],
+          "inputLimits": { "images": { "resize": { "maxWidth": 2000, "maxHeight": 2000, "maxBytes": 4718592, "jpegQuality": 80 } } },
+          "cost": { "input": 1.4, "output": 4.4, "cacheRead": 0.26, "cacheWrite": 0 },
+          "contextWindow": 1000000,
+          "maxTokens": 131072,
+          "compat": { "supportsStore": false, "supportsDeveloperRole": false, "supportsReasoningEffort": true, "maxTokensField": "max_tokens", "thinkingFormat": "zai", "supportsStrictMode": true, "zaiToolStream": true }
+        }
+      ]
+    },
     "ollama": {
       "baseUrl": "http://localhost:11434/v1",
       "api": "openai-completions",

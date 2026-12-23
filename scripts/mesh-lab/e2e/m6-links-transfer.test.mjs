@@ -15,7 +15,7 @@
 //   9. d as a phone-style host (SOVA_MESH_IDENTITY=addresses) receiving and sending;
 //  10. the Agents tab's transfer chip and the thread's offer rows in a real browser (Playwright, as
 //      m6-links-browser finds it).
-//   LAB_STATE=… scripts/mesh-lab/lab e2e m6-links-transfer     (spends a few short glm-5.3 turns)
+//   LAB_STATE=… scripts/mesh-lab/lab e2e m6-links-transfer     (spends a few short glm-5.4 turns)
 // Needs `lab up --hosts 5`. Takes the lab LOCK; leaves a,b,c paired, d and e unpaired and on the
 // built code, no qdisc, no sandbox, and deletes every tree it made (they exist only in the containers).
 import assert from "node:assert/strict";

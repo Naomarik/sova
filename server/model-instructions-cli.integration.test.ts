@@ -24,7 +24,7 @@ const claudeRecord = (process.env.FAKE_CLAUDE_RECORD = join(agentDir, "claude.js
 const agyRecord = (process.env.FAKE_AGY_RECORD = join(agentDir, "agy.jsonl"));
 // The relay's socket folder: a sandboxed run inherits an XDG_RUNTIME_DIR it can't see.
 if (process.env.XDG_RUNTIME_DIR && !existsSync(process.env.XDG_RUNTIME_DIR)) process.env.XDG_RUNTIME_DIR = mkdtempSync(join(tmpdir(), "xdg-"));
-writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ retry: { enabled: false } }));
+writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ retry: { enabled: false }, compaction: { keepRecentTokens: 8 } }));
 writeFileSync(join(agentDir, "sova", "settings.json"), JSON.stringify({ version: 1, experimental: { antigravity: true } }));
 writeFileSync(join(agentDir, "sova", "antigravity-models.json"), JSON.stringify({ models: [{ id: "gemini-4-neon", name: "Gemini 4 Neon", efforts: ["low", "medium", "high"] }], contextWindow: 1048576, at: Date.now() }));
 // This tree's extensions, each linked on its own, and one more here: a prompt section that joins when it is told to.
@@ -46,7 +46,7 @@ writeFileSync(join(agentDir, "topic-outline.json"), JSON.stringify(UNIT_OUTLINE_
 const g = globalThis as unknown as { __miLate?: string; __miGrow?: () => void; __miPi: { sendMessage(m: object, o: object): void } };
 
 await import("./testing/in-process-chats");
-const { acquireChat, disposeAllChats, disposeHeldChat, warmChatRuntime } = await import("./chat-manager");
+const { acquireChat, disposeAllChats, disposeHeldChat, setWorkerSpec, warmChatRuntime } = await import("./chat-manager");
 const { disposeAllAgyBridges } = await import("./antigravity/bridge");
 const { fakeAgyEvents } = await import("./antigravity/fake-agy.test.helper");
 const { createSessionFile } = await import("./harness/pi/state");
@@ -209,6 +209,11 @@ for (const [who, { ref, turns }] of Object.entries(PROGRAMS))
       assert.ok(grew && !tools.includes("grown") === (n === 1) && chat.harness.activeTools().includes("grown"), "the control: a tool joined in the middle of the first");
       const run = turns().slice(from);
       for (const t of run) assert.deepEqual(t.system.match(/TEXT-\w+/g), [began], by);
+      // The whole prompt too, in each message of the run: byte for byte, but for pi's own lists of the tools.
+      const steady = (t: Turn) => t.system.replace(/<(tools|rules)>\n[^]*?\n<\/\1>\n\n/g, "");
+      for (const t of run) assert.equal(steady(t), steady(run[0]!), `${by}: the same prompt`);
+      // Claude Code is started again for the tool that joined; Antigravity is told of it apart from its instructions.
+      if (n === 1) assert.deepEqual(run.map((t) => t.system.includes("- grown: grown it")), who === "Claude Code" ? [false, true] : [false], "the control: what the joining tool changed");
       g.__miGrow = undefined;
       const next = turns().length;
       await start(`next, by ${by}`);
@@ -216,3 +221,67 @@ for (const [who, { ref, turns }] of Object.entries(PROGRAMS))
       assert.deepEqual(turns().at(-1)!.system.match(/TEXT-\w+/g), [later], `after ${by}'s`);
     }
   });
+
+for (const [who, { ref, turns }] of Object.entries(PROGRAMS))
+  test(`${who}: a worker forked from the chat ${who === "Antigravity" ? "is refused before anything is sent" : "is told its own text alone, never the chat's; with none saved, neither"}`, async () => {
+    g.__miLate = undefined;
+    assert.equal(saveModelInstructions({ models: { [ref]: { main: "TEXT-OF-THE-CHAT" } } }).status, 200);
+    const parent = canonicalPath(createSessionFile({ cwd, seed: [] }).path);
+    const chat = await acquireChat(parent, true);
+    await chat.setModelRef(ref);
+    await chat.acceptPrompt("first", undefined, "server").turn;
+    g.__miLate = "LATE";
+    await chat.acceptPrompt("second", undefined, "server").turn;
+    assert.ok(turns().at(-1)!.system.includes("TEXT-OF-THE-CHAT"), "the control: the chat has its own");
+    await disposeHeldChat(parent, "test");
+    g.__miLate = undefined;
+    for (const own of ["TEXT-OF-THE-WORKER", undefined]) {
+      const path = canonicalPath(createSessionFile({ cwd, seed: [] }).path);
+      writeFileSync(path, `${readFileSync(path, "utf8").split("\n")[0]}\n${readFileSync(parent, "utf8").split("\n").slice(1).join("\n")}`);
+      setWorkerSpec(path, {
+        kind: "worker", parent: { sessionId: "p", path: "/p.jsonl", workerId: "ag_01" }, cwd, model: ref, thinking: null, builtins: null, extensions: ref.startsWith("claude") ? [join(extensions, "claude-code", "index.ts")] : [],
+        flags: ref.startsWith("claude") ? { "claude-code-provider": true, "claude-code-model": ref.split("/")[1]! } : {}, appendSystemPrompt: "GIVEN", env: {}, agentDir: null, lowered: true, ...(own ? { modelInstructions: own } : {}),
+      });
+      const from = turns().length;
+      const worker = await acquireChat(path, true);
+      await worker.acceptPrompt("the task", undefined, "server").turn;
+      const told = turns().slice(from);
+      if (who === "Antigravity") {
+        // It can't go on from a conversation another chat had with it, so no such worker is ever told anything.
+        assert.deepEqual(told, []);
+        assert.match(readFileSync(path, "utf8").trim().split("\n").at(-1)!, /Antigravity can't take over a conversation in this version/);
+        continue;
+      }
+      assert.ok(told.length === 1 && told[0]!.system.includes("GIVEN"), "the control: the worker's one message, with its own instructions");
+      assert.deepEqual((told[0]!.system + told[0]!.said).match(/TEXT-[\w-]+/g) ?? [], own ? [own] : []);
+    }
+  });
+
+// An Antigravity chat is never compacted: /compact is refused (antigravity/chat.integration.test.ts), and so is the
+// summary any other compaction would ask its model for, a request with no tools (antigravity/bridge.ts, REFUSE.oneShot).
+test("Claude Code: the request after a compaction reads the text once and last, and starts the CLI again no more often than with nothing saved", async () => {
+  const { ref, turns } = PROGRAMS["Claude Code"]!;
+  const run = async (text: string) => {
+    g.__miLate = undefined;
+    assert.equal(saveModelInstructions({ models: { [ref]: { main: text } } }).status, 200);
+    const chat = await acquireChat(canonicalPath(createSessionFile({ cwd, seed: [] }).path), true);
+    await chat.setModelRef(ref);
+    const say = (t: string) => chat.acceptPrompt(t, undefined, "server").turn;
+    await say("a message of some length, ".repeat(20));
+    g.__miLate = "LATE";
+    await say("a section joins");
+    const done = await chat.harness.compact(undefined, { guard: () => {}, refusal: () => ({ reason: "busy" }), allowed: () => {}, queued: () => false, beforeWrite: () => {} } as never);
+    assert.ok(done.ok, JSON.stringify(done));
+    const after = turns().length;
+    await say("next");
+    await say("and next");
+    return turns().slice(after);
+  };
+  const plain = await run("");
+  const own = await run("TEXT-ONE");
+  assert.deepEqual(own.map((t) => t.anew), plain.map((t) => t.anew));
+  for (const t of own) {
+    assert.deepEqual(t.system.match(/TEXT-\w+/g), ["TEXT-ONE"]);
+    assert.match(t.system, /<\/model_instructions>\s*$/);
+  }
+});

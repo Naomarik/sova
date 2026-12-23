@@ -5959,16 +5959,8 @@ button.subagents-usage:focus-visible { outline: var(--focus-ring); outline-offse
   }
 }
 
-/* Explain tab: text rows on one card, the whole row the link (the gallery owns thumbnails).
-   The summary is a sentence, so caption type, wrapped and clamped to 3 lines — .list-summary is
-   micro type, which never carries a sentence. */
-.explain-list {
-  border: var(--stroke-thin) solid var(--color-border);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-}
-.explain-list > li { border-bottom: var(--stroke-thin) solid var(--color-border); }
-.explain-list > li:last-child { border-bottom: 0; }
+/* An explanation's row in the Gallery tab (its list: SessionGallery.css). The summary is a sentence, so caption type,
+   wrapped and clamped to 3 lines — .list-summary is micro type, which never carries a sentence. */
 .explain-row { align-items: flex-start; border-bottom: 0; }
 .explain-row > .icon { flex: none; margin-top: 3px; color: var(--color-ink-muted); }
 .explain-row .list-title { display: block; white-space: normal; }

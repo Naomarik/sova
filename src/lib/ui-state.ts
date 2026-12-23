@@ -269,9 +269,10 @@ export async function copyText(text: string, done: string): Promise<boolean> {
 }
 
 export interface LightboxState {
-  /** One row's images; the caption is each image's alt. `width`: shown at that CSS width (a picture
-      drawn at twice its size); `download`: a file name, and the viewer offers Save Image. */
-  images: { src: string; alt: string; width?: number; download?: string }[];
+  /** The images it steps through: one row's, or all the Gallery's; the caption is each image's alt. `width`: shown
+      at that CSS width (a picture drawn at twice its size); `download`: a file name, and the viewer offers Save
+      Image; `jump`: lands on the image's place in the chat, and the viewer offers Show in Chat. */
+  images: { src: string; alt: string; width?: number; download?: string; jump?: () => void }[];
   index: number;
   /** The thumbnail that opened it, focused again on close. */
   opener: HTMLElement | null;

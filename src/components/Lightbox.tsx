@@ -5,7 +5,8 @@ import { Icon } from "./ui";
 /**
  * Full-size image viewer: one native <dialog> opened with
  * showModal(), so it sits in the top layer with the page inert behind it and Esc for free.
- * Arrow keys step through one row's images, wrapping. Focus returns to the opening thumb.
+ * Arrow keys step through the images it was opened with (one row's, or all the Gallery's), wrapping.
+ * Focus returns to the opening thumb.
  */
 export function Lightbox() {
   let dialog!: HTMLDialogElement;
@@ -65,6 +66,22 @@ export function Lightbox() {
           <a class="button button-ghost" href={current()!.src} download={current()!.download}>
             Save Image
           </a>
+        </Show>
+        <Show when={current()?.jump}>
+          {(jump) => (
+            <button
+              type="button"
+              class="button button-ghost"
+              onClick={() => {
+                // Closed first: the chat is inert behind the viewer, and the landing should be what is on screen.
+                const go = jump();
+                dialog.close();
+                go();
+              }}
+            >
+              Show in Chat
+            </button>
+          )}
         </Show>
         <button ref={closeButton} type="button" class="button button-icon button-ghost" title="Close Image" aria-label="Close Image" autofocus onClick={() => dialog.close()}>
           <Icon name="close" />

@@ -224,7 +224,7 @@ export function DesignBriefImageDetail(props: { asset: DesignAsset; store: Desig
   );
 }
 
-/** The Gallery's Page Assets: every image this chat holds, to look through and download (a15). One size, scrolling inside. */
+/** The Gallery's Page Assets: every image this chat holds, to look through and download (a15). One size, scrolling inside; nothing while it holds none. */
 export function DesignPageAssets(props: { path: string }) {
   const store = useDesignStore(props.path, hostOf(props.path));
   const catalogue = createAssetCatalogue(store);
@@ -234,24 +234,15 @@ export function DesignPageAssets(props: { path: string }) {
   const of = (name: string) => assets().find((a) => a.name === name);
   const usage = () => catalogue()?.describeUsage;
   return (
-    <section class="gallery-section design-page-assets" aria-labelledby="gallery-page-assets">
-      <div class="gallery-head">
-        <h3 class="text-eyebrow" id="gallery-page-assets">
-          Page Assets · {assets().length}
-        </h3>
-        <span class="text-caption text-muted">{usage() && usage()!.cost > 0 ? `Described for $${usage()!.cost.toFixed(2)}` : ""}</span>
-      </div>
-      <div class="gallery-scroll">
-        <Show
-          when={assets().length > 0}
-          fallback={
-            <Show when={catalogue()}>
-              <div class="empty gallery-empty">
-                <p class="empty-body">0 images in this chat. A link set to Use Its Images, or an image pasted into the Creative Director's box, adds them here.</p>
-              </div>
-            </Show>
-          }
-        >
+    <Show when={assets().length > 0}>
+      <section class="gallery-section design-page-assets" aria-labelledby="gallery-page-assets">
+        <div class="gallery-head">
+          <h3 class="text-eyebrow" id="gallery-page-assets">
+            Page Assets · {assets().length}
+          </h3>
+          <span class="text-caption text-muted">{usage() && usage()!.cost > 0 ? `Described for $${usage()!.cost.toFixed(2)}` : ""}</span>
+        </div>
+        <div class="gallery-scroll">
           <div class="design-assets">
             <For each={names()}>
               {(name) => (
@@ -270,18 +261,18 @@ export function DesignPageAssets(props: { path: string }) {
                       <p class="text-caption text-muted design-asset-state" title={assetStateLine(a())}>
                         {assetStateLine(a())}
                       </p>
-                        <a class="button button-sm button-ghost design-asset-download" href={store.api.assetUrl(name, "original")} download={`${name}.${a().ext}`} aria-label={`Download ${name}`}>
-                          Download
-                        </a>
+                      <a class="button button-sm button-ghost design-asset-download" href={store.api.assetUrl(name, "original")} download={`${name}.${a().ext}`} aria-label={`Download ${name}`}>
+                        Download
+                      </a>
                     </article>
                   )}
                 </Show>
               )}
             </For>
           </div>
-        </Show>
-      </div>
-      <Show when={of(openImage() ?? "")}>{(a) => <DesignBriefImageDetail asset={a()} store={store} onClose={() => setOpenImage(null)} />}</Show>
-    </section>
+        </div>
+        <Show when={of(openImage() ?? "")}>{(a) => <DesignBriefImageDetail asset={a()} store={store} onClose={() => setOpenImage(null)} />}</Show>
+      </section>
+    </Show>
   );
 }

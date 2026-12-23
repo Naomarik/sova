@@ -58,7 +58,12 @@
   color: var(--color-ink-muted);
 }
 .gallery-tile-name { margin-top: var(--space-1); color: var(--color-ink); }
-.gallery-tile > .gallery-jump { align-self: flex-start; margin-left: calc(var(--space-2) * -1); padding: 0 var(--space-2); }
+.gallery-tile > .gallery-jump,
+.design-tile-info > .gallery-jump { align-self: flex-start; margin-left: calc(var(--space-2) * -1); padding: 0 var(--space-2); }
+
+/* A page asset's stands under its Download, as wide; its card, one height for all, grows by it. */
+.design-asset > .gallery-jump { flex: none; width: 100%; }
+.design-page-assets .design-asset:has(> .gallery-jump) { height: calc(214px + var(--control-sm)); }
 
 /* Rows on one card: the item, then what else it does. */
 .gallery-list { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); overflow: hidden; }
@@ -79,4 +84,5 @@
 @media (max-width: 767px) {
   .gallery-jump,
   .gallery-all { min-height: var(--tap-min); }
+  .design-page-assets .design-asset:has(> .gallery-jump) { height: calc(214px + var(--tap-min)); }
 }

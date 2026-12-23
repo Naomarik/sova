@@ -23,6 +23,7 @@
 
 import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
+import { DESIGN_TOOL, isDesignCardDetails } from "../shared/design";
 import { fileToolUse } from "../shared/document-files";
 import type { HEntry } from "../shared/harness";
 import { isLinkTool } from "../shared/link-tools";
@@ -809,12 +810,21 @@ function tourOf(it: TranscriptItem): { tourId: string; title: string; steps: num
   return card ? { tourId: card.tourId, title: card.title, steps: card.steps } : undefined;
 }
 
+/** The Lookbook run a successful `lookbook` result left a card for (ToolRowInfo.designRun): a failed call, or one that
+    names no run (a read, a message sent), leaves none. */
+function designRunOf(it: TranscriptItem): string | undefined {
+  if (it.kind !== "tool-result" || it.meta?.isError || it.meta?.toolName !== DESIGN_TOOL) return undefined;
+  const details = it.tool?.details;
+  return isDesignCardDetails(details) ? details.designCard.runId || undefined : undefined;
+}
+
 /**
  * A row as the session pane reads it (the Session tab's changes and fill, the Timeline's inputs,
  * turns, markers and chapters), without what only the thread draws: a reply's text, a tool's
  * content, image bytes (each image stays, as ""), a report's body (and its preview, but a worker's), an unknown row's
  * entry, a compaction's details. In their place it names them for the pane's Gallery: each image's content
- * key, a reply's drawings, the tour a tour tool left. Every row stays, in order, so a turn's reply and tool counts and
+ * key, a reply's drawings, the tour a tour tool left, the run a Lookbook card stands for.
+ * Every row stays, in order, so a turn's reply and tool counts and
  * its time are the same as on the whole branch. Made on wire 1: a wire-2 light row is this one's
  * mapping, so its compaction facts lose the details and the long summary too.
  */
@@ -839,6 +849,8 @@ export function lightRow(it: TranscriptItem): TranscriptItem {
     }
     const tour = tourOf(it);
     if (tour) tool.tour = tour;
+    const designRun = designRunOf(it);
+    if (designRun) tool.designRun = designRun;
     out.tool = tool;
   }
   Object.assign(out, extrasOf(it));

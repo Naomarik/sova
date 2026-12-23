@@ -1,6 +1,6 @@
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, type JSX, on, Show } from "solid-js";
 import type { DesignAsset, DesignAssetCatalogue } from "../../shared/design-assets";
-import { assetKindWord, assetsOfRun, kindChoices, assetStateLine, imageUsed, picturesLine, usedCount } from "../lib/design-brief";
+import { assetKindWord, assetsOfRun, kindChoices, runOfAsset, assetStateLine, imageUsed, picturesLine, usedCount } from "../lib/design-brief";
 import type { DesignSetup } from "../../shared/design";
 import { useDesignStore, type DesignStore } from "../lib/design-store";
 import { hostOf } from "../lib/mesh";
@@ -225,7 +225,11 @@ export function DesignBriefImageDetail(props: { asset: DesignAsset; store: Desig
 }
 
 /** The Gallery's Page Assets: every image this chat holds, to look through and download (a15). One size, scrolling inside; nothing while it holds none. */
-export function DesignPageAssets(props: { path: string }) {
+export function DesignPageAssets(props: {
+  path: string;
+  /** The tab's Show in Chat for the card of `runId`, `what` naming the item. */
+  showInChat?(runId: string | undefined, what: string): JSX.Element;
+}) {
   const store = useDesignStore(props.path, hostOf(props.path));
   const catalogue = createAssetCatalogue(store);
   const [openImage, setOpenImage] = createSignal<string | null>(null);
@@ -264,6 +268,7 @@ export function DesignPageAssets(props: { path: string }) {
                       <a class="button button-sm button-ghost design-asset-download" href={store.api.assetUrl(name, "original")} download={`${name}.${a().ext}`} aria-label={`Download ${name}`}>
                         Download
                       </a>
+                      {props.showInChat?.(runOfAsset(catalogue()!, store.view()?.runs ?? [], a()), name)}
                     </article>
                   )}
                 </Show>

@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { type JSX, Show } from "solid-js";
 import { useDesignOpen } from "../lib/design-history";
 import { hostOf } from "../lib/mesh";
 import { useDesignStore } from "../lib/design-store";
@@ -10,7 +10,11 @@ import "./DesignCard.css";
 
 /** The Gallery tab's prototypes: every design of this chat, in the order they were made. The tab draws it only in a
     chat with a Lookbook run; before the run's first design it is its heading, with the Creative Director's button. */
-export function DesignGallery(props: { path: string }) {
+export function DesignGallery(props: {
+  path: string;
+  /** The tab's Show in Chat for the card of `runId`, `what` naming the item. */
+  showInChat?(runId: string | undefined, what: string): JSX.Element;
+}) {
   const store = useDesignStore(props.path, hostOf(props.path));
   // Shared with the chat's Lookbook card, and kept in the browser's history.
   const nav = useDesignOpen(props.path, hostOf(props.path));
@@ -40,6 +44,7 @@ export function DesignGallery(props: { path: string }) {
             cacheKey={props.path}
             class="gallery-grid"
             onOpen={(label) => nav.open({ kind: "design", label })}
+            foot={(d) => props.showInChat?.(d.runId, `${d.label} ${d.direction}`)}
           />
         </div>
       </Show>

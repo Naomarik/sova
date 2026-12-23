@@ -407,6 +407,12 @@ describe("what a light row says about pictures, drawings and tours", async () =>
   result("failed", "c3", "show_tour", [], { details: tour, isError: true });
   result("malformed", "c4", "show_tour", [], { details: { ...tour, script: "x" } });
   result("other", "c5", "bash", [], { details: tour });
+  const design = { designCard: { runId: "run-1" }, more: "x" };
+  result("design", "c6", "lookbook", [], { details: design });
+  result("design-failed", "c7", "lookbook", [], { details: design, isError: true });
+  result("design-read", "c8", "lookbook", [], { details: { read: "A" } });
+  result("design-unnamed", "c9", "lookbook", [], { details: { designCard: { runId: "" } } });
+  result("design-other", "c10", "bash", [], { details: design });
   const path = canonicalPath(join(sessionsDir, "2026-09-28T00-00-00-000Z_gallery.jsonl"));
   const save = () => writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
   save();
@@ -428,6 +434,7 @@ describe("what a light row says about pictures, drawings and tours", async () =>
         assert.deepEqual(at("r1").imageKeys, [keys[1]], "the same bytes, the same key, whatever type they were stored with");
         assert.deepEqual(rows.filter((r) => r.tool?.tour).map((r) => [r.id, r.tool!.tour]), ["ok", "queued"].map((id) => [id, { tourId: "tour-demo", title: "Drafts", steps: 3 }]));
         assert.equal(at("ok").tool?.details, undefined);
+        assert.deepEqual(rows.filter((r) => r.tool && "designRun" in r.tool).map((r) => [r.id, r.tool!.designRun, r.tool!.details]), [["design", "run-1", undefined]], "the run a Lookbook call left a card for");
         assert.equal(at("ok").imageKeys, undefined, "a tour's inspection pictures stay behind its report");
         const lengths = Object.fromEntries(rows.filter((r) => r.kind === "tool-call").map((r) => [r.text, r.tool!.summary!.length]));
         assert.deepEqual(lengths, { Read: 609, mcp__sova__read_link: 620, bash: 200, write: 200 }, "a file's path and a link stay whole, up to 4,096");
@@ -466,7 +473,7 @@ describe("what a light row says about pictures, drawings and tours", async () =>
 
   test("only the light view carries them", async () => {
     pageAboveForTests(0);
-    for (const q of ["", "&wire=2", "&tail=1"]) assert.ok((await read(q)).every((r) => !("drawings" in r) && !("imageKeys" in r) && !r.tool?.tour), q || "whole");
+    for (const q of ["", "&wire=2", "&tail=1"]) assert.ok((await read(q)).every((r) => !("drawings" in r) && !("imageKeys" in r) && !r.tool?.tour && !r.tool?.designRun), q || "whole");
   });
 
   test("a reply's drawings are the ones the chat's own renderer draws, in its order", async () => {

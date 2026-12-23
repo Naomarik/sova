@@ -393,6 +393,9 @@ export interface ToolRowInfo {
   /** Light view only (LightTranscript), a successful tour tool's result: the tour it left, `steps` a count.
       Absent from an older host. */
   tour?: { tourId: string; title: string; steps: number };
+  /** Light view only (LightTranscript), a successful `lookbook` result that names a run: the run whose card it
+      leaves in the chat. Absent from an older host. */
+  designRun?: string;
 }
 
 /**
@@ -3572,8 +3575,8 @@ export interface OlderSummary {
  * - `from=…` alone: from that row to the end (a view refreshing the rows it holds).
  * `view=light` instead: the whole branch as `{ items, context }` (LightTranscript), each row without what
  * only the thread draws (a reply's text, a tool's output, image bytes, a report's body), for the session
- * pane, plus what its Gallery lists by (`drawings`, `imageKeys`, `tool.tour`): every row stays, in order,
- * with its kind, time and counts. A light row never carries a measured
+ * pane, plus what its Gallery lists by (`drawings`, `imageKeys`, `tool.tour`, `tool.designRun`): every row
+ * stays, in order, with its kind, time and counts. A light row never carries a measured
  * reply's timing (`facts.reply`): the pane draws none, and it is the one row fact that can arrive after the
  * row it belongs to, which would leave the rows a page holds behind a fresh answer. With
  * `after=<row id>&set=<the row set its copy came from>`, only the rows after that one — unless the row set

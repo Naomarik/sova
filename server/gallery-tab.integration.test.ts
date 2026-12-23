@@ -127,6 +127,8 @@ interface Open {
   file?: string;
   /** The images its Lookbook holds. */
   assets?: object[];
+  /** The page captures that brought them in. */
+  captures?: object[];
 }
 type Shown = Page & { asked: string[]; errors: string[]; say(event: object): void };
 
@@ -165,7 +167,7 @@ async function open(width: number, over: Open = {}): Promise<Shown> {
       return image ? route.fulfill({ status: 200, contentType: image.mime!, body: Buffer.from(image.bytes()) }) : json({ error: "No such picture" }, 404);
     }
     if (own === "/api/design") return json(over.design ?? NO_LOOKBOOK);
-    if (own === "/api/design/assets") return json({ assets: over.assets ?? [], captures: [], signedInConsent: [] });
+    if (own === "/api/design/assets") return json({ assets: over.assets ?? [], captures: over.captures ?? [], signedInConsent: [] });
     if (own.startsWith("/api/design/assets/")) return route.fulfill({ status: 200, contentType: "image/png", body: png(60, 40, [90, 90, 90]) });
     if (own === "/api/attachment") return existsSync(q.path ?? "") ? route.fulfill({ status: 200, contentType: "image/png", body: readFileSync(q.path!) }) : json({ error: "gone" }, 404);
     const p = url.pathname;
@@ -467,5 +469,97 @@ test("a chat with a Lookbook has its section first, with its designs, Open Creat
     assert.deepEqual(page.errors, []);
   } finally {
     await page.context().close();
+  }
+});
+
+// ---- A Lookbook's items lead to their run's card -------------------------------------------------
+
+/** The chat with two Lookbook runs: run1's card up among its first messages, run2's at the end, after an earlier call for
+    it that draws one line. */
+const TWO_RUNS_FILE = PATH.replace("aa.jsonl", "ad.jsonl");
+{
+  const call = (id: string, parentId: string, runId: string) => [
+    { type: "message", id, parentId, timestamp: at, message: { role: "assistant", content: [{ type: "toolCall", id: `call-${id}`, name: "lookbook", arguments: { action: "setup" } }], provider: "t", model: "m", api: "t", stopReason: "toolUse", timestamp: 0 } },
+    { type: "message", id: `${id}r`, parentId: id, timestamp: at, message: { role: "toolResult", toolCallId: `call-${id}`, toolName: "lookbook", content: [{ type: "text", text: "A Lookbook is on its card." }], details: { designCard: { runId } }, isError: false, timestamp: 0 } },
+  ];
+  const lines = readFileSync(PATH, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { id: string; parentId?: string | null });
+  const early = lines.findIndex((l) => l.id === "q0");
+  lines[early]!.parentId = "lb1r";
+  lines.splice(early, 0, ...call("lb1", "olddraw", "run1"));
+  lines.push(...call("lb2", "end", "run2"), ...call("lb3", "lb2r", "run2"));
+  writeFileSync(TWO_RUNS_FILE, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+}
+const later = new Date(T0 + 60_000).toISOString();
+const TWO_RUNS = {
+  ...LOOKBOOK,
+  runs: [
+    { id: "run1", setup: { brief: "A shop", models: [], directions: [] }, phase: "done", labels: ["A", "B"], images: ["a2"], createdAt: at },
+    { id: "run2", setup: { brief: "A till", models: [], directions: [] }, phase: "done", labels: ["C"], createdAt: later },
+  ],
+  designs: [design("A"), design("B", { direction: "Loud", removed: { at, by: "user" } }), design("C", { direction: "Plain", runId: "run2" }), design("D", { direction: "Lost", runId: "run-gone" })],
+} as unknown as DesignChatView;
+const pageAsset = (name: string, source: string) => {
+  const size = { w: 60, h: 40, bytes: 100 };
+  return { name, sha256: name, source, mime: "image/png", ext: "png", bytes: 100, width: 60, height: 40, small: size, full: size, describe: size, context: {}, addedAt: at };
+};
+const TWO_RUNS_PAGE: Open = { file: TWO_RUNS_FILE, design: TWO_RUNS, assets: [pageAsset("a1", "page"), pageAsset("a2", "yours"), pageAsset("a3", "page")], captures: [{ id: "c1", runId: "run1", url: "https://shop.example/", at, names: ["a1"], skipped: [], notes: {}, signedIn: false, bytes: 1, ms: 1 }] };
+/** Presses `what`'s Show in Chat in the Lookbook section, and which run's card is then in view and tinted. */
+async function cardOf(page: Page, what: string): Promise<{ entry: string; card: string | null }> {
+  await gallery(page);
+  await page.waitForFunction(() => !document.querySelector(".entry-jumped"));
+  await page.locator(".session-gallery").getByRole("button", { name: `Show in Chat: ${what}`, exact: true }).click();
+  const el = await page.waitForSelector("#transcript .entry-jumped", { timeout: 15_000 });
+  await page.waitForFunction((e) => {
+    const view = document.querySelector("#transcript")!.getBoundingClientRect();
+    const box = e.getBoundingClientRect();
+    return box.height > 0 && box.top < view.bottom - 40 && box.bottom > view.top + 40;
+  }, el, { timeout: 5_000 });
+  assert.equal(await page.locator(".toast").count(), 0, "a landing says nothing");
+  return el.evaluate((e) => ({ entry: e.closest<HTMLElement>("[data-entry]")?.dataset.entry ?? "", card: (e.matches(".design-card") ? e : e.querySelector(".design-card"))?.getAttribute("aria-label") ?? null }));
+}
+
+for (const width of [390, 1440]) {
+  test(`at ${width}px: each design and page asset lands on its own run's full card, one of them not loaded yet`, async () => {
+    const page = await open(width, TWO_RUNS_PAGE);
+    try {
+      await page.locator("#gallery-page-assets").waitFor();
+      assert.equal(await page.locator('#transcript [data-entry^="lb1"]').count(), 0, "run1's card isn't loaded, or this proves nothing");
+      assert.deepEqual(await cardOf(page, "A Quiet"), { entry: "lb1:0", card: "Lookbook: A shop" });
+      assert.equal(await page.locator("#session-pane").isVisible(), width >= 1280);
+      assert.deepEqual(await cardOf(page, "C Plain"), { entry: "lb3:0", card: "Lookbook: A till" }, "its newest call, not the earlier one-line row");
+      await gallery(page);
+      if (!(await page.locator(".design-tile[data-removed]").count())) await page.locator(".session-gallery .design-removed-fold").click();
+      assert.equal((await cardOf(page, "B Loud")).entry, "lb1:0", "a removed one too");
+      // Taken by run1's page capture; attached to run1; nothing recorded, so the newest run.
+      for (const [name, entry] of [["a1", "lb1:0"], ["a2", "lb1:0"], ["a3", "lb3:0"]] as const) assert.equal((await cardOf(page, name)).entry, entry, name);
+      await gallery(page);
+      const box = await page.locator(".session-gallery").evaluate((e) => ({ sideways: e.scrollWidth - e.clientWidth, cut: [...e.querySelectorAll<HTMLElement>(".design-asset, .design-tile")].filter((x) => x.scrollHeight > x.clientHeight + 1).length }));
+      assert.deepEqual(box, { sideways: 0, cut: 0 }, "nothing cut off, nothing scrolling sideways");
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  });
+}
+
+test("a design whose run has no card in the conversation says so; a host that can't say which card is whose offers no jump", async () => {
+  const page = await open(1440, TWO_RUNS_PAGE);
+  try {
+    await page.locator(".session-gallery").getByRole("button", { name: "Show in Chat: D Lost", exact: true }).click();
+    await page.locator(".toast", { hasText: "That message isn't in the transcript on screen." }).waitFor({ timeout: 15_000 });
+    assert.equal(await page.locator(".entry-jumped").count(), 0);
+  } finally {
+    await page.context().close();
+  }
+  const light = JSON.parse(await transcriptLight(TWO_RUNS_FILE, none, 2)) as { items: TranscriptItem[] };
+  for (const it of light.items) delete it.tool?.designRun;
+  const older = await open(1440, { ...TWO_RUNS_PAGE, light: JSON.stringify(light) });
+  try {
+    await older.locator("#gallery-page-assets").waitFor();
+    assert.equal(await older.locator(".gallery-prototypes .design-tile").count(), 3, "its designs are listed");
+    assert.equal(await older.locator(".gallery-prototypes .gallery-jump, .design-page-assets .gallery-jump").count(), 0);
+    assert.ok((await older.locator(".gallery-tile .gallery-jump").count()) > 0, "other items keep theirs");
+  } finally {
+    await older.context().close();
   }
 });

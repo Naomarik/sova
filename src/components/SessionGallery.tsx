@@ -5,6 +5,7 @@ import type { DocumentUse } from "../../shared/document-files";
 import { designGrid } from "./DesignCard";
 import { DesignGallery } from "./DesignGallery";
 import { DesignPageAssets } from "./DesignBriefImages";
+import { designCardTargets } from "../lib/design-rows";
 import { useDesignStore } from "../lib/design-store";
 import { explainCaption, explainHref, explainInterrupted, explainState } from "../lib/explain";
 import { relativeTime } from "../lib/format";
@@ -170,8 +171,10 @@ export function SessionGallery(props: {
   /** The chat's files are on another computer: they lead to their place, and don't open. */
   const elsewhere = () => !!hostOf(props.path) || !!remoteIdentity(props.summary ?? { cwd: "" });
 
-  const jump = (target: JumpTarget) => {
+  /** `target` undefined: the item has no place in the conversation on screen. */
+  const jump = (target: JumpTarget | undefined) => {
     const missing = () => toast("That message isn't in the transcript on screen.");
+    if (!target) return missing();
     // A jump that waits for older rows still closes the drawer: the thread is where it lands.
     if (jumpToTarget(target, props.path, missing) === "missing") return;
     if (isDrawer()) props.onClose();
@@ -193,10 +196,18 @@ export function SessionGallery(props: {
     openLightbox(steps, at, opener);
   };
 
-  const ShowInChat = (p: { target: JumpTarget; what: string }) => (
+  const ShowInChat = (p: { target: JumpTarget | undefined; what: string }) => (
     <button type="button" class="button button-sm button-ghost gallery-jump" aria-label={`Show in Chat: ${p.what}`} onClick={() => jump(p.target)}>
       Show in Chat
     </button>
+  );
+  /** Each Lookbook run's card in the chat; null: the host doesn't say which card is which run's. */
+  const cards = createMemo(() => designCardTargets(props.items ?? []));
+  /** A design's or a page asset's Show in Chat: its run's card. */
+  const cardJump = (runId: string | undefined, what: string) => (
+    <Show when={props.items !== null && cards()}>
+      <ShowInChat target={runId === undefined ? undefined : cards()?.get(runId)} what={what} />
+    </Show>
   );
   /** A row: its main part, pressed, opens the item (`href`, `onOpen`); beside it, its actions. */
   const Row = (p: { icon: IconName; title: string; /** What the icon says, for a reader that doesn't see it. */ kind?: string; hint?: string; meta: JSX.Element; name?: string; target: JumpTarget; href?: string; onOpen?(): void; extra?: JSX.Element; external?: boolean }) => (
@@ -249,8 +260,8 @@ export function SessionGallery(props: {
 
       <Show when={lookbook()}>
         <Fold path={props.path} title="Lookbook" count={designGrid(designs.view()).length}>
-          <DesignGallery path={props.path} />
-          <DesignPageAssets path={props.path} />
+          <DesignGallery path={props.path} showInChat={cardJump} />
+          <DesignPageAssets path={props.path} showInChat={cardJump} />
         </Fold>
       </Show>
 

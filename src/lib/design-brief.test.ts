@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DesignBrief, DesignBriefQuestion, DesignRun, DesignSetup } from "../../shared/design";
-import { answerLine, briefFacts, coordinatorChangeLine, assetsOfRun, assetKindWord, briefStatus, imageUsed, kindChoices, parseShotWords, shotWordsToSave, pickIsRecommended, picturesLine, runScreenshots, screenUseOf, shotWordsText, usedCount, recommendedPick, setupLinks, stagedAnswers, startLabel, withLinkUse } from "./design-brief";
+import { answerLine, briefFacts, coordinatorChangeLine, assetsOfRun, assetKindWord, briefStatus, imageUsed, kindChoices, parseShotWords, shotWordsToSave, pickIsRecommended, picturesLine, runScreenshots, screenUseOf, shotWordsText, runOfAsset, usedCount, recommendedPick, setupLinks, stagedAnswers, startLabel, withLinkUse } from "./design-brief";
 
 const q = (id: string, over: Partial<DesignBriefQuestion> = {}): DesignBriefQuestion => ({
   id,
@@ -214,4 +214,15 @@ test("the brief's line under its name counts the files it was handed, and says n
   assert.equal(briefFacts(run({ material: files }), 0), "Revision 3 · 1 answer · 1 file handed over");
   assert.equal(briefFacts(run({ material: [...files, ...files.map((f) => ({ ...f, name: "b.md" }))] }), 2), "Revision 3 · 1 answer · 2 images used · 2 files handed over");
   assert.equal(briefFacts({ brief: undefined }, 2), "", "a run with no brief has no facts to read");
+});
+
+test("a page asset came from its newest capture's run, else, for an image of yours, the newest run it was attached to, else the newest run", () => {
+  const runs = [{ id: "r1", createdAt: "2026-11-10T01:00:00Z", images: ["y1", "y2"] }, { id: "r3", createdAt: "2026-11-10T03:00:00Z" }, { id: "r2", createdAt: "2026-11-10T02:00:00Z", images: ["y2", "p3"] }];
+  const taken = (at: string, names: string[], runId?: string) => ({ at, names, ...(runId ? { runId } : {}) }) as never;
+  const catalogue = { captures: [taken("2026-11-10T02:10:00Z", ["p2", "p1"], "r2"), taken("2026-11-10T01:10:00Z", ["p1", "p2", "y1"], "r1"), taken("2026-11-10T04:00:00Z", ["p1", "p3"])] };
+  const run = (name: string, source: "page" | "yours", of = runs) => runOfAsset(catalogue, of, { name, source });
+  assert.deepEqual([run("p1", "page"), run("p2", "page")], ["r2", "r2"], "the newest capture that names a run, not one that names none");
+  assert.deepEqual([run("y1", "yours"), run("y2", "yours"), run("y3", "yours")], ["r1", "r2", "r3"]);
+  assert.equal(run("p3", "page"), "r3", "attached to a run says nothing of a page's image");
+  assert.equal(run("y3", "yours", []), undefined);
 });

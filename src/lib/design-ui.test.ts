@@ -4,7 +4,7 @@ import type { TranscriptItem } from "../../shared/protocol";
 import type { DesignRecord, DesignSetup } from "../../shared/design";
 import { waitingSentence } from "../../shared/provider-limits";
 import type { LiveTool } from "./live";
-import { designFold, liveDesignCalls, newestDesignRows, normalizeDesignCard } from "./design-rows";
+import { designCardTargets, designFold, liveDesignCalls, newestDesignRows, normalizeDesignCard } from "./design-rows";
 import { designEffortWord, designModelName, effortAllMissing, effortForAll, effortLabel, leftOutLine, leftOutSentence, modelsSummary, setEffort, setEffortAll } from "./design-ui";
 import { batchLine, briefTitle, lookbookTitle, canShuffle, designSections, pairsLine, setCombine, shufflePairs, tickedLine, toggleLayout, searchModels, sectionSummary, designFixLine, designCanOpen, designHoldEnds, designIsBusy, designMeta, designOpenFollowsLive, designNoteLine, designUnchangedLine, designStatusWord, designQueuedLine, designReadsQueued, designWait, designWaitLine, designCanStop, designCanStartAgain, designsShown, designsRemoved, moveCoordinator, parentsLine, setupBlocked, setupCount, setupSummary, statusCounts, toggleDirection, toggleGroup, toggleModel } from "./design-ui";
 
@@ -380,6 +380,15 @@ test("one card per run: only each run's newest successful call draws it", () => 
 test("a design call that names no run, fails, or belongs to another tool never takes the card", () => {
   const items = [call("1"), result("1", { designCard: { runId: "a" } }), call("2"), result("2", {}), call("3"), result("3", { designCard: { runId: "a" } }, true), call("4", "other"), result("4", { designCard: { runId: "a" } })];
   assert.deepEqual([...newestDesignRows(items)], ["1"]);
+});
+
+test("a run's card is found in light rows too, at its newest call; rows that name no run can't say", () => {
+  const light = (id: string, designRun?: string, isError = false) => ({ id: `r-${id}`, kind: "tool-result", toolCallId: `c-${id}`, tool: designRun ? { designRun } : {}, facts: { tool: { isError } } }) as unknown as TranscriptItem;
+  const items = [call("1"), light("1", "a"), call("2"), light("2", "b"), call("3"), light("3", "a"), call("4"), light("4"), call("5"), light("5", undefined, true)];
+  assert.deepEqual([...designCardTargets(items)!], [["a", { rowId: "3", callId: "c-3" }], ["b", { rowId: "2", callId: "c-2" }]]);
+  assert.deepEqual([...newestDesignRows(items)].sort(), ["2", "3"], "the very rows the thread draws a card on");
+  assert.equal(designCardTargets([call("1"), light("1")]), null, "an older host");
+  assert.deepEqual([designCardTargets([])!.size, designCardTargets([call("1"), light("1", undefined, true)])!.size, designCardTargets([call("1", "bash"), light("1")])!.size], [0, 0, 0], "no card, and nothing left unsaid");
 });
 
 test("a streaming turn's own call takes the card from the settled row", () => {

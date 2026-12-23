@@ -95,7 +95,7 @@
         "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
         "mode": "@5fdefab0e25b416c"
        },
-       "toolsAdded": "@ddca8f2573430cf6"
+       "toolsAdded": "@fe192c119761edc4"
       },
       {
        "role": "user",
@@ -205,7 +205,7 @@
         },
         {
          "type": "text",
-         "text": "@1312bf5480d2c3a8"
+         "text": "@d8b0369ecf9133e4"
         }
        ],
        "isError": false
@@ -290,7 +290,7 @@
        "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
        "mode": "@5fdefab0e25b416c"
       },
-      "toolsAdded": "@709d1a48dad0949d"
+      "toolsAdded": "@13e9576ab5fd0ef8"
      }
     }
    ],
@@ -395,7 +395,7 @@
         "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
         "mode": "@5fdefab0e25b416c"
        },
-       "toolsAdded": "@ddca8f2573430cf6"
+       "toolsAdded": "@fe192c119761edc4"
       },
       {
        "role": "user",
@@ -504,7 +504,7 @@
         },
         {
          "type": "text",
-         "text": "@1312bf5480d2c3a8"
+         "text": "@d8b0369ecf9133e4"
         }
        ],
        "isError": false
@@ -589,7 +589,7 @@
        "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
        "mode": "@5fdefab0e25b416c"
       },
-      "toolsAdded": "@709d1a48dad0949d"
+      "toolsAdded": "@13e9576ab5fd0ef8"
      }
     }
    ],
@@ -694,7 +694,7 @@
         "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
         "mode": "@5fdefab0e25b416c"
        },
-       "toolsAdded": "@ddca8f2573430cf6"
+       "toolsAdded": "@fe192c119761edc4"
       },
       {
        "role": "user",
@@ -754,7 +754,7 @@
         },
         {
          "type": "text",
-         "text": "@1312bf5480d2c3a8"
+         "text": "@d8b0369ecf9133e4"
         }
        ],
        "isError": false
@@ -843,7 +843,7 @@
        "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
        "mode": "@5fdefab0e25b416c"
       },
-      "toolsAdded": "@709d1a48dad0949d"
+      "toolsAdded": "@13e9576ab5fd0ef8"
      }
     }
    ],

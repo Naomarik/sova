@@ -270,7 +270,7 @@
  },
  {
   "name": "spec_review",
-  "description": "@ebd7aeba6ac6f8f3",
+  "description": "@f3acabfa75e56346",
   "parameters": {
    "type": "object",
    "properties": {
@@ -345,54 +345,95 @@
   }
  },
  {
-  "name": "zoom",
-  "description": "@9fb1f34e406e16f8",
+  "name": "align",
+  "description": "@44cc519a28c122a8",
   "parameters": {
    "type": "object",
-   "properties": {
-    "n": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "How many messages the line covers (a power of 2)"
-    }
-   },
    "required": [
-    "id",
-    "n"
+    "ops"
    ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "date",
-  "description": "The date and time of message id in the memory view.",
-  "parameters": {
-   "type": "object",
-   "properties": {},
-   "required": [
-    "id"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "recall",
-  "description": "@477e826208c0f88b",
-  "parameters": {
-   "type": "object",
    "properties": {
-    "words": {
-     "type": "string",
-     "description": "Space-separated; all in one message."
+    "doc": {
+     "type": "string"
     },
-    "before": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "Only messages below this id, to look at older ones."
+    "ops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "op"
+      ],
+      "properties": "@25b6690213f5552d",
+      "additionalProperties": false
+     },
+     "minItems": 1
     }
    },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "create_guide",
+  "description": "@f71802cf827cb044",
+  "parameters": {
+   "type": "object",
    "required": [
-    "words"
+    "topic"
+   ],
+   "properties": {
+    "topic": {
+     "type": "string",
+     "enum": [
+      "appearance",
+      "models",
+      "workers",
+      "instructions",
+      "skills",
+      "modes",
+      "profiles",
+      "tools",
+      "extensions",
+      "pi-extensions",
+      "scripts",
+      "safety",
+      "project",
+      "landing",
+      "releases",
+      "playbooks",
+      "automation",
+      "cards",
+      "overseers",
+      "attention",
+      "computers"
+     ],
+     "description": "The topic, as Create's table of contents lists it"
+    },
+    "section": {
+     "type": "string",
+     "enum": [
+      "what",
+      "cast",
+      "choices",
+      "steps",
+      "card",
+      "repeats",
+      "commands",
+      "saving"
+     ],
+     "description": "With topic playbooks: one section of its contents page"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "sova_settings",
+  "description": "@33a84d06d908f213",
+  "parameters": {
+   "type": "object",
+   "properties": "@be448c466ea88631",
+   "required": [
+    "op"
    ],
    "additionalProperties": false
   }

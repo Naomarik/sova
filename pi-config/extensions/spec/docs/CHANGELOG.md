@@ -1518,7 +1518,7 @@ hashes are not on master; they are listed only to map old references.
   beside a draft never land, and nobody keeps them up to date.
 - Changed:
   - `AGREED.md` (new, chats only, 1,000 words, its cap): the list, the first wording, the division, the check, the card
-    of differences. `WRITING.md` names it and drops a few words to stay under its cap (1,289 of 1,290).
+    of differences. `WRITING.md` names it and drops a few words to stay under its cap (1,290 of 1,290).
   - `mode/prompt.ts`: `SPEC_AGREED_PARAGRAPH` (148 words, cap 150) after a chat's spec block; never a worker's, nor where
     the chat's tools run on another machine. `spec-mode.md` is unchanged.
   - `mode/spec-guard.ts`: a chat's hand-over is `WRITING.md`, then `AGREED.md`, tracked apart; a compaction re-arms both.
@@ -1535,6 +1535,15 @@ hashes are not on master; they are listed only to map old references.
     and copy only those, and no copy or restore of a draft loses the rest. Rebuilding a conversation's draft used to
     delete its whole folder; it now keeps them too.
   - `DRAFTS.md`, `README.md`, `core/README.md`, `MODE.md`, `.sova/spec/USAGE.md`, the site's Spec and Teams pages.
+- The user may ignore the card of differences and land. The chat marks the branch done once the check has run and the
+  card is shown, or it has said why it couldn't check; it doesn't wait for the answers, and the mark's line says
+  how many are missing, when some are. Until a difference is answered, its promise says what was built and, in one sentence, what was
+  agreed and that the user hasn't answered; it is never recorded as accepted, and the question stays open on the card.
+  (The first build, 1bb104b31, waited for the answers and kept the agreed wording alone.) Sova shows
+  that line as "Checked; {n} differences not answered", without the "Not checked: " it puts before a line that doesn't
+  start with "checked;". What Land allows is unchanged. `WRITING.md` now lets a promise be updated for a difference
+  shown to the user as well as for an approved change, and says never to weaken one silently. The description of Sova's `spec_review`
+  tool says the same; it is the one text given to a chat that also changes with spec off, since the tool is offered then too.
 - The first run with a real model (DeepSeek V4.1 Flash), on the first build (1bb104b31), found three faults:
   - The list left out the user's opening request, and `reworded` didn't show it: it gave only messages from the first
     cited one on, and none before there was a list. It now gives earlier ones too, and `AGREED.md` starts the list with
@@ -1551,15 +1560,15 @@ hashes are not on master; they are listed only to map old references.
   - Where a project keeps drafts in Git, the list counts as an uncommitted file until `first-wording --write` has run,
     and still does where the draft's folder already has an ignore file that doesn't cover it.
   - A coordinator whose members' work trees hold two differing copies of one draft isn't told of a later change to the second.
-- §: 32, by `sova-spec.mjs foreign --base HEAD --spec .sova/spec/drafts/spec-agreed/spec` on the draft, base `7fa24482a`.
+- §: 34, by `sova-spec.mjs foreign --base 7fa24482a --spec .sova/spec/drafts/spec-agreed/spec` on the draft.
   - Created: +§tools/spec-agreed, +§tools.spec-agreed/check, +§tools.spec-agreed/differences-card,
     +§tools.spec-agreed/division, +§tools.spec-agreed/every-spec-chat, +§tools.spec-agreed/first-wording,
     +§tools.spec-agreed/handout, +§tools.spec-agreed/list, +§tools.spec-agreed/never-lands,
     +§tools.spec-agreed/reports, +§tools.spec-agreed/stop-and-ask.
-  - Changed: §app.requirements/conversation-drafts, §app.team-briefing/mode, §app.team-briefing/switch,
+  - Changed: §app.requirements/conversation-drafts, §app.subagents-pane/spec-tab, §app.team-briefing/mode, §app.team-briefing/switch,
     §app.teams/briefing, §app.teams/requests, §app.worker-restore/resume, §app/teams, §chat.alignment/worker-handoff,
     §chat.mode-menu/team-briefs, §chat.mode-menu/workers, §chat.worktrees/drafts-safety-net,
-    §chat.worktrees/landing-specs, §design.copy-deck/settings-experimental, §site.docs/spec-mode, §site.docs/teams,
+    §chat.worktrees/landing-specs, §chat.worktrees/ready-to-land, §design.copy-deck/settings-experimental, §site.docs/spec-mode, §site.docs/teams,
     §teams.defaults/coordinator, §teams.defaults/coordinator-assigns, §tools.spec/main-checkout-drafts,
     §tools.spec/mode-reading, §tools.spec/no-turn-end-check, §tools.spec/writing-on-demand.
 - Numbers: none measured; no ranking or reading command changed. The replay suite was not run on the branch.

@@ -155,6 +155,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -203,10 +207,13 @@
  },
  {
   "name": "spec_review",
-  "description": "@ebd7aeba6ac6f8f3",
+  "description": "@f3acabfa75e56346",
   "parameters": {
    "type": "object",
    "properties": {
+    "id": {
+     "type": "string"
+    },
     "root": {
      "type": "string"
     },
@@ -261,7 +268,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },

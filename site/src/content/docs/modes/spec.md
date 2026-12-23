@@ -100,7 +100,7 @@ numbers or names in a promise you agreed to without a new agreement, promotion p
 
 ## Finishing
 
-Before landing, the chat or its spec writer compares the affected promises with the implementation. It updates approved wording, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
+Before landing, the chat or its spec writer compares the affected promises with the implementation. It updates approved wording, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision, never weakening a promise silently. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
 
 Once the agent stops editing, its next tool call carries one more line, the
 **unread** line. It names the claims the agent's own changed files land in that the agent hasn't read
@@ -237,7 +237,10 @@ built, why, and what it costs. What you answer decides what happens:
 |---|---|
 | Accept it as built | The promise is rewritten to match what was built, and your decision is recorded on it. |
 | Change it to what was agreed | It goes back to be fixed, and that part is compared again. |
-| No answer | Nothing is accepted. The promise keeps the agreed wording, and the question stays open on the card. |
+| No answer | Nothing is accepted. The promise says what was built, what was agreed, and that you haven't answered. The question stays open on the card. |
+
+You can ignore the card and land: the updated spec lands with those promises saying both. You can still
+accept a difference, or ask for the change, later.
 
 The card is the whole report. Under **Findings** it also lists the small **choices made** along the
 way, the promises **reworded** since they were first written, each with why, and anything that wasn't
@@ -253,10 +256,12 @@ If the comparison couldn't run, the agent says the work was not checked, and why
 
 ### What it never does
 
-You can land at any time, with one exception (below). The agent is told to wait for your answers
-before it marks the branch done, but Sova doesn't enforce it, and no landing reads what is kept for
-this. The agreed list, the first wording of the promises and the workers' reports never land: only
-the official spec does, with the decisions recorded on its promises.
+You can land at any time, with one exception (below). The agent is told to run the comparison and show
+you the differences before it marks the branch done, or to say why it couldn't compare. It doesn't
+wait for your answers: if any are missing, the branch's mark says how many, such as "Checked; 2
+differences not answered". Sova enforces none of this, and no landing reads what is kept for it. The
+agreed list, the first wording of the promises and the workers' reports never land: only the official
+spec does, with the decisions recorded on its promises.
 
 The exception is a project that keeps its spec drafts in Git. There a new agreed list counts as an
 uncommitted file, so marking the branch done, and Land, can be refused. That ends once the agent has

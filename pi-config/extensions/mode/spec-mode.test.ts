@@ -113,7 +113,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /Pass the answer to whoever stopped; restart an ended worker\./);
 	assert.match(agreed, /^2\. If divided: has every changed promise a worker and a report/m);
 	// The closing lists never lengthen a reply that names a card (align's rule: a sentence or two): the card's findings carry them, a reply only where there is no card.
-	assert.match(agreed, /The card is the whole report: its findings carry \*\*Choices made\*\*[^.]*\*\*Reworded\*\* \(which, why\) and anything unchecked\. Your reply only names it\./);
+	assert.match(agreed, /Its findings carry \*\*Choices made\*\*[^.]*\*\*Reworded\*\* \(which, why\) and anything unchecked\. Your reply only names it\./);
 	assert.match(agreed, /With no card, your reply carries those two and \*\*Still open\*\* \(unanswered, unchecked\), leaving out empty lists;/);
 	// What the first real run got wrong (spec/tests/fixtures/handed-back.md is its right list, for the chat agreed-list.test.mjs holds):
 	// a card of nine questions was answered "q4: yes. The rest is up to you. Go ahead.", and six more were written down as accepted,
@@ -122,7 +122,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.deepEqual(parseAgreed(real).lines.map((l) => [l.id, l.kind, l.sources]), [["A1", "said", ["aaaaaa01"]], ["A2", "accepted", ["aaaaaa02"]]]);
 	assert.deepEqual(real.slice(real.indexOf("Left to us")).match(/^- q\d/gm), ["- q1", "- q2", "- q3", "- q5", "- q6", "- q7", "- q8", "- q9"]);
 	assert.match(agreed, /\*\*"Up to you" or "whatever you think" accepts nothing\*\*: those choices go under Left to us, recorded as `delegated`; with align on, `decide` them with that basis, never `accept` or `accept_all`\. "Your recs" accepts the recommendations you showed\./);
-	assert.match(agreed, /Start with their opening request, a line for each point they said mattered, then their answers\./);
+	assert.match(agreed, /Start with their opening request, a line per point they said mattered, then their answers\./);
 	assert.match(agreed, /run `first-wording <name> --write` and \*\*show the user the list it prints, in a message before any code\*\*/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /show it in a message before any code\./, "every turn: shown first, not in a reply that comes after the build");
 	assert.match(SPEC_AGREED_PARAGRAPH, /"up to you" accepts nothing\./);
@@ -130,6 +130,9 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	// The names it gives a chat for the card are the align tool's own.
 	for (const op of ["decide", "accept", "accept_all"] as const) assert.ok(ALIGN_OPS.includes(op), `${op} is an align op`);
 	assert.ok(DECISION_BASES.includes("delegated"));
+	// The user may ignore the card and land: the promise then says both, nothing waits for the answer, and nothing is taken for one.
+	assert.match(agreed, /\*\*No answer\*\*: before marking done, make the promise say what was built and, in one sentence, what was agreed and that they haven't answered\. Never record it accepted;/);
+	assert.match(agreed, /Once checked and the differences shown \(card or reply\), mark work done without waiting for answers: `unchecked`: "checked; 3 differences not answered", if any\./, "the words the row shows without \"Not checked: \"");
 	// What the first try got wrong: a chat listed its own suggestion as the user's. The conditions stay whole, in the file and in the paragraph.
 	assert.match(agreed, /only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it\./);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\*/);

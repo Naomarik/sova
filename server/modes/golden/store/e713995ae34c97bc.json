@@ -222,6 +222,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -270,10 +274,13 @@
  },
  {
   "name": "spec_review",
-  "description": "@ebd7aeba6ac6f8f3",
+  "description": "@f3acabfa75e56346",
   "parameters": {
    "type": "object",
    "properties": {
+    "id": {
+     "type": "string"
+    },
     "root": {
      "type": "string"
     },
@@ -328,7 +335,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },
@@ -345,30 +352,66 @@
   }
  },
  {
-  "name": "align",
-  "description": "@44cc519a28c122a8",
+  "name": "zoom",
+  "description": "@9fb1f34e406e16f8",
   "parameters": {
    "type": "object",
-   "required": [
-    "ops"
-   ],
    "properties": {
-    "doc": {
-     "type": "string"
+    "id": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "The line's first message id"
     },
-    "ops": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "op"
-      ],
-      "properties": "@25b6690213f5552d",
-      "additionalProperties": false
-     },
-     "minItems": 1
+    "n": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "How many messages the line covers (a power of 2)"
     }
    },
+   "required": [
+    "id",
+    "n"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "date",
+  "description": "The date and time of message id in the memory view.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "The message id"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "recall",
+  "description": "@477e826208c0f88b",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "words": {
+     "type": "string",
+     "description": "Space-separated; all in one message."
+    },
+    "before": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Only messages below this id, to look at older ones."
+    }
+   },
+   "required": [
+    "words"
+   ],
    "additionalProperties": false
   }
  }

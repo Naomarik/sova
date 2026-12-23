@@ -74,3 +74,24 @@ test("a real Spec writer's intent and explicit outcome survive draft cleanup on 
   assert.ok(history[2]?.kind === "review" && history[2].outcome === "updated");
   assert.equal(new Set(history.map(e => e.revision)).size, 1);
 });
+
+test("what the chat is told next: a stale promise needs a decision before it is rewritten, a disagreement too unless the user was shown it", async () => {
+  const { specReviewTool } = await import("./spec-review");
+  const id = "§app/shell";
+  const w = workspace("review-answers", { git: true, files: {
+    "src/app": "works", ".sova/spec/claims/app/shell.md": `# ${id} — Shell\n\nOriginal.\n`,
+    ".sova/spec/manifest.json": JSON.stringify({ formatVersion: 1, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] }, boundary: { include: ["src"], exclude: [] }, claims: { [id]: { kind: "surface", code: ["src/app"] } } }),
+  } });
+  const tool = specReviewTool({ append: () => undefined } as never, () => true);
+  const say = async (params: object) => ((await tool.execute("c", { id, ...params } as never, undefined, undefined, { cwd: w.cwd, sessionId: "s" } as never)).content[0] as { text: string }).text;
+  const answers: Record<string, string> = {};
+  for (const outcome of ["unchanged", "stale", "disagreement"]) {
+    const version = (await say({ outcome: "begin" })).match(/version ([\w-]+)\.$/)![1];
+    answers[outcome] = await say({ outcome, reason: "Compared", version });
+  }
+  assert.deepEqual(answers, {
+    unchanged: "Saved.",
+    stale: "Saved. Ask for a decision before rewriting.",
+    disagreement: "Saved. Ask for a decision before rewriting, unless you have shown the user this difference.",
+  });
+});

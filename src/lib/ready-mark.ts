@@ -1,6 +1,7 @@
 // A branch's done mark as its rows say it (§chat.worktrees/ready-to-land): the chat's say-so apart from the code's
 // facts. The Worktrees window, the session pane, the composer control's count and the Merge Queue tab read these
 // lines. Pure: no Solid, no DOM.
+import { checkedLine } from "../../shared/mark-line";
 import type { WorktreeReadiness } from "../../shared/protocol";
 
 const short = (sha: string): string => sha.slice(0, 7);
@@ -47,10 +48,11 @@ export const NOT_MARKED = "its chat hasn't marked it done";
 /** "Chat: marked done at abc1234" or "Chat: not marked done". */
 export const chatLine = (r: Pick<MarkReading, "mark">): string => (r.mark ? `Chat: marked done at ${short(r.mark.commit)}` : "Chat: not marked done");
 
-/** "Not checked: the Safari layout": what the chat said it didn't check. None when it said nothing, or isn't marked. */
+/** "Not checked: the Safari layout": what the chat said it didn't check; "Checked; 2 differences not answered" when its
+    line says it was checked. None when it said nothing, or isn't marked. */
 export function uncheckedLine(r: Pick<MarkReading, "mark">): string | undefined {
   const u = r.mark?.unchecked?.trim();
-  return u ? `Not checked: ${u}` : undefined;
+  return u ? (checkedLine(u) ?? `Not checked: ${u}`) : undefined;
 }
 
 /** Its checks in a few words: passed, failing, or none run. Which one failed, and where, is the "Not ready" line's. */

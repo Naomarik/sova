@@ -49,6 +49,12 @@ test("a marked, ready row: Ready to land, the chat's mark, what it didn't check,
   assert.ok(text.indexOf("Chat: marked") < text.indexOf("Code:") && text.indexOf("Code:") < text.indexOf("Its chat has"), text);
 });
 
+test("a mark that says it was checked: its line whole, with no Not checked before it", () => {
+  const text = draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: "checked; 1 difference not answered" } }) }));
+  assert.ok(text.split("\n").includes("Checked; 1 difference not answered"), text);
+  assert.doesNotMatch(text, /Not checked/);
+});
+
 test("an unmarked clean row: Not marked done, its one reason, Land kept", () => {
   const text = draw(tree({ readiness: reading({ notReady: "its chat hasn't marked it done" }) }));
   for (const line of ["Not marked done", "Chat: not marked done", "Code: nothing uncommitted · 3 commits ahead · checks passed", "Not ready: its chat hasn't marked it done", "Land"]) assert.ok(text.includes(line), `${line}\n---\n${text}`);

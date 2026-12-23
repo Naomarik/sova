@@ -558,6 +558,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
 	assert.match(writing, /`spec_review`: `begin` per §id before comparing; report `unchanged`, `updated`, `stale` or `disagreement`/);
+	assert.match(writing, /Update only approved changes, or differences shown per `AGREED\.md`\. Already stale\? Ask before rewriting\. Falls short of agreed behavior\? Surface it for decision, never silently weaken the promise\./);
 	assert.ok(procedureWords <= 1290, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
 	// A decision rewrites the promise it changes where it lives (§tools.spec/rewrite-in-place); with the kept check
 	// keeping what a landing verified, the procedure no longer has the chat label a record's evidence by hand

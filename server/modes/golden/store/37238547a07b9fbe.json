@@ -274,7 +274,7 @@
  },
  {
   "name": "spec_review",
-  "description": "@ebd7aeba6ac6f8f3",
+  "description": "@f3acabfa75e56346",
   "parameters": {
    "type": "object",
    "properties": {
@@ -348,34 +348,6 @@
     "op"
    ],
    "properties": "@8cde307687f4faf4",
-   "additionalProperties": false
-  }
- },
- {
-  "name": "align",
-  "description": "@44cc519a28c122a8",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "ops"
-   ],
-   "properties": {
-    "doc": {
-     "type": "string"
-    },
-    "ops": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "op"
-      ],
-      "properties": "@7005386e189ddb16",
-      "additionalProperties": false
-     },
-     "minItems": 1
-    }
-   },
    "additionalProperties": false
   }
  },
@@ -562,70 +534,6 @@
    },
    "required": [
     "tourId"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "zoom",
-  "description": "@9fb1f34e406e16f8",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The line's first message id"
-    },
-    "n": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "How many messages the line covers (a power of 2)"
-    }
-   },
-   "required": [
-    "id",
-    "n"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "date",
-  "description": "The date and time of message id in the memory view.",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The message id"
-    }
-   },
-   "required": [
-    "id"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "recall",
-  "description": "@477e826208c0f88b",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "words": {
-     "type": "string",
-     "description": "Space-separated; all in one message."
-    },
-    "before": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "Only messages below this id, to look at older ones."
-    }
-   },
-   "required": [
-    "words"
    ],
    "additionalProperties": false
   }

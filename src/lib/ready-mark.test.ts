@@ -19,6 +19,12 @@ test("Not checked: only the chat's own words, only with a mark", () => {
   for (const r of [{ mark }, { mark: { ...mark, unchecked: "  " } }, {}]) assert.equal(uncheckedLine(r), undefined);
 });
 
+test("a line that says it was checked is a sentence of its own; only one that starts so", () => {
+  const said = (unchecked: string) => uncheckedLine({ mark: { ...mark, unchecked } });
+  assert.equal(said("checked; 3 differences not answered"), "Checked; 3 differences not answered");
+  for (const other of ["checked the docs, not mobile", "mobile; checked; the rest", "Checked nothing"]) assert.equal(said(other), `Not checked: ${other}`);
+});
+
 test("the code line: uncommitted files, commits ahead, checks, over each edge", () => {
   assert.equal(codeLine({}, 3), "Code: nothing uncommitted · 3 commits ahead · no checks run");
   assert.equal(codeLine({ dirtyCount: 1, lastCheck: { at: 1, ok: true } }, 1), "Code: 1 uncommitted file · 1 commit ahead · checks passed");

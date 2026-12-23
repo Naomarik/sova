@@ -132,6 +132,23 @@ test("unmarked, the clean branch reads Not marked done, whatever Decisions or th
   }
 });
 
+test("the mark's answer quotes the chat's line: as what it didn't check, or, when it says the work was checked, as the row shows it", async () => {
+  const k = rig();
+  try {
+    const path = sessionFile([worktrees(), reply("Finished and committed.")]);
+    const text = async (line: string) => {
+      const a = await k.mark(path, A, "done", {}, line);
+      return a.body.ok ? a.body.text : a.body.error;
+    };
+    assert.ok((await text("the browser tests")).includes(` Its row says what you didn't check: "the browser tests".`));
+    const checked = await text("checked; 2 differences not answered");
+    assert.ok(checked.includes(` Its row says: "Checked; 2 differences not answered".`), checked);
+    assert.doesNotMatch(checked, /didn't check/);
+  } finally {
+    done();
+  }
+});
+
 test("a mark at an older commit: carried across catch-up merges only (no real work since); a real-work commit or a rewrite takes it back", async () => {
   for (const [realWork, carried] of [[0, true], [1, false], [null, false]] as const) {
     const k = rig({ realWork });

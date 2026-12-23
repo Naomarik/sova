@@ -150,10 +150,6 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
-    },
     "dir": {
      "type": "string",
      "enum": [
@@ -202,13 +198,10 @@
  },
  {
   "name": "spec_review",
-  "description": "@ebd7aeba6ac6f8f3",
+  "description": "@f3acabfa75e56346",
   "parameters": {
    "type": "object",
    "properties": {
-    "id": {
-     "type": "string"
-    },
     "root": {
      "type": "string"
     },
@@ -253,18 +246,6 @@
     "outcome"
    ],
    "additionalProperties": false
-  }
- },
- {
-  "name": "rel__status",
-  "description": "Print the release status.\n\n(A tool of the project mode rel.)",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "verbose": {
-     "type": "boolean"
-    }
-   }
   }
  }
 ]

@@ -68,7 +68,9 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    result, headed `Agreed list procedure (once; also at <path>)`, with the same pointer when the file is
    missing. A compaction re-arms both. Everything it asks of the chat is instruction: the list, the check
    and the card of differences (an ordinary alignment) are the chat's to do, and nothing in Sova enforces
-   or waits for them.
+   or waits for them. The chat marks the branch done once the card is shown, without waiting for answers: each
+   unanswered difference's promise then says what was built, what was agreed and that the user hasn't
+   answered, so the spec that lands says both when the user ignores the card.
 4. **Census while working.** After each tool call (bash included), `CensusHook` compares `git status`.
    - Tools that cannot write are skipped by name (`CENSUS_SKIP_TOOLS`). A skipped call doesn't move the
      baseline.

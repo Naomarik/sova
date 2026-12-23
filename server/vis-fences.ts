@@ -3,6 +3,7 @@
 // the page's. Used by the vis retry (server/vis-check.ts) and the light rows (server/transcript-rows.ts).
 
 import MarkdownIt from "markdown-it";
+import { ownDrawingTitle } from "../shared/drawing-kinds";
 import type { LightDrawing } from "../shared/protocol";
 import { parseVis, visKindWord } from "../src/vis/parse";
 import { canonicalKind } from "../src/vis/registry";
@@ -53,7 +54,8 @@ export function drawingsOf(text: string): LightDrawing[] {
   const out: LightDrawing[] = [];
   for (const f of visFences([text])) {
     if (f.kind.includes(".")) {
-      out.push({ kind: f.kind });
+      const title = ownDrawingTitle(f.body);
+      out.push({ kind: f.kind, ...(title ? { title } : {}) });
       continue;
     }
     const r = parseVis(f.kind, f.body);

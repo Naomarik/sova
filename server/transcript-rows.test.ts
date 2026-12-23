@@ -433,6 +433,20 @@ describe("what a light row says about pictures, drawings and tours", async () =>
         assert.deepEqual(lengths, { Read: 609, mcp__sova__read_link: 620, bash: 200, write: 200 }, "a file's path and a link stay whole, up to 4,096");
       });
 
+  test("a chat's own drawing kind keeps its title, as the page reads it, and its neighbours their places", async () => {
+    const { drawingsOf } = await import("./vis-fences");
+    const { parseOwnDrawing } = await import("../shared/drawing-kinds");
+    const fence = (kind: string, body: string) => `\`\`\`vis ${kind}\n${body}\n\`\`\``;
+    const bodies = ["title:  The plan \nrows", "rows\ntitle: Not first", "title:\nrows", `title: ${"t".repeat(300)}\nrows`];
+    const own = bodies.map((b) => drawingsOf(fence("project.gantt", b))[0]!);
+    assert.deepEqual(own, [{ kind: "project.gantt", title: "The plan" }, { kind: "project.gantt" }, { kind: "project.gantt" }, { kind: "project.gantt", title: "t".repeat(200) }]);
+    for (const [i, body] of bodies.entries()) {
+      const page = parseOwnDrawing({ kind: "project.gantt", accepts: "text" }, `${body}\n`);
+      assert.equal(page.ok && page.drawing.title, own[i]!.title, body.slice(0, 30));
+    }
+    assert.deepEqual(drawingsOf([fence("flow", "title: One\na -> b"), fence("project.gantt", bodies[0]!), fence("flow", "title: Three\nc -> d")].join("\n\n")), [{ kind: "flow", title: "One" }, { kind: "project.gantt", title: "The plan" }, { kind: "flow", title: "Three" }]);
+  });
+
   test("the Gallery lists a page by its whole long address", async () => {
     const { galleryOf } = await import("../src/lib/gallery");
     const url = `https://example.org/${"p".repeat(210)}`;

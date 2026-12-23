@@ -7,6 +7,7 @@
 // Pure: no DOM, no Solid.
 
 import { type DocumentKind, documentKind, documentPath, documentQualifies, documentsNamedIn, type DocumentUse, fileToolUse } from "../../shared/document-files";
+import { ownDrawingTitle } from "../../shared/drawing-kinds";
 import { isLinkTool } from "../../shared/link-tools";
 import type { AlignDocInfo, ExplanationInfo, LightDrawing, TranscriptItem } from "../../shared/protocol";
 import { isOwnInput, sendersOf } from "../../shared/senders";
@@ -93,7 +94,7 @@ function alignDrawings(doc: AlignDocInfo): { index: number; drawing: LightDrawin
     const word = visKindWord(`vis ${v.kind}`) ?? "";
     // A chat's own kind: which of those it has isn't the rows' to know.
     if (word.includes(".")) {
-      const title = /^title:\s*(.*)/.exec(v.source)?.[1]?.trim();
+      const title = ownDrawingTitle(v.source);
       return [{ index, drawing: { kind: word, ...(title ? { title } : {}) } }];
     }
     const r = parseVis(word, v.source);

@@ -35,18 +35,8 @@ describe("a chat the user starts has it once", () => {
     });
 });
 
-/** Every chat process stopped, the server left up: each chat's next message opens it from its file. Each of `kinds` is
-    shown to have had one that stopped (stop-chats answers as well when it finds none); a reviewer's may be closed
-    already, since Sova archives it (promptOf). */
-async function stopEach(kinds: readonly string[]): Promise<void> {
-  const stdout = await stopChats();
-  for (const kind of kinds) assert.ok(stdout.includes(`(${paths.get(kind)})`) || kind.startsWith("a merge reviewer"), `${kind}: its process was stopped`);
-}
-
 describe("opened again from its file, in a new process", () => {
-  before(async () => {
-    await stopEach([...paths.keys()]);
-  });
+  before(() => stopChats(paths));
   for (const kind of [...Object.keys(OWN), ...Object.keys(USERS)])
     test(kind, async () => {
       const path = paths.get(kind)!;

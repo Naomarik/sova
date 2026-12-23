@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { after, before } from "node:test";
 import { promisify } from "node:util";
 import { WebSocket } from "ws";
+import { processFacts } from "../pi-config/extensions/process-facts/process-facts.ts";
 import { type HermeticServer, STAND_IN_MODEL, startHermeticServer } from "./testing/hermetic-server";
 
 export const MAIN = "TEXT-FOR-MAIN-CHATS";
@@ -110,21 +111,44 @@ export async function type<T>(path: string, text: string, what: string, seen: ()
 }
 
 let marks = 0;
-/** Say something in the chat of `path`; the system text of the request that carries it. `what` names its kind: Sova
-    archives a reviewer's chat no review is waiting on, once, 30 s after it starts (merge-queue/reviewer.ts), and an
-    archived chat opens in no process, so that one is opened again as the user would, by Unarchive. */
+/** Say something in the chat of `path`; the system text of the request that carries it, sent from a process of the
+    chat's own. `what` names its kind: Sova archives a reviewer's chat no review is waiting on, once, 30 s after it
+    starts (merge-queue/reviewer.ts), and an archived chat opens in no process, so that one is opened again as the user
+    would, by Unarchive. */
 export async function promptOf(path: string, what: string): Promise<string> {
   const say = () => {
     const mark = `mark-${++marks}-end`;
     return type(path, mark, what, () => requests.find((r) => r.said.includes(mark))?.system);
   };
-  return say().catch(async (err: unknown) => {
-    if (!what.includes("a merge reviewer") || !/"reason":"archived"/.test(String(err))) throw err;
+  const system = await say().catch(async (err: unknown) => {
+    if (!mayClose(what) || !/"reason":"archived"/.test(String(err))) throw err;
     await post("/api/sessions/archive", { path, archived: false });
     return say();
   });
+  assert.ok(mayClose(what) || hasProcess(await chatProcesses(), path), `${what}: it runs in a process of its own`);
+  return system;
 }
-export const stopChats = async () => (await promisify(execFile)("bun", [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", s.agentDir], { env: { ...process.env, PI_CODING_AGENT_DIR: s.agentDir } })).stdout;
+/** A chat of this kind may have been archived, its process closed, at any time (promptOf). */
+const mayClose = (what: string) => what.includes("a merge reviewer");
+/** The chat processes that run now on this server's agent dir: the chat's id by pid, read from the processes themselves.
+    The server's own is among them, so none is never an answer that came of not being able to look. */
+async function chatProcesses(): Promise<Map<number, string>> {
+  const envs = await processFacts().environmentsAsync();
+  assert.equal(envs?.get(s.pid)?.PI_CODING_AGENT_DIR, s.agentDir, "the control: the running processes can be read");
+  return new Map([...envs!].flatMap(([pid, e]) => (e.PI_CODING_AGENT_DIR === s.agentDir && e.SOVA_CHAT_ID ? [[pid, e.SOVA_CHAT_ID] as const] : [])));
+}
+const hasProcess = (running: Map<number, string>, path: string) => [...running.values()].some((id) => path.endsWith(`_${id}.jsonl`));
+/** Every chat process stopped, the server left up, each of `used` (its path by its kind) shown to have had one: each
+    chat's next message opens it from its file, in a new process. Shown by the processes themselves, never by what
+    stop-chats says or the records it reads: it is written for a Sova that is stopped, and where a systemd user manager
+    answers, its pass for systemd drops these chats' records first; the running server then writes each back when its
+    chat says it exits, and removes it at its next look. */
+export async function stopChats(used: Iterable<readonly [string, string]>): Promise<void> {
+  const ran = await chatProcesses();
+  for (const [what, path] of used) assert.ok(mayClose(what) || hasProcess(ran, path), `${what}: it had a process to stop`);
+  await promisify(execFile)("bun", [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", s.agentDir], { env: { ...process.env, PI_CODING_AGENT_DIR: s.agentDir } });
+  assert.deepEqual([...(await chatProcesses())], [], "every chat process was stopped");
+}
 /** The table's server, up before the file's tests and gone after them. Called once, at the top of the file. */
 export function serveTable(): void {
   before(async () => {

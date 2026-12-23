@@ -57,9 +57,11 @@ const forks = new Map<string, string[]>();
 /** Every kind, the reviewers' last: made once Sova's one sweep of their chats (promptOf) has most likely passed. */
 const KINDS = [...Object.keys(OWN), ...Object.keys(USERS)].sort((a, b) => Number(a.startsWith("a merge reviewer")) - Number(b.startsWith("a merge reviewer")));
 
+/** Each of `forks`' chats by its kind. */
+const each = (forks: Map<string, string[]>) => [...forks].flatMap(([kind, all]) => all.map((path) => [`a fork of ${kind}`, path] as const));
 /** Each of `forks`' chats opened again from its file: what its texts are, by kind, a few kinds at a time. */
 async function reopened(forks: Map<string, string[]>, want: (kind: string) => [number, number], what: string): Promise<void> {
-  await stopChats();
+  await stopChats(each(forks));
   const left = [...forks];
   const one = async () => {
     for (let next = left.shift(); next; next = left.shift()) assert.deepEqual(await textsOf(next[1], `${what} ${next[0]}`), [want(next[0]), want(next[0])], next[0]);
@@ -104,14 +106,13 @@ function withoutMark(path: string): void {
   utimesSync(path, old, old);
 }
 
+/** Forked while the chat is closed, so from the file with no mark. */
+const olderForks = new Map<string, string[]>();
 describe("a chat from before the mark, told by the records, its build or its folder", () => {
-  /** Forked while the chat is closed, so from the file with no mark. */
-  const olderForks = new Map<string, string[]>();
   before(async () => {
     const older = Object.keys(OWN).filter((kind) => OWN[kind]!.older);
     for (const kind of older) await chatOf(kind);
-    await stopChats();
-    assert.match(await stopChats(), /no chat process was recorded as running/, "the control: each opens in a new process");
+    await stopChats(each(forks)); // none is left, these chats' included: each opens in a new process
     for (const kind of older) {
       withoutMark(paths.get(kind)!);
       olderForks.set(kind, await forksOf(paths.get(kind)!));
@@ -133,7 +134,7 @@ describe("a chat from before the mark, told by the records, its build or its fol
 
 test("a chat of Sova's own from before the mark, once its records are gone too, counts as an ordinary one, and so does its fork", async () => {
   const path = await chatOf("the Setup chat");
-  await stopChats();
+  await stopChats(each(olderForks));
   rmSync(join(s.agentDir, "sova", "setup-chats.json"));
   await s.restart();
   assert.deepEqual(await textsOf([path], "the Setup chat with no record"), [[1, 0]]);

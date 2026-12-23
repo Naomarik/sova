@@ -5121,6 +5121,9 @@ export interface ExtensionInfo {
   page?: false;
   /** v1.20: its code changed since you approved it, so its page is off. */
   changed?: true;
+  /** Only while it is in Development mode on this computer (Settings → Extensions). `rev` moves at each reload; `line`
+      says why its description isn't used or what waits; `noPage`: its page's files aren't there now. */
+  dev?: { rev: number; line?: string; noPage?: true };
 }
 /** What an extension offers Sova (ext-contract-v1.15): only the keys it declared something valid
     under, each non-empty. */

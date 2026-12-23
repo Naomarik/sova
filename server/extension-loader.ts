@@ -7,7 +7,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import { dirname, join } from "node:path";
 import { approvalOf, approvedIds, codeReadingOf, entryHash, forgetApproval, forgetCodeReading, migrateTrust, recordApproval, setCodeReading, versionOf, type ExtensionApproval } from "./extension-gate";
 import { codeFoldersOf, codeHash, codeHashNow, codeSig, codeSigNow } from "./extension-fingerprint";
-import { readsChats, type ExtensionInspect, type ExtensionReview } from "../shared/extension-loader";
+import { readsChats, type ExtensionInspect, type ExtensionReloadResult, type ExtensionReview } from "../shared/extension-loader";
 import { asksOf, readDescription } from "./extension-description";
 import { extensionKeys, realClock, SYNC_MS, wakeExtensionKeys } from "./extension-keys";
 import { clearHealthOf, contractWords, extensionsFile, listedExtension, listedExtensions, tellPeersOfExtensions, validExtensionId, type ListedExtension } from "./extensions";
@@ -677,4 +677,18 @@ export function resetLoaderForTest(): void {
   lastActive = "";
   passing = false;
   forgetStartNotesForTest();
+}
+
+// ---- Development mode ----------------------------------------------------------------------------
+
+const RELOAD_LOG_LINES = 40;
+
+/** Accept the folder's files as they are, restart the program when its code differs from what it was started with, and tell open pages. */
+export async function reloadExtension(id: string, _opts: { restart?: boolean } = {}): Promise<ExtensionReloadResult> {
+  throw new LoaderRefusal(`Not built yet: ${id}, ${RELOAD_LOG_LINES}.`, 409, "dev");
+}
+
+/** Where a Development mode extension stands: the reload's answer with nothing done. */
+export async function extensionDevStatus(id: string): Promise<ExtensionReloadResult> {
+  throw new LoaderRefusal(`Not built yet: ${id}.`, 409, "dev");
 }

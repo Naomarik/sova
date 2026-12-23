@@ -64,6 +64,39 @@ export interface ExtensionRow {
   hasCards?: boolean;
   /** "Let {title} link computers without asking" (§mesh.lan/proposals): present on a row that is on, as approved. */
   linkTrust?: boolean;
+  /** Development mode: present on every row where its switch is offered. */
+  dev?: ExtensionRowDev;
+}
+
+/** A row's Development mode, as its switch and its lines show it. */
+export interface ExtensionRowDev {
+  on: boolean;
+  /** When Sova last accepted an edit by itself (ISO); absent before the first. */
+  lastChange?: string;
+  /** Why its description isn't used, or that its program waits for a reload. */
+  line?: string;
+}
+
+/** What a reload did, and where a development-mode extension stands (server/extension-loader.ts reloadExtension, extensionDevStatus). */
+export interface ExtensionReloadResult {
+  /** The row's state and line, as Settings → Extensions shows them. */
+  state: ExtensionRowState;
+  line?: string;
+  /** Why its program doesn't answer, while it doesn't. */
+  healthError?: string;
+  /** Its description: used, or why not (the last good one stays live), and what was left out of it. */
+  description?: { ok: boolean; reason?: string; leftOut?: string[] };
+  /** Whether this call restarted its program. Always false from a status read. */
+  restarted: boolean;
+  /** Its program's edits wait for a reload: what runs, or last ran, isn't what the folder holds. */
+  waiting?: boolean;
+  /** Why this reload left the program as it is: the user's own Stop holds it, or it started too often in the last minute. */
+  held?: "stop" | "limit";
+  /** The program's last log lines, raw: whoever hands them to a model redacts and marks them. */
+  log: { t: string; text: string }[];
+  /** How many open pages of the extension were waiting for a reload. */
+  pages: number;
+  rev: number;
 }
 
 export interface ExtensionsInstalled {

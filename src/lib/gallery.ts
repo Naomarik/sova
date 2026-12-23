@@ -7,6 +7,7 @@
 // Pure: no DOM, no Solid.
 
 import { type DocumentKind, documentKind, documentPath, documentQualifies, documentsNamedIn, type DocumentUse, fileToolUse } from "../../shared/document-files";
+import { isLinkTool } from "../../shared/link-tools";
 import type { AlignDocInfo, ExplanationInfo, LightDrawing, TranscriptItem } from "../../shared/protocol";
 import { isOwnInput, sendersOf } from "../../shared/senders";
 import { rowFacts } from "../../shared/wire-v1";
@@ -63,8 +64,6 @@ export interface Gallery {
   links: GalleryLink[];
 }
 
-/** The tools that open one web page by its address, whose call's line is that address. */
-const LINK_TOOLS: ReadonlySet<string> = new Set(["read_link", "fetch_content", "web_fetch", "webfetch"]);
 /** A light row's line is cut to exactly this many characters: one that long may have lost its end, so it names no file and no address. */
 const CUT_AT = 200;
 
@@ -174,7 +173,7 @@ export function galleryOf(rows: readonly TranscriptItem[], explanations: readonl
       // Only what worked: a failed read opened nothing. A server's own `read` or `read_link` isn't Sova's.
       if (!facts?.isError && line) {
         if (use) addFile(row, line, use, at, target);
-        const url = !mcp && LINK_TOOLS.has(tool.toLowerCase()) ? webAddress(line) : null;
+        const url = !mcp && isLinkTool(tool) ? webAddress(line) : null;
         if (url) links.add(row, { key: url, url, at, target });
       }
       const tour = it.tool?.tour;

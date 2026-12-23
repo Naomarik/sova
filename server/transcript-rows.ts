@@ -25,6 +25,7 @@ import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { fileToolUse } from "../shared/document-files";
 import type { HEntry } from "../shared/harness";
+import { isLinkTool } from "../shared/link-tools";
 import type { ContextInfo, LightDrawing, TranscriptItem, WireVersion } from "../shared/protocol";
 import { cardResultOfRow, entryOfRow, summarize } from "../shared/row-counts";
 import { normalizeTourCardDetails, TOUR_TOOLS } from "../shared/tour";
@@ -767,7 +768,6 @@ const LIGHT_ARG_CHARS = 200;
 /** The calls whose line is the file or the link they name, which the pane lists: theirs is kept whole. One
     longer than LIGHT_PLACE_CHARS is cut as any other, so a line of exactly LIGHT_ARG_CHARS may be a cut one. */
 const LIGHT_PLACE_CHARS = 4096;
-const LINK_TOOL = /^(?:mcp__sova__)?read_link$/i;
 /** A compaction's summary is kept this long. */
 const LIGHT_SUMMARY_CHARS = 400;
 
@@ -834,7 +834,7 @@ export function lightRow(it: TranscriptItem): TranscriptItem {
   if (it.tool) {
     const { args: _args, output: _output, details: _details, ...tool } = it.tool;
     if (tool.summary !== undefined) {
-      const place = it.kind === "tool-call" && (fileToolUse(it.text) !== null || LINK_TOOL.test(it.text ?? ""));
+      const place = it.kind === "tool-call" && (fileToolUse(it.text) !== null || isLinkTool(it.text));
       if (!place || tool.summary.length > LIGHT_PLACE_CHARS) tool.summary = tool.summary.slice(0, LIGHT_ARG_CHARS);
     }
     const tour = tourOf(it);

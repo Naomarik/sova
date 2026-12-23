@@ -148,8 +148,8 @@ test("a use that didn't happen lists nothing: a failed or unfinished call, anoth
 });
 
 test("links: each page once, by its address, and only http(s)", () => {
-  const { links } = of(tool("a", "read_link", "https://Example.com"), tool("b", "read_link", "https://example.com/doc?x=1"), tool("c", "mcp__sova__read_link", "https://example.com/"), tool("d", "read_link", "file:///etc/passwd"), tool("e", "read_link", "javascript:alert(1)"), tool("f", "read_link", ""), tool("g", "search_web", "https://example.com/q"));
-  assert.deepEqual(links.map((l) => [l.url, l.count, l.target.rowId]), [["https://example.com/", 2, "c:1"], ["https://example.com/doc?x=1", 1, "b:1"]]);
+  const { links } = of(tool("a", "read_link", "https://Example.com"), tool("b", "read_link", "https://example.com/doc?x=1"), tool("c", "mcp__sova__read_link", "https://example.com/"), tool("d", "read_link", "file:///etc/passwd"), tool("e", "read_link", "javascript:alert(1)"), tool("f", "read_link", ""), tool("g", "search_web", "https://example.com/q"), tool("h", "MCP__Sova__Read_Link", "https://example.com/upper"), tool("i", "WebFetch", "https://example.com/fetched"));
+  assert.deepEqual(links.map((l) => [l.url, l.count, l.target.rowId]), [["https://example.com/fetched", 1, "i:1"], ["https://example.com/upper", 1, "h:1"], ["https://example.com/", 2, "c:1"], ["https://example.com/doc?x=1", 1, "b:1"]]);
 });
 
 test("a line cut to 200 characters names nothing: its end, and so its file or page, is unknown", () => {

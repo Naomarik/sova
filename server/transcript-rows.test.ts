@@ -375,7 +375,7 @@ describe("view=light", () => {
 });
 
 describe("what a light row says about pictures, drawings and tours", async () => {
-  const { clearRowsCache, imageKeyOf, lightEncodesForTests, lightExtrasForTests, pageAboveForTests } = await import("./transcript-rows");
+  const { clearRowsCache, imageKeyOf, lightEncodesForTests, lightExtrasForTests, lightRow, pageAboveForTests } = await import("./transcript-rows");
   const b64 = (s: string) => Buffer.from(s).toString("base64");
   const picture = (s: string, mimeType = "image/png") => ({ type: "image", data: b64(s), mimeType });
   const tour = { v: 1, tourId: "tour-demo", editionId: "ed-1", title: "Drafts", steps: 3, status: "ready" };
@@ -432,6 +432,23 @@ describe("what a light row says about pictures, drawings and tours", async () =>
         const lengths = Object.fromEntries(rows.filter((r) => r.kind === "tool-call").map((r) => [r.text, r.tool!.summary!.length]));
         assert.deepEqual(lengths, { Read: 609, mcp__sova__read_link: 620, bash: 200, write: 200 }, "a file's path and a link stay whole, up to 4,096");
       });
+
+  test("the Gallery lists a page by its whole long address", async () => {
+    const { galleryOf } = await import("../src/lib/gallery");
+    const url = `https://example.org/${"p".repeat(210)}`;
+    const rows = normalizeEntries([
+      { type: "message", id: "w", timestamp: T, message: { role: "assistant", content: [{ type: "toolCall", id: "cw", name: "WebFetch", arguments: { url, prompt: "Read it." } }], stopReason: "toolUse", timestamp: 0 } },
+      { type: "message", id: "wr", timestamp: T, message: { role: "toolResult", toolCallId: "cw", toolName: "WebFetch", isError: false, content: [{ type: "text", text: "page" }], timestamp: 0 } },
+    ] as never);
+    assert.deepEqual(galleryOf(rows.map(lightRow), []).links.map((l) => l.url), [url]);
+  });
+
+  test("a page's address stays whole, whichever link tool opened it; another call's line is cut", () => {
+    const url = `https://example.org/${"p".repeat(210)}`;
+    const line = (name: string) => lightRow(normalizeEntries([{ type: "message", id: "w", timestamp: T, message: { role: "assistant", content: [{ type: "toolCall", id: "cw", name, arguments: { url, prompt: "Read it." } }], stopReason: "toolUse", timestamp: 0 } } as never]).find((r) => r.kind === "tool-call")!).tool!.summary;
+    for (const name of ["WebFetch", "web_fetch", "fetch_content", "read_link", "mcp__sova__read_link", "MCP__Sova__Read_Link"]) assert.equal(line(name), url, name);
+    for (const name of ["mcp__docs__read_link", "search_web"]) assert.equal(line(name), url.slice(0, 200), name);
+  });
 
   test("only the light view carries them", async () => {
     pageAboveForTests(0);

@@ -27,7 +27,10 @@ const req = (messages: AgyMessage[]): AgyTurnRequest => ({ model: "gemini-4-hydr
 async function text(b: AgyBridge, r: AgyTurnRequest): Promise<string> {
   const out: AgyEvent[] = [];
   try {
-    for await (const ev of b.runTurn(r)) out.push(ev);
+    for await (const ev of b.runTurn(r)) {
+      out.push(ev);
+      if (ev.type === "done" || ev.type === "error") break; // as the provider does (harness/pi/antigravity.ts): it never reads past the last event
+    }
   } catch (e) {
     if (e instanceof AgyRefusal) return `refused: ${e.message}`;
     throw e;

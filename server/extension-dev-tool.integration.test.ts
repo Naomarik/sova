@@ -14,6 +14,8 @@ import { authCookieName } from "./auth";
 import { refusalSkip, sandboxRoot, stopSandboxed } from "./shell-mode-sandbox.test.helper";
 
 const TOOL = "extension_dev";
+/** Real chats and programs starting on a busy computer. */
+const SLOW = { timeout: 240_000 };
 const program = (word: string) => `
 import { createServer } from "node:http";
 console.log("${word} started");
@@ -69,7 +71,7 @@ const call = (verb: string, extra: Record<string, unknown> = {}): ModelAction =>
 /** What the last call before this request answered. */
 const answer = (e: ModelLogEntry | undefined) => e?.toolResults.at(-1) ?? "";
 
-test("the tool comes at the next message once the mode is on, reloads the edited program, and goes when it is off; a chat elsewhere never changes", async () => {
+test("the tool comes at the next message once the mode is on, reloads the edited program, and goes when it is off; a chat elsewhere never changes", SLOW, async () => {
   const here = await open(folder);
   const other = await open(elsewhere);
   const [before] = await say(here, "[here-before]");
@@ -98,7 +100,7 @@ test("the tool comes at the next message once the mode is on, reloads the edited
   assert.deepEqual(off!.tools, before!.tools, "gone at the next message, everything else as it was");
 });
 
-test("the mode going off while a reply runs: the next request of that reply has no tool", async () => {
+test("the mode going off while a reply runs: the next request of that reply has no tool", SLOW, async () => {
   await devMode(true);
   const path = await open(folder);
   const flag = join(k.hs.scratch, "went-off");
@@ -115,7 +117,7 @@ test("the mode going off while a reply runs: the next request of that reply has 
   assert.ok(!second!.tools.includes(TOOL), "the next request of the same reply doesn't");
 });
 
-test("a worker in the folder has it and can reload", async () => {
+test("a worker in the folder has it and can reload", SLOW, async () => {
   await devMode(true);
   save("from the worker");
   await k.model.script("[worker-task]", [call("reload"), { text: "[worker-task] done" }]);
@@ -128,7 +130,7 @@ test("a worker in the folder has it and can reload", async () => {
   assert.match(answer(after), /^devtest: Running\. Its program restarted\./);
 });
 
-test("a chat with its sandbox On can reload, though its shell can write neither Sova's state nor the home", async (t) => {
+test("a chat with its sandbox On can reload, though its shell can write neither Sova's state nor the home", SLOW, async (t) => {
   await devMode(true);
   save("from the sandbox");
   const path = await open(folder);

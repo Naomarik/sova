@@ -70,6 +70,8 @@ walks the server's imports and fails when it is stale); the entry points are:
   server refuses says it in the login panel's own words.
 - `server/keyboard-fill.ts` (freezing Sova's default keys into keyboard sets) imports `src/lib/key-bindings.ts`
   (`chordsClash`, `chordForSystem`), so the server judges a clash exactly as Settings → Keyboard does.
+- `server/sova-settings.ts` imports `src/lib/model-names.ts` (`listNames`), so a settings card tells two Fireworks
+  models of one name apart as the page's lists do.
 - `server/transcript.ts` imports `src/lib/message.ts` (`argsSummary`, `contentText`, `spawnFacts`, `workerFacts`) and
   `src/lib/tool-diff-stats.ts` (with `src/lib/diff/parse.ts`), so a slim tool row's folded line and
   "+n −m" are the card's own (§chat.transcript/slim-rows).

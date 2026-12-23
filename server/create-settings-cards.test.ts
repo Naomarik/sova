@@ -585,6 +585,28 @@ describe("a Sova-wide card", () => {
     await assert.rejects(propose("models.instructions", { [A]: { main: "x" } }), /Expected \{ models/);
   });
 
+  test("model instructions: a card names a Fireworks model as a person reads it, in its rows and its refusals; what it saves keeps the full id", async () => {
+    const { readModelInstructions } = await import("./model-instructions");
+    const US = "fireworks/accounts/fireworks/routers/glm-5p3-us";
+    const TWINS = ["fireworks/accounts/fireworks/models/glm-5p3", "fireworks/accounts/fireworks/routers/glm-5p3"];
+    const value = { models: { [US]: { main: "Be brief." }, [TWINS[0]!]: { main: "One." }, [TWINS[1]!]: { subagents: "Two." } } };
+    const { card } = await propose("models.instructions", value);
+    const rows = card.kept as { field: string; label: string }[];
+    assert.deepEqual(rows.map((r) => r.label), [
+      "Model instructions: GLM 5.3 (US)'s Main chat text",
+      "Model instructions: GLM 5.3 · models/glm-5p3's Main chat text",
+      "Model instructions: GLM 5.3 · routers/glm-5p3's Subagents text",
+    ]);
+    assert.equal(rows[0]!.field, `models.instructions.models.${US}.main`);
+    assert.equal((await apply(card)).status, 200);
+    for (const [ref, texts] of Object.entries(value.models)) assert.deepEqual(readModelInstructions().models[ref], texts);
+    const refused = (entry: unknown, why: string) =>
+      assert.rejects(propose("models.instructions", { models: { [US]: entry } }), (e: Error) => e.message.includes(`Model instructions: GLM 5.3 (US)${why}`) && !e.message.includes("accounts/"));
+    await refused({ main: "x".repeat(8001) }, "'s Main chat instructions can be at most 8,000 characters.");
+    await refused({ style: "x" }, ' has no "style" instructions');
+    await refused("x", "'s instructions must be { main, subagents }");
+  });
+
   test("model instructions: a file a card can't write over is refused with why, when the card is made and when it is applied", async () => {
     const { modelInstructionsPath } = await import("./model-instructions");
     const file = modelInstructionsPath();

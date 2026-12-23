@@ -212,3 +212,16 @@ describe("a saved file no save would have written", () => {
     assert.deepEqual([seen.before, seen.after], ["one", "two"]);
   });
 });
+
+test("a refusal names a Fireworks model as a person reads it; what is saved and answered keeps the full id", async () => {
+  const US = "fireworks/accounts/fireworks/routers/glm-5p3-us";
+  for (const [entry, error] of [
+    [{ main: "x".repeat(8_001) }, "GLM 5.3 (US)'s Main chat instructions can be at most 8,000 characters."],
+    [{ subagents: 3 }, "GLM 5.3 (US)'s Subagents instructions must be text."],
+    [{ style: "x" }, 'GLM 5.3 (US) has no "style" instructions; there are only main and subagents.'],
+    ["text", "GLM 5.3 (US)'s instructions must be { main, subagents }, each a text."],
+  ] as [unknown, string][]) assert.deepEqual(await put({ [US]: entry } as never), { status: 400, body: { error } });
+  assert.deepEqual(await put({ [US]: { main: "Be brief." } }), { status: 200, body: { models: { [US]: { main: "Be brief." } } } });
+  assert.deepEqual(readModelInstructions(), { models: { [US]: { main: "Be brief." } } });
+  assert.equal(mainTextFor(US), "Be brief.");
+});

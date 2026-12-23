@@ -133,13 +133,13 @@ interface InstructionText {
 const idOf = (ref: string): string => encodeURIComponent(ref);
 
 /** One Instructions box: the model is in its name for screen readers; the row above says it to everyone else. */
-function InstructionBox(props: { which: InstructionField; modelRef: string; text: InstructionText }) {
+function InstructionBox(props: { which: InstructionField; model: string; text: InstructionText }) {
   const field = props.text.field;
   const fid = `setting-${idOf(field.decl.id)}`;
   const label = (
     <>
       {INSTRUCTION_LABEL[props.which]}
-      <span class="visually-hidden"> instructions for {props.modelRef}</span>
+      <span class="visually-hidden"> instructions for {props.model}</span>
     </>
   );
   return (
@@ -163,6 +163,8 @@ function ModelRow(props: {
 }) {
   const m = () => props.m;
   const texts = INSTRUCTION_FIELDS.map((which) => ({ which, ...props.text(which) }));
+  /** The model as its switches say it: a Fireworks one by its name, any other by its ref. */
+  const name = () => props.word(m(), m().ref);
   const bodyId = () => `models-instructions-${idOf(m().ref)}`;
   const tip = () => (m().provider === FIREWORKS_PROVIDER ? "This key could first use it in the last week" : "Added from Ollama Cloud's list in the last week");
   const mark = () => (m().provider === FIREWORKS_PROVIDER ? "models.fireworks-check#new" : "models.ollama-check#new");
@@ -199,7 +201,7 @@ function ModelRow(props: {
             class="button button-ghost button-sm"
             data-local="Open instructions"
             data-item="models.instructions#open"
-            aria-label={`Instructions for ${m().ref}`}
+            aria-label={`Instructions for ${name()}`}
             aria-expanded={props.open}
             aria-controls={props.open ? bodyId() : undefined}
             onClick={() => props.onOpen()}
@@ -214,9 +216,9 @@ function ModelRow(props: {
       {/* A model row has no At once box: the limit is its provider's (MOD-034). */}
       <span class="models-no-limit" aria-hidden="true" data-item="models.request-limits#per-provider" />
       <Show when={props.open}>
-        <div class="form-stack models-instructions" id={bodyId()} role="group" aria-label={`Instructions for ${m().ref}`} data-item="models.instructions">
+        <div class="form-stack models-instructions" id={bodyId()} role="group" aria-label={`Instructions for ${name()}`} data-item="models.instructions">
           <span class="field-label visually-hidden">Instructions</span>
-          <For each={texts}>{(t) => <InstructionBox which={t.which} modelRef={m().ref} text={t} />}</For>
+          <For each={texts}>{(t) => <InstructionBox which={t.which} model={name()} text={t} />}</For>
         </div>
       </Show>
     </li>
@@ -461,8 +463,8 @@ function ProvidersEditor(props: {
     };
   };
 
-  const instruction = (ref: string, which: InstructionField): InstructionText => {
-    const part = props.part("models.instructions", instructionSpec(ref, which) as never) as PartBinding<string>;
+  const instruction = (m: ModelInfo, which: InstructionField): InstructionText => {
+    const part = props.part("models.instructions", instructionSpec(m.ref, which, word(m, m.ref)) as never) as PartBinding<string>;
     const has = () => part.text().trim() !== "";
     return { has, field: { ...part, dirty: () => part.dirty() && (has() || (part.saved() ?? "") !== "") } };
   };
@@ -585,7 +587,7 @@ function ProvidersEditor(props: {
                                         freshFireworks={freshFireworks()}
                                         enable={() => modelOff(m)}
                                         subagent={() => modelSubagent(m)}
-                                        text={(which) => instruction(m.ref, which)}
+                                        text={(which) => instruction(m, which)}
                                         open={source.instructionsOpen().includes(m.ref)}
                                         onOpen={() => source.toggleInstructions(m.ref)}
                                       />

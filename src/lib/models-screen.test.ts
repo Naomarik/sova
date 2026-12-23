@@ -361,6 +361,39 @@ test("Instructions: a model id with a space keeps its button on its boxes, and e
   assert.match(said, /8,001 \/ 8,000/);
 });
 
+test("Instructions: a Fireworks model's button, boxes, group and sentence say the name its row and switches do, two alike told apart; every other model's say provider/id, and ids on the page keep the full one", async () => {
+  resetModelsState();
+  const { s, t } = fakeServer();
+  const PLAIN = "ollama-cloud/known";
+  const at = (id: string) => `fireworks/accounts/fireworks/${id}`;
+  const names: [ref: string, name: string][] = [
+    [at("routers/glm-5p3-flash-us"), "GLM 5.3 Flash (US)"],
+    [at("models/glm-5p3"), "GLM 5.3 · models/glm-5p3"],
+    [at("routers/glm-5p3"), "GLM 5.3 · routers/glm-5p3"],
+    [PLAIN, PLAIN],
+  ];
+  s.models = names.map(([ref]) => ({ ...MODEL, ref, provider: ref.split("/")[0]!, id: ref.slice(ref.indexOf("/") + 1) }));
+  const live = makeLive(t);
+  await live.open();
+  for (const p of ["fireworks", "ollama-cloud"]) live.source.toggleProvider(p);
+  for (const [ref] of names) live.source.toggleInstructions(ref);
+  // Drawn once, as the page is before anyone types: the boxes are the screen's own bindings.
+  render(live);
+  for (const [ref] of names) live.instructionsForm.part("models.instructions" as never, instructionSpec(ref, "main") as never).input("x".repeat(8_001));
+  const out = render(live);
+  for (const [ref, name] of names) {
+    const row = out.split('<li class="models-row models-model-row"').find((r) => r.includes(`title="${ref}"`))!;
+    assert.ok(row, `${ref}'s row is drawn, its full id in the title`);
+    assert.ok(row.includes(`Enable ${name}<`), `its switch says ${name}`);
+    assert.equal(row.split(`aria-label="Instructions for ${name}"`).length - 1, 2, `the button and the group say ${name}`);
+    const text = row.replace(/<[^>]*>/g, "");
+    for (const which of ["Main chat", "Subagents"]) assert.ok(text.includes(`${which} instructions for ${name}`), `the ${which} box says ${name}`);
+    assert.ok(text.includes(`${name}'s Main chat instructions can be at most 8,000 characters.`), `the sentence says ${name}`);
+    assert.ok(row.includes(`id="models-instructions-${encodeURIComponent(ref)}"`));
+    if (name !== ref) assert.ok(!text.includes("accounts/") && !/aria-label="[^"]*accounts\//.test(row), "no long id is read or shown");
+  }
+});
+
 test("Instructions: open boxes and typed text outlive a search that hides their row", async () => {
   resetModelsState();
   const { t } = fakeServer();

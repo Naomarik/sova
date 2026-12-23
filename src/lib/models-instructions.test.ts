@@ -90,6 +90,17 @@ test("a text over 8,000 characters stays in its box, says why in the server's wo
   assert.deepEqual(s.sent, []);
 });
 
+test("a Fireworks model's box and the footer say its readable name; what is saved goes by its full id", async () => {
+  const US = "fireworks/accounts/fireworks/routers/glm-5p3-us";
+  const { s, form, box } = await screen();
+  box(US, "main").input("x".repeat(8_001));
+  assert.equal(box(US, "main").problem(), "GLM 5.3 (US)'s Main chat instructions can be at most 8,000 characters.");
+  assert.equal(form.problem(), "Model instructions: GLM 5.3 (US)'s Main chat instructions can be at most 8,000 characters.");
+  box(US, "main").input("Be brief.");
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(s.sent, [{ models: { [US]: { main: "Be brief." } } }]);
+});
+
 test("staged with the other forms: counted among the unsaved (which the footer names and closing Settings asks about), and Cancel gives the saved text back", async () => {
   const { s, form, box } = await screen({ [A]: { main: "Old." } }, joinFooter);
   try {

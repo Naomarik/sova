@@ -4,6 +4,7 @@ import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSy
 import { dirname, join, relative, resolve } from "node:path";
 import type { OutreachPatch } from "../shared/outreach";
 import { namedModel, providerWord } from "../shared/fireworks";
+import { listNames } from "../src/lib/model-names";
 import { checkInstructionsPatch, INSTRUCTION_LABEL, type InstructionField, type ModelInstructionsPatch } from "../shared/model-instructions";
 import { CREATE_NO_DEFAULT } from "../shared/profiles";
 import { MESH_ADAPTERS } from "./sova-mesh-settings";
@@ -602,11 +603,15 @@ function grantOf(e: StoredEdit): string | null {
 const ORDINAL = ["first", "second", "third", "fourth", "fifth"];
 const seconds = (ms: number): string => (ms >= 60_000 && ms % 60_000 === 0 ? `${ms / 60_000} min` : `${ms / 1000} s`);
 
-/** A card's rows for settings whose keys and units are the file's, not the person's. */
-const ROW_WORDS: Partial<Record<SovaSettingId, { key(path: string): string; value(path: string, v: number): string; empty?: string }>> = {
+const INSTRUCTION_ROW = /^models\.(.+)\.(main|subagents)$/;
+/** A card's rows for settings whose keys and units are the file's, not the person's. `all`: every row's path. */
+const ROW_WORDS: Partial<Record<SovaSettingId, { key(path: string, all: readonly string[]): string; value(path: string, v: number): string; empty?: string }>> = {
   "models.limits": { key: (k) => providerWord(k.replace(/^limits\./, "")), value: (_k, v) => `${v} at once` },
   "models.instructions": {
-    key: (k) => k.replace(/^models\.(.+)\.(main|subagents)$/, (_m, ref: string, f: string) => `${ref}'s ${INSTRUCTION_LABEL[f as InstructionField]} text`),
+    key(k, all) {
+      const names = listNames(all.flatMap((p) => INSTRUCTION_ROW.exec(p)?.[1] ?? []));
+      return k.replace(INSTRUCTION_ROW, (_m, ref: string, f: string) => `${names(ref) ?? ref}'s ${INSTRUCTION_LABEL[f as InstructionField]} text`);
+    },
     value: (_k, v) => String(v),
     empty: "none",
   },
@@ -636,7 +641,7 @@ function rowsOf(e: StoredEdit): KeptChange[] {
     b.set("", e.value);
   }
   const plain = ROW_WORDS[e.id];
-  const key = (k: string) => plain?.key(k) ?? k;
+  const key = (k: string) => plain?.key(k, changed) ?? k;
   const said = (k: string, v: unknown) => (typeof v === "number" ? plain?.value(k, v) : v === "" ? plain?.empty : undefined) ?? words(v);
   // One change allows one thing: its grant is said once, on its first row.
   const rows: KeptChange[] = changed.slice(0, MAX_ROWS).map((k, i) => ({ field: `${e.id}${k ? `.${k}` : ""}`, label: k ? `${label}: ${key(k)}` : label, from: a.get(k) ?? null, to: b.get(k) ?? null, fromText: said(k, a.get(k)), toText: said(k, b.get(k)), ...(grant && i === 0 ? { grant } : {}) }));

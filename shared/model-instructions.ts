@@ -10,6 +10,7 @@
 // Both answer 409 while the saved file can't be read or is a newer Sova's: a save would be refused, so nothing is shown.
 
 import { EXTRA_PROMPT_MAX } from "./extra-prompt-max";
+import { namedModel } from "./fireworks";
 import { problemOf, type TextRule } from "./form-rules";
 
 /** Which of a model's two texts. */
@@ -34,8 +35,9 @@ export const INSTRUCTIONS_MAX = EXTRA_PROMPT_MAX;
 /** Each field's name on the screen. */
 export const INSTRUCTION_LABEL: Record<InstructionField, string> = { main: "Main chat", subagents: "Subagents" };
 
-/** One box's rule: measured as typed, never trimmed, so the count, the form and the save agree. */
-export const modelInstructionsRule = (ref: string, field: InstructionField): TextRule => ({ kind: "text", label: `${ref}'s ${INSTRUCTION_LABEL[field]} instructions`, max: INSTRUCTIONS_MAX });
+/** One box's rule: measured as typed, never trimmed, so the count, the form and the save agree. `name`: the model as the
+    place that shows the sentence names it, when its list tells two alike apart. */
+export const modelInstructionsRule = (ref: string, field: InstructionField, name = namedModel(ref)): TextRule => ({ kind: "text", label: `${name}'s ${INSTRUCTION_LABEL[field]} instructions`, max: INSTRUCTIONS_MAX });
 
 /** Why `text` can't be `ref`'s `field`, in a sentence, or null. The form shows it under the box; the save refuses with it. */
 export const instructionProblem = (ref: string, field: InstructionField, text: unknown): string | null => problemOf(modelInstructionsRule(ref, field), text);
@@ -63,10 +65,10 @@ export function checkInstructionsPatch(body: unknown): CheckedPatch {
   const models: ModelInstructionsPatch["models"] = {};
   for (const [ref, entry] of Object.entries(body.models)) {
     if (!isModelRef(ref)) return no(`${quoted(ref)} isn't a model: name one as provider/model.`);
-    if (!isRecord(entry)) return no(`${ref}'s instructions must be { main, subagents }, each a text.`);
+    if (!isRecord(entry)) return no(`${namedModel(ref)}'s instructions must be { main, subagents }, each a text.`);
     const fields: ModelInstructionsEntry = {};
     for (const [field, text] of Object.entries(entry)) {
-      if (!isField(field)) return no(`${ref} has no ${quoted(field)} instructions; there are only main and subagents.`);
+      if (!isField(field)) return no(`${namedModel(ref)} has no ${quoted(field)} instructions; there are only main and subagents.`);
       const problem = instructionProblem(ref, field, text);
       if (problem) return no(problem);
       fields[field] = instructionText(text as string);

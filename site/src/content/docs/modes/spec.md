@@ -179,18 +179,20 @@ do, and one line at the end if nothing differs.
 
 ### The agreed list
 
-Before any code, the agent's reply shows the **agreed list** and asks you to correct it. Each line is
-one decision and names the message of yours it came from:
+Before any code, the agent shows you the **agreed list** in a message and asks you to correct it. The
+list starts with what you asked for and each point you said mattered, then your answers. Each line
+names the message of yours it came from:
 
 - **You said** holds your own words, quoted or closely put.
 - **You accepted** is a choice the agent offered. It counts only when you typed the reply yourself,
   after you were shown that exact choice, and the reply answers it.
 
 A "go" or "looks good" accepts what the message it answers showed, and nothing asked elsewhere or
-later. Silence, pressing Land and the agent's own recommendation never count as your answer. Neither
+later. "Your recs" accepts the recommendations you were shown. "Up to you" accepts nothing: it leaves
+those choices to the agent, and they're recorded as its own. Silence, pressing Land and the agent's own recommendation never count as your answer. Neither
 does a message in the chat that you didn't type, such as one from another session or the merge queue.
 
-Everything else sits apart from your decisions. **Left to us** holds what you left open and small
+Everything else sits apart from your decisions. **Left to us** holds what you left open or handed back, and small
 things nobody raised. **Needs you** holds what matters and you haven't answered, and only the work
 that rests on it waits. If you already said to build and nothing needs you, the agent shows the list
 and carries on.

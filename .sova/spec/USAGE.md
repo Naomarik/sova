@@ -145,8 +145,8 @@ Two commands keep a feature to what the user agreed (`pi-config/extensions/spec/
 list and the first wording"):
 
 ```sh
-node $d first-wording composer-paste --root . --write   # once, before the first code edit
-node $d reworded composer-paste --root .                # what changed since, and the user's real reply behind each agreed line
+node $d reworded composer-paste --root .                # the user's messages no agreed line cites, the real reply behind each line, and what was reworded since
+node $d first-wording composer-paste --root . --write   # once, before the first code edit; prints the agreed list for the chat to show the user
 ```
 
 A draft is a proposal. Agreeing on it approves the intent, and makes nothing current. In this repo a

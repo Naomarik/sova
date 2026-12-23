@@ -231,7 +231,10 @@ once, never overwritten or added to) or `nothing-to-save` (the draft adds or cha
 `--write`, refused so or not, it also writes an untracked `.gitignore` in the draft's folder that ignores
 `agreed.md`, `first-wording/` and itself (`localRule`), unless Git ignores them already; an ignore file that
 is there is left as it is (`localRuleLeft`). Until it has run, in a project that keeps its drafts in Git, the
-list counts as an uncommitted file.
+list counts as an uncommitted file. When it saves, and whenever it answers `first-wording-exists`, it also hands the
+chat its list back (`agreed`: `show`, the sentence "Show this list to the user in a message now, before any code.", and
+`text`, `agreed.md` whole; plain output prints both). A list that can't be read is said in one sentence
+(`agreed.state` `unreadable`), as is an empty one (`empty`), and changes nothing else; a draft with no list answers without `agreed`.
 
 **`reworded NAME`** never writes. `promises` has one `state` for each promise the draft or its first wording changes from
 the base, with the prose's `diff` and the `decisions` recorded since: `same`, `reworded`, `added` (changed only
@@ -251,8 +254,11 @@ pi's sessions, as `agree` finds one):
 | `unreadable` | The chat's file can't be read (`why`). |
 
 Who sent a message is read from the marks a session file has: the sender marker beside it, or how a machine's
-message starts. `unlisted` gives the user's messages no line cites, from the first one cited on (all of them when
-none is cited yet). Texts are cut at 2,000 characters (`cut` says so). It says what is there, never whether the
+message starts. `unlisted` gives the user's messages no line cites, oldest first: the first they typed in the
+chat and the newest 40; `unlistedLeftOut` (`count`, `afterFirst`, `message`) says how many were left out between, or
+before them when a line cites that first message. With no `agreed.md` yet, `agreed.state` is `none` and `unlisted` gives what the user has
+said so far in the chat `$SPEC_AGREE_SOURCE` names (`pi-session:<chat id>#…`); without it, `message` says it
+can't tell which chat. Texts are cut at 2,000 characters (`cut` says so). It says what is there, never whether the
 reply agrees. Compare the times too: a message sent seconds after a text may have been typed before it was
 read. Exit 0 whatever it finds; 2 when the draft can't be read.
 

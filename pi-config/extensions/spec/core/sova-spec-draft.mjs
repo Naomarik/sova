@@ -1158,7 +1158,7 @@ async function cmdFirstWording(root, o) {
   };
   const show = (s) => ({ name: o.name, draft: rel, firstWording: at, ids: s.ids, files: s.files, ...(s.problems.length ? { problems: s.problems } : {}) });
   const refuse = async (s, extra) => {
-    if (await exists(join(root, at))) throw new Fail(1, "first-wording-exists", `${at} is already there: the first wording is saved once, and never overwritten or added to`, { written: false, ...show(s), ...extra });
+    if (await exists(join(root, at))) throw new Fail(1, "first-wording-exists", `${at} is already there: the first wording is saved once, and never overwritten or added to`, { written: false, ...show(s), ...extra, ...listToShow(join(root, rel)) });
     if (!s.files.length) throw new Fail(1, "nothing-to-save", `draft ${o.name} adds or changes no promise yet: write its promises first`, { written: false, ...show(s), ...extra });
   };
   if (!o.write) { const s = await survey(); await refuse(s, {}); return { exit: 0, written: false, ...show(s) }; }
@@ -1172,8 +1172,15 @@ async function cmdFirstWording(root, o) {
       for (const f of s.files) { await mkdir(join(tmp, dirname(f)), { recursive: true }); await writeFile(join(tmp, f), s.tree.files.get(f).buf, { flag: "wx" }); }
       await rename(tmp, join(root, at));
     } catch (e) { await rm(tmp, { recursive: true, force: true }); throw e; }
-    return { exit: 0, written: true, ...show(s), ...local };
+    return { exit: 0, written: true, ...show(s), ...local, ...listToShow(join(root, rel)) };
   });
+}
+// The agreed list whole, for the chat to show the user before any code. → {agreed} | {} (the draft has none)
+const SHOW_LIST = "Show this list to the user in a message now, before any code.";
+function listToShow(dir) {
+  const a = readAgreed(dir);
+  if (a.state === "ok" && !a.text.trim()) return { agreed: { state: "empty", message: `${AGREED_FILE} is empty: write the agreed list in it, then show it to the user.` } };
+  return a.state === "none" ? {} : { agreed: a.state === "ok" ? { state: "ok", show: SHOW_LIST, text: a.text } : { state: "unreadable", message: `The agreed list can't be read: ${a.why}.` } };
 }
 
 // Each promise the draft or its first wording changes from the draft's base, against that first wording.
@@ -1230,16 +1237,22 @@ async function cmdReworded(root, o) {
 // The agreed list with the chat's own words behind each line. It says what is there, never whether it agrees.
 function agreedReplies(dir) {
   const a = readAgreed(dir);
-  if (a.state === "none") return { state: "none", message: `This draft has no agreed list (${AGREED_FILE}).` };
-  if (a.state === "unreadable") return { state: "unreadable", message: `The agreed list can't be read: ${a.why}.` };
-  let session = { missing: "the list names no chat its message ids are in" };
-  if (a.chat) {
-    const { file, at } = findSession(a.chat);
-    session = file ? { file } : at.problem ? { unreadable: at.problem } : { missing: "no saved conversation of the chat the list names was found" };
+  if (a.state === "none") {
+    // Its chat is about to write one: what the user has said so far, when the runtime says which chat this is.
+    const none = `This draft has no agreed list (${AGREED_FILE})`, chat = /^pi-session:([^\s#]+)#[^\s#]+$/.exec((process.env[SOURCE_ENV] ?? "").trim())?.[1];
+    if (!chat) return { state: "none", message: `${none}, and I can't tell which chat this is (${SOURCE_ENV} names none), so the user's messages aren't listed.` };
+    const { chatState, why, unlisted, leftOut } = repliesOf([], chatFile(chat));
+    return { state: "none", chat, chatState, message: `${none}${why ? `; ${why}` : ""}.`, unlisted, ...leftOutOf(leftOut) };
   }
-  const { chatState, why, lines, unlisted } = repliesOf(a.lines, session);
-  return { state: "ok", chat: a.chat, chatState, ...(why ? { message: `${why[0].toUpperCase()}${why.slice(1)}.` } : a.lines.length ? {} : { message: "The list holds no numbered line (- A1. …)." }), lines, unlisted };
+  if (a.state === "unreadable") return { state: "unreadable", message: `The agreed list can't be read: ${a.why}.` };
+  const { chatState, why, lines, unlisted, leftOut } = repliesOf(a.lines, a.chat ? chatFile(a.chat) : { missing: "the list names no chat its message ids are in" });
+  return { state: "ok", chat: a.chat, chatState, ...(why ? { message: `${why[0].toUpperCase()}${why.slice(1)}.` } : a.lines.length ? {} : { message: "The list holds no numbered line (- A1. …)." }), lines, unlisted, ...leftOutOf(leftOut) };
 }
+function chatFile(chat) {
+  const { file, at } = findSession(chat);
+  return file ? { file } : at.problem ? { unreadable: at.problem } : { missing: "no saved conversation of that chat was found" };
+}
+const leftOutOf = (x) => (x ? { unlistedLeftOut: { ...x, message: `${x.count} message${x.count === 1 ? " is" : "s are"} left out ${x.afterFirst ? "between the first and the newest ones" : "before these, the newest"}.` } } : {});
 
 // Words that never make a phrase on their own ("the count", "is shown" say nothing about one claim).
 const STOP = new Set(("a an and are as at be been but by can each for from has have if in into is it its no not of on or so such " +
@@ -3081,7 +3094,8 @@ function human(out) {
     for (const m of out.meta) L.push(`── manifest ${m.key}`, ...m.diff);
   }
   if (out.command === "first-wording" && out.files) L.push(`first-wording ${out.name}: ${out.ids.length} promise(s) in ${out.files.length} file(s) ${out.written ? `saved in ${out.firstWording}` : out.findings.length ? "(nothing written)" : "(nothing written — pass --write to save them)"}`,
-    ...out.files.map((f) => `  ${f}`), ...(out.localRule ? [`kept out of Git by ${out.localRule}`] : []), ...(out.localRuleLeft ? [`${out.localRuleLeft} was already there and doesn't ignore them: left as it is`] : []));
+    ...out.files.map((f) => `  ${f}`), ...(out.localRule ? [`kept out of Git by ${out.localRule}`] : []), ...(out.localRuleLeft ? [`${out.localRuleLeft} was already there and doesn't ignore them: left as it is`] : []),
+    ...(out.agreed?.message ? [out.agreed.message] : out.agreed ? ["", out.agreed.show, "", ...out.agreed.text.replace(/\n$/, "").split("\n"), ""] : []));
   if (out.command === "reworded" && out.promises) {
     L.push(`reworded ${out.name}: ${Object.entries(out.counts).map(([k, n]) => `${n} ${k}`).join(", ") || "no promise changed"}`, ...(out.message ? [out.message] : []));
     for (const p of out.promises) L.push(`── ${p.id}${p.title ? ` — ${p.title}` : ""} [${p.state}]${p.why ? `: ${p.why}` : ""}`, ...(p.diff ?? []), ...(p.decisions ?? []).map((d) => `  decision since: ${d.statement} (${d.basis}${d.by ? `, by ${d.by}` : ""})`));
@@ -3146,7 +3160,7 @@ function human(out) {
 
 // `reworded`'s agreed list, for a reader: each line, then what each message it cites holds.
 function agreedLines(a) {
-  const L = ["", `agreed list${a.chat ? ` (chat ${a.chat})` : ""}`, ...(a.message ? [a.message] : [])];
+  const L = ["", `${a.state === "none" ? "no agreed list" : "agreed list"}${a.chat ? ` (chat ${a.chat})` : ""}`, ...(a.message ? [a.message] : [])];
   const block = (label, x) => [`     ${label}${x.cut ? ` (${x.cut})` : ""}:`, ...x.text.split("\n").map((l) => `     | ${l}`)];
   const shown = new Map(); // each message whole once, under the first line that cites it
   for (const l of a.lines ?? []) {
@@ -3160,8 +3174,9 @@ function agreedLines(a) {
       for (const q of s.before?.questions ?? []) L.push(`     the alignment asked, ${s.before.questionsAt}: ${q.ask}`, ...q.options.map((x) => `     | ${x}`), ...(q.recommended ? [`     recommended: ${q.recommended}`] : []));
     }
   }
-  if (a.unlisted?.length) L.push("", "the user's messages no line cites");
-  for (const u of a.unlisted ?? []) L.push(...block(`${u.id}, ${u.at}`, u));
+  if (a.unlisted?.length) L.push("", a.state === "none" ? "the user's messages so far" : "the user's messages no line cites");
+  const cutAt = a.unlistedLeftOut ? (a.unlistedLeftOut.afterFirst ? 1 : 0) : -1; // said where they were
+  for (const [i, u] of (a.unlisted ?? []).entries()) L.push(...(i === cutAt ? [`     … ${a.unlistedLeftOut.message}`] : []), ...block(`${u.id}, ${u.at}`, u));
   return L;
 }
 

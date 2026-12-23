@@ -1519,13 +1519,15 @@ hashes are not on master; they are listed only to map old references.
 - Changed:
   - `AGREED.md` (new, chats only, 1,000 words, its cap): the list, the first wording, the division, the check, the card
     of differences. `WRITING.md` names it and drops a few words to stay under its cap (1,289 of 1,290).
-  - `mode/prompt.ts`: `SPEC_AGREED_PARAGRAPH` (140 words, cap 150) after a chat's spec block; never a worker's, nor where
+  - `mode/prompt.ts`: `SPEC_AGREED_PARAGRAPH` (148 words, cap 150) after a chat's spec block; never a worker's, nor where
     the chat's tools run on another machine. `spec-mode.md` is unchanged.
   - `mode/spec-guard.ts`: a chat's hand-over is `WRITING.md`, then `AGREED.md`, tracked apart; a compaction re-arms both.
   - `core/sova-spec-draft.mjs`: `first-wording NAME [--write]` saves the promises as first written, once, and keeps
     the list and that copy out of Git with an untracked `.gitignore` in the draft's folder; `reworded NAME` compares them
     with the draft now and shows the real message behind each agreed line (`core/agreed.mjs`, `core/replies.mjs`,
-    new). A folder that holds only these files is no draft to any command (`core/layout.mjs` `onlyKeptBeside`).
+    new). It also gives the user's messages no line cites: the chat's first message and the newest 40, saying how many
+    it left out between, also before there is a list (the chat is then the one `SPEC_AGREE_SOURCE` names).
+    `first-wording --write` prints the list with one sentence: show it to the user before any code. A folder that holds only these files is no draft to any command (`core/layout.mjs` `onlyKeptBeside`).
   - `subagents/agreed-handout.ts`, `mode/agreed-watch.ts` (new): Sova hands each spec worker the list and its
     promises, word for word, and tells a worker with a census when they change. A team that builds from a list is always
     briefed by its coordinator, whatever the Team briefing setting is; the setting's hint says so.
@@ -1533,8 +1535,19 @@ hashes are not on master; they are listed only to map old references.
     and copy only those, and no copy or restore of a draft loses the rest. Rebuilding a conversation's draft used to
     delete its whole folder; it now keeps them too.
   - `DRAFTS.md`, `README.md`, `core/README.md`, `MODE.md`, `.sova/spec/USAGE.md`, the site's Spec and Teams pages.
+- The first run with a real model (DeepSeek V4.1 Flash), on the first build (1bb104b31), found three faults:
+  - The list left out the user's opening request, and `reworded` didn't show it: it gave only messages from the first
+    cited one on, and none before there was a list. It now gives earlier ones too, and `AGREED.md` starts the list with
+    the request and each point the user said mattered.
+  - The user handed the remaining choices back ("the rest is up to you"), and the list gained six "You accepted" lines
+    for them. The likely cause: align's instructions let a go-ahead take the chat's recommendations, so the chat ran
+    `accept` on those six questions. `AGREED.md` now says that handing a choice back accepts nothing: those choices are
+    Left to us, and the chat runs `decide` on them as `delegated`, never `accept` or `accept_all`; "your recs" accepts
+    what was shown. Align's own text is unchanged; changing it is a possible follow-up.
+  - The chat didn't show the user the list in a message before code. `first-wording --write` now prints it and says to.
+  - No model has run the changed texts and commands yet, so whether the fixes work is open.
 - Limits:
-  - Everything asked of a chat or a worker is instruction; nothing enforces it, and no real model has followed it yet.
+  - Everything asked of a chat or a worker is instruction, and nothing enforces it.
   - Where a project keeps drafts in Git, the list counts as an uncommitted file until `first-wording --write` has run,
     and still does where the draft's folder already has an ignore file that doesn't cover it.
   - A coordinator whose members' work trees hold two differing copies of one draft isn't told of a later change to the second.

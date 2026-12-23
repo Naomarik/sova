@@ -4,6 +4,8 @@
 import { readFileSync } from "node:fs";
 
 export const CUT = 2000;
+/** Uncited messages given: the first the user typed in the chat, and this many of the newest. */
+export const UNLISTED_MAX = 40;
 const obj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const n = (x) => x.toLocaleString("en-US");
 /** At most CUT characters of a text, its start or its end, saying so when some is left out. */
@@ -102,8 +104,9 @@ function questionsIn(args) {
 
 /**
  * The replies behind `lines` (parseAgreed's), looked up in `session`: {file} | {missing: why} | {unreadable: why}.
- * `unlisted`: the user's messages on the chat's branch from the first cited one on (all when none is cited) that no line cites.
- * → {chatState: "found" | "not-found" | "unreadable", why?, lines: [{id, kind, state, text, sources}], unlisted}
+ * `unlisted`: the user's messages on the chat's branch that no line cites, oldest first: the first they typed there (unless
+ * a line cites it) and the newest UNLISTED_MAX; `leftOut`, when there are more: how many, and whether they follow that first.
+ * → {chatState: "found" | "not-found" | "unreadable", why?, lines: [{id, kind, state, text, sources}], unlisted, leftOut?: {count, afterFirst}}
  */
 export function repliesOf(lines, session) {
   let s = null, bad = session.file ? null : session.missing !== undefined ? { state: "not-found", why: session.missing } : { state: "unreadable", why: session.unreadable };
@@ -126,10 +129,8 @@ export function repliesOf(lines, session) {
     return { id: l.id, kind: l.kind, state: l.replaced ? "replaced" : sources.length ? "cited" : "unsourced", text: l.text, sources: l.replaced ? l.sources.map((id) => ({ id })) : sources };
   });
   if (bad) return { chatState: bad.state, why: bad.why, lines: out, unlisted: [] };
-  const first = [...cited].map((id) => s.byId.get(id).timestamp ?? "").sort()[0];
-  // A list that cites nothing yet gets them all, so its chat can find the ids.
-  const from = cited.size ? s.chain.findIndex((e) => cited.has(e.id) || (isUserRole(e) && first && (e.timestamp ?? "") >= first)) : 0;
-  const unlisted = from < 0 ? [] : s.chain.slice(from).filter((e) => isUserRole(e) && !cited.has(e.id) && !senderOf(s, e))
-    .map((e) => ({ id: e.id, at: e.timestamp ?? null, ...clip(ownWords(contentText(e.message.content))) }));
-  return { chatState: "found", lines: out, unlisted };
+  const typed = s.chain.filter((e) => isUserRole(e) && !senderOf(s, e)), uncited = typed.filter((e) => !cited.has(e.id));
+  const first = uncited.length && uncited[0] === typed[0] ? [uncited[0]] : [], rest = uncited.slice(first.length), count = Math.max(0, rest.length - UNLISTED_MAX);
+  const unlisted = [...first, ...rest.slice(count)].map((e) => ({ id: e.id, at: e.timestamp ?? null, ...clip(ownWords(contentText(e.message.content))) }));
+  return { chatState: "found", lines: out, unlisted, ...(count ? { leftOut: { count, afterFirst: first.length > 0 } } : {}) };
 }

@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { buildMinorPrompt, SPEC_CORE_SHELL, SPEC_INSTRUCTIONS, SPEC_INSTRUCTIONS_FOLD } from "./minor.ts";
+import { ALIGN_OPS, DECISION_BASES } from "./align.ts";
 import { SPEC_AGREED_PARAGRAPH } from "./prompt.ts";
 import { coreDir } from "./spec-guard.ts";
 
@@ -98,7 +99,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	const { parseAgreed } = await import("../spec/core/agreed.mjs");
 	const example = parseAgreed(agreed.match(/^```\n([\s\S]*?)^```$/m)![1]!);
 	assert.ok(example.chat, "it names the chat its ids are in");
-	assert.deepEqual(example.lines.map((l) => [l.id, l.kind, l.replaced]), [["A1", "said", true], ["A2", "accepted", false], ["A3", "said", false]]);
+	assert.deepEqual(example.lines.map((l) => [l.id, l.kind, l.replaced]), [["A1", "said", false], ["A2", "said", true], ["A3", "accepted", false], ["A4", "said", false]]);
 	for (const line of example.lines) assert.equal(line.sources.length, 1, `${line.id} cites its message`);
 	// The commands it tells a chat to run.
 	const usage = spawnSync(process.execPath, [fileURLToPath(new URL("../spec/core/sova-spec-draft.mjs", import.meta.url)), "--no-such-flag"], { encoding: "utf8" });
@@ -107,13 +108,28 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 		assert.match(`${usage.stdout}${usage.stderr}`, new RegExp(`[<|] ?${cmd}[ >|]`), `${cmd} is a draft command`);
 	}
 	// A refused done or Land says "commit or remove" an uncommitted file, here the list's only copy, without naming it: the right answer is the command that takes it out of Git's sight.
-	assert.match(agreed, /If `git status` lists `agreed\.md` or its folder, run it again; never commit or delete the list\./);
+	assert.match(agreed, /If `git status` lists `agreed\.md` or its folder, run `first-wording <name> --write` again; never commit or delete the list\./);
 	// A worker that ended with its question isn't running, so nothing but the chat takes the answer back to it; and a chat that built alone has no division to check.
 	assert.match(agreed, /Pass the answer to whoever stopped; restart an ended worker\./);
 	assert.match(agreed, /^2\. If divided: has every changed promise a worker and a report/m);
 	// The closing lists never lengthen a reply that names a card (align's rule: a sentence or two): the card's findings carry them, a reply only where there is no card.
-	assert.match(agreed, /The card is the whole report: its findings carry \*\*Choices made\*\*[^.]*\*\*Reworded\*\* \(which, why\) and anything unchecked\. Your reply is a sentence or two naming it\./);
+	assert.match(agreed, /The card is the whole report: its findings carry \*\*Choices made\*\*[^.]*\*\*Reworded\*\* \(which, why\) and anything unchecked\. Your reply only names it\./);
 	assert.match(agreed, /With no card, your reply carries those two and \*\*Still open\*\* \(unanswered, unchecked\), leaving out empty lists;/);
+	// What the first real run got wrong (spec/tests/fixtures/handed-back.md is its right list, for the chat agreed-list.test.mjs holds):
+	// a card of nine questions was answered "q4: yes. The rest is up to you. Go ahead.", and six more were written down as accepted,
+	// with no line for the opening request and the list never shown. Only the text and the format are checked here, never what a model does with them.
+	const real = readFileSync(new URL("../spec/tests/fixtures/handed-back.md", import.meta.url), "utf8");
+	assert.deepEqual(parseAgreed(real).lines.map((l) => [l.id, l.kind, l.sources]), [["A1", "said", ["aaaaaa01"]], ["A2", "accepted", ["aaaaaa02"]]]);
+	assert.deepEqual(real.slice(real.indexOf("Left to us")).match(/^- q\d/gm), ["- q1", "- q2", "- q3", "- q5", "- q6", "- q7", "- q8", "- q9"]);
+	assert.match(agreed, /\*\*"Up to you" or "whatever you think" accepts nothing\*\*: those choices go under Left to us, recorded as `delegated`; with align on, `decide` them with that basis, never `accept` or `accept_all`\. "Your recs" accepts the recommendations you showed\./);
+	assert.match(agreed, /Start with their opening request, a line for each point they said mattered, then their answers\./);
+	assert.match(agreed, /run `first-wording <name> --write` and \*\*show the user the list it prints, in a message before any code\*\*/);
+	assert.match(SPEC_AGREED_PARAGRAPH, /show it in a message before any code\./, "every turn: shown first, not in a reply that comes after the build");
+	assert.match(SPEC_AGREED_PARAGRAPH, /"up to you" accepts nothing\./);
+	assert.match(agreed, /^Left to us \(ef56ab78, "the rest is up to you"\): file name, time zone\.$/m, "the example names what was handed back, so the user can correct it");
+	// The names it gives a chat for the card are the align tool's own.
+	for (const op of ["decide", "accept", "accept_all"] as const) assert.ok(ALIGN_OPS.includes(op), `${op} is an align op`);
+	assert.ok(DECISION_BASES.includes("delegated"));
 	// What the first try got wrong: a chat listed its own suggestion as the user's. The conditions stay whole, in the file and in the paragraph.
 	assert.match(agreed, /only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it\./);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\*/);

@@ -39,7 +39,7 @@ to assert that those decisions have been implemented.
 | `core/README.md` | The core's reference: commands, exit codes, the manifest format it reads, evidence states |
 | `core/sova-spec-draft.mjs` | Drafts: full-copy proposals of `.sova/spec`, their evidence, and guarded promotion into the current docs |
 | `core/agreed.mjs`, `core/agreed.d.mts` | What a chat keeps beside a draft: the agreed list read into its lines, the promises a draft changes with their words, and the drafts of a work tree that hold a list. For `reworded` and Sova's hand-out to workers; no landing reads a draft through it |
-| `core/replies.mjs` | The user's real reply behind each agreed line, read from the chat's saved conversation, for `reworded` |
+| `core/replies.mjs` | The user's real reply behind each agreed line, and the messages no line cites, read from the chat's saved conversation, for `reworded` |
 | `DRAFTS.md` | The draft workflow's reference |
 | `WRITING.md` | The writing procedure: the spec mode's second part, read before the first behavior-changing edit (`$core/../WRITING.md`) and handed over once per chat by the census note or an alignment's go-ahead |
 | `AGREED.md` | For chats: the agreed list, from writing it to showing each difference (`$core/../AGREED.md`); handed over after `WRITING.md`, never to a worker |

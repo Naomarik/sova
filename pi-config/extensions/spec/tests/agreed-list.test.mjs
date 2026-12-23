@@ -20,8 +20,10 @@ process.on("exit", () => { for (const r of roots) { spawnSync("chmod", ["-R", "u
 const put = (root, rel, text) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), text); };
 const env = (root) => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GIT_|SOVA_|PI_|SPEC_AGREE)/.test(k))), HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "home") });
 const git = (root, ...a) => { const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-C", root, ...a], { encoding: "utf8", env: env(root) }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
-function run(root, ...args) {
-  const r = spawnSync(process.execPath, [CLI, ...args, "--root", root, "--json"], { encoding: "utf8", cwd: root, env: env(root) });
+const run = (root, ...args) => runWith(root, {}, ...args);
+const plain = (root, more, ...args) => spawnSync(process.execPath, [CLI, ...args, "--root", root], { encoding: "utf8", cwd: root, env: { ...env(root), ...more } }).stdout;
+function runWith(root, more, ...args) {
+  const r = spawnSync(process.execPath, [CLI, ...args, "--root", root, "--json"], { encoding: "utf8", cwd: root, env: { ...env(root), ...more } });
   const j = JSON.parse(r.stdout);
   assert.equal(r.status, j.exit);
   return j;
@@ -253,9 +255,9 @@ test("behind each agreed line: what the user typed and what they had been shown,
   assert.deepEqual([src.A2.by, src.A3.by, src.A4.by, src.A7.by], ["a wake-up", "the Overseer", "another session", "the agent"]);
   assert.equal(src.A5.undone, true);
   assert.deepEqual([src.A6.text.length, src.A6.cut, src.A6.before.text], [2000, "the first 2,000 of 2,500 characters", "Plan two."]);
-  assert.deepEqual(a.unlisted.map((u) => u.id), ["aaaaaa07"]);
+  assert.deepEqual(a.unlisted.map((u) => u.id), ["aaaaaa00", "aaaaaa07"], "what was said before the first cited message shows too");
   const text = spawnSync(process.execPath, [CLI, "reworded", "feat", "--root", root], { encoding: "utf8", env: env(root) }).stdout;
-  assert.match(text, /the user's messages no line cites\n.*aaaaaa07/);
+  assert.match(text, /the user's messages no line cites\n.*aaaaaa00/);
 });
 
 test("the chat is looked for in a chat's home and pi's sessions; a worker's brief is no reply; what can't be looked up is said", () => {
@@ -273,6 +275,83 @@ test("the chat is looked for in a chat's home and pi's sessions; a worker's brie
   rmSync(join(root, DIR, "agreed.md"));
   const { exit, agreed } = run(root, "reworded", "feat");
   assert.deepEqual([exit, agreed.state], [0, "none"]);
+});
+
+/** A case like the first real run, its request invented: an opening request, a card of nine questions, one answer. */
+const REAL = { ask: "Build a page that lists my notes by day, with a search box.", go: "q4: yes. The rest is up to you. Go ahead." };
+const realChat = (root) => chat(root, "chat-real", [
+  user("aaaaaa01", REAL.ask),
+  agent("bbbbbb01", "Nine questions before I start.", [{ op: "create", questions: Array.from({ length: 9 }, (_, i) => ({ topic: `T${i + 1}`, ask: `Question ${i + 1}?`, options: [{ label: "yes" }, { label: "no" }], recommendation: { choice: "yes" } })) }]),
+  user("aaaaaa02", REAL.go),
+]);
+
+test("the opening request shows: before there is a list, by the chat the runtime names, and when the list cites only the answer", () => {
+  const root = project(), SOURCE = { SPEC_AGREE_SOURCE: "pi-session:chat-real#aaaaaa02" };
+  realChat(root);
+  const early = runWith(root, SOURCE, "reworded", "feat").agreed;
+  assert.deepEqual([early.state, early.chat, early.unlisted.map((u) => [u.id, u.text])], ["none", "chat-real", [["aaaaaa01", REAL.ask], ["aaaaaa02", REAL.go]]]);
+  assert.match(plain(root, SOURCE, "reworded", "feat"), /the user's messages so far\n.*aaaaaa01.*\n.*lists my notes by day/);
+  for (const env of [{}, { SPEC_AGREE_SOURCE: "https://example.com/1" }, { SPEC_AGREE_SOURCE: "" }]) {
+    const none = runWith(root, env, "reworded", "feat").agreed;
+    assert.deepEqual([none.state, none.unlisted], ["none", undefined]);
+    assert.match(none.message, /can't tell which chat/);
+  }
+  assert.equal(runWith(root, { SPEC_AGREE_SOURCE: "pi-session:chat-gone#aaaaaa02" }, "reworded", "feat").agreed.chatState, "not-found");
+  put(root, `${DIR}/agreed.md`, 'Replies are message ids in chat chat-real.\n\n- A1. You accepted (aaaaaa02, "q4: yes", replying to question 4 of al_1): yes\n');
+  const a = run(root, "reworded", "feat").agreed;
+  assert.deepEqual([a.unlisted.map((u) => u.id), a.lines[0].sources[0].before.questions.length], [["aaaaaa01"], 9]);
+  assert.match(plain(root, {}, "reworded", "feat"), /the user's messages no line cites\n.*aaaaaa01/);
+  // The list as AGREED.md has a chat write it for this case: nothing the user said is left off, nothing is theirs that isn't.
+  put(root, `${DIR}/agreed.md`, readFileSync(join(HERE, "fixtures/handed-back.md"), "utf8"));
+  const good = run(root, "reworded", "feat").agreed;
+  assert.deepEqual([good.lines.map((l) => [l.id, l.kind, ...l.sources.map((x) => x.state)]), good.unlisted], [[["A1", "said", "user"], ["A2", "accepted", "user"]], []]);
+});
+
+test("the chat's first message and the newest 40 uncited ones are listed, with how many were left out, and where", () => {
+  const root = project(), id = (i) => `aaaa${String(i).padStart(4, "0")}`;
+  const at = (n, cite) => {
+    chat(root, "chat-long", Array.from({ length: n }, (_, i) => user(id(i), `message ${i}`)));
+    put(root, `${DIR}/agreed.md`, `Replies are message ids in chat chat-long.\n- A1. You said (${id(cite)}): x\n`);
+    return run(root, "reworded", "feat").agreed;
+  };
+  const whole = at(42, 41); // 41 uncited: the first and 40
+  assert.deepEqual([whole.unlisted.length, whole.unlistedLeftOut], [41, undefined]);
+  const cited = at(44, 0); // the first is cited, so it isn't listed: 43 uncited
+  assert.deepEqual([cited.unlisted.length, cited.unlisted[0].id, cited.unlistedLeftOut.count, cited.unlistedLeftOut.message], [40, id(4), 3, "3 messages are left out before these, the newest."]);
+  const cut = at(44, 43);
+  assert.deepEqual([cut.unlisted.length, cut.unlisted[0].id, cut.unlisted[1].id, cut.unlistedLeftOut.count], [41, id(0), id(3), 2]);
+  assert.match(plain(root, {}, "reworded", "feat"), /\| message 0\n.*2 messages are left out between the first and the newest ones\.\n.*aaaa0003/);
+});
+
+test("first-wording --write hands the chat its list to show, whole, when it saves and when it had; a draft with none answers as before", () => {
+  const SHOW = "Show this list to the user in a message now, before any code.", LIST = 'Replies are message ids in chat chat-real.\n\n- A1. You said (aaaaaa01): "by day"\n\nLeft to us: names.\n';
+  const none = project();
+  say(none, A("Lede.", "One does X, faster."));
+  for (const out of [run(none, "first-wording", "feat", "--write"), run(none, "first-wording", "feat", "--write")]) assert.equal("agreed" in out, false);
+  assert.doesNotMatch(plain(none, {}, "first-wording", "feat", "--write"), /agreed|Show this/);
+
+  const root = project();
+  put(root, `${DIR}/agreed.md`, LIST);
+  const early = run(root, "first-wording", "feat", "--write");
+  assert.deepEqual([early.findings[0].code, "agreed" in early], ["nothing-to-save", false]);
+  say(root, A("Lede.", "One does X, faster."));
+  assert.equal("agreed" in run(root, "first-wording", "feat"), false, "a preview of what it would save shows nothing");
+  const saved = run(root, "first-wording", "feat", "--write"), again = run(root, "first-wording", "feat", "--write");
+  assert.deepEqual([saved.exit, saved.agreed], [0, { state: "ok", show: SHOW, text: LIST }]);
+  assert.deepEqual([again.exit, again.findings[0].code, again.agreed], [1, "first-wording-exists", saved.agreed]);
+  assert.deepEqual(run(root, "first-wording", "feat").agreed, saved.agreed, "nor does it matter there whether it was asked to write");
+  assert.ok(plain(root, {}, "first-wording", "feat", "--write").includes(`${SHOW}\n\n${LIST}`));
+  put(root, `${DIR}/agreed.md`, " \n\n");
+  const empty = run(root, "first-wording", "feat", "--write");
+  assert.deepEqual([empty.exit, empty.agreed], [1, { state: "empty", message: "agreed.md is empty: write the agreed list in it, then show it to the user." }], "nothing to show is never shown as a list");
+  for (const [what, make] of Object.entries(RUBBISH)) {
+    if (what === "no permission" && process.getuid?.() === 0) continue;
+    wipe(join(root, DIR, "agreed.md")); wipe(join(root, DIR, "first-wording"));
+    make(join(root, DIR, "agreed.md"));
+    const out = run(root, "first-wording", "feat", "--write");
+    assert.deepEqual([out.exit, out.written, out.agreed.state], [0, true, "unreadable"], what);
+    assert.match(out.agreed.message, /^The agreed list can't be read: [^.]+\.$/, what);
+  }
 });
 
 test("the marks that say someone else sent a message are the ones `worktree land` goes by, and more", () => {

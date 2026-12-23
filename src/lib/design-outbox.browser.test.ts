@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DesignWaiting } from "../../shared/design";
 import type { TranscriptItem, UploadResult } from "../../shared/protocol";
-import { cameBackShort, createOutbox, HANDOVER_MS, nextHeld, NOTHING_HELD, OTHERS_WAIT_MS, outboxOf, QUEUED_GONE_MS, waitingItem, waitingRows, type Held, type OutboxApi } from "./design-outbox";
+import { cameBackShort, createOutbox, HANDOVER_MS, nextHeld, NOTHING_HELD, OTHERS_WAIT_MS, outboxOf, QUEUED_GONE_MS, waitingItem, waitingRows, type BoxDrafts, type Held, type OutboxApi } from "./design-outbox";
 import { chatBarLine, latestMessageRow } from "./design-chat-bar";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
@@ -140,11 +140,13 @@ test("words go back to the page that sent them: it takes them at once, another p
   sender.box.setText("words k1");
   sender.box.send(sender.api);
   assert.equal(sender.box.settle(list("k1"), sender.api), null);
+  await tick();
   assert.deepEqual([sender.box.text(), sender.taken], ["words k1", ["k1"]]);
   const other = rig();
   assert.equal(other.box.settle(list("k1"), other.api), OTHERS_WAIT_MS);
   assert.deepEqual([other.box.text(), other.taken], ["", []], "left to its sender first");
   assert.equal(other.settleOthers(list("k1")), null);
+  await tick();
   assert.deepEqual([other.box.text(), other.taken], ["words k1", ["k1"]], "the sender is gone: they aren't lost");
 });
 
@@ -177,13 +179,109 @@ test("Remove: the words return with no reason; taken in the same moment they don
   }
 });
 
-test("another sender's undelivered message is only taken off the list: nothing enters the box, gone already is fine", async () => {
-  const main = rig({ takeBack: async (key) => ({ removed: w(key, { by: "main", state: "undelivered" }) }) });
-  await main.box.remove("m", main.api, { undelivered: true });
-  assert.deepEqual([main.box.text(), main.box.error()], ["", ""]);
+test("another sender's message, queued or undelivered, is only taken off the list: nothing enters the box, gone already is fine", async () => {
+  for (const by of ["main", "coordinator"] as const)
+    for (const state of ["queued", "undelivered"] as const) {
+      const other = rig({ takeBack: async (key) => ({ removed: w(key, { by, state, images: ["/x/1.png"] }) }) });
+      other.box.setText("typed");
+      await other.box.remove("m", other.api, { undelivered: state === "undelivered" });
+      assert.deepEqual([other.box.text(), other.box.images().length, other.box.error()], ["typed", 0, ""]);
+    }
   const gone = rig({ takeBack: async () => Promise.reject(http(404)) });
   await gone.box.remove("m", gone.api, { undelivered: true });
   assert.deepEqual([gone.box.text(), gone.box.error()], ["", ""]);
+});
+
+/** The server's copy of one box: what a page load finds there. */
+function shelf() {
+  let kept: { text: string; images: UploadResult[] } = { text: "", images: [] };
+  const s = {
+    kept: () => [kept.text, kept.images.map((x) => x.path)],
+    refuse: false,
+    drafts: {
+      load: async () => kept,
+      save: async (d) => {
+        if (s.refuse) throw http(500);
+        kept = structuredClone(d);
+      },
+    } as BoxDrafts,
+  };
+  return s;
+}
+
+test("words that came back undelivered outlive a reload: saved, images too, before the server's copy is given up", async () => {
+  const store = shelf();
+  const atAck: unknown[] = [];
+  const { api } = rig({ takeBack: async (key) => (atAck.push(store.kept()), { removed: w(key) }) });
+  let now = 0;
+  const page = () => createOutbox({ drafts: store.drafts, pause: async () => {}, clock: () => now });
+  const box = page();
+  await tick();
+  box.setText("typed since");
+  const list = [w("a", { state: "undelivered", error: "It was stopped.", images: ["/a.png"] }), w("b", { state: "undelivered" })];
+  now += box.settle(list, api)!;
+  box.settle(list, api);
+  await tick();
+  const whole = ["words a\n\nwords b\n\ntyped since", ["/a.png"]];
+  assert.deepEqual(atAck, [whole, whole]);
+  // The reload: the server no longer lists them.
+  const next = page();
+  next.settle([], api);
+  await tick();
+  assert.deepEqual([next.text(), next.images().map((x) => x.path)], whole);
+});
+
+test("words the server couldn't save are not acknowledged, so the next page load gets them again", async () => {
+  const store = shelf();
+  store.refuse = true;
+  const { api, taken } = rig();
+  let refreshed = 0;
+  const box = createOutbox({ drafts: store.drafts, pause: async () => {}, key: () => "k1" });
+  await tick();
+  box.setText("words k1");
+  box.send(api);
+  const list = [w("k1", { state: "undelivered" })];
+  box.settle(list, { ...api, refresh: () => void refreshed++ });
+  await tick();
+  assert.deepEqual([box.text(), taken, refreshed], ["words k1", [], 1]);
+  store.refuse = false;
+  box.settle(list, api);
+  await tick();
+  assert.deepEqual([box.text(), taken, store.kept()], ["words k1", ["k1"], ["words k1", []]]);
+});
+
+test("nothing is acknowledged or saved over the last page load's words before they are read, and a failed read is asked again", async () => {
+  const store = shelf();
+  await store.drafts.save({ text: "from before", images: [] });
+  let answer!: (e: unknown) => void;
+  let reads = 0;
+  const box = createOutbox({ drafts: { ...store.drafts, load: () => (reads++ ? store.drafts.load() : new Promise((_, no) => (answer = no))) }, pause: async () => {}, key: () => "k1" });
+  const { api, taken } = rig();
+  box.setText("words k1");
+  box.send(api);
+  box.setText("typed");
+  box.flush();
+  const list = [w("k1", { state: "undelivered" })];
+  assert.ok(box.settle(list, api)! > 0);
+  await tick();
+  assert.deepEqual([box.text(), taken, store.kept()[0]], ["typed", [], "from before"]);
+  answer(http(0));
+  await tick();
+  assert.equal(box.settle(list, api), null);
+  await tick();
+  assert.deepEqual([box.text(), taken, store.kept()[0]], ["words k1\n\nfrom before\n\ntyped", ["k1"], "words k1\n\nfrom before\n\ntyped"]);
+});
+
+test("a page going away saves what was typed at once; a sent box is saved empty", async () => {
+  const store = shelf();
+  const box = createOutbox({ drafts: store.drafts });
+  await tick();
+  box.setText("half a thought");
+  box.flush();
+  assert.equal(store.kept()[0], "half a thought");
+  box.send(rig().api);
+  box.flush();
+  assert.equal(store.kept()[0], "");
 });
 
 test("each target of each chat has its own box, and it is the same one when the view opens again", () => {
@@ -240,9 +338,11 @@ test("one taken back, here or by its sender's other page, leaves nothing behind"
   assert.equal(rows(step(step(NOTHING_HELD, [w("a", { state: "undelivered" })]), []), []).length, 0);
 });
 
-test("others' waiting words show without a Remove until they are undelivered; one with its session already has none", () => {
-  const held = step(NOTHING_HELD, [w("a", { by: "main", where: "main" }), w("b", { by: "coordinator" }), w("c", { handed: true }), w("d", { where: "refine" }), w("e", { by: "main", state: "undelivered" })]);
-  assert.deepEqual(rows(held, []).map((r) => r.canRemove), [false, false, false, true, true]);
+test("every Queued message has a Remove, whoever sent it, until its session has it; an undelivered one only when it isn't yours", () => {
+  for (const by of ["user", "main", "coordinator"] as const) {
+    const held = step(NOTHING_HELD, [w("a", { by }), w("b", { by, handed: true }), w("c", { by, state: "sending", handed: true }), w("d", { by, state: "undelivered" })]);
+    assert.deepEqual(rows(held, []).map((r) => r.canRemove), [true, false, false, by !== "user"], by);
+  }
 });
 
 test("the main chat's images are counted, never drawn from paths this page may not read", () => {

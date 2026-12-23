@@ -25,6 +25,8 @@ interface DiskState {
   internal?: Record<string, DesignInternal>;
   /** Messages not taken yet, oldest first: per design by its label, and the Creative Director's (server/design/waiting.ts). */
   waiting?: Record<string, HeldMessage[]>;
+  /** What the main chat passed on and a person removed before it was delivered, until its next lookbook call has said so. */
+  removedPassOns?: { key: string; text: string }[];
   /** The keys that left each line lately, with the digest of the exact text a listed one's session was given, and the
       upload paths of the images a person attached: a session whose model reads no pictures keeps none itself. */
   sent?: Record<string, { key: string; at: string; body?: string; images?: string[] }[]>;

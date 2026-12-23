@@ -200,7 +200,11 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
   const withPromptItems = (list: TranscriptItem[]) => mergeHistory(list, promptItems().rows, promptItems().folded);
   // The box and what it sent belong to the design (or the Creative Director), not to this view.
   const target: OutboxTarget = untrack(() => (props.target.kind === "design" ? { kind: "design", label: props.target.label } : { kind: "coordinator" }));
-  const box = outboxOf(untrack(() => props.path), target, announce);
+  const saved = untrack(() => props.store.api);
+  const box = outboxOf(untrack(() => props.path), target, announce, {
+    load: () => saved.boxDraft(target).then((d) => ({ text: d.text, images: d.attachments })),
+    save: (d, leaving) => saved.saveBoxDraft(target, { text: d.text, attachments: d.images }, leaving),
+  });
   const api: OutboxApi = {
     send: (text, key, images) => (target.kind === "design" ? props.store.api.message(target.label, text, key, images) : props.store.api.coordinatorMessage(text, key, images)),
     takeBack: (key) => props.store.api.takeBack(target, key),

@@ -1,4 +1,4 @@
-import type { DesignChatView, DesignHistory, DesignLinkUse, DesignSendAnswer, DesignSetup, DesignTakeBackAnswer } from "../../shared/design";
+import type { DesignBoxDraft, DesignChatView, DesignHistory, DesignLinkUse, DesignSendAnswer, DesignSetup, DesignTakeBackAnswer } from "../../shared/design";
 import type { DesignAssetCatalogue, DesignAssetShown, DesignShotWords } from "../../shared/design-assets";
 import { ApiError, uploadImage, withJsonType } from "./api";
 import { onAuthorized, onUnauthorized } from "./auth";
@@ -38,6 +38,7 @@ export function designApi(path: string, host: string | null) {
   const url = (route: string, extra = "") => hostUrl(host, `/api/design${route}?path=${encodeURIComponent(path)}${extra}`);
   const label = (l: string) => `/${encodeURIComponent(l)}`;
   const run = (id: string) => `/runs/${encodeURIComponent(id)}`;
+  const boxParam = (t: { kind: "coordinator" } | { kind: "design"; label: string }) => `&box=${encodeURIComponent(t.kind === "design" ? t.label : "coordinator")}`;
   return {
     view: () => json<DesignChatView>(url("")),
     /** The whole card, naming the version of the card it was made from (the run's setupAt, else createdAt): a card
@@ -71,6 +72,11 @@ export function designApi(path: string, host: string | null) {
         another page took it); 409: it is being handed over now. */
     takeBack: (target: { kind: "coordinator" } | { kind: "design"; label: string }, key: string) =>
       json<DesignTakeBackAnswer>(url(`${target.kind === "design" ? label(target.label) : "/coordinator"}/waiting/${encodeURIComponent(key)}`), { method: "DELETE" }),
+    /** What one message box held when it was last saved. */
+    boxDraft: (target: { kind: "coordinator" } | { kind: "design"; label: string }) => json<DesignBoxDraft>(url("/box-draft", boxParam(target))),
+    /** Saves the whole box; an empty one is forgotten. `leaving`: the page is going, and the request outlives it. */
+    saveBoxDraft: (target: { kind: "coordinator" } | { kind: "design"; label: string }, draft: DesignBoxDraft, leaving = false) =>
+      json<{ ok: true }>(url("/box-draft", boxParam(target)), { method: "PUT", body: JSON.stringify(draft), keepalive: leaving }),
     refine: (l: string, text: string, quick: readonly string[], key: string) => json<DesignSendAnswer>(url(`${label(l)}/refine`), post({ text, quick, key })),
     retry: (l: string) => json<unknown>(url(`${label(l)}/retry`), post()),
     /** Stop, Remove, Restore: the card's More menu. Start Again is retry. */

@@ -107,6 +107,12 @@ export interface DesignTakeBackAnswer {
   removed: DesignWaiting;
 }
 
+/** What one message box holds, unsent (GET and PUT /api/design/box-draft). */
+export interface DesignBoxDraft {
+  text: string;
+  attachments: { path: string; name: string; mimeType: string; size: number }[];
+}
+
 export interface DesignUsage {
   input: number;
   output: number;

@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 772 |
+| Routes registered | 774 |
 | Routes a catalogue entry points at | 268 |
 | Catalogue entries | 346 |
 | Class: Peer protocol | 59 |
@@ -30,7 +30,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: An extension's own signal | 1 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 299 |
-| Class: Page plumbing | 35 |
+| Class: Page plumbing | 37 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
@@ -941,7 +941,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/voice/transcribe` | admin |
 | `POST /api/voice/warm` | admin |
 
-### Page plumbing (35)
+### Page plumbing (37)
 
 Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).
 
@@ -954,6 +954,8 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/design/assets` | full |
 | `GET /api/design/assets/:name/:shown` | full |
 | `GET /api/design/assets/:name/original` | full |
+| `GET /api/design/box-draft` | full |
+| `PUT /api/design/box-draft` | full |
 | `GET /api/design/live-page/:token` | full |
 | `GET /api/design/shots/:file` | full |
 | `GET /api/explanations` | sessions |

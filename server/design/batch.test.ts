@@ -2495,6 +2495,26 @@ test("a design_send that waited and never arrived leaves the design's list, and 
   assert.match(d.sends[1]!.text, new RegExp(`Your message to ${label} was not delivered \\("bigger type"\\)\\. Design ${label} was stopped`));
 });
 
+test("a design_send you remove while it waits is never delivered: the Creative Director hears so with its next message, and is not woken", async () => {
+  const d = await director();
+  settle(d);
+  await ticks();
+  const label = launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {})[0]!;
+  await ticks();
+  await deliverDesign(parent, label, { text: "bigger type", key: "c1", by: "coordinator" });
+  await deliverDesign(parent, label, { text: "mine", key: "k0", by: "user" });
+  const before = d.sends.length;
+  assert.equal(typeof takeBackDesign(parent, label, "c1"), "object");
+  assert.equal(typeof takeBackDesign(parent, label, "k0"), "object");
+  assert.deepEqual(waits(label), []);
+  await ticks();
+  assert.equal(d.sends.length, before, "it wakes nothing");
+  toDirector("go on", "k1");
+  await waitFor(() => d.sends.length === before + 1);
+  assert.match(d.sends.at(-1)!.text, new RegExp(`Your message to ${label} was not delivered \\("bigger type"\\)\\. The user removed it\\.`));
+  assert.doesNotMatch(d.sends.at(-1)!.text, /"mine"/, "your own message is no news to it");
+});
+
 for (const who of ["a design", "the Creative Director"] as const)
   for (const [how, act] of [
     ["its process stops as idle", (f: Fake) => registry.onExit(f.rec.chatId, "idle")],

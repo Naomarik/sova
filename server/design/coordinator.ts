@@ -126,8 +126,9 @@ export interface CoordinatorPorts {
   /** Images it read on disk, into the chat's set as pasted ones go: one line for it. */
   addImageFiles?(parent: BrowseParent, paths: readonly string[]): Promise<{ line: string; names: string[] }>;
 }
-/** What its session's feed says of a message it was sent, or of the turn that just ended. */
-export type CoordinatorNews = { taken: string } | { dropped: string } | { turnOver: { failed?: string } } | { unsure: true };
+/** What its session's feed says of a message it was sent, or of the turn that just ended. `unsure`: its process went, or
+    frames were lost; `resuming`, whether the turn that was cut off goes on in a new process (absent: nothing said of it). */
+export type CoordinatorNews = { taken: string } | { dropped: string } | { turnOver: { failed?: string } } | { unsure: true; resuming?: boolean };
 export interface CoordinatorWorkers {
   /** Hear its state change; the returned function stops listening. */
   watch(chatId: string, fn: (told?: CoordinatorNews) => void): () => void;
@@ -145,6 +146,7 @@ export function setCoordinatorPorts(p: CoordinatorPorts | null): void {
   cache.clear();
   for (const t of rests.values()) clearTimeout(t);
   rests.clear();
+  resuming.clear();
 }
 
 /** How the real ports reach the worker registry: server/chat-host.ts installs it once its router is up. */
@@ -183,40 +185,46 @@ export function realCoordinatorSpec(parent: BrowseParent, cwd: string, model: st
   return { kind: "design-coordinator", parent: { sessionId: parent.sessionId, path: parent.path, workerId: "design-coordinator" }, cwd, model, thinking: null, builtins: [...COORDINATOR_BUILTINS], extensions: loaded.extensions, flags: loaded.flags ?? {}, appendSystemPrompt: systemPrompt, env: {}, agentDir: null, lowered: true };
 }
 
+/** The worker registry as this module uses it: `state` from the router, the news read off the session's feed. */
+export function coordinatorWorkers(host: WorkerHost, state: CoordinatorWorkers["state"]): CoordinatorWorkers {
+  return {
+    start: async (req) => {
+      const ref = await host.start(req);
+      return { chatId: ref.chatId, sessionFile: ref.sessionFile };
+    },
+    send: (chatId, input) => host.send(chatId, input),
+    stop: (chatId, reason) => host.stop(chatId, reason),
+    state,
+    watch: (chatId, fn) => {
+      let settled: string | null | undefined;
+      return host.watch(chatId, null, (f) => {
+        if (f.t === "event") {
+          const e = f.event as { type?: string; message?: { role?: string }; sendKey?: string };
+          if (e.sendKey && e.type === "message_start" && e.message?.role === "user") fn({ taken: e.sendKey });
+          else if (e.sendKey && e.type === "send_dropped") fn({ dropped: e.sendKey });
+          return;
+        }
+        if (f.t === "state") {
+          const last = f.state.lastSettled;
+          const news = settled !== undefined && last && last.key !== settled;
+          settled = last?.key ?? null;
+          if (news) fn({ turnOver: last.outcome === "error" ? { failed: last.error ?? "the model gave no reason." } : {} });
+        }
+        // Its process went (an idle stop, a reload, a crash it continues from), or frames were lost. A reload is also what a
+        // crash's new process says as it links, so only an idle stop takes the word of a turn to come back.
+        if (f.t === "ended" && f.resuming) fn({ unsure: true, resuming: true });
+        else if (f.t === "ended" && f.cause === "idle") fn({ unsure: true, resuming: false });
+        else if (f.t === "gap" || (f.t === "ended" && f.cause === "reload")) fn({ unsure: true });
+        if (f.t === "state" || f.t === "ended") fn();
+      });
+    },
+  };
+}
+
 const realPorts: CoordinatorPorts = {
   workers(parent) {
     if (!registry) throw new Error("The Creative Director needs Sova's chat runtime.");
-    const host = registry.workers(parent);
-    const statusOf = registry.status;
-    return {
-      start: async (req) => {
-        const ref = await host.start(req);
-        return { chatId: ref.chatId, sessionFile: ref.sessionFile };
-      },
-      send: (chatId, input) => host.send(chatId, input),
-      stop: (chatId, reason) => host.stop(chatId, reason),
-      state: statusOf,
-      watch: (chatId, fn) => {
-        let settled: string | null | undefined;
-        return host.watch(chatId, null, (f) => {
-          if (f.t === "event") {
-            const e = f.event as { type?: string; message?: { role?: string }; sendKey?: string };
-            if (e.sendKey && e.type === "message_start" && e.message?.role === "user") fn({ taken: e.sendKey });
-            else if (e.sendKey && e.type === "send_dropped") fn({ dropped: e.sendKey });
-            return;
-          }
-          if (f.t === "state") {
-            const last = f.state.lastSettled;
-            const news = settled !== undefined && last && last.key !== settled;
-            settled = last?.key ?? null;
-            if (news) fn({ turnOver: last.outcome === "error" ? { failed: last.error ?? "the model gave no reason." } : {} });
-          }
-          // Its process went (an idle stop, a reload, a crash it continues from), or frames were lost.
-          if (f.t === "gap" || (f.t === "ended" && (f.cause === "idle" || f.cause === "reload" || f.resuming))) fn({ unsure: true });
-          if (f.t === "state" || f.t === "ended") fn();
-        });
-      },
-    };
+    return coordinatorWorkers(registry.workers(parent), registry.status);
   },
   designsFor: (sessionId) => viewOf(sessionId).designs,
   launchDesigns: async (parent, runId, a) => launchDesigns(parent, runId, a),
@@ -268,8 +276,16 @@ function save(st: CoordinatorState): void {
   cache.set(st.sessionId, st);
 }
 
-function viewFor(st: CoordinatorState): DesignCoordinatorView {
+/** Sessions whose crash cut a turn off that a new process continues, until that turn is seen running. */
+const resuming = new Set<string>();
+/** Where its session stands. Between a crash and the turn that continues, no process runs: it is still at work. */
+function stateOf(st: CoordinatorState): "running" | "idle" | "ended" | undefined {
   const state = ports().workers({ sessionId: st.sessionId, path: st.parentPath }).state(st.chatId);
+  return state !== "ended" && resuming.has(st.chatId) ? "running" : state;
+}
+
+function viewFor(st: CoordinatorState): DesignCoordinatorView {
+  const state = stateOf(st);
   return {
     sessionId: st.chatId,
     sessionFile: st.sessionFile,
@@ -322,8 +338,12 @@ function follow(st: CoordinatorState): void {
       else if ("dropped" in news) {
         if (given.get(cur.sessionId) === news.dropped) given.delete(cur.sessionId);
         sendDropped(lane, news.dropped);
-      } else if ("unsure" in news) laneUnsure(lane);
-      else {
+      } else if ("unsure" in news) {
+        if (news.resuming) resuming.add(chatId);
+        else if (news.resuming === false) resuming.delete(chatId);
+        laneUnsure(lane);
+      } else {
+        resuming.delete(chatId);
         given.delete(cur.sessionId);
         // The next message would meet the same failure (a usage limit, a login): the words go back instead of being spent on it.
         if (news.turnOver.failed) giveBackHeld(lane, `The reply before it failed: ${news.turnOver.failed}`);
@@ -332,6 +352,9 @@ function follow(st: CoordinatorState): void {
       }
       return;
     }
+    // The turn that continues is seen, or never comes: its session says where it stands again.
+    const now = ports().workers({ sessionId: cur.sessionId, path: cur.parentPath }).state(chatId);
+    if (now === "running" || now === "ended") resuming.delete(chatId);
     const view = viewFor(cur);
     if (view.status === "running") {
       given.delete(cur.sessionId);
@@ -400,7 +423,7 @@ type Told = { asks?: true };
 function laneOf(sid: string): Lane {
   const state = () => {
     const st = load(sid);
-    return st ? ports().workers({ sessionId: sid, path: st.parentPath }).state(st.chatId) : undefined;
+    return st ? stateOf(st) : undefined;
   };
   const working = (): boolean => replacing.has(sid) || reviving.has(sid) || state() === "running";
   return {
@@ -879,7 +902,8 @@ export async function tellCoordinator(parent: BrowseParent, text: string, key: s
   return postCoordinator(parent, { kind: "main", text, key, pictures, ...(images ? { line: images.line, shown: images.paths } : {}) }).done;
 }
 
-/** Take a waiting message back before it is handed over; the brief no longer waits on it. */
+/** Take a waiting message back before it is handed over; the brief no longer waits on it. One the main chat passed on is
+    kept aside for its next call to say so (notPassedOn). */
 export function takeBackCoordinator(parent: BrowseParent, key: string): ReturnType<typeof takeBack> {
   const st = mine(parent);
   const lane = laneOf(st.sessionId);
@@ -889,6 +913,7 @@ export function takeBackCoordinator(parent: BrowseParent, key: string): ReturnTy
     briefUnheard(st, job.told);
     settleOwed(st.sessionId);
   }
+  if (typeof out === "object" && out.removed.by === "main") changeDesigns(st.sessionId, (s) => void (s.removedPassOns ??= []).push({ key, text: out.removed.text }));
   return out;
 }
 
@@ -896,17 +921,23 @@ export function takeBackCoordinator(parent: BrowseParent, key: string): ReturnTy
 export function forgetCoordinatorMemory(): void {
   for (const off of following.values()) off();
   for (const t of rests.values()) clearTimeout(t);
-  for (const m of [following, rests, given, owed, replacing, reviving, cache]) m.clear();
+  for (const m of [following, rests, given, owed, replacing, reviving, resuming, cache]) m.clear();
 }
 
-/** What the main chat passed on that never reached the Creative Director, one line each: its own call had long answered,
-    so it hears with its next. `told` once that answer goes out, and they leave the list. */
+/** What the main chat passed on that never reached the Creative Director, undelivered or removed by a person, one line
+    each: its own call had long answered, so it hears with its next. `told` once that answer goes out, and they leave the
+    list. */
 export function notPassedOn(sessionId: string): { lines: string[]; told(): void } {
   const lane = { sid: sessionId, id: COORDINATOR_LANE };
   const lost = (readDesigns(sessionId).waiting?.[lane.id] ?? []).filter((m) => m.by === "main" && !m.hidden && m.state === "undelivered");
+  const removed = readDesigns(sessionId).removedPassOns ?? [];
+  const line = (text: string, why: string) => `Not passed on to the Creative Director: "${text || "(images only)"}". ${why}`.trim();
   return {
-    lines: lost.map((m) => `Not passed on to the Creative Director: "${m.text || "(images only)"}". ${m.error ?? ""}`.trim()),
-    told: () => lost.forEach((m) => void takeBack(lane, m.key)),
+    lines: [...lost.map((m) => line(m.text, m.error ?? "")), ...removed.map((m) => line(m.text, "Removed by you (the user)."))],
+    told: () => {
+      for (const m of lost) takeBack(lane, m.key);
+      if (removed.length) changeDesigns(sessionId, (s) => void delete s.removedPassOns);
+    },
   };
 }
 

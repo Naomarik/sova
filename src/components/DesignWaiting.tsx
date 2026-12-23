@@ -58,7 +58,7 @@ export function DesignWaitingRows(props: { rows: readonly WaitingRow[]; chat: Wa
         const actions = () => {
           if (!row().canRemove) return [];
           const items = queueRowActions({ id: key, state: "queued", text: row().text }, { removing: props.chat.removing(), sharedQueue: [], remove: () => props.chat.remove(row()) });
-          return row().state === "undelivered" ? items.map((i) => ({ ...i, label: "Remove this message" })) : items;
+          return row().state === "undelivered" || row().by !== "user" ? items.map((i) => ({ ...i, label: "Remove this message" })) : items;
         };
         return (
           <div class="message-actions-host">
@@ -71,7 +71,7 @@ export function DesignWaitingRows(props: { rows: readonly WaitingRow[]; chat: Wa
             />
             {/* A row with nothing to press keeps the strip's height, so becoming Queued moves nothing. */}
             <Show when={actions().length > 0} fallback={<div class="message-actions message-actions-end" aria-hidden="true" />}>
-              <MessageActions label={row().state === "undelivered" ? "Actions for this message" : "Actions for your queued message"} align="end" items={actions()} />
+              <MessageActions label={row().state === "undelivered" ? "Actions for this message" : row().by === "user" ? "Actions for your queued message" : "Actions for this queued message"} align="end" items={actions()} />
             </Show>
           </div>
         );

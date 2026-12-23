@@ -1798,6 +1798,61 @@ for (const [how, act, why] of [
     assert.match(viewOf(parent.sessionId).coordinator!.waiting![0]!.error!, why);
   });
 
+const CRASHED: CoordinatorNews = { unsure: true, resuming: true };
+/** Past the moment a rested session is given before its next message (300 ms). */
+const pastRest = () => new Promise((r) => setTimeout(r, 450));
+for (const [how, goesOn, sends] of [
+  ["until the turn that continues ends", async () => {
+    // Its new process links, idle still, and only then takes up the turn.
+    turnListener!({ unsure: true });
+    turnListener!();
+    await pastRest();
+    assert.equal(log.sends.length, 0, "the new process is up, the turn not yet");
+    workerState = "running";
+    turnListener!();
+    await pastRest();
+    assert.equal(log.sends.length, 0);
+    turnListener!({ turnOver: {} });
+    workerState = "idle";
+    turnListener!();
+  }, true],
+  ["until an idle stop says no turn is coming", async () => {
+    turnListener!({ unsure: true, resuming: false });
+    turnListener!();
+  }, true],
+  ["and goes back when its session ends instead", async () => {
+    workerState = "ended";
+    turnListener!();
+  }, false],
+] as const)
+  test(`a message queued while the Creative Director's turn is cut off by a crash waits ${how}`, async () => {
+    await started(runWith(2, 3));
+    workerState = "running";
+    turnListener!();
+    box("one", "k1");
+    // As a crash it continues from is told: its process is gone, so its state reads idle.
+    workerState = "idle";
+    turnListener!(CRASHED);
+    turnListener!();
+    await pastRest();
+    assert.equal(log.sends.length, 0, "neither the message nor a reminder starts a turn ahead of the one cut off");
+    assert.deepEqual(waits(), ["one: queued"]);
+    assert.equal(viewOf(parent.sessionId).coordinator!.status, "running");
+    await goesOn();
+    await pastRest();
+    assert.equal(log.sends.filter((x) => x.key === "user:k1").length, sends ? 1 : 0);
+    assert.deepEqual(waits(), sends ? [] : ["one: undelivered"]);
+  });
+
+test("its session's feed tells a crash it continues from apart from an idle stop, a reload and lost frames", async () => {
+  const { coordinatorWorkers } = await import("./coordinator");
+  const heard: unknown[] = [];
+  let feed!: (f: unknown) => void;
+  coordinatorWorkers({ watch: (_id: string, _cursor: unknown, fn: (f: unknown) => void) => ((feed = fn), () => {}) } as never, () => "idle").watch("w", (news) => void (news && heard.push(news)));
+  for (const f of [{ t: "ended", cause: "died", resuming: true }, { t: "ended", cause: "reload" }, { t: "gap" }, { t: "ended", cause: "idle" }, { t: "ended", cause: "died" }]) feed(f);
+  assert.deepEqual(heard, [{ unsure: true, resuming: true }, { unsure: true }, { unsure: true }, { unsure: true, resuming: false }]);
+});
+
 test("messages waiting for the Creative Director when Sova stops go once it is back", async () => {
   await started(runWith(2, 3));
   workerState = "running";
@@ -1889,6 +1944,42 @@ test("the routes: a send answers with its place in the line, Remove with the mes
   }
 });
 
+test("a message box's unsent words and images are kept per box, for the person's own page alone", async () => {
+  const { Hono } = await import("hono");
+  const { mountDesignRoutes } = await import("./routes");
+  const { SESSIONS_DIR } = await import("../paths");
+  const { pageHeaders } = await import("../testing/page");
+  const { mkdirSync } = await import("node:fs");
+  const sid = `01a2b3c4-0000-7000-8000-${String(++n).padStart(12, "0")}`;
+  mkdirSync(join(SESSIONS_DIR, "--box--"), { recursive: true });
+  parent = { sessionId: sid, path: join(SESSIONS_DIR, "--box--", `2026-12-01T00-00-00-000Z_${sid}.jsonl`) };
+  writeFileSync(parent.path, "");
+  await started(runWith(2, 3));
+  changeDesigns(sid, (s) => void s.designs.push({ ...DESIGN_A }));
+  const app = new Hono();
+  mountDesignRoutes(app);
+  const call = async (box: string, body?: unknown, headers: Record<string, string> = pageHeaders()) => {
+    const res = await app.request(`/api/design/box-draft?path=${encodeURIComponent(parent.path)}&box=${box}`, { headers: { "content-type": "application/json", ...headers }, ...(body ? { method: "PUT", body: JSON.stringify(body) } : {}) });
+    return { status: res.status, body: (await res.json()) as { text?: string; attachments?: { path: string }[] } };
+  };
+  const pic = `/tmp/sova-test-box-${process.pid}.png`;
+  writeFileSync(pic, REAL_PNG);
+  try {
+    assert.equal((await call("coordinator", { text: "for it", attachments: [{ path: pic, name: "pic.png" }, { path: "/etc/passwd" }] })).status, 200);
+    assert.equal((await call("A", { text: "for A" })).status, 200);
+    const kept = (await call("coordinator")).body;
+    assert.deepEqual([kept.text, kept.attachments!.map((x) => x.path)], ["for it", [pic]]);
+    assert.deepEqual((await call("A")).body, { text: "for A", attachments: [] });
+    for (const headers of [{ "x-sova-token": "t" }, {}] as Record<string, string>[]) assert.deepEqual([(await call("A", undefined, headers)).status, (await call("A", { text: "x" }, headers)).status], [403, 403]);
+    assert.deepEqual([(await call("Z")).status, (await call("__proto__", { text: "x" })).status, (await call("A", { text: 5 })).status], [404, 404, 400]);
+    await call("A", { text: " " });
+    assert.equal((await call("A")).body.text, "");
+    assert.equal((await call("coordinator")).body.text, "for it");
+  } finally {
+    rmSync(pic, { force: true });
+  }
+});
+
 test("what the main chat passed on and never arrived is told in its next lookbook call, once, and leaves the list; a call that fails leaves it", async () => {
   await started(runWith(2, 3));
   const main = await mainChat();
@@ -1901,6 +1992,38 @@ test("what the main chat passed on and never arrived is told in its next lookboo
   assert.deepEqual(waits(), ["bigger prices: undelivered"]);
   assert.match(await main({ op: "read" }), /Not passed on to the Creative Director: "bigger prices"\. The Creative Director's session ended before it took this message\./);
   assert.deepEqual(waits(), []);
+  assert.doesNotMatch(await main({ op: "read" }), /Not passed on/);
+});
+
+for (const state of ["queued", "undelivered"] as const)
+  test(`a pass-on removed while ${state} is never delivered, and the main chat's next lookbook call says so, once`, async () => {
+    await started(runWith(2, 3));
+    const main = await mainChat();
+    workerState = "running";
+    await main({ op: "tell", text: "bigger prices" });
+    if (state === "undelivered") {
+      workerState = "ended";
+      turnListener!();
+    }
+    const [row] = viewOf(parent.sessionId).coordinator!.waiting!;
+    assert.equal(row!.state, state);
+    assert.equal(typeof takeBackCoordinator(parent, row!.key), "object");
+    assert.deepEqual(waits(), []);
+    // The server may stop before the main chat's next call, and a call that fails tells nothing.
+    forgetDesignCache();
+    await assert.rejects(main({ op: "nonsense" }));
+    const said = (await main({ op: "read" })).split("\n").filter((l) => l.startsWith("Not passed on"));
+    assert.deepEqual(said, ['Not passed on to the Creative Director: "bigger prices". Removed by you (the user).']);
+    assert.doesNotMatch(await main({ op: "read" }), /Not passed on/);
+    assert.equal(log.sends.length, 0);
+  });
+
+test("your own message removed tells the main chat nothing", async () => {
+  await started(runWith(2, 3));
+  const main = await mainChat();
+  workerState = "running";
+  box("mine", "k1");
+  takeBackCoordinator(parent, "k1");
   assert.doesNotMatch(await main({ op: "read" }), /Not passed on/);
 });
 

@@ -57,12 +57,12 @@ function labelOf(raw: unknown, path: string): string {
     attachments folder, a regular image file ≤ 20MB), deduplicated, capped; the rest are dropped
     silently, so one stale chip never costs the user the draft. mimeType and size come from the
     file itself, never from the client; `name` keeps the client's label (see labelOf). */
-export function cleanAttachments(raw: unknown, kept: readonly DraftAttachment[] = []): DraftAttachment[] {
+export function cleanAttachments(raw: unknown, kept: readonly DraftAttachment[] = [], max = MAX_DRAFT_ATTACHMENTS): DraftAttachment[] {
   if (!Array.isArray(raw)) return [];
   const out: DraftAttachment[] = [];
   const seen = new Set<string>();
   for (const a of raw) {
-    if (out.length >= MAX_DRAFT_ATTACHMENTS) break;
+    if (out.length >= max) break;
     const e = a as Partial<DraftAttachment> | null;
     if (!e || typeof e !== "object" || typeof e.path !== "string" || seen.has(e.path)) continue;
     const check = checkTmpImage(e.path);

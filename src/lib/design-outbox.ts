@@ -1,7 +1,8 @@
 // What a Lookbook message box holds and what it has sent: the words and images typed, the messages on
 // their way, and the ones that came back. Kept per chat and per target (the Creative Director, or one
 // design) for as long as the page is up, so closing a view or going to another design loses nothing and
-// never moves words into another target's box.
+// never moves words into another target's box. What the box holds is saved on the server too, as the main
+// composer's draft is, so a reload keeps it.
 //
 // A send shows at once from here ("Sending…"), then from the server's own list (`waiting`), then as the
 // transcript's row, matched by the sender's key: the list dropping a key and the transcript showing its row
@@ -18,6 +19,13 @@ export interface OutboxApi {
   takeBack(key: string): Promise<DesignTakeBackAnswer>;
   /** Read the chat's Lookbook again. */
   refresh(): void;
+}
+
+/** Where a box's unsent words and images are kept between page loads. */
+export interface BoxDrafts {
+  load(): Promise<{ text: string; images: UploadResult[] }>;
+  /** The whole box, each time; settles once it is stored. `leaving`: the page is going away. */
+  save(draft: { text: string; images: UploadResult[] }, leaving?: boolean): Promise<unknown>;
 }
 
 export function designKey(): string {
@@ -43,7 +51,7 @@ export interface WaitingRow {
   state: DesignWaiting["state"];
   error?: string;
   images: UploadResult[];
-  /** The server can still take it back: a queued one of the person's, or another sender's that never arrived. */
+  /** The server can still take it back: a queued one, whoever sent it, or another sender's that never arrived. */
   canRemove: boolean;
 }
 
@@ -105,7 +113,7 @@ const listedRow = (w: DesignWaiting, own?: LocalSend): WaitingRow => ({
   state: w.state,
   ...(w.error ? { error: w.error } : {}),
   images: w.by !== "user" ? [] : own?.images.length ? own.images : (w.images ?? []).map(imageAt),
-  canRemove: w.by === "user" ? w.state === "queued" && !w.handed : w.state === "undelivered",
+  canRemove: w.state === "queued" ? !w.handed : w.state === "undelivered" && w.by !== "user",
 });
 
 /**
@@ -155,7 +163,7 @@ export interface Outbox {
   error: Accessor<string>;
   /** Hands the box's words and images on and empties it at once. False: nothing to send. */
   send(api: OutboxApi): boolean;
-  /** Takes a queued message back into the box, or another sender's undelivered one off the list. */
+  /** Takes a queued message back into the box, or another sender's off the list: the server tells them. */
   remove(key: string, api: OutboxApi, how?: { undelivered: boolean }): Promise<void>;
   removing: Accessor<readonly string[]>;
   /** Puts back what couldn't be delivered; only a box on screen calls it. Answers how long until it should be asked
@@ -167,9 +175,15 @@ export interface Outbox {
   restored: Accessor<ReadonlySet<string>>;
   /** How many messages this box has sent: a chat follows its own sends down. */
   sends: Accessor<number>;
+  /** Saves now what isn't saved yet: the page is going away. */
+  flush(): void;
 }
 
 const RETRY_MS = [500, 1500, 4000];
+/** Quiet time after the last change to a box before it is saved. */
+const SAVE_DELAY_MS = 600;
+/** How soon a box whose saved words are still being read is asked to settle again. */
+const LOADING_MS = 100;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** An answer that says nothing was recorded, over a request whose fate isn't known. */
 const statusOf = (e: unknown): unknown => (e as { status?: unknown } | null)?.status;
@@ -179,10 +193,10 @@ const refused = (e: unknown): boolean => {
 };
 const sentence = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
-export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: () => string; now?: () => string; clock?: () => number; announce?: (text: string) => void } = {}): Outbox {
+export function createOutbox(o: { drafts?: BoxDrafts; pause?: (ms: number) => Promise<void>; key?: () => string; now?: () => string; clock?: () => number; announce?: (text: string) => void } = {}): Outbox {
   const pause = o.pause ?? wait;
-  const [text, setText] = createSignal("");
-  const [images, setImages] = createSignal<UploadResult[]>([]);
+  const [text, holdText] = createSignal("");
+  const [images, holdImages] = createSignal<UploadResult[]>([]);
   const [error, setError] = createSignal("");
   const [local, setLocal] = createSignal<readonly LocalSend[]>([]);
   const [removing, setRemoving] = createSignal<readonly string[]>([]);
@@ -199,14 +213,71 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
   /** The last send whose fate the network hid, back in the box: sent again unchanged, it keeps its key, so it can't go twice. */
   let doubt: LocalSend | null = null;
 
+  /** What the box held at the last page load is in it. Nothing is saved over that, or acknowledged, before. */
+  let loaded = !o.drafts;
+  let unsaved = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let saving: Promise<boolean> = Promise.resolve(true);
+  /** Saves the box; true once it is stored. One save at a time, each with the box as it then stands, so a slow one never
+      lands over a newer one. */
+  const save = (): Promise<boolean> => {
+    const drafts = o.drafts;
+    if (!drafts) return Promise.resolve(true);
+    clearTimeout(timer);
+    return (saving = saving.then(async () => {
+      if (!loaded) return false;
+      unsaved = false;
+      try {
+        await drafts.save({ text: text(), images: images() });
+        return true;
+      } catch {
+        unsaved = true;
+        return false;
+      }
+    }));
+  };
+  const changed = () => {
+    if (!o.drafts) return;
+    unsaved = true;
+    clearTimeout(timer);
+    if (loaded) timer = setTimeout(() => void save(), SAVE_DELAY_MS);
+  };
+  const setText = (t: string) => {
+    holdText(t);
+    changed();
+  };
+  const setImages = (list: UploadResult[]) => {
+    holdImages(list);
+    changed();
+  };
+  const load = async (drafts: BoxDrafts) => {
+    for (let tries = 0; ; tries++) {
+      try {
+        const kept = await drafts.load();
+        if (kept.text.trim()) holdText((typed) => wordsBack(kept.text, typed));
+        if (kept.images.length) holdImages((held) => imagesBack(kept.images, held));
+        break;
+      } catch (e) {
+        // This box isn't kept there (an older server's chat, a design that went). Any other failure is asked again: saving
+        // over words nobody has read would lose them.
+        const status = statusOf(e);
+        if (status === 400 || status === 404) break;
+        await pause(RETRY_MS[Math.min(tries, RETRY_MS.length - 1)]!);
+      }
+    }
+    loaded = true;
+    if (unsaved) changed();
+  };
+  if (o.drafts) void load(o.drafts);
+
   const samePaths = (a: readonly UploadResult[], b: readonly UploadResult[]) => a.length === b.length && a.every((x, i) => x.path === b[i]!.path);
   const drop = (key: string) => setLocal((l) => l.filter((x) => x.key !== key));
   /** Once per key, whichever way the news comes. */
   const putBack = (m: { key: string; text: string; images: readonly UploadResult[] }, why: string | null) => {
     if (restored().has(m.key)) return;
     setRestored((s) => new Set(s).add(m.key));
-    setText((typed) => wordsBack(m.text, typed));
-    setImages((held) => imagesBack(m.images, held));
+    setText(wordsBack(m.text, text()));
+    setImages(imagesBack(m.images, images()));
     setError(why === null ? "" : cameBack(why));
     o.announce?.(why === null ? "Removed from the queue. Your message is back in the box." : cameBack(why));
   };
@@ -227,6 +298,7 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
         if (!refused(e)) doubt = m;
         drop(m.key);
         putBack(m, sentence(e, "That message didn't go through."));
+        void save();
         return;
       }
     }
@@ -234,9 +306,9 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
 
   return {
     text,
-    setText: (t) => void setText(t),
+    setText,
     images,
-    setImages: (list) => void setImages(list),
+    setImages,
     error,
     local,
     own,
@@ -271,7 +343,10 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
         if (doubt?.key === key) doubt = null;
         // Another sender's words were never typed here: they only leave the list.
         if (removed.by !== "user") o.announce?.("Removed.");
-        else putBack({ key, text: removed.text, images: own.get(key)?.images ?? (removed.images ?? []).map(imageAt) }, null);
+        else {
+          putBack({ key, text: removed.text, images: own.get(key)?.images ?? (removed.images ?? []).map(imageAt) }, null);
+          void save();
+        }
       } catch (e) {
         const status = statusOf(e);
         // Already off the list is what was asked for, for a message that never arrived.
@@ -302,6 +377,9 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
           setError("");
         }
       }
+      // What the last page load left goes in first, so what comes back now stands ahead of it.
+      if (!loaded) return LOADING_MS;
+      let stored: Promise<boolean> | undefined;
       // Newest first, each going ahead of what the box holds: they read in the order they were sent.
       for (const w of [...waiting].reverse()) {
         if (!returnsToBox(w) || takenBack.has(w.key)) continue;
@@ -315,28 +393,55 @@ export function createOutbox(o: { pause?: (ms: number) => Promise<void>; key?: (
         }
         // The server has heard this key now and never delivers it: the words go again as a message of their own.
         if (doubt?.key === w.key) doubt = null;
-        // In the box first, then acknowledged: a lost answer shows them again rather than losing them.
+        // In the box and saved with it, then acknowledged, which deletes the server's copy: a reload at any moment, or a
+        // lost answer, shows them again rather than losing them.
         putBack({ key: w.key, text: w.text, images: own.get(w.key)?.images ?? (w.images ?? []).map(imageAt) }, w.error || "That message couldn't be delivered.");
         if (acking.has(w.key)) continue;
         acking.add(w.key);
-        api.takeBack(w.key).then(
-          () => takenBack.add(w.key),
-          (e: unknown) => {
-            if (statusOf(e) === 404) takenBack.add(w.key);
-            else acking.delete(w.key); // tried again with the next list
-          },
-        ).finally(() => api.refresh());
+        // One save holds all that came back in this pass.
+        void (stored ??= save()).then(async (ok) => {
+          if (ok) {
+            await api.takeBack(w.key).then(
+              () => takenBack.add(w.key),
+              (e: unknown) => {
+                if (statusOf(e) === 404) takenBack.add(w.key);
+                else acking.delete(w.key); // tried again with the next list
+              },
+            );
+          } else {
+            await pause(RETRY_MS.at(-1)!);
+            acking.delete(w.key);
+          }
+          api.refresh();
+        });
       }
       return again;
+    },
+    flush: () => {
+      if (!o.drafts || !loaded || !unsaved) return;
+      clearTimeout(timer);
+      unsaved = false;
+      o.drafts.save({ text: text(), images: images() }, true).catch(() => (unsaved = true));
     },
   };
 }
 
 const boxes = new Map<string, Outbox>();
 /** The box of one target in one chat. */
-export function outboxOf(cacheKey: string, target: OutboxTarget, announce?: (text: string) => void): Outbox {
+export function outboxOf(cacheKey: string, target: OutboxTarget, announce?: (text: string) => void, drafts?: BoxDrafts): Outbox {
   const key = JSON.stringify([cacheKey, target.kind, target.kind === "design" ? target.label : ""]);
   let box = boxes.get(key);
-  if (!box) boxes.set(key, (box = createOutbox({ announce })));
+  if (!box) boxes.set(key, (box = createOutbox({ announce, drafts })));
   return box;
+}
+
+// As the main composer's drafts (lib/ui-state): a page that is hidden or closed may never run its timer again.
+if (typeof window !== "undefined") {
+  const flushAll = () => {
+    for (const box of boxes.values()) box.flush();
+  };
+  window.addEventListener("pagehide", flushAll);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushAll();
+  });
 }

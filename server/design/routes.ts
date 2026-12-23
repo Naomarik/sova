@@ -2,12 +2,13 @@
 // starts a turn in the main chat or writes to its context.
 import { existsSync } from "node:fs";
 import type { Context, Hono } from "hono";
-import { DESIGN_ASK_ABOVE, designEffortReason, isDesignLabel, type DesignRun, type DesignSendAnswer, type DesignTakeBackAnswer } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, designEffortReason, isDesignLabel, type DesignBoxDraft, type DesignRun, type DesignSendAnswer, type DesignTakeBackAnswer } from "../../shared/design";
 import { DESIGN_RUN } from "../harness/state-kinds";
 import { chatHandle, acquireChatHandle } from "../chat-handle";
-import { notPage } from "../page-only";
+import { notPage, personWatching } from "../page-only";
 import { resolveSessionPath } from "../paths";
 import { idOf } from "../sessions-index";
+import { boxDraft, saveBoxDraft } from "./box-drafts";
 import { BriefRefused, startBrief, startCoordinator } from "./coordinator";
 import { mountCoordinatorRoutes } from "./coordinator-routes";
 import { mountDesignLiveRoutes } from "./live-route";
@@ -20,10 +21,13 @@ import { TAKEN_BACK_NOT } from "./routes-words";
 import { designView, livePage } from "./live";
 import { estimateForRun, launchEffortField } from "./setup";
 import { commitSetup, hideSection, SetupRefused } from "./setup-change";
+import { COORDINATOR_LANE } from "./waiting";
 import { changeDesigns, designOf, readDesigns, readPage, readStill, runOf } from "./store";
 
 const BAD_PATH = "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)";
 const ONLY_YOUR_IMAGES = "Only your own message box in Sova's page can attach images.";
+const ONLY_YOUR_BOX = "What a Lookbook message box holds unsent is only for your own page in Sova.";
+const MAX_BOX_CHARS = 1_000_000;
 const ONLY_YOUR_CLICK = "Only your own click on the Lookbook's brief in Sova's page starts the designs.";
 
 function parentOf(c: Context): DesignParent | null {
@@ -53,6 +57,29 @@ export function mountDesignRoutes(app: Hono): void {
     const p = parentOf(c);
     if (!p) return c.json({ error: BAD_PATH }, 400);
     return c.json(designView(p.sessionId), 200, { "Cache-Control": "no-store" });
+  });
+
+  // What a message box holds, unsent (box-drafts.ts): `box` is "coordinator" or a design's label. Words not yet said are
+  // the person's alone, so only their page reads or writes them, on this computer or another of theirs.
+  const boxOf = (c: Context): { sessionId: string; box: string } | Response => {
+    if (!personWatching(c)) return c.json({ error: ONLY_YOUR_BOX }, 403);
+    const p = parentOf(c);
+    if (!p) return c.json({ error: BAD_PATH }, 400);
+    const box = c.req.query("box") ?? "";
+    if (box === COORDINATOR_LANE ? !readDesigns(p.sessionId).coordinator : !isDesignLabel(box) || !designOf(p.sessionId, box)) return c.json({ error: "No such message box in this chat." }, 404);
+    return { sessionId: p.sessionId, box };
+  };
+  app.get("/api/design/box-draft", (c) => {
+    const at = boxOf(c);
+    return at instanceof Response ? at : c.json(boxDraft(at.sessionId, at.box) satisfies DesignBoxDraft, 200, { "Cache-Control": "no-store" });
+  });
+  app.put("/api/design/box-draft", async (c) => {
+    const at = boxOf(c);
+    if (at instanceof Response) return at;
+    const b = await body(c);
+    if (typeof b.text !== "string" || b.text.length > MAX_BOX_CHARS) return c.json({ error: "A draft needs its text, up to a million characters." }, 400);
+    saveBoxDraft(at.sessionId, at.box, b.text, b.attachments);
+    return c.json({ ok: true });
   });
 
   // What each design was told and done to, in time order: never a page's code.
@@ -209,6 +236,7 @@ export function mountDesignRoutes(app: Hono): void {
     const label = c.req.param("label");
     if (!isDesignLabel(label) || !designOf(p.sessionId, label)) return c.json({ error: `No design ${label} in this chat.` }, 404);
     deleteDesign(p, label);
+    saveBoxDraft(p.sessionId, label, "", []);
     return c.json(designView(p.sessionId));
   });
 

@@ -1194,8 +1194,13 @@ export async function deliverDesign(parent: DesignParent, label: string, send: D
   return postDesign(parent, label, { ...send, by: send.by }).done;
 }
 
-/** Take a waiting message back before it is handed over. */
-export const takeBackDesign = (parent: DesignParent, label: string, key: string): ReturnType<typeof takeBack> => takeBack(laneOf(parent, label), key);
+/** Take a waiting message back before it is handed over. One the Creative Director sent is a person's Remove: it hears so
+    with its next message, as of one never delivered, and is woken by nothing. */
+export function takeBackDesign(parent: DesignParent, label: string, key: string): ReturnType<typeof takeBack> {
+  const out = takeBack(laneOf(parent, label), key);
+  if (typeof out === "object" && out.removed.by === "coordinator") noteUndelivered(parent.sessionId, label, out.removed.text, "The user removed it.");
+  return out;
+}
 
 /**
  * Hand one message to a design's session, through the worker registry, so the session's file has one writer. A session

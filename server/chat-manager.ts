@@ -70,10 +70,11 @@ import { workerModePaths } from "./harness/pi/own-code";
 import { modesBridgeExtension, type ModesHandle } from "./harness/pi/modes";
 import { type InstructionsHandle, modelInstructionsExtension } from "./harness/pi/model-instructions";
 import { subagentTextFor } from "./model-instructions";
+import { olderChatJobOfFile, sovasOwnJob } from "./chat-job";
 import { isLegacyClaudeId, resolveLegacyClaude } from "../pi-config/extensions/claude-code/catalog.ts";
 import { isAlreadyProcessing } from "./harness/pi/session";
 import { isCompactionInProgress } from "./harness/pi/history-ops";
-import { ALIGN_LAUNCH, type AlignLaunchData, BATON_SENT, CHAT_JOB, FANOUT_MEMBER, LINK_MEMBER, LOADOUT, MCP_NOTE, MEMORY, MODE, CHAT_PROFILE, OVERSEER, OVERSEER_DIALOG_ANSWER, OVERSEER_SENT, PROFILE, SESSION_SENT, MEMBER_SENT, SHELL_CLOSED, SHELL_RUN, SUBAGENT_PROFILE, TOPIC_DELIVERED, stateKindOf } from "./harness/state-kinds";
+import { ALIGN_LAUNCH, type AlignLaunchData, BATON_SENT, type ChatJob, FANOUT_MEMBER, LINK_MEMBER, LOADOUT, MCP_NOTE, MEMORY, MODE, CHAT_PROFILE, OVERSEER, OVERSEER_DIALOG_ANSWER, OVERSEER_SENT, PROFILE, SESSION_SENT, MEMBER_SENT, SHELL_CLOSED, SHELL_RUN, SUBAGENT_PROFILE, TOPIC_DELIVERED, stateKindOf } from "./harness/state-kinds";
 import { ChatShell } from "./chat-shell";
 import { piPrepare, toolCtx, toPiTool } from "./harness/pi/tools";
 import { forgetSpecial, specialLoadout, specialWriter } from "./chat-special";
@@ -1130,6 +1131,16 @@ export async function openKindOf(path: string): Promise<SpecialKind | "powers" |
   const kind = specialFor({ id: file.header?.id ?? "", state: { file: () => all } }, path);
   if (kind) return kind;
   return stateView(branchOf(file.entries)).latest(PROFILE)?.data?.profile?.grant.length ? "powers" : null;
+}
+
+/** The job Sova runs the chat of a session file for, as its open would take it (sovasOwnJob), read from the file and this
+    server's records without building anything; null for an ordinary chat. */
+export async function sovasOwnJobOfFile(path: string): Promise<ChatJob | null> {
+  const file = await readPi(path);
+  const id = file.header?.id ?? "";
+  const all = stateView(file.entries);
+  const state = { file: () => all, branch: () => stateView(branchOf(file.entries)) };
+  return sovasOwnJob({ id, path, state, special: specialFor({ id, state }, path) !== null, older: await olderChatJobOfFile(path, id) });
 }
 
 /** What a write guard's throw means to a rewind or a compaction: a BusyError is a refusal ("busy" when
@@ -5390,10 +5401,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     // A link member's tools are fixed by its creation marker, read at every build (§mesh.links/tools).
     const linkTools = isLinkMember(read) ? "member" : "legacy";
     const named = sovaNamedKind(snap);
-    const agent = agentLaunchFlags(stateRoot(), read.id, path);
-    // A chat Sova runs for a job of its own, by what lasts: its marker, its profile, a Transport agent's record, the job
-    // in its file, or (older than that mark) the server's word with this open.
-    const sovaOwn = !!special || !!named || !!agent || read.state.file().first(CHAT_JOB) !== null || olderSovaJobs.has(path);
+    // A chat Sova runs for a job of its own; one from before its file said so, by the server's word with this open.
+    const sovaOwn = sovasOwnJob({ id: read.id, path, state: read.state, special: !!special, older: olderSovaJobs.has(path) ? "sova" : null }) !== null;
     return {
       loader: built
         ? // A special chat that loads extensions (the Overseer, whose subagents start its explorers) has

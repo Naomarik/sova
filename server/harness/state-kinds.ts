@@ -169,9 +169,11 @@ export const CHAT_PROFILE = kind<ChatProfileEntryData>(CHAT_PROFILE_ENTRY, "newe
 export const LINK_MEMBER = kind<LinkMemberData>(LINK_MEMBER_ENTRY, "marker", (d) => (isRecord(d) && d.v === 1 ? { v: 1 } : null));
 
 /** The job a chat Sova started for itself was started for, which keeps the user's instructions per model
-    out of it: for the ones no marker or profile of their own tells apart. Written with its file, before any runtime opens it. A marker: the first record
-    in the file holds for the chat's whole life, a reopen and a rewind included. */
-export const CHAT_JOBS = ["setup", "verbs", "connect", "public-links"] as const;
+    out of it: for the ones no marker or profile of their own tells apart, and for a fork of any of Sova's own chats
+    ("sova" where its source had no job to name: told by its profile, or by a Transport agent's record). Written with
+    its file, before any runtime opens it. A marker: the first record in the file holds for the chat's whole life, a
+    reopen and a rewind included. */
+export const CHAT_JOBS = ["setup", "verbs", "connect", "public-links", "sova"] as const;
 export type ChatJob = (typeof CHAT_JOBS)[number];
 export interface ChatJobData {
   v: 1;

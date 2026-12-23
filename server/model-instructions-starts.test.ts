@@ -5,7 +5,7 @@
 // model-instructions-starts.integration.test.ts, over a whole server.
 import { dropScratchAgentDir, scratchAgentDir as agentDir } from "./testing/scratch-agent-dir"; // first: before any product module
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -66,6 +66,17 @@ async function bothTimes(path: string): Promise<[number, number][]> {
 }
 
 const request = statingOwnNumber(app);
+/** The fork route's answer for a copy of the chat through its last whole reply. */
+const askFork = async (path: string) => {
+  const entries = readFileSync(path, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { id: string; message?: { role: string; stopReason?: string } });
+  const entryId = entries.reverse().find((e) => e.message?.role === "assistant" && e.message.stopReason === "stop")!.id;
+  return request("/api/sessions/fork", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, entryId }) });
+};
+const forkOf = async (path: string) => {
+  const res = await askFork(path);
+  assert.equal(res.status, 201, await res.clone().text());
+  return ((await res.json()) as { path: string }).path;
+};
 const permissions = { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS } };
 
 test("a session a schedule or an automation starts has the Main chat text", async () => {
@@ -83,6 +94,10 @@ test("the Transport agent's chat has neither text", async () => {
   const scope = { version: 1, state: "on", workspaceRoot: cwd, writableRoots: [cwd] };
   const { path } = await liveAgentDeps(app).startChat({ cwd, title: "Transport", prompt: "Set it up.", model: MODEL, thinking: "off", tid: "tr_test", scope } as never);
   assert.deepEqual(await bothTimes(path), [[0, 0], [0, 0]]);
+  // Its scope is recorded under its own id, so nothing but the mark tells a fork of it.
+  const fork = await forkOf(path);
+  const again = await forkOf(fork);
+  for (const [what, p] of [["its fork", fork], ["that one's", again]] as const) assert.deepEqual(await bothTimes(p), [[0, 0], [0, 0]], what);
 });
 
 test("a Lookbook's designers and its Creative Director have neither text", async () => {
@@ -98,6 +113,8 @@ test("a Lookbook's designers and its Creative Director have neither text", async
     const path = canonicalPath(createSessionFile({ cwd, seed: [] }).path);
     setWorkerSpec(path, JSON.parse(JSON.stringify(starts[0]!.spec)) as WorkerSpec);
     assert.deepEqual(await bothTimes(path), [[0, 0], [0, 0]], what);
+    const res = await askFork(path);
+    assert.deepEqual([res.status, await res.json()], [400, { error: "Subagent sessions cannot be forked." }], `${what}: never forked`);
   }
 });
 

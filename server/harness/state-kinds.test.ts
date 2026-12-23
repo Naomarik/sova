@@ -275,7 +275,7 @@ const SAMPLES: Record<string, unknown[]> = {
   "sova-fanout-member": [{ v: 1 }, null],
   "sova-chat-profile": [{ v: 1, id: "fast", key: "user:fast", name: "Fast", model: "openai-codex/gpt-6.1", thinking: "high" }, { v: 1, id: "off", name: "Off" }, { v: 1, id: "", name: "x" }, { v: 2, id: "a", name: "A" }, null],
   "sova-link-member": [{ v: 1 }, { v: 2 }, null],
-  "sova-chat-job": [{ v: 1, job: "setup" }, { v: 1, job: "verbs" }, { v: 1, job: "connect" }, { v: 1, job: "public-links" }, { v: 1, job: "chat" }, { v: 2, job: "setup" }, null],
+  "sova-chat-job": [{ v: 1, job: "setup" }, { v: 1, job: "verbs" }, { v: 1, job: "connect" }, { v: 1, job: "public-links" }, { v: 1, job: "sova" }, { v: 1, job: "chat" }, { v: 2, job: "setup" }, null],
   "sova-memory": [{ v: 1, type: "uniichat" }, { v: 1, type: "zoomable", size: 32 }, { v: 1, type: "uniichat", size: 4096 }, { v: 1, type: "other" }, { v: 2, type: "uniichat" }, null],
   "sova-align-launch": [{ v: 1, review: true, visuals: false }, { v: 1, review: "yes", visuals: true }, { v: 2, review: false, visuals: false }, null, { v: 1, review: false, visuals: true }],
   [PROFILE_ENTRY]: [{ v: 1, profile: null }, { v: 1, profile: { id: "p1", label: "P" } }, { v: 2, profile: null }, { v: 1, profile: {} }, null, "x", { v: 1, profile: { id: "p2" }, by: "start" }],

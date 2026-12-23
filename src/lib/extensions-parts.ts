@@ -44,9 +44,10 @@ export function onPart(row: ExtensionRow): PartSpec<Installed, boolean> {
   return spec;
 }
 
-/** One extension's place in a value that names the ones a switch is on for. */
+/** One extension's place in a value that names the ones a switch is on for: one it doesn't name is off, however its row
+    stood when it was first drawn (`standing` speaks only while there is no value). */
 const inRecord = (key: string, standing: boolean): Pick<Required<PartSpec<Trust, boolean>>, "read" | "toValue"> => ({
-  read: (whole) => (whole && typeof whole === "object" && key in whole ? Boolean(whole[key]) : standing),
+  read: (whole) => (whole && typeof whole === "object" ? Boolean(whole[key]) : standing),
   toValue: (whole, on) => {
     const next = { ...(whole ?? {}) };
     if (on) next[key] = true;

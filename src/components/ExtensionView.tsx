@@ -182,10 +182,11 @@ export function ExtensionView(props: {
   };
   // Development mode: the frame follows each reload, wherever it was started. Nothing is asked otherwise.
   const dev = createMemo(() => !!props.info?.dev);
+  let follow: ReturnType<typeof followReloads> | undefined;
   createEffect(
     on(dev, (is) => {
       if (!is) return;
-      const follow = followReloads({
+      const mine = (follow = followReloads({
         ask: (have, wait, signal) => getExtensionRev(props.id, have, wait, signal),
         loadedAt: place.loadedAt,
         refresh: reload,
@@ -194,29 +195,23 @@ export function ExtensionView(props: {
           // What it adds elsewhere, and its commands, come with the list.
           extensionListChanged();
         },
-      });
-      const look = () => follow.look(!document.hidden);
+      }));
+      const look = () => mine.look(!document.hidden);
       look();
       document.addEventListener("visibilitychange", look);
       onCleanup(() => {
         document.removeEventListener("visibilitychange", look);
-        follow.stop();
+        mine.stop();
+        follow = undefined;
       });
     }),
   );
-  /** The frame shows no page: its files weren't there when it loaded (mid-build, or a page not built yet), so Sova said so
-      in plain text. A frame that did load is never touched for files that go missing later. */
-  const [missing, setMissing] = createSignal(false, { equals: false });
-  const onFrameLoad = () => {
-    try {
-      setMissing(dev() && frame?.contentDocument?.contentType === "text/plain");
-    } catch {
-      setMissing(false);
-    }
-  };
+  /** The frame shows no page, only that its files aren't there. The list may say it is in Development mode only later. A
+      frame that did load is never touched for files that go missing after. */
+  const missing = () => place.missing() && dev();
   // Tried again while its files may be there, so the page comes by itself.
   createEffect(() => {
-    if (!missing() || !dev() || props.info?.dev?.noPage) return;
+    if (!missing() || props.info?.dev?.noPage) return;
     const timer = setTimeout(reload, MISSING_RETRY_MS);
     onCleanup(() => clearTimeout(timer));
   });
@@ -226,17 +221,17 @@ export function ExtensionView(props: {
     if (!dev()) return reload();
     if (reloading()) return;
     setReloading(true);
-    const before = place.loadedAt();
     try {
       await extensionProgram(props.id, "reload");
+      // Its own reload refreshes the page as any other does: once, by its rev, whoever hears of it first.
+      follow?.now();
       announce(`${props.info?.title ?? props.id} reloaded.`);
     } catch (err) {
+      if (!gone.signal.aborted) reload();
       toast(`Its program wasn't reloaded: ${err instanceof Error ? err.message : String(err)}`);
     }
     if (gone.signal.aborted) return;
     setReloading(false);
-    // The frame may have followed the reload already.
-    if (place.loadedAt() === before) reload();
     extensionListChanged();
   };
   return (
@@ -385,7 +380,7 @@ export function ExtensionView(props: {
           </div>
         }
       >
-        <Show when={dev() && missing()}>
+        <Show when={missing()}>
           <div class="center-fill">
             <div class="empty">
               <p class="empty-title">{props.info?.title ?? props.id} has no page to show yet.</p>
@@ -395,8 +390,8 @@ export function ExtensionView(props: {
         </Show>
         <iframe
           class="ext-frame"
-          hidden={dev() && missing()}
-          onLoad={onFrameLoad}
+          hidden={missing()}
+          onLoad={place.loaded}
           classList={{ "ext-frame-max": maximized() }}
           ref={(el) => {
             frame = el;

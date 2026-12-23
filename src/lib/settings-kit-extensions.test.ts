@@ -211,6 +211,26 @@ test("Development mode saves through its own route for its own extension, and ho
   assert.match(html(() => rowComponents.SwitchRow({ field: devTasks, copy: {} })), /This extension isn't on as you approved it\./);
 });
 
+test("a switch whose row was on when it was first drawn reads off once it is turned off, here or elsewhere", async () => {
+  for (const [id, over, part] of [
+    ["extensions.dev-mode", { dev: { on: true } }, devPart],
+    ["extensions.link-trust", { linkTrust: true }, trustPart],
+  ] as const) {
+    const first = row({ key: `was-on-${id}`, state: "running", on: true, ...over });
+    const { s, form } = await loaded([first]);
+    const field = form.part(id, part(first));
+    assert.equal(field.value(), true);
+    field.pick(false);
+    assert.equal((await settle(form)).status, "saved");
+    assert.equal(field.value(), false, `${id}, by its own press`);
+    s.rows = [first];
+    await form.load();
+    s.rows = [{ ...first, dev: { on: false }, linkTrust: false }];
+    await form.load();
+    assert.equal(field.value(), false, `${id}, elsewhere`);
+  }
+});
+
 test("a refused switch goes back to its saved value, says the server's words and names its setting", async () => {
   const { s, form } = await loaded();
   s.fail = { match: "/notes/off", status: 409, error: "The list changed. Read it again." };

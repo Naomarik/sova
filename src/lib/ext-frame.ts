@@ -9,6 +9,7 @@ import { extFrameSrc } from "./ext-route";
 export interface FrameEl {
   src: string;
   contentWindow: { location: { reload(): void } } | null;
+  contentDocument?: { contentType: string } | null;
 }
 
 export interface ExtFrame {
@@ -19,6 +20,11 @@ export interface ExtFrame {
   src(): string;
   /** A new frame is drawn, its document loading from `src()`. */
   attach(el: FrameEl): void;
+  /** The frame's document finished loading. */
+  loaded(): void;
+  /** What it loaded is no page: its files weren't there (mid-build, or not built yet), and Sova said so in plain text.
+      Told anew at each load, so one tried again that is still missing is tried once more. */
+  missing: Accessor<boolean>;
   /** Load the document again. The frame's own address, its place in the hash, stays. */
   refresh(): void;
   /** When the document last started loading, on `now`'s clock. */
@@ -28,15 +34,27 @@ export interface ExtFrame {
 export function createExtFrame(id: string, first: string | null, now: () => number = () => performance.now()): ExtFrame {
   const [sub, setSub] = createSignal(first);
   const src = () => extFrameSrc(id, sub());
+  const [missing, setMissing] = createSignal(false, { equals: false });
   let frame: FrameEl | undefined;
   let loadedAt = -Infinity;
   return {
     sub,
     setSub,
     src,
+    missing,
     attach(el) {
       frame = el;
+      setMissing(false);
       loadedAt = now();
+    },
+    loaded() {
+      let type: string | undefined;
+      try {
+        type = frame?.contentDocument?.contentType;
+      } catch {
+        // It navigated away from Sova's origin: a page of its own.
+      }
+      setMissing(type === "text/plain");
     },
     refresh() {
       loadedAt = now();

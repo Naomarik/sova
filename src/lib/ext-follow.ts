@@ -1,7 +1,8 @@
 /**
  * An open extension page in Development mode follows each reload: it waits on GET /api/extensions/:id/rev and refreshes
- * its frame when the extension was reloaded after the frame last loaded. A mere save never answers, so what is typed in
- * the page is lost only to a reload. DOM-free; ExtensionView wires it.
+ * its frame once for each new one. Only the first answer has nothing to be newer than: there the reload's age tells
+ * whether the frame, already loading, missed it. A mere save never answers, so what is typed in the page is lost only
+ * to a reload. DOM-free; ExtensionView wires it.
  *
  * One request at a time, and none while the page isn't looked at (a browser gives one server six connections, shared by
  * every window): looked at again, it asks at once and catches up. A server that doesn't answer (a restart) is asked
@@ -39,8 +40,8 @@ const later = (ms: number, fn: () => void) => {
   return () => clearTimeout(t);
 };
 
-/** Follows until `stop`. `look(false)` lets go of the wait; `look(true)` asks at once. */
-export function followReloads(o: FollowOptions): { look(on: boolean): void; stop(): void } {
+/** Follows until `stop`. `look(false)` lets go of the wait; `look(true)` asks at once; so does `now`, for a reload just made here. */
+export function followReloads(o: FollowOptions): { look(on: boolean): void; now(): void; stop(): void } {
   const now = o.now ?? (() => performance.now());
   const after = o.after ?? later;
   let have: number | undefined;
@@ -63,11 +64,11 @@ export function followReloads(o: FollowOptions): { look(on: boolean): void; stop
       ask();
     });
   };
-  const ask = () => {
+  const ask = (waitMs = REV_WAIT_MS) => {
     if (stopped || !looked || out) return;
     const mine = (out = new AbortController());
     const sent = now();
-    o.ask(have, have === undefined ? 0 : REV_WAIT_MS, mine.signal).then(
+    o.ask(have, have === undefined ? 0 : waitMs, mine.signal).then(
       (a) => {
         if (out !== mine) return;
         out = null;
@@ -76,7 +77,9 @@ export function followReloads(o: FollowOptions): { look(on: boolean): void; stop
         const news = a.rev !== had || a.line !== line;
         have = a.rev;
         line = a.line;
-        const reloaded = a.ago !== undefined ? now() - a.ago > o.loadedAt() : had !== undefined && a.rev > had;
+        // By its age a reload seems later than it was, by however long the answer took: good enough for a page just opened, never
+        // asked again, or a slower answer about the same reload would refresh the page again.
+        const reloaded = had !== undefined ? a.rev > had : a.ago !== undefined && now() - a.ago > o.loadedAt();
         if (news) o.heard?.(a);
         if (reloaded) o.refresh();
         // The same rev sooner than a wait lasts: the server let its waiters go. Not asked in a tight loop.
@@ -98,6 +101,11 @@ export function followReloads(o: FollowOptions): { look(on: boolean): void; stop
       failures = 0;
       if (on) ask();
       else letGo();
+    },
+    now() {
+      letGo();
+      failures = 0;
+      ask(0);
     },
     stop() {
       stopped = true;

@@ -7,6 +7,7 @@ import { test } from "node:test";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 import type { RevAnswer } from "./ext-follow";
 
+const { createEffect, createRoot } = await import("solid-js");
 const { followReloads, REV_WAIT_MS } = await import("./ext-follow");
 const { createExtFrame } = await import("./ext-frame");
 
@@ -86,6 +87,26 @@ test("a frame drawn again opens where the extension was, not where the page was 
   assert.deepEqual(p.docs, ["/ext/notes/#/first", "/ext/notes/#/row/2", "/ext/notes/"]);
 });
 
+test("a frame that loaded Sova's words for missing files is no page, each time it does; a page, or a frame drawn again, is", () => {
+  const p = page();
+  const loads = (contentType: string) => {
+    p.place.attach({ src: "", contentWindow: null, contentDocument: { contentType } });
+    p.place.loaded();
+    return p.place.missing();
+  };
+  assert.deepEqual([loads("text/plain"), loads("text/html")], [true, false]);
+  loads("text/plain");
+  let told = -1;
+  createRoot((dispose) => {
+    createEffect(() => void (p.place.missing(), told++));
+    queueMicrotask(dispose);
+  });
+  p.place.loaded();
+  assert.equal(told, 1, "still missing is said again, so it is tried again");
+  p.draw();
+  assert.equal(p.place.missing(), false);
+});
+
 test("a reload the page learns of late counts by when it was: after the frame loaded refreshes it, before does not", async () => {
   for (const [ago, refreshed] of [[9_000, 0], [1_000, 1], [undefined, 0]] as const) {
     const p = page();
@@ -96,15 +117,34 @@ test("a reload the page learns of late counts by when it was: after the frame lo
   }
 });
 
-test("the page's own refresh already took the reload: no second one", async () => {
+test("one reload refreshes the page once, however slow each later answer about it is", async () => {
   const p = page();
   p.follow.look(true);
-  await p.last().answer({ rev: 1 });
-  p.pass(400);
-  p.place.refresh();
-  p.pass(50);
-  await p.last().answer({ rev: 2, ago: 100 });
+  // The frame loaded 1000 ms ago; a reload 5 ms before this answer left, 5 ms on its way.
+  p.pass(1_000);
+  await p.last().answer({ rev: 2, ago: 5 });
   assert.equal(p.docs.length, 2);
+  // Each answer is later than the last by the clock's own reckoning: the wait ran out, a line came, the tab was looked at again.
+  for (const slower of [6, 7, 500, 5_000]) {
+    p.pass(REV_WAIT_MS);
+    await p.last().answer({ rev: 2, ago: REV_WAIT_MS - slower, line: `after ${slower}` });
+    p.follow.look(false);
+    p.follow.look(true);
+  }
+  assert.equal(p.docs.length, 2, "what is typed in the page stays");
+});
+
+test("the page's own reload refreshes it once, whether its wait or its asking hears of it first", async () => {
+  for (const waitFirst of [true, false]) {
+    const p = page();
+    p.follow.look(true);
+    await p.last().answer({ rev: 1 });
+    if (waitFirst) await p.last().answer({ rev: 2, ago: 3 });
+    p.follow.now();
+    assert.deepEqual([p.last().have, p.last().wait, p.asks.at(-2)!.signal.aborted], [waitFirst ? 2 : 1, 0, true]);
+    await p.last().answer({ rev: 2, ago: 40 });
+    assert.equal(p.docs.length, 2, `the wait first: ${waitFirst}`);
+  }
 });
 
 test("why its description can't be used is news, and refreshes nothing", async () => {

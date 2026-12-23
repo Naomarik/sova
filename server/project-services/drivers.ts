@@ -134,7 +134,9 @@ export interface Driver {
   /** Every live pid inside `unit`. */
   pids(unit: string): number[];
   /** The unit's last `lines` lines; with `sinceMs`, only those of runs since then (a waited-for run's output starts fresh with the detached driver). */
-  logs(unit: string, lines: number, sinceMs?: number): Promise<{ t: string; text: string }[]>;
+  logs(unit: string, lines: number, sinceMs?: number): Promise<LogLine[]>;
+  /** The same lines, with where the unit's last start is among them (extensions' programs). */
+  runLogs?(unit: string, lines: number): Promise<RunLog>;
   /** Run to completion (a hook, setup, build step or test run), killed whole at `timeoutSec` or when `signal` aborts. */
   runOnce(spec: OnceSpec): Promise<RunOnceResult>;
   /** The units (running, or recorded) whose name starts with `prefix`. */
@@ -146,6 +148,57 @@ export interface Driver {
 }
 
 export class DriverError extends Error {}
+
+export interface LogLine {
+  t: string;
+  text: string;
+}
+
+/** A unit's last lines, told apart by its last start. */
+export interface RunLog {
+  log: LogLine[];
+  /** Where in `log` the lines since its last start begin: 0 when all are, its length when none is; null when that can't be told. */
+  from: number | null;
+  /** The program itself has written nothing since then (the service manager's own lines don't count). */
+  silent: boolean;
+}
+
+interface JournalLine extends LogLine {
+  /** The run (systemd's invocation) it belongs to; undefined when the journal doesn't say. */
+  run?: string;
+  /** Written by the unit itself, not by the service manager about it. */
+  own: boolean;
+}
+
+/** `journalctl -o json`'s lines, oldest first; what isn't one is left out (pure, for tests). */
+export function parseJournal(text: string): JournalLine[] {
+  const out: JournalLine[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const e = JSON.parse(line) as { __REALTIME_TIMESTAMP?: string; MESSAGE?: unknown; _SYSTEMD_INVOCATION_ID?: string; USER_INVOCATION_ID?: string };
+      const msg = typeof e.MESSAGE === "string" ? e.MESSAGE : Array.isArray(e.MESSAGE) ? Buffer.from(e.MESSAGE as number[]).toString("utf8") : "";
+      const t = e.__REALTIME_TIMESTAMP ? new Date(Number(BigInt(e.__REALTIME_TIMESTAMP) / 1000n)).toISOString() : "";
+      // The manager's lines about a unit name its run in USER_INVOCATION_ID; the unit's own come under their own.
+      const run = e.USER_INVOCATION_ID ?? e._SYSTEMD_INVOCATION_ID;
+      out.push({ t, text: msg, own: !e.USER_INVOCATION_ID, ...(run ? { run } : {}) });
+    } catch {
+      // not a journal line
+    }
+  }
+  return out;
+}
+
+/** The journal's lines told apart by the last run: the one seen first latest, since a stopped run's last words can
+    come after the next one's start. Those go before it (pure, for tests). */
+export function lastRunOf(lines: readonly JournalLine[]): RunLog {
+  const plain = (l: JournalLine): LogLine => ({ t: l.t, text: l.text });
+  const run = [...new Set(lines.flatMap((l) => l.run ?? []))].at(-1);
+  if (run === undefined || lines.some((l) => l.run === undefined)) return { log: lines.map(plain), from: lines.length ? null : 0, silent: !lines.length };
+  const before = lines.filter((l) => l.run !== run);
+  const since = lines.filter((l) => l.run === run);
+  return { log: [...before, ...since].map(plain), from: before.length, silent: !since.some((l) => l.own) };
+}
 
 // ---- helpers --------------------------------------------------------------------------------------
 
@@ -454,21 +507,14 @@ export class SystemdDriver implements Driver {
   async logs(unit: string, lines: number, sinceMs?: number) {
     const since = sinceMs !== undefined ? [`--since=@${Math.floor(sinceMs / 1000)}`] : [];
     const r = await this.exec("journalctl", ["--user", "-u", `${unit}.service`, ...since, "-n", String(lines), "-o", "json", "--no-pager"]);
-    const out: { t: string; text: string }[] = [];
-    for (const line of r.stdout.split("\n")) {
-      if (!line.trim()) continue;
-      try {
-        const e = JSON.parse(line) as { __REALTIME_TIMESTAMP?: string; MESSAGE?: unknown };
-        const msg = typeof e.MESSAGE === "string" ? e.MESSAGE : Array.isArray(e.MESSAGE) ? Buffer.from(e.MESSAGE as number[]).toString("utf8") : "";
-        const t = e.__REALTIME_TIMESTAMP ? new Date(Number(BigInt(e.__REALTIME_TIMESTAMP) / 1000n)).toISOString() : "";
-        out.push({ t, text: msg });
-      } catch {
-        // not a journal line
-      }
-    }
+    const out: LogLine[] = parseJournal(r.stdout).map(({ t, text }) => ({ t, text }));
     const f = this.launchFailures.get(unit);
     if (f && (sinceMs === undefined || f.at >= Math.floor(sinceMs / 1000) * 1000)) out.push(...f.lines.map((text) => ({ t: new Date(f.at).toISOString(), text })));
     return out.slice(-lines);
+  }
+  async runLogs(unit: string, lines: number) {
+    const r = await this.exec("journalctl", ["--user", "-u", `${unit}.service`, "-n", String(lines), "-o", "json", "--no-pager"]);
+    return lastRunOf(parseJournal(r.stdout));
   }
   async runOnce(spec: OnceSpec) {
     const t0 = Date.now();
@@ -614,14 +660,17 @@ export async function adoptedPids(unit: string, platform: NodeJS.Platform = proc
   return st.pid === null ? [] : processTree(st.pid);
 }
 
-/** The last `lines` lines of a log file, oldest first, with no times; [] when it can't be read. */
-export function tailLines(file: string, lines: number): { t: string; text: string }[] {
+/** The last `lines` lines of a log file, oldest first, with no times; [] when it can't be read. `start`, `end`: only of
+    the bytes between them. */
+export function tailLines(file: string, lines: number, start = 0, end = Infinity): LogLine[] {
+  if (lines <= 0) return [];
   try {
-    const size = statSync(file).size;
+    const till = Math.min(statSync(file).size, end);
+    const size = Math.max(0, till - start);
     const fd = openSync(file, "r");
     const want = Math.min(size, 256 * 1024);
     const buf = Buffer.alloc(want);
-    readSync(fd, buf, 0, want, size - want);
+    readSync(fd, buf, 0, want, till - want);
     closeSync(fd);
     const all = buf.toString("utf8").split("\n");
     if (all.at(-1) === "") all.pop();
@@ -678,6 +727,8 @@ export interface DetachedOptions {
   /** Where unit records and logs live (default: project services' `procs/` and `logs/`). */
   procsDir?: () => string;
   logsDir?: () => string;
+  /** Keep where in its log each unit's last start began, so runLogs can tell (extensions' programs). */
+  markStarts?: boolean;
   /** The clock the restart watch counts its delay and run lengths in (default: the wall clock); tests step a fake one. */
   now?: () => number;
   /** Its units are agents' work under the agents' CPU limit (chats, project services): on macOS, while the limit is on,
@@ -777,6 +828,17 @@ export class DetachedDriver implements Driver {
   private logsDir = () => (this.opts.logsDir ?? logsDir)();
   private recFile = (unit: string) => join(this.procsDir(), `${unit}.json`);
   private logFile = (unit: string) => join(this.logsDir(), `${unit}.log`);
+  private startFile = (unit: string) => join(this.logsDir(), `${unit}.start`);
+  /** The log's length now, before a start writes to it. Beside the log, so it outlives a stop as the log does. */
+  private markStart(unit: string): void {
+    const file = this.startFile(unit);
+    try {
+      writeWhole(file, `${existsSync(this.logFile(unit)) ? statSync(this.logFile(unit)).size : 0}\n`);
+    } catch {
+      // Not known, rather than an earlier start's.
+      rmSync(file, { force: true });
+    }
+  }
   /** Each unit's record as last read, by its file's stamp. */
   private recs = new Map<string, { stamp: string; rec: ProcRecord | null }>();
   /** A unit's record: read again only when its file's stamp (inode, size, time) moved. Every write of it is whole, by
@@ -857,6 +919,7 @@ export class DetachedDriver implements Driver {
   private spawnUnit(spec: UnitSpec): Promise<ProcRecord> {
     mkdirSync(this.procsDir(), { recursive: true });
     mkdirSync(this.logsDir(), { recursive: true });
+    if (this.opts.markStarts) this.markStart(spec.unit);
     const fd = openSync(this.logFile(spec.unit), "a");
     const argv = this.launchArgv(spec);
     return new Promise((ok, fail) => {
@@ -1118,6 +1181,24 @@ export class DetachedDriver implements Driver {
   }
   async logs(unit: string, lines: number, _sinceMs?: number) {
     return tailLines(this.logFile(unit), lines);
+  }
+  async runLogs(unit: string, lines: number): Promise<RunLog> {
+    const file = this.logFile(unit);
+    let start: number | null = null;
+    try {
+      const at = readFileSync(this.startFile(unit), "utf8").trim();
+      // A log shorter than it was at the start isn't the one that was marked.
+      if (/^\d+$/.test(at) && Number(at) <= statSync(file).size) start = Number(at);
+    } catch {
+      // no mark
+    }
+    if (start === null) {
+      const log = tailLines(file, lines);
+      return { log, from: log.length ? null : 0, silent: !log.length };
+    }
+    const since = tailLines(file, lines, start);
+    const before = tailLines(file, lines - since.length, 0, start);
+    return { log: [...before, ...since], from: before.length, silent: !since.length };
   }
   async runOnce(spec: OnceSpec) {
     const t0 = Date.now();

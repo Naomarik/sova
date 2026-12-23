@@ -1,4 +1,104 @@
 {
+  "§chat.sandbox/limits": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "38a4c3adb3b30dab0b622f17e8c04241e8a253e93b2e2135f0ef3859165f7377",
+    "wordsSha256": "4e7d17af1a87e37a55b60073e4561bde01649b7894bbd0249e7c8590abd789f3",
+    "files": [
+      {
+        "path": "pi-config/extensions/sandbox/README.md",
+        "state": "present",
+        "sha256": "276fc8327e10a57c2c2c3cc9694e7df0023f52ed405a190de226471fac3b19d7",
+        "oid": "dc11b33bb800bb3cd4a658d9d53d755b397d4a77"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backend.ts",
+        "state": "present",
+        "sha256": "1ea730ffe078e38da4a240dd937212d444d5ec3b7e4d39198e6075add4370a3b",
+        "oid": "7ee7bc5bad1ff069318b7248cef8ae3374ecc134"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backends/darwin-seatbelt.ts",
+        "state": "present",
+        "sha256": "1a46076b2313f249beadccead75d3fbc30bd78d34e40608148f386090a787c7a",
+        "oid": "b6609f034cc5fe8794d175d0964eaf05ba4c1eb4"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backends/linux-bwrap.ts",
+        "state": "present",
+        "sha256": "b50d611bc1d18952a039820a9e0d7a6c375648171f35dd674237a34dacc72ac3",
+        "oid": "121bec472a585dc68fc15e0393bcdbdea13946c5"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/shadow-prune.ts",
+        "state": "present",
+        "sha256": "090b91d96595bfaca729dc2e9264b19526c7cc4ad433a1064b5e6e567716ad35",
+        "oid": "b229e89df967ba015cff86a6283689330c8cbfc3"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/shared-folder.ts",
+        "state": "present",
+        "sha256": "312de9f1b437fb19201badf2dad17a8bab5d73efbfeb200497476bccf14032a7",
+        "oid": "19031511a7f22c19c1044958ea14b7859746401e"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tools.ts",
+        "state": "present",
+        "sha256": "388ed8f1410c4615a6e39aea65da2a86c783a4986f48682442eb4da1eeb6d411",
+        "oid": "711226fd69b321c855fe4f57d06163b4d343335f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/coordination.ts",
+        "state": "present",
+        "sha256": "edfae01ca67a85e08291255923d7e2ad25d56683a23b0d21772aec1257a4be71",
+        "oid": "5c2e0eb540053367f7bf82ed38fffc210f544621"
+      },
+      {
+        "path": "server/background-jobs-request.integration.test.ts",
+        "state": "present",
+        "sha256": "c71886a86008728ff8f654697beda43de29da73297c8ec75d7dba5db69d30e4b",
+        "oid": "6f1762651fa67dad539ec3a3338076814fbdb068"
+      },
+      {
+        "path": "server/background-jobs-request.test.ts",
+        "state": "present",
+        "sha256": "22f67acf396eb9913a201824811ed83da3a45a7bc005568504998d52bb459ea0",
+        "oid": "4bb5f48be4043fdede979615d395d5c362bca30e"
+      },
+      {
+        "path": "server/background-jobs-request.ts",
+        "state": "present",
+        "sha256": "bcac0f2b72f9e5a71cbd152e987c9b40cfab8fc117ed6041e56e940b972f3560",
+        "oid": "26480c6f739da2922b38bd727715d01adcc82498"
+      },
+      {
+        "path": "server/harness/pi/session.ts",
+        "state": "present",
+        "sha256": "637f5cd078f5308d24a36785a8d8e51b3d76478a0a8ed135d28b87a3897d65c3",
+        "oid": "fc5914e257d95b30241a66d6a40cac3aa8a56042"
+      },
+      {
+        "path": "server/harness/pi/shell.test.ts",
+        "state": "present",
+        "sha256": "9215d3966f6daa1e0bf39916dc44f570c3c7be9bc4ca77c915704cb4ccd3d9ab",
+        "oid": "c784ba38776d3bd387f9000ed724158519399de9"
+      },
+      {
+        "path": "server/harness/pi/shell.ts",
+        "state": "present",
+        "sha256": "430b584d5665c54e7e2f8ed58ca05b3cc6a0fd836d2a5485715cdc1efa05ebf1",
+        "oid": "aba792dfcea2477f4c36f3405fef8a35d28d9e38"
+      },
+      {
+        "path": "server/sandbox-note.ts",
+        "state": "present",
+        "sha256": "00a3a5400dc747c1d8fb1887b9bccf811a56ecf719d0b6d135ba677d877645e1",
+        "oid": "307b1edfa35fef2ba981c43faa0ad462eb635de7"
+      }
+    ],
+    "note": "At 6f80e51e4, compared with the code by reading. The integration test of a chat with its sandbox On that reloads an edited program passed. The other limits are unchanged and were not re-verified."
+  },
   "§chat.sandbox/policy-file": {
     "by": "the user (Land)",
     "at": "2026-12-17T21:49:45.586Z",

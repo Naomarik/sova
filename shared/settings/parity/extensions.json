@@ -72,7 +72,12 @@
     "EXT-068": { "kind": "confirm", "text": "“Remove {title}? Its program stops and its key stops working. Old cards say it's no longer installed. Your folder stays.” — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:442", "to": "extensions.remove#confirm" },
     "EXT-069": { "kind": "option", "text": "“Also delete its data” unchecked initially, applied only on confirmation — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx:443", "to": "extensions.remove#delete-data" },
     "EXT-070": { "kind": "button", "text": "“Remove” confirms removal and optional deletion, disabled while busy — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:446", "to": "extensions.remove#confirm-button" },
-    "EXT-071": { "kind": "button", "text": "“Keep” cancels removal — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:449", "to": "extensions.remove#keep" }
+    "EXT-071": { "kind": "button", "text": "“Keep” cancels removal — saves: action; kept: computer; src/components/ExtensionsSettings.tsx:449", "to": "extensions.remove#keep" },
+    "EXT-072": { "kind": "control", "text": "“Development mode” on a row that is on as approved, or while it is on; disabled while busy. Edits to its folder go live without a review — saves: at once; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.dev-mode" },
+    "EXT-073": { "kind": "state", "text": "Development chip, beside the title while the mode is on — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.dev-mode#chip" },
+    "EXT-074": { "kind": "option", "text": "“Turn on development mode”, unticked, in the review at Install and at Approve, not from Choose Folder — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.approve#dev-mode" },
+    "EXT-075": { "kind": "state", "text": "Its line while an edit waits for a reload or the description can't be used — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.dev-mode#line" },
+    "EXT-076": { "kind": "fact", "text": "“Last edit {time}.”, or “No edits yet.”, while the mode is on — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.dev-mode#last-edit" }
   },
   "dropped": {}
 }

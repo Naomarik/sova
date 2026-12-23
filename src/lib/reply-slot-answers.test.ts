@@ -84,6 +84,28 @@ describe("createReplyAnswers", () => {
     lane.stop();
   });
 
+  test("a reload asks that extension alone again, its mute and a frame's breach gone", async () => {
+    const policy = createSlotPolicy(memory());
+    let last: ReadonlyMap<string, SlotState> = new Map();
+    const lane = createReplyAnswers(policy, (m) => (last = m));
+    let label = "Old";
+    const a = source(ext("a"), () => ({ entries: { e1: { chips: [chip(label)] } } }));
+    const b = source(ext("b"), () => ({ entries: {} }));
+    lane.ask([a, b]);
+    await tick();
+    policy.breach("a");
+    assert.equal(last.size, 0);
+    label = "New";
+    policy.fresh("a");
+    await tick();
+    assert.deepEqual(last.get("e1")!.chips.map((c) => c.label), ["New"]);
+    assert.deepEqual([a.asked, b.asked], [2, 1]);
+    lane.stop();
+    policy.fresh("a");
+    await tick();
+    assert.equal(a.asked, 2, "a lane that closed asks nothing");
+  });
+
   test("at most CHIPS_PER_REPLY chips under one entry", async () => {
     const policy = createSlotPolicy(memory());
     let last: ReadonlyMap<string, SlotState> = new Map();

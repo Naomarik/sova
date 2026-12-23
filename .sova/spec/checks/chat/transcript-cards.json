@@ -1,0 +1,47 @@
+{
+  "§chat.transcript-cards/redraw": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "66fcbebf17817a9d1e83826b436e1358367f7e587fdc2173fcf15b7a66421cb9",
+    "wordsSha256": "504ffb950a7ca674bdc6cb1d1c871d65b6111766da1d1611fc50d569f6eb5214",
+    "files": [
+      {
+        "path": "server/card-views.integration.test.ts",
+        "state": "present",
+        "sha256": "922f820aec11afc43394016e555377b8e0dc2c4c74bfe4f6cef5afe3988b601a"
+      },
+      {
+        "path": "server/card-views.ts",
+        "state": "present",
+        "sha256": "90125fb5d67c537552913eb6dad0c5b06672563ea5ae226ecc9fc48a2ff9b496"
+      },
+      {
+        "path": "server/extension-views-changed.integration.test.ts",
+        "state": "present",
+        "sha256": "5347ab19a3774b6e92d740aa72a386fc454edf8dc1c55c0aed063b8b369fe529"
+      },
+      {
+        "path": "server/transcript-cards-routes.ts",
+        "state": "present",
+        "sha256": "ca5eba07643486c32585850705cd1e58d471013d4d84718e6322432a038f4b80"
+      },
+      {
+        "path": "src/components/CardView.tsx",
+        "state": "present",
+        "sha256": "3244223e47d79187749d700b6fec3213e593521032291c22917efe7afb34b012"
+      },
+      {
+        "path": "src/components/DrawingView.tsx",
+        "state": "present",
+        "sha256": "79820c5d9d47476938f2a2907fa5e3efc7c9b9c319c80571b5a07ceab5ec2e58"
+      },
+      {
+        "path": "src/lib/card-controls.ts",
+        "state": "present",
+        "sha256": "d27c6443f3a32ab3ffa729d5724e6bdb54304d72249be3240aab31b10096ded0"
+      }
+    ],
+    "note": "At 6f80e51e4, compared with the code by reading. codeStillApproved accepts the edit, so the saved view is built. The redraw in the mode was seen by the build in a browser, not by me."
+  }
+}

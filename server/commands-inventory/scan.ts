@@ -50,7 +50,7 @@ export function optedOut(method: string, path: string, list: readonly string[] =
 /** MCP's two catalogue reads; every other MCP route is the page's, a grant (§app.mcp/approval). */
 const MCP_READS: readonly RouteKey[] = ["GET /api/mcp/servers", "GET /api/mcp/rows/:id"];
 /** Settings → Extensions' own reads, in PAGE_PLUMBING: the rest under its prefix are grants. */
-const EXTENSION_READS: readonly RouteKey[] = ["GET /api/extensions/installed", "GET /api/extensions/:id/log", "GET /api/extensions/:id/list-top-view"];
+const EXTENSION_READS: readonly RouteKey[] = ["GET /api/extensions/installed", "GET /api/extensions/:id/log", "GET /api/extensions/:id/list-top-view", "GET /api/extensions/:id/rev"];
 const exactly = (routes: readonly RouteKey[]) => (m: string, p: string) => routes.includes(routeKey(m, p));
 
 /** The page's own requests in the core areas: what a view, the composer or a link card asks to draw itself. */
@@ -62,6 +62,8 @@ export const PAGE_PLUMBING: readonly RouteKey[] = [
   "GET /api/links/:id/thread", "POST /api/links/:id/seen", "GET /api/targets/:name/folders", "GET /api/explanations",
   // Settings → Extensions drawing itself: no action, and no catalogue entry.
   "GET /api/extensions/installed", "GET /api/extensions/:id/log",
+  // An extension's open page waiting for its next reload, in Development mode.
+  "GET /api/extensions/:id/rev",
   "GET /api/sessions/dir", "GET /api/sessions/spec", "GET /api/projects/:pid/mcp", "GET /api/projects/:pid/icon",
   "GET /api/projects/:pid/spec", "GET /api/projects/:pid/spec/promise", "GET /api/projects/:pid/spec/updates",
   // Time Spent's page report (§app.subagents-pane/time-spent-record): the page's own clock, never an action.

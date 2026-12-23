@@ -332,6 +332,17 @@ themselves in Settings → Extensions by choosing its folder, because a chat can
 access inside the page. Create writes the folder and its description file (§app.extensions/folder), and
 never the extension list.
 
+It offers development mode for an extension they will keep changing (§app.extensions/dev-mode): one tick or
+switch, which only their click sets, and it says what that gives up. While it is on, Create reloads the
+extension after each change with its tool, then looks at a picture of the extension's page, taken with the script
+Sova ships rather than one of its own (both §app.extensions/dev-tool), before it says a change is done, or says it
+couldn't look, because Sova hands it no errors from the person's browser. It presses none of Sova's controls there, and
+nothing that changes data. Without the mode, a change to the code waits for their approval.
+
+The page it writes keeps the person's place through a reload, its view in the hash and half-typed text in
+`sessionStorage` (§app.extensions/dev-page), and the command it writes names the program's file from the extension's
+own folder (§app.extensions/folder). Its guide's example does both.
+
 Create offers a theme, a card or a project tool first when one would do.
 
 ## §chat.create-mode/after-a-change — Saying when it shows

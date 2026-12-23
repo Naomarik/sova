@@ -19,6 +19,7 @@ import { batch, createContext, createEffect, createMemo, createSignal, on, onCle
 import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { LABEL_KEY_RE, validExtId } from "../../shared/session-labels";
+import { onExtensionReloaded } from "./extension-reloads";
 import { createSlotPolicy, readCappedJson, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import { createPlaceAnswers, sameRowExtensions, type RowClock, type RowExtension, type RowSource } from "./row-place";
 import { ownerPairKept, setLabelsAsk } from "./labels-ask";
@@ -214,6 +215,7 @@ const storage = (): SlotStorage | null => {
 
 /** The list place's switch and mute record for the whole page. */
 export const listPolicy = createSlotPolicy(storage(), LIST_OFF_KEY);
+onExtensionReloaded(listPolicy.fresh);
 const [policyVersion, setPolicyVersion] = createSignal(0);
 listPolicy.subscribe(() => setPolicyVersion((v) => v + 1));
 /** The user's switch for one extension's declaration, reactive. */

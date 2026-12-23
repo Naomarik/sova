@@ -123,6 +123,8 @@ export const STORES = {
   extensions: s({ file: "~s/extensions.json", place: "host", owner: "server/extensions.ts", internal: ["version"], requires: { version: 1 } }),
   // Which extensions may link computers without asking, each tied to the approval it was given under.
   "extension-link-trust": s({ file: "~s/extension-link-trust.json", place: "host", owner: "server/extension-link-trust.ts", internal: ["version"], requires: { version: 1 } }),
+  // Which extensions are in Development mode, each with the folder it was turned on for.
+  "extension-dev": s({ file: "~s/extension-dev.json", place: "host", owner: "server/extension-dev.ts", internal: ["version"], requires: { version: 1 } }),
   // The modes new sessions start in. Settings never writes it as a value of its own: choosing a default profile (or saving
   // into it) writes it to match (server/default-profile.ts writeOlderDefaults); the mode menu writes it outside Settings.
   // The shortcuts are the terminal's, set by hand.

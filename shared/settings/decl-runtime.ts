@@ -141,6 +141,7 @@ export const STORE_SHAPES = {
   "search-settings": { place: "host" },
   extensions: { place: "host" },
   "extension-link-trust": { place: "host" },
+  "extension-dev": { place: "host" },
   "mode-default": { place: "computer", sync: { category: "settings" } },
   "web-defaults": { place: "host", sync: { category: "settings" } },
   "subagent-profiles-default": { place: "computer" },

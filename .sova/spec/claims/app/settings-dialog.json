@@ -148,7 +148,8 @@
       "§app.extensions/loader",
       "§app.extensions/program",
       "§app.updates/restart",
-      "§design.copy-deck/settings-extensions"
+      "§design.copy-deck/settings-extensions",
+      "§app.extensions/dev-mode"
     ],
     "code": [
       "src/components/ExtensionsSettings.tsx",
@@ -168,13 +169,36 @@
       "src/lib/extensions-parts.ts",
       "src/lib/extensions-screen.ts",
       "src/lib/settings/pages/extensions.ts",
-      "server/forms-mcp-browser.integration.test.ts"
+      "server/forms-mcp-browser.integration.test.ts",
+      "server/extension-dev.ts",
+      "src/components/form/button-row.tsx",
+      "src/lib/settings-forms/extensions.ts",
+      "src/lib/extensions-screen.test.ts",
+      "src/lib/extensions-live.browser.test.ts",
+      "src/lib/extensions-r1.test.helper.tsx",
+      "src/lib/extensions-states.test.helper.ts",
+      "src/lib/settings-kit-extensions.test.ts",
+      "src/lib/settings-kit-extensions-card.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-11T23:23Z",
-      "source": "pi-session:01a266f6-c878-7412-b8df-035a49dbec15#5d0619ef"
-    }
+      "by": "the user",
+      "at": "2026-12-23T08:28Z",
+      "source": "pi-session:e8484621-8641-4ff2-af8c-07cd6d22628f#c69555da"
+    },
+    "decisions": [
+      {
+        "id": "dec_0776e9d3-f830-4687-be15-9066a1497086",
+        "ask": "Once on, should development mode stay on until you switch it off, or also turn itself off after a quiet period?",
+        "chosenOption": "Only when you switch it off",
+        "recommendation": "Off after 7 days with no edit",
+        "rationale": "It removes the forgotten-switch risk at almost no cost to you while you are actively developing.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-23T08:22:39.144Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Only when you switch it off"
+      }
+    ]
   },
   "§app.settings-dialog/find": {
     "kind": "behavior",

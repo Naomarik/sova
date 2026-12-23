@@ -1,0 +1,107 @@
+{
+  "§mesh.lan/proposal-trust": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "1c1a56c0c772d91f9622e7404fdc40d043edef2c369893ab6a855473553c8ff3",
+    "wordsSha256": "a483c6a6d647b27940055cc5ddbc98650d0c2ea19a80b6b5a11dd1daad27d504",
+    "files": [
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "cee5adbea4848695f165a9a4297715ddb366cad622d216e50a1007bf9325591a"
+      },
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "a91022012f849f12398358b24a2f5021720cd3cfb078727260fc121e10e17e4f"
+      },
+      {
+        "path": "server/extension-dev.test.ts",
+        "state": "present",
+        "sha256": "bb52bcb250ce9f932ad2821d0a5a9d129a0adf0929dd2455095d38041e592d7d"
+      },
+      {
+        "path": "server/extension-dev.ts",
+        "state": "present",
+        "sha256": "cba40900a0da719958a48d62c817f0c77cc547a1cc05ca6997afe1f4de5ac5b6"
+      },
+      {
+        "path": "server/extension-doors.test.ts",
+        "state": "present",
+        "sha256": "406f5214b51cfb0985022ba9b8f9700614b8752b7b8f572f9821266c34621724"
+      },
+      {
+        "path": "server/extension-link-trust.test.ts",
+        "state": "present",
+        "sha256": "dafb9fba60ad67b3502d9da46f91c29ae8d63cd4d28f68cf08f8d170e35dba35"
+      },
+      {
+        "path": "server/extension-link-trust.ts",
+        "state": "present",
+        "sha256": "4004c346c19521200da348bd5cfb0fddce9668adb8f3bed8a2d99cc1c29ad04a"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "c025dc0403ff2bc01476056178120972b5e00d98cbd95650957d49475f989c7e"
+      },
+      {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "b620d4fc8e1d52c2e66da07f6bcd49a3e185c6afeb633fc414d7280d665983d2"
+      },
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "2358b8a008fed774cf8449ecd7eccb4280a368b7670b2b2907b31ada92772aff"
+      },
+      {
+        "path": "server/mesh/proposals.integration.test.ts",
+        "state": "present",
+        "sha256": "9108a782cef79bc53ea2ccd766f36f0515171cddda5d2cb80e63ef6f02f9970f"
+      },
+      {
+        "path": "server/mesh/proposals.test.ts",
+        "state": "present",
+        "sha256": "48374b38806455793a34fe24249abb17601578ecd8a01207c47905417aa27c5d"
+      },
+      {
+        "path": "server/mesh/proposals.ts",
+        "state": "present",
+        "sha256": "a5c1c9aa9ce9f4d66ac1557744cc35cce2da2103b2a7b0f20a9aa9384945de0c"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "dddbff8726249edc68658feb007a051a675b550c11f6a7350e35c130bdeb37ac"
+      },
+      {
+        "path": "shared/extension-loader.ts",
+        "state": "present",
+        "sha256": "1a91c4350963adfaf87ae882ddd28db3cb5f597d97fc666bd63beae2c37daffa"
+      },
+      {
+        "path": "src/components/ExtensionsSettings.tsx",
+        "state": "present",
+        "sha256": "9ca08a1a5c7f2946a76ef82c8e1a6bde009257ec1c9cc3d8a53fbb4b1907d2a4"
+      },
+      {
+        "path": "src/components/McpServers.css",
+        "state": "present",
+        "sha256": "a06c1d12fc2abb9ac1ebf138161b9d03f77dc3dd0f6f8722241885d974079748"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "709ba826083e4426fb32c748fe76b20b9d4e70468c5f17699df8affec8de3e1c"
+      }
+    ],
+    "note": "At 6f80e51e4, compared with the code by reading. Read linkTrusted, setLinkTrust and the places that forget the trust; the test that it is off, refused and doesn't come back passed."
+  }
+}

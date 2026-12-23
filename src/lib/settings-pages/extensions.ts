@@ -7,7 +7,8 @@ import type { Page } from "../../../shared/settings-kit";
  * whose addresses are append-only: add-extension, installed, other-computers.
  *
  * Every setting is a composite drawn by the screen's own editors (gate G3): "Turn on {title}" is a part of
- * extensions.installed, "Let {title} link computers without asking" a part of extensions.link-trust. The add flow and
+ * extensions.installed, "Let {title} link computers without asking" a part of extensions.link-trust, "Development
+ * mode" one of extensions.dev-mode. The add flow and
  * the review panel sit over the screen's actions (extensions.add, extensions.approve, extensions.choose-folder,
  * extensions.program, extensions.remove), drawn by the screen's own views under their part marks. The when-line prints
  * nothing for now (ruling 8); "Installed extensions" and "On Other Computers" keep today's words (ruling 2).
@@ -55,6 +56,7 @@ export const PAGE = {
             "extensions.approve#rules",
             "extensions.approve#left-out",
             "extensions.approve#no-service-manager",
+            "extensions.approve#dev-mode",
             "extensions.approve#failed",
             "extensions.approve#cancel",
             "extensions.choose-folder#confirm",
@@ -71,7 +73,7 @@ export const PAGE = {
           view: "installed-top",
           parts: ["extensions.installed#when-it-applies", "extensions.installed#other-computer", "frame:extensions#empty"],
         },
-        { editor: "installed", settings: ["extensions.installed", "extensions.link-trust"], actions: ["extensions.choose-folder", "extensions.program", "extensions.remove"] },
+        { editor: "installed", settings: ["extensions.installed", "extensions.link-trust", "extensions.dev-mode"], actions: ["extensions.choose-folder", "extensions.program", "extensions.remove"] },
       ],
     },
     {

@@ -201,6 +201,8 @@ export function createSlotPolicy(storage: SlotStorage | null, offKey: string = O
   const breached = new Set<string>();
   /** Told whenever what isOff or isMuted answers may have changed. */
   const listeners = new Set<() => void>();
+  /** Told the id of an extension that reloaded (`fresh`), after its count is gone. */
+  const freshListeners = new Set<(id: string) => void>();
   const changed = () => {
     for (const fn of [...listeners]) fn();
   };
@@ -238,6 +240,18 @@ export function createSlotPolicy(storage: SlotStorage | null, offKey: string = O
       const before = (misses.get(id) ?? 0) >= MUTE_AFTER;
       misses.set(id, ok ? 0 : (misses.get(id) ?? 0) + 1);
       if (before !== (misses.get(id)! >= MUTE_AFTER)) changed();
+    },
+    /** Its code was reloaded (Development mode): its misses and mute go, its switch stays, and every lane asks it again at once. */
+    fresh(id: string): void {
+      const was = breached.delete(id) || (misses.get(id) ?? 0) >= MUTE_AFTER;
+      misses.delete(id);
+      if (was) changed();
+      for (const fn of [...freshListeners]) fn(id);
+    },
+    /** Call `fn` with the id of each extension that reloaded; returns the unsubscribe. */
+    onFresh(fn: (id: string) => void): () => void {
+      freshListeners.add(fn);
+      return () => void freshListeners.delete(fn);
     },
     /** Call `fn` whenever the switch or a mute changes; returns the unsubscribe. */
     subscribe(fn: () => void): () => void {
@@ -404,13 +418,13 @@ export async function readCappedJson(res: Response, max = ANSWER_MAX_BYTES): Pro
 export function createReplyAnswers(policy: SlotPolicy, update: (byEntry: ReadonlyMap<string, SlotState>) => void, timeoutMs = SLOT_TIMEOUT_MS) {
   const got = new Map<string, Map<string, EntryAdditions>>();
   const out = new Map<string, AbortController>();
-  let order: string[] = [];
+  let order: SlotSource[] = [];
   let stopped = false;
 
   const draw = () => {
     if (stopped) return;
     const byEntry = new Map<string, SlotState>();
-    for (const id of order) {
+    for (const { ext: { id } } of order) {
       if (policy.isOff(id) || policy.isMuted(id)) continue;
       for (const [entry, add] of got.get(id) ?? []) {
         let s = byEntry.get(entry);
@@ -423,61 +437,69 @@ export function createReplyAnswers(policy: SlotPolicy, update: (byEntry: Readonl
   };
   const unsubscribe = policy.subscribe(draw);
 
+  const askOne = (src: SlotSource) => {
+    const id = src.ext.id;
+    if (stopped || policy.isOff(id) || policy.isMuted(id)) return;
+    out.get(id)?.abort();
+    const ac = new AbortController();
+    out.set(id, ac);
+    const timer = setTimeout(() => ac.abort(), timeoutMs);
+    let answer: Promise<unknown>;
+    try {
+      answer = Promise.resolve(src.ask(ac.signal));
+    } catch (err) {
+      answer = Promise.reject(err);
+    }
+    const aborted = new Promise<never>((_, fail) => ac.signal.addEventListener("abort", () => fail(new Error("aborted")), { once: true }));
+    // Only the newest ask of a source still running speaks for it: a superseded or stopped one is
+    // dropped without counting, a timeout (the abort above) counts.
+    const current = () => !stopped && out.get(id) === ac;
+    Promise.race([answer, aborted]).then(
+      (raw) => {
+        clearTimeout(timer);
+        if (!current()) return;
+        out.delete(id);
+        const v = validateSessionAnswer(raw, src.ext);
+        got.set(id, v.entries);
+        policy.note(id, !v.bad);
+        draw();
+      },
+      () => {
+        clearTimeout(timer);
+        if (!current()) return;
+        out.delete(id);
+        policy.note(id, false);
+      },
+    );
+  };
+  const unfresh = policy.onFresh((id) => {
+    const src = order.find((s) => s.ext.id === id);
+    if (src) askOne(src);
+  });
+
   return {
     ask(sources: readonly SlotSource[]): void {
       if (stopped) return;
-      order = sources.map((s) => s.ext.id);
+      order = [...sources];
+      const ids = sources.map((s) => s.ext.id);
       let forgot = false;
       for (const id of [...got.keys()])
-        if (!order.includes(id)) {
+        if (!ids.includes(id)) {
           got.delete(id);
           forgot = true;
         }
       for (const id of [...out.keys()])
-        if (!order.includes(id)) {
+        if (!ids.includes(id)) {
           out.get(id)!.abort();
           out.delete(id);
         }
       if (forgot) draw();
-      for (const src of sources) {
-        const id = src.ext.id;
-        if (policy.isOff(id) || policy.isMuted(id)) continue;
-        out.get(id)?.abort();
-        const ac = new AbortController();
-        out.set(id, ac);
-        const timer = setTimeout(() => ac.abort(), timeoutMs);
-        let answer: Promise<unknown>;
-        try {
-          answer = Promise.resolve(src.ask(ac.signal));
-        } catch (err) {
-          answer = Promise.reject(err);
-        }
-        const aborted = new Promise<never>((_, fail) => ac.signal.addEventListener("abort", () => fail(new Error("aborted")), { once: true }));
-        // Only the newest ask of a source still running speaks for it: a superseded or stopped one is
-        // dropped without counting, a timeout (the abort above) counts.
-        const current = () => !stopped && out.get(id) === ac;
-        Promise.race([answer, aborted]).then(
-          (raw) => {
-            clearTimeout(timer);
-            if (!current()) return;
-            out.delete(id);
-            const v = validateSessionAnswer(raw, src.ext);
-            got.set(id, v.entries);
-            policy.note(id, !v.bad);
-            draw();
-          },
-          () => {
-            clearTimeout(timer);
-            if (!current()) return;
-            out.delete(id);
-            policy.note(id, false);
-          },
-        );
-      }
+      for (const src of sources) askOne(src);
     },
     stop(): void {
       stopped = true;
       unsubscribe();
+      unfresh();
       for (const ac of out.values()) ac.abort();
       out.clear();
     },

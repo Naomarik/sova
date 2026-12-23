@@ -373,7 +373,8 @@ extensions add.
   card keeps the data it was raised with, its answer, its picks and its state.
 - **Not over an extension's approval.** Where an extension's approval applies, a saved view makes it read
   Changed, and its cards wait for your approval rather than redraw (§app.extensions/views). Approving
-  draws them with the new code. On a server started with `SOVA_EXTENSIONS_FILE` it redraws as above
+  draws them with the new code. In development mode it is accepted and redraws as above
+  (§app.extensions/dev-mode). On a server started with `SOVA_EXTENSIONS_FILE` it redraws as above
   (§app.extensions/loader).
 - **A broken save.** A view that no longer builds, fails to load or throws shows the card's error
   box with what is wrong (the file, line and column when known) and **Reload**; the rest of the

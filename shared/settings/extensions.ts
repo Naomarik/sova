@@ -5,6 +5,8 @@
  *   cards; open chats keep the cards they started with. Each host keeps its own: the mesh only lists a peer's.
  * - Link trust (extension-link-trust.json): which extensions may add and widen links to other computers with no
  *   dialog, each trust tied to the approval it was given under (approving again turns it off).
+ * - Development mode (extension-dev.json): the extensions whose folder's edits go live without a review, until it is
+ *   turned off. While it is on, link trust is off.
  * - Approvals, keys and programs are the loader's own records, changed by the buttons below.
  */
 import { action, screen, setting } from "./decl-runtime";
@@ -58,6 +60,28 @@ export const EXTENSIONS = screen("extensions", {
     save: "immediate",
     followers: [{ context: "mesh", when: "next-proposal", note: "a trusted extension's proposal to add or widen a link needs no dialog; one already waiting keeps its dialog", by: ["server/mesh/index.ts"] }],
   }),
+  "extensions.dev-mode": setting<Record<string, unknown>>({
+    id: "extensions.dev-mode",
+    kind: "composite",
+    label: "Development mode",
+    words: ["development", "developer", "edit", "reload", "without approval", "live"],
+    // No extension is in it; a file that can't be read has none in it.
+    default: {},
+    ownerParse: true,
+    store: "extension-dev",
+    key: "dev",
+    save: "immediate",
+    followers: [
+      {
+        context: "extensions",
+        when: "at-once",
+        note: "an edit to its folder is accepted without a review, new requests included; its program runs the edit only from the next reload",
+        by: ["server/extension-loader.ts"],
+      },
+      { context: "open-chats", when: "next-message", note: "a chat working in its folder has the extension_dev tool, to reload it and read its state and log; without one in the mode no chat has it", by: ["server/extension-dev-tool.ts"] },
+      { context: "mesh", when: "at-once", note: "it can't be let to link computers without asking meanwhile", by: ["server/extension-link-trust.ts"] },
+    ],
+  }),
   "extensions.add": action({
     id: "extensions.add",
     label: "Install and Turn On",
@@ -89,7 +113,7 @@ export const EXTENSIONS = screen("extensions", {
     id: "extensions.program",
     label: "Start",
     words: ["Restart Program", "program", "Stopped", "Running"],
-    effects: [{ context: "extensions", when: "at-once", note: "starts or restarts its program, only while it is what you approved", by: ["server/extension-loader.ts"] }],
+    effects: [{ context: "extensions", when: "at-once", note: "starts or restarts its program, only while it is what you approved; in development mode the files as they are", by: ["server/extension-loader.ts"] }],
   }),
   "extensions.remove": action({
     id: "extensions.remove",

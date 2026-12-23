@@ -416,6 +416,20 @@ export const SESSION_ENTRIES: CommandEntry[] = [
     meshNeed: "sessions",
   },
   {
+    id: "session.file",
+    label: "Read Chat Document",
+    summary: "The text of one text document (Markdown, plain text, CSV…) this chat's file tools read or wrote, or the user's own message names; no other file. Up to 1 MB, never a place that may hold secrets, and only on the computer the chat is on.",
+    effect: "looks",
+    params: {
+      session: session("query", "path"),
+      file: { type: "string", description: "The document's path: absolute, ~/…, or relative to the chat's folder, with no ..", in: "query", required: true },
+    },
+    route: { method: "GET", path: "/api/sessions/file" },
+    sessionKey: "path",
+    sessionFile: "never",
+    meshNeed: "sessions",
+  },
+  {
     id: "session.folder-approvals.get",
     label: "Show Folder Context Files and Skills",
     summary: "Every context file and skill a chat in a folder could load, each by its key and Approved, Disallowed or Waiting, kept on this computer, with whether Sova asks first. The folder is a project's (it answers for its project) or one a chat of this computer runs in; any other is a 404.",

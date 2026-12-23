@@ -213,6 +213,22 @@
     ],
     "note": "PLUS_COPY in lib/plus-menu.ts: trigger 'More Actions', menu aria-label 'More actions', rows Attach images, Playbooks, Hide tool calls, Hide thinking (fixed words, checkbox state), reasons from the composer or CHAT_REASON.noPlaybooks; test asserts labels equal the palette's ACTION_COPY."
   },
+  "§design.copy-deck/gallery-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "72b505601abb8635cd942f32487e41ac0226303d7a4bf5cb737f87196c1565e5",
+    "wordsSha256": "eb22c27ac14c4febce938ec9fcfc6d931988a96f52ea221089a193ec2774c8b4",
+    "files": [
+      {
+        "path": "src/components/SessionGallery.tsx",
+        "state": "present",
+        "sha256": "8881f91617c97a3792fd78930488c3cfb94d30455f2dfd881d58896644f76e93",
+        "oid": "0ada382dbd58800a5e3dc0712177d6e4160f60e0"
+      }
+    ],
+    "note": "Read the code at c14ff498d. Compared each string with the tab's component again, the Lookbook items' button included; they match."
+  },
   "§design.copy-deck/gathering-files": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",
@@ -233,12 +249,12 @@
   },
   "§design.copy-deck/images": {
     "by": "the user (Land)",
-    "at": "2026-12-20T10:08:43.787Z",
-    "commit": "b3e09ef12c8885bd2634d194bfdcb0ee7171642e",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
     "recordSha": "201e01c3a62ffdea588549516de20d0f4355d6309a15d86ad8d077f428eb1c19",
-    "wordsSha256": "23d5d3c0ec8d5bef77d2c0b3fe0fb9340373a9aacdde1a68df80956b24c3ace4",
+    "wordsSha256": "0fc7380535023e7db7b220ae6e980695662d1d3bcab18abc3298f21efefd6bde",
     "files": [],
-    "note": "Read 81663cec2: Composer.tsx meta line renders '{size} · resized'; images.ts attachAnnouncement says '1 image attached, resized.' and '{n} images attached, {k} of them resized.'; 'Over 5 MB' is produced only by prepareAccepted after shrinkForAttach, i.e. for a GIF or a picture that couldn't be opened or redrawn."
+    "note": "Read the code at 8a3dbc265. Compared only the image viewer's button words; they match."
   },
   "§design.copy-deck/insights": {
     "by": "the user (Land)",
@@ -929,30 +945,39 @@
   },
   "§design.copy-deck/settings-extensions": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
-    "recordSha": "41990f716f382a360e3b9536e2d177cd1b10552ffd7f121ecd1a819e09d83cc1",
-    "wordsSha256": "d685ebc65b5ef6b6c5bc91fc2cbfa7b4a60b72bf5f4c1736cf11e499f7a31dfe",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "09edcb4234450e396b3c734d7ed876042c8cb4d6c3cf543dfa02b94633dabb63",
+    "wordsSha256": "8387fcebe9601b58134864e32f3a413c32f250e2659f890fbaaaee5c591d9aad",
     "files": [],
-    "note": "Split only: compared the topic plus its two parts with the base table row by row; every string kept, two added (review line, page switch and notice)."
+    "note": "At 6f80e51e4, compared with the code by reading. Only a pointer to the new development mode part was added."
+  },
+  "§design.copy-deck/settings-extensions-dev": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "190449e9f5a835b8718113a57dfd39660a7594326df26ed8208bcb5153228e0e",
+    "wordsSha256": "13d3b5e4e1b7a8f30ba965f8f9de9c2627f255e6a911cabe463fce7d2f08c09b",
+    "files": [],
+    "note": "At 6f80e51e4, compared with the code by reading. Every sentence compared with the strings in the loader, store, tool, link trust, door and extensions-settings.ts."
   },
   "§design.copy-deck/settings-extensions-page": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
     "recordSha": "99f494cefd96eee17c11f955810299096b19e96553cd090cbbe2d4ddf95c2478",
-    "wordsSha256": "3c952fc118cd0e2e4415833a05e0eff46df42309e2ba928a830d094d242d921b",
+    "wordsSha256": "0d849c70054dc0cf8d78b442209b536fdf5a9e8ba8de92819f2e5ddbbea34c5b",
     "files": [],
-    "note": "ExtensionView.tsx draws the switch words and the muted notice word for word; Hermetic browser at be4560d04 by ui-builder (two paired copies, test extension needsContract 1.25, screens [labels]) saw both on screen."
+    "note": "At 6f80e51e4, compared with the code by reading. The added sentences compared with ExtensionView.tsx."
   },
   "§design.copy-deck/settings-extensions-review": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
     "recordSha": "6f5f34920c194b76aedde7d6c11b05233d8c4da0fc4bfb88ac55dc27325e700d",
-    "wordsSha256": "ef7e59a62fee48a7a9bc9dab92feee87954ae0f35668b7b0eb096079612d9522",
+    "wordsSha256": "396cc5680a792f371941cac9ead8ec3d57406d6d81eab97671f4712c2ed0ac66",
     "files": [],
-    "note": "extensions-settings.ts PLACE_WORDS.labels is 'Shows its labels on sessions' at e49c1294d; ui-builder saw the review dialog list it in a hermetic browser."
+    "note": "At 6f80e51e4, compared with the code by reading. The tick, its line and that Choose Folder has none compared with ExtensionsSettings.tsx and its render test."
   },
   "§design.copy-deck/settings-overseer": {
     "by": "the user (Land)",
@@ -1208,10 +1233,10 @@
   },
   "§design.copy-deck/your-click": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
     "recordSha": "98988a24b821ebdd373d1f294f720438d2ab89d1187f4c9426a1f4c5629d5bf3",
-    "wordsSha256": "bade3bb168717ba49720b5e13fee2eb60c15243a79e318992f27945b45f60466",
+    "wordsSha256": "f9d3cbab36a64df33236891135e496390def51c4de4d290ab10990b3cc965998",
     "files": [
       {
         "path": "server/design/asset-routes.ts",
@@ -1234,8 +1259,8 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1",
-        "oid": "f3544fd781f6b12a277d23aa535228d135bc18dc"
+        "sha256": "46b952c219e54af990ed32d63ad55d852b4e5da1b7d1c657bd5523850fbc4f94",
+        "oid": "68153b621a7d8f60685ac60b96411d5401a2f6d7"
       },
       {
         "path": "server/link-open-routes.ts",
@@ -1246,8 +1271,8 @@
       {
         "path": "server/page-only.ts",
         "state": "present",
-        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f",
-        "oid": "b57380844660fe1d2f8c21f59dd61946882fa2a9"
+        "sha256": "dddbff8726249edc68658feb007a051a675b550c11f6a7350e35c130bdeb37ac",
+        "oid": "6ca114116c0c387c33f529fe58236610cf374a26"
       },
       {
         "path": "server/preview-links-routes.ts",
@@ -1270,10 +1295,10 @@
       {
         "path": "server/your-click.test.ts",
         "state": "present",
-        "sha256": "703cb643298663f8ab3c6552fc98fe158106bc2b5ec13aa1158b9fb3c05855c6",
-        "oid": "9a5e9db09d413c9c1570299dcde3cc1922adcd78"
+        "sha256": "c747df2987332d7b26e60ee97b109b450f84a6622ad560ccb061854fafd2cd42",
+        "oid": "4bd8470738dd928df9f04ceca91ebc6703e1e3d9"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/your-click.test.ts (the refusal, word for word)."
+    "note": "At 6f80e51e4, compared with the code by reading. The added refusal is the devMode door's text, asserted in extension-dev.test.ts. The table still lacks the chats-folder and reachLink refusals, a gap from before."
   }
 }

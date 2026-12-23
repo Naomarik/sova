@@ -155,6 +155,7 @@ import { registerReplies } from "../commands/chat-acts";
 import type { MessageActionItem } from "./MessageActions";
 import { queueRemoveFrame, queueRowActions } from "../lib/queue-actions";
 import { noteLinks } from "../lib/links-live";
+import { noteSavedRows, savesRow } from "../lib/saved-rows";
 import { jumpToEntry, jumpWhenArrived, landExplainJump, transcriptRoot } from "../lib/jump";
 import { ownInputTotal, keptBehind, newestOnly, newRows, readsFileAtOpen, withHave } from "../lib/older-rows";
 import { createOlderRows } from "../lib/older-rows-view";
@@ -1412,7 +1413,11 @@ export function ChatView(props: {
           }
           // Wire 1 or 2 alike (an older server never sends 2): in the contract's words, the entry a
           // message was written as inside its end.
-          queue.push(...liveEventsOf(msg as V1EventFrame | V2EventFrame));
+          {
+            const events = liveEventsOf(msg as V1EventFrame | V2EventFrame);
+            queue.push(...events);
+            if (events.some(savesRow)) noteSavedRows(props.path);
+          }
           if (!frame) frame = requestAnimationFrame(flush);
           break;
         case "ui_request": {

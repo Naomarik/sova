@@ -132,6 +132,22 @@ test("systemd: a run systemd-run could not start reports systemd-run's message, 
   assert.ok(stop >= 0 && reset > stop && run > reset, "a leftover unit of the name is stopped and cleared before the run");
 });
 
+test("systemd: a unit's log is told apart by its last start: the run seen first latest, its silence judged by its own words only, and not at all when the journal names no run", async () => {
+  const own = (run: string, MESSAGE: string) => ({ _SYSTEMD_INVOCATION_ID: run, MESSAGE });
+  const manager = (run: string, MESSAGE: string) => ({ USER_INVOCATION_ID: run, MESSAGE });
+  const read = async (journal: object[]) => {
+    const r = await new SystemdDriver(async () => ({ code: 0, stdout: journal.map((e) => JSON.stringify(e)).join("\n"), stderr: "" })).runLogs("u", 40);
+    return [r.from === null ? null : r.log.slice(r.from).map((l) => l.text), r.log.length, r.silent];
+  };
+  const first = [manager("a", "Started"), own("a", "old error"), manager("a", "Failed")];
+  assert.deepEqual(await read([...first, manager("b", "Started"), own("b", "new error"), manager("b", "Failed")]), [["Started", "new error", "Failed"], 6, false]);
+  assert.deepEqual(await read([...first, manager("b", "Started")]), [["Started"], 4, true], "started, nothing said yet");
+  assert.deepEqual(await read([own("b", "x"), own("b", "y")]), [["x", "y"], 2, false], "its start is further back than the lines read");
+  assert.deepEqual(await read([...first, manager("b", "Started"), own("a", "late last word"), own("b", "up")]), [["Started", "up"], 6, false], "the old run's late word isn't the new one's");
+  assert.deepEqual(await read([{ MESSAGE: "old" }, own("b", "new")]), [null, 2, false]);
+  assert.deepEqual(await read([]), [[], 0, true]);
+});
+
 test("systemd: a hook that ran and failed keeps its exit and its journal, and peak", async () => {
   const said = "Running as unit: sova-hook-h-i-setup-deps.service; invocation ID: 0123\nFinished with result: exit-code\nMain processes terminated with: code=exited/status=1\nMemory peak: 2.0M\n";
   const { driver } = fakeSystemd({ code: 1, stderr: said }, ["npm ERR! missing package-lock.json"]);

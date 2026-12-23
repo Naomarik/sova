@@ -18,6 +18,7 @@ import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { CHECKING_DOCS_WORD, MARKED_HELD_WORD, readinessBadge, readinessTitle, readinessWord } from "./readiness";
 import { HEADLINE_WORDS, type HeadlineKind } from "./merge-queue";
 import { ExtensionsContext } from "./reply-place";
+import { onExtensionReloaded } from "./extension-reloads";
 import { CHIP_TONES, createSlotPolicy, readCappedJson, SLOT_TIMEOUT_MS, type ChipTone, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import { hostOf } from "./mesh";
 import { hostTone } from "./mesh-details";
@@ -318,6 +319,13 @@ export function createPlaceAnswers<A>(
       },
     );
   };
+  // Its code was reloaded: asked now, whatever was planned.
+  const unfresh = policy.onFresh((id) => {
+    clock.clearTimeout(waiting.get(id));
+    waiting.delete(id);
+    const src = order.find((s) => s.ext.id === id);
+    if (src) askOne(src);
+  });
 
   return {
     ask(sources: readonly RowSource[], soon = false): void {
@@ -367,6 +375,7 @@ export function createPlaceAnswers<A>(
     stop(): void {
       stopped = true;
       unsubscribe();
+      unfresh();
       for (const ac of out.values()) ac.abort();
       out.clear();
       for (const t of waiting.values()) clock.clearTimeout(t);
@@ -387,6 +396,7 @@ const storage = (): SlotStorage | null => {
 
 /** The row place's switch and mute record for the whole page. */
 export const rowPolicy = createSlotPolicy(storage(), ROW_OFF_KEY);
+onExtensionReloaded(rowPolicy.fresh);
 const [policyVersion, setPolicyVersion] = createSignal(0);
 rowPolicy.subscribe(() => setPolicyVersion((v) => v + 1));
 /** The user's switch for one extension on rows, reactive. */

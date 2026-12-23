@@ -269,8 +269,9 @@ touched.
 
 ## §chat.images/lightbox — Lightbox
 
-Clicking an image opens it full size in a modal lightbox that steps only through its own row's
-images. A `vis` drawing's Copy opens its picture here too, where the clipboard won't take a picture
+Clicking an image opens it full size in a modal lightbox. Opened in the conversation, it steps only
+through its own row's images; opened from the Gallery tab (§app.subagents-pane/gallery-tab), it steps
+through all of the Gallery's images and has a **Show in Chat** button before Close Image. A `vis` drawing's Copy opens its picture here too, where the clipboard won't take a picture
 (§chat.markdown/visuals): at the card's width, with a **Save Image** button before Close Image that
 downloads it as a PNG named after the drawing. No other image has that button.
 
@@ -302,14 +303,19 @@ untouched.
 </dialog>
 ```
 
-- **Scope.** The lightbox steps through the images of *one row* (one message, or one tool
-  result), never the whole transcript.
+- **Scope.** Opened in the conversation, the lightbox steps through the images of *one row* (one
+  message, or one tool result), never the whole transcript. Opened from the Gallery, it steps through
+  every image the Gallery lists, newest first, those behind Show All included. One with no picture to show
+  (from an older host, or gone since) is left out, and pressing its tile is Show in Chat.
+- **Show in Chat.** Only an image opened from the Gallery has it. It closes the lightbox and lands on
+  the image on show in the conversation (§chat.timeline/jumping), closing the pane too below the
+  column band.
 - **Caption.** The caption is the image's alt, so the label, caption, and alt all say the same
   thing.
 - **Keys.**
   - `Esc` closes it (native `cancel`).
   - `ArrowLeft` / `ArrowRight` step through the images, and wrap at the ends.
-  - `Tab` cycles between Close, Previous, and Next.
+  - `Tab` cycles between Close, Previous, and Next, and Show in Chat or Save Image when there is one.
 - **Dismissing.** Any of these closes it:
   - `Esc`;
   - the Close Image button;
@@ -319,7 +325,7 @@ untouched.
   A click *on* the image does nothing.
 - **Focus.** On open, focus goes to Close Image (`autofocus`). On close, move focus back to the
   `.thumb` that opened it: store the element before `showModal()` and call `.focus()` on
-  `close`. Don't rely on the browser to do this.
+  `close`. Don't rely on the browser to do this. After Show in Chat too, when the `.thumb` is still on the page.
 - **Layout.**
   - The image is fitted to the viewport under the 56px bar, with `--space-4` around it and
     `--space-8` side room for the arrows.

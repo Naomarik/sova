@@ -992,25 +992,30 @@ checked as a landing: once the draft ends with `</html>`, `design_stream`'s answ
 checks would object to, as advice, and that spends no try. Real breakage goes back to the session as a precise list, on the same 2 tries as
 §chat.design-mode/failed-designs. Style issues never do: no page is sent back for how it looks.
 
-## §chat.design-mode/gallery — The Gallery tab
+## §chat.design-mode/gallery — The Lookbook in the Gallery tab
 
-The session pane's Explain tab is now **Gallery** (§app.subagents-pane/tabs). It holds **Prototypes**
-on top, then **Page Assets**, then **Explanations**: the same list of this session's /explain pages
-the tab showed before.
+The session pane's **Gallery** tab (§app.subagents-pane/gallery-tab) opens with a **Lookbook** section
+in a chat that has a Lookbook, and only there: **Prototypes**, then **Page Assets**. In any other chat
+neither is drawn.
 
 Prototypes shows every design in the chat, from every run, with the same tiles, statuses, live
 pages and More menu as the Lookbook card, and has **Open Creative Director** at its head. It grows to
 fit, with no scroll box of its own, and removed designs sit in the same folded **Removed · n**
 section as on the card, with Open, Chat and Restore (§chat.design-mode/stop-remove). This is where design sessions
-live, since they are not on the Agents tab. With none it reads "0 prototypes yet. They show up here
-once you press Start on the brief.", or in a chat with vis off "0 designs in this chat. Turn on
-vis and ask for a Lookbook to make some." The tab keeps its name, Gallery.
+live, since they are not on the Agents tab. Neither part has an empty message: before the first
+design Prototypes is its head alone, and Page Assets is drawn once there is an image. In this tab every
+design, removed ones included, and every page asset also has **Show in Chat** (§chat.timeline/jumping),
+which lands on its run's Lookbook card in the chat, at that run's newest card. An image's run is the one
+whose page capture last brought it in, or, for an image of yours, the newest run it was attached to; an
+image with no recorded run lands on the newest run's card. An item whose run has no card left in the
+conversation says so, as any jump does. When the conversation still has successful Lookbook calls but
+none says which run it was for, as from a computer on an older Sova, Lookbook items have no Show in
+Chat.
 
-**Page Assets · {n}** shows every image the chat holds, captured or yours
+**Page Assets · {n}** shows every image kept for the chat's Lookbook, captured or yours
 (§chat.design-mode/asset-storage), to look through: one opens its details over the section without
-moving it, and **Download** gives the original.
-
-The Explanations page (`#/explanations`, §app.insights/explanations-page) is unchanged.
+moving it, and **Download** gives the original. The pictures in the conversation itself are the tab's
+Images section.
 
 ## §chat.design-mode/chat-with — Every design and the Creative Director have their own chat
 

@@ -598,6 +598,10 @@ These are the gaps the sandbox leaves, each named so that nobody relies on it th
   the sandbox: `npm run`, `make`, `direnv allow`, an editor or mise task, a Clojure alias. The
   sandbox bounds what the agent does now, not what is done later with its output. Reviewing the
   diff before running project scripts is the control.
+- **An extension in development mode.** Edits to its folder go live with no approval
+  (§app.extensions/dev-mode), and its program runs as the user with no sandbox. So a sandboxed chat
+  that can write that folder can have its code run outside the sandbox, by its own reload
+  (§app.extensions/dev-tool).
 - **`git init` in a folder that is not a repository** creates hooks the sandbox does not
   protect; a later `git commit` there on the host runs them.
 - **Other branches' refs.** In a linked worktree the common dir is writable, so the agent can

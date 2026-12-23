@@ -62,6 +62,9 @@ walks the server's imports and fails when it is stale); the entry points are:
   `src/vis/kinds/frame/parse.ts` and `src/vis/kinds/wireframe/layout.ts` (with `kinds/tree/measure.ts`, whose canvas
   is guarded): the parse side of `src/vis/` (`parse.ts`, `registry.ts`, `src/vis/core/`,
   `kinds/*/parse` and height/layout) stays DOM- and Solid-free at load.
+- `server/vis-fences.ts` (which drawings a reply holds: the vis retry, and the light rows the Gallery tab lists)
+  imports `src/vis/parse.ts` and `registry.ts`; its fence parse and what it counts match `src/lib/markdown.ts` and
+  the jump to a drawing (`src/lib/jump.ts`), so a rule changed on one side changes on the other.
 - `server/baton-view.ts` (the share pages' markup backstop) imports `src/share/markdown.ts`
   (`shareFences`: the share page's own markdown-it parse, so it finds fences exactly as the page draws
   them) with `src/vis/parse.ts` and `registry.ts`.

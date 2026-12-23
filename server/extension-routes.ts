@@ -4,7 +4,8 @@
 import type { Context, Hono } from "hono";
 import type { ExtensionRow, ExtensionsInstalled } from "../shared/extension-loader";
 import { homedir, hostname } from "node:os";
-import { approveExtension, chooseFolder, installFolder, LoaderRefusal, programAction, programNotFound, programStartedAt, removeExtension, reviewEntry, reviewFolder, turnOff, turnOn } from "./extension-loader";
+import { approveExtension, chooseFolder, installFolder, LoaderRefusal, programAction, programNotFound, programStartedAt, removeExtension, reviewEntry, reviewFolder, rowDevOf, setDevMode, turnOff, turnOn, waitsStopped } from "./extension-loader";
+import { devRevAt } from "./extension-dev";
 import { programLog, programStatus, programUnits } from "./extension-program";
 import { clearHealthOf, contractWords, extensionHealth, listedExtension, listedExtensions, peerExtensionEntries, type ListedExtension } from "./extensions";
 import { LinkTrustRefusal, linkTrusted, setLinkTrust } from "./extension-link-trust";
@@ -13,6 +14,8 @@ import { extensionPageRefusal, notPage, yourClickRefusal } from "./page-only";
 const NO_STORE = { "Cache-Control": "no-store" };
 /** A program is Starting until it answers, for this long. */
 const STARTING_MS = 30_000;
+/** How long an open page's wait for its next reload is held. */
+const REV_WAIT_MS = 25_000;
 
 const LINES: Partial<Record<ListedExtension["state"], string>> = {
   "needs-newer": "This needs a newer Sova. Nothing is running.",
@@ -30,6 +33,7 @@ export async function rowOf(l: ListedExtension): Promise<ExtensionRow> {
   const e = l.valid.entry;
   const folder = typeof l.raw.folder === "string" ? l.raw.folder : undefined;
   const run = Array.isArray(l.raw.run) && l.raw.run.length > 0;
+  const dev = rowDevOf(l);
   const base: ExtensionRow = {
     key: e.id,
     id: e.id,
@@ -38,6 +42,7 @@ export async function rowOf(l: ListedExtension): Promise<ExtensionRow> {
     state: "running",
     ...(run ? { hasProgram: true } : {}),
     ...(l.valid.offers?.cards?.length ? { hasCards: true } : {}),
+    ...(dev ? { dev } : {}),
   };
   if (l.state === "folder-not-found") return { ...base, state: l.state, line: `This folder is gone: ${folder}. Its program is stopped.` };
   if (l.state === "needs-newer" || l.state === "waiting") return { ...base, state: l.state, line: LINES[l.state]! };
@@ -53,7 +58,7 @@ export async function rowOf(l: ListedExtension): Promise<ExtensionRow> {
   const missing = programNotFound(e.id);
   if (missing) return { ...on, state: "stopped", line: missing };
   const st = await programStatus(e.id);
-  if (st.state !== "active" && st.state !== "activating") return { ...on, state: "stopped", line: "Its program exited." };
+  if (st.state !== "active" && st.state !== "activating") return { ...on, state: "stopped", ...(waitsStopped(e.id) ? {} : { line: "Its program exited." }) };
   const at = programStartedAt(e.id);
   // Just started: a "not yet" kept from its first second mustn't read Starting for the cache's 10 s.
   if (at !== undefined && Date.now() - at < STARTING_MS) clearHealthOf(e.id);
@@ -110,6 +115,16 @@ export function registerExtensionRoutes(app: Hono<any>): void {
     return c.json({ lines: await programLog(id, 200) }, 200, NO_STORE);
   });
 
+  // An extension's open page, in Development mode: held until its next reload, as a view's next build is.
+  app.get("/api/extensions/:id/rev", async (c) => {
+    const num = (k: string): number | null => {
+      const n = Number(c.req.query(k) || Number.NaN);
+      return Number.isFinite(n) ? n : null;
+    };
+    const rev = await devRevAt(c.req.param("id"), num("have"), Math.min(num("wait") ?? 0, REV_WAIT_MS), c.req.raw.signal);
+    return rev ? c.json(rev, 200, NO_STORE) : c.json({ error: "Development mode is off for this extension." }, 404, NO_STORE);
+  });
+
   app.post(
     "/api/extensions/inspect",
     page(async (c) => {
@@ -122,14 +137,15 @@ export function registerExtensionRoutes(app: Hono<any>): void {
     "/api/extensions/install",
     page(async (c) => {
       const b = await body(c);
-      return c.json({ id: await installFolder(folderOf(b), b.version) }, 200, NO_STORE);
+      return c.json({ id: await installFolder(folderOf(b), b.version, b.dev === true) }, 200, NO_STORE);
     }),
   );
   const done = (c: Context) => c.json({ ok: true }, 200, NO_STORE);
   app.post(
     "/api/extensions/:id/approve",
     page(async (c) => {
-      await approveExtension(c.req.param("id") ?? "", (await body(c)).version);
+      const b = await body(c);
+      await approveExtension(c.req.param("id") ?? "", b.version, b.dev === true);
       return done(c);
     }),
   );
@@ -162,6 +178,20 @@ export function registerExtensionRoutes(app: Hono<any>): void {
       return done(c);
     }),
   );
+  // Development mode: on and off, the person's own click in Sova's page only.
+  app.post("/api/extensions/:id/dev", async (c) => {
+    const refused = yourClickRefusal(c, "devMode") ?? extensionPageRefusal(c);
+    if (refused) return refused;
+    const b = (await c.req.json().catch(() => null)) as { on?: unknown } | null;
+    if (!b || typeof b.on !== "boolean") return c.json({ error: "Expected {on: true | false}." }, 400, NO_STORE);
+    try {
+      await setDevMode(c.req.param("id") ?? "", b.on);
+    } catch (err) {
+      if (err instanceof LoaderRefusal) return c.json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status, NO_STORE);
+      throw err;
+    }
+    return done(c);
+  });
   // "Let {title} link computers without asking" (§mesh.lan/proposals): on and off, the person's own click in Sova's
   // page only; an extension's key, its page under /ext/ or a frame, a chat, a script and a peer are refused.
   app.post("/api/extensions/:id/link-trust", async (c) => {

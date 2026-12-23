@@ -354,5 +354,260 @@
       }
     ],
     "note": "chat-host.ts linkEnded: busy-controller redialled, counted from the first refusal, up to 90 s, then lost(); stale-epoch lets go. Covered by chat-host.test.ts with fakes; the real 90 s cap was not run. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+  },
+  "§app.chat-processes/workers": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "a2e5b69bd9f6fd98268f4e68fa47a5e069cae612a61a03c466634c6642bf6c90",
+    "wordsSha256": "890a3395e0728fad8c580274e20b40428d61403eb0e493caca528648375e5061",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/chat-worker.ts",
+        "state": "present",
+        "sha256": "8966d4c7625fd3a0c8e38f421be016494526cd3f9693b11d1e4d77b6448d7828"
+      },
+      {
+        "path": "pi-config/extensions/subagents/fold.ts",
+        "state": "present",
+        "sha256": "826834777ba3e5b40afb4e524a372e33a27382543e1c0f01a93db140b4fa5c76"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "09bcf43d86105f2d35a7d62742ae261bc2a9d99be4e83bfc9bb2328df69a27b8"
+      },
+      {
+        "path": "pi-config/extensions/subagents/registry.ts",
+        "state": "present",
+        "sha256": "498435b79e16ac9e8d4a1d737a8a78840e07442168618544037639d3e8e8b06e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/runner.ts",
+        "state": "present",
+        "sha256": "cdc92bd7f491121f17259ac422a453b89d35decc59729fa0eee6425cf3906a55"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-host.ts",
+        "state": "present",
+        "sha256": "c61b09ce301d278d505de1710e733d3b04d737788d1afc2ecf787bf21f107fda"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-load.ts",
+        "state": "present",
+        "sha256": "1b2c615a0e9addaba96ae2813ae40380836950817be32798db12b7d00920fc1a"
+      },
+      {
+        "path": "server/background-jobs.ts",
+        "state": "present",
+        "sha256": "e7b70529b427b96c37df0bf1a7b0a2372c4c5fc80d406234af2c03df1385c92f"
+      },
+      {
+        "path": "server/chat-handle-remote.ts",
+        "state": "present",
+        "sha256": "8a19e23a4838dba0a806deb03b6ec2eabfed81f60c528fd16523ba77380f7fcd"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "fbb14f91b7e2647eabd25e373fd0c1c7eeb69f66fdbdd0b1ceb4686d317bf739"
+      },
+      {
+        "path": "server/chat-host.test.ts",
+        "state": "present",
+        "sha256": "ccee2277260364fbce35b9f22da9c980e4ae05e7e3890cd60b8106a980a44e65"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "8aa1d6f3b76989d184bb211f5f81291633965ba143e14a84ee3d6af642c706eb"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "d267282206db89fff2ceda9e7921e9d83bf54a964512e7fdc54fd4532fee52df"
+      },
+      {
+        "path": "server/chat-runtime/bun.ts",
+        "state": "present",
+        "sha256": "1561133a3ffe54131638aedce2407173637ef51e4777d65fbc8d4eea206f1db6"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "957c60b18e9e6e99069f218d175871d3efae2691f91e7bf1369a04d73793551a"
+      },
+      {
+        "path": "server/chat-runtime/inflight.ts",
+        "state": "present",
+        "sha256": "b40e4c4664ea6c34e91062400cb8e0f958a645efd9c02254048fb96fbe82c0b9"
+      },
+      {
+        "path": "server/chat-runtime/methods.ts",
+        "state": "present",
+        "sha256": "3f6192063675d346d5aa4b908e23a9d5fc795942013d6c509025a6f4efe0a428"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.ts",
+        "state": "present",
+        "sha256": "6b8a697787abeda2d23fde6bab3783449302e941f1bafc11a03059c39acce552"
+      },
+      {
+        "path": "server/chat-runtime/trial-jobs-tj3.integration.test.ts",
+        "state": "present",
+        "sha256": "e817fa9cf861e4633c214e8e99fb3fae31db2c5335272daf4350fba7d4899944"
+      },
+      {
+        "path": "server/chat-runtime/trial-s4-crash.integration.test.ts",
+        "state": "present",
+        "sha256": "23888f84d55fb8665d22371ee34f486fbcc9fcb1e051537b5bac1dbdc454c1b4"
+      },
+      {
+        "path": "server/chat-runtime/trial-s4-hidden.integration.test.ts",
+        "state": "present",
+        "sha256": "ba5e34432f83f203dccd619081dcf5b9a637b73869a760f896d8b3fbd65b05b9"
+      },
+      {
+        "path": "server/chat-runtime/trial-s4-off.integration.test.ts",
+        "state": "present",
+        "sha256": "753c8cb43b12cb6ba50de5b68e5a4acd3a309bb1fc2bdcef759889ea2a473ba4"
+      },
+      {
+        "path": "server/chat-runtime/trial-s4-reload-crash.integration.test.ts",
+        "state": "present",
+        "sha256": "8e145d1d3ca4ba569c7835190f945799808e177ddd9b231231a0ed321f2f8700"
+      },
+      {
+        "path": "server/chat-runtime/trial-s4-reload.integration.test.ts",
+        "state": "present",
+        "sha256": "b93ef081b24e4d448d835ca892e875fcc06f8438e0002eb66dae8eefeac01b17"
+      },
+      {
+        "path": "server/chat-runtime/trial-s4-team-nudge.integration.test.ts",
+        "state": "present",
+        "sha256": "b21111f386417444e40f30d89f6eb56ded560c931fec3565feea5d6c92d72477"
+      },
+      {
+        "path": "server/chat-runtime/trial-s4-teams.integration.test.ts",
+        "state": "present",
+        "sha256": "44923d53606ac2324cc1736344a8baa3142732b44a1d6533aac1e83a463c3367"
+      },
+      {
+        "path": "server/chat-runtime/trial-s4-workers.integration.test.ts",
+        "state": "present",
+        "sha256": "a5de95ae4b73ddf5c6cca3649c37681b0d74d3bf2b3bb4e8b2a14554f72d0904"
+      },
+      {
+        "path": "server/chat-runtime/trial-s5-handoff.integration.test.ts",
+        "state": "present",
+        "sha256": "fc16dfbc656eb804c67bbc41efc5c10136117e72564f9616a4595f9581340b24"
+      },
+      {
+        "path": "server/chat-runtime/trial-wake-tw5.integration.test.ts",
+        "state": "present",
+        "sha256": "417be0fb7ae110bbbb8ac46dfbc4cb1c979836f7b5addc34a29345536a80e5b5"
+      },
+      {
+        "path": "server/chat-runtime/worker-feed.test.ts",
+        "state": "present",
+        "sha256": "39967d47076443696abd64d5851186d85e4d232e9ebcf908c0d69a229480323d"
+      },
+      {
+        "path": "server/chat-runtime/worker-feed.ts",
+        "state": "present",
+        "sha256": "5a456d4811d03feeff051ea6cc6bf1090da3c823b0ca6b643ff6e176d17c4360"
+      },
+      {
+        "path": "server/chat-runtime/worker-port.ts",
+        "state": "present",
+        "sha256": "98a245c444afc6851f90a01f9beff6a0875144c138a1d6eb550197d2bab8bfe9"
+      },
+      {
+        "path": "server/chat-runtime/writer-lock.ts",
+        "state": "present",
+        "sha256": "7e90ec72a03b73018a745cbc37084a5015acbb72921d4008270671d581a77bd6"
+      },
+      {
+        "path": "server/chat-workers.test.ts",
+        "state": "present",
+        "sha256": "dac21c56076f7b0d2ad012b1e7af3771d5b5a2ef22362df59b0bdd4fa4f6a034"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "0546af4698807ee07683fdaa2d6076e9019b757ee210e6910f4342f6500eb414"
+      },
+      {
+        "path": "server/harness/pi/worker-session.ts",
+        "state": "present",
+        "sha256": "1018e9afe883a140417b28fcef7256d90ff5cc17b476c0763951c2b8b1577850"
+      },
+      {
+        "path": "server/harness/pi/worker-tools.test.ts",
+        "state": "present",
+        "sha256": "a5dbaa5b46ec7142f00112e96e54b80bb6881da2c964f9d87b79e4f64a82b509"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/project-services/drivers.ts",
+        "state": "present",
+        "sha256": "ffd2a83680ec365ed3b5245073324e1d1fb721c693214c07e7b24e8ff14b498f"
+      },
+      {
+        "path": "server/project-services/worker-verbs.test.ts",
+        "state": "present",
+        "sha256": "a5de58e698d7c352664bb7948abc0af609a6719e065d2983117c75b0c8c5343b"
+      },
+      {
+        "path": "server/resource-monitor.ts",
+        "state": "present",
+        "sha256": "dd6565837f9db5d1354fffd7702263ae93a7ff678191645632c425e0e7ccff87"
+      },
+      {
+        "path": "server/start-notes.test.ts",
+        "state": "present",
+        "sha256": "5472246d7c305d04399eb726c7395c6310cbb91e76e2fe4c0d79fdf6a949a5b6"
+      },
+      {
+        "path": "server/start-notes.ts",
+        "state": "present",
+        "sha256": "68af1850963724f8d6fb92d5ed84a63e7459eee1fd76b9ba49452a67c7ee8993"
+      },
+      {
+        "path": "server/state-root.ts",
+        "state": "present",
+        "sha256": "2e2177d0565dbc8a3e9415bb0de8f7a7258153c54e444ac447c7173845288623"
+      },
+      {
+        "path": "server/wake-keeper-live.ts",
+        "state": "present",
+        "sha256": "c35bc3857c37d54ee95aac89472354271b4507546ac0fd7a3b5e13c38b911475"
+      },
+      {
+        "path": "server/wake-keeper.ts",
+        "state": "present",
+        "sha256": "970cd742f7ff2b982ce1b9b028e9cca8e0eda72033e69c18c406345bfb7309fe"
+      },
+      {
+        "path": "shared/chat-runtime-wire.ts",
+        "state": "present",
+        "sha256": "23fdcc0853126c71e5717ca15a58ed6ea40791aa56483e5df8d0cd8c3931fec4"
+      },
+      {
+        "path": "shared/chat-runtime.ts",
+        "state": "present",
+        "sha256": "814ccde3ca26ddb0e1b8bec70a6fe40e5a62736507ea6de1c43ed5fa74489bf2"
+      }
+    ],
+    "note": "At 6f80e51e4, compared with the code by reading. Workers get the reload tool and hidden and design kinds never do: extension-dev-tool.test.ts and its integration test passed. The rest was not re-verified."
   }
 }

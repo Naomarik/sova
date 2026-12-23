@@ -416,7 +416,9 @@
       "server/overseer-search-index.test.ts",
       "server/archived-sessions.ts",
       "server/drafts.ts",
-      "server/archive-compress/at-archive.test.ts"
+      "server/archive-compress/at-archive.test.ts",
+      "server/session-file-route.ts",
+      "server/session-file-route.test.ts"
     ],
     "requires": [
       "§app.session-list/archive-compression",

@@ -70,6 +70,8 @@ const flow = (shows: readonly string[], add: Parameters<ExtensionsLive["setAdd"]
 
 /** The review panel's states all show its frame and the parts they name. */
 const REVIEW_FRAME = ["extensions.approve#review-keys", "extensions.approve#description", "extensions.approve#folder", "extensions.approve#runs", "extensions.approve#page", "extensions.approve#key", "extensions.approve#cards", "extensions.approve#drawings", "extensions.approve#commands", "extensions.approve#overseer", "extensions.approve#places", "extensions.approve#chats", "extensions.approve#records", "extensions.approve#rules", "extensions.approve#left-out", "extensions.approve#no-service-manager"];
+/** Offered in the review of an install or an approval, never of a chosen folder. */
+const REVIEW_DEV = "extensions.approve#dev-mode";
 
 export const EXTENSIONS_STATES: R1States = {
   "extensions.installed#empty": snap(["frame:extensions#empty", "extensions.add#start"], "empty"),
@@ -89,6 +91,8 @@ export const EXTENSIONS_STATES: R1States = {
   "extensions.installed#stopped": snap(["extensions.installed#stopped", "extensions.installed#row", "extensions.installed#status", "extensions.installed", "extensions.link-trust", "extensions.program", "extensions.installed#log", "extensions.remove"], "stopped"),
   "extensions.installed#starting": snap(["extensions.installed#starting", "extensions.installed#row", "extensions.installed", "extensions.link-trust", "extensions.installed#log", "extensions.remove"], "starting"),
   "extensions.installed#running": snap(["extensions.installed#running", "extensions.installed#row", "extensions.installed", "extensions.link-trust", "extensions.program#restart", "extensions.installed#log", "extensions.remove"], "running"),
+  "extensions.dev-mode#on": snap(["extensions.dev-mode", "extensions.dev-mode#chip", "extensions.dev-mode#line", "extensions.dev-mode#last-edit", "extensions.installed#row", "extensions.link-trust"], "developing"),
+  "extensions.dev-mode#unedited": snap(["extensions.dev-mode", "extensions.dev-mode#chip", "extensions.dev-mode#last-edit"], "developing-unedited"),
   "extensions.installed#other-computers": snap(["extensions.installed#other-computers", "frame:extensions#empty"], "other-computers"),
   "extensions.installed#log-empty": snap(["extensions.installed#log-empty", "extensions.installed#log", "extensions.installed#row", "extensions.installed#running"], "running", (live) => live.patchRow("notes", { log: [] })),
   "extensions.installed#action-failed": snap(["extensions.installed#action-failed", "extensions.installed#row", "extensions.installed#running", "extensions.remove"], "running", (live) => live.patchRow("notes", { error: "The extension stopped." })),
@@ -111,11 +115,11 @@ export const EXTENSIONS_STATES: R1States = {
     { step: "folder", browsing: false, picked: "/home/me/chats", inspect: { state: "error", reason: "No extension.json in /home/me/chats." } },
   ),
   "extensions.add#review": flow(
-    ["extensions.add#confirm", ...REVIEW_FRAME, "extensions.add", "extensions.approve#cancel"],
+    ["extensions.add#confirm", ...REVIEW_FRAME, REVIEW_DEV, "extensions.add", "extensions.approve#cancel"],
     { step: "review", mode: "install", review: SAMPLE_REVIEW, folder: SAMPLE_REVIEW.folder },
   ),
   "extensions.approve#confirm": flow(
-    ["extensions.approve#confirm", "extensions.approve#changed", ...REVIEW_FRAME, "extensions.approve", "extensions.approve#cancel"],
+    ["extensions.approve#confirm", "extensions.approve#changed", ...REVIEW_FRAME, REVIEW_DEV, "extensions.approve", "extensions.approve#cancel"],
     { step: "review", mode: "approve", review: SAMPLE_REVIEW, changed: true },
   ),
   "extensions.choose-folder#confirm": flow(

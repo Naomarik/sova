@@ -35,6 +35,7 @@ export type CommandId =
   | "session.workers.checks"
   | "session.context"
   | "session.context.file"
+  | "session.file"
   | "session.folder-approvals.get"
   | "session.folder-approvals.set"
   | "session.approval.set"
@@ -545,6 +546,13 @@ export interface CommandParams {
     /** The session, by id or by path */
     "session"?: string;
     /** A path the session's setup lists (a context file, SKILL.md, SYSTEM.md or APPEND_SYSTEM.md) */
+    "file": string;
+  };
+  /** The text of one text document (Markdown, plain text, CSV…) this chat's file tools read or wrote, or the user's own message names; no other file. Up to 1 MB, never a place that may hold secrets, and only on the computer the chat is on. (only looks; needs the card's owner trusted) */
+  "session.file": {
+    /** The session, by id or by path */
+    "session"?: string;
+    /** The document's path: absolute, ~/…, or relative to the chat's folder, with no .. */
     "file": string;
   };
   /** Every context file and skill a chat in a folder could load, each by its key and Approved, Disallowed or Waiting, kept on this computer, with whether Sova asks first. The folder is a project's (it answers for its project) or one a chat of this computer runs in; any other is a 404. (only looks; needs the card's owner trusted) */
@@ -5826,6 +5834,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "session.workers.checks": "looks",
   "session.context": "looks",
   "session.context.file": "looks",
+  "session.file": "looks",
   "session.folder-approvals.get": "looks",
   "session.folder-approvals.set": "changes",
   "session.approval.set": "changes",

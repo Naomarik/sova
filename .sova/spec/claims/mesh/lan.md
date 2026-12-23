@@ -260,7 +260,7 @@ What gives a computer more waits for the person's answer in a dialog of Sova's o
 ## §mesh.lan/proposal-trust — An extension you let link without asking
 
 The person can spare one extension Sova's dialog (§mesh.lan/proposal-dialog), at any access level,
-until they take it back or approve that extension again.
+until they take it back, approve that extension again or put it in development mode.
 
 - **The switch.** In Settings → Extensions each extension's row that is on has a switch, **Let {name}
   link computers without asking**, off at first (§app.settings-dialog/extensions). Only the person's
@@ -277,7 +277,8 @@ until they take it back or approve that extension again.
   was approved) or it is off, it does nothing, and approving it again, a new version or another folder
   included, turns it off for good. On a list the server's environment names, whose rows never read
   Changed, it holds for the entry and its code as they read when it was turned on, and does nothing
-  once the code differs. Remove forgets it (§app.extensions/loader). It is kept in
+  once the code differs. Turning on development mode, where edits are accepted with no approval, turns it off
+  for good, and it can't be turned on while that mode is on (§app.extensions/dev-mode). Remove forgets it (§app.extensions/loader). It is kept in
   `<state root>/extension-link-trust.json`, outside every repository, and never copies to another
   computer.
 - **Each computer decides for itself.** A link made with no dialog at all needs the switch on for that

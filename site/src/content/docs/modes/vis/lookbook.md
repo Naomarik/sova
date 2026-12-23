@@ -266,9 +266,16 @@ passes that on word for word.
 
 ## The Gallery
 
-The session pane's **Gallery** tab holds the chat's **Prototypes**, with **Open Creative Director**, then
-**Page Assets**: every image the chat holds, to look through and download. The chat's
-explanations come below.
+The session pane's **Gallery** tab collects what the chat showed or made, in sections: **Lookbook**,
+**Images**, **Drawings**, **Tours**, **Explanations**, **Files** and **Links**. Press a heading to
+fold its section. A section with nothing in it is left out.
+
+**Lookbook** comes first. It holds the chat's **Prototypes**, with **Open Creative Director** and the
+removed designs, then **Page Assets**: the images captured or added for the designs, to look through
+and download.
+
+Every item has **Show in Chat**, which takes you to its place in the chat. For a design or a page
+asset, that is its Lookbook card.
 
 Designs and their images last as long as the chat and show only inside it. They aren't on share
 links.

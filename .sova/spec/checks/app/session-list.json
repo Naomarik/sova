@@ -741,10 +741,10 @@
   },
   "§app.session-list/compressed-view-only": {
     "by": "the user (Land)",
-    "at": "2026-12-14T23:53:28.206Z",
-    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
-    "recordSha": "097303b7f772b4d462eae8485b6dd4f792a151cdf3a043b073bcf4b36dcb5ad8",
-    "wordsSha256": "cf061d0cff05ed3d34242022952cf6785a8506e8032bde1a4ba9f72893445288",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "0e61cb7c7f2b76fee3410a50a1dcb88d0827585a8aa5b25296ee496854319ace",
+    "wordsSha256": "af4708a560b2b5919fd3cdb912068ebc87e924a944e730e8b35dc68e191bf25f",
     "files": [
       {
         "path": "scripts/e2e/archived-scroll.mjs",
@@ -754,7 +754,7 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774"
+        "sha256": "2601a59671cee2084194c3d798b2c1fa0282ad31884b1ff5fbd292e2820ff958"
       },
       {
         "path": "server/archive-compress/at-archive.test.ts",
@@ -764,12 +764,12 @@
       {
         "path": "server/archive-compress/guard.ts",
         "state": "present",
-        "sha256": "033848ab9b3f14fff5f014121bccabdb6a94c32491443ce3bd510a98bb22ba7f"
+        "sha256": "b01437ddadee43ea1d25019da43a0e2b1930c49b654b3bb873b02fcd9b911a04"
       },
       {
         "path": "server/archive-compress/read.test.ts",
         "state": "present",
-        "sha256": "fdcf637ed082e8b337667d148f3047bf33a24264e2c62753bd7241833d0c5216"
+        "sha256": "3e1d74dd20e432ecd11e8e1333434a20ffde8ce07aec8d5075070eb74300e21c"
       },
       {
         "path": "server/archive-compress/read.ts",
@@ -804,12 +804,12 @@
       {
         "path": "server/attachments.ts",
         "state": "present",
-        "sha256": "874bff98bcc05be78b6a372cd70a94baeb5e2aed8429afe7ec491c20e909d1c0"
+        "sha256": "d253f7b496b06fce6c15ac4712c31ea801961527e863c0e9dd47b94e33154017"
       },
       {
         "path": "server/chat-handle.ts",
         "state": "present",
-        "sha256": "813eeff0f76d61b738aec741b12e99a4423c30db46fccaf1e38f29ff99c30be4"
+        "sha256": "fbb14f91b7e2647eabd25e373fd0c1c7eeb69f66fdbdd0b1ceb4686d317bf739"
       },
       {
         "path": "server/chat-homes/records.ts",
@@ -839,12 +839,12 @@
       {
         "path": "server/overseer-tools.test.ts",
         "state": "present",
-        "sha256": "3575c4c58bd97bea9b7b29f862d943f9e756887a736b0b04e736e9950e39b908"
+        "sha256": "b98a46d985a69580ce4bb6685c1ce8d9e9f75e476540e9047e05643157edb2f2"
       },
       {
         "path": "server/overseer-tools.ts",
         "state": "present",
-        "sha256": "2b4da6f946eccdc7eb251f091ebd553fdf8f64ef3c490086af2f8876325c298a"
+        "sha256": "0bab0004ffd4d56e34ab202f2455127ec0305b8f6c4eebb141cd8cbbe22a91d4"
       },
       {
         "path": "server/paths.ts",
@@ -855,6 +855,16 @@
         "path": "server/search-index/source.ts",
         "state": "present",
         "sha256": "8cd9807f7a74db93ffec00ee5e4aadf130b1a55182881131401480f8f56bb5db"
+      },
+      {
+        "path": "server/session-file-route.test.ts",
+        "state": "present",
+        "sha256": "0fbac815afc2f6835160314d2d94ce3993879d2b6684518b455f1c1248682f72"
+      },
+      {
+        "path": "server/session-file-route.ts",
+        "state": "present",
+        "sha256": "7c20275d743371c8f8c46fb8e62f605d98ab2e47aebf26bf0f320e2518e2f5e6"
       },
       {
         "path": "server/session-guards.test.ts",
@@ -909,17 +919,17 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+        "sha256": "e567621c2b7805ffe3c7a2a9eb935abe820aed110f5668171474583b059c5483"
       },
       {
         "path": "src/components/SessionDetails.tsx",
         "state": "present",
-        "sha256": "181c80366bca0342746b05bbbd388fb4f0fefa445e35204409152d3a527ba8bf"
+        "sha256": "f0c31ad71048e15639ef1545563bcdd84ecca42947a7d3b7295028ef99aa083c"
       },
       {
         "path": "src/components/SessionView.tsx",
         "state": "present",
-        "sha256": "9ca6382b97bd19bdd6bfdd450650c90ea54325090f3d9c2a09555e32fce24288"
+        "sha256": "580ec81883d5506910799989a93ccf46de78d847d11d49ba14b852d56cc9f44e"
       },
       {
         "path": "src/lib/session-context-menu.ts",
@@ -927,7 +937,7 @@
         "sha256": "453a804df796f6d86a7303fc44829ba81c04bbcd44b7b70970c39c42afff997e"
       }
     ],
-    "note": "At 3378a5639: a compressed chat's draft save passes the guard and writes only the draft store (at-archive.test.ts new cases, text and image back after Unarchive); image upload and every other action still refused (view.test.ts); typecheck clean; 69 targeted tests pass; walkthrough archived-scroll 13/13 per worker"
+    "note": "Read the code at 8a3dbc265. Compared only the added exception: a document in the chat's own home answers 409 and asks for Unarchive. Saw the selected unit files reported passing (154 pass), 15 of 16 files from an earlier pass on identical code, not run again. The rest was not re-checked."
   },
   "§app.session-list/content-rules": {
     "by": "the user (Land)",

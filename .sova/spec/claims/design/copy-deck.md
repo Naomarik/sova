@@ -460,7 +460,7 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Path chip, gone | · No longer on disk (`title`: "{path} · No longer on disk. Select to copy the path.") · on copy: Copied path. |
 | Tool card section label (paths) | Attachments · {n} |
 | Lightbox counter | {i} / {n} |
-| Lightbox buttons | Close Image · Previous Image · Next Image · a drawing's picture only: Save Image |
+| Lightbox buttons | Close Image · Previous Image · Next Image · a drawing's picture only: Save Image · opened from the Gallery only: Show in Chat |
 
 ## §design.copy-deck/model-menu — Model menu
 
@@ -574,6 +574,7 @@ the person clicks.
 | The same, from an extension's page | An extension's page can't answer Sova's dialog. Answer it in Sova's own page. Nothing changed. |
 | Proposing, not with an extension's key | Only an extension's program proposes a link. Pair a host on the Mesh page instead. Nothing changed. |
 | Letting an extension link computers without asking, on or off | Only the user lets an extension link computers without asking. Ask them to turn it on in Settings → Extensions. Nothing changed. |
+| Turning development mode on or off | Only the user turns development mode on or off. Ask them to do it in Settings → Extensions. Nothing was changed. |
 | Adding or changing an extension | Only the user changes extensions. Ask them to do it in Settings → Extensions. Nothing was changed. |
 | The same, from an extension's page | An extension's page can't change extensions. Open Settings → Extensions in Sova itself. Nothing was changed. |
 | A playbook run's Start | Only the user starts a playbook run. Ask them to press Start on its card in Sova's page. Nothing was started. |
@@ -1047,12 +1048,13 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 
 - §design.copy-deck/settings-extensions-review — Settings · Extensions: the approval review
 - §design.copy-deck/settings-extensions-page — Settings · Extensions: an extension's own page (§app.extensions/page)
+- §design.copy-deck/settings-extensions-dev — Settings · Extensions: development mode (§app.extensions/dev-mode)
 
 ## §design.copy-deck/settings-extensions-review — Settings · Extensions: the approval review
 
 | Where | Copy |
 |---|---|
-| Review | title "Add {title}?" (Waiting for You and Changed: "Approve {title}?" · Choose Folder on an installed row: "Use this folder for {title}?", its button still Approve) · changed: "This extension changed, so it needs your approval again." · It runs: "{program and arguments}, on this computer, as you, with no sandbox." · Its page: "Runs on Sova's own address and can do what you can, including adding other extensions." · Its key: "Opens nearly all of Sova. Its calls are recorded under its name." · It adds: its cards · its commands · what it offers the Overseer · Places, one line per place: "Adds lines under replies" (reply) · "Adds chips to session rows" (row) · "Adds a status line to its home card" (card) · "Adds its people to the session list" (list) · "Adds a tab to New Session" (new-session) · "Adds controls at the top of the session list" (list-top) · "Shows its labels on sessions" (labels) · Rules: "Needs extension rules {needs}. This Sova has {has}." · Left out: "{what}: {why}", such as "1 of its commands: a command needs a name of lower-case letters, digits and dashes, and a label" · with a program: "If it stops while Sova isn't running, it comes back when Sova starts, not by itself at login." · "Install only what you trust." · Cancel · Install and Turn On (Waiting for You and Changed: Approve) |
+| Review | title "Add {title}?" (Waiting for You and Changed: "Approve {title}?" · Choose Folder on an installed row: "Use this folder for {title}?", its button still Approve) · changed: "This extension changed, so it needs your approval again." · It runs: "{program and arguments}, on this computer, as you, with no sandbox." · Its page: "Runs on Sova's own address and can do what you can, including adding other extensions." · Its key: "Opens nearly all of Sova. Its calls are recorded under its name." · It adds: its cards · its commands · what it offers the Overseer · Places, one line per place: "Adds lines under replies" (reply) · "Adds chips to session rows" (row) · "Adds a status line to its home card" (card) · "Adds its people to the session list" (list) · "Adds a tab to New Session" (new-session) · "Adds controls at the top of the session list" (list-top) · "Shows its labels on sessions" (labels) · Rules: "Needs extension rules {needs}. This Sova has {has}." · Left out: "{what}: {why}", such as "1 of its commands: a command needs a name of lower-case letters, digits and dashes, and a label" · with a program: "If it stops while Sova isn't running, it comes back when Sova starts, not by itself at login." · tick, unticked (not from Choose Folder): "Turn on development mode", with the line of §design.copy-deck/settings-extensions-dev under it · "Install only what you trust." · Cancel · Install and Turn On (Waiting for You and Changed: Approve) |
 | Approve refused (it changed since you looked) | "This extension changed since you looked. Check what it asks for, then approve it again." |
 
 ## §design.copy-deck/settings-extensions-page — Settings · Extensions: an extension's own page (§app.extensions/page)
@@ -1061,7 +1063,14 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 |---|---|
 | Its page, the top of the session list (§app.extensions/list-top) | `Hide at Top of Session List` / `Show at Top of Session List` · "Not at the top of the session list: 2 other extensions are there." · "Its drawing may run its own actions." `Ask Again`, announced: "Sova asks again before its drawing runs an action." · failed, as a toast: "Its drawing may still run its actions: {reason}" |
 | Its page, labels on sessions (§app.extensions/shown-labels) | `Hide Labels on Sessions` / `Show Labels on Sessions` · muted: "Its labels are hidden on sessions until you reload: what it sent broke Sova's rules for them." |
-| Its page | no page: "{title} has no page of its own." · Changed: "{title} changed, so its page is off until you approve it." · Open Settings |
+| Its page | no page: "{title} has no page of its own." · Changed: "{title} changed, so its page is off until you approve it." · Open Settings · development mode (§app.extensions/dev-page): chip Development · a description that can't be used, on a line under the head: the row's own words · its files missing: "{title} has no page to show yet." / "It shows here by itself once its files are built." · Reload Extension while it runs: title "Reloading…" · done, announced: "{title} reloaded." · failed, as a toast: "Its program wasn't reloaded: {reason}" |
+
+## §design.copy-deck/settings-extensions-dev — Settings · Extensions: development mode (§app.extensions/dev-mode)
+
+| Where | Copy |
+|---|---|
+| On the row | switch "Development mode", `aria-label` "Development mode for {title}" · under it, and under the review's tick: "Edits to this folder go live without your review, new requests included: commands, places on Sova's screens, reading your chats. Anything that can write the folder can change what runs as you." · chip Development · "Last edit {time}." · none yet: "No edits yet." · program edits waiting: "Its program's code changed. It runs at the next reload." · stopped with them waiting: "Its program is stopped, waiting for a reload." · a description that can't be used: "The last good description stays on. {the reason, in the words of A folder that can't be used, or of Refused: the list can't be written}" · under the linking switch, disabled: "Off while development mode is on." · the chip's tooltip, on the extension's page and its home card: "Edits to its folder go live without your review." |
+| Refused | turning it on for one that isn't on as approved: "This extension isn't on as you approved it, so development mode can't be turned on. Nothing was changed." · linking without asking while it is on: "Development mode is on, so this extension can't link computers without asking. Nothing was changed." · turning it on where the server's environment names the list: "This server's extensions come from a list its environment names, so development mode isn't needed here. Nothing was changed." · turning it on over a newer Sova's list: "A newer Sova wrote the list of extensions in development mode, so this one leaves it as it is. Nothing was changed." · a reload with it off: "Development mode is off for this extension. Nothing was reloaded." · the AI's call for one with it off: "Development mode is off for this extension. Only the user turns it on, in Settings → Extensions. Nothing was done." · for a chat with none in it: "Development mode is off for any extension in this chat's folder or its worktrees. Nothing was done. Only the user can turn it on, in Settings → Extensions." · a reload during a Chats folder move: "Sova is moving your chats, so its program starts again when that is done." |
 
 ## §design.copy-deck/settings-mesh — Settings · Mesh (§mesh.ui/settings)
 
@@ -1213,6 +1222,26 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 | Crashed too often | whisper-server stopped 3 times in a minute. Repair to try again. |
 | Load failed (banner-error) | **Couldn't read the voice status.** {message} |
 | A press refused (banner-error) | **That didn't work.** {server message} — e.g. "Setup is already running." |
+
+## §design.copy-deck/gallery-tab — Gallery tab (§app.subagents-pane/gallery-tab)
+
+| Where | Copy |
+|---|---|
+| Section headings, each with its count | Lookbook · Images · Drawings · Tours · Explanations · Files · Links |
+| Every item | Show in Chat |
+| A section with more than 12 items | Show All {n} |
+| Every item's button, `aria-label` | Show in Chat: {item} |
+| Image, under its thumbnail | {file name} (none: where it came from), then ×{n} when seen more than once, where it came from and the time · where: You · {tool} · Message · Reply · Report · Note |
+| Image with no picture to show | No picture |
+| Drawing row | {title} (none: the kind's name) · In a reply · On Alignment {al_N}, then the time |
+| Tour row | {title} · {n} steps (1: 1 step), then the time |
+| File row | {name} · {folder} · Written · Read · Named by you, each with ×{n} when more than once, then the time · button on one that doesn't open: Copy Path · on copy: Copied path. |
+| Link row | {address without its scheme} · ×{n} when read more than once, then the time · hidden: (opens in a new tab) |
+| A file that can't be opened (toast) | Couldn't open that file. {reason} |
+| Show in Chat with nothing on screen to land on (toast) | That message isn't in the transcript on screen. |
+| The chat couldn't be read | Couldn't read this chat for its gallery. Nothing was changed. {error} |
+| Empty | **0 images, drawings or files in this chat yet.** They show up here as you and the agent add them. |
+| Foot, in a chat with workers | Workers' pictures and drawings are in each worker's transcript, on the Agents tab. |
 
 ## §design.copy-deck/timeline-tab — Timeline tab (§chat/timeline)
 

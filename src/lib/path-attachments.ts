@@ -10,6 +10,11 @@ import { routeUrl } from "./mesh";
 /** Where the browser gets the bytes. It never reads /tmp itself. */
 export const attachmentUrl = (path: string) => routeUrl(`/api/attachment?path=${encodeURIComponent(path)}`);
 
+/** One picture a transcript row carries inline: `rowId`'s `i`-th (TranscriptItem.imageKeys names them), from the
+    computer the chat is on. */
+export const transcriptImageUrl = (sessionPath: string, rowId: string, i: number) =>
+  routeUrl(`/api/transcript/image?${new URLSearchParams({ path: sessionPath, row: rowId, i: String(i) })}`);
+
 /** `KB` under 1 MB, rounded; otherwise one decimal (same format as composer attachments). */
 export const fileSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;

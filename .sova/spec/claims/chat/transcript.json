@@ -153,6 +153,47 @@
       "source": "pi-session:01a1b2ec-ac6a-73d4-9fe9-b83cb85cdc7f#008f8e00"
     }
   },
+  "§chat.transcript/gallery-open-file": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app/markdown-viewer",
+      "§app.spec-lookup/code-read"
+    ],
+    "code": [
+      "server/session-file.ts",
+      "server/session-file.test.ts",
+      "server/session-file-route.ts",
+      "server/session-file-route.test.ts",
+      "shared/document-files.ts",
+      "shared/document-files.test.ts",
+      "server/gallery-files.test.ts",
+      "server/code-read.ts",
+      "server/app.ts",
+      "server/mesh/proxy.ts",
+      "server/mesh/index.ts",
+      "server/mesh/access.test.ts",
+      "server/mesh/remote-commands.integration.test.ts",
+      "server/archive-compress/guard.ts",
+      "shared/protocol.ts",
+      "shared/commands/sessions.ts",
+      "shared/commands-ids.json",
+      "server/commands-fuzz.test.ts",
+      "server/commands-inventory/baseline.json",
+      "src/lib/api.ts",
+      "src/lib/session-file.ts",
+      "src/lib/session-file.test.ts",
+      "src/lib/gallery.ts",
+      "src/lib/gallery.test.ts",
+      "src/components/SessionGallery.tsx"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T08:35Z",
+      "source": "pi-session:e561121c-7ecb-4897-9b49-46f8589f6013#90e7eb89"
+    }
+  },
   "§chat.transcript/instant-open": {
     "kind": "behavior",
     "requires": [
@@ -246,7 +287,10 @@
       "src/lib/tail-render.ts",
       "src/lib/tail-render.test.ts",
       "scripts/e2e/jump-settle.mjs",
-      "package.json"
+      "package.json",
+      "src/lib/jump-reveal.ts",
+      "src/lib/jump-reveal.test.ts",
+      "server/gallery-tab.integration.test.ts"
     ]
   },
   "§chat.transcript/landing-page": {
@@ -484,7 +528,8 @@
       "server/harness/pi/golden/expected/synthetic/unknown-noid/transcript-rows.json",
       "server/harness/pi/golden/expected/synthetic/unknown/transcript-rows.json",
       "server/harness/pi/golden/expected/synthetic/user-kinds/transcript-rows.json",
-      "server/harness/pi/golden/expected/synthetic/workers/transcript-rows.json"
+      "server/harness/pi/golden/expected/synthetic/workers/transcript-rows.json",
+      "src/components/SessionGallery.tsx"
     ],
     "agreed": {
       "by": "user",
@@ -933,7 +978,9 @@
       "src/lib/hidden-rows.test.ts",
       "src/lib/transcript-kinds.ts",
       "src/components/LiveKinds.tsx",
-      "src/lib/work-run-handover.test.ts"
+      "src/lib/work-run-handover.test.ts",
+      "src/lib/jump-reveal.ts",
+      "server/gallery-tab.integration.test.ts"
     ]
   },
   "§chat/transcript": {

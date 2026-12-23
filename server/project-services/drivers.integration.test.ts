@@ -54,6 +54,36 @@ test("the detached driver runs a process group, logs it, and stops the whole gro
   assert.deepEqual(await d.units(`sova-svc-test-${process.pid}-`), []);
 });
 
+test("the detached driver tells a unit's log apart by its last start, through a stop and a new server; without its mark it says it can't", async () => {
+  const logs = join(process.env.PI_CODING_AGENT_DIR!, "marked");
+  const make = () => new DetachedDriver(2_000, { markStarts: true, procsDir: () => join(logs, "procs"), logsDir: () => logs });
+  const unit = `sova-svc-test-${process.pid}-marks`;
+  const run = async (script: string) => {
+    const d = make();
+    await d.start({ unit, argv: [process.execPath, "-e", script], cwd: tmpdir(), env: { PATH: process.env.PATH ?? "" } });
+    for (let i = 0; i < 200 && (await d.status(unit)).state === "active"; i++) await sleep(50);
+  };
+  const read = async (lines = 40) => {
+    const r = await make().runLogs(unit, lines);
+    return [r.log.map((l) => l.text), r.from, r.silent];
+  };
+  assert.deepEqual(await read(), [[], 0, true]);
+  // Its last word has no line end: the next run's first is still its own line.
+  await run("console.log('one'); process.stdout.write('cut')");
+  assert.deepEqual(await read(), [["one", "cut"], 0, false]);
+  await make().stop(unit);
+  await run("console.log('two'); console.log('three')");
+  assert.deepEqual(await read(), [["one", "cut", "two", "three"], 2, false]);
+  assert.deepEqual(await read(3), [["cut", "two", "three"], 1, false], "the newest lines first");
+  assert.deepEqual(await read(1), [["three"], 0, false]);
+  await run("0");
+  assert.deepEqual(await read(1), [["three"], 1, true], "the last run said nothing");
+  writeFileSync(join(logs, `${unit}.start`), "999999\n");
+  assert.deepEqual((await read()).slice(1), [null, false], "a mark past the log's end");
+  rmSync(join(logs, `${unit}.start`));
+  assert.deepEqual((await read()).slice(1), [null, false], "no mark, as for a program an older Sova started");
+});
+
 test("the detached driver's unit is its whole session: a child in a process group of its own is still the unit's", async () => {
   // `pnpm exec` does this to its child; sh's job control (`set -m`) does it to `sleep`.
   const d = new DetachedDriver(2_000);

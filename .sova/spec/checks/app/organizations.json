@@ -182,6 +182,18 @@
           "day": "2026-12-22"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "515b3d265a895260fdee844a3981863ccebd8250",
+          "day": "2026-12-23"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "7fa24482a5b2ae737e7db08ee661aebdb5628db7",
+          "day": "2026-12-23"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -354,6 +366,18 @@
           "state": "passing",
           "revision": "c98222d6ca2bb22dbdb169b3561ce790c73e1c71",
           "day": "2026-12-22"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
+          "revision": "515b3d265a895260fdee844a3981863ccebd8250",
+          "day": "2026-12-23"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
+          "revision": "7fa24482a5b2ae737e7db08ee661aebdb5628db7",
+          "day": "2026-12-23"
         },
         {
           "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
@@ -680,6 +704,18 @@
           "day": "2026-12-22"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "515b3d265a895260fdee844a3981863ccebd8250",
+          "day": "2026-12-23"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "7fa24482a5b2ae737e7db08ee661aebdb5628db7",
+          "day": "2026-12-23"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -854,6 +890,18 @@
           "day": "2026-12-22"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "515b3d265a895260fdee844a3981863ccebd8250",
+          "day": "2026-12-23"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "7fa24482a5b2ae737e7db08ee661aebdb5628db7",
+          "day": "2026-12-23"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1028,6 +1076,18 @@
           "day": "2026-12-22"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "515b3d265a895260fdee844a3981863ccebd8250",
+          "day": "2026-12-23"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "7fa24482a5b2ae737e7db08ee661aebdb5628db7",
+          "day": "2026-12-23"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1200,6 +1260,18 @@
           "state": "passing",
           "revision": "c98222d6ca2bb22dbdb169b3561ce790c73e1c71",
           "day": "2026-12-22"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "515b3d265a895260fdee844a3981863ccebd8250",
+          "day": "2026-12-23"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "7fa24482a5b2ae737e7db08ee661aebdb5628db7",
+          "day": "2026-12-23"
         },
         {
           "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",

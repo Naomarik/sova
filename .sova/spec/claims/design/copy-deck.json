@@ -129,6 +129,17 @@
       "shared/form-rules.ts"
     ]
   },
+  "§design.copy-deck/gallery-tab": {
+    "kind": "note",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "about": [
+      "§app.subagents-pane/gallery-tab"
+    ],
+    "code": [
+      "src/components/SessionGallery.tsx"
+    ]
+  },
   "§design.copy-deck/gathering-abilities": {
     "kind": "note",
     "authority": "accepted",
@@ -680,7 +691,15 @@
     ],
     "requires": [
       "§design.copy-deck/settings-extensions-review",
-      "§design.copy-deck/settings-extensions-page"
+      "§design.copy-deck/settings-extensions-page",
+      "§design.copy-deck/settings-extensions-dev"
+    ]
+  },
+  "§design.copy-deck/settings-extensions-dev": {
+    "kind": "note",
+    "authority": "accepted",
+    "about": [
+      "§app.extensions/dev-mode"
     ]
   },
   "§design.copy-deck/settings-extensions-page": {

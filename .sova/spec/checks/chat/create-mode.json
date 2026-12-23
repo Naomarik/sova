@@ -293,5 +293,20 @@
       }
     ],
     "note": "Code list updated to the declarations the Create chat's cards are built from (shared/settings); prose unchanged and checked at 1c6450662."
+  },
+  "§chat.create-mode/sova-extensions": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "9f4ea65a02f9d0f0bdacd2c158c4ad6cf676da0cb05f4ff76b61042abd85f3d2",
+    "wordsSha256": "473fdab65e43d3ed08985492f32e554c3c289446803cca450cebea845a00e5ba",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/create/extensions.md",
+        "state": "present",
+        "sha256": "5cf4178dd2fba147fcca18edc8a766d1fc189aaa0897848f15997e59f2211149"
+      }
+    ],
+    "note": "At 155a52140, compared with the Create guide's words and its example: view in the hash with sova:route, half-typed text in sessionStorage, backend/server.mjs run from the extension's folder. guide.test.ts and the test that the named script ships passed. Test results are the runner's record of a pass on identical code, not a fresh run by me. I did not run the example or watch a real model follow the guide."
   }
 }

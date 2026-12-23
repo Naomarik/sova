@@ -127,6 +127,7 @@ import { MEMORY_TOOLS } from "../shared/memory";
 import { projectEngine } from "./project-services/routes";
 import { projectVerbsExtension, projectVerbsOffered, sessionInstanceNote, sessionVerbsSlim, slimSessionVerbs } from "./project-services/tools";
 import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } from "./served-tools";
+import { EXTENSION_DEV_DECL, extensionDevTool, withExtensionDev } from "./extension-dev-tool";
 import { specToolExtension } from "./spec-tools";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
 import { WEB_TOOL_NAMES, webTools } from "./web/tools";
@@ -946,17 +947,22 @@ export function workerLoadout(w: Pick<WorkerSpec, "offSkills" | "loadout">): Loa
 }
 
 /** project_verbs and its instance note, in a chat that is offered it (§app.project-services/tool-offered): served when the server declared it, else in this process.
-    Beside them, in every chat and worker, the sandbox note a confined agent gets (server/sandbox-note.ts), from a worker's own launch flags. */
+    Beside them, in every chat and worker, the sandbox note a confined agent gets (server/sandbox-note.ts), from a worker's own launch flags,
+    and extension_dev in one that works on an extension in Development mode (server/extension-dev-tool.ts): its words are this process's own,
+    never in the server's declarations, so a chat it doesn't apply to opens exactly as without it. */
 /* `slim`: an ordinary main chat's form, which lists only the verbs it may call (slimSessionVerbs); the server's
    declaration stays the whole tool, narrowed here where the chat's profile is known. A worker keeps the whole tool. */
 const projectVerbsLoad = (path: string, workerFlags?: Record<string, string | true> | null, workerEnv?: Record<string, string> | null, slim = false) =>
   withSandboxNote(
-    offeredToolExtension(
-      servedDecls
-        ? servedToolsExtension("sova-project-verbs", servedSpecs(path, (n) => n === "project_verbs").map((spec) => slimSessionVerbs(spec, slim)), chatHosts.instanceNote ?? ((ctx) => sessionInstanceNote(projectEngine, ctx, workerFlags)))
-        : projectVerbsExtension(projectEngine, workerFlags, slim),
-      "project_verbs",
-      projectVerbsOffered,
+    withExtensionDev(
+      offeredToolExtension(
+        servedDecls
+          ? servedToolsExtension("sova-project-verbs", servedSpecs(path, (n) => n === "project_verbs").map((spec) => slimSessionVerbs(spec, slim)), chatHosts.instanceNote ?? ((ctx) => sessionInstanceNote(projectEngine, ctx, workerFlags)))
+          : projectVerbsExtension(projectEngine, workerFlags, slim),
+        "project_verbs",
+        projectVerbsOffered,
+      ),
+      () => (servedDecls ? serverToolSpec(path, EXTENSION_DEV_DECL) : extensionDevTool()),
     ),
     { workerFlags: workerFlags ?? null, env: workerEnv ?? null },
     { verbsOffered: (ctx) => projectVerbsOffered(ctx) },

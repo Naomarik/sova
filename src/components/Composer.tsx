@@ -1,6 +1,7 @@
 import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, untrack, type JSX } from "solid-js";
 import { namedModel } from "../../shared/fireworks";
+import { createAutoGrow } from "../lib/auto-grow";
 import { releaseControl } from "../lib/release-control";
 import type { ChatClaudeLogin, SlashCommand, UploadResult } from "../../shared/protocol";
 import { avatarLogins, composerLogin } from "../lib/claude-login";
@@ -789,15 +790,9 @@ export function Composer(props: {
     ),
   );
 
-  // Auto-grow fallback where `field-sizing: content` isn't supported.
-  const grow = () => {
-    if (CSS.supports("field-sizing", "content")) return;
-    input.style.height = "auto";
-    input.style.height = `${input.scrollHeight}px`;
-  };
-  createEffect(on(text, () => queueMicrotask(grow)));
+  createAutoGrow(() => input, text);
   const asMessage = () => box.asMessage();
-  /** Text came back to the box: set it, then, once the box has grown (grow is a microtask) and
+  /** Text came back to the box: set it, then, once the box has grown (createAutoGrow is a microtask) and
       before the frame paints, show the caret at its end. */
   const comeBack = (v: string) => {
     setDraft(v);

@@ -6,6 +6,7 @@ import { designSectionOf } from "../../shared/design-models";
 import { canShuffle, designModelName, designSections, effortAllMissing, effortForAll, effortLabel, leftOutLine, modelsSummary, moveCoordinator, pairsLine, searchModels, setCombine, setEffort, setEffortAll, setupCount, setupSummary, shufflePairs, tickedLine, toggleDirection, toggleGroup, toggleLayout, toggleModel, type DesignRunView } from "../lib/design-ui";
 import { createRequestEditor, setupOpenState, type RequestEditor, type SetupDraft, type SetupOpenState } from "../lib/design-setup-view";
 import { DESIGN_ASSET_LIMITS } from "../../shared/design-assets";
+import { createAutoGrow } from "../lib/auto-grow";
 import { announce, toast } from "../lib/ui-state";
 import { ActionMenu } from "./ActionMenu";
 import { AttachmentStrip, createAttachments } from "./ComposerAttachments";
@@ -133,6 +134,7 @@ function RequestEditorDialog(props: { editor: RequestEditor; kept: SetupOpenStat
     const caret = props.kept.caret ?? [area.value.length, area.value.length];
     area.setSelectionRange(caret[0], caret[1]);
   });
+  createAutoGrow(() => area, () => props.editor.text() ?? "");
   const keepCaret = () => (props.kept.caret = [area.selectionStart, area.selectionEnd]);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -169,7 +171,7 @@ function RequestEditorDialog(props: { editor: RequestEditor; kept: SetupOpenStat
   return (
     <dialog
       ref={dialog}
-      class="design-request-dialog"
+      class="design-request-dialog design-request-editor"
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
@@ -189,12 +191,13 @@ function RequestEditorDialog(props: { editor: RequestEditor; kept: SetupOpenStat
       <div class="design-request-dialog-body">
         <VoiceStrip voice={voice} />
         <AttachmentStrip attach={attach} />
-        <div class="composer-row design-request-row">
+        <div class="composer-row">
           <ComposerTools voice={voice} attach={attach} path={props.path} onRefocus={() => area.focus()} />
           <TextArea
             ref={area}
-            class="design-request-field"
-            inputClass="design-request-area"
+            class="design-message-field"
+            inputClass="composer-input"
+            rows="1"
             label="What Do You Want to Design"
             hideLabel
             value={props.editor.text() ?? ""}

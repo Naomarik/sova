@@ -1,8 +1,10 @@
-import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { DesignAsk, DesignChatView } from "../../shared/design";
 import { DESIGN_ASSET_LIMITS } from "../../shared/design-assets";
+import { createAutoGrow } from "../lib/auto-grow";
 import type { Outbox, OutboxApi } from "../lib/design-outbox";
 import { notePress, refocusAfterSend, type SendPress } from "../lib/input-mode";
+import { fitPlaceholderNow, type FittedPlaceholder } from "../lib/placeholder-fit";
 import { announce } from "../lib/ui-state";
 import { AttachmentDrop, AttachmentStrip, createAttachments } from "./ComposerAttachments";
 import { ComposerTools } from "./ComposerTools";
@@ -17,20 +19,22 @@ const STATUS_WORD = { starting: "Starting", running: "Working", idle: "Idle", en
 
 /**
  * An open Lookbook chat's message box: the main composer's mic, plus, attachments and recording strip over its own
- * plain box. Send empties it at once; the message shows in the chat, and comes back here when it can't be delivered.
+ * plain box, one line tall and growing with its text as the main composer's does. Send empties it at once; the message shows in the chat, and comes back here when it can't be delivered.
  */
 export function DesignMessageBox(props: { placeholder: string; label: string; box: Outbox; api: OutboxApi; path: string }) {
   let field!: HTMLTextAreaElement;
   let press: SendPress | null = null;
   const box = props.box;
-  // Auto-grow fallback where `field-sizing: content` isn't supported, as in the main composer.
-  createEffect(
-    on(box.text, () => {
-      if (!field || CSS.supports("field-sizing", "content")) return;
-      field.style.height = "auto";
-      field.style.height = `${field.scrollHeight}px`;
-    }),
-  );
+  createAutoGrow(() => field, box.text);
+  // Empty, the box is one line, so a placeholder too wide for it is fitted, as in the main composer.
+  const [fitted, setFitted] = createSignal<FittedPlaceholder | null>(null);
+  onMount(() => {
+    const fit = () => setFitted(fitPlaceholderNow(field, [props.placeholder]));
+    const observer = new ResizeObserver(fit);
+    observer.observe(field);
+    void document.fonts.ready.then(fit);
+    onCleanup(() => observer.disconnect());
+  });
   const voice = createVoiceInput({ input: () => field, announce });
   const attach = createAttachments({ path: () => props.path, list: box.images, setList: (_path, list) => box.setImages(list), maxBytes: DESIGN_ASSET_LIMITS.eachBytes, off: () => false, input: () => field, announce });
   const canSend = () => attach.uploading() === 0 && (box.text().trim() !== "" || box.images().length > 0);
@@ -67,7 +71,8 @@ export function DesignMessageBox(props: { placeholder: string; label: string; bo
             label={props.label}
             hideLabel
             rows="1"
-            placeholder={props.placeholder}
+            placeholder={fitted()?.text ?? props.placeholder}
+            data-ph-size={fitted()?.size === "caption" ? "caption" : undefined}
             value={box.text()}
             ref={field}
             onInput={box.setText}

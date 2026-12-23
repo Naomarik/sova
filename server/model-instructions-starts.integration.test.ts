@@ -6,10 +6,11 @@
 // process (a schedule's, an automation's, the Transport agent's, a Lookbook's) are in model-instructions-starts.test.ts.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { promisify } from "node:util";
 import { WebSocket } from "ws";
@@ -21,6 +22,8 @@ const ROOT = resolve(import.meta.dirname, "..");
 
 let s: HermeticServer;
 let endpoint: Server;
+/** What every stand-in `claude` was sent. */
+const claudeRecord = join(mkdtempSync(join(tmpdir(), "sova-mi-claude-")), "record.jsonl");
 let cookie: string;
 let api: (path: string, init?: RequestInit) => Promise<Response>;
 /** Every request the model's endpoint got: its system text, and its user and tool text. */
@@ -125,6 +128,7 @@ before(async () => {
   const port = (endpoint.address() as AddressInfo).port;
   s = await startHermeticServer({
     extensions: ["subagents"],
+    env: { FAKE_CLAUDE_RECORD: claudeRecord },
     prepare: ({ agentDir }) => {
       const file = join(agentDir, "models.json");
       const models = JSON.parse(readFileSync(file, "utf8")) as { providers: Record<string, { baseUrl: string }> };
@@ -145,17 +149,28 @@ before(async () => {
   })();
   cookie = `${AUTH_COOKIE}=${s.token}`;
   api = (path, init = {}) => fetch(`${s.base}${path}`, { ...init, headers: { cookie, "content-type": "application/json" } });
-  await ok(api("/api/settings/model-instructions", json("PUT", { models: { [STAND_IN_MODEL]: { main: MAIN, subagents: SUB } } })), "saving the texts");
+  await ok(api("/api/settings/model-instructions", json("PUT", {
+    models: {
+      [STAND_IN_MODEL]: { main: MAIN, subagents: SUB },
+      // The two a team's coordinator and monitor run on.
+      "claude-code-cli/claude-opus-5-6": { subagents: "TEXT-FOR-OPUS-WORKERS" },
+      "claude-code-cli/claude-haiku-5-5": { subagents: "TEXT-FOR-HAIKU-WORKERS" },
+    },
+  })), "saving the texts");
 });
 after(async () => {
   await s?.stop();
   endpoint?.close();
+  rmSync(dirname(claudeRecord), { recursive: true, force: true });
 });
 
 /** A chat on one of Sova's profiles, as the merge queue and a release start theirs. */
 const onProfile = async (profile: string) => {
   const { createChat } = await import("./merge-queue/thread");
-  const out = await createChat(api, s.work, profile, "Begin.", "A chat of Sova's", { model: STAND_IN_MODEL });
+  const start = () => createChat(api, s.work, profile, "Begin.", "A chat of Sova's", { model: STAND_IN_MODEL });
+  let out = await start();
+  // Sova's one sweep of reviewers' chats no review waits on (below) may fall on one just made, still empty: it is deleted.
+  if (!out.ok && /Session file not found/.test(out.error)) out = await start();
   assert.ok(out.ok, JSON.stringify(out));
   return out as { path: string };
 };
@@ -197,6 +212,8 @@ const OWN: Record<string, { start: () => Promise<{ path: string }>; older?: true
   },
   "the merge thread": { start: async () => onProfile((await import("./merge-queue/thread")).THREAD_PROFILE) },
   "a merge reviewer": { start: () => onProfile("merge-reviewer") },
+  "a merge reviewer with a shell": { start: () => onProfile("merge-reviewer-shell") },
+  "a merge reviewer that may fix": { start: () => onProfile("merge-reviewer-fix") },
   "a release's chat": { start: async () => onProfile((await import("../shared/fixed-names")).RELEASE_THREAD_PROFILE) },
   "the Setup chat": { start: async () => post(`/api/projects/${(await project()).id}/setup`, { model: STAND_IN_MODEL }), older: true },
   "the Setup chat by the id release-maker": { start: verbs({ playbook: "release-maker" }) },
@@ -255,7 +272,9 @@ describe("a chat the user starts has it once", () => {
 
 describe("opened again from its file, in a new process", () => {
   before(async () => {
-    await stopChats();
+    const { stdout } = await stopChats();
+    // The control. A reviewer's may be closed already: Sova archives it (below).
+    for (const [kind, path] of paths) assert.ok(stdout.includes(`(${path})`) || kind.startsWith("a merge reviewer"), `${kind}: its process was stopped`);
   });
   for (const kind of [...Object.keys(OWN), ...Object.keys(USERS)])
     test(kind, async () => {
@@ -263,12 +282,12 @@ describe("opened again from its file, in a new process", () => {
       // Sova archives a reviewer's chat no review is waiting on, once, 30 s after it starts (merge-queue/reviewer.ts), and
       // an archived chat opens in no process: opened again as the user would, by Unarchive.
       const again = async (err: unknown) => {
-        if (kind !== "a merge reviewer" || !/"reason":"archived"/.test(String(err))) throw err;
+        if (!kind.startsWith("a merge reviewer") || !/"reason":"archived"/.test(String(err))) throw err;
         await post("/api/sessions/archive", { path, archived: false });
         return promptOf(path, kind);
       };
       const system = await promptOf(path, kind).catch(again);
-      assert.equal(count(system, MAIN), kind in USERS ? 1 : 0);
+      assert.deepEqual([count(system, MAIN), count(system, SUB)], [kind in USERS ? 1 : 0, 0]);
     });
 });
 
@@ -312,5 +331,27 @@ test("a worker has the Subagents text, whoever started it: an ordinary chat, the
     const task = `work-for-${kind.replaceAll(" ", "-")}`;
     const hit = await type(paths.get(kind)!, `[[call:agent_ops ${JSON.stringify({ op: "spawn", agents: [{ prompt: task }] })}]]`, `${kind}'s worker`, () => requests.find((r) => r.said.trimStart().startsWith(task)));
     assert.deepEqual([count(hit.system, SUB), count(hit.system, MAIN)], [1, 0], kind);
+  }
+});
+
+/** The prompt each Claude Code child was opened on, by what its first message holds (the stand-in `claude` records both). */
+function claudePrompt(said: string): string | undefined {
+  const lines = existsSync(claudeRecord) ? readFileSync(claudeRecord, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { pid: number; initialize?: { systemPrompt?: string[] }; frame?: unknown }) : [];
+  const child = lines.find((l) => l.frame && JSON.stringify(l.frame).includes(said))?.pid;
+  return lines.find((l) => l.pid === child && l.initialize)?.initialize!.systemPrompt!.join("\n\n");
+}
+
+test("a team a chat starts: its member, its coordinator and its monitor each have the Subagents text of the model they run on, last", async () => {
+  const from = requests.length;
+  // The helper profile's own choices for the two Sova adds: Claude Code, on Opus and Haiku.
+  const role = (r: string) => `Your role: ${r}`;
+  const create = { op: "create", name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build", backend: "pi", model: STAND_IN_MODEL, effort: "off" }] };
+  const [dev, coordinator, monitor] = await type(paths.get("a new chat")!, `[[call:team_ops ${JSON.stringify(create)}]]`, "a team", () => {
+    const got = [requests.slice(from).find((r) => r.said.includes(role("dev")))?.system, claudePrompt(role("coordinator")), claudePrompt(role("monitor"))];
+    return got.every((x) => x !== undefined) ? (got as string[]) : undefined;
+  });
+  for (const [who, system, text] of [["dev", dev!, SUB], ["coordinator", coordinator!, "TEXT-FOR-OPUS-WORKERS"], ["monitor", monitor!, "TEXT-FOR-HAIKU-WORKERS"]] as const) {
+    assert.deepEqual([count(system, text), count(system, "TEXT-FOR-")], [1, 1], who);
+    assert.match(system, /<\/model_instructions>\s*$/, `${who}: last`);
   }
 });

@@ -38,6 +38,7 @@ function fakeServer() {
     const body = req?.body ? (JSON.parse(String(req.body)) as unknown) : undefined;
     if (path === "/api/settings/models") return s.policyPutFail && method === "PUT" ? json({ error: s.policyPutFail }, 500) : json(method === "PUT" ? body : POLICY);
     if (path === "/api/settings/provider-limits") return json(LIMITS);
+    if (path === "/api/settings/model-instructions") return json({ models: {} });
     if (path === "/api/models") return json([MODEL]);
     if (path === "/api/settings/models/check") return s.checkPostFail && method === "POST" ? json({ error: s.checkPostFail }, 500) : json(CHECK);
     if (path === "/api/settings/models/check/fireworks") return s.fireworksPostFail && method === "POST" ? json({ error: s.fireworksPostFail }, 500) : json(FW);
@@ -92,6 +93,7 @@ test("ModelsPanel hands PageView its actions and row drawers: the SSR render dra
     const method = init?.method ?? "GET";
     if (url === "/api/settings/models") return Response.json(method === "PUT" ? JSON.parse(String(init?.body)) : POLICY);
     if (url === "/api/settings/provider-limits") return Response.json(LIMITS);
+    if (url === "/api/settings/model-instructions") return Response.json({ models: {} });
     if (url === "/api/models") return Response.json([MODEL]);
     if (url === "/api/settings/models/check") return Response.json(CHECK);
     if (url === "/api/settings/models/check/fireworks") return Response.json(FW);

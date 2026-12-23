@@ -58,7 +58,7 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
   const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
   assert.deepEqual(
     real.map((f) => `${f.tab}:${f.label}`),
-    ["models:Models", "models:Request limits", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Session titles", "summaries:Summaries", "mesh:Mesh"],
+    ["models:Model instructions", "models:Models", "models:Request limits", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Session titles", "summaries:Summaries", "mesh:Mesh"],
   );
   assert.equal(formNames([]), "");
   assert.equal(formNames([{ label: "Models" }]), "Models");

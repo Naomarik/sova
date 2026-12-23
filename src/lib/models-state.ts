@@ -1,5 +1,5 @@
 /**
- * Settings → Models' screen state beside its two forms: what the screen draws that is not a setting value — the
+ * Settings → Models' screen state beside its three forms: what the screen draws that is not a setting value — the
  * model list, both checks, the accounts' words, the request limits' file facts, and this visit's search and opened
  * groups. The page's live factory writes it (Solid's signals in the page, plain cells in tests); views and editors
  * read it through `modelsData`. R1's named states set a whole snapshot with `setModelsOverride`; nothing of that
@@ -9,7 +9,7 @@ import { createSignal } from "solid-js";
 import type { ClaudeAccountsInfo, FireworksCheckStatus, ModelCheckStatus, ModelInfo, ProviderKeysInfo } from "../../shared/protocol";
 import type { ProviderLimitsInfo } from "../../shared/provider-limits";
 
-/** Everything the screen draws beside the two forms' values, as plain values. */
+/** Everything the screen draws beside the forms' values, as plain values. */
 export interface ModelsSnapshot {
   /** GET /api/settings/provider-limits' last answer (its lowered limits, a file that can't be read), or null. */
   limits: ProviderLimitsInfo | null;
@@ -41,6 +41,8 @@ export interface ModelsSnapshot {
   query: string;
   /** The provider groups the person opened (by provider id); a search opens its own. Kept for this visit only. */
   opened: readonly string[];
+  /** The models whose Instructions are open (by ref), whatever the search lists. Kept for this visit only. */
+  instructionsOpen: readonly string[];
 }
 
 /** What the views and editors read: `ModelsSnapshot`'s fields as accessors. */
@@ -60,6 +62,7 @@ export interface ModelsData {
   now(): number;
   query(): string;
   opened(): readonly string[];
+  instructionsOpen(): readonly string[];
 }
 
 /** The screen's state as the live factory writes it: the getters above plus one setter per field. */
@@ -79,7 +82,8 @@ export interface ModelsStatePort extends ModelsData {
   setNow(v: number): void;
   setQuery(v: string): void;
   setOpened(v: readonly string[]): void;
-  /** The visit's own temporary state cleared: search empty, every group closed. */
+  setInstructionsOpen(v: readonly string[]): void;
+  /** The visit's own temporary state cleared: search empty, every group and every model's Instructions closed. */
   clearVisit(): void;
 }
 
@@ -98,6 +102,7 @@ const [claudeAccounts, setClaudeAccounts] = createSignal<ClaudeAccountsInfo | nu
 const [now, setNow] = createSignal(Date.now());
 const [query, setQuery] = createSignal("");
 const [opened, setOpened] = createSignal<readonly string[]>([]);
+const [instructionsOpen, setInstructionsOpen] = createSignal<readonly string[]>([]);
 
 /** The screen's live state (Solid's signals). */
 export const modelsLiveState: ModelsStatePort = {
@@ -116,6 +121,7 @@ export const modelsLiveState: ModelsStatePort = {
   now,
   query,
   opened,
+  instructionsOpen,
   setLimits: (v) => void setLimits(v),
   setModels: (v) => void setModels(v),
   setModelsLoading: (v) => void setModelsLoading(v),
@@ -131,9 +137,11 @@ export const modelsLiveState: ModelsStatePort = {
   setNow: (v) => void setNow(v),
   setQuery: (v) => void setQuery(v),
   setOpened: (v) => void setOpened(v),
+  setInstructionsOpen: (v) => void setInstructionsOpen(v),
   clearVisit() {
     setQuery("");
     setOpened([]);
+    setInstructionsOpen([]);
   },
 };
 
@@ -154,6 +162,7 @@ export const emptyModelsSnapshot = (over: Partial<ModelsSnapshot> = {}): ModelsS
   now: 1_700_000_000_000,
   query: "",
   opened: [],
+  instructionsOpen: [],
   ...over,
 });
 
@@ -175,6 +184,7 @@ export function resetModelsState(): void {
   setNow(emptyModelsSnapshot().now);
   setQuery("");
   setOpened([]);
+  setInstructionsOpen([]);
 }
 
 /** A named state's snapshot (R1): while set, the screen's views and editors read it instead of the live state. */
@@ -202,6 +212,7 @@ export const modelsSnapshot = (): ModelsSnapshot =>
     now: now(),
     query: query(),
     opened: opened(),
+    instructionsOpen: instructionsOpen(),
   };
 
 /** The screen's data accessors (override-aware): what its exported views and editors read. */
@@ -221,4 +232,5 @@ export const modelsData: ModelsData = {
   now: () => modelsSnapshot().now,
   query: () => modelsSnapshot().query,
   opened: () => modelsSnapshot().opened,
+  instructionsOpen: () => modelsSnapshot().instructionsOpen,
 };

@@ -168,6 +168,17 @@ export const CHAT_PROFILE = kind<ChatProfileEntryData>(CHAT_PROFILE_ENTRY, "newe
     (`POST /api/sessions` with `link: true`): it fixes the session's link tools for its whole life. */
 export const LINK_MEMBER = kind<LinkMemberData>(LINK_MEMBER_ENTRY, "marker", (d) => (isRecord(d) && d.v === 1 ? { v: 1 } : null));
 
+/** The job a chat Sova started for itself was started for, which keeps the user's instructions per model
+    out of it: for the ones no marker or profile of their own tells apart. Written with its file, before any runtime opens it. A marker: the first record
+    in the file holds for the chat's whole life, a reopen and a rewind included. */
+export const CHAT_JOBS = ["setup", "verbs", "connect", "public-links"] as const;
+export type ChatJob = (typeof CHAT_JOBS)[number];
+export interface ChatJobData {
+  v: 1;
+  job: ChatJob;
+}
+export const CHAT_JOB = kind<ChatJobData>("sova-chat-job", "marker", (d) => (isRecord(d) && d.v === 1 && (CHAT_JOBS as readonly unknown[]).includes(d.job) ? { v: 1, job: d.job as ChatJob } : null));
+
 /** What a chat's align mode started with (§chat.alignment-review/flag, §chat.alignment/visuals): adversarial
     review and Visuals as saved at its first start, written with its first message. A marker: the first record
     in the file holds for the chat's whole life, so every later start (a reopen, a server or CLI restart, a
@@ -380,7 +391,7 @@ export const MEMORY = kind<MemoryChoiceData>("sova-memory", "newest-on-branch", 
 export const STATE_KINDS: ReadonlyMap<string, StateKind<unknown>> = new Map(
   [
     SPEC_HISTORY, REWIND, TOPIC_DELIVERED, SHELL_CLOSED, SHELL_RUN, FANOUT_MEMBER, PROFILE, CHAT_PROFILE, LOADOUT, MCP_LIST, MCP_NOTE, APPROVAL_PENDING, SESSION_SENT, MEMBER_SENT, OVERSEER, OVERSEER_SENT, OVERSEER_DIALOG_ANSWER,
-    GRANT, RULE, REVOKE, GRANT_USE, PROJECT_OVERSEER, PROJECT_ASSISTANT, LINK_MEMBER, ALIGN_LAUNCH,
+    GRANT, RULE, REVOKE, GRANT_USE, PROJECT_OVERSEER, PROJECT_ASSISTANT, LINK_MEMBER, CHAT_JOB, ALIGN_LAUNCH,
     BATON, BATON_SENT, BATON_HANDOFF, BATON_OFFER, BATON_LEASE, BATON_DECISION, BATON_DONE, BATON_PROPOSAL, BATON_WRAPUP, TOUR_ATTACHMENT, TOUR_DETACHMENT, DESIGN_RUN, PLAYBOOK_RUN,
     MODE, SUBAGENT_PROFILE, FORK_CACHE, WORKER_SESSION, SANDBOX, WORKTREES, CLAUDE_LOGIN, ALIGN_DOC, MEMORY,
   ].map((k) => [k.type, k as StateKind<unknown>]),

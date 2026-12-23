@@ -98,7 +98,8 @@ import { appendToClosedFile, mintSessionId, type NewSessionFile } from "./harnes
 import { modelCheck, modelCheckStatus } from "./harness/pi/model-sync";
 import { claudeCatalogInfo } from "./claude-models-sync";
 import { reapplyModelLevels } from "./harness/pi/open";
-import { LINK_MEMBER, SUBAGENT_PROFILE } from "./harness/state-kinds";
+import { type ChatJob, LINK_MEMBER, SUBAGENT_PROFILE } from "./harness/state-kinds";
+import { connectFolder, jobOfRequest, jobSeed } from "./chat-job";
 import { checkTmpImage, deleteAttachment, MAX_ATTACHMENT_BYTES, readTmpImage, saveUploadedImage, sessionAttachmentsDir, UploadError } from "./attachments";
 import { listFolders } from "./folders";
 import { listProjectFiles } from "./files";
@@ -455,7 +456,7 @@ export function buildApp(deps: AppDeps) {
   /** Create a new empty webapp-owned session in `cwd` (an existing absolute directory) → 201 SessionSummary.
       With `start`, it is made with that profile (§chat.profiles/after-first-message) and, given one, its
       first message is sent; a One at a time profile live elsewhere refuses before anything is made. */
-  async function createWebSession(c: Context, cwd: string, start?: { profile: ProfilePick; prompt?: string; by?: "overseer" | "start"; opening?: { model?: string; thinking?: string } }, subagentProfile?: string, linkMember = false, useDefault: false | "user" | "overseer" = false, scratch = false, ownProfile = false) {
+  async function createWebSession(c: Context, cwd: string, start?: { profile: ProfilePick; prompt?: string; by?: "overseer" | "start"; opening?: { model?: string; thinking?: string } }, subagentProfile?: string, linkMember = false, useDefault: false | "user" | "overseer" = false, scratch = false, ownProfile = false, job?: ChatJob) {
     let pick: ProfilePick | undefined = start?.profile;
     if (start) {
       // Resolved against the new session's own project (§chat.profiles/projects); unapproved refuses.
@@ -470,7 +471,7 @@ export function buildApp(deps: AppDeps) {
     // A link member session (§mesh.links/tools): its marker is written with the header, so its
     // runtime has the link tools from its first open (any other session gets them only when it joins
     // a live link, which restarts a claude-code chat's CLI).
-    const made = await createWebSessionFile(c, cwd, linkMember ? [[LINK_MEMBER, { v: 1 }]] : undefined, scratch);
+    const made = await createWebSessionFile(c, cwd, linkMember ? [[LINK_MEMBER, { v: 1 }]] : undefined, scratch, job);
     if (made instanceof Response) return made;
     if (subagentProfile !== undefined) {
       // A file no chat holds, here or in a process of its own (§app.chat-processes/wire): only then is
@@ -533,7 +534,9 @@ export function buildApp(deps: AppDeps) {
     }
   }
 
-  async function createWebSessionFile(c: Context, cwd: string, seed?: NewSessionFile["seed"], scratch = false) {
+  /** `job`: a chat Sova starts for a job of its own, kept in its file (server/chat-job.ts); absent, what its request says. */
+  async function createWebSessionFile(c: Context, cwd: string, given?: NewSessionFile["seed"], scratch = false, job: ChatJob | undefined = jobOfRequest(c)) {
+    const seed = job ? [jobSeed(job), ...(given ?? [])] : given;
     // pi defers writing until the first user or assistant message; the header is written now so the session
     // exists on disk (listable, watchable, openable by path).
     const dir = resolve(cwd);
@@ -656,19 +659,19 @@ export function buildApp(deps: AppDeps) {
     } catch {
       return c.json({ error: `connect-agent template missing: ${CONNECT_TEMPLATE}` }, 500);
     }
-    const dir = join(stateRoot(), "connect");
+    const dir = connectFolder();
     mkdirSync(dir, { recursive: true });
     const agents = template.replaceAll("{{TARGETS_FILE}}", targetsFile()).replaceAll("{{AGENT_DIR}}", agentRoot());
     const tmp = join(dir, `AGENTS.md.${process.pid}.tmp`);
     writeFileSync(tmp, agents);
     renameSync(tmp, join(dir, "AGENTS.md"));
-    return createWebSession(c, dir);
+    return createWebSession(c, dir, undefined, undefined, false, false, false, false, "connect");
   });
 
   // Set Up With a Chat (§mesh.tunnel/setup-chat): a new chat seeded with a public-links option's setup brief.
   app.post("/api/public-links/setup-chat", (c) =>
     setupChatRoute(c, {
-      create: (ctx, cwd) => createWebSessionFile(ctx, cwd),
+      create: (ctx, cwd) => createWebSessionFile(ctx, cwd, undefined, false, "public-links"),
       setModel: (path, model) => openingTaken(path, { model }),
       applyDefault: (path, cwd) => startOnDefault(path, cwd, false),
       prompt: (path, text) => promptSession(path, text),

@@ -12,7 +12,7 @@ import { attentionChanged } from "../attention-memo";
 import { OrgError } from "../org-error";
 import type { Envelope } from "../org-envelope";
 import { realGit } from "../project-services/engine";
-import { chatRecordStore, historyLine, type ChatRecord } from "./chat-record";
+import { chatRecordStore, historyLine, recordsChat, type ChatRecord } from "./chat-record";
 import { SETUP_PLAYBOOK_ID } from "./onboard";
 import { playbookDirsIn, playbookPointerText } from "../../shared/playbooks";
 import { PLAYBOOK_ENTRIES } from "../../shared/protocol";
@@ -68,6 +68,9 @@ export function setupChatPaths(): Set<string> {
   }
   return out;
 }
+
+/** Whether `sessionId` is or was a project's Setup chat. */
+export const isSetupChat = (sessionId: string): boolean => Object.values(store.all()).some((r) => recordsChat(r, sessionId));
 
 function collectSetupPaths(out: Set<string>): void {
   for (const r of Object.values(store.all())) {

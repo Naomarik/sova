@@ -149,6 +149,9 @@ export type ChatOpenFrame =
           the server at this open (its builds look below their folder by it, server/skill-descent.ts). Absent
           from an older server: not in a project. */
       inProject?: boolean;
+      /** An ordinary chat: Sova started it for a job of its own before a chat's file said so (server/chat-job.ts),
+          read by the server at this open. Absent (an older server too): its file alone says. */
+      sovaJob?: true;
     }
   | { t: "opened"; id: string; ok: true; mirror: ChatRuntimeMirror }
   | { t: "opened"; id: string; ok: false; refusal?: ChatRefusal; error?: { message: string } };

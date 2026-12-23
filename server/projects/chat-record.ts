@@ -13,6 +13,10 @@ export interface ChatRecord<C, H> {
   history: H[];
 }
 
+/** Whether a project's record holds `sessionId`, as its current chat or an earlier one. Pure. */
+export const recordsChat = (r: ChatRecord<{ sessionId: string }, { sessionId: string }> | undefined, sessionId: string): boolean =>
+  r?.current?.sessionId === sessionId || (Array.isArray(r?.history) && r.history.some((h) => h?.sessionId === sessionId));
+
 /** The most earlier chats a project's record keeps. */
 export const HISTORY_MAX = 20;
 

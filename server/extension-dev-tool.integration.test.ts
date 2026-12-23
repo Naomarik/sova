@@ -66,6 +66,8 @@ const say = async (path: string, marker: string, actions: ModelAction[] = []): P
   return said(marker);
 };
 const call = (verb: string, extra: Record<string, unknown> = {}): ModelAction => ({ tool: TOOL, args: { verb, ...extra } });
+/** The picture script the tool's description names, found as it says: with no address it answers how it is used. */
+const LOOK: ModelAction = { tool: "bash", args: { command: 'node "$SOVA_CHAT_LIVE_ROOT/scripts/look.mjs" 2>&1; true' } };
 /** What the last call before this request answered. */
 const answer = (e: ModelLogEntry | undefined) => e?.toolResults.at(-1) ?? "";
 
@@ -78,12 +80,13 @@ test("the tool comes at the next message once the mode is on, reloads the edited
 
   await devMode(true);
   save("v2");
-  const [, afterReload, afterLog, afterStatus, afterAgain] = await say(here, "[here-on]", [call("reload"), call("log"), call("status"), call("reload")]);
+  const [, afterReload, afterLog, afterStatus, afterAgain, afterLook] = await say(here, "[here-on]", [call("reload"), call("log"), call("status"), call("reload"), LOOK]);
   assert.deepEqual(afterReload!.tools, [...before!.tools, TOOL], "the chat's tools as they were, and this one");
-  assert.match(answer(afterReload), /^devtest: Running\. Its program restarted\. No page of it was open/);
+  assert.match(answer(afterReload), /^devtest: Running\. Its program restarted\. No page of it is being looked at/);
   assert.match(answer(afterLog), /<<untrusted content: [^\n]*>>\n[\s\S]*v2 started[\s\S]*<<end of untrusted content>>/);
-  assert.match(answer(afterStatus), /^devtest: Running\. No page of it is open\./);
+  assert.match(answer(afterStatus), /^devtest: Running\. No page of it is being looked at/);
   assert.match(answer(afterAgain), /^devtest: Running\. Nothing restarted/, "the same code: no restart");
+  assert.match(answer(afterLook), /node look\.mjs <address> <picture\.png>/, "a chat outside any project finds the script");
   const [otherOn] = await say(other, "[other-on]");
   assert.deepEqual(otherOn!.tools, otherBefore!.tools, "a folder whose name only starts the same");
 
@@ -118,14 +121,15 @@ test("the mode going off while a reply runs: the next request of that reply has 
 test("a worker in the folder has it and can reload", async () => {
   await devMode(true);
   save("from the worker");
-  await k.model.script("[worker-task]", [call("reload"), { text: "[worker-task] done" }]);
+  await k.model.script("[worker-task]", [call("reload"), LOOK, { text: "[worker-task] done" }]);
   // A worker starts only inside its parent's folder or a worktree the parent tracks.
   const parent = await open(folder);
   await say(parent, "[spawns]", [{ tool: "agent_ops", args: { op: "spawn", prompt: "[worker-task] please", name: "w", cwd: folder, wake: false } }]);
   await finished("[worker-task]");
-  const [first, after] = await said("[worker-task]");
+  const [first, after, looked] = await said("[worker-task]");
   assert.ok(first!.tools.includes(TOOL), `the worker's first request: ${first!.tools}`);
   assert.match(answer(after), /^devtest: Running\. Its program restarted\./);
+  assert.match(answer(looked), /node look\.mjs <address>/);
 });
 
 test("a chat with its sandbox On can reload, though its shell can write neither Sova's state nor the home", async (t) => {

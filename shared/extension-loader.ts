@@ -90,10 +90,14 @@ export interface ExtensionReloadResult {
   restarted: boolean;
   /** Its program's edits wait for a reload: what runs, or last ran, isn't what the folder holds. */
   waiting?: boolean;
-  /** Why this reload left the program as it is: the user's own Stop holds it, or it started too often in the last minute. */
+  /** Why this reload left the program as it is: the user's own Stop holds it, or it started too often in the last minute and its code and command are still what was started. */
   held?: "stop" | "limit";
-  /** The program's last log lines, raw: whoever hands them to a model redacts and marks them. */
+  /** The program's last log lines, raw: whoever hands them to a model redacts and marks them. Only those since its last
+      start, unless `logOf` says otherwise. */
   log: { t: string; text: string }[];
+  /** `unknown`: where its last start is can't be told, so they may be of earlier runs too. `before`: it is starting and has
+      written nothing yet, so they are the run's before. */
+  logOf?: "unknown" | "before";
   /** How many open pages of the extension were waiting for a reload. */
   pages: number;
   rev: number;

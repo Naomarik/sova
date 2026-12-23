@@ -2,7 +2,7 @@
 // extension_dev: which chats have it, when it comes and goes, and what it answers. Real folders and links, a stand-in
 // pi and a stand-in loader; the real loader and real chats are extension-dev-tool.integration.test.ts.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, beforeEach, test } from "node:test";
@@ -224,7 +224,7 @@ test("a chat's process reads the store of the server that started it, not the on
 // ---- what it answers ---------------------------------------------------------------------------------------
 
 const RUNNING: ExtensionReloadResult = { state: "running", restarted: false, log: [], pages: 0, rev: 1 };
-function tool(o: { devs?: { id: string; folder: string }[]; result?: Partial<ExtensionReloadResult>; log?: { t: string; text: string }[]; fails?: string; secrets?: Record<string, string> } = {}) {
+function tool(o: { devs?: { id: string; folder: string }[]; result?: Partial<ExtensionReloadResult>; log?: { t: string; text: string }[]; from?: number | null; silent?: boolean; fails?: string; secrets?: Record<string, string> } = {}) {
   const calls: unknown[][] = [];
   const answer = (...call: unknown[]) => {
     calls.push(call);
@@ -238,7 +238,7 @@ function tool(o: { devs?: { id: string; folder: string }[]; result?: Partial<Ext
       status: async (id) => answer("status", id),
       log: async (id, lines) => {
         calls.push(["log", id, lines]);
-        return o.log ?? [];
+        return { log: o.log ?? [], from: o.from === undefined ? 0 : o.from, silent: o.silent ?? false };
       },
     },
     () => new Redactor([], o.secrets ?? {}).refresh(),
@@ -276,20 +276,23 @@ test("a call names its extension only when more than one is here, reaches only t
 test("a reload says whether the program restarted, what holds it, whether a page refreshed and what is wrong with the description", async () => {
   const says = async (result: Partial<ExtensionReloadResult>, verb = "reload") => (await tool({ result }).run({ verb })).split("\n<<")[0]!;
   assert.match(await says({ restarted: true, pages: 2 }), /^one: Running\. Its program restarted\. 2 open pages of it refreshed\./);
-  assert.match(await says({}), /^one: Running\. Nothing restarted: no program code or command changed since the last start\. No page of it was open, so none refreshed\./);
+  assert.match(await says({}), /^one: Running\. Nothing restarted: no program code or command changed since the last start\. No page of it is being looked at; one in a background tab refreshes when it is looked at again\./);
   const stopped = await says({ state: "stopped", held: "stop", waiting: true });
   assert.match(stopped, /^one: Stopped\. The user stopped its program, so this reload didn't start it\. Only they can start it/);
   assert.doesNotMatch(stopped, /Nothing restarted/);
   assert.match(await says({ state: "off" }), /^one: Off\. The user turned it off, .*this reload didn't start it\. Only they can turn it on/);
-  assert.match(await says({ state: "stopped", held: "limit" }), /too many times .* Wait a minute, then reload\./);
+  assert.match(await says({ state: "stopped", held: "limit" }), /too many times .* its code and command haven't changed since, .* Change them and reload, or wait a minute\./);
   const unusable = await says({ description: { ok: false, reason: "no dist" }, waiting: true });
   assert.match(unusable, /description can't be used \(the reason is below\), so the last good one stays in use and this reload restarted nothing\. Fix it, then reload again\./);
   assert.match(unusable, / No page refreshed\.$/);
-  assert.doesNotMatch(unusable, /Nothing restarted|was open/, "it took no code and looked at no page");
+  assert.doesNotMatch(unusable, /Nothing restarted|looked at/, "it took no code and looked at no page");
   assert.match(await says({ description: { ok: true, leftOut: ["a card"] } }), /1 part of its description was left out/);
   const status = await says({ waiting: true, pages: 1 }, "status");
   assert.match(status, /^one: Running its old code\. Its program's edits haven't run yet: they wait for a reload\. 1 open page of it will refresh on a reload\./);
   assert.doesNotMatch(status, /restarted|refreshed/, "a status read claims no act");
+  const alone = await says({}, "status");
+  assert.match(alone, /No page of it is being looked at; after a reload, one in a background tab refreshes when it is looked at again\./);
+  for (const verb of ["reload", "status"]) assert.doesNotMatch(await says({}, verb), /(?:is|was) open/, `${verb}: one may be open in a background tab`);
 });
 
 /** The text outside every fence, and the fences' own. */
@@ -321,6 +324,31 @@ test("whatever the extension wrote stays inside the untrusted fence, with secret
     assert.doesNotMatch(text, /\u001b|\[31m/, `${name}: control codes out`);
   }
   await assert.rejects(tool({ fails: `broke with ${SECRET}`, secrets: { MY_TOKEN: SECRET } }).run({ verb: "reload" }), (e: Error) => /broke with \[redacted\]/.test(e.message), "an error too");
+});
+
+test("an answer says whether its log is only of the last start; the log verb marks that start outside the program's own words", async () => {
+  const log = ["old error", "up"].map((text) => ({ t: "", text }));
+  const reload = (over: Partial<ExtensionReloadResult>) => tool({ result: { log, ...over } }).run({ verb: "reload" });
+  assert.match(await reload({}), /<<untrusted content: the last 2 log lines of the extension's program, all since its last start\./);
+  assert.match(await reload({ logOf: "unknown" }), /<<untrusted content: [^>]*they may include earlier runs/);
+  assert.match(parts(await reload({ logOf: "before" })).outside, /just started again on the same code and has written nothing yet: these are from the run before\./);
+  assert.match(await reload({ log: [] }), /No log lines from a program since its last start\.$/);
+
+  const read = (from: number | null) => tool({ log, from }).run({ verb: "log" });
+  const marked = await read(1);
+  assert.match(marked, /<<untrusted content: 1 log line from before its last start\.[^>]*>>\nold error\n<<end of untrusted content>>\n<<untrusted content: the last 1 log line of the extension's program, all since its last start\.[^>]*>>\nup\n<<end/);
+  assert.match(await read(0), /^one: its program's log\.\n<<untrusted content: the last 2 log lines of the extension's program, all since its last start\./);
+  assert.match(await read(2), /old error\nup\n<<end of untrusted content>>\nIt has written nothing since its last start\.$/);
+  assert.match(await read(null), /they may include earlier runs/);
+});
+
+test("the picture script the description and Create's guide name is one Sova ships (that a chat's shell finds it there: extension-dev-tool.integration.test.ts)", async () => {
+  const guide = readFileSync(new URL("../pi-config/extensions/mode/create/extensions.md", import.meta.url), "utf8");
+  for (const text of [EXTENSION_DEV_DECL.description, guide]) {
+    const named = /"\$SOVA_CHAT_LIVE_ROOT\/(scripts\/[a-z-]+\.mjs)"/.exec(text);
+    assert.ok(named, "it names one");
+    assert.ok(existsSync(new URL(`../${named[1]}`, import.meta.url)), named[1]);
+  }
 });
 
 const KEY = "9f8e7d6c5b4a".repeat(4);
@@ -367,7 +395,7 @@ test("nothing long reaches the redactor, whose time grows by the square of a lin
   const many = Array.from({ length: 200 }, () => ({ t: "12:00:00", text: huge }));
   const results: Partial<ExtensionReloadResult>[] = [{ log: many }, { line: huge }, { healthError: huge }, { description: { ok: false, reason: huge } }, { description: { ok: true, leftOut: Array.from({ length: 200 }, () => `a ${"b ".repeat(900)}`) } }];
   for (const result of results) {
-    const spec = extensionDevTool({ devs: () => [{ id: "one", folder: here }], reload: async () => ({ ...RUNNING, ...result }), status: async () => RUNNING, log: async () => many }, () => new Watching([], {}));
+    const spec = extensionDevTool({ devs: () => [{ id: "one", folder: here }], reload: async () => ({ ...RUNNING, ...result }), status: async () => RUNNING, log: async () => ({ log: many, from: 100, silent: false }) }, () => new Watching([], {}));
     for (const verb of ["reload", "log"]) await spec.execute("c", { verb }, undefined, undefined, ctxOf(here));
   }
   assert.ok(longest.line > 500 && longest.line < 1_200, `a line of ${longest.line}`);

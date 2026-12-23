@@ -371,17 +371,88 @@ for (const driver of DRIVERS) {
       await x.remove();
     });
 
-    test("the AI's restarts stop at 5 starts in 60 s, and it is told the old code still runs", { timeout: 90_000 }, async () => {
+    test("the AI's restarts of unchanged code stop at 5 starts in 60 s; changed code or a changed command starts all the same, and your Stop and Turn Off still win", { timeout: 120_000 }, async () => {
       const x = await developing();
-      for (let i = 2; i <= 5; i++) {
-        x.edit(`v${i}`);
-        assert.equal((await x.reload()).restarted, true, `start ${i}`);
-      }
-      x.edit("v6");
-      const r = await x.reload();
-      assert.deepEqual([r.restarted, r.held, r.waiting, (await x.now())!.version], [false, "limit", true, "v5"]);
+      for (let i = 2; i <= 5; i++) assert.equal((await x.reload({ restart: true })).restarted, true, `start ${i}`);
+      const fifth = await x.pid();
+      const r = await x.reload({ restart: true });
+      assert.deepEqual([r.restarted, r.held, await x.pid()], [false, "limit", fifth]);
+      x.edit("two");
+      const fixed = await x.reload();
+      assert.deepEqual([fixed.restarted, fixed.held, fixed.state, (await x.now())!.version], [true, undefined, "running", "two"]);
+      assert.equal((await x.reload({ restart: true })).held, "limit", "that code has started now");
+      x.describe({ backend: { run: ["node", "s.mjs", "--more"] } });
+      assert.deepEqual([(await x.reload()).restarted, (await x.now())!.args], [true, ["--more"]]);
       await loader.programAction(x.id, "reload");
-      assert.equal((await x.now())!.version, "v6", "your own button isn't held to it");
+      assert.equal((await x.reload({ restart: true })).held, "limit", "your own button isn't held to it, and counts");
+
+      await loader.programAction(x.id, "stop");
+      x.edit("three");
+      const stopped = await x.reload();
+      assert.deepEqual([stopped.restarted, stopped.held, await x.up()], [false, "stop", false]);
+      await loader.turnOff(x.id);
+      x.edit("four");
+      const off = await x.reload();
+      assert.deepEqual([off.state, off.restarted, await x.up()], ["off", false, false]);
+      await x.remove();
+    });
+
+    test("a program Sova started over and over until the limit: its error shows, and the fix starts at the first reload with only its own log", { timeout: 120_000 }, async () => {
+      const x = await developing();
+      const broken = 'console.log("about to fail");\nthrow new Error("broken on purpose");\n';
+      put(join(x.folder, "s.mjs"), broken);
+      const said = async () => (await loader.extensionDevStatus(x.id)).log.map((l) => l.text).join("\n");
+      const starts = async () => (await program.programLog(x.id, 200)).filter((l) => l.text.includes("about to fail")).length;
+      await loader.programAction(x.id, "restart");
+      // As after an install, which waits for no answer: the pass brings it back each time it exits.
+      program.keepRanCode(x.id, { code: program.ranCodeOf(x.id)!.code });
+      for (let i = 2; i <= 5; i++) {
+        await until(`it exited ${i}`, async () => !(await x.up()));
+        await loader.loaderPass();
+        await until(`start ${i}`, async () => (await starts()) >= i);
+      }
+      await until("it exited", async () => !(await x.up()));
+      await passes(3);
+      assert.equal(await starts(), 5, "the pass stops at the limit");
+      await until("its latest error shows", async () => (await said()).includes("broken on purpose"));
+      assert.equal((await said()).split("about to fail").length, 2, "of one run");
+      assert.equal((await x.reload({ restart: true })).held, "limit");
+
+      put(join(x.folder, "s.mjs"), `console.log("fixed now");\n${source("fixed")}`);
+      const r = await x.reload();
+      assert.deepEqual([r.restarted, r.held, r.state, r.logOf], [true, undefined, "running", undefined]);
+      await until("its own words", async () => (await said()).includes("fixed now"));
+      assert.doesNotMatch(await said(), /about to fail|broken on purpose/);
+      assert.doesNotMatch(r.log.map((l) => l.text).join("\n"), /about to fail|broken on purpose/);
+      const whole = await program.programRunLog(x.id, 200);
+      const at = whole.log.findIndex((l) => l.text === "fixed now");
+      assert.ok(whole.from !== null && whole.from > 0 && whole.from <= at, "the log verb still has the earlier runs, and knows where this one starts");
+      assert.match(whole.log.slice(0, whole.from!).map((l) => l.text).join("\n"), /broken on purpose/);
+      await x.remove();
+    });
+
+    test("the same code just started again and silent shows the run before's error, said to be that; a fix that is slow to answer never does", { timeout: 90_000 }, async () => {
+      const x = await developing();
+      const flag = join(root, `${x.id}.fail`);
+      const code = `import { existsSync } from "node:fs";\nif (existsSync(${JSON.stringify(flag)})) throw new Error("broken on purpose");\nsetInterval(() => {}, 1000);\n`;
+      put(flag, "");
+      put(join(x.folder, "s.mjs"), code);
+      await loader.programAction(x.id, "restart");
+      await until("its error", async () => (await loader.extensionDevStatus(x.id)).log.some((l) => l.text.includes("broken on purpose")));
+      rmSync(flag);
+      await loader.programAction(x.id, "start");
+      const again = await loader.extensionDevStatus(x.id);
+      assert.deepEqual([again.state, again.logOf], ["starting", "before"]);
+      assert.match(again.log.map((l) => l.text).join("\n"), /broken on purpose/);
+      put(join(x.folder, "s.mjs"), `${code}// fixed\n`);
+      await loader.programAction(x.id, "start");
+      const reloading = x.reload();
+      await until("the fix started", async () => program.ranCodeOf(x.id) !== null && (await loader.extensionDevStatus(x.id)).waiting === undefined);
+      const fixed = await loader.extensionDevStatus(x.id);
+      assert.equal(fixed.logOf, undefined);
+      assert.doesNotMatch(fixed.log.map((l) => l.text).join("\n"), /broken on purpose/);
+      await loader.programAction(x.id, "stop");
+      await reloading;
       await x.remove();
     });
 

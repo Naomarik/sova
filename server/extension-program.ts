@@ -8,7 +8,7 @@ import { accessSync, constants, mkdirSync, realpathSync, rmSync } from "node:fs"
 import { createServer } from "node:net";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { selectDriver } from "./project-services/adapters";
-import { DetachedDriver, DriverError, realExec, SystemdDriver, type Driver, type UnitStatus } from "./project-services/drivers";
+import { DetachedDriver, DriverError, realExec, SystemdDriver, type Driver, type RunLog, type UnitStatus } from "./project-services/drivers";
 import { inheritedEnv } from "./project-services/env-allow";
 import { stateHash } from "./project-services/store";
 import { extensionKeys, keyFileName } from "./extension-keys";
@@ -42,7 +42,7 @@ let chosen: { root: string; pending: Promise<Chosen> } | null = null;
 function choice(): Promise<Chosen> {
   const root = stateRoot();
   if (chosen?.root === root) return chosen.pending;
-  const detached = () => new DetachedDriver(15_000, { restart: false, procsDir: () => join(programsRoot(), "procs"), logsDir: () => join(programsRoot(), "logs") });
+  const detached = () => new DetachedDriver(15_000, { restart: false, markStarts: true, procsDir: () => join(programsRoot(), "procs"), logsDir: () => join(programsRoot(), "logs") });
   const pending = selectDriver({ detached }).then((s): Chosen => ({ id: s.id, driver: s.id === "systemd" ? new SystemdDriver(realExec, { restart: false }) : s.driver }));
   chosen = { root, pending };
   return pending;
@@ -325,6 +325,14 @@ export async function stopProgram(id: string): Promise<void> {
 export const programStatus = async (id: string): Promise<UnitStatus> => (await choice()).driver?.status(unitOf(id)) ?? { state: "missing", pid: null };
 
 export const programLog = async (id: string, lines: number): Promise<{ t: string; text: string }[]> => (await choice()).driver?.logs(unitOf(id), lines) ?? [];
+
+/** The same lines, told apart by its last start. */
+export async function programRunLog(id: string, lines: number): Promise<RunLog> {
+  const d = (await choice()).driver;
+  if (d?.runLogs) return d.runLogs(unitOf(id), lines);
+  const log = (await d?.logs(unitOf(id), lines)) ?? [];
+  return { log, from: log.length ? null : 0, silent: !log.length };
+}
 
 /** The ids of this state root's units, running or recorded. */
 export async function programUnits(): Promise<string[]> {

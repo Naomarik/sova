@@ -260,7 +260,7 @@ crash's leftover blocks the next write).
 | `bun` in `mise.toml` | `scripts/bun-release.txt` checksum lines; `mise trust <worktree>` |
 | `scripts/dev-server.mjs` watch set | this guide's watcher paragraph and the extensions guide's "not watched" list |
 | `server/state-file.ts`'s write half (temp naming, mode, durable, failure cleanup) | `pi-config/extensions/state-file/state-file.ts` the same way, and a case in its `parity-cases.json` |
-| what development mode accepts, starts or reloads (`server/extension-dev.ts`, `server/extension-loader.ts`, `server/extension-program.ts`), or the `extension_dev` tool (`server/extension-dev-tool.ts`) | docs/customization.md "Developing one"; `pi-config/extensions/mode/create/extensions.md` (what Create tells the AI); `§app.extensions/dev-mode` and `§app.extensions/dev-tool` through a spec draft |
+| what development mode accepts, starts or reloads (`server/extension-dev.ts`, `server/extension-loader.ts`, `server/extension-program.ts`), the `extension_dev` tool (`server/extension-dev-tool.ts`), or the picture script it names (`scripts/look.mjs`) | docs/customization.md "Developing one"; `pi-config/extensions/mode/create/extensions.md` (what Create tells the AI); `§app.extensions/dev-mode` and `§app.extensions/dev-tool` through a spec draft |
 | `shared/protocol.ts` | coordinate with the frontend first; `shared/wire-v1.ts` if v1 frames are affected |
 | a type an area covers (`AREA_ROOTS` in `server/testing/wire-shape.ts`) | declare it in `shared/wire-areas.json` as compatible or breaking; a breaking one replaces `src/lib/wire-samples/` |
 | anything in `server/**` or `shared/**` | say the live server needs a restart (AGENTS.md); the merge thread does it after the landing |

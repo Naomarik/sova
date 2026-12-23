@@ -13,7 +13,7 @@ import { asksOf, readDescription } from "./extension-description";
 import { extensionKeys, realClock, SYNC_MS, wakeExtensionKeys } from "./extension-keys";
 import { clearHealthOf, contractWords, extensionHealth, extensionsFile, listedExtension, listedExtensions, tellPeersOfExtensions, validExtensionId, type ListedExtension } from "./extensions";
 import { chatsDirForExtensions, removeExtensionFolders } from "./extension-chats";
-import { extensionDataDir, forgetRanCode, forgetStartNotesForTest, freePort, keepRanCode, programLog, ProgramNotFound, programStatus, programUnits, ranCodeOf, runsAsStarted, startProgram, startStamp, stopProgram, type ProgramSpec } from "./extension-program";
+import { extensionDataDir, forgetRanCode, forgetStartNotesForTest, freePort, keepRanCode, ProgramNotFound, programRunLog, programStatus, programUnits, ranCodeOf, runsAsStarted, startProgram, startStamp, stopProgram, type ProgramSpec } from "./extension-program";
 import { releaseViewWaiters } from "./card-views";
 import { cardOwnersChanged, closeCardsOfExtension, drawingOwner, setCardsTrusted } from "./transcript-cards";
 import { forgetLinkTrust } from "./extension-link-trust";
@@ -179,10 +179,15 @@ async function startNow(raw: Record<string, unknown>, restart: boolean, you?: nu
   const code = await programCodeOf(raw);
   if (only !== undefined && code !== only) return false;
   noteStart(id);
+  const was = tried.get(id);
+  tried.set(id, { code, again: (was?.code ?? ranCodeOf(id)?.code) === code });
   const spec = specOf(raw);
   try {
     const started = await startProgram(spec);
     if (started) keepRanCode(id, { code, ...(spec.chatsDir ? { readsChats: true as const } : {}) });
+    // One left running as it was: this code hasn't been tried.
+    else if (was) tried.set(id, was);
+    else tried.delete(id);
     notFound.delete(id);
     return started;
   } catch (err) {
@@ -425,6 +430,7 @@ async function forget(id: string, deleteData = false): Promise<void> {
   stopped.delete(id);
   notFound.delete(id);
   recentStarts.delete(id);
+  tried.delete(id);
   absent.delete(id);
   if (!real) return;
   forgetRanCode(id);
@@ -483,6 +489,9 @@ const startedAt = new Map<string, number>();
 const recentStarts = new Map<string, number[]>();
 const START_BURST = 5;
 const START_WINDOW_MS = 60_000;
+/** The program code of its last start, or try at one: the AI's reload of any other isn't held to the limit. `again`: the
+    one before it was of the same code, so what that run wrote still holds. */
+const tried = new Map<string, { code: string; again: boolean }>();
 const noteStart = (id: string) => {
   const now = Date.now();
   startedAt.set(id, now);
@@ -765,6 +774,7 @@ export function resetLoaderForTest(): void {
   notFound.clear();
   startedAt.clear();
   recentStarts.clear();
+  tried.clear();
   absent.clear();
   known = new Set();
   lastActive = "";
@@ -985,7 +995,7 @@ interface Reloaded {
  * One reload, the AI's or yours: the files accepted as they are, the program restarted when its code or command isn't
  * what it was last started with (or `restart`), waited for, and then its open pages told. Restart Program clears a stop
  * and runs the files even while the description can't be used; a reload starts nothing you stopped. Only the AI's is
- * held to the limit of starts.
+ * held to the limit of starts, and only for code and a command already tried: a fix always starts.
  */
 async function reload(id: string, { restart, by, asked = stopsOf(id) }: { restart: boolean; by: "ai" | "reload" | "restart"; asked?: number }): Promise<Reloaded> {
   const you = by === "restart";
@@ -1006,8 +1016,9 @@ async function reload(id: string, { restart, by, asked = stopsOf(id) }: { restar
     if (you ? asked !== stopsOf(id) : stopped.has(id)) return { restarted: false, held: "stop" };
     if (heldForMove.has(id)) return { restarted: false, error: "Sova is moving your chats, so its program starts again when that is done." };
     const ran = ranCodeOf(id);
-    if (!restart && isUp(st) && ran && ran.code === (await programCodeOf(l.raw)) && asStarted(l.raw, st)) return { restarted: false };
-    if (by === "ai" && (recentStarts.get(id) ?? []).filter((t) => Date.now() - t < START_WINDOW_MS).length >= START_BURST) return { restarted: false, held: "limit" };
+    const code = await programCodeOf(l.raw);
+    if (!restart && isUp(st) && ran && ran.code === code && asStarted(l.raw, st)) return { restarted: false };
+    if (by === "ai" && tried.get(id)?.code === code && (recentStarts.get(id) ?? []).filter((t) => Date.now() - t < START_WINDOW_MS).length >= START_BURST) return { restarted: false, held: "limit" };
     try {
       const restarted = await startNow(l.raw, true, you ? asked : undefined);
       const missing = notFound.get(id)?.message;
@@ -1025,6 +1036,15 @@ async function reload(id: string, { restart, by, asked = stopsOf(id) }: { restar
   }
   await readWaiting(id);
   return { ...out, pages: bumpDevRev(id).pages };
+}
+
+/** Its program's lines for an answer: those since its last start, so an error already fixed doesn't read as today's. The
+    same code just started again, with nothing written and no answer yet, has the run before's: a crash loop's error. */
+async function reloadLog(id: string, state: ExtensionReloadResult["state"]): Promise<Pick<ExtensionReloadResult, "log" | "logOf">> {
+  const { log, from, silent } = await programRunLog(id, RELOAD_LOG_LINES);
+  if (from === null) return { log, logOf: "unknown" };
+  if (silent && from > 0 && state === "starting" && tried.get(id)?.again) return { log: log.slice(0, from), logOf: "before" };
+  return { log: log.slice(from) };
 }
 
 async function devResult(id: string, did: Reloaded): Promise<ExtensionReloadResult> {
@@ -1045,7 +1065,7 @@ async function devResult(id: string, did: Reloaded): Promise<ExtensionReloadResu
     restarted: did.restarted,
     ...(waitingOf.has(id) ? { waiting: true } : {}),
     ...(did.held ? { held: did.held } : {}),
-    log: await programLog(id, RELOAD_LOG_LINES),
+    ...(await reloadLog(id, row.state)),
     pages: did.pages ?? 0,
     rev: devRecordOf(id)?.rev ?? 0,
   };

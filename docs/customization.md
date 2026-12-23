@@ -175,7 +175,8 @@ moves, changes or deletes it. A folder is an extension when it holds `sova-exten
 - Required: `version: 1`, `id`, `title` and `needsContract`, the rules it needs, a string `"<major>.<minor>"`.
   A key Sova doesn't know is refused. `commands`, `screens`, `cards`, `drawings` and `records` mean what they mean
   in a list entry below, with `dist` read as `page`.
-- `page`: a folder holding its `index.html`. `backend.run`: the program as words, never a shell line.
+- `page`: a folder holding its `index.html`. `backend.run`: the program as words, never a shell line. It starts in the
+  extension's own folder, not in `backend.folder`, so it names its file from there, as above.
   `backend.folder`: the program's own code; with none, the whole extension folder. Both stay inside the folder,
   and neither may lie in `.git`, `node_modules`, `.worktrees` or `.agent`, anywhere, or in `data` or `logs` directly
   in the extension's folder: approval skips those.
@@ -191,7 +192,7 @@ moves, changes or deletes it. A folder is an extension when it holds `sova-exten
 - **Only your own page** adds, approves, turns on, turns off and removes. A chat, a script, an extension's key and
   another computer are refused and told where to click. A request whose `Referer` is under `/ext/` is refused too,
   but that stops accidents, not a hostile page: a page you installed can do what you can.
-- **Its program** starts from its folder with a small environment and no Sova token, plus `PORT` (listen on
+- **Its program** starts in the extension's folder with a small environment and no Sova token, plus `PORT` (listen on
   `127.0.0.1` there), `SOVA_URL`, `SOVA_EXTENSION_ID`, `SOVA_EXTENSION_KEY_FILE` and `SOVA_EXTENSION_DATA_DIR`,
   its folder for what it keeps. It must answer `GET /api/health`. Bare `node` runs under Sova's own runtime if
   this computer has no other. Sova restarts it after a crash, at most 5 starts in 60 s. If it stops while Sova
@@ -230,7 +231,7 @@ chat whose own sandbox is on. Turn it on only for a folder you would trust that 
 
 | You edit | It shows |
 | --- | --- |
-| The page | In open pages at the next reload: each refreshes at the same place inside it, one in a background tab when you look at it again. A page you open meanwhile already has the edit |
+| The page | In open pages at the next reload: each refreshes at the same address inside it (**Keep your place**, below), one in a background tab when you look at it again. A page you open meanwhile already has the edit |
 | The program, or the command that runs it | At the next reload, which restarts it. Until then the old code runs; if it stops first, it stays stopped and the row says it's waiting for a reload. One that exits before it ever answers isn't started again by itself |
 | What it adds: commands, places, `reads` | Within about 3 seconds, once the description can be used. The program gets the chats folder, or loses it, at the next reload |
 | A card's or drawing's view | Within about a second, in chats already open |
@@ -242,10 +243,22 @@ A place Sova stopped asking after three bad answers is asked again at each reloa
 **Reloading.** An agent reloads with `extension_dev`, a tool Sova gives a chat (a worker too) that works in the
 extension's folder, in one inside it or in one around it, or tracks such a worktree. `reload` takes the files as they
 are, restarts the program if its code or command changed, refreshes open pages, and answers with the program's
-state, anything wrong with the description and the last log lines. `status` and `log` only read. Yourself, press **Reload
+state, anything wrong with the description and the program's log since its last start. `status` and `log` only read;
+`log` goes further back, with what came before the last start marked. Yourself, press **Reload
 Extension** on the extension's page: it restarts the program and refreshes the page. Neither starts a program you
 stopped or an extension you turned off; press **Start** or **Turn On** in Settings for that, which runs the files as
-they are too. An agent's reloads keep to 5 starts in 60 seconds.
+they are too. An agent's reload always starts a program whose code or command changed since
+its last start; unchanged code keeps to 5 starts in 60 seconds.
+
+**Keep your place in the page.** A refresh loads the page again and keeps only its address, the hash. Keep the tab or
+view in `location.hash`, as `#/<view>`, read it when the page loads and on `hashchange`, and post `sova:route`
+(further down this page) so Sova's address follows. Keep what is half typed in `sessionStorage`, under a name that starts with your extension's id:
+Sova and every extension share that storage. Anything else in the page starts afresh.
+
+**Looking at it.** `node <sova folder>/scripts/look.mjs "<Sova's address>/#/ext/<id>" page.png` saves a picture of the page
+with this computer's Chromium or Chrome, and no sign-in. A width and height follow the picture's name (`390 844` for a phone),
+`#/ext/<id>/<view>` opens one view of a page that keeps it in its hash, and `--click <css selector>` first clicks
+one thing in the extension's own page. The `extension_dev` tool points agents to it.
 
 **Keep the page and the program in separate folders,** as in the example above: `"page": "dist"` and
 `"backend": { …, "folder": "backend" }`. Then an agent's reload after an edit to the page alone leaves the program

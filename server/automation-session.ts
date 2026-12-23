@@ -34,7 +34,6 @@ export function automationSnapshot(root: string, a: Automation): SnapshotProfile
     grant: [...p.grant],
     singleton: p.oneAtATime,
     limits: { ...p.limits },
-    overseerMayStart: p.overseerMayStart,
     ...(s.mode ? { mode: s.mode } : {}),
     ...(minors ? { minorModes: minors } : {}),
     ...(s.model ? { model: s.model } : {}),

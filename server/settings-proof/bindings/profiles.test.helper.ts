@@ -60,7 +60,7 @@ async function profilesHere(env: ProofEnv): Promise<void> {
     const { id: _id, name: _name, ...template } = (await import("../../subagent-profiles")).subagentProfilesInfo(undefined, env.agentDir).template;
     const res = await env.request(
       "/api/profiles/mine",
-      json("POST", { name: p.name, starts: { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: true, mode: p.mode, minorModes: p.minorModes }, model: p.model, thinking: p.thinking, helpers: { ...template, alignment: { visuals: p.visuals, eagerness: p.eagerness, style: p.style } } }),
+      json("POST", { name: p.name, starts: { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, mode: p.mode, minorModes: p.minorModes }, model: p.model, thinking: p.thinking, helpers: { ...template, alignment: { visuals: p.visuals, eagerness: p.eagerness, style: p.style } } }),
     );
     const out = (await res.json()) as { savedKey?: string; error?: string };
     if (out.savedKey !== `user:${id}`) throw new Error(`making ${p.name}: ${res.status} ${out.error ?? out.savedKey}`);
@@ -109,7 +109,7 @@ const unnamedChat = (env: ProofEnv) => newChat(env, { link: true });
 /** An automation that names no model, effort or modes, as its file would (shared/automations.ts). */
 const AUTOMATION = {
   id: "proof-nightly", label: "Proof nightly", when: "every 6h", triggers: [], playbook: "nightly", session: "long-running", settings: {},
-  permissions: { remove: [], grant: [], oneAtATime: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: false },
+  permissions: { remove: [], grant: [], oneAtATime: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 } },
 } as const;
 /**
  * An automation's session, as the schedule keeper starts one (schedule-routes.ts createForAutomation), while a new
@@ -484,7 +484,7 @@ async function inPicker(env: ProofEnv): Promise<{ inPicker: boolean }> {
 const hide = (env: ProofEnv, body: Record<string, unknown>) => env.request("/api/profiles/hidden", json("POST", { cwd: cwdOf(env), ...body }));
 
 /** A project of the proof's (a folder with `.sova/profiles/`), whose one profile may read other sessions: it needs approval. */
-const CAPTAIN = { id: "proof-captain", label: "Proof Captain", icon: "network", remove: [], grant: ["sessions.read"], overseerMayStart: false };
+const CAPTAIN = { id: "proof-captain", label: "Proof Captain", icon: "network", remove: [], grant: ["sessions.read"] };
 const projectRoot = (env: ProofEnv) => join(env.agentDir, "proof-profiles-project");
 /** The project's profile as its file says it, with no approval recorded for it (the approvals file taken away). */
 async function unapprovedCaptain(env: ProofEnv): Promise<string> {
@@ -496,7 +496,7 @@ async function unapprovedCaptain(env: ProofEnv): Promise<string> {
 }
 /** Approve Profile as the banner sends it: the powers the listing showed. */
 const approveCaptain = (env: ProofEnv, over: Record<string, unknown> = {}) =>
-  env.request("/api/profiles/approve", json("POST", { cwd: projectRoot(env), id: CAPTAIN.id, grant: CAPTAIN.grant, overseerMayStart: CAPTAIN.overseerMayStart, ...over }));
+  env.request("/api/profiles/approve", json("POST", { cwd: projectRoot(env), id: CAPTAIN.id, grant: CAPTAIN.grant, ...over }));
 /**
  * A chat started on the project's profile (POST /api/sessions naming it), and what the picker's row for it says
  * (src/lib/profile-switch.ts rowDisabledReason over the listing's row): refused until approved.

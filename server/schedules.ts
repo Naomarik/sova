@@ -18,6 +18,7 @@ import {
   lateText,
   nextFire,
   pinSource,
+  RETIRED_MAY_START,
   scheduleOf,
   scheduleText,
   wakeInstruction,
@@ -206,12 +207,18 @@ function writeStore(file: string, store: ScheduleStore): void {
 const hash16 = (src: string) => createHash("sha256").update(src).digest("hex").slice(0, 16);
 
 /** The pin an approval records: a hash of what it covers (§chat.schedules/approval). */
-export function pinOf(header: Pick<ScheduleHeader, "tz"> & { triggers: NonNullable<ScheduleHeader["triggers"]> }, profile: ListedProfile): string {
-  return hash16(pinSource(header, { key: profile.key, remove: profile.remove, grant: profile.grant, singleton: profile.singleton, overseerMayStart: profile.overseerMayStart }));
-}
+export const pinOf = (header: PinnedHeader, profile: ListedProfile): string => pinsOf(header, profile)[0]!;
+
+type PinnedHeader = Pick<ScheduleHeader, "tz"> & { triggers: readonly Trigger[] };
+
+/** Every pin that covers the same as `pinOf`'s, which is the first: a stored or shown one matching any of them holds
+    (RETIRED_MAY_START: a profile's retired field is in the hash, and never asks again). */
+export const pinsOf = (header: PinnedHeader, profile: ListedProfile): string[] => RETIRED_MAY_START.map((on) => hash16(pinSource(header, profile, on)));
 
 /** An automation's v2 pin: its triggers, playbook, session kind and permissions. */
-export const pin2Of = (a: Pick<Automation, "triggers" | "tz" | "playbook" | "session" | "permissions">): string => hash16(pin2Source(a));
+export const pin2Of = (a: Pick<Automation, "triggers" | "tz" | "playbook" | "session" | "permissions">): string => pins2Of(a)[0]!;
+/** Every v2 pin that covers the same, as `pinsOf`. */
+const pins2Of = (a: Parameters<typeof pin2Source>[0]): string[] => RETIRED_MAY_START.map((on) => hash16(pin2Source(a, on)));
 
 /** A header schedule's approval in automation terms (§chat.schedules/store). */
 export function legacyPin2(header: { triggers: readonly Trigger[]; tz?: string }, playbook: string, profile: ListedProfile): string {
@@ -287,6 +294,8 @@ interface Evaluated {
   header: ScheduleHeader | null;
   profile: ListedProfile | null;
   automation?: Automation;
+  /** Every pin that covers what `pin` does (`pin` first): an approval stored, or shown to the user, with one holds. */
+  pins?: string[];
   /** The triggers and zone it fires on, and its task (either declaration). */
   triggers?: Trigger[];
   tz?: string;
@@ -463,8 +472,8 @@ export class ScheduleKeeper {
     s.automation = a.id;
     s.host ??= this.host();
     if (s.approved) {
-      if (carry && carry === pin2Of(a)) {
-        s.approved = { ...s.approved, pin2: carry, carried: this.deps.now() };
+      if (carry && pins2Of(a).includes(carry)) {
+        s.approved = { ...s.approved, pin2: pin2Of(a), carried: this.deps.now() };
         this.log(s, "", "carried");
       } else this.log(s, "", "adopted", { why: `${CHANGED}: the file's triggers, playbook, session kind or permissions differ from what was approved` });
     } else this.log(s, "", "adopted");
@@ -483,7 +492,7 @@ export class ScheduleKeeper {
     if (!header?.triggers || !header.profile) return null;
     const profile = await this.deps.findProfile(header.profile, s.root);
     if (!profile || profile.approval === "needed") return null;
-    if (pinOf({ tz: header.tz, triggers: header.triggers }, profile) !== s.approved.pin) return null;
+    if (!pinsOf({ tz: header.tz, triggers: header.triggers }, profile).includes(s.approved.pin)) return null;
     return legacyPin2({ triggers: header.triggers, tz: header.tz }, s.playbook, profile);
   }
 
@@ -528,7 +537,8 @@ export class ScheduleKeeper {
     }
     out.profile = profile;
     out.view.profileLabel = profile.label;
-    out.pin = pinOf({ tz: header.tz, triggers: header.triggers }, profile);
+    out.pins = pinsOf({ tz: header.tz, triggers: header.triggers }, profile);
+    out.pin = out.pins[0];
     out.view.pin = out.pin;
     const profileNeeds = profile.approval === "needed" ? `Its profile ${profile.label} needs your approval first (Settings → Profiles).` : undefined;
     if (!s.approved) {
@@ -537,7 +547,7 @@ export class ScheduleKeeper {
       return out;
     }
     out.view.state = "paused";
-    if (s.approved.pin !== out.pin) out.view.reason = CHANGED;
+    if (!out.pins.includes(s.approved.pin)) out.view.reason = CHANGED;
     else if (profileNeeds) out.view.reason = profileNeeds;
     else {
       // Verified equal now: record it in automation terms, so a later automation file can carry it.
@@ -574,7 +584,8 @@ export class ScheduleKeeper {
     out.triggers = a.triggers;
     out.tz = a.tz;
     out.task = a.task;
-    out.pin = pin2Of(a);
+    out.pins = pins2Of(a);
+    out.pin = out.pins[0];
     out.view.pin = out.pin;
     out.pb = await this.deps.readPlaybook(s.root, a.playbook);
     if (!out.pb) {
@@ -587,7 +598,7 @@ export class ScheduleKeeper {
       return out;
     }
     out.view.state = "paused";
-    if (s.approved.pin2 !== out.pin) out.view.reason = CHANGED;
+    if (!s.approved.pin2 || !out.pins.includes(s.approved.pin2)) out.view.reason = CHANGED;
     else if (s.paused) out.view.reason = s.paused.reason;
     else {
       out.view.state = "active";
@@ -737,14 +748,14 @@ export class ScheduleKeeper {
         return { ok: false as const, status: 409 as const, error: `An automation file runs ${r.playbook}: approve the automation instead.` };
       const ev = await this.evaluate(existing ?? { root, playbook: r.playbook ?? "" });
       if (ev.kind === "header" && (!ev.pb || !ev.header)) return { ok: false as const, status: 404 as const, error: ev.view.reason ?? `No schedule in ${r.playbook}.` };
-      if (!ev.pin || !ev.triggers || (ev.kind === "header" && !ev.profile) || (ev.kind === "automation" && !ev.pb)) return { ok: false as const, status: 409 as const, error: ev.view.reason ?? "This schedule can't be approved." };
-      if (ev.pin !== pin) return { ok: false as const, status: 409 as const, error: "The schedule or its profile changed since it was shown. Look at it again, then approve." };
+      if (!ev.pin || !ev.pins || !ev.triggers || (ev.kind === "header" && !ev.profile) || (ev.kind === "automation" && !ev.pb)) return { ok: false as const, status: 409 as const, error: ev.view.reason ?? "This schedule can't be approved." };
+      if (!ev.pins.includes(pin)) return { ok: false as const, status: 409 as const, error: "The schedule or its profile changed since it was shown. Look at it again, then approve." };
       if (ev.profile?.approval === "needed") return { ok: false as const, status: 409 as const, error: `Its profile ${ev.profile.label} needs your approval first (Settings → Profiles).` };
       const others = store.schedules.filter((x) => x.approved && !match(x)).length;
       if (others >= MAX_APPROVED) return { ok: false as const, status: 409 as const, error: `Sova runs at most ${MAX_APPROVED} schedules. Revoke one first.` };
       const s = existing ?? this.register(store, root, r.playbook!).s;
       const now = this.deps.now();
-      s.approved = ev.kind === "automation" ? { pin, at: now, pin2: pin } : { pin, at: now };
+      s.approved = ev.kind === "automation" ? { pin: ev.pin, at: now, pin2: ev.pin } : { pin: ev.pin, at: now };
       const host = this.host();
       if (host) s.host = host;
       delete s.paused;

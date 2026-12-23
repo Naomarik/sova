@@ -40,7 +40,7 @@ function lib(id: string, name: string, over: Partial<SubagentProfile> = {}): Sub
   };
 }
 function session(id: string, label: string, over: Partial<Profile> = {}): Profile {
-  return { id, label, icon: "grid", description: "", remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false, ...over };
+  return { id, label, icon: "grid", description: "", remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS }, ...over };
 }
 function joined(over: Partial<JoinedProfile> & Pick<JoinedProfile, "key" | "kind" | "group" | "name">): JoinedProfile {
   return { id: over.key.split(":").pop()!, footprint: "fp", providers: [], helperRoles: 0, ...over };

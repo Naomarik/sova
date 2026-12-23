@@ -27,7 +27,7 @@ const STARTS: Followers = [
   },
   { context: "new-chats", when: "next-new-chat", note: "a scheduled playbook run's chat started on it", by: ["server/schedule-routes.ts", "server/schedules.ts"] },
   { context: "open-chats", when: "next-turn", note: "a chat switching to it mid-chat (its Models part)", by: ["server/profile-switch.ts"] },
-  { context: "overseer", when: "at-once", note: "whether the Overseer may start a chat on it, and the profiles it may name", by: ["server/overseer-tools.ts"] },
+  { context: "overseer", when: "at-once", note: "a chat the Overseer starts on it, and the profiles it may name", by: ["server/overseer-tools.ts"] },
   { context: "overseer", when: "at-once", note: "the profile it names for a project's coding session it starts", by: ["server/overseer-org-tools.ts"] },
   { context: "project-sessions", when: "next-session", note: "a project's coding session the project overseer starts on the default, or on a profile named", by: ["server/project-overseer.ts", "server/coding-default-profile.ts", "server/project-coding-mode.ts"] },
   { context: "project-overseer", when: "next-turn", note: "the profiles it may start a coding session on, and a project's settings list of its profile files", by: ["server/project-overseer.ts", "server/project-settings.ts"] },
@@ -76,7 +76,7 @@ export const PROFILES = screen("profiles", {
     id: "profiles.yours",
     kind: "composite",
     label: "Your profiles",
-    words: ["profile", "name", "when a chat starts", "mode", "add-ons", "tools", "session powers", "hops", "one at a time", "first message", "Overseer may start it", "this chat model", "effort"],
+    words: ["profile", "name", "when a chat starts", "mode", "add-ons", "tools", "session powers", "hops", "one at a time", "first message", "this chat model", "effort"],
     aliases: ["session profiles"],
     // None of yours: the built-in profiles alone are listed.
     default: [],

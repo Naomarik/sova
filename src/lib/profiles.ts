@@ -352,7 +352,6 @@ export function joinedPickerProfiles(l: ProfilesListing | undefined): ReturnType
       singleton: false,
       limits: DEFAULT_LIMITS,
       ...(r.libraryId ? { subagents: r.libraryId } : {}),
-      overseerMayStart: false,
       joined: r,
     };
   };

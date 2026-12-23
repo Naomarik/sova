@@ -23,7 +23,7 @@ process.env.CLAUDE_CONFIG_DIR = join(root, "claude");
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch; // no request leaves this process
 const cwd = join(root, "cwd");
 mkdirSync(cwd);
-const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true };
+const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 } };
 writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ ...half, id: "plain", label: "Plain" }, { ...half, id: "aligned", label: "Aligned", minorModes: ["align"] }] }));
 
 await import("./testing/in-process-chats");
@@ -59,7 +59,7 @@ async function reopened(path: string): Promise<string[]> {
 }
 const automation = (settings: Automation["settings"]): Automation => ({
   id: "nightly", label: "Nightly", when: "every 6h", triggers: [], playbook: "nightly", session: "long-running", settings,
-  permissions: { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false },
+  permissions: { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS } },
 });
 async function ran(settings: Automation["settings"] = {}): Promise<string> {
   const r = await createAutomationSession(request, cwd, automation(settings), "Go.", "Nightly (automation)");

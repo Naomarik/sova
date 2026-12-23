@@ -84,7 +84,6 @@ export function customOf(name: string, caps: Pick<Profile, "remove" | "grant">, 
     ...caps,
     singleton: false,
     limits: limits ?? DEFAULT_LIMITS,
-    overseerMayStart: false,
     custom: true,
   };
 }

@@ -35,6 +35,12 @@ test("frames this layer does not consume are ignored, not rejected", () => {
 	assert.equal(parseClaudeFrame({ type: "stream_event", event: { type: "ping" } }), undefined);
 });
 
+test("only the recorded thinking lines count as progress, never just any line", () => {
+	assert.deepEqual(parseClaudeFrame({ type: "system", subtype: "thinking_tokens", estimated_tokens: 128 }), { type: "thinking_progress" });
+	for (const subtype of ["status", "api_retry", "hook_started", "task_progress", undefined]) assert.equal(parseClaudeFrame({ type: "system", subtype }), undefined, String(subtype));
+	for (const type of ["rate_limit_event", "keep_alive", "control_response", "user"]) assert.equal(parseClaudeFrame({ type, subtype: "thinking_tokens" }), undefined, type);
+});
+
 test("a missing content index defaults to the first block", () => {
 	const frame = parseClaudeFrame({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "hi" } } });
 	assert.deepEqual(frame, { type: "stream", event: { type: "content_block_delta", index: 0, delta: { kind: "text", text: "hi" } } });

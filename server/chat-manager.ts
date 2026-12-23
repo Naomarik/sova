@@ -2298,7 +2298,8 @@ class ChatSession {
       try {
         const wire = event.frame();
         if (event.type === "message.end") this.holdForEntryId(wire, event.handle, timed);
-        else this.broadcast(wire);
+        // A hidden think's sign of life has nothing to show: no browser hears it.
+        else if (!(event.type === "message.update" && event.stream?.kind === "thinking.sign")) this.broadcast(wire);
         // A note an extension sends while the chat is idle (pi's sendMessage, triggerTurn false: /btw's
         // answer) is written with no entry_appended and no turn to end: its row goes out now, after
         // its message_end (held for its entry id), as an append would.
@@ -5180,7 +5181,7 @@ function hearRuns(
       emit({ type: "run.start", ...(tag !== undefined ? { tag } : {}) });
     }
     if (turns?.observe(event)) emit({ type: "user.entered", card: turns.confirmedCard() });
-    if (event.type === "message.update" && event.role === "assistant" && o.replyText) emit({ type: "reply.text", text: replyTextOf(event.handle) });
+    if (event.type === "message.update" && event.role === "assistant" && event.stream?.kind !== "thinking.sign" && o.replyText) emit({ type: "reply.text", text: replyTextOf(event.handle) });
     if (event.type === "message.end") {
       const card = event.role === "user" ? turns?.confirmedCard() : null;
       if (card) emit({ type: "user.end", card });

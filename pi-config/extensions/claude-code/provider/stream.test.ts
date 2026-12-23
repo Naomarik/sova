@@ -242,7 +242,7 @@ test("per-block assistant frames inside a streamed message are not replayed on t
 	const events = await collect(streamClaudeCode(bridge, model(), context()));
 	assert.deepEqual(types(events), [
 		"start",
-		"thinking_start", "thinking_end",
+		"thinking_start", "thinking_delta", "thinking_end",
 		"text_start", "text_delta", "text_delta", "text_end",
 		"toolcall_start", "toolcall_delta", "toolcall_delta", "toolcall_end",
 		"toolcall_start", "toolcall_delta", "toolcall_delta", "toolcall_end",
@@ -754,14 +754,81 @@ test("thinking level maps to the CLI effort ladder, and off means no effort", ()
 	assert.equal(resolveClaudeEffort(model("claude-haiku-4-5"), "high"), undefined, "Haiku 4.5 takes no effort");
 });
 
-test("redacted thinking keeps its opaque signature and emits no empty deltas", async () => {
+test("redacted thinking keeps its opaque signature, and its empty deltas say only that it goes on", async () => {
 	const { bridge } = fakeBridge(load("redacted-thinking-turn.ndjson"));
 	const events = await collect(streamClaudeCode(bridge, model(), context()));
-	// The empty thinking deltas the subscription CLI sends produce no events.
-	assert.deepEqual(types(events), ["start", "thinking_start", "thinking_end", "text_start", "text_delta", "text_end", "done"]);
+	// The empty thinking deltas the subscription CLI sends: one sign, whatever their number in 5 s.
+	assert.deepEqual(events.flatMap((event) => event.type === "thinking_delta" ? [event.delta] : []), [""]);
+	assert.deepEqual(types(events), ["start", "thinking_start", "thinking_delta", "thinking_end", "text_start", "text_delta", "text_end", "done"]);
 	const message = finalMessage(last(events));
 	assert.deepEqual(message.content[0], { type: "thinking", thinking: "", thinkingSignature: "EqoBCkYIBRgCKkB0", redacted: true });
 	assert.deepEqual(message.content[1], { type: "text", text: "Done." });
+});
+
+/** Runs `steps` through the adapter on a clock moved by hand: each waits `after` ms, then is the CLI's next line. */
+async function onClock(steps: { after: number; line: unknown }[], options?: SimpleStreamOptions) {
+	const real = Date.now;
+	const start = real();
+	let at = start;
+	Date.now = () => at;
+	try {
+		const bridge: ClaudeSessionBridge = {
+			async *runTurn() {
+				for (const step of steps) {
+					at += step.after;
+					const frame = parseClaudeFrame(step.line);
+					if (frame) yield frame;
+				}
+			},
+		};
+		const seen: { at: number; event: AssistantMessageEvent }[] = [];
+		for await (const event of streamClaudeCode(bridge, model(), context(), options)) seen.push({ at: at - start, event });
+		return seen;
+	} finally {
+		Date.now = real;
+	}
+}
+const event = (e: unknown, after = 0) => ({ after, line: { type: "stream_event", event: e } });
+const progress = (after: number) => ({ after, line: { type: "system", subtype: "thinking_tokens" } });
+const emptyThought = (after: number) => event({ type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "" } }, after);
+const opens = (type: string, index = 0) => event({ type: "content_block_start", index, content_block: { type } });
+const closes = (index = 0) => event({ type: "content_block_stop", index });
+const started = event({ type: "message_start", message: { usage: { input_tokens: 5, output_tokens: 0 } } });
+const finished = [event({ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { input_tokens: 5, output_tokens: 9 } }), event({ type: "message_stop" }), { after: 0, line: { type: "result", subtype: "success", is_error: false, result: "" } }];
+
+for (const [kind, line] of [["progress lines", progress], ["empty deltas", emptyThought]] as const)
+	test(`a hidden think says it goes on at most once in 5 s, and adds nothing to the message (${kind})`, async () => {
+		const quiet = [started, opens("thinking"), closes(), ...finished];
+		const think = Array.from({ length: 60 }, () => line(1_000));
+		const seen = await onClock([started, opens("thinking"), ...think, closes(), ...finished]);
+		const signs = seen.filter(({ event }) => event.type === "thinking_delta");
+		assert.equal(signs.length, 12, "60 lines in 60 s");
+		assert.deepEqual(new Set(signs.slice(1).map((s, i) => s.at - signs[i]!.at)), new Set([5_000]));
+		assert.ok(signs.every(({ event }) => event.type === "thinking_delta" && event.delta === "" && event.contentIndex === 0));
+		const saved = (list: typeof seen) => ({ ...finalMessage(last(list.map((s) => s.event))), timestamp: 0, durationMs: 0 });
+		assert.deepEqual(saved(seen), saved(await onClock(quiet)), "the saved message is the one without signs");
+	});
+
+test("progress with no think under way says nothing: before the reply, after its think, and while it writes", async () => {
+	const seen = await onClock([
+		progress(6_000), started, progress(6_000), opens("thinking"), closes(), progress(6_000),
+		opens("text", 1), progress(6_000), event({ type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "hi" } }), progress(6_000), closes(1), progress(6_000), ...finished,
+	]);
+	assert.deepEqual(types(seen.map((s) => s.event)), ["start", "thinking_start", "thinking_end", "text_start", "text_delta", "text_end", "done"]);
+});
+
+test("a think whose text is shown gets no signs beside it", async () => {
+	const shown = (after: number) => event({ type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "hm" } }, after);
+	const seen = await onClock([started, opens("thinking"), shown(4_000), progress(4_000), shown(4_000), progress(4_000), closes(), ...finished]);
+	assert.deepEqual(seen.flatMap(({ event }) => event.type === "thinking_delta" ? [event.delta] : []), ["hm", "hm"]);
+});
+
+test("progress before the reply is no response yet", async () => {
+	let heard = 0;
+	await onClock([progress(1_000), { after: 1_000, line: { type: "system", subtype: "thinking_tokens" } }, ...[started, opens("text"), closes(), ...finished]].map((s) => s), { onResponse: () => void (heard = heard || Date.now()) });
+	const quiet = { heard: 0 };
+	await onClock([{ after: 2_000, line: started.line }, opens("text"), closes(), ...finished], { onResponse: () => void (quiet.heard = quiet.heard || Date.now()) });
+	assert.ok(heard > 0 && Math.abs(heard - quiet.heard) < 1_000, "at the reply's own first frame, 2 s in");
 });
 
 test("a success subtype with is_error still ends as an error", async () => {

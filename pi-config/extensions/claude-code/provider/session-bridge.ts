@@ -1688,6 +1688,12 @@ class CliSession {
 			return;
 		}
 		if (!frame) return;
+		// Progress is no content: it never marks the turn surfaced (a login failure may still switch logins), and one
+		// between turns is nothing the child said (no desync).
+		if (frame.type === "thinking_progress") {
+			if (this.turn && !this.turn.queue.isEnded()) this.turn.queue.push(frame);
+			return;
+		}
 		// An interrupted turn settles with its result frame.
 		const settling = this.abortPending;
 		if (frame.type === "result") this.abortPending = false;

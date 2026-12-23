@@ -15,6 +15,8 @@ export const DESIGN_THINKING_EVERY_MS = 5_000;
 export interface DesignLiveFrame {
   /** It is thinking and has no page text yet: a sign of life, with nothing to draw. */
   thinking?: true;
+  /** With `thinking`: when the current think began (ms epoch). A tool call, text or another reply ends a think. */
+  since?: number;
   /** Numbers the page within this process: each page written starts a new one. */
   gen: number;
   /** Where in the page `text` starts. A receiver not holding exactly `at` characters resyncs. */
@@ -52,6 +54,7 @@ export class DesignLive {
     private readonly send: (f: DesignLiveFrame) => void,
     private readonly everyMs = DESIGN_LIVE_EVERY_MS,
     private readonly clock: LiveClock = realClock,
+    private readonly now: () => number = Date.now,
   ) {}
 
   attach(session: { subscribe(fn: (event: HarnessEvent) => void): () => void }): () => void {
@@ -60,6 +63,7 @@ export class DesignLive {
 
   private onEvent(e: HarnessEvent): void {
     if (e.type === "message.start" && e.role === "assistant") {
+      this.thinkingSince = null;
       this.endPage();
       this.tools = new Map();
       this.reply = new ReplyPageDecoder(DESIGN_PAGE_START, DESIGN_PAGE_END);
@@ -68,6 +72,7 @@ export class DesignLive {
     if (e.type === "message.end" || e.type === "run.settled") return this.endPage();
     if (e.type !== "message.update" || e.role !== "assistant" || !e.stream) return;
     const s = e.stream;
+    if (s.kind === "tool-call" || s.kind === "text" || s.kind === "tool-call.start") this.thinkingSince = null;
     if (s.kind === "tool-call") {
       let d = this.tools.get(s.index ?? -1);
       if (!d) this.tools.set(s.index ?? -1, (d = new HtmlArgDecoder()));
@@ -75,7 +80,9 @@ export class DesignLive {
       this.add(text, d.field === "append");
     } else if (s.kind === "text" && this.reply) {
       this.add(this.reply.feed(s.delta), false);
-    } else if (s.kind === "thinking") {
+    } else if (s.kind === "thinking.start") {
+      this.thinkingSince ??= this.now();
+    } else if (s.kind === "thinking" || s.kind === "thinking.sign") {
       this.thinkingSeen();
     } else if (s.kind === "tool-call.end" || s.kind === "text.end") {
       this.endPage();
@@ -83,11 +90,14 @@ export class DesignLive {
   }
 
   private thinkingTimer: unknown = null;
+  /** When the think under way began; null while it isn't thinking. */
+  private thinkingSince: number | null = null;
 
   /** One sign of life at once, then at most one per interval while the thinking goes on. */
   private thinkingSeen(): void {
+    const since = (this.thinkingSince ??= this.now());
     if (this.thinkingTimer !== null) return;
-    this.send({ thinking: true, gen: this.gen, at: 0, text: "" });
+    this.send({ thinking: true, since, gen: this.gen, at: 0, text: "" });
     this.thinkingTimer = this.clock.setTimeout(() => void (this.thinkingTimer = null), DESIGN_THINKING_EVERY_MS);
   }
 

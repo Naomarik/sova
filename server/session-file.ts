@@ -11,13 +11,13 @@
  */
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { documentKind, documentPath, documentsNamedIn, fileToolUse } from "../shared/document-files";
 import type { HEntry } from "../shared/harness";
 import { SETUP_FILE_MAX_BYTES, type SessionSetupFileText } from "../shared/protocol";
 import { isOwnInput, sendersOf } from "../shared/senders";
 import { canonicalDeep } from "./chat-homes/root";
-import { deniedPath, maskSecrets } from "./code-read";
+import { deniedPath, inCredentialFolder, maskSecrets } from "./code-read";
 import { plan } from "./git-summary";
 import { rowsOf } from "./transcript";
 
@@ -68,6 +68,14 @@ export function usedDocuments(branch: readonly HEntry[], cwd: string, home: stri
 }
 
 const within = (dir: string, path: string): boolean => path.startsWith(dir.endsWith("/") ? dir : `${dir}/`);
+
+/** The deny list on an absolute path. In the chat's own folder it holds from there down, the project's own top-level
+    `.sova` let in: what the user called the folder (`token-shop`) says nothing about its files, unless it is a
+    credential folder or lies in one. Anywhere else (`folder` null too) it holds on the whole path. */
+function denied(path: string, folder: string | null): boolean {
+  if (folder === null || !within(folder, path)) return deniedPath(path);
+  return inCredentialFolder(folder) || deniedPath(relative(folder, path), { sovaOk: true });
+}
 
 /** Whether some part of `path` is a link whose target isn't there: said as any other link out, never as "gone". */
 function brokenLink(path: string): boolean {
@@ -124,12 +132,12 @@ export function readSessionFile(file: string, cwd: string | null, branch: readon
   const used = usedDocuments(branch, cwd, home);
   if (!used.has(path)) return no(404, REFUSED.notUsed);
   if (documentKind(path) !== "text") return no(415, REFUSED.kind);
-  // Every part of the whole path, the chat's own folder too: a chat in ~/.ssh opens nothing.
-  if (deniedPath(path)) return no(403, REFUSED.denied);
+  if (denied(path, cwd)) return no(403, REFUSED.denied);
 
   const real = followed(path, used, cwd);
   if (real === null) return no(403, REFUSED.link);
-  if (deniedPath(real)) return no(403, REFUSED.denied);
+  // Judged by its own folder only when it was written there: a link never makes a strict case a lenient one.
+  if (denied(real, within(cwd, path) ? canonicalDeep(cwd) : null)) return no(403, REFUSED.denied);
   if (documentKind(real) !== "text") return no(403, REFUSED.link);
 
   deps.beforeOpen?.();

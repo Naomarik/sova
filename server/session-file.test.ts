@@ -91,20 +91,29 @@ test("a file only someone or something else names is refused in one sentence, th
 });
 
 test("a used file that may hold a secret is refused, and key-shaped lines are hidden in one that opens", () => {
-  for (const rel of [".git/notes.md", ".ssh/readme.txt", "secrets/a.md", "my-token.md", "passwords.csv", "credentials.md", "node_modules/x/README.md", ".sova/a.md"]) {
+  const below = [".git/notes.md", ".ssh/readme.txt", "secrets/a.md", "my-token.md", "docs/api-token.md", "passwords.csv", "credentials.md", "node_modules/x/README.md", "pkg/.sova/x.md", ".sova/secrets/x.md", ".sova/token.md"];
+  for (const rel of below) {
     const f = put(join(cwd, rel));
     refused(f, call("read", { path: f }), "denied");
     refused(f, [user(`see "${f}"`)], "denied");
   }
-  refused(join(home, ".aws/a.md"), call("read", { path: join(home, ".aws/a.md") }), "denied");
-  for (const dir of [".ssh", ".aws", ".gnupg/x", "secrets", "secrets/deep/er", "token-shop"]) {
-    const at = join(home, dir);
-    put(join(at, "notes.md"));
-    refused("notes.md", call("read", { path: "notes.md" }), "denied", { cwd: at });
+  // In the chat's own folder its name says nothing, nor does a folder above it; its top .sova is the project's.
+  for (const at of [join(home, "token-shop"), join(home, "my-secrets/app"), join(home, ".sova/worktrees/app")]) for (const rel of ["docs/plan.md", ".sova/spec/claims/x.md"]) {
+    const f = put(join(at, rel));
+    assert.equal(open(rel, call("read", { path: rel }), { cwd: at }).ok, true, f);
+    // The same file, for a chat in another folder.
+    refused(f, call("read", { path: f }), "denied");
   }
-  // Such a folder under another name, by a link.
-  symlinkSync(join(home, ".ssh"), join(home, "innocent"));
-  refused("notes.md", call("read", { path: "notes.md" }), "denied", { cwd: join(home, "innocent") });
+  // A chat in a credential folder, or below one, by its own name or by a link, opens nothing.
+  symlinkSync(put(join(home, ".ssh/notes.md")) && join(home, ".ssh"), join(home, "innocent"));
+  for (const dir of [".ssh", ".aws", ".gnupg/x", ".docker", ".kube", ".git", "secrets", "work/Secrets/app", "innocent"]) {
+    put(join(home, dir, "notes.md"));
+    refused("notes.md", call("read", { path: "notes.md" }), "denied", { cwd: join(home, dir) });
+  }
+  // A link from outside into a chat's folder is still judged on the whole of where it leads.
+  const shop = join(home, "token-shop");
+  symlinkSync(join(shop, "docs"), join(home, "plans"));
+  refused(join(home, "plans/plan.md"), call("read", { path: join(home, "plans/plan.md") }), "denied", { cwd: shop });
   const f = put(join(cwd, "keys.md"), "one\napi_key = abc\ntwo");
   assert.deepEqual(open(f, call("read", { path: f })), { ok: true, file: { path: f, text: "one\n[hidden]\ntwo" } });
 });

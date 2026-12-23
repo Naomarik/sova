@@ -1,6 +1,5 @@
 // Run: pnpm test -- src/lib/models-instructions.test.ts
-// Settings → Models' instructions as the form keeps and saves them (§app.settings-dialog/model-instructions): what is
-// staged, what Cancel gives back, what one save sends, and what stays when one of the screen's saves fails. Over a
+// Settings → Models' instructions as the form keeps and saves them: what is staged, what Cancel gives back, what one save sends, and what stays when one of the screen's saves fails. Over a
 // stand-in server that checks and merges with the very rule the real one uses (shared/model-instructions.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";

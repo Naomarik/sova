@@ -66,6 +66,7 @@ function fakeServer() {
     claudeFail: null as { status: number; error: string } | null,
     fireworksGet: FW(),
     check: CHECK(),
+    models: [MODEL],
   };
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   const t: Transport = async (path, req) => {
@@ -83,7 +84,7 @@ function fakeServer() {
     if (path === "/api/settings/model-instructions") {
       return s.instructionsFail ? json({ error: s.instructionsFail.error }, s.instructionsFail.status) : json({ models: s.instructions });
     }
-    if (path === "/api/models") return s.modelsFail ? json({ error: s.modelsFail.error }, s.modelsFail.status) : json([MODEL]);
+    if (path === "/api/models") return s.modelsFail ? json({ error: s.modelsFail.error }, s.modelsFail.status) : json(s.models);
     if (path === "/api/settings/models/check") return s.checkFail ? json({ error: s.checkFail.error }, s.checkFail.status) : json(s.check);
     if (path === "/api/settings/models/check/fireworks") {
       if (method === "POST") return json(s.fireworksGet);
@@ -323,7 +324,7 @@ test("Instructions: a model's row has the button and says which texts it has, cl
   live.source.toggleInstructions("ollama-cloud/known");
   const off = render(live);
   assert.match(off, /Off · 1 model/);
-  assert.match(off, /aria-expanded="true" aria-controls="models-instructions-ollama-cloud\/known"/);
+  assert.match(off, /aria-expanded="true" aria-controls="models-instructions-ollama-cloud%2Fknown"/);
   const boxes = off.match(/<textarea[^>]*>/g) ?? [];
   assert.equal(boxes.length, 2);
   assert.ok(!boxes.some((b) => /\sdisabled/.test(b)), "a model that is off keeps its boxes usable");
@@ -332,6 +333,32 @@ test("Instructions: a model's row has the button and says which texts it has, cl
   live.instructionsForm.part("models.instructions" as never, instructionSpec("ollama-cloud/known", "main") as never).input("  \n ");
   live.source.toggleInstructions("ollama-cloud/known");
   assert.match(row(), /known Subagents Changed Instructions/, "closed with an unsaved change, the row says so");
+});
+
+test("Instructions: a model id with a space keeps its button on its boxes, and each box on its hint, its sentence and its count", async () => {
+  resetModelsState();
+  const { s, t } = fakeServer();
+  const ref = "ollama-cloud/my model";
+  s.models = [{ ...MODEL, ref, id: "my model" }];
+  const live = makeLive(t);
+  await live.open();
+  live.source.toggleProvider("ollama-cloud");
+  live.source.toggleInstructions(ref);
+  live.instructionsForm.part("models.instructions" as never, instructionSpec(ref, "main") as never).input("x".repeat(8_001));
+  const out = render(live);
+  const named = (tag: string, attr: string): string[] => {
+    const ids = new RegExp(`${attr}="([^"]*)"`).exec(tag)?.[1]?.split(/\s+/) ?? [];
+    return ids.map((id) => {
+      const at = out.indexOf(`id="${id}"`);
+      assert.ok(at >= 0, `${attr} names ${id}, which is drawn`);
+      return out.slice(at, at + 400).replace(/^[^>]*>/, "").replace(/<[^>]*>/g, "");
+    });
+  };
+  assert.equal(named(/<button[^>]*aria-label="Instructions for ollama-cloud\/my model"[^>]*>/.exec(out)![0], "aria-controls").length, 1);
+  const said = named(/<textarea[^>]*>/.exec(out)![0], "aria-describedby").join("\n");
+  assert.match(said, /Added last to what your own chats on this model are told/);
+  assert.match(said, /ollama-cloud\/my model's Main chat instructions can be at most 8,000 characters\./);
+  assert.match(said, /8,001 \/ 8,000/);
 });
 
 test("Instructions: open boxes and typed text outlive a search that hides their row", async () => {

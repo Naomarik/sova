@@ -129,10 +129,13 @@ interface InstructionText {
   has(): boolean;
 }
 
+/** Part of an element id: a ref may hold a space, which would split it in two wherever aria names ids. */
+const idOf = (ref: string): string => encodeURIComponent(ref);
+
 /** One Instructions box: the model is in its name for screen readers; the row above says it to everyone else. */
 function InstructionBox(props: { which: InstructionField; modelRef: string; text: InstructionText }) {
   const field = props.text.field;
-  const fid = `setting-${field.decl.id}`;
+  const fid = `setting-${idOf(field.decl.id)}`;
   const label = (
     <>
       {INSTRUCTION_LABEL[props.which]}
@@ -160,7 +163,7 @@ function ModelRow(props: {
 }) {
   const m = () => props.m;
   const texts = INSTRUCTION_FIELDS.map((which) => ({ which, ...props.text(which) }));
-  const bodyId = () => `models-instructions-${m().ref}`;
+  const bodyId = () => `models-instructions-${idOf(m().ref)}`;
   const tip = () => (m().provider === FIREWORKS_PROVIDER ? "This key could first use it in the last week" : "Added from Ollama Cloud's list in the last week");
   const mark = () => (m().provider === FIREWORKS_PROVIDER ? "models.fireworks-check#new" : "models.ollama-check#new");
   return (
@@ -209,7 +212,7 @@ function ModelRow(props: {
       <SwitchCell field={props.enable()} />
       <SwitchCell field={props.subagent()} />
       {/* A model row has no At once box: the limit is its provider's (MOD-034). */}
-      <span aria-hidden="true" data-item="models.request-limits#per-provider" />
+      <span class="models-no-limit" aria-hidden="true" data-item="models.request-limits#per-provider" />
       <Show when={props.open}>
         <div class="form-stack models-instructions" id={bodyId()} role="group" aria-label={`Instructions for ${m().ref}`} data-item="models.instructions">
           <span class="field-label visually-hidden">Instructions</span>

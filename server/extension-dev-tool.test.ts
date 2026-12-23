@@ -325,14 +325,14 @@ test("a long log keeps its newest lines whole and says how many it left out; a l
 
 test("a secret on a cut never shows a part of itself: at every place in a long line, and a private key whose first line was left out", async () => {
   // Coloured, or with an odd mark inside, it is still one run.
-  for (const secret of [KEY, `${KEY.slice(0, 20)}\u001b[31m${KEY.slice(20)}`, `${KEY.slice(0, 20)}\ufeff${KEY.slice(20)}`])
-    for (let pad = 1_930; pad <= 2_001; pad++) {
+  for (const secret of [KEY, `${KEY.slice(0, 20)}\u001b[31m${KEY.slice(20)}`, `${KEY.slice(0, 8)}\ufeff${KEY.slice(8)}`])
+    for (let pad = 930; pad <= 1_001; pad++) {
       const { inside } = parts(await tool({ secrets: { MY_TOKEN: KEY }, log: [lineOf(`${"z".repeat(pad - 1)} ${secret} after`)] }).run({ verb: "log" }));
       assert.doesNotMatch(inside, /9f8e|7d6c|5b4a/, `pad ${pad}`);
     }
   const pem = [lineOf("-----BEGIN PRIVATE KEY-----"), ...Array.from({ length: 30 }, () => lineOf("Qm9keU9mQUtleQ".repeat(4))), lineOf("-----END PRIVATE KEY-----")];
-  for (const rest of [[lineOf("after the key"), lineOf("w ".repeat(990))], []]) {
-    const log = [...pem, ...rest, ...Array.from({ length: rest.length ? 11 : 12 }, () => lineOf("w ".repeat(980)))];
+  for (const rest of [[lineOf("after the key"), lineOf("w ".repeat(490))], []]) {
+    const log = [...pem, ...rest, ...Array.from({ length: rest.length ? 22 : 24 }, () => lineOf("w ".repeat(490)))];
     const { inside } = parts(await tool({ log }).run({ verb: "log" }));
     assert.match(inside, /^\(the oldest 32 lines are left out\)/, "all of the key and no more");
     assert.doesNotMatch(inside, /Qm9keU9m/);
@@ -356,7 +356,7 @@ test("nothing long reaches the redactor, whose time grows by the square of a lin
     const spec = extensionDevTool({ devs: () => [{ id: "one", folder: here }], reload: async () => ({ ...RUNNING, ...result }), status: async () => RUNNING, log: async () => many }, () => new Watching([], {}));
     for (const verb of ["reload", "log"]) await spec.execute("c", { verb }, undefined, undefined, ctxOf(here));
   }
-  assert.ok(longest.line > 1_000 && longest.line < 2_200, `a line of ${longest.line}`);
+  assert.ok(longest.line > 500 && longest.line < 1_200, `a line of ${longest.line}`);
   assert.ok(longest.all > 10_000 && longest.all < 30_000, `${longest.all} at once`);
 });
 

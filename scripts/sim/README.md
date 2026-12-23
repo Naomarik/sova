@@ -13,7 +13,7 @@ node scripts/sim/run.mjs --only s2       # the Project Assistant scenario
 ```
 
 Options: `--port 4836 --share-port 4837` (never 4800), `--turns 20` (Alperen's message cap),
-`--gather-model zai/glm-5.3` (the gathering chat's model), `--cheap-model zai/glm-5.3` (the project
+`--gather-model zai/glm-5.4` (the gathering chat's model), `--cheap-model zai/glm-5.4` (the project
 overseer, coding sessions, throwaways), `--keep` (leave the server up).
 
 Run it as one foreground command: a sandboxed shell stops what it started when the command returns.

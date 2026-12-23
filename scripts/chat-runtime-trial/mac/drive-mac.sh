@@ -5,7 +5,7 @@
 # scratch checkout of the commit under test, in a login shell, with ONE provider's credential on stdin
 # (an auth.json fragment such as {"zai":{…}}; it is never read from the Mac's own ~/.pi):
 #   <credential json> | zsh -lc 'cd <scratch checkout> && scripts/chat-runtime-trial/mac/drive-mac.sh <port> <model>'
-# e.g. port 4879, model zai/glm-5.3. It prints run.mjs's "serve: open http://127.0.0.1:<port>/#t=<token>";
+# e.g. port 4879, model zai/glm-5.4. It prints run.mjs's "serve: open http://127.0.0.1:<port>/#t=<token>";
 # reach the port from the browser's machine through an ssh tunnel (ssh -L <port>:127.0.0.1:<port>).
 #
 # - the credential goes to a 0600 temp file, copied into the scratch agent dir by run.mjs (--auth); both

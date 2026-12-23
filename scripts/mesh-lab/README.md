@@ -189,9 +189,9 @@ The harnesses:
   and WS); sova-stop gives down/502, never 4422; a killed container is down; unpair turns the mesh
   off.
 
-- **m2** (spends two short glm-5.3 turns): A's `/api/mesh/sessions` carries exactly B's sessions,
+- **m2** (spends two short glm-5.4 turns): A's `/api/mesh/sessions` carries exactly B's sessions,
   and A's plain list carries none of them and no `peer` field; `POST /peer/b/api/sessions`
-  creates the session on B's disk only; a glm-5.3 turn through `/peer/b/ws/chat` streams to A and
+  creates the session on B's disk only; a glm-5.4 turn through `/peer/b/ws/chat` streams to A and
   its JSONL lands on B only; a 4409 busy refusal has the same code and reason direct and via A;
   killing B shows it down on A (502) while A's own list and chat keep working, and B comes back.
 - **m3**: a theme, a model favorite (settings) and an API key (written through pi's
@@ -207,7 +207,7 @@ The harnesses:
   held through the front door closes when its host dies (never 4422), and a reconnect lands on the
   next host. The stale-tab check itself is frontend's.
 
-- **m6-links** (takes the lab LOCK; spends a few short glm-5.3 turns; leaves a,b,c paired, d and e
+- **m6-links** (takes the lab LOCK; spends a few short glm-5.4 turns; leaves a,b,c paired, d and e
   unpaired): linked sessions (§mesh/links) through `e2e/links-lib.mjs`, the shared helpers of every
   `m6-links*` harness. A 2-host link on real whois identities: a's message starts a turn on b and a
   reply comes back (b's model through link_send, or the API when the model won't); a 3-host link
@@ -216,11 +216,11 @@ The harnesses:
   `you` and from whoami; the outbox across a Sova stop (peer-up) and a `--reject` partition (the
   drain path is read from a's `[links] outbox` log); e on a19d588 (no links) is refused
   `old-build`, final, never held.
-- **m6-links-stop** (spends two short glm-5.3 turns on b): a link message that a sends while b is in
+- **m6-links-stop** (spends two short glm-5.4 turns on b): a link message that a sends while b is in
   a long bash call is `delivered` into b's SDK steering queue, never the web queue. Stop through b's
   /ws/chat hands none of it back: no link text in queue_cleared or any other composer frame. It is
   not on b's branch until b's next turn, which takes it in exactly once. The link is ended afterwards.
-- **m6-links-overseer** (spends a few glm-5.3 Overseer turns; takes the LOCK; restores a's Overseer
+- **m6-links-overseer** (spends a few glm-5.4 Overseer turns; takes the LOCK; restores a's Overseer
   settings): the Overseer on a, driven through its /ws/chat, runs sova_create_session with host b, a
   model, thinking and mode. On b's disk the session carries them, the mode entry comes before the
   first prompt, and the first prompt is verbatim with no sova-overseer-sent marker. With
@@ -233,7 +233,7 @@ The harnesses:
   reachable from here". With C's Sova stopped, the row shows Offline, the view says "Host offline"
   and the thread stays. Screenshots go to `~/.cache/mesh-links-lab-*.png`.
 - **m6-links-transfer** (needs `lab up --hosts 5`, the playwright skill's node_modules and a Chromium;
-  takes the LOCK; spends a few short glm-5.3 turns, mostly the wakes; runs about an hour, most of it
+  takes the LOCK; spends a few short glm-5.4 turns, mostly the wakes; runs about an hour, most of it
   the throttled 2 GiB pull; leaves a,b,c paired, d and e unpaired and on the built code, no qdisc and
   no sandbox, and deletes every tree it made): file offers and transfers (§mesh.links/offers,
   /transfer) through the `offer`/`accept`/`decline`/`offers`/`waitOffer`/`makeTree`/`treeHash`
@@ -315,7 +315,7 @@ The harnesses:
   closes the port (no fallback); restarted, plain comes back. Stop Relaying ends everything.
 
 - **m9-chat-runtime** (its own milestone, beside m9-internet-relay; runs on `plain`; takes the LOCK; spends about
-  15 short glm-5.3 turns; leaves sova.env cleared, every chat process stopped, settings.json as found, and plain
+  15 short glm-5.4 turns; leaves sova.env cleared, every chat process stopped, settings.json as found, and plain
   recreated from its image when step 6 changed `/sova`; the sessions it made stay on plain's agent volume): Sova
   deployed fresh from `git archive`, end to end on its chat runtime (§app/chat-processes). Health says Bun, the
   detached chat host (the image has no systemd, so the server's own probe picks it; no systemd-in-container image is

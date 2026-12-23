@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { before, describe, test } from "node:test";
 import type { Page } from "playwright-core";
 import { formsBrowser, keepsFocus, until as untilSeen } from "./forms-browser.test.helper";
+import { STAND_IN_MODEL } from "./testing/hermetic-server";
 
 const h = formsBrowser();
 const skip = h.skip;
@@ -127,6 +128,79 @@ describe("Settings in a browser: typing, an invalid box, a real save, a reload",
       assert.deepEqual(writes, [{ method: "PUT", path: "/api/baton/settings" }], "the reload and its reads sent no additional write");
     } finally {
       page.off("request", onRequest);
+    }
+  });
+
+  test("Models' Instructions: a box keeps its focus and text while a check reads the model list again; the server's refusal is shown and the edit stays; the next save sends that one text, and a reload shows it", async () => {
+    const [provider] = STAND_IN_MODEL.split("/") as [string];
+    const PATH = "/api/settings/model-instructions";
+    const row = () => dialog().getByRole("button", { name: `Instructions for ${STAND_IN_MODEL}`, exact: true });
+    const main = () => dialog().getByRole("textbox", { name: `Main chat instructions for ${STAND_IN_MODEL}`, exact: true });
+    const openBoxes = async () => {
+      await open("models", () => dialog().getByLabel("Search models and providers"));
+      await dialog().getByRole("button", { name: new RegExp(`^${provider}`) }).click();
+      await row().click();
+      await main().waitFor();
+    };
+    const puts: unknown[] = [];
+    const onRequest = (r: import("playwright-core").Request) => {
+      if (r.method() === "PUT" && new URL(r.url()).pathname === PATH) puts.push(r.postDataJSON());
+    };
+    // Fireworks' check: running until the box is typed in, then done with a model it hadn't named, which reads the list again.
+    let done = false;
+    const status = () => ({ provider: "fireworks", enabled: true, hasKey: true, checking: !done, ...(done ? { checkedAt: Date.now() } : {}), models: done ? [{ ref: "fireworks/found", name: "Found", state: "refused" }] : [] });
+    const FIREWORKS = "**/api/settings/models/check/fireworks";
+    await page.route(FIREWORKS, (r) => r.fulfill({ json: status() }));
+    page.on("request", onRequest);
+    try {
+      await openBoxes();
+      await keepsFocus(main(), "Main chat instructions", "abc");
+      await main().fill("Answer in Dutch.");
+      const box = await main().elementHandle();
+      const listRead = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/models", { timeout: 15_000 });
+      done = true;
+      await listRead;
+      await dialog().getByText("Found", { exact: true }).waitFor({ state: "attached" });
+      assert.ok(await box!.evaluate((el) => el.isConnected && document.activeElement === el), "the box typed in is the same one, still focused");
+      await page.keyboard.type(" Always.");
+      assert.equal(await main().inputValue(), "Answer in Dutch. Always.");
+
+      await page.route(`**${PATH}`, (r) => (r.request().method() === "PUT" ? r.fulfill({ status: 409, json: { error: "The saved file is a newer Sova's." } }) : r.continue()));
+      await saveButton().click();
+      await dialog().getByText("Couldn't save the model instructions.").waitFor();
+      assert.match((await dialog().locator(".banner-error").textContent()) ?? "", /The saved file is a newer Sova's\. Your saved instructions are unchanged\./);
+      assert.equal(await main().inputValue(), "Answer in Dutch. Always.");
+      await page.unroute(`**${PATH}`);
+      puts.length = 0;
+      await saveButton().click();
+      await statusIs("Saved Model instructions.");
+      assert.deepEqual(puts, [{ models: { [STAND_IN_MODEL]: { main: "Answer in Dutch. Always." } } }]);
+
+      await openBoxes();
+      await until("the reloaded box shows the saved text", async () => (await main().inputValue()) === "Answer in Dutch. Always.");
+    } finally {
+      page.off("request", onRequest);
+      await page.unroute(FIREWORKS);
+      await page.unroute(`**${PATH}`);
+    }
+  });
+
+  test("Models' Instructions on a phone: the boxes open under their row, inside its width, and the button is 44px to press", async () => {
+    const [provider] = STAND_IN_MODEL.split("/") as [string];
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      await open("models", () => dialog().getByLabel("Search models and providers"));
+      await dialog().getByRole("button", { name: new RegExp(`^${provider}`) }).click();
+      const button = dialog().getByRole("button", { name: `Instructions for ${STAND_IN_MODEL}`, exact: true });
+      assert.ok(((await button.boundingBox())?.height ?? 0) >= 44);
+      await button.focus();
+      await page.keyboard.press("Enter");
+      for (const which of ["Main chat", "Subagents"]) {
+        const at = await dialog().getByRole("textbox", { name: `${which} instructions for ${STAND_IN_MODEL}`, exact: true }).boundingBox();
+        assert.ok(at && at.x >= 0 && at.x + at.width <= 390 && at.y > (await button.boundingBox())!.y, `${which}: ${JSON.stringify(at)}`);
+      }
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 1000 });
     }
   });
 });

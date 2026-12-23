@@ -450,7 +450,7 @@ export function HistoryItems(props: {
     }
     if (at.unfold !== undefined) toggleRunFold(at.unfold);
     buildTo?.(at.at);
-    return view?.root().querySelector<HTMLElement>(`.entry[data-entry="${CSS.escape(at.id)}"]`) ?? null;
+    return boxNamed(view, "data-entry", at.id);
   };
   props.onReveal?.(reveal);
   const indexOf = scroller ? createMemo(() => new Map(rows().map((r, i) => [r, i] as const))) : null;
@@ -730,7 +730,7 @@ export function LiveEntries(props: {
   const [hiddenOpen, setHiddenOpen] = createSignal(false);
   /** A jump's row still drawn by this run (lib/jump `jumpToTarget`): the saved rows don't hold it until the turn ends. */
   const reveal: RevealRow = ({ rowId, callId }) => {
-    const boxOf = (name: string, key: string) => scroller!.root().querySelector<HTMLElement>(`[${name}="${CSS.escape(key)}"]`);
+    const boxOf = (name: string, key: string) => boxNamed(scroller, name, key);
     for (const e of props.live.entries) {
       if (e.kind === "user") {
         if (e.entryId === rowId) return boxOf("data-entry-read", rowId);
@@ -865,6 +865,8 @@ interface ScrollerApi {
   prepend(build: () => void, hold?: boolean): void;
 }
 const ScrollerContext = createContext<ScrollerApi | null>(null);
+/** The box in a transcript whose attribute `name` is `key`: the one a row is drawn in. */
+const boxNamed = (view: ScrollerApi | null, name: string, key: string) => view?.root().querySelector<HTMLElement>(`[${name}="${CSS.escape(key)}"]`) ?? null;
 /** The characters a message line held in the last transcript measured (`--entry-cols-measured`). */
 let lastCols = 0;
 

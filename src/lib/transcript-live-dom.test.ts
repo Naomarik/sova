@@ -13,7 +13,10 @@
 // settings card" was regenerated, from the new path. A second: a delivered message of yours, in a
 // chat's run (queueActions given), holds its settled action strip's box empty so nothing below it
 // moves at the handover (work-run-handover.test.ts), so the user-rows case gained that empty div
-// after each delivered bubble and nothing else. Regenerate only for a change you mean:
+// after each delivered bubble and nothing else. A third: each streamed block's box names its call or row
+// (`data-live-row`, Show in Chat finds it by that, lib/jump `registerReveal`), and one with no box of its
+// own (hidden steps, no work compression) gained a `.live-block` div that lays nothing out; checked then
+// that the old markup was the new one without those. Regenerate only for a change you mean:
 // WRITE_LIVE_SNAPSHOT=1 pnpm test -- src/lib/transcript-live-dom.test.ts
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

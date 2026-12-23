@@ -134,7 +134,8 @@
       "shared/scratch-sessions.ts",
       "server/default-profile-modes.test.ts",
       "server/default-start-modes-kept.test.ts",
-      "server/run-starters.test.ts"
+      "server/run-starters.test.ts",
+      "server/settings-proof/receiver-new-chat-model.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -356,7 +357,9 @@
       "shared/protocol.ts",
       "src/lib/summary-diff.test.ts",
       "server/harness/state-kinds.ts",
-      "docs/profiles.md"
+      "docs/profiles.md",
+      "server/profile-editor.ts",
+      "server/profile-editor.test.ts"
     ],
     "requires": [
       "§chat.create-mode/per-chat-only"
@@ -634,7 +637,8 @@
       "src/components/ProfilesSettings.tsx",
       "src/lib/api.ts",
       "shared/profiles.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "server/your-click.test.ts"
     ],
     "requires": [
       "§chat.profiles/projects",

@@ -1,10 +1,10 @@
 {
   "§chat.subagent-profiles/builtins": {
     "by": "the user (Land)",
-    "at": "2026-12-22T10:08:35.912Z",
-    "commit": "adfe265ca4d1ebe14de2506f39d179e496977fda",
-    "recordSha": "4451fbe04c747f65983bdec0997b5a35a620efdb743b3f00af592aa2fa7f2827",
-    "wordsSha256": "2c648e51924fd2fdbcee65b15cffcefc0a2aec0cb6b94513b2e61b443a704142",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "6575a5c7245ed7056b2715231f521783315a7f971b4ea2dbbbf6e89ff61f7757",
+    "wordsSha256": "2d7ace0655cb73d0d83caafb7482593429966eea5c6700bf3f66ef180adb5f3c",
     "files": [
       {
         "path": "pi-config/extensions/claude-code/accounts.ts",
@@ -39,7 +39,7 @@
       {
         "path": "server/joined-profiles.test.ts",
         "state": "present",
-        "sha256": "7431b18e55e526f7cfd43404773ce95afec71a157334114eb0c65af5d8f82431"
+        "sha256": "cccc0751e4f9351a677ee9d754e75bca02f05ba869183ae4209a6b1e332dca27"
       },
       {
         "path": "server/joined-profiles.ts",
@@ -54,7 +54,12 @@
       {
         "path": "server/profile-sources.ts",
         "state": "present",
-        "sha256": "60fec4cc21d319fe3f0366bf41db26f2eb67b318dfac008a537540b702f6a131"
+        "sha256": "1ed3b987bc38011fe9e4f71d157aa9957d21d4cd060c12c4e7c16b73122e960c"
+      },
+      {
+        "path": "server/settings-proof/receiver-builtin-profiles.test.ts",
+        "state": "present",
+        "sha256": "1b373c7f38765b068291d55b0ce67f14712aecf604353aaaa158aa0d0b804821"
       },
       {
         "path": "server/subagent-profiles.test.ts",
@@ -67,7 +72,7 @@
         "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
       }
     ],
-    "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. builtin-profiles and profile-sources name claude-opus-5-6 for the chat, Investigation, Routine, Complex, the coordinator and the Fable fallback. With Claude Code 2.1.346's table read (Opus 5.6 and Sonnet 5.6 not in it) the built-in Claude profile's chat, helpers and team, an undated opus and a saved built-in default of claude-opus-5-6 run claude-opus-5-5; an explicit pick of claude-opus-5-6 runs as picked; Reset or a chosen default saves claude-opus-5-6; with 2.1.354 all are 5.6. Not verified live: a chat on the built-in Claude profile answering on Opus 5.6."
+    "note": "Read at 3a3c8c544: builtinSessionProfile (server/profile-sources.ts) sets no mode, tool change, power or mark. Only that sentence changed; the rest of the promise was not reviewed again. Reading only."
   },
   "§chat.subagent-profiles/edited-builtin": {
     "by": "the user (Land)",
@@ -398,6 +403,111 @@
       }
     ],
     "note": "Read and compared at f1b62996c. Read DELEGATE_OFF_KINDS and TEAM_KINDS_OFF in mode/prompt.ts, and modelCatalog and claudeOffered in subagents/index.ts. Run by me at f1b62996c, passing: subagents/index.test.ts (192), default-profile-accounts.test.ts (5). mode/modes.test.ts passes 55 of 55 with plain node --test; pnpm test refuses 3 of its cases, which start the spec tools, unrelated to this promise. By the team on f358ec4aa: a real worker ran on the chat's own model. What a model does with the text was not tested. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.subagent-profiles/overseer": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "1bb5e2bcf5a7f6ed416c7dd87e94c5973dcd5d60398485b86dbee36fe83b7567",
+    "wordsSha256": "beadef4b22dd169e1d766231e8f2e6254dda43aabff9cf76da3314b96e0ac2e0",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
+      },
+      {
+        "path": "server/default-start.ts",
+        "state": "present",
+        "sha256": "cfd5485b2dc6fef43fd284bd77804efc8a689d1990152770b7070ea16dc4edb7"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "224dd3733f5681847ad5886dba2cd86fd19c91bebeda0f299fdf525959e49480"
+      },
+      {
+        "path": "server/overseer-org-tools.ts",
+        "state": "present",
+        "sha256": "31e43836d2ee79f8bce1d97af6ffb4e4af03b9e531acba78a3f06ae69249aa5c"
+      },
+      {
+        "path": "server/overseer-profiles.ts",
+        "state": "present",
+        "sha256": "d9e1f319ee11bb9eafd7e26df9bfbfabfa202535e488a5b187d6961c233f1792"
+      },
+      {
+        "path": "server/overseer-prompt.md",
+        "state": "present",
+        "sha256": "2b0a7b82cceaf9ab6ad297cda227ef0d228b2a203c8cc9e29d3cfcd5693812de"
+      },
+      {
+        "path": "server/overseer-runtime.test.ts",
+        "state": "present",
+        "sha256": "b3bc68a2013563355d7a36e4ac6584c05abea4af47d01d4cede05be3782d99be"
+      },
+      {
+        "path": "server/overseer-tools.test.ts",
+        "state": "present",
+        "sha256": "b98a46d985a69580ce4bb6685c1ce8d9e9f75e476540e9047e05643157edb2f2"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "0bab0004ffd4d56e34ab202f2455127ec0305b8f6c4eebb141cd8cbbe22a91d4"
+      },
+      {
+        "path": "server/project-coding-mode.ts",
+        "state": "present",
+        "sha256": "9e380507d5dfd85d2b970d6fb5c68daf517f1e173d0b20a7cdef705d7d70c3d7"
+      },
+      {
+        "path": "server/project-overseer-prompt.md",
+        "state": "present",
+        "sha256": "4541770e7cfb8ca0c4a014fb2413a5874b91c6aa3a13c9e385be0f1c26f8f1d8"
+      },
+      {
+        "path": "server/project-overseer-tools.test.ts",
+        "state": "present",
+        "sha256": "0f9d02ff04712d2bb651e0d7e45927ef2abf262534cd03b8bd547dc8d1abb1af"
+      },
+      {
+        "path": "server/project-overseer-tools.ts",
+        "state": "present",
+        "sha256": "3cff9cf88432efb9d3a717e862f44e372eb49e75580d2acba14523f1df74dbcf"
+      },
+      {
+        "path": "server/session-fork-routes.test.ts",
+        "state": "present",
+        "sha256": "4880d2e011efebe768292488031e3f2ed0474d4a9c3ea8bcbd697891796afe3a"
+      },
+      {
+        "path": "server/session-profiles-runtime.test.ts",
+        "state": "present",
+        "sha256": "ff8ee331c6a69b08a68063a7f8b502ebf88f1d5da31e0f4d414c618ed344a7bb"
+      },
+      {
+        "path": "server/sessions-configure.test.ts",
+        "state": "present",
+        "sha256": "89e13a3926c6b5ddcd6677f1edc04b429cb064ff65e03e69a50e85344ffac557"
+      },
+      {
+        "path": "server/sessions-configure.ts",
+        "state": "present",
+        "sha256": "c1514f28d61d60db023dbc6e0f2cb5366272cb9be00140f9918a6953cff54d97"
+      }
+    ],
+    "note": "Read at 3a3c8c544: profileLine, both prompts, and the profile parameters of sova_create_session and code. By tests: list lines, any saved profile starting whatever an older file says, named helpers kept over the default's (session-profiles-runtime, project-overseer-tools, session-fork-routes). Not verified: that a live model follows the instruction to name a profile only when asked. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
   },
   "§chat.subagent-profiles/replaced": {
     "by": "the user (Land)",

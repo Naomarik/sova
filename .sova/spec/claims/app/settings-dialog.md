@@ -827,8 +827,8 @@ or another profile. Under the head, two tabs: **Models** and **When a Chat Start
   Visuals; never Memory, §chat.memory/where), **Tools** (one toggle per removable capability, "on"
   kept: Shell, Edit files, Workers & teams, Web, Worktrees, Timers, MCP Servers, with the workers
   rule of §chat.profiles/enforcement), **Session powers** (Reads and
-  messages sessions, and its wider powers, with their limits), **One at a time**, the first message,
-  and whether the Overseer may start it, each with the rules of the file it saves to
+  messages sessions, and its wider powers, with their limits), **One at a time** and the first
+  message, each with the rules of the file it saves to
   (§chat.profiles/model). Mode also offers **This computer's default**, and Add-ons **Use Default
   Add-Ons**, each leaving that field unset, so a chat on the profile starts with this computer's
   default mode or add-ons.

@@ -604,7 +604,10 @@
       "src/lib/profiles-part-picks.test.ts",
       "src/lib/profiles-desk5.browser.test.ts",
       "src/lib/profiles-user-action.browser.test.ts",
-      "src/lib/profiles-more.tsx"
+      "src/lib/profiles-more.tsx",
+      "src/lib/profiles-live.test.ts",
+      "src/lib/profiles-r1-fixtures.test.helper.ts",
+      "src/lib/profiles-test-fixture.test.helper.ts"
     ],
     "agreed": {
       "by": "user",

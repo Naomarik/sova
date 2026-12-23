@@ -4,13 +4,14 @@
 //
 // A provider's cache reuses a request's start as long as it repeats the one before it. What the text's place at the end
 // of the prompt may cost there is told against the same chat with nothing saved: the requests that send again what the
-// one before them already said, in the one and not in the other. An edit of the text, or a switch to a model with
-// another, costs one re-send of the whole at most.
+// one before them already said, in the one and not in the other. The agreed cost:
+// on a model that takes one prompt, an edit of the text sends the whole request again once, prompt and conversation,
+// since the prompt leads it; on one that takes system messages in mid-conversation it is only added, and nothing goes again.
 //
 // The accepted case, on a model that takes system messages in mid-conversation: after an edit, a row of runs the queue's
 // wake starts, each with a plain reply. pi records no prompt change in such a run, so each request says the text anew,
-// after the last reply then: each wake sends the one exchange before it again, never the main prompt, until a run the
-// user starts, or a wake that calls a tool, has pi record it.
+// after the last reply then: each wake sends the one exchange before it again, never the main prompt. The next
+// run the user starts, or wake that calls a tool, does so a last time, and has pi record it.
 import { dropScratchAgentDir, scratchAgentDir as agentDir } from "./testing/scratch-agent-dir"; // first: before any product module
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -189,7 +190,8 @@ for (const id of ["mid", "flat"])
   describe(id === "mid" ? "on a model that takes system messages in mid-conversation" : "on a model that takes one prompt", () => {
     const ref = `wire/${id}`;
 
-    test("over a long chat every request reads the text as saved, last and once; an edit costs one re-send at most, and nothing else does", async () => {
+    const cost = id === "mid" ? "the main prompt never goes again, and the exchange before a wake only in the accepted case" : "an edit sends the whole request again once, prompt and conversation, and nothing else does";
+    test(`over a long chat every request reads the text as saved, last and once; ${cost}`, async () => {
       const plain = await long(ref, false);
       const own = await long(ref, true);
       assert.deepEqual(own.at, plain.at, "the control makes the same requests");

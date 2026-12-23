@@ -117,8 +117,13 @@ async function promptOf(path: string, what: string): Promise<string> {
   const mark = `mark-${++marks}-end`;
   return type(path, mark, what, () => requests.find((r) => r.said.includes(mark))?.system);
 }
-/** Every chat process stopped, the server left up: each chat's next message opens it from its file. */
-const stopChats = () => promisify(execFile)("bun", [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", s.agentDir], { env: { ...process.env, PI_CODING_AGENT_DIR: s.agentDir } });
+/** Every chat process stopped, the server left up: each chat's next message opens it from its file. Each of `kinds` is
+    shown to have had one that stopped (stop-chats answers as well when it finds none); a reviewer's may be closed
+    already, since Sova archives it (below). */
+async function stopEach(kinds: readonly string[]): Promise<void> {
+  const { stdout } = await promisify(execFile)("bun", [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", s.agentDir], { env: { ...process.env, PI_CODING_AGENT_DIR: s.agentDir } });
+  for (const kind of kinds) assert.ok(stdout.includes(`(${paths.get(kind)})`) || kind.startsWith("a merge reviewer"), `${kind}: its process was stopped`);
+}
 
 const count = (text: string, what: string) => text.split(what).length - 1;
 
@@ -272,9 +277,7 @@ describe("a chat the user starts has it once", () => {
 
 describe("opened again from its file, in a new process", () => {
   before(async () => {
-    const { stdout } = await stopChats();
-    // The control. A reviewer's may be closed already: Sova archives it (below).
-    for (const [kind, path] of paths) assert.ok(stdout.includes(`(${path})`) || kind.startsWith("a merge reviewer"), `${kind}: its process was stopped`);
+    await stopEach([...paths.keys()]);
   });
   for (const kind of [...Object.keys(OWN), ...Object.keys(USERS)])
     test(kind, async () => {
@@ -315,8 +318,9 @@ function withoutMark(path: string): void {
 
 describe("a chat from before the mark, told by the records, its build or its folder", () => {
   before(async () => {
-    await stopChats();
-    for (const [kind, o] of Object.entries(OWN)) if (o.older) withoutMark(paths.get(kind)!);
+    const older = Object.keys(OWN).filter((kind) => OWN[kind]!.older);
+    await stopEach(older);
+    for (const kind of older) withoutMark(paths.get(kind)!);
   });
   for (const [kind, o] of Object.entries(OWN))
     if (o.older)

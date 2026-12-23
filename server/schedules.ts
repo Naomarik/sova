@@ -213,7 +213,7 @@ type PinnedHeader = Pick<ScheduleHeader, "tz"> & { triggers: readonly Trigger[] 
 
 /** Every pin that covers the same as `pinOf`'s, which is the first: a stored or shown one matching any of them holds
     (RETIRED_MAY_START: a profile's retired field is in the hash, and never asks again). */
-export const pinsOf = (header: PinnedHeader, profile: ListedProfile): string[] => RETIRED_MAY_START.map((on) => hash16(pinSource(header, profile, on)));
+const pinsOf = (header: PinnedHeader, profile: ListedProfile): string[] => RETIRED_MAY_START.map((on) => hash16(pinSource(header, profile, on)));
 
 /** An automation's v2 pin: its triggers, playbook, session kind and permissions. */
 export const pin2Of = (a: Pick<Automation, "triggers" | "tz" | "playbook" | "session" | "permissions">): string => pins2Of(a)[0]!;

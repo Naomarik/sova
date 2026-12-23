@@ -30,8 +30,8 @@ export function codingDefaultProfile(dir = agentRoot()): JoinedProfile {
 }
 
 /** What a coding session takes from a profile (§app.project-overseer/coding-mode): its mode and add-ons, its This
-    chat model and effort, and its helpers' id. Never its tools, powers, One at a time or first message: a coding
-    session gets what the three older defaults gave it, and no more, so no profile widens what one can do. */
+    chat model and effort, and its helpers' id. Never its tools, One at a time or first message; its session powers
+    (`grants`) only from a profile named for the start, never from the default. */
 export interface CodingTakes {
   id: string;
   name: string;

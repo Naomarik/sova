@@ -17,7 +17,7 @@ import { extensionDataDir, forgetRanCode, forgetStartNotesForTest, freePort, kee
 import { releaseViewWaiters } from "./card-views";
 import { cardOwnersChanged, closeCardsOfExtension, drawingOwner, setCardsTrusted } from "./transcript-cards";
 import { forgetLinkTrust } from "./extension-link-trust";
-import { bumpDevRev, devExtensions, devModeOffered, devModeOn, devPagesOf, devRecordFor, devRecordOf, forgetDevMode, noteDevChange, recordDevMode, setDevLine } from "./extension-dev";
+import { bumpDevRev, devExtensions, devModeOffered, devModeOn, devPagesOf, devRecordFor, devRecordOf, forgetDevMode, noteDevChange, noteListedFolders, recordDevMode, setDevLine } from "./extension-dev";
 
 export class LoaderRefusal extends Error {
   constructor(message: string, readonly status: 400 | 404 | 409, readonly code?: string) {
@@ -613,6 +613,7 @@ export async function loaderPass(): Promise<void> {
       else absent.set(id, n);
     }
     known = ids;
+    noteListedFolders();
     for (const l of list) if (l.valid) await readCode(l);
     const after = listedExtensions() ?? list;
     let units: Set<string> | null = null;
@@ -726,6 +727,7 @@ export function startExtensionLoader(): () => void {
     isn't active, or whose entry names no program, is stopped. Only a start checks the version. */
 async function reconcileUnits(): Promise<void> {
   try {
+    noteListedFolders();
     for (const { id } of devExtensions()) {
       if (devModeOn(id)) await acceptEdits(id).catch((err: unknown) => console.warn(`[extensions] ${id}: its edit wasn't accepted: ${(err as Error).message}`));
     }

@@ -82,7 +82,7 @@ const READ_POINT = ["devModeInForce", "devRecordFor", "devRecordOf", "devModeOn"
 const ANY = ["DevModeInForce", "DevRecord", "DevRev", "devModeOffered", "extensionDevFile", "devLineOf", "devRevAt", "devPagesOf"];
 /** Modules that may take more from the owner, the names, and why. */
 const PER: Record<string, { names: string[]; why: string }> = {
-  "server/extension-loader.ts": { names: ["recordDevMode", "forgetDevMode", "noteDevChange", "setDevLine", "bumpDevRev"], why: "the switch, an accepted edit and a reload, and what ends the mode" },
+  "server/extension-loader.ts": { names: ["recordDevMode", "forgetDevMode", "noteDevChange", "noteListedFolders", "setDevLine", "bumpDevRev"], why: "the switch, an accepted edit and a reload, and what ends the mode" },
   "server/extensions.ts": { names: ["setListedFolder"], why: "tells the store which folder the list names" },
 };
 /** Product modules that name the file outside the owner, and why none of them reads a value from it. */

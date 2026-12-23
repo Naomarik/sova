@@ -296,6 +296,7 @@ describe("what isn't an edit to its folder waits for you", () => {
       for (let i = 0; i < 2; i++) await loader.loaderPass();
       assert.equal((await row())!.state, "waiting", what);
       assert.notEqual(await page(), "<p>elsewhere", what);
+      assert.deepEqual(dev.devExtensions().map((d) => d.id), what === "key" ? ["notes"] : [], `${what}: what a chat's own process reads`);
       assert.equal(dev.devModeOn("notes"), what === "key", `${what}: the mode is for the folder it was turned on for`);
       writeFileSync(listFile, good);
       await loader.loaderPass();
@@ -430,14 +431,21 @@ describe("what its list item and its open page hear", () => {
     const line = await p1;
     assert.equal(line.body.rev, now);
     assert.match(line.body.line!, /can't be read/);
+    assert.equal(dev.devPagesOf("notes"), 1, "told of the reason and about to ask again: still an open page");
     const gone = new AbortController();
-    const p2 = rev(`?have=${now}&wait=20000`, gone.signal);
+    const p2 = rev(`?have=${now}&wait=20000`);
+    await new Promise((r) => setTimeout(r, 0));
+    dev.bumpDevRev("notes");
+    await p2.catch(() => {});
+    const later = (await rev()).body.rev;
+    const p4 = rev(`?have=${later}&wait=20000`, gone.signal);
     while (!dev.devPagesOf("notes")) await new Promise((r) => setImmediate(r));
     gone.abort();
-    await p2.catch(() => {});
+    await p4.catch(() => {});
     assert.equal(dev.devPagesOf("notes"), 0, "a page that left isn't counted");
-    for (const q of [`?have=nope&wait=20000`, `?have=5&wait=20000`, `?have=${now}&wait=-1`, `?have=${now}`]) assert.equal((await rev(q)).body.rev, now, q);
-    const p3 = held();
+    for (const q of [`?have=nope&wait=20000`, `?have=5&wait=20000`, `?have=${later}&wait=-1`, `?have=${later}`]) assert.equal((await rev(q)).body.rev, later, q);
+    const p3 = rev(`?have=${later}&wait=20000`);
+    while (!dev.devPagesOf("notes")) await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
     await turn(false);
     assert.equal((await p3).status, 404);
@@ -475,6 +483,8 @@ test("the store: any name may be an id, and a file that can't be read has nothin
   assert.deepEqual(dev.devExtensions().map((d) => d.id).sort(), ["__proto__", "constructor"]);
   dev.forgetDevMode("__proto__");
   assert.deepEqual(dev.devExtensions().map((d) => d.id), ["constructor"]);
+  writeFileSync(dev.extensionDevFile(), JSON.stringify({ version: 2, dev: { a: { folder: "/x" } } }));
+  assert.throws(() => dev.recordDevMode("b", "/x", "B"), /newer Sova/, "a newer Sova's file is never written over");
   for (const bad of ["{half", "[]", JSON.stringify({ version: 2, dev: { a: { folder: "/x" } } }), JSON.stringify({ version: 1, dev: [] }), JSON.stringify({ version: 1, dev: { a: 1, b: {}, c: { folder: "" } } })]) {
     writeFileSync(dev.extensionDevFile(), bad);
     assert.deepEqual(dev.devExtensions(), [], bad);

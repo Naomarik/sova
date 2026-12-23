@@ -26,6 +26,8 @@ export interface DevRecord {
   rev: number;
   /** A reload has happened since it was turned on. */
   reloaded?: true;
+  /** The list names another folder for it now, so it isn't in the mode until the list names this one again. */
+  elsewhere?: true;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -69,6 +71,7 @@ function recordIn(all: Record<string, unknown>, id: string): DevRecord | undefin
     ...(typeof r.lastChange === "string" ? { lastChange: r.lastChange } : {}),
     rev: typeof r.rev === "number" && Number.isFinite(r.rev) ? r.rev : 0,
     ...(r.reloaded === true ? { reloaded: true as const } : {}),
+    ...(r.elsewhere === true ? { elsewhere: true as const } : {}),
   };
 }
 
@@ -96,17 +99,20 @@ export function devRecordOf(id: string): DevRecord | undefined {
 }
 export const devModeOn = (id: string): boolean => devRecordOf(id) !== undefined;
 
-/** Every extension in Development mode under `root`, from its file alone. */
+/** Every extension in Development mode under `root`, from its file alone: the loader's pass notes there one the list
+    has since put elsewhere. */
 export function devExtensions(root = stateRoot()): { id: string; title: string; folder: string }[] {
   if (!devModeOffered()) return [];
   const all = stored(root);
   return Object.keys(all).flatMap((id) => {
     const r = recordIn(all, id);
-    return r ? [{ id, title: r.title ?? id, folder: r.folder }] : [];
+    return r && !r.elsewhere ? [{ id, title: r.title ?? id, folder: r.folder }] : [];
   });
 }
 
 function write(dev: Record<string, unknown>): void {
+  const doc = devDoc(extensionDevFile());
+  if (isRecord(doc) && typeof doc.version === "number" && doc.version > 1) throw new Error("A newer Sova wrote extension-dev.json, so this one leaves it as it is.");
   mkdirSync(dirname(extensionDevFile()), { recursive: true });
   writeJsonStore(extensionDevFile(), { version: 1, dev }, { mode: 0o600, pretty: true });
 }
@@ -126,6 +132,17 @@ function change(id: string, over: Partial<DevRecord>): DevRecord | undefined {
   const next = { ...was, ...over };
   write({ ...all, [id]: next });
   return next;
+}
+
+/** Where the list puts each one now, for a chat's process that reads this file alone. Writes only when that moved. */
+export function noteListedFolders(): void {
+  if (!devModeOffered() || !listedFolder) return;
+  const all = stored();
+  for (const id of Object.keys(all)) {
+    const r = recordIn(all, id);
+    const away = r && !devRecordFor(id, listedFolder(id));
+    if (r && away !== (r.elsewhere === true)) change(id, { elsewhere: away ? true : undefined });
+  }
 }
 
 /** An edit was accepted. */
@@ -158,24 +175,30 @@ export function setDevLine(id: string, line: string | undefined): void {
 // ---- the reloads, and the pages waiting for one ------------------------------------------------------
 
 const waiters = new Map<string, Set<() => void>>();
-/** When a page's wait last ran out: it asks again at once, so it still counts as open for a moment. */
-const lastWait = new Map<string, number>();
+/** Pages whose wait ended without a reload (it ran out, or a line moved): each asks again at once, so they still count
+    as open for a moment. */
+const between = new Map<string, { at: number; pages: number }>();
 const BETWEEN_WAITS_MS = 2_000;
 
 export function releaseDevWaiters(id: string): void {
-  for (const done of [...(waiters.get(id) ?? [])]) done();
+  const waiting = [...(waiters.get(id) ?? [])];
+  if (waiting.length) between.set(id, { at: Date.now(), pages: waiting.length });
+  for (const done of waiting) done();
 }
 
 /** How many of its pages are open, waiting for a reload. */
-export const devPagesOf = (id: string): number => waiters.get(id)?.size || (Date.now() - (lastWait.get(id) ?? 0) < BETWEEN_WAITS_MS ? 1 : 0);
+export function devPagesOf(id: string): number {
+  const b = between.get(id);
+  return Math.max(waiters.get(id)?.size ?? 0, b && Date.now() - b.at < BETWEEN_WAITS_MS ? b.pages : 0);
+}
 
 /** A reload happened: the next revision, and every page waiting on it told. How many were. */
 export function bumpDevRev(id: string): { rev: number; pages: number } {
   const was = devRecordOf(id);
   const pages = devPagesOf(id);
   const next = was && change(id, { rev: Math.max(was.rev + 1, Date.now()), reloaded: true });
-  lastWait.delete(id);
   releaseDevWaiters(id);
+  between.delete(id);
   return { rev: next?.rev ?? 0, pages };
 }
 
@@ -205,7 +228,8 @@ export async function devRevAt(id: string, have: number | null, waitMs: number, 
       done();
     };
     const t = setTimeout(() => {
-      lastWait.set(id, Date.now());
+      const b = between.get(id);
+      between.set(id, { at: Date.now(), pages: Math.max(mine.size, b && Date.now() - b.at < BETWEEN_WAITS_MS ? b.pages : 0) });
       finish();
     }, waitMs);
     t.unref?.();
@@ -219,6 +243,6 @@ export async function devRevAt(id: string, have: number | null, waitMs: number, 
 export function resetExtensionDevForTest(): void {
   for (const id of waiters.keys()) releaseDevWaiters(id);
   waiters.clear();
-  lastWait.clear();
+  between.clear();
   lines.clear();
 }

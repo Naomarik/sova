@@ -98,14 +98,15 @@ export function devExtensionsHere<T extends DevExtension>(ctx: Pick<HookCtx, "cw
 const offeredHere = (ctx: HookCtx): boolean => devExtensionsHere(ctx, devExtensions(chatStateRoot())).length > 0;
 
 /**
- * The extension that gives a chat the tool while it applies: asked as the chat opens, at each message and after each
- * step. Registered on the first yes only; from then on the tool goes and comes back with the mode.
+ * An extension the chat loads anyway, which also gives it the tool while it applies: asked as the chat opens, at each
+ * message and after each step. Registered on the first yes only; from then on the tool goes and comes back with the
+ * mode. Never an extension of its own: every chat would list one more, with nothing in Development mode.
  */
-export function extensionDevExtension(spec: () => ToolSpec, offered: (ctx: HookCtx) => boolean = offeredHere) {
+export function withExtensionDev<E extends { factory: (pi: PiExtensionAPI) => void }>(base: E, spec: () => ToolSpec, offered: (ctx: HookCtx) => boolean = offeredHere): E {
   return {
-    name: "sova-extension-dev",
-    hidden: true,
+    ...base,
     factory: (pi: PiExtensionAPI) => {
+      base.factory(pi);
       let registered = false;
       const sync = (ctx: HookCtx) => {
         const yes = offered(ctx);

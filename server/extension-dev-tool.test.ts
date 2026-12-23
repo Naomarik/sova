@@ -16,7 +16,7 @@ process.env.PI_CODING_AGENT_DIR = agentDir;
 delete process.env.SOVA_CHAT_STATE_ROOT;
 after(() => rmSync(base, { recursive: true, force: true }));
 
-const { devExtensionsHere, EXTENSION_DEV_DECL, EXTENSION_DEV_TOOL, extensionDevExtension, extensionDevTool } = await import("./extension-dev-tool");
+const { devExtensionsHere, EXTENSION_DEV_DECL, EXTENSION_DEV_TOOL, extensionDevTool, withExtensionDev } = await import("./extension-dev-tool");
 const { stateView } = await import("./harness/state-view");
 const { PROFILE, WORKTREES } = await import("./harness/state-kinds");
 const { Redactor } = await import("./overseer-redact");
@@ -94,10 +94,24 @@ test("the merge queue's own chats never reach one; a profile of the user's with 
   }
 });
 
-test("a hidden chat is never given it; a worker is", () => {
-  const names = (kind: string) => workerExtensionFactories({ kind } as never, join(agentDir, `${kind}.jsonl`)).map((f) => (f as { name?: string }).name);
-  assert.ok(names("worker").includes("sova-extension-dev"));
-  for (const kind of ["explain", "handoff", "btw", "design", "design-coordinator", "design-describer"]) assert.ok(!names(kind).includes("sova-extension-dev"), kind);
+test("a hidden chat is never given it; a worker is, and has no extension for it while nothing is in the mode", async () => {
+  const at = dir("worked-in");
+  /** Every tool the extensions of a worker of this kind have registered once it opened in the folder. */
+  const tools = async (kind: string) => {
+    const names: string[] = [];
+    const opened: ((event: unknown, ctx: unknown) => Promise<unknown>)[] = [];
+    const pi = { registerTool: (t: { name: string }) => void names.push(t.name), getAllTools: () => names.map((name) => ({ name })), getActiveTools: () => [...names], setActiveTools: () => {}, on: (event: string, fn: (typeof opened)[number]) => void (event === "session_start" && opened.push(fn)), events: { on: () => () => {}, emit: () => {} } };
+    // The rest of a worker's extensions want a whole pi; project_verbs' is the one it comes with.
+    const all = workerExtensionFactories({ kind } as never, join(agentDir, `${kind}.jsonl`)) as { name?: string; factory: (pi: never) => void }[];
+    assert.ok(!all.some((f) => /extension-dev/.test(f.name ?? "")), `${kind}: none of its own`);
+    for (const f of all.filter((f) => f.name === "sova-project-verbs")) f.factory(pi as never);
+    for (const fn of opened) await fn({}, { cwd: at, sessionManager: { getSessionId: () => "s", getLeafId: () => null, getBranch: () => [], getSessionFile: () => "/x.jsonl" } });
+    return names;
+  };
+  assert.ok(!(await tools("worker")).includes(EXTENSION_DEV_TOOL));
+  devOn({ mine: at });
+  assert.ok((await tools("worker")).includes(EXTENSION_DEV_TOOL));
+  for (const kind of ["explain", "handoff", "btw", "design", "design-coordinator", "design-describer"]) assert.ok(!(await tools(kind)).includes(EXTENSION_DEV_TOOL), kind);
 });
 
 test("the server never runs it for an Overseer, a project overseer or a baton; it does for an ordinary chat", async () => {
@@ -149,7 +163,7 @@ function chat(cwd: string) {
     },
     on: (event: string, fn: (event: unknown, ctx: unknown) => Promise<unknown>) => void hooks.set(event, fn),
   };
-  extensionDevExtension(() => EXTENSION_DEV_DECL as unknown as ToolSpec).factory(pi as never);
+  withExtensionDev({ factory: (_pi: unknown) => {} }, () => EXTENSION_DEV_DECL as unknown as ToolSpec).factory(pi as never);
   const ctx = { cwd, sessionManager: { getSessionId: () => "s", getLeafId: () => null, getBranch: () => [], getSessionFile: () => "/x.jsonl" } };
   return { changes, has: () => active.includes(EXTENSION_DEV_TOOL), fire: (event: string) => hooks.get(event)!({ prompt: "go" }, ctx) };
 }

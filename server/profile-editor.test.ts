@@ -50,7 +50,7 @@ const helpers = (p: { id: string; name: string } & Record<string, unknown>) => {
   const { id: _i, name: _n, ...rest } = p;
   return rest as Record<string, unknown>;
 };
-const starts = { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: false };
+const starts = { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS };
 
 beforeEach(() => {
   for (const f of [yoursFile, libFile, libDefaultFile, modeFile, defaultsFile, defaultProfileFile]) rmSync(f, { force: true });
@@ -103,6 +103,21 @@ describe("saving one of yours", () => {
     const r3 = await saveMine({ key: "user:house", name: "House", starts: { ...starts, singleton: true }, model: "openai/gpt-5.5" }, deps);
     assert.ok(r3.ok);
     assert.deepEqual([read(yoursFile), read(libFile)], both);
+  });
+
+  test("overseerMayStart, which older Sovas wrote: a save leaves the key as it is, a page still sending it changes nothing, and a new or duplicated profile never gets it", async () => {
+    const file = json<Yours>(yoursFile);
+    file.profiles[0]!.overseerMayStart = true;
+    writeFileSync(yoursFile, JSON.stringify(file));
+    const olderPage = { ...starts, overseerMayStart: false } as typeof starts;
+    const saved = await saveMine({ key: "user:house", name: "House", starts: { ...olderPage, singleton: true } }, deps);
+    assert.ok(saved.ok, !saved.ok ? saved.error : "");
+    assert.deepEqual([json<Yours>(yoursFile).profiles[0]!.singleton, json<Yours>(yoursFile).profiles[0]!.overseerMayStart], [true, true]);
+    assert.ok((await saveMine({ name: "Night shift", starts: { ...olderPage, mode: "delegate" } }, deps)).ok);
+    const copy = await duplicateMine("user:house", deps);
+    assert.ok(copy.ok, !copy.ok ? copy.error : "");
+    const made = json<Yours>(yoursFile).profiles.slice(4);
+    assert.deepEqual(made.map((p) => "overseerMayStart" in p), [false, false], JSON.stringify(made));
   });
 
   test("a rename renames both halves; a shared library half keeps its name", async () => {

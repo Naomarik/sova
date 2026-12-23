@@ -334,7 +334,7 @@ describe("a project's coding sessions", async () => {
     mkdirSync(join(agentDir, "sova"), { recursive: true });
     const w = (model: string) => ({ backend: "pi", model, effort: "high" });
     writeFileSync(join(agentDir, "subagent-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "wide-lib", name: "Wide", delegate: { planning: { primary: w("zai/glm-5.3"), fallback: null }, investigation: { primary: w("zai/glm-5.3"), fallback: null }, routine: { primary: w("zai/glm-5.3"), fallback: null }, complex: { primary: w("zai/glm-5.3"), fallback: null } }, teams: null, members: null, specWriter: null }] }));
-    writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "wide", label: "Wide", remove: ["web"], grant: ["sessions.message"], mode: "delegate", minorModes: ["vis"], subagents: "wide-lib", overseerMayStart: false }] }));
+    writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "wide", label: "Wide", remove: ["web"], grant: ["sessions.message"], mode: "delegate", minorModes: ["vis"], subagents: "wide-lib" }] }));
     writeFileSync(join(agentDir, "sova", "default-profile.json"), JSON.stringify({ version: 1, profile: "wide" }));
     // Choosing it wrote mode.json's default too (§chat.profiles/default); a coding session reads that.
     writeDefault("delegate", ["vis"]);
@@ -355,13 +355,13 @@ describe("a project's coding sessions", async () => {
     }
   });
 
-  test("a standalone project's coding start naming a marked profile with session powers gets its session half whole, by the Overseer (§app.project-overseer/coding-mode)", async () => {
+  test("a standalone project's coding start naming a profile with session powers gets its session half whole, by the Overseer (§app.project-overseer/coding-mode)", async () => {
     const { registerProjectIn } = await import("./projects/spaces");
     const soloRoot = join(tmp, "solo-profile");
     mkdirSync(soloRoot, { recursive: true });
     const solo = (await registerProjectIn("standalone", soloRoot, { name: "Solo Reader", origin: "folder" })).project;
     mkdirSync(join(agentDir, "sova"), { recursive: true });
-    writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "reader", label: "Reader", grant: ["sessions.read"], overseerMayStart: true }] }));
+    writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "reader", label: "Reader", grant: ["sessions.read"] }] }));
     try {
       // No auth here: the prompt is accepted and its turn fails (or it is refused), after everything else.
       const err = await po.codeItem(solo.id, { prompt: "Read around", title: "Reader", profile: "reader", already_agreed: true }, "overseer").then(
@@ -377,6 +377,44 @@ describe("a project's coding sessions", async () => {
       assert.equal(prof?.data.profile?.id, "reader");
       // The same profile in an organization's project is refused before anything.
       await assert.rejects(po.codeItem(plain.id, { prompt: "p", title: "t", profile: "reader" }, "overseer"), /Reader grants session powers, which an organization's coding sessions never take, so it can't start one\./);
+    } finally {
+      rmSync(join(agentDir, "sova", "session-profiles.json"), { force: true });
+    }
+  });
+
+  test("a profile with session powers starts a coding session in the operator's turn, a message the global Overseer passed on included, never by the project overseer on its own: nothing made, held or counted (§app.project-overseer/coding-mode)", async () => {
+    const { registerProjectIn } = await import("./projects/spaces");
+    const root = join(tmp, "alone");
+    mkdirSync(root, { recursive: true });
+    const alone = (await registerProjectIn("standalone", root, { name: "Alone", origin: "folder" })).project;
+    await po.ensureProjectOverseer(alone.id);
+    await po.patchProjectOverseer(alone.id, { powers: { overseer: { codingStart: true } }, holdMin: 10, caps: { createPerTurn: null, createPerDay: null, promptsPerTurn: null, codingRunning: 10 } });
+    mkdirSync(join(agentDir, "sova"), { recursive: true });
+    writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "reader", label: "Reader", grant: ["sessions.read"], mode: "normal" }] }));
+    const run = (name: string, opts: { attended: boolean; own?: boolean }, p: Record<string, unknown>) => po.toolsForTest(alone.id, opts).find((t) => t.name === name)!.execute("tc", p as never, undefined, undefined, undefined as never);
+    const start = (opts: { attended: boolean; own?: boolean }, title: string, profile?: string) => run("sova_create_session", opts, { prompt: "Read around", already_agreed: true, title, ...(profile ? { profile } : {}) });
+    const host = hostOf(alone.id);
+    const stood = () => ({ holds: host.holds().length, builds: readBuilds(alone.id).length, ledgers: JSON.stringify(host.data(sids.watchSid(alone.id))?.ledgers ?? null) });
+    const powersOf = (title: string) =>
+      readFileSync(readBuilds(alone.id).find((r) => r.title === title)!.path!, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((e) => e.customType === "sova-profile").at(-1)?.data.profile?.grant;
+    /** No auth here: a start's first turn may fail, after everything this checks. */
+    const turnOnly = (e: Error) => assert.doesNotMatch(e.message, /session powers|profile was not|a turn the operator started/, e.message);
+    try {
+      const before = stood();
+      await assert.rejects(start({ attended: false }, "Alone", "reader"), /Reader grants session powers, so it starts a coding session only in a turn the operator started: ask with sova_card\. No session was created\./);
+      // The same act without the tool's check, as a start held by an older Sova is delivered at its release: the statechart refuses it too.
+      const act = await host.act(sids.projectSid(alone.id), "build/start", { sessionId: "past-the-tool", title: "Past", prompt: "p", mode: { mode: "normal", minorModes: [], profile: "reader", profileStart: { source: "user", id: "reader" } } }, envelopeFor(alone.id, alone.id, { by: "overseer", attended: false }), { settle: true });
+      assert.equal(act.taken, false);
+      assert.deepEqual(stood(), before);
+      for (const own of [true, false]) {
+        const title = own ? "Typed" : "Passed on";
+        await start({ attended: true, own }, title, "reader").catch(turnOnly);
+        assert.deepEqual(powersOf(title), ["sessions.read"], title);
+      }
+      // A session already running takes only the profile's models: no session powers come with a switch.
+      await start({ attended: true }, "Plain").catch(turnOnly);
+      await run("sova_send", { attended: true }, { session: readBuilds(alone.id).find((r) => r.title === "Plain")!.sessionId, text: "go on", profile: "reader" }).catch(turnOnly);
+      assert.equal(powersOf("Plain"), undefined);
     } finally {
       rmSync(join(agentDir, "sova", "session-profiles.json"), { force: true });
     }

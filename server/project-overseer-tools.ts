@@ -775,7 +775,7 @@ export function projectOverseerTools(host: PoToolHost, redactor: () => Redactor 
       // Its card reads the recorded result (EAGER_TOOLS): never a call another tool made.
       exposure: "model-only",
       description:
-        "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. It starts on this computer's default profile unless you name others: `mode`, `minor_modes`, `profile` (its models, helpers and modes; never its tools or powers) and `subagent_profile` (only its helpers) take any mode, minor modes and profile this computer has. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
+        "Start an ordinary coding session in the project (its root, or a folder inside it) with a first prompt. When the project root is in git it runs in its own worktree and branch, cut from the root's HEAD; the operator merges it back. With none named it starts on this computer's default profile's models, helpers and modes, never its tool changes or session powers. `mode`, `minor_modes` and `subagent_profile` (only its helpers) take any this computer has. Name a `profile` only when the operator asked for one: it brings its models, helpers, modes and session powers, and one that grants session powers starts only in a turn the operator started. Unless you pass already_agreed: true, align is turned on in its mode (whatever minor_modes says) and its first turn asks the operator one question, whether this is what they want built, and waits for their answer before any plan. Counts against your coding caps.",
       promptSnippet: "start a coding session in the project with a first prompt",
       parameters: obj(
         {
@@ -786,7 +786,7 @@ export function projectOverseerTools(host: PoToolHost, redactor: () => Redactor 
           thinking: str("off | minimal | low | medium | high | xhigh"),
           mode: str("normal | delegate. Omitted: this computer's default."),
           minor_modes: { type: "array", items: { type: "string" }, description: 'The minor modes on, the whole set: any of align, spec, vis, e.g. ["spec"]; [] turns them all off. Omitted: this computer\'s default.' },
-          profile: str("A profile id or off (sova_list_profiles), for this session only: its models, helpers and modes; never its tools or powers. Omitted: this computer's default profile."),
+          profile: str("A profile id (sova_list_profiles), for this session only, and only when the operator asked for one: its models, helpers, modes and session powers. One that grants session powers needs a turn the operator started; one that takes tools away, has a first message or is One at a time is refused. Omitted: this computer's default profile's models, helpers and modes, never its tool changes or session powers."),
           subagent_profile: str("A subagent profile id or off (sova_list_subagent_profiles), for this session only: only its helpers."),
           already_agreed: { type: "boolean", description: ALREADY_AGREED_PARAM },
           ...(gaps

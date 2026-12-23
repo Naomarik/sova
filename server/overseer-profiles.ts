@@ -15,26 +15,24 @@ export interface JoinedRow {
   footprint: string;
   /** The library half it links (what `subagent_profile` takes), or a library-only row's own id. */
   libraryId?: string;
-  session?: { overseerMayStart?: boolean; source?: string };
+  session?: { source?: string };
   isDefault?: true;
   approval?: "needed" | "approved";
   unusable?: string;
   linkMissing?: string;
 }
 
-/** Whether a row is only a Models part (a library-only profile): starting it needs no Overseer mark. */
+/** Whether a row is only a Models part (a library-only profile): a chat started on it takes its helpers alone. */
 export const modelsOnly = (r: Pick<JoinedRow, "kind">): boolean => r.kind === "library";
 
-/** One line of sova_list_profiles: id, name, footprint, its parts, whether the Overseer may start it, the default. */
+/** One line of sova_list_profiles: id, name, footprint, its parts, what keeps it from starting, the default. */
 export function profileLine(r: JoinedRow): string {
   const parts = modelsOnly(r) ? "Models part only" : r.libraryId ? "When a Chat Starts + Models" : "When a Chat Starts + this chat's model (helpers: the default's)";
-  const start = modelsOnly(r) ? "needs no mark" : r.session?.overseerMayStart ? 'marked "The Overseer may start it"' : 'not marked "The Overseer may start it"';
   const bits = [
     `${r.id}: ${r.name}`,
     r.footprint,
     parts,
     ...(r.libraryId && r.libraryId !== r.id ? [`subagent_profile ${r.libraryId}`] : []),
-    start,
     ...(r.approval === "needed" ? ["needs the user's approval"] : []),
     ...(r.unusable ? [`can't be used: ${r.unusable}`] : r.linkMissing ? [`helpers missing: ${r.linkMissing}`] : []),
     ...(r.isDefault ? ["default"] : []),

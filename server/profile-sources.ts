@@ -69,8 +69,6 @@ export function builtinSessionProfile(id: BuiltinProfileId): Profile {
     model: BUILTIN_CHAT_MODELS[id].model,
     thinking: BUILTIN_CHAT_MODELS[id].thinking as Profile["thinking"],
     subagents: id,
-    // It changes no tool or power, so the Overseer may start it as any helpers-only profile.
-    overseerMayStart: true,
   };
 }
 

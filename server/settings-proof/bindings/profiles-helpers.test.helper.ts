@@ -50,7 +50,7 @@ async function mineStartsInDelegate(env: ProofEnv): Promise<void> {
   const here = !!listed.joined?.some((r) => r.key === KEY);
   const res = await env.request(
     "/api/profiles/mine",
-    json("POST", { ...(here ? { key: KEY } : {}), name: NAME, starts: { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: true, mode: "delegate", minorModes: ["align"], firstMessage: "" }, model: PROOF_PI_OTHER, thinking: "low" }),
+    json("POST", { ...(here ? { key: KEY } : {}), name: NAME, starts: { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, mode: "delegate", minorModes: ["align"], firstMessage: "" }, model: PROOF_PI_OTHER, thinking: "low" }),
   );
   const out = (await res.json()) as { savedKey?: string; error?: string };
   if (out.savedKey !== KEY) throw new Error(`Proof Mine's session half: ${res.status} ${out.error ?? out.savedKey}`);

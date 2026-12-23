@@ -12,7 +12,6 @@
   ],
   "grant": [],
   "singleton": false,
-  "overseerMayStart": false,
   "mode": "normal",
   "minorModes": []
 }

@@ -274,7 +274,7 @@ test("create route: a session made with a subagent profile opens at once, its pi
 describe("create route: an Overseer's start on this computer's default", () => {
   const state = join(dir, "sova");
   const reader = { id: "reader", label: "Reader", model: "openai/gpt-5.5", thinking: "high", mode: "delegate", minorModes: ["spec"], grant: ["sessions.read"], subagents: "theirs" };
-  const defaultIs = (marks: object) => writeFileSync(join(state, "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ ...reader, ...marks }] }));
+  const defaultIs = (says: object) => writeFileSync(join(state, "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ ...reader, ...says }] }));
   let overseer: Record<string, string>;
   let PROFILE_ENTRY: string;
   let acquireChatHandle: typeof import("./chat-handle").acquireChatHandle;
@@ -304,7 +304,7 @@ describe("create route: an Overseer's start on this computer's default", () => {
   const here = { cwd: dir };
   const onTarget = { target: "box", remoteCwd: "/work" };
 
-  test("however it arrives: the default's model and mode, its powers only when marked, the named helpers kept", async () => {
+  test("however it arrives: the whole default, its session powers included, whatever an older file says of it, and the named helpers kept", async () => {
     const starts: [string, () => Record<string, string>, object][] = [
       ["this host's Overseer", () => overseer, here],
       ["this host's Overseer, on a target", () => overseer, onTarget],
@@ -312,25 +312,25 @@ describe("create route: an Overseer's start on this computer's default", () => {
       ["another host's Overseer, on a target", () => ({}), { ...onTarget, byOverseer: true }],
     ];
     for (const [who, headers, where] of starts)
-      for (const [marks, grants] of [[{}, []], [{ overseerMayStart: true }, [["sessions.read"]]]] as const)
+      for (const says of [{}, { overseerMayStart: false }])
         for (const [named, pick] of [[{ subagent_profile: "named" }, "named"], [{}, "theirs"]] as const) {
-          defaultIs(marks);
+          defaultIs(says);
           const made = await start(headers(), { ...where, ...named });
-          const label = `${who}, marks ${JSON.stringify(marks)}, helpers ${JSON.stringify(named)}`;
+          const label = `${who}, its file ${JSON.stringify(says)}, helpers ${JSON.stringify(named)}`;
           assert.deepEqual(made.on, onDefault, label);
-          assert.deepEqual(made.grants, grants, label);
+          assert.deepEqual(made.grants, [["sessions.read"]], label);
           assert.equal(made.pick, pick, label);
         }
   });
 
-  test("a person's start is what the Overseer's mark narrows: no mark, the whole default; helpers named, off it", async () => {
+  test("a person's start: the whole default; helpers named, off it", async () => {
     defaultIs({});
-    assert.deepEqual((await start({}, here)).grants, [["sessions.read"]], "unmarked: only the body's mark stands between a peer's start and these");
+    assert.deepEqual((await start({}, here)).grants, [["sessions.read"]]);
     const named = await start({}, { ...here, subagent_profile: "named" });
     assert.deepEqual(named.grants, []);
     assert.notDeepEqual(named.on, onDefault);
     assert.equal(named.pick, "named");
-    assert.equal((await create({}, { ...here, byOverseer: "yes" })).status, 400, "a mark that can't be read never falls back to the whole default");
+    assert.equal((await create({}, { ...here, byOverseer: "yes" })).status, 400, "whose start it is must be readable");
   });
 
   test("a default that can't be fully applied says so on the 201", async () => {

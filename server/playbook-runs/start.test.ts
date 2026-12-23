@@ -58,7 +58,7 @@ function playbook(id: string, extra: Record<string, unknown> = {}): void {
 }
 playbook("trial");
 playbook("delegated", { run: { mode: "delegate" } });
-playbook("powered", { run: { permissions: { remove: [], grant: [], oneAtATime: false, limits: {}, overseerMayStart: false } } });
+playbook("powered", { run: { permissions: { remove: [], grant: [], oneAtATime: false, limits: {} } } });
 
 let chats = 0;
 function chatFile(): { id: string; path: string } {

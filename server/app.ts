@@ -479,9 +479,8 @@ export function buildApp(deps: AppDeps) {
       appendToClosedFile(made.path, SUBAGENT_PROFILE, { v: 1, profile: subagentProfile });
       markOwned(made.path); // this append's fresh mtime is ours too, or the first open refuses it as a foreign write
     }
-    // No profile named: the chat starts on this computer's default (§chat.profiles/default), as far as
-    // the starter may give it (an Overseer start never gets powers the profile isn't marked for).
-    // Helpers named alone stay the chat's pick over the default's.
+    // No profile named: the chat starts on this computer's default (§chat.profiles/default), an
+    // Overseer's start included. Helpers named alone stay the chat's pick over the default's.
     // A scratch session starts in normal with align and spec off, after its default or profile and before any first
     // message, at every way out (§app.session-list/scratch); a failure is said in the answer and never fails the start.
     const scratchModes = async (): Promise<{ modesNotSet?: string }> => {
@@ -598,7 +597,7 @@ export function buildApp(deps: AppDeps) {
     const linkMember = body.link === true;
     const byOverseer = !!overseerSender(c.req.header(OVERSEER_SENDER_HEADER));
     // An Overseer's start: this host's own (the sender header), or another host's, which can only say so in the
-    // body (the header never crosses hosts). The mark only narrows what the default gives, so a peer may send it.
+    // body (the header never crosses hosts). It only says whose start it is, so a peer may send it.
     // With helpers named, any other starter's stays off the default.
     const useDefault = byOverseer || body.byOverseer === true ? "overseer" : subagentProfile === undefined ? "user" : false;
     // A start in a scratch session's own folder (Run Again, a playbook in a new chat, from one) is a scratch session

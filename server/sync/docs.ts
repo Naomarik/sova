@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync,
 import { basename, dirname, join } from "node:path";
 import type { MeshCap } from "../../shared/mesh-access";
 import type { SyncCategory } from "../../shared/protocol";
+import { parseInstructionsFile } from "../../shared/model-instructions";
 import { parseTheme } from "../../shared/theme";
 import { parseDelegate } from "../../pi-config/extensions/mode/delegate.ts";
 import { parseSpec } from "../../pi-config/extensions/mode/spec.ts";
@@ -39,7 +40,7 @@ import { isItems, itemsAhead, libraryText, mergeLibraries, observeItems, remoteI
  *
  * Which state is synced (the rest is per host by design):
  * - settings: Sova's settings.json (Settings → Alignment's review switch, Experimental's switches) and defaults.json (new-session
- *   model and thinking); pi's model-favorites.json and model-policy.json; the mode extension's
+ *   model and thinking) and model-instructions.json (each model's instructions); pi's model-favorites.json and model-policy.json; the mode extension's
  *   mode.json (default mode), mode-delegate.json, mode-spec.json and mode-align.json; the subagent profile library
  *   subagent-profiles.json (its device default, subagent-profiles-default.json, never syncs:
  *   which profile new chats start from is each device's own); your session profiles, Sova's
@@ -165,6 +166,16 @@ export function settingsDocs(agentDir: string, stateDir: string): DocSpec[] {
       valid: (t) => validFavorites(t),
     },
     { key: "settings:model-policy.json", category: "settings", path: join(agentDir, "model-policy.json"), valid: (t) => validPolicy(t) },
+    // Each model's instructions, whole. Its reader leaves a bad entry out; a peer's document with one is refused.
+    {
+      key: "settings:sova/model-instructions.json",
+      category: "settings",
+      path: join(stateDir, "model-instructions.json"),
+      valid: (t) => {
+        const r = parseInstructionsFile(jsonObject(t));
+        return r.ok && r.dropped === 0;
+      },
+    },
     // The same numbers on every device; each device counts its own requests (§app.provider-limits/per-device).
     {
       key: "settings:provider-limits.json",

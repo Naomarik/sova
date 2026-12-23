@@ -31,6 +31,7 @@ import { outreachInForce } from "../outreach/settings";
 import { linkTrustInForce } from "../extension-link-trust";
 import { extensionsInForce } from "../extensions";
 import { mcpListInForce } from "../mcp/config";
+import { modelInstructionsInForce } from "../model-instructions";
 import { modelPolicyInForce } from "../model-policy";
 import { mcpRowInForce } from "../mcp/store";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
@@ -133,6 +134,8 @@ export const READ_POINTS: ReadPoints = {
   "claude-pool": { by: "server/claude-pool/agent.ts#claudePoolInForce", read: () => claudePoolInForce() as unknown as InForceOf<"accounts.pool-keeper" | "accounts.pool-order" | "accounts.pool-logins"> },
   // The Models policy: model-policy.json's four lists (model-policy.json's legacy fallback while it is missing).
   "model-policy": { by: "server/model-policy.ts#modelPolicyInForce", read: () => modelPolicyInForce() },
+  // The user's instructions per model: model-instructions.json's texts (a missing or damaged file holds none).
+  "model-instructions": { by: "server/model-instructions.ts#modelInstructionsInForce", read: () => modelInstructionsInForce() },
   // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
   "mcp-secrets": { by: "server/mcp/saved-values.ts#mcpSecretInForce", read: () => mcpSecretInForce({ kind: "computer" }, "read-point-probe", "VALUE", {}) },
   // The Overseer's settings: each of overseer.json's eighteen settings (a missing or malformed file holds every default).

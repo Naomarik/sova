@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "order": 20,
+      "order": 21,
       "id": "assistant.default",
       "index": "- assistant.default: The Project Assistant's default model.",
       "reference": "The Project Assistant's default model (assistant.default): The model every organization's Project Assistant uses unless it picks its own.\nWhere: ~s/baton-settings.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings.\nPropose: {setting: \"sova\", id: \"assistant.default\", value: {model: \"provider/model\", thinking?} or null}\nNeeds the person's approval: never\nShows: its next session.\nSpreads: no, it stays on this computer.",

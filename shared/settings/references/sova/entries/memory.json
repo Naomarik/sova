@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "order": 14,
+      "order": 15,
       "id": "memory",
       "index": "- memory: Memory.",
       "reference": "Memory (memory): Which small model summarizes, and how much summary a chat keeps.\nWhere: ~a/mode-memory.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Memory.\nPropose: {setting: \"sova\", id: \"memory\", value: {version: 1, summarizer, sizes?, default?}}\nNeeds the person's approval: never\nShows: next summary.\nSpreads: no, it stays on this computer.",

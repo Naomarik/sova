@@ -11,8 +11,10 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ModelInstructions } from "../../../shared/model-instructions";
 import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
-import { json, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
+import { json, PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
+import { aTurn, cwdOf as turnCwd, hold, newChat } from "./profiles.test.helper";
 
 /** The file that proves both presses' effect on the model list (it calls proveOneEffect for each). */
 export const MODELS_CHECK_PROOF = "server/settings-proof/models-check.test.ts";
@@ -585,5 +587,79 @@ const REQUEST_LIMITS: SettingBinding<Record<string, number>> = {
   },
 };
 
-export const MODELS_BINDINGS = { "models.request-limits": REQUEST_LIMITS, "models.providers-off": PROVIDERS_OFF, "models.models-off": MODELS_OFF, "models.subagent-providers-off": SUBAGENT_PROVIDERS_OFF, "models.subagent-models-off": SUBAGENT_MODELS_OFF } satisfies Record<string, SettingBinding>;
+// ---- Instructions: the user's own texts for a model ------------------------------------------------------------
+
+type Texts = ModelInstructions["models"];
+/** Texts a prompt holds nowhere else; the binding's chats and workers run on PROOF_PI_BASE. */
+const PROOF_TEXTS = ["Proof: draw a diagram.", "Proof: answer in verse.", "Proof: report in one line.", "Proof: list the files."] as const;
+const [DRAW, VERSE, LINE, FILES] = PROOF_TEXTS;
+/** Which of the proof's texts `said` holds, in order: exactly the one saved for the model, never another model's or an earlier one. */
+const textsIn = (said: string): string => PROOF_TEXTS.filter((t) => said.includes(t)).join(" + ") || "none";
+
+/** Save Changes as the screen sends it: the page's own form read and write over the in-process app. */
+async function saveInstructions(env: ProofEnv, texts: Texts): Promise<Response> {
+  const { MODELS_INSTRUCTIONS_FORM } = await import("../../../src/lib/settings-forms/models");
+  const t = (path: string, init?: RequestInit) => env.request(path, init);
+  const fresh = await MODELS_INSTRUCTIONS_FORM.read(t);
+  const out = await MODELS_INSTRUCTIONS_FORM.write(t, { "models.instructions": texts }, fresh);
+  return out.ok ? Response.json(out.read.values) : Response.json({ error: out.message }, { status: out.status ?? 400 });
+}
+/** A chat of the user's own on PROOF_PI_BASE, nothing naming a profile for it. */
+const aChatOnBase = (env: ProofEnv): Promise<string> => newChat(env, { link: true });
+
+/** A worker on PROOF_PI_BASE started as its chat starts one, through the host Sova hands the chat: the text its start carries, which its process is built with. */
+async function workerStart(): Promise<string> {
+  const { modelInstructionsStamped } = await import("../../chat-manager");
+  let carried: string | undefined;
+  const host = { start: async (req: { spec: { modelInstructions?: string } }) => void (carried = req.spec.modelInstructions) };
+  const spec = { kind: "worker", parent: { sessionId: "p", path: "/p.jsonl", workerId: "ag_01" }, model: PROOF_PI_BASE };
+  await modelInstructionsStamped(host as never).start({ key: "proof", spec, session: { new: { dir: "/d" } }, task: "go" } as never);
+  return textsIn(carried ?? "");
+}
+/** A team's coordinator, monitor and members start through that same host, their start marked in no way of its own. */
+const workerPlace = {
+  seam: "PUT /api/settings/model-instructions → server/chat-manager.ts modelInstructionsStamped, the host every worker and team member of a chat is started through: the text its start carries",
+  observe: workerStart,
+  expect: (v: Texts) => v[PROOF_PI_BASE]?.subagents ?? "none",
+  opened: { none: "a worker's text is fixed in its own start (its recorded loadout), which no save reaches; a start after the save reads the texts again" },
+};
+
+const INSTRUCTIONS: SettingBinding<Texts> = {
+  // Each beside the model's other text, or another model's: only the one for this model and this kind may be told.
+  values: [
+    { [PROOF_PI_BASE]: { main: DRAW, subagents: LINE } },
+    { [PROOF_PI_BASE]: { main: VERSE, subagents: FILES }, [PROOF_PI_OTHER]: { main: DRAW, subagents: LINE } },
+    { [PROOF_PI_OTHER]: { main: DRAW, subagents: LINE } },
+  ],
+  save: (v, env) => saveInstructions(env, v),
+  malformed: [
+    { body: { models: { [PROOF_PI_BASE]: { main: "x".repeat(8001) } } }, error: `${PROOF_PI_BASE}'s Main chat instructions can be at most 8,000 characters.`, send: (b, env) => env.request("/api/settings/model-instructions", json("PUT", b)) },
+    { body: { models: { [PROOF_PI_BASE]: { subagents: 3 } } }, error: `${PROOF_PI_BASE}'s Subagents instructions must be text.`, send: (b, env) => env.request("/api/settings/model-instructions", json("PUT", b)) },
+  ],
+  prepare: async (env) => {
+    // A turn whose request fails ends at once, on the model the chats open on.
+    mkdirSync(turnCwd(env), { recursive: true });
+    writeFileSync(join(env.agentDir, "settings.json"), JSON.stringify({ defaultProvider: PROOF_PI_BASE.split("/")[0], defaultModel: PROOF_PI_BASE.split("/")[1], defaultThinkingLevel: "off", retry: { enabled: false } }));
+  },
+  places: {
+    "open-chats": {
+      seam: "PUT /api/settings/model-instructions → server/harness/pi/model-instructions.ts modelInstructionsExtension, in a chat of the user's own: which texts its turn's model request carries",
+      observe: async (env) => textsIn(await aTurn(env, await aChatOnBase(env))),
+      expect: (v) => v[PROOF_PI_BASE]?.main ?? "none",
+      // Held open with a turn told the earlier text: its next turn carries only the one saved since.
+      opened: {
+        take: async (env) => {
+          const path = await hold(await aChatOnBase(env));
+          await aTurn(env, path);
+          return path;
+        },
+        observe: async (h, env) => textsIn(await aTurn(env, h as string)),
+      },
+    },
+    workers: workerPlace,
+    teams: workerPlace,
+  },
+};
+
+export const MODELS_BINDINGS = { "models.instructions": INSTRUCTIONS, "models.request-limits": REQUEST_LIMITS, "models.providers-off": PROVIDERS_OFF, "models.models-off": MODELS_OFF, "models.subagent-providers-off": SUBAGENT_PROVIDERS_OFF, "models.subagent-models-off": SUBAGENT_MODELS_OFF } satisfies Record<string, SettingBinding>;
 export const MODELS_ACTIONS = { "models.check-ollama": CHECK_OLLAMA, "models.check-fireworks": CHECK_FIREWORKS } satisfies Record<string, ActionBinding>;

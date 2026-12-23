@@ -24,7 +24,9 @@
     "models.models-off × titles: the title models are judged at each sweep and each read of the section; nothing holds a judgement",
     "models.models-off × project-assistant: the predicate is asked at each message, upload and view; nothing holds its answer",
     "models.providers-off × summaries: each summary asks the policy as it runs; nothing holds a judgement",
-    "models.models-off × summaries: each summary asks the policy as it runs; nothing holds a judgement"
+    "models.models-off × summaries: each summary asks the policy as it runs; nothing holds a judgement",
+    "models.instructions × workers: a worker's text is fixed in its own start (its recorded loadout), which no save reaches; a start after the save reads the texts again",
+    "models.instructions × teams: a worker's text is fixed in its own start (its recorded loadout), which no save reaches; a start after the save reads the texts again"
   ],
   "accounts": [
     "accounts.tab × page: each opening of Accounts reads it; a screen already open stays on the tab the person is on",

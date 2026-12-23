@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -549,6 +549,63 @@ describe("a Sova-wide card", () => {
     const fwLimit = await propose("models.limits", { limits: { fireworks: 3 } });
     assert.equal(fwLimit.card.kept[0]!.label, "Requests at once: Fireworks");
     sova.withdrawSovaCard(fwLimit.card.id);
+  });
+
+  test("model instructions: a card proposes and applies only the texts it names, as a grant, over an edit made meanwhile", async () => {
+    const { readModelInstructions, saveModelInstructions } = await import("./model-instructions");
+    const A = "openai/gpt-5.2";
+    const B = "zai/glm-5.3";
+    const rows = (d: { card: { kept: unknown } }) => (d.card.kept as { label: string; fromText: string; toText: string }[]).map((k) => [k.label, k.fromText, k.toText]);
+    saveModelInstructions({ models: { [A]: { main: "old", subagents: "kept" }, [B]: { main: "b" } } });
+    const d = await propose("models.instructions", { models: { [A]: { main: "Draw diagrams." }, [B]: { subagents: "Be brief." } } });
+    assert.deepEqual(rows(d), [
+      [`Model instructions: ${A}'s Main chat text`, "old", "Draw diagrams."],
+      [`Model instructions: ${B}'s Subagents text`, "none", "Be brief."],
+    ]);
+    assert.deepEqual((d.card.grants as { what: string }[]).map((g) => g.what), ["It changes what chats and workers on a model are told"]);
+    assert.deepEqual(readModelInstructions().models[A], { main: "old", subagents: "kept" }, "nothing applies before the click");
+    // Texts the card doesn't name change while it waits: it still applies, and they stay.
+    saveModelInstructions({ models: { [B]: { main: "b, edited" }, "x/y": { main: "new" } } });
+    assert.equal((await apply(d.card)).status, 200);
+    assert.deepEqual(readModelInstructions().models, { [A]: { main: "Draw diagrams.", subagents: "kept" }, [B]: { main: "b, edited", subagents: "Be brief." }, "x/y": { main: "new" } });
+
+    // White space alone is the removal it shows; a text it names that changed since refuses it.
+    const off = await propose("models.instructions", { models: { "x/y": { main: " \n " } } });
+    assert.deepEqual(rows(off), [["Model instructions: x/y's Main chat text", "new", "none"]]);
+    assert.equal((await apply(off.card)).status, 200);
+    assert.equal(readModelInstructions().models["x/y"], undefined);
+    const stale = await propose("models.instructions", { models: { [A]: { main: "mine" } } });
+    saveModelInstructions({ models: { [A]: { main: "theirs" } } });
+    assert.equal((await apply(stale.card)).status, 409);
+    assert.equal(readModelInstructions().models[A]!.main, "theirs");
+    sova.withdrawSovaCard(stale.card.id);
+
+    await assert.rejects(propose("models.instructions", { models: { [A]: { main: "x".repeat(8001) } } }), /openai\/gpt-5\.2's Main chat instructions can be at most 8,000 characters\./);
+    await assert.rejects(propose("models.instructions", { models: { [A]: { style: "x" } } }), /has no "style" instructions/);
+    await assert.rejects(propose("models.instructions", { [A]: { main: "x" } }), /Expected \{ models/);
+  });
+
+  test("model instructions: a file a card can't write over is refused with why, when the card is made and when it is applied", async () => {
+    const { modelInstructionsPath } = await import("./model-instructions");
+    const file = modelInstructionsPath();
+    const edit = { models: { "openai/gpt-5.2": { main: "Draw diagrams." } } };
+    const newer = JSON.stringify({ version: 2, models: {} });
+    const cases = [
+      { why: /Model instructions: .*saved by a newer version of Sova .*until Sova is updated\./, make: () => writeFileSync(file, newer), kept: () => assert.equal(readFileSync(file, "utf8"), newer) },
+      { why: /Model instructions: .*can't be read right now .*until it can\./, make: () => mkdirSync(file), kept: () => assert.deepEqual(readdirSync(file), []) },
+    ];
+    for (const { why, make, kept } of cases) {
+      rmSync(file, { recursive: true, force: true });
+      const { card } = await propose("models.instructions", edit);
+      make();
+      await assert.rejects(propose("models.instructions", edit), why);
+      const r = await apply(card);
+      assert.equal(r.status >= 400 && r.status < 500, true, String(r.status));
+      assert.match(((await r.json()) as { error: string }).error, why);
+      kept();
+      sova.withdrawSovaCard(card.id);
+    }
+    rmSync(file, { recursive: true, force: true });
   });
 
   test("a change deep in a long list reads as that field, not as the list", async () => {

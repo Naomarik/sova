@@ -111,6 +111,7 @@ export const STORE_SHAPES = {
   "push-devices": { place: "host" },
   "model-policy": { place: "computer", sync: { category: "settings" } },
   "provider-limits": { place: "computer", sync: { category: "settings" } },
+  "model-instructions": { place: "host", sync: { category: "settings" } },
   memory: { place: "computer" },
   "project-overseer": { place: "per-project" },
   "session-profiles": { place: "host", sync: { category: "settings" } },

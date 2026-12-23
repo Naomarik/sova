@@ -4,6 +4,7 @@ import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSy
 import { dirname, join, relative, resolve } from "node:path";
 import type { OutreachPatch } from "../shared/outreach";
 import { namedModel, providerWord } from "../shared/fireworks";
+import { checkInstructionsPatch, INSTRUCTION_LABEL, type InstructionField, type ModelInstructionsPatch } from "../shared/model-instructions";
 import { CREATE_NO_DEFAULT } from "../shared/profiles";
 import { MESH_ADAPTERS } from "./sova-mesh-settings";
 import type { KeptChange, MeshAccessRow, SettingsBy, SettingsCardView, SettingsGrant, SovaCardsInfo } from "../shared/project-settings";
@@ -14,6 +15,7 @@ import type { DelegateSources } from "./delegate";
 import { saveDecisions } from "./decide-routes";
 import { decisionsFile, parseDecisionSettings, readDecisionSettings } from "./decide-settings";
 import { memoryFile, memorySettingsInfo, parseMemorySettings, putMemorySettings } from "./memory/settings";
+import { modelInstructionsInfo, modelInstructionsPath, readModelInstructions, saveModelInstructions } from "./model-instructions";
 import { parseModelPolicy, readModelPolicy, writeModelPolicy } from "./model-policy";
 import { favoritesFile, parseModelRef, setFavorite } from "./model-favorites";
 import { modeFile, parseModePatch, readMode, writeMode, type ModePatch } from "./mode-state";
@@ -156,6 +158,30 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
       const r = saveProviderLimits(v);
       return r.status === 200 ? null : errorOf(r.body);
     },
+  },
+  // The card holds only the texts it changes, and reads back only those: another model's edit meanwhile neither refuses
+  // the card nor is written over by it.
+  "models.instructions": {
+    files: () => [modelInstructionsPath()],
+    read(value) {
+      const checked = checkInstructionsPatch(value);
+      const saved = readModelInstructions().models;
+      if (!checked.ok) return { models: saved };
+      const textOf = (ref: string, field: string) => (Object.hasOwn(saved, ref) && saved[ref]![field as InstructionField]) || "";
+      return { models: Object.fromEntries(Object.entries(checked.patch.models).map(([ref, fields]) => [ref, Object.fromEntries(Object.keys(fields).map((f) => [f, textOf(ref, f)]))])) } satisfies ModelInstructionsPatch;
+    },
+    check(v) {
+      const checked = checkInstructionsPatch(v);
+      if (!checked.ok) return checked.error;
+      const blocked = errorOf(modelInstructionsInfo().body); // The file itself can't be written over: said now, not at Apply.
+      return blocked && `${blocked}.`;
+    },
+    /** White space alone is the removal it stands for, so the card shows what Apply does. */
+    async prepare(v) {
+      const checked = checkInstructionsPatch(v);
+      return checked.ok ? checked.patch : v;
+    },
+    write: async (v) => errorOf(saveModelInstructions(v).body),
   },
   "models.default": {
     files: () => [join(stateRoot(), "defaults.json")],
@@ -577,8 +603,13 @@ const ORDINAL = ["first", "second", "third", "fourth", "fifth"];
 const seconds = (ms: number): string => (ms >= 60_000 && ms % 60_000 === 0 ? `${ms / 60_000} min` : `${ms / 1000} s`);
 
 /** A card's rows for settings whose keys and units are the file's, not the person's. */
-const ROW_WORDS: Partial<Record<SovaSettingId, { key(path: string): string; value(path: string, v: number): string }>> = {
+const ROW_WORDS: Partial<Record<SovaSettingId, { key(path: string): string; value(path: string, v: number): string; empty?: string }>> = {
   "models.limits": { key: (k) => providerWord(k.replace(/^limits\./, "")), value: (_k, v) => `${v} at once` },
+  "models.instructions": {
+    key: (k) => k.replace(/^models\.(.+)\.(main|subagents)$/, (_m, ref: string, f: string) => `${ref}'s ${INSTRUCTION_LABEL[f as InstructionField]} text`),
+    value: (_k, v) => String(v),
+    empty: "none",
+  },
   "summaries.limits": {
     key(k) {
       const m = /^\[(\d+)\]\.(timeoutMs|maxBudgetUsd)$/.exec(k);
@@ -606,7 +637,7 @@ function rowsOf(e: StoredEdit): KeptChange[] {
   }
   const plain = ROW_WORDS[e.id];
   const key = (k: string) => plain?.key(k) ?? k;
-  const said = (k: string, v: unknown) => (typeof v === "number" ? plain?.value(k, v) : undefined) ?? words(v);
+  const said = (k: string, v: unknown) => (typeof v === "number" ? plain?.value(k, v) : v === "" ? plain?.empty : undefined) ?? words(v);
   // One change allows one thing: its grant is said once, on its first row.
   const rows: KeptChange[] = changed.slice(0, MAX_ROWS).map((k, i) => ({ field: `${e.id}${k ? `.${k}` : ""}`, label: k ? `${label}: ${key(k)}` : label, from: a.get(k) ?? null, to: b.get(k) ?? null, fromText: said(k, a.get(k)), toText: said(k, b.get(k)), ...(grant && i === 0 ? { grant } : {}) }));
   if (changed.length > MAX_ROWS) rows.push({ field: `${e.id}.more`, label, from: null, to: null, fromText: "", toText: `${changed.length - MAX_ROWS} more changes (Show File Changes)`, ...(grant ? { grant } : {}) });

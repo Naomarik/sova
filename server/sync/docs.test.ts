@@ -135,6 +135,12 @@ test("validators: the consumers' defaults are valid, garbage is not; theme files
   assert.equal(specs["settings:provider-limits.json"]!.valid(JSON.stringify({ version: 1, limits: { zai: 5 } })), true);
   assert.equal(specs["settings:provider-limits.json"]!.valid(JSON.stringify({ version: 1, limits: { zai: 0 } })), false);
   assert.equal(specs["settings:provider-limits.json"]!.valid(JSON.stringify({ version: 1, limits: {}, extra: true })), false);
+  const texts = (models: unknown, version = 1) => specs["settings:sova/model-instructions.json"]!.valid(JSON.stringify({ version, models }));
+  assert.equal(texts({ "a/b": { main: "x".repeat(8000), subagents: "y" } }), true);
+  assert.equal(texts({}), true);
+  // One bad entry refuses the document whole: a peer's file is never half taken.
+  for (const bad of [{ "a/b": { main: "x".repeat(8001) } }, { "a/b": { main: "ok" }, noslash: { main: "x" } }, { "a/b": { other: "x" } }, { "a/b": "x" }, []]) assert.equal(texts(bad), false, JSON.stringify(bad).slice(0, 60));
+  assert.equal(texts({}, 2), false);
   assert.equal(specs["settings:usage-windows.json"], undefined, "Ollama's old declared reset day is no longer a document");
   assert.equal(specs["settings:sova/settings.json"]!.valid("{}"), false);
   // Yours: the whole file, checked with the profile store's strict parser.
@@ -247,6 +253,41 @@ test("a local file its reader rejects is neither offered nor overwritten; a syml
     assert.equal(readFileSync(target, "utf8"), modeJson("normal"), "the link's target is untouched");
     assert.equal(b!.sync.manifest().docs["settings:mode.json"], undefined);
     assert.equal(b!.sync.manifest().docs["settings:model-favorites.json"], undefined);
+  } finally {
+    a!.sync.stop();
+    b!.sync.stop();
+  }
+});
+
+test("model instructions: a peer's bad document is refused and ours kept; edited on both, the later edit wins whole and the other is kept aside; a peer that doesn't know the document is left alone", async () => {
+  const [a, b] = mesh(2);
+  const REL = "sova/model-instructions.json";
+  const KEY = "settings:sova/model-instructions.json";
+  const doc = (models: unknown) => JSON.stringify({ version: 1, models });
+  a!.write(REL, doc({ "a/b": { main: "shared" } }));
+  await a!.sync.start();
+  await b!.sync.start();
+  try {
+    await converge([a!, b!]);
+    assert.equal(b!.read(REL), doc({ "a/b": { main: "shared" } }));
+    const bad = doc({ "a/b": { main: "x".repeat(8001) }, "a/c": { main: "fine" } });
+    const pushed = b!.sync.receivePush("a", { hostId: "a", now: Date.now(), docs: { [KEY]: { meta: { hash: createHash("sha256").update(bad).digest("hex"), modifiedAt: Date.now() + 1000, origin: "a" }, content: bad } } });
+    assert.deepEqual(pushed, { accepted: [], rejected: [{ key: KEY, reason: "invalid" }] });
+    assert.equal(b!.read(REL), doc({ "a/b": { main: "shared" } }), "nothing of it written");
+    await tick();
+    a!.write(REL, doc({ "a/b": { main: "a's" } }));
+    a!.sync.observe();
+    await tick();
+    b!.write(REL, doc({ "a/b": { main: "shared" }, "a/c": { subagents: "b's, later" } }));
+    b!.sync.observe();
+    await converge([a!, b!]);
+    for (const h of [a!, b!]) assert.equal(h.read(REL), doc({ "a/b": { main: "shared" }, "a/c": { subagents: "b's, later" } }), h.id);
+    assert.deepEqual(listKept(a!.stateDir, KEY).map((k) => k.content), [doc({ "a/b": { main: "a's" } })], "the version it replaced is kept");
+    // An older Sova answers a document it doesn't know as `unknown`, and offers none: nothing here changes.
+    const older = { id: "old", manifest: async () => ({ hostId: "old", now: Date.now(), docs: {} }), doc: async () => assert.fail("asked for nothing"), push: async (p: DocPush) => ({ accepted: [], rejected: Object.keys(p.docs).map((key) => ({ key, reason: "unknown" as const })) }) };
+    await a!.sync.syncWith(older);
+    assert.equal(a!.sync.peers().old?.state, "ok");
+    assert.equal(a!.read(REL), b!.read(REL));
   } finally {
     a!.sync.stop();
     b!.sync.stop();

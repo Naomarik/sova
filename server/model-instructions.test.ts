@@ -60,6 +60,24 @@ describe("a save changes only what it names", () => {
     assert.deepEqual((await put({ [A]: { main: "mine, edited" } })).body, { models: { [A]: { main: "mine, edited", subagents: "theirs" }, [B]: { main: "theirs too" } } });
   });
 
+  // Any await between the save's read and its write would lose all but one of these.
+  test("saves sent at once, to different models and to both fields of one, all survive", async () => {
+    const refs = [A, B, ...Array.from({ length: 8 }, (_, i) => `mock/m${i}`)];
+    const sent = await Promise.all(refs.flatMap((ref) => INSTRUCTION_FIELDS.map((f) => put({ [ref]: { [f]: `${ref} ${f}` } }))));
+    assert.ok(sent.every((r) => r.status === 200));
+    assert.deepEqual((await get()).models, Object.fromEntries(refs.map((ref) => [ref, { main: `${ref} main`, subagents: `${ref} subagents` }])));
+  });
+
+  test("every model the switches take can have a text, one with a space in its id included", async () => {
+    const { parseModelPolicy } = await import("./model-policy");
+    for (const ref of ["local/my model", "local/qwen3:32b", B, "__proto__/x", "plain", "__proto__"]) {
+      const switched = !("error" in parseModelPolicy({ disabledModels: [ref] }));
+      const { status } = await send(`{"models": {${JSON.stringify(ref)}: {"main": "for it"}}}`);
+      assert.equal(status === 200, switched, ref);
+      assert.equal(mainTextFor(ref), switched ? "for it" : "", ref);
+    }
+  });
+
   test("a model or provider switched off keeps its texts through its own saves and others'", async () => {
     await put({ [A]: { main: "off, kept" }, [B]: { main: "b" } });
     const { writeModelPolicy } = await import("./model-policy");
@@ -122,7 +140,7 @@ describe("a value the save can't take is refused whole", () => {
     ["a prototype field", `{"models": {${good}, "${A}": {"__proto__": {"main": "x"}}}}`, new RegExp(`^${A} has no "__proto__"`)],
     ["a number for a text", `{"models": {${good}, "${A}": {"main": 3}}}`, new RegExp(`^${A}'s Main chat instructions must be text`)],
     ["null for a text", `{"models": {${good}, "${A}": {"subagents": null}}}`, new RegExp(`^${A}'s Subagents instructions must be text`)],
-    ...["", "gpt-5.2", "/gpt-5.2", "openai/", "openai/gpt 5", "__proto__", "constructor", "toString"].map(
+    ...["", "gpt-5.2", "__proto__", "constructor", "toString"].map(
       (ref): [string, string, RegExp] => [`the model ${JSON.stringify(ref)}`, `{"models": {${good}, ${JSON.stringify(ref)}: {"main": "x"}}}`, /isn't a model/],
     ),
   ];

@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyInstructionsPatch, checkInstructionsPatch, parseInstructionsFile, type InstructionField, type ModelInstructions } from "../shared/model-instructions";
+import { inForce } from "../shared/settings/in-force";
+import { MODELS } from "../shared/settings/models";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 import { readStore, storeBlocked, StoreBlockedError, writeJsonStore } from "./state-file";
 import { stateRoot } from "./state-root";
 
@@ -16,15 +19,23 @@ import { stateRoot } from "./state-root";
  */
 export const modelInstructionsPath = (): string => join(stateRoot(), "model-instructions.json");
 
-export function readModelInstructions(): ModelInstructions {
+export type ModelInstructionsInForce = InForceOf<"models.instructions">;
+
+/** The store's one read point: every model's texts in force, what is stored and why, read afresh at every call. */
+export function modelInstructionsInForce(): ModelInstructionsInForce {
+  let doc: unknown;
   try {
-    const parsed = parseInstructionsFile(JSON.parse(readFileSync(modelInstructionsPath(), "utf8")));
-    if (parsed.ok) return parsed.value;
+    doc = JSON.parse(readFileSync(modelInstructionsPath(), "utf8"));
   } catch {
     // missing or damaged: no texts
   }
-  return { models: {} };
+  const parse = (_raw: unknown, whole: unknown) => {
+    const r = parseInstructionsFile(whole);
+    return r.ok ? r.value.models : undefined;
+  };
+  return { "models.instructions": inForce(MODELS["models.instructions"], { doc, parse }) };
 }
+export const readModelInstructions = (): ModelInstructions => ({ models: modelInstructionsInForce()["models.instructions"].value });
 
 function textFor(ref: string, field: InstructionField): string {
   const { models } = readModelInstructions();
@@ -40,10 +51,10 @@ export type InstructionsOutcome = { status: 200; body: ModelInstructions } | { s
 /** The saved texts as Settings reads and saves them, or why the file must be left as it is. */
 export function modelInstructionsInfo(): InstructionsOutcome {
   const file = modelInstructionsPath();
-  const read = readStore<ModelInstructions>(file, parseInstructionsFile, { label: "model instructions" });
+  readStore(file, parseInstructionsFile, { label: "model instructions" });
   const block = storeBlocked(file);
   if (block) return { status: 409, body: { error: new StoreBlockedError(file, block.state, block.why).message } };
-  return { status: 200, body: read.state === "ok" ? read.value : { models: {} } };
+  return { status: 200, body: readModelInstructions() };
 }
 
 /** Save a patch (shared/model-instructions.ts) over what is saved now: only the fields it names change, or nothing does. */

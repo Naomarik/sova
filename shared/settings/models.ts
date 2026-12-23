@@ -2,9 +2,11 @@
  * Settings → Models: which providers and models may be used at all, and which of those subagents may be
  * given (pi-config's `model-policy.json`, a contract with its model-policy and subagents extensions, synced
  * with Settings by Mesh), and how many requests each provider may have at once on this device (pi-config's
- * `provider-limits.json`). Every place reads the policy again at its next use: a model that is off is refused
+ * `provider-limits.json`), and the user's own instructions for a model's chats and workers (Sova's
+ * `model-instructions.json`, server/model-instructions.ts). Every place reads the policy again at its next use: a model that is off is refused
  * everywhere, and a session already on it asks to switch before its next message.
  */
+import type { ModelInstructions } from "../model-instructions";
 import { LIMIT_RULE } from "../provider-limits";
 import { action, fact, screen, setting } from "./decl-runtime";
 import type { Followers } from "./declare";
@@ -113,6 +115,24 @@ export const MODELS = screen("models", {
         note: "requests to each provider on this device, chats and workers alike",
         by: ["pi-config/extensions/provider-limits/index.ts", "pi-config/extensions/provider-limits/stream.ts", "server/decide-llm.ts", "server/chat-manager.ts"],
       },
+    ],
+  }),
+  // Each text's own rule names its model (shared/model-instructions.ts modelInstructionsRule), so no one rule stands here.
+  "models.instructions": setting<ModelInstructions["models"]>({
+    id: "models.instructions",
+    kind: "composite",
+    label: "Instructions",
+    searchLabel: "Instructions per model",
+    words: ["custom instructions", "main chat", "subagents", "workers", "system prompt"],
+    default: {},
+    ownerParse: true,
+    store: "model-instructions",
+    key: "models",
+    save: "staged",
+    followers: [
+      { context: "open-chats", when: "next-turn", note: "the Main chat text of the model the user's own chat runs on; Sova's own chats get none", by: ["server/harness/pi/model-instructions.ts"] },
+      { context: "workers", when: "next-worker", note: "the Subagents text of the model the worker runs on, taken as it starts or is resumed", by: ["server/chat-manager.ts"] },
+      { context: "teams", when: "next-worker", note: "the same text for a team's coordinator, monitor and members", by: ["server/chat-manager.ts"] },
     ],
   }),
   "models.check-ollama": action({

@@ -43,8 +43,9 @@ export const instructionProblem = (ref: string, field: InstructionField, text: u
 /** A text as it is kept: exactly as typed, or "" when it holds nothing but white space. */
 export const instructionText = (text: string): string => (text.trim() === "" ? "" : text);
 
-/** A "provider/modelId" a text can be kept for (a model id may hold slashes and colons of its own). */
-export const isModelRef = (ref: string): boolean => /^[^/\s]+\/[^/\s][^\s]*$/.test(ref) && ref.length <= 300;
+/** A "provider/modelId", by the one rule the model switches have too (server/model-policy.ts): a slash in it, and the
+    model id may hold anything, slashes and spaces included. A name every object has ("__proto__") is never one. */
+export const isModelRef = (ref: string): boolean => ref.includes("/");
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const isField = (k: string): k is InstructionField => (INSTRUCTION_FIELDS as readonly string[]).includes(k);

@@ -228,7 +228,7 @@ The server runs on Bun; Node only when the user asks (server guide). An agent ne
 - Never use Opus 5 (`claude-opus-5`). "opus" means Opus 5.6: claude-code `claude-opus-5-6` (an old
   alias such as `opus[1m]` runs as its catalog id; `pi-config/extensions/claude-code/catalog.ts` names
   every model).
-- Throwaway test sessions run on `zai/glm-5.3`. New web sessions default to a costlier model: set the
+- Throwaway test sessions run on `zai/glm-5.4`. New web sessions default to a costlier model: set the
   model before the first prompt, and archive the session afterwards.
 - Never `git stash`, `checkout`, `reset` or `restore` in a worktree others share. Take baselines in
   your worktree's gitignored `.cache/`: `mkdir -p .cache/<name> && git archive <rev> | tar -x -C

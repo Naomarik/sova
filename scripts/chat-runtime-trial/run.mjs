@@ -127,7 +127,7 @@
 //   --port <n>        the server's port (default: a free one)
 //   --scratch <dir>   scratch root (default $TMPDIR/chat-runtime-trial-<tag>); never under ~/.pi
 //   --slice <name>    stand-in slice for chat units (default sovatrial<tag>.slice, top-level)
-//   --model <ref>     add the `real` check on this model (e.g. zai/glm-5.3; needs --auth)
+//   --model <ref>     add the `real` check on this model (e.g. zai/glm-5.4; needs --auth)
 //   --auth <file>     an auth.json copied into the scratch agent dir
 //   --keep            leave the scratch agent dir even when everything passed
 //

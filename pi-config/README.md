@@ -18,7 +18,7 @@ installs with `install.sh` alone, without the web app.
 | `settings.json` | Seed for pi's settings, including the pinned package list; merged into the live file by `install.sh`, not linked |
 | `vision-delegate.json` | Fallback vision models and budget for the `vision-delegate` extension |
 | `keybindings.json` | Key overrides |
-| `models.json` | Extra providers and model overrides (local Ollama and Ollama Cloud) |
+| `models.json` | Extra providers (local Ollama and Ollama Cloud), models added to built-in providers (OpenAI Codex, Z.ai) and model overrides |
 | `extensions/subagents/` | Background subagents with steering, wake-on-complete, fork, a monitor, and native coordinated teams |
 | `extensions/claude-code/` | `claude-code` worker backend for the subagent tools, driving the installed Claude Code CLI |
 | `extensions/command-palette/` | `Ctrl+P` palette over models, sessions, settings and extension commands |

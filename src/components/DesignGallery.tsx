@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { type JSX, Show } from "solid-js";
 import { useDesignOpen } from "../lib/design-history";
 import { hostOf } from "../lib/mesh";
 import { useDesignStore } from "../lib/design-store";
@@ -8,8 +8,13 @@ import { DesignOpenSlot } from "./DesignOpen";
 import { createFontsSettled } from "./DesignFrame";
 import "./DesignCard.css";
 
-/** The Gallery tab's prototypes: every design of this chat, in the order they were made. */
-export function DesignGallery(props: { path: string }) {
+/** The Gallery tab's prototypes: every design of this chat, in the order they were made. The tab draws it only in a
+    chat with a Lookbook run; before the run's first design it is its heading, with the Creative Director's button. */
+export function DesignGallery(props: {
+  path: string;
+  /** The tab's Show in Chat for the card of `runId`, `what` naming the item. */
+  showInChat?(runId: string | undefined, what: string): JSX.Element;
+}) {
   const store = useDesignStore(props.path, hostOf(props.path));
   // Shared with the chat's Lookbook card, and kept in the browser's history.
   const nav = useDesignOpen(props.path, hostOf(props.path));
@@ -31,30 +36,16 @@ export function DesignGallery(props: { path: string }) {
           </button>
         </Show>
       </div>
-      <Show when={fontsSettled()}>
+      <Show when={fontsSettled() && designs().length > 0}>
         <div class="gallery-scroll">
-          <Show
-            when={designs().length > 0}
-            fallback={
-              <Show when={store.view()}>
-                <div class="empty gallery-empty">
-                  <p class="empty-body">
-                    {(store.view()?.runs.length ?? 0) > 0
-                      ? "0 prototypes yet. They show up here once you press Start on the brief."
-                      : "0 designs in this chat. Turn on vis and ask for a Lookbook to make some."}
-                  </p>
-                </div>
-              </Show>
-            }
-          >
-            <DesignTiles
-              designs={designs()}
-              store={store}
-              cacheKey={props.path}
-              class="gallery-grid"
-              onOpen={(label) => nav.open({ kind: "design", label })}
-            />
-          </Show>
+          <DesignTiles
+            designs={designs()}
+            store={store}
+            cacheKey={props.path}
+            class="gallery-grid"
+            onOpen={(label) => nav.open({ kind: "design", label })}
+            foot={(d) => props.showInChat?.(d.runId, `${d.label} ${d.direction}`)}
+          />
         </div>
       </Show>
       <DesignOpenSlot nav={nav} store={store} path={props.path} />

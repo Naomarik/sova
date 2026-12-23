@@ -1,15 +1,15 @@
 import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch, untrack } from "solid-js";
-import type { ExplanationInfo, LightTranscript, SessionInsight, SessionSummary, TranscriptItem, WorkerInfo } from "../../shared/protocol";
+import type { LightTranscript, SessionInsight, SessionSummary, TranscriptItem, WorkerInfo } from "../../shared/protocol";
 import { fetchTranscriptLight } from "../lib/api";
 import { lightAsk, mergeLight, type LightHeld } from "../lib/light-rows";
-import { explainCaption, explainHref, explainInterrupted, explainState, newestFirst } from "../lib/explain";
 import { sessionIdOfPath } from "../lib/links";
 import { absoluteTime, headChipSpend, headChipWords } from "../lib/spend";
-import { activeTab, setActiveTab, toast } from "../lib/ui-state";
+import { activeTab, setActiveTab } from "../lib/ui-state";
 import { capTitle, workerLabel, workerTeam } from "../lib/workers";
 import { latestOnly } from "../lib/latest-only";
 import type { RewindControl } from "../lib/inputs";
 import { paneShares } from "../lib/pane-shares";
+import { followSavedRows, savedRows } from "../lib/saved-rows";
 import { openingTab, TABS, type TabId } from "../lib/pane-tabs";
 import { RemotePaneStatus } from "./RemoteStatus";
 import { ContextTab } from "./ContextTab";
@@ -20,12 +20,11 @@ import { createSessionSpend, SessionUsageTab } from "./SessionUsage";
 import { type AgentsView, SubagentPane } from "./SubagentPane";
 import { TimeSpentTab } from "./TimeSpent";
 import { withKey, type DetailsTabKeyId } from "../commands/keys";
-import { Chip, Icon } from "./ui";
-import { DesignGallery } from "./DesignGallery";
-import { DesignPageAssets } from "./DesignBriefImages";
+import { Icon } from "./ui";
 import { trackSessionPane } from "../lib/time-spent";
 
 const SessionSpec = lazy(() => import("./SessionSpec").then((m) => ({ default: m.SessionSpec })));
+const SessionGallery = lazy(() => import("./SessionGallery").then((m) => ({ default: m.SessionGallery })));
 
 /** The open session's insight, loaded once in App.tsx for the head, the strip and this pane. */
 export interface PaneInsight {
@@ -47,7 +46,7 @@ export type { TabId };
  * axis; Agents is the subagents pane it grew out of; Usage is what the session has spent
  * (SessionUsage); Time Spent is where your time and the agent's went (TimeSpent); Context is what
  * fills its window now (ContextTab); Spec is how this session used the spec (SessionSpec); Gallery
- * shows this chat's prototypes above its /explain pages. The tab is kept per session path; with
+ * is what this chat showed or made, by kind (SessionGallery). The tab is kept per session path; with
  * none kept, it opens on Agents while a worker is working, else on Session — never on Usage, which
  * its tab and the head's token chip open, nor on Time Spent, Context or Spec. Read-only throughout,
  * except the Timeline's rewind, which goes through the chat.
@@ -90,15 +89,22 @@ export function SessionPane(props: {
   // asking only for the rows after the last one held (src/lib/light-rows), with one read in flight at a
   // time (a change during it asks for one more); closing the pane aborts the one still on its way.
   const [items, setItems] = createSignal<TranscriptItem[] | null>(null);
+  /** Why the first read failed; a later one that fails leaves the rows held as they are. */
+  const [itemsFailed, setItemsFailed] = createSignal<string | null>(null);
   let held: LightHeld = { items: null };
   const itemReads = latestOnly<LightTranscript>({
     load: (signal) => fetchTranscriptLight(props.path, lightAsk(held) ?? undefined, signal),
     apply: (answer) => {
       held = mergeLight(held, answer);
       setItems(held.items);
+      setItemsFailed(null);
     },
+    fail: (error) => setItemsFailed(error instanceof Error ? error.message : String(error)),
   });
-  const loadItems = () => itemReads.trigger();
+  const loadItems = () => {
+    itemReads.trigger();
+    saves.caughtUp();
+  };
   createEffect(on(() => props.insight.changed, () => loadItems()));
   createEffect(on(() => props.rewound?.changed, (changed) => changed && props.rewound?.path === props.path && loadItems(), { defer: true }));
   onCleanup(() => itemReads.abort());
@@ -118,6 +124,14 @@ export function SessionPane(props: {
   // the reader when the last worker finished.
   const fallback: TabId = untrack(working) > 0 ? "agents" : "session";
   const tab = (): TabId => openingTab(activeTab(props.path), fallback);
+
+  // The Gallery follows a run as it goes: while it is on screen, a reply or a tool finishing in the chat reads the
+  // rows after the last one held. The other tabs wait for the run to settle (insight.changed), as they always have.
+  const [pageSeen, setPageSeen] = createSignal(!document.hidden);
+  const hearPage = () => setPageSeen(!document.hidden);
+  document.addEventListener("visibilitychange", hearPage);
+  onCleanup(() => document.removeEventListener("visibilitychange", hearPage));
+  const saves = followSavedRows({ saved: () => savedRows(props.path), watched: () => tab() === "gallery" && pageSeen(), read: () => itemReads.trigger() });
 
   /** The Agents tab's half in a narrow pane (list or one worker), kept across tab switches for
       as long as the pane is open. */
@@ -281,7 +295,19 @@ export function SessionPane(props: {
             </Suspense>
           </Match>
           <Match when={tab() === "gallery"}>
-            <GalleryTab path={props.path} insight={props.insight} now={props.now} />
+            <Suspense fallback={null}>
+              <SessionGallery
+                path={props.path}
+                items={items()}
+                failed={itemsFailed()}
+                explanations={props.insight.data?.explanations ?? []}
+                pending={props.insight.pending}
+                summary={props.summary}
+                workers={workers().length > 0}
+                now={props.now}
+                onClose={props.onClose}
+              />
+            </Suspense>
           </Match>
         </Switch>
       </div>
@@ -340,82 +366,5 @@ function SessionTab(props: {
         )}
       </Show>
     </div>
-  );
-}
-
-// ---- Gallery ----------------------------------------------------------------------------------
-
-/**
- * This session's /explain pages, newest first, as text rows: the Explanations page (from the
- * insight strip) owns thumbnails, and both open the same page through `explainHref`. Read off the shared insight.
- */
-function GalleryTab(props: { path: string; insight: PaneInsight; now: number }) {
-  const items = () => newestFirst(props.insight.data?.explanations ?? []);
-  return (
-    <div class="session-panel-scroll" tabindex="0">
-      <DesignGallery path={props.path} />
-      <DesignPageAssets path={props.path} />
-      <h3 class="text-eyebrow gallery-explanations">Explanations</h3>
-      <Show
-        when={items().length > 0}
-        fallback={
-          <Show when={!props.insight.pending}>
-            <div class="empty subagents-empty">
-              <p class="empty-title">0 explanations in this session.</p>
-              <p class="empty-body">
-                Run <code>/explain &lt;topic&gt;</code> to add one.
-              </p>
-            </div>
-          </Show>
-        }
-      >
-        <ul class="list explain-list" aria-label="Explanations">
-          <For each={items()}>{(item) => <ExplainRow item={item} now={props.now} />}</For>
-        </ul>
-      </Show>
-    </div>
-  );
-}
-
-/**
- * One explanation, in ExplainCard's three states: ok links out; failed (`error`) wrote no page, so
- * it is not a link and states its reason; noted (`note`) links out and carries the note.
- */
-function ExplainRow(props: { item: ExplanationInfo; now: number }) {
-  const state = () => explainState(props.item);
-  const body = () => (
-    <span class="list-main">
-      <span class="list-title">{props.item.topic}</span>
-      <Show when={props.item.summary}>
-        <span class="explain-row-summary">{props.item.summary}</span>
-      </Show>
-      <span class="list-meta">{explainCaption(props.item, props.now)}</span>
-      <Show when={state() === "failed"}>
-        <span class="explain-row-state">{props.item.error}</span>
-      </Show>
-      <Show when={state() === "noted"}>
-        <span class="explain-row-state text-muted">{props.item.note}</span>
-      </Show>
-    </span>
-  );
-  return (
-    <li>
-      <Show
-        when={state() !== "failed"}
-        fallback={
-          <div class="list-row explain-row">
-            {body()}
-            <Show when={explainInterrupted(props.item)} fallback={<Chip tone="error">Failed</Chip>}>
-              <Chip tone="warn">Interrupted</Chip>
-            </Show>
-          </div>
-        }
-      >
-        <a class="list-row list-row-interactive explain-row" href={explainHref(props.item.id)}>
-          <span class="visually-hidden">Explanation: </span>
-          {body()}
-        </a>
-      </Show>
-    </li>
   );
 }

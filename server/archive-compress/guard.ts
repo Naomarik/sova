@@ -15,8 +15,8 @@
  *
  * Left to their own routes: Clean Up (deletes it), a Transport's start (refuses it in its own words), Archive/Unarchive (Unarchive is the one unpack in place, Archive
  * of it is refused), a draft's save (PUT /api/sessions/draft: Sova's draft store, by the chat's id, never its files; the
- * composer's last save as it closes lands after the Archive that compressed it), and the transcript's reads (GET /api/transcript, /api/transcript/tool, which read through
- * readablePath). Free while nothing is compressed (the store is checked first, from memory).
+ * composer's last save as it closes lands after the Archive that compressed it), and the transcript's reads (GET /api/transcript, /api/transcript/tool) and a document's
+ * (GET /api/sessions/file), which read through readablePath. Free while nothing is compressed (the store is checked first, from memory).
  */
 import type { Context, MiddlewareHandler } from "hono";
 import { ARCHIVED_REFUSAL } from "../archived-sessions";
@@ -30,7 +30,7 @@ import { type CompressedView, endView, withView } from "./view";
     draft's save, which writes only Sova's draft store (server/drafts.ts), never anything of the chat. */
 const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
 const OWN_ACTS = new Set(["POST /api/transport", "PUT /api/sessions/draft"]);
-const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
+const READS = new Set(["/api/transcript", "/api/transcript/tool", "/api/sessions/file"]);
 /** The one route whose body is raw bytes Sova buffers itself (an image): never read here, its chat is named in its
     query (`?draft=`), which is checked. Every other body is read whatever its Content-Type says: the routes read
     JSON regardless of the header, and a body that isn't JSON names nothing. */

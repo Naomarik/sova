@@ -9,6 +9,7 @@ import {
   onMount,
   Show,
   useContext,
+  type JSX,
 } from "solid-js";
 import type {
   DesignChatView,
@@ -509,6 +510,8 @@ export function DesignTiles(props: {
   cacheKey: string;
   onOpen(label: string): void;
   class?: string;
+  /** One more control at a tile's foot: the Gallery tab's Show in Chat. */
+  foot?(d: DesignRecord): JSX.Element;
 }) {
   const sameList = (a: readonly string[], b: readonly string[]) =>
     a.length === b.length && a.every((x, i) => x === b[i]);
@@ -526,6 +529,7 @@ export function DesignTiles(props: {
           store={props.store}
           cacheKey={props.cacheKey}
           onOpen={() => props.onOpen(label)}
+          foot={props.foot}
         />
       )}
     </Show>
@@ -816,6 +820,7 @@ export function DesignTile(props: {
   store: DesignStore;
   cacheKey: string;
   onOpen(): void;
+  foot?(d: DesignRecord): JSX.Element;
 }) {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -958,6 +963,7 @@ export function DesignTile(props: {
             />
           </Show>
         </div>
+        {props.foot?.(props.d)}
       </div>
     </article>
   );

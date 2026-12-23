@@ -158,6 +158,12 @@ export interface OwnDrawing {
   data: unknown;
 }
 
+const TITLE_LINE = /^title:\s*(.*)$/;
+
+/** The title a fence of an own kind gives its figure: an optional `title:` first line. Read without the kind's
+    declaration, for a list that names drawings it doesn't draw (the Gallery's). */
+export const ownDrawingTitle = (body: string): string | undefined => TITLE_LINE.exec(body.split("\n", 1)[0]!)?.[1]!.trim().slice(0, 200) || undefined;
+
 /**
  * A `vis <owner>.<name>` fence's body read against its kind: an optional `title:` first line and
  * `caption:` last line (as Sova's kinds have), then the text, or JSON that fits the kind's shape.
@@ -168,13 +174,9 @@ export function parseOwnDrawing(decl: Pick<DrawingDecl, "kind" | "accepts" | "da
   const lines = body.replace(/\n$/, "").split("\n");
   let first = 0;
   let last = lines.length;
-  let title: string | undefined;
+  const title = ownDrawingTitle(body);
   let caption: string | undefined;
-  const t = /^title:\s*(.*)$/.exec(lines[0] ?? "");
-  if (t) {
-    title = t[1]!.trim().slice(0, 200) || undefined;
-    first = 1;
-  }
+  if (TITLE_LINE.test(lines[0]!)) first = 1;
   const c = last > first ? /^caption:\s*(.*)$/.exec(lines[last - 1] ?? "") : null;
   if (c) {
     caption = c[1]!.trim().slice(0, 200) || undefined;

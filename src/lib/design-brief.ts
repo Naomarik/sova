@@ -109,6 +109,18 @@ export function assetsOfRun(catalogue: Pick<DesignAssetCatalogue, "assets" | "ca
   return out;
 }
 
+/**
+ * The run a page asset came from, for the Gallery's Show in Chat: the newest page capture that brought it in and names
+ * its run; for an image of yours, the newest run it was attached to; else, nothing recording one, the newest run.
+ */
+export function runOfAsset(catalogue: Pick<DesignAssetCatalogue, "captures">, runs: readonly Pick<DesignRun, "id" | "images" | "createdAt">[], asset: Pick<DesignAsset, "name" | "source">): string | undefined {
+  const newest = <T>(list: readonly T[], at: (x: T) => string): T | undefined => list.reduce<T | undefined>((a, b) => (a && at(a) > at(b) ? a : b), undefined);
+  const captured = newest(catalogue.captures.filter((c) => c.runId && c.names.includes(asset.name)), (c) => c.at)?.runId;
+  if (captured) return captured;
+  const attached = asset.source === "yours" ? runs.filter((r) => r.images?.includes(asset.name)) : [];
+  return newest(attached.length ? attached : runs, (r) => r.createdAt)?.id;
+}
+
 /** Whether an image is used: a click not yet confirmed first, then the brief's word; an image not listed is used. */
 export const imageUsed = (brief: Pick<DesignBrief, "imageUse"> | undefined, held: Readonly<Record<string, boolean>>, name: string): boolean => held[name] ?? brief?.imageUse?.[name]?.use !== false;
 

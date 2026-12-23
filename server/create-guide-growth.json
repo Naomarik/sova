@@ -528,6 +528,7 @@
    "session.workers.checks": "scripts",
    "session.context": "scripts",
    "session.context.file": "scripts",
+   "session.file": "scripts",
    "session.group.list": "scripts",
    "session.group.create": "scripts",
    "session.group.rename": "scripts",

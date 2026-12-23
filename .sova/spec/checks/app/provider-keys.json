@@ -649,6 +649,36 @@
     ],
     "note": "Rewritten from tabs to one page of provider parts (plan a12): folds drawn while reading, Antigravity only with Experimental's switch on, a link opens and scrolls without changing the remembered part, reads coalesce per endpoint, bodies kept once seen, a closed part drops a typed key; checked against src/lib/accounts-parts.tsx, src/components/AccountsSettings.tsx and src/lib/accounts-screen.tsx at 7fc52f0bf; tests accounts-provider-on-open.test.ts, settings-kit-accounts.test.ts and server/forms-accounts-browser.integration.test.ts; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
   },
+  "§app.provider-keys/zai-glm": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T11:55:24.878Z",
+    "commit": "cefe5285143553b4808e8413d171dee30a71a8e9",
+    "recordSha": "8c9bd342589743d21668b795ec8065c2dc601bb47dc2f208934755c53f4d3079",
+    "wordsSha256": "3c7f741086e31d8de1f3065d13a30c5051c96a5c3fb5525e39898fc4a2ca191d",
+    "files": [
+      {
+        "path": "pi-config/models.json",
+        "state": "present",
+        "sha256": "859bfcb7b97ef38d9aca879bd759fff02fe1eaa5613ec97f914dedfd7ae571be"
+      },
+      {
+        "path": "server/harness/pi/models-json.test.ts",
+        "state": "present",
+        "sha256": "6813677469cfdf86e31191113f46925911a5f946ff563ae319a4e229f3c2a10e"
+      },
+      {
+        "path": "shared/design-models.test.ts",
+        "state": "present",
+        "sha256": "3d8ad11be1215df05c3e45ecc6bc95569138136382d5a3b94d9bd98dcba7ea93"
+      },
+      {
+        "path": "shared/design-models.ts",
+        "state": "present",
+        "sha256": "ad95f982a1080fb57b11a25927b215d6b13bf0882b3d24744059ca132e2d4c94"
+      }
+    ],
+    "note": "At 6882ce598: entry and rank read against the promise; typecheck, build, unit tier and changed integration tests pass; in a hermetic copy GLM-5.4 was listed with 1M context, low/high/max and images, answered, read a screenshot, used tools and was priced at the stated rates"
+  },
   "§app/provider-keys": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",

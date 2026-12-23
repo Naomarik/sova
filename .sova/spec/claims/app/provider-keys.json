@@ -265,6 +265,24 @@
     },
     "evidence": "verified"
   },
+  "§app.provider-keys/zai-glm": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "pi-config/models.json",
+      "server/harness/pi/models-json.test.ts",
+      "shared/design-models.ts",
+      "shared/design-models.test.ts"
+    ],
+    "requires": [
+      "§app.provider-keys/effects"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T11:30Z",
+      "source": "pi-session:5ea021d2-c2c6-4f7b-b09d-bb4e6356c2f9#8255bbd8"
+    }
+  },
   "§app/provider-keys": {
     "kind": "surface",
     "authority": "accepted",

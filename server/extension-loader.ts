@@ -17,7 +17,7 @@ import { extensionDataDir, forgetRanCode, forgetStartNotesForTest, freePort, kee
 import { releaseViewWaiters } from "./card-views";
 import { cardOwnersChanged, closeCardsOfExtension, drawingOwner, setCardsTrusted } from "./transcript-cards";
 import { forgetLinkTrust } from "./extension-link-trust";
-import { bumpDevRev, devExtensions, devModeOffered, devModeOn, devPagesOf, devRecordFor, devRecordOf, forgetDevMode, noteDevChange, noteListedFolders, recordDevMode, setDevLine } from "./extension-dev";
+import { bumpDevRev, devExtensions, devModeOffered, devModeOn, devPagesOf, devRecordFor, devRecordOf, devStoreRefusal, forgetDevMode, noteDevChange, noteListedFolders, recordDevMode, setDevLine } from "./extension-dev";
 
 export class LoaderRefusal extends Error {
   constructor(message: string, readonly status: 400 | 404 | 409, readonly code?: string) {
@@ -161,11 +161,17 @@ function oneAtATime<T>(id: string, fn: () => Promise<T>): Promise<T> {
 }
 const stopOne = (id: string): Promise<void> => oneAtATime(id, () => stopProgram(id));
 
-/** Whether it started one. `only`: start this program code and no other (the pass, in Development mode). */
-async function startNow(raw: Record<string, unknown>, restart: boolean, you: boolean, only?: string): Promise<boolean> {
+/** Your Stops and Turn Offs, counted: one that comes while your start is still reading the files is the later word. */
+const stops = new Map<string, number>();
+const stopsOf = (id: string): number => stops.get(id) ?? 0;
+const noteStop = (id: string): void => void stops.set(id, stopsOf(id) + 1);
+
+/** Whether it started one. `you`: your own click, as it stood then (stopsOf); absent, not yours. `only`: start this program code and no other (the pass, in Development mode). */
+async function startNow(raw: Record<string, unknown>, restart: boolean, you?: number, only?: string): Promise<boolean> {
   const id = raw.id as string;
   if (restart) await stopProgram(id);
-  if (you) {
+  if (you !== undefined) {
+    if (you !== stopsOf(id)) return false;
     stopped.delete(id);
     recentStarts.delete(id);
   }
@@ -231,9 +237,9 @@ function settleProgram(raw: Record<string, unknown>): Promise<void> {
 }
 
 /** Your own start, restart or approval: it clears a stop and the count of recent starts. */
-function startIfProgram(raw: Record<string, unknown>, restart: boolean): Promise<void> {
+function startIfProgram(raw: Record<string, unknown>, restart: boolean, asked = stopsOf(raw.id as string)): Promise<void> {
   if (!hasRun(raw) || typeof raw.api !== "string") return Promise.resolve();
-  return oneAtATime(raw.id as string, async () => void (await startNow(raw, restart, true)));
+  return oneAtATime(raw.id as string, async () => void (await startNow(raw, restart, asked)));
 }
 
 /** Review, of a folder: the one reason it can't be used, or all it states, at the version Install must carry back. */
@@ -343,6 +349,7 @@ export async function chooseFolder(id: string, folder: string, version: unknown)
 export async function turnOn(id: string): Promise<void> {
   const l = listedExtension(id);
   if (!l) throw new LoaderRefusal("No such extension.", 404);
+  const asked = stopsOf(id);
   setOff(id, false);
   if (devModeOn(id)) {
     // On first, then the files as they are: a Turn Off that comes while they are read is the later word.
@@ -350,7 +357,7 @@ export async function turnOn(id: string): Promise<void> {
     await acceptEdits(id, true).catch((err: unknown) => console.warn(`[extensions] ${id}: its edit wasn't accepted: ${(err as Error).message}`));
   }
   const now = listedExtension(id);
-  const started = now?.state === "on" ? startIfProgram(now.raw, false) : Promise.resolve();
+  const started = now?.state === "on" ? startIfProgram(now.raw, false, asked) : Promise.resolve();
   activeMoved();
   await started;
 }
@@ -358,6 +365,7 @@ export async function turnOn(id: string): Promise<void> {
 export async function turnOff(id: string): Promise<void> {
   if (!listedExtension(id)) throw new LoaderRefusal("No such extension.", 404);
   setOff(id, true);
+  noteStop(id);
   activeMoved();
   stopped.delete(id);
   await stopOne(id);
@@ -369,13 +377,15 @@ export async function programAction(id: string, action: unknown): Promise<void> 
   if (!l) throw new LoaderRefusal("No such extension.", 404);
   if (action === "stop") {
     stopped.add(id);
+    noteStop(id);
     await stopOne(id);
     return;
   }
   if (action !== "start" && action !== "restart" && action !== "reload") throw new LoaderRefusal("Expected action: start, restart, reload or stop.", 400, "invalid");
+  const asked = stopsOf(id);
   if (devModeOn(id) && action !== "start") {
     if (l.state !== "on") throw new LoaderRefusal("This extension isn't on, so its program won't start.", 409, "invalid");
-    const r = await reload(id, { restart: true, by: action });
+    const r = await reload(id, { restart: true, by: action, asked });
     const why = r.unusable ?? r.error;
     if (why && action === "reload") throw new LoaderRefusal(why, 409, "invalid");
     return;
@@ -388,7 +398,7 @@ export async function programAction(id: string, action: unknown): Promise<void> 
     // Your own start runs the files as they are.
     await acceptEdits(id, true);
     const now = listedExtension(id);
-    if (now?.state === "on") await startIfProgram(now.raw, false);
+    if (now?.state === "on") await startIfProgram(now.raw, false, asked);
     return;
   }
   if (!named()) {
@@ -398,7 +408,7 @@ export async function programAction(id: string, action: unknown): Promise<void> 
       throw new LoaderRefusal(CHANGED, 409, "changed");
     }
   }
-  await startIfProgram(l.raw, action === "restart");
+  await startIfProgram(l.raw, action === "restart", asked);
 }
 
 /** What Remove and an entry leaving the list by hand both do. */
@@ -545,7 +555,7 @@ const watchProgram = (id: string): Promise<void> =>
       setCodeReading(id, { sig: v.sig, code: v.code });
       if (approvalOf(id)?.code !== v.code) return;
     }
-    await startNow(l.raw, false, false, only).catch((err) => console.warn(`[extensions] ${id}: start failed: ${(err as Error).message}`));
+    await startNow(l.raw, false, undefined, only).catch((err) => console.warn(`[extensions] ${id}: start failed: ${(err as Error).message}`));
   });
 
 // ---- the background pass -------------------------------------------------------------------------
@@ -751,6 +761,7 @@ async function reconcileUnits(): Promise<void> {
 /** Tests: as a fresh process. */
 export function resetLoaderForTest(): void {
   stopped.clear();
+  stops.clear();
   notFound.clear();
   startedAt.clear();
   recentStarts.clear();
@@ -784,6 +795,8 @@ function forgetDevNotes(id: string): void {
 }
 
 function needDevOffered(): void {
+  const newer = devStoreRefusal();
+  if (newer) throw new LoaderRefusal(newer, 409, "dev");
   if (!devModeOffered()) throw new LoaderRefusal("This server's extensions come from a list its environment names, so development mode isn't needed here. Nothing was changed.", 409, "dev");
 }
 
@@ -831,7 +844,7 @@ async function endDevMode(id: string): Promise<void> {
     if (!hasRun(l.raw)) return isUp(await programStatus(id)) ? stopProgram(id) : undefined;
     if (ranCodeOf(id)?.code === (await programCodeOf(l.raw))) return;
     if (approvalOf(id)?.code !== (await versionOfRaw(l.raw)).code) return;
-    await startNow(l.raw, true, false).catch((err: unknown) => console.warn(`[extensions] ${id}: start failed: ${(err as Error).message}`));
+    await startNow(l.raw, true).catch((err: unknown) => console.warn(`[extensions] ${id}: start failed: ${(err as Error).message}`));
   });
 }
 
@@ -974,7 +987,7 @@ interface Reloaded {
  * and runs the files even while the description can't be used; a reload starts nothing you stopped. Only the AI's is
  * held to the limit of starts.
  */
-async function reload(id: string, { restart, by }: { restart: boolean; by: "ai" | "reload" | "restart" }): Promise<Reloaded> {
+async function reload(id: string, { restart, by, asked = stopsOf(id) }: { restart: boolean; by: "ai" | "reload" | "restart"; asked?: number }): Promise<Reloaded> {
   const you = by === "restart";
   // A list that can't be written is told as its reason, below.
   await acceptEdits(id, true).catch((err: unknown) => {
@@ -990,13 +1003,13 @@ async function reload(id: string, { restart, by }: { restart: boolean; by: "ai" 
       if (isUp(st)) await stopProgram(id);
       return { restarted: false };
     }
-    if (!you && stopped.has(id)) return { restarted: false, held: "stop" };
+    if (you ? asked !== stopsOf(id) : stopped.has(id)) return { restarted: false, held: "stop" };
     if (heldForMove.has(id)) return { restarted: false, error: "Sova is moving your chats, so its program starts again when that is done." };
     const ran = ranCodeOf(id);
     if (!restart && isUp(st) && ran && ran.code === (await programCodeOf(l.raw)) && asStarted(l.raw, st)) return { restarted: false };
     if (by === "ai" && (recentStarts.get(id) ?? []).filter((t) => Date.now() - t < START_WINDOW_MS).length >= START_BURST) return { restarted: false, held: "limit" };
     try {
-      const restarted = await startNow(l.raw, true, you);
+      const restarted = await startNow(l.raw, true, you ? asked : undefined);
       const missing = notFound.get(id)?.message;
       return { restarted, ...(!restarted && missing ? { error: missing } : {}) };
     } catch (err) {

@@ -279,6 +279,35 @@ for (const driver of DRIVERS) {
       await x.remove();
     });
 
+    for (const tick of [true, false])
+      test(`${tick ? "in" : "outside"} the mode, a Stop or a Turn Off that comes while your Start or Restart Program still reads the folder is the later word`, { timeout: 90_000 }, async () => {
+        const x = await developing({}, tick);
+        for (let i = 0; i < 3000; i++) writeFileSync(join(x.folder, "web", `f${i}.js`), "1");
+        if (!tick) {
+          const r = await loader.reviewEntry(x.id);
+          assert.ok(r.ok);
+          await loader.approveExtension(x.id, r.review.version);
+        }
+        for (const action of ["start", "restart"])
+          for (const later of [() => loader.programAction(x.id, "stop"), () => loader.turnOff(x.id)]) {
+            await loader.programAction(x.id, "stop");
+            // Its files' times move, so they are read again, whole.
+            for (let i = 0; i < 3000; i++) writeFileSync(join(x.folder, "web", `f${i}.js`), "1");
+            const mine = loader.programAction(x.id, action).catch(() => {});
+            for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+            assert.equal(await x.up(), false, "still reading");
+            await later();
+            await mine;
+            assert.equal(await x.up(), false, `${action}, then ${later}`);
+            await passes();
+            assert.equal(await x.up(), false, `${action}, then ${later}, and after passes`);
+            if (x.raw().off) await loader.turnOn(x.id);
+            else await loader.programAction(x.id, "start");
+            await until("your next word starts it", async () => !!(await x.now()));
+          }
+        await x.remove();
+      });
+
     test("while its description can't be used a reload restarts nothing; your Restart runs the files with the last good command", { timeout: 90_000 }, async () => {
       const x = await developing({ backend: { run: ["node", "s.mjs", "--good"] } });
       const first = await x.pid();

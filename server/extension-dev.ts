@@ -110,9 +110,15 @@ export function devExtensions(root = stateRoot()): { id: string; title: string; 
   });
 }
 
-function write(dev: Record<string, unknown>): void {
+/** Why nothing can be turned on in the file as it is: a newer Sova's is never written over. */
+export function devStoreRefusal(): string | null {
   const doc = devDoc(extensionDevFile());
-  if (isRecord(doc) && typeof doc.version === "number" && doc.version > 1) throw new Error("A newer Sova wrote extension-dev.json, so this one leaves it as it is.");
+  return isRecord(doc) && typeof doc.version === "number" && doc.version > 1 ? "A newer Sova wrote the list of extensions in development mode, so this one leaves it as it is. Nothing was changed." : null;
+}
+
+function write(dev: Record<string, unknown>): void {
+  const newer = devStoreRefusal();
+  if (newer) throw new Error(newer);
   mkdirSync(dirname(extensionDevFile()), { recursive: true });
   writeJsonStore(extensionDevFile(), { version: 1, dev }, { mode: 0o600, pretty: true });
 }

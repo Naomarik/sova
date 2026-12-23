@@ -187,6 +187,24 @@ describe("who turns it on and off", () => {
   });
 });
 
+test("a newer Sova's store refuses the switch and the tick before anything is approved or listed", async () => {
+  const folder = folderOf();
+  const newer = JSON.stringify({ version: 2, dev: {} });
+  writeFileSync(dev.extensionDevFile(), newer);
+  const tick = await install(folder, { dev: true });
+  assert.equal(tick.status, 409);
+  assert.match(await errorOf(tick), /newer Sova/);
+  assert.deepEqual([ext.listedExtension("notes"), gate.approvalOf("notes")], [undefined, undefined]);
+  assert.equal((await install(folder)).status, 200, "without the tick it installs");
+  assert.equal((await turn(true)).status, 409);
+  writeFileSync(join(folder, "dist", "index.html"), "<p>second");
+  await loader.loaderPass();
+  const was = gate.approvalOf("notes");
+  assert.equal((await post("/api/extensions/notes/approve", { version: await reviewed({ id: "notes" }), dev: true })).status, 409);
+  assert.deepEqual(gate.approvalOf("notes"), was);
+  assert.equal(readFileSync(dev.extensionDevFile(), "utf8"), newer);
+});
+
 describe("an edit to its folder is accepted by itself", () => {
   test("a page edit: never Changed, its page on, and what is recorded is the version on disk", async () => {
     const folder = await developing();

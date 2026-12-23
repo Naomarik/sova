@@ -79,7 +79,7 @@ const OWNER_MODULE = "server/extension-dev";
 /** The read point and the readers built on it. */
 const READ_POINT = ["devModeInForce", "devRecordFor", "devRecordOf", "devModeOn", "devExtensions"];
 /** What any module may take from the owner beside the read point: the answers' types, where the mode is offered, the file's name, the lines its row and page read, and a page's wait. */
-const ANY = ["DevModeInForce", "DevRecord", "DevRev", "devModeOffered", "extensionDevFile", "devLineOf", "devRevAt", "devPagesOf"];
+const ANY = ["DevModeInForce", "DevRecord", "DevRev", "devModeOffered", "devStoreRefusal", "extensionDevFile", "devLineOf", "devRevAt", "devPagesOf"];
 /** Modules that may take more from the owner, the names, and why. */
 const PER: Record<string, { names: string[]; why: string }> = {
   "server/extension-loader.ts": { names: ["recordDevMode", "forgetDevMode", "noteDevChange", "noteListedFolders", "setDevLine", "bumpDevRev"], why: "the switch, an accepted edit and a reload, and what ends the mode" },

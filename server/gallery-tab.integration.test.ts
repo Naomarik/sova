@@ -277,7 +277,7 @@ test("a tool's picture is landed on in a folded run and among hidden tool steps,
   }
 });
 
-test("while a run goes on, a finished tool's picture and a finished reply's drawing are listed in place and landed on; streamed words read nothing", async () => {
+test("while a run goes on, a finished tool's picture and a finished reply's drawing are listed in place and landed on; streamed words read nothing, nor does a tab nobody sees", async () => {
   const file = PATH.replace("aa.jsonl", "ab.jsonl");
   copyFileSync(PATH, file);
   const page = await open(1440, { file });
@@ -316,6 +316,19 @@ test("while a run goes on, a finished tool's picture and a finished reply's draw
     page.say({ type: "message.end", role: "assistant", entryId: "drawn", stop: "ok", parts: [{ kind: "text", text: flow("Just drawn") }] });
     await showInChat(page, "Just drawn").waitFor({ timeout: 15_000 });
     assert.match((await jump(page, "Just drawn")).text, /Just drawn/);
+
+    // Behind another tab nothing is read; coming back brings what was missed.
+    await page.locator("#session-tab-session").click();
+    const away = reads();
+    save("later", "drawn", { ...reply, content: [{ type: "text", text: flow("While away") }] });
+    page.say({ type: "message.start", role: "assistant", model: "t/m", parts: [] });
+    page.say({ type: "message.end", role: "assistant", entryId: "later", stop: "ok", parts: [{ kind: "text", text: flow("While away") }] });
+    await page.locator('#transcript .md-vis:has-text("While away")').waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(3_000);
+    assert.equal(reads(), away, "no read for a list nobody sees");
+    await page.locator("#session-tab-gallery").click();
+    await showInChat(page, "While away").waitFor({ timeout: 15_000 });
+    assert.equal(reads(), away + 1, "one read catches up");
 
     page.say({ type: "run.settled" });
     await page.locator('#transcript .entry[data-entry^="drawn"]').waitFor({ timeout: 15_000 });

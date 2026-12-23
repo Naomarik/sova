@@ -78,6 +78,7 @@ export const EXTENSIONS = screen("extensions", {
         note: "an edit to its folder is accepted without a review, new requests included; its program runs the edit only from the next reload",
         by: ["server/extension-loader.ts"],
       },
+      { context: "open-chats", when: "next-message", note: "a chat working in its folder has the extension_dev tool, to reload it and read its state and log; without one in the mode no chat has it", by: ["server/extension-dev-tool.ts"] },
       { context: "mesh", when: "at-once", note: "it can't be let to link computers without asking meanwhile", by: ["server/extension-link-trust.ts"] },
     ],
   }),
@@ -112,7 +113,7 @@ export const EXTENSIONS = screen("extensions", {
     id: "extensions.program",
     label: "Start",
     words: ["Restart Program", "program", "Stopped", "Running"],
-    effects: [{ context: "extensions", when: "at-once", note: "starts or restarts its program, only while it is what you approved", by: ["server/extension-loader.ts"] }],
+    effects: [{ context: "extensions", when: "at-once", note: "starts or restarts its program, only while it is what you approved; in development mode the files as they are", by: ["server/extension-loader.ts"] }],
   }),
   "extensions.remove": action({
     id: "extensions.remove",

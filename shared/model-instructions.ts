@@ -9,8 +9,8 @@
 //                                                  bad value, naming it.
 // Both answer 409 while the saved file can't be read or is a newer Sova's: a save would be refused, so nothing is shown.
 
+import { EXTRA_PROMPT_MAX } from "./extra-prompt-max";
 import { problemOf, type TextRule } from "./form-rules";
-import { EXTRA_PROMPT_MAX } from "./overseer-limits";
 
 /** Which of a model's two texts. */
 export const INSTRUCTION_FIELDS = ["main", "subagents"] as const;

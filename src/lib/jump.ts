@@ -186,6 +186,20 @@ export function jumpWhenArrived(entryId: string, path: string | null | undefined
   return "waiting";
 }
 
+// ---- Show in Chat: a row's own part --------------------------------------------------------------
+
+/** What a Show in Chat lands on: a row the chat draws, or its `index`-th drawing or picture. */
+export interface JumpTarget {
+  rowId: string;
+  part?: "drawing" | "image";
+  index?: number;
+}
+
+/** `jumpWhenArrived` for a target: what hides it is opened first, and it lands on the part. */
+export function jumpToTarget(target: JumpTarget, path: string | null | undefined, missing: () => void): "jumped" | "waiting" | "missing" {
+  return jumpWhenArrived(target.rowId, path, missing);
+}
+
 // ---- A jump asked for before the session is on screen ------------------------------------------
 
 /** How long an unclaimed request waits for its session's transcript before it is dropped. */

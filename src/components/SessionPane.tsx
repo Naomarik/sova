@@ -9,6 +9,7 @@ import { capTitle, workerLabel, workerTeam } from "../lib/workers";
 import { latestOnly } from "../lib/latest-only";
 import type { RewindControl } from "../lib/inputs";
 import { paneShares } from "../lib/pane-shares";
+import { followSavedRows, savedRows } from "../lib/saved-rows";
 import { openingTab, TABS, type TabId } from "../lib/pane-tabs";
 import { RemotePaneStatus } from "./RemoteStatus";
 import { ContextTab } from "./ContextTab";
@@ -100,7 +101,10 @@ export function SessionPane(props: {
     },
     fail: (error) => setItemsFailed(error instanceof Error ? error.message : String(error)),
   });
-  const loadItems = () => itemReads.trigger();
+  const loadItems = () => {
+    itemReads.trigger();
+    saves.caughtUp();
+  };
   createEffect(on(() => props.insight.changed, () => loadItems()));
   createEffect(on(() => props.rewound?.changed, (changed) => changed && props.rewound?.path === props.path && loadItems(), { defer: true }));
   onCleanup(() => itemReads.abort());
@@ -120,6 +124,14 @@ export function SessionPane(props: {
   // the reader when the last worker finished.
   const fallback: TabId = untrack(working) > 0 ? "agents" : "session";
   const tab = (): TabId => openingTab(activeTab(props.path), fallback);
+
+  // The Gallery follows a run as it goes: while it is on screen, a reply or a tool finishing in the chat reads the
+  // rows after the last one held. The other tabs wait for the run to settle (insight.changed), as they always have.
+  const [pageSeen, setPageSeen] = createSignal(!document.hidden);
+  const hearPage = () => setPageSeen(!document.hidden);
+  document.addEventListener("visibilitychange", hearPage);
+  onCleanup(() => document.removeEventListener("visibilitychange", hearPage));
+  const saves = followSavedRows({ saved: () => savedRows(props.path), watched: () => tab() === "gallery" && pageSeen(), read: () => itemReads.trigger() });
 
   /** The Agents tab's half in a narrow pane (list or one worker), kept across tab switches for
       as long as the pane is open. */

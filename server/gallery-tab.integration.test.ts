@@ -1,0 +1,373 @@
+// The session pane's Gallery tab in a real Chrome: the app's own build, every request
+// answered here (no server, no network). The chat's rows, light list and pictures come from the server's own readers
+// over one made-up session file, so what the tab lists and where it lands is what a real chat gives.
+// Show in Chat brings the item itself into view with no toast: a picture and a drawing the page had not loaded, a
+// picture in a folded run, one among hidden tool steps (the setting stays), each of two drawings in one long reply; the
+// pane closes under 1280 px only. The viewer steps across messages. An older host's rows, a chat on another computer
+// and a chat with a Lookbook each draw as they should. Which items qualify is src/lib/gallery.test.ts.
+// Chrome or Chromium must be installed (as the tour tests).
+import { dropScratchAgentDir, scratchAgentDir } from "./testing/scratch-agent-dir"; // first: the agent dir before product modules load
+import assert from "node:assert/strict";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, normalize } from "node:path";
+import { after, before, test } from "node:test";
+import { crc32, deflateSync } from "node:zlib";
+import type { Browser, Locator, Page } from "playwright-core";
+import type { DesignChatView } from "../shared/design";
+import type { SessionSummary, TranscriptItem } from "../shared/protocol";
+import { WIRE_AREAS } from "../shared/wire-areas";
+import { builtApp } from "./built-app.test.helper";
+
+const { launchTourBrowser } = await import("./tours/browser");
+const { transcriptLight, transcriptRows } = await import("./transcript-rows");
+const { transcriptImage } = await import("./transcript-image");
+
+const ORIGIN = "http://sova.test";
+const dist = await builtApp();
+let browser: Browser;
+before(async () => {
+  browser = await launchTourBrowser();
+});
+after(async () => {
+  await browser?.close();
+  dropScratchAgentDir();
+});
+
+// ---- The chat ------------------------------------------------------------------------------------
+
+const CWD = "/w/projects/shop";
+const T0 = Date.parse("2026-10-20T12:00:00.000Z");
+const PATH = join(scratchAgentDir, "sessions", "--w-projects-shop--", "2026-10-20T12-00-00-000Z_01a0e2e0-0000-7000-8000-0000000000aa.jsonl");
+/** A PNG of one colour, `w` by `h`. */
+function png(w: number, h: number, rgb: number[]): Buffer {
+  const u32 = (n: number) => {
+    const b = Buffer.alloc(4);
+    b.writeUInt32BE(n >>> 0);
+    return b;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    return Buffer.concat([u32(data.length), body, u32(crc32(body))]);
+  };
+  const row = Buffer.concat([Buffer.from([0]), ...Array.from({ length: w }, () => Buffer.from(rgb))]);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", Buffer.concat([u32(w), u32(h), Buffer.from([8, 2, 0, 0, 0])])), chunk("IDAT", deflateSync(Buffer.concat(Array.from({ length: h }, () => row)))), chunk("IEND", Buffer.alloc(0))]);
+}
+const picture = (...rgb: number[]) => ({ type: "image", data: png(120, 80, rgb).toString("base64"), mimeType: "image/png" });
+const flow = (title: string) => `\`\`\`vis flow\ntitle: ${title}\na "Open" -> b "Pay"\n\`\`\``;
+const paragraphs = (n: number) => Array.from({ length: n }, (_, i) => `Paragraph ${i}. ${"Words that take up room. ".repeat(12)}`).join("\n\n");
+{
+  const lines: Record<string, unknown>[] = [{ type: "session", version: 3, id: "01a0e2e0-0000-7000-8000-0000000000aa", timestamp: new Date(T0).toISOString(), cwd: CWD }];
+  let parentId: string | null = null;
+  const push = (id: string, message: Record<string, unknown>) => {
+    lines.push({ type: "message", id, parentId, timestamp: new Date(T0 + lines.length * 1000).toISOString(), message: { timestamp: 0, ...message } });
+    parentId = id;
+  };
+  const user = (id: string, text: string, ...images: unknown[]) => push(id, { role: "user", content: [{ type: "text", text }, ...images] });
+  const assistant = (id: string, content: unknown[]) => push(id, { role: "assistant", content, provider: "t", model: "m", api: "t", stopReason: "stop" });
+  const tool = (id: string, name: string, args: unknown, ...images: unknown[]) => {
+    assistant(id, [{ type: "toolCall", id: `call-${id}`, name, arguments: args }]);
+    push(`${id}r`, { role: "toolResult", toolCallId: `call-${id}`, toolName: name, content: [{ type: "text", text: "ok" }, ...images], isError: false });
+  };
+  user("old", "The first picture.", picture(200, 40, 40));
+  assistant("olddraw", [{ type: "text", text: `Drawn early.\n\n${flow("Near the top")}` }]);
+  for (let i = 0; i < 400; i++) {
+    user(`q${i}`, `Question ${i}`);
+    assistant(`a${i}`, [{ type: "text", text: `Answer ${i}. ${"Some words. ".repeat(60)}` }]);
+  }
+  user("u1", "Look at these.");
+  tool("s1", "bash", { command: "ls" });
+  tool("s2", "read", { path: `${CWD}/shots/pay.png` }, picture(40, 160, 90));
+  tool("s3", "write", { path: `${CWD}/docs/report.md`, content: "x" });
+  tool("s4", "read", { path: `${CWD}/docs/handbook.pdf` });
+  assistant("two", [{ type: "text", text: `${flow("First of two")}\n\n${paragraphs(30)}\n\n${flow("Second of two")}` }]);
+  user("u2", "Thanks.", picture(40, 60, 200));
+  assistant("end", [{ type: "text", text: "Done." }]);
+  mkdirSync(join(PATH, ".."), { recursive: true });
+  writeFileSync(PATH, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+}
+const none = async () => null;
+const LIGHT = await transcriptLight(PATH, none, 2);
+const rowsFor = async (file: string, q: Record<string, string>) => {
+  const r = await transcriptRows(file, { tail: q.tail === "1", before: q.before, from: q.from, explain: q.explain, chars: q.chars ? Number(q.chars) : undefined }, none, 2);
+  return r.status === 200 ? { status: 200, body: r.body } : { status: r.status, body: JSON.stringify({ error: r.error, code: r.code }) };
+};
+const TAIL = JSON.parse((await rowsFor(PATH, { tail: "1" })).body) as { items: TranscriptItem[]; older: number; olderSummary: unknown };
+/** The light list as a host from before the Gallery sends it. */
+const OLDER_LIGHT = (() => {
+  const answer = JSON.parse(LIGHT) as { items: TranscriptItem[] };
+  for (const it of answer.items) {
+    delete it.drawings;
+    delete it.imageKeys;
+    delete it.tool?.tour;
+  }
+  return JSON.stringify(answer);
+})();
+
+const SESSION = { id: "01a0e2e0-0000-7000-8000-0000000000aa", path: PATH, cwd: CWD, title: "Shop", createdAt: new Date(T0).toISOString(), lastActiveAt: new Date(T0 + 900_000).toISOString(), model: "t/m", context: null, live: null, origin: "web", archived: false, busy: false } as unknown as SessionSummary;
+const at = new Date(T0).toISOString();
+const design = (label: string, over: object = {}) => ({ label, runId: "run1", direction: "Quiet", model: "t/m", modelName: "Mock", parents: [], status: "ready", route: "tool", versions: [{ n: 1, at, chars: 20, by: "first" }], workerState: "idle", vision: true, createdAt: at, updatedAt: at, ...over });
+const NO_LOOKBOOK = { v: 1, sessionId: SESSION.id, runs: [], designs: [], coordinator: null, caps: {} } as unknown as DesignChatView;
+const LOOKBOOK = {
+  ...NO_LOOKBOOK,
+  runs: [{ id: "run1", setup: { brief: "A shop", models: [], directions: [] }, phase: "done", labels: ["A", "B"], createdAt: at }],
+  designs: [design("A"), design("B", { direction: "Loud", removed: { at, by: "user" } })],
+  coordinator: { sessionId: "cd", sessionFile: "/w/cd.jsonl", model: "t/m", status: "idle", card: "", revision: 0 },
+} as unknown as DesignChatView;
+
+// ---- The page ------------------------------------------------------------------------------------
+
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json" };
+interface Open {
+  light?: string;
+  design?: DesignChatView;
+  /** The chat is on this linked computer: its address names it, and only /peer/<id>/ answers for it. */
+  peer?: string;
+  /** The session file its rows come from, read at each ask. */
+  file?: string;
+}
+type Shown = Page & { asked: string[]; errors: string[]; say(event: object): void };
+
+async function open(width: number, over: Open = {}): Promise<Shown> {
+  const phone = width < 768;
+  const ctx = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone, reducedMotion: "reduce", serviceWorkers: "block" });
+  const page = (await ctx.newPage()) as Shown;
+  page.asked = [];
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(e.message));
+  const chat = over.file ?? PATH;
+  const mount = over.peer ? `/peer/${over.peer}` : "";
+  await page.routeWebSocket(/.*/, (ws) => {
+    if (!new URL(ws.url()).pathname.startsWith(`${mount}/ws/chat`)) return;
+    page.say = (event) => ws.send(JSON.stringify({ type: "event", v: 2, event }));
+    ws.send(JSON.stringify({ type: "hello", items: TAIL.items, older: TAIL.older, olderSummary: TAIL.olderSummary, isStreaming: false, model: "t/m", thinking: "off", context: null }));
+  });
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) return route.abort();
+    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: typeof body === "string" ? body : JSON.stringify(body) });
+    if (url.pathname.includes("/api/")) page.asked.push(url.pathname);
+    const q = Object.fromEntries(url.searchParams);
+    // The chat's own routes, answered only where the chat is.
+    const own = url.pathname.startsWith(`${mount}/api/`) ? url.pathname.slice(mount.length) : "";
+    if (own === "/api/transcript") {
+      if (q.view === "light") return json(over.light ?? (await transcriptLight(chat, none, 2, { after: q.after, set: q.set })));
+      const r = await rowsFor(chat, q.before || q.from || q.explain ? q : { tail: "1" });
+      return json(r.body, r.status);
+    }
+    if (own === "/api/transcript/image") {
+      const image = await transcriptImage(chat, q.row ?? "", Number(q.i));
+      return image ? route.fulfill({ status: 200, contentType: image.mime!, body: Buffer.from(image.bytes()) }) : json({ error: "No such picture" }, 404);
+    }
+    if (own === "/api/design") return json(over.design ?? NO_LOOKBOOK);
+    const p = url.pathname;
+    if (p === "/api/sessions") return json(over.peer ? [] : [SESSION]);
+    if (over.peer && p === "/api/mesh")
+      return json({ enabled: true, self: { id: "here", label: "Here", hostname: "here" }, peers: [{ id: over.peer, label: "Box", nodeId: "n-box", name: "box", url: "http://127.0.0.1:9", state: "up", areas: WIRE_AREAS, lastSeen: T0 }], sync: [], frontDoor: null });
+    if (over.peer && p === "/api/mesh/sessions") return json({ peers: [{ id: over.peer, label: "Box", state: "up", sessions: [SESSION] }] });
+    if (p === "/api/projects") return json({ projects: [] });
+    if (p === "/api/overseer/attention") return json({ generatedAt: T0, counts: { act: 0, decide: 0, fyi: 0 }, items: [] });
+    if (p === "/api/overseer") return json({ history: [], badge: { act: 0, decide: 0 }, unread: 0, proactivity: "badge", busy: false });
+    if (p === "/api/session-groups" || p === "/api/extensions") return json([]);
+    if (p === "/api/schedules") return json({ schedules: [] });
+    if (p === "/api/settings") return json({ experimental: {}, alignment: { review: false } });
+    if (p.includes("/api/") || p.includes("/ws") || p === "/sw.js") return json({}, 404);
+    const file = normalize(join(dist, p === "/" ? "index.html" : p));
+    const found = file.startsWith(dist) && existsSync(file) && statSync(file).isFile() ? file : join(dist, "index.html");
+    return route.fulfill({ status: 200, contentType: TYPES[/\.[a-z0-9]+$/.exec(found)?.[0] ?? ""] ?? "application/octet-stream", body: readFileSync(found) });
+  });
+  await page.goto(`${ORIGIN}/#/s/${encodeURIComponent(PATH)}${over.peer ? `?host=${over.peer}` : ""}`);
+  await page.locator('#transcript [data-entry^="end"]').first().waitFor({ timeout: 20_000 });
+  await gallery(page);
+  return page;
+}
+/** The pane on its Gallery tab, opened when a jump closed it. */
+async function gallery(page: Page) {
+  if (!(await page.locator("#session-pane").isVisible())) await page.locator(".session-details-open").first().click();
+  await page.locator("#session-tab-gallery").click();
+  await page.locator(".session-gallery .gallery-fold").first().waitFor({ timeout: 20_000 });
+}
+const showInChat = (page: Page, what: string): Locator => page.locator(`.session-gallery .gallery-jump[aria-label*="${what}"]`).first();
+const sections = (page: Page) => page.locator(".session-gallery .gallery-fold-title").allTextContents();
+
+/** Presses `what`'s Show in Chat and waits for the landing: the tinted element, once it has stood still in full view. */
+async function land(page: Page, press: () => Promise<void>): Promise<{ entry: string; text: string; src: string | null }> {
+  await page.waitForFunction(() => !document.querySelector(".entry-jumped"));
+  await press();
+  const el = await page.waitForSelector("#transcript .entry-jumped", { timeout: 15_000 });
+  const seen = await el.evaluate((e) => ({ entry: e.closest<HTMLElement>("[data-entry]")?.dataset.entry ?? "", text: e.textContent ?? "", src: e.querySelector("img")?.getAttribute("src") ?? null }));
+  await page.waitForFunction(
+    (e) => {
+      const view = document.querySelector("#transcript")!.getBoundingClientRect();
+      const box = e.getBoundingClientRect();
+      return box.height > 0 && box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+    },
+    el,
+    { timeout: 5_000 },
+  );
+  assert.equal(await page.locator(".toast").count(), 0, "a landing says nothing");
+  return seen;
+}
+const jump = async (page: Page, what: string) => {
+  await gallery(page);
+  return land(page, () => showInChat(page, what).click());
+};
+/** The picture stored on a row, as the chat's own rows carry it. */
+const stored = async (row: string) => Buffer.from((await transcriptImage(PATH, row, 0))!.bytes()).toString("base64");
+
+// ---- What must hold ------------------------------------------------------------------------------
+
+for (const width of [390, 1279, 1280]) {
+  test(`at ${width}px: Show in Chat fetches a picture and a drawing the page hadn't loaded, lands on each, and the pane ${width < 1280 ? "closes" : "stays"}`, async () => {
+    const page = await open(width);
+    try {
+      assert.deepEqual(await sections(page), ["Images", "Drawings", "Files"], "only the kinds the chat has");
+      assert.equal(await page.locator('#transcript [data-entry="old"]').count(), 0, "the first message isn't loaded, or this proves nothing");
+      const drawn = await jump(page, "Near the top");
+      assert.match(drawn.entry, /^olddraw/);
+      assert.match(drawn.text, /Near the top/);
+      assert.equal(await page.locator("#session-pane").isVisible(), width >= 1280);
+      await gallery(page);
+      // Newest first: the last tile is the first message's.
+      const seen = await land(page, () => page.locator(".session-gallery .gallery-tile").last().locator(".gallery-jump").click());
+      assert.equal(seen.entry, "old");
+      assert.ok(seen.src?.endsWith(await stored("old")), "the picture itself");
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  });
+}
+
+test("a tool's picture is landed on in a folded run and among hidden tool steps, which stay hidden for the next open", async () => {
+  const page = await open(1440);
+  try {
+    const right = async (seen: { entry: string; src: string | null }) => {
+      assert.match(seen.entry, /^s2/);
+      assert.ok(seen.src?.endsWith(await stored("s2r")), "the picture itself");
+    };
+    await right(await jump(page, "pay.png"));
+    await page.locator('#transcript .entry[data-entry="s1:0"] .chain-fold').click();
+    await page.locator('#transcript [data-entry="s2:0"]').waitFor({ state: "detached" });
+    await right(await jump(page, "pay.png"));
+
+    const toggle = async () => {
+      await page.getByRole("button", { name: "More Actions" }).last().click();
+      return page.getByRole("menuitemcheckbox", { name: "Hide tool calls" });
+    };
+    await (await toggle()).click();
+    await page.keyboard.press("Escape");
+    await page.locator('#transcript [data-entry="s2:0"]').waitFor({ state: "detached" });
+    await right(await jump(page, "pay.png"));
+    assert.equal(await (await toggle()).getAttribute("aria-checked"), "true", "the setting is the reader's");
+    await page.reload();
+    await page.locator('#transcript [data-entry^="end"]').first().waitFor({ timeout: 20_000 });
+    assert.equal(await page.locator('#transcript [data-entry="s2:0"]').count(), 0, "still hidden after a reload");
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("what a turn adds shows when it ends, in place: the tab isn't opened again and what was there stays", async () => {
+  const file = PATH.replace("aa.jsonl", "ab.jsonl");
+  copyFileSync(PATH, file);
+  const page = await open(1440, { file });
+  try {
+    await page.evaluate(() => void ((window as unknown as { kept: Element | null }).kept = document.querySelector(".gallery-tile")));
+    const say = (id: string, parentId: string, message: object) => appendFileSync(file, `${JSON.stringify({ type: "message", id, parentId, timestamp: new Date(T0 + 9e6).toISOString(), message: { timestamp: 0, ...message } })}\n`);
+    page.say({ type: "run.start" });
+    say("asked", "end", { role: "user", content: [{ type: "text", text: "One more." }, picture(230, 180, 20)] });
+    say("drawn", "asked", { role: "assistant", content: [{ type: "text", text: flow("Just drawn") }], provider: "t", model: "m", api: "t", stopReason: "stop" });
+    page.say({ type: "run.settled" });
+    await showInChat(page, "Just drawn").waitFor({ timeout: 15_000 });
+    assert.equal(await page.locator(".session-gallery .gallery-tile").count(), 4);
+    assert.ok(await page.evaluate(() => (window as unknown as { kept: Element | null }).kept?.isConnected), "the tiles already there are kept");
+    assert.match((await jump(page, "Just drawn")).entry, /^drawn/);
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("each of two drawings in one reply, more than a screen apart, is itself brought into view", async () => {
+  const page = await open(1440);
+  try {
+    for (const title of ["First of two", "Second of two"]) {
+      const seen = await jump(page, title);
+      assert.match(seen.entry, /^two/);
+      assert.ok(seen.text.includes(title) && !seen.text.includes("Paragraph"), "the drawing, not its reply");
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the viewer steps through every message's pictures, and its Show in Chat closes it and lands", async () => {
+  const page = await open(1440);
+  try {
+    await page.locator(".session-gallery .gallery-thumb").first().click();
+    const viewer = page.locator("dialog.lightbox[open]");
+    assert.equal(await viewer.locator(".lightbox-count").innerText(), "1 / 3");
+    await page.keyboard.press("ArrowRight");
+    assert.match(await viewer.locator(".lightbox-caption").innerText(), /pay\.png/);
+    assert.deepEqual(await viewer.locator(".lightbox-bar button").evaluateAll((b) => b.map((x) => x.getAttribute("aria-label") ?? x.textContent?.trim())), ["Show in Chat", "Close Image"]);
+    const seen = await land(page, () => viewer.getByRole("button", { name: "Show in Chat" }).click());
+    assert.match(seen.entry, /^s2/);
+    assert.equal(await viewer.count(), 0);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("rows from an older host: tiles without a picture that still land, and no drawings listed", async () => {
+  const page = await open(1440, { light: OLDER_LIGHT });
+  try {
+    assert.deepEqual(await sections(page), ["Images", "Files"]);
+    assert.equal(await page.locator(".session-gallery .gallery-tile img").count(), 0);
+    assert.match((await jump(page, "pay.png")).entry, /^s2/);
+    assert.ok(!page.asked.some((p) => p.endsWith("/api/transcript/image")), "no picture is asked for");
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a chat on another computer: its pictures come from there, and no file offers to open", async () => {
+  const actions = (page: Page, file: string) => page.locator(".session-gallery .gallery-row", { hasText: file }).locator("button").evaluateAll((b) => b.slice(1).map((x) => x.getAttribute("aria-label")));
+  const here = await open(1440);
+  try {
+    assert.deepEqual(await actions(here, "report.md"), ["Show in Chat: report.md"], "here a text document opens");
+    assert.deepEqual(await actions(here, "handbook.pdf"), ["Copy Path: handbook.pdf", "Show in Chat: handbook.pdf"]);
+    await here.locator(".session-gallery .gallery-row", { hasText: "report.md" }).locator(".gallery-open").click();
+    await here.waitForFunction(() => document.querySelector(".toast"));
+    assert.ok(here.asked.includes("/api/sessions/file"), "pressing it asks for the file");
+  } finally {
+    await here.context().close();
+  }
+  const page = await open(1440, { peer: "box" });
+  try {
+    for (const file of ["report.md", "handbook.pdf"]) assert.deepEqual(await actions(page, file), [`Copy Path: ${file}`, `Show in Chat: ${file}`]);
+    const seen = await land(page, () => page.locator(".session-gallery .gallery-row", { hasText: "report.md" }).locator(".gallery-open").click());
+    assert.match(seen.entry, /^s3/, "pressing the row leads to its place");
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".gallery-tile img")].some((i) => i.naturalWidth > 0));
+    assert.ok(page.asked.includes("/peer/box/api/transcript/image"));
+    assert.ok(!page.asked.some((p) => p.endsWith("/api/sessions/file")), "no file is asked for");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a chat with a Lookbook has its section first, with its designs, Open Creative Director and the removed ones", async () => {
+  const page = await open(1440, { design: LOOKBOOK });
+  try {
+    await page.locator("#gallery-prototypes").waitFor();
+    assert.deepEqual(await sections(page), ["Lookbook", "Images", "Drawings", "Files"]);
+    const box = page.locator(".gallery-prototypes");
+    assert.equal((await box.locator("#gallery-prototypes").innerText()).trim().toLowerCase(), "prototypes");
+    assert.equal(await box.getByRole("button", { name: "Open Creative Director" }).count(), 1);
+    assert.match(await box.innerText(), /Removed\s*·\s*1/);
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});

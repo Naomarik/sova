@@ -3,8 +3,9 @@
 // over one made-up session file, so what the tab lists and where it lands is what a real chat gives.
 // Show in Chat brings the item itself into view with no toast: a picture and a drawing the page had not loaded, a
 // picture in a folded run, one among hidden tool steps (the setting stays), each of two drawings in one long reply; the
-// pane closes under 1280 px only. The viewer steps across messages. An older host's rows, a chat on another computer
-// and a chat with a Lookbook each draw as they should. Which items qualify is src/lib/gallery.test.ts.
+// pane closes under 1280 px only. What a tool or a reply adds is listed while the run goes on. The viewer steps across
+// messages. An older host's rows, a chat on another computer and a chat with a Lookbook each draw as they should.
+// Which items qualify is src/lib/gallery.test.ts.
 // Chrome or Chromium must be installed (as the tour tests).
 import { dropScratchAgentDir, scratchAgentDir } from "./testing/scratch-agent-dir"; // first: the agent dir before product modules load
 import assert from "node:assert/strict";
@@ -21,6 +22,7 @@ import { builtApp } from "./built-app.test.helper";
 const { launchTourBrowser } = await import("./tours/browser");
 const { transcriptLight, transcriptRows } = await import("./transcript-rows");
 const { transcriptImage } = await import("./transcript-image");
+const { piToolContent } = await import("./transcript-tool");
 
 const ORIGIN = "http://sova.test";
 const dist = await builtApp();
@@ -91,7 +93,6 @@ const rowsFor = async (file: string, q: Record<string, string>) => {
   const r = await transcriptRows(file, { tail: q.tail === "1", before: q.before, from: q.from, explain: q.explain, chars: q.chars ? Number(q.chars) : undefined }, none, 2);
   return r.status === 200 ? { status: 200, body: r.body } : { status: r.status, body: JSON.stringify({ error: r.error, code: r.code }) };
 };
-const TAIL = JSON.parse((await rowsFor(PATH, { tail: "1" })).body) as { items: TranscriptItem[]; older: number; olderSummary: unknown };
 /** The light list as a host from before the Gallery sends it. */
 const OLDER_LIGHT = (() => {
   const answer = JSON.parse(LIGHT) as { items: TranscriptItem[] };
@@ -124,6 +125,8 @@ interface Open {
   peer?: string;
   /** The session file its rows come from, read at each ask. */
   file?: string;
+  /** The images its Lookbook holds. */
+  assets?: object[];
 }
 type Shown = Page & { asked: string[]; errors: string[]; say(event: object): void };
 
@@ -135,11 +138,13 @@ async function open(width: number, over: Open = {}): Promise<Shown> {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   const chat = over.file ?? PATH;
+  /** What the chat's socket opens with: its newest rows, and how many are above them. */
+  const newest = JSON.parse((await rowsFor(chat, { tail: "1" })).body) as { items: TranscriptItem[]; older: number; olderSummary: unknown };
   const mount = over.peer ? `/peer/${over.peer}` : "";
   await page.routeWebSocket(/.*/, (ws) => {
     if (!new URL(ws.url()).pathname.startsWith(`${mount}/ws/chat`)) return;
     page.say = (event) => ws.send(JSON.stringify({ type: "event", v: 2, event }));
-    ws.send(JSON.stringify({ type: "hello", items: TAIL.items, older: TAIL.older, olderSummary: TAIL.olderSummary, isStreaming: false, model: "t/m", thinking: "off", context: null }));
+    ws.send(JSON.stringify({ type: "hello", items: newest.items, older: newest.older, olderSummary: newest.olderSummary, isStreaming: false, model: "t/m", thinking: "off", context: null }));
   });
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -154,11 +159,15 @@ async function open(width: number, over: Open = {}): Promise<Shown> {
       const r = await rowsFor(chat, q.before || q.from || q.explain ? q : { tail: "1" });
       return json(r.body, r.status);
     }
+    if (own === "/api/transcript/tool") return json({ items: await piToolContent(chat, (q.ids ?? "").split(",")) });
     if (own === "/api/transcript/image") {
       const image = await transcriptImage(chat, q.row ?? "", Number(q.i));
       return image ? route.fulfill({ status: 200, contentType: image.mime!, body: Buffer.from(image.bytes()) }) : json({ error: "No such picture" }, 404);
     }
     if (own === "/api/design") return json(over.design ?? NO_LOOKBOOK);
+    if (own === "/api/design/assets") return json({ assets: over.assets ?? [], captures: [], signedInConsent: [] });
+    if (own.startsWith("/api/design/assets/")) return route.fulfill({ status: 200, contentType: "image/png", body: png(60, 40, [90, 90, 90]) });
+    if (own === "/api/attachment") return existsSync(q.path ?? "") ? route.fulfill({ status: 200, contentType: "image/png", body: readFileSync(q.path!) }) : json({ error: "gone" }, 404);
     const p = url.pathname;
     if (p === "/api/sessions") return json(over.peer ? [] : [SESSION]);
     if (over.peer && p === "/api/mesh")
@@ -268,21 +277,49 @@ test("a tool's picture is landed on in a folded run and among hidden tool steps,
   }
 });
 
-test("what a turn adds shows when it ends, in place: the tab isn't opened again and what was there stays", async () => {
+test("while a run goes on, a finished tool's picture and a finished reply's drawing are listed in place and landed on; streamed words read nothing", async () => {
   const file = PATH.replace("aa.jsonl", "ab.jsonl");
   copyFileSync(PATH, file);
   const page = await open(1440, { file });
+  const reads = () => page.asked.filter((p) => p === "/api/transcript").length;
+  const save = (id: string, parentId: string, message: object) => appendFileSync(file, `${JSON.stringify({ type: "message", id, parentId, timestamp: new Date(T0 + 9e6).toISOString(), message: { timestamp: 0, ...message } })}\n`);
+  const reply = { role: "assistant", provider: "t", model: "m", api: "t", stopReason: "stop" };
   try {
     await page.evaluate(() => void ((window as unknown as { kept: Element | null }).kept = document.querySelector(".gallery-tile")));
-    const say = (id: string, parentId: string, message: object) => appendFileSync(file, `${JSON.stringify({ type: "message", id, parentId, timestamp: new Date(T0 + 9e6).toISOString(), message: { timestamp: 0, ...message } })}\n`);
+    const args = { path: `${CWD}/shots/mid.png` };
+    const shot = picture(230, 180, 20);
+    const parts = [{ kind: "toolCall", id: "call-mid", name: "read", args }];
     page.say({ type: "run.start" });
-    say("asked", "end", { role: "user", content: [{ type: "text", text: "One more." }, picture(230, 180, 20)] });
-    say("drawn", "asked", { role: "assistant", content: [{ type: "text", text: flow("Just drawn") }], provider: "t", model: "m", api: "t", stopReason: "stop" });
-    page.say({ type: "run.settled" });
-    await showInChat(page, "Just drawn").waitFor({ timeout: 15_000 });
+    page.say({ type: "message.start", role: "assistant", model: "t/m", parts });
+    save("mid", "end", { ...reply, content: [{ type: "toolCall", id: "call-mid", name: "read", arguments: args }] });
+    page.say({ type: "message.end", role: "assistant", entryId: "mid", stop: "ok", parts });
+    page.say({ type: "tool.start", callId: "call-mid", name: "read", args });
+    save("midr", "mid", { role: "toolResult", toolCallId: "call-mid", toolName: "read", content: [{ type: "text", text: "ok" }, shot], isError: false });
+    page.say({ type: "tool.end", callId: "call-mid", name: "read", args, isError: false, output: "ok", images: [`data:image/png;base64,${shot.data}`] });
+    await showInChat(page, "mid.png").waitFor({ timeout: 15_000 });
     assert.equal(await page.locator(".session-gallery .gallery-tile").count(), 4);
     assert.ok(await page.evaluate(() => (window as unknown as { kept: Element | null }).kept?.isConnected), "the tiles already there are kept");
-    assert.match((await jump(page, "Just drawn")).entry, /^drawn/);
+    assert.ok((await jump(page, "mid.png")).src?.endsWith(shot.data), "the picture, still drawn by the run");
+
+    // Three seconds of words: longer than any debounce, so a read per word, or per pause between them, would show.
+    page.say({ type: "message.start", role: "assistant", model: "t/m", parts: [] });
+    page.say({ type: "part.start", index: 0, kind: "text" });
+    await page.waitForTimeout(3_000);
+    const before = reads();
+    for (let i = 0; i < 30; i++) {
+      page.say({ type: "part.delta", index: 0, kind: "text", delta: `word ${i} ` });
+      await page.waitForTimeout(100);
+    }
+    await page.waitForTimeout(3_000);
+    assert.equal(reads(), before, "nothing was saved, so nothing is read");
+    save("drawn", "midr", { ...reply, content: [{ type: "text", text: flow("Just drawn") }] });
+    page.say({ type: "message.end", role: "assistant", entryId: "drawn", stop: "ok", parts: [{ kind: "text", text: flow("Just drawn") }] });
+    await showInChat(page, "Just drawn").waitFor({ timeout: 15_000 });
+    assert.match((await jump(page, "Just drawn")).text, /Just drawn/);
+
+    page.say({ type: "run.settled" });
+    await page.locator('#transcript .entry[data-entry^="drawn"]').waitFor({ timeout: 15_000 });
+    assert.match((await jump(page, "mid.png")).entry, /^mid/, "and once it is saved history");
     assert.deepEqual(page.errors, []);
   } finally {
     await page.context().close();
@@ -314,6 +351,49 @@ test("the viewer steps through every message's pictures, and its Show in Chat cl
     const seen = await land(page, () => viewer.getByRole("button", { name: "Show in Chat" }).click());
     assert.match(seen.entry, /^s2/);
     assert.equal(await viewer.count(), 0);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a picture only named by its path is listed while it is on disk, shown, and landed on where it is named", async () => {
+  const file = PATH.replace("aa.jsonl", "ac.jsonl");
+  const folder = join(scratchAgentDir, "sova", "attachments", SESSION.id);
+  mkdirSync(folder, { recursive: true });
+  for (const name of ["sent", "made", "told"]) writeFileSync(join(folder, `${name}.png`), png(90, 60, [name.length * 9, 120, 60]));
+  const on = (name: string) => join(folder, `${name}.png`);
+  const rows: [string, object][] = [
+    ["p1", { role: "user", content: [{ type: "text", text: `Look at ${on("sent")} and ${on("gone")}` }] }],
+    ["p2", { role: "assistant", content: [{ type: "toolCall", id: "call-p2", name: "bash", arguments: { command: "node shoot.mjs" } }], provider: "t", model: "m", api: "t", stopReason: "toolUse" }],
+    ["p2r", { role: "toolResult", toolCallId: "call-p2", toolName: "bash", content: [{ type: "text", text: `Saved ${on("made")}` }], isError: false }],
+    ["p3", { role: "assistant", content: [{ type: "text", text: `It is at ${on("told")} now.` }], provider: "t", model: "m", api: "t", stopReason: "stop" }],
+  ];
+  copyFileSync(PATH, file);
+  rows.forEach(([id, message], i) => appendFileSync(file, `${JSON.stringify({ type: "message", id, parentId: rows[i - 1]?.[0] ?? "end", timestamp: new Date(T0 + 9e6).toISOString(), message: { timestamp: 0, ...message } })}\n`));
+  const page = await open(1440, { file });
+  try {
+    assert.equal(await page.locator(".session-gallery .gallery-tile").count(), 6, "three stored, three on disk, the one that is gone left out");
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.gallery-tile img[src*="/api/attachment"]')].filter((i) => i.naturalWidth > 0).length === 3);
+    for (const [name, row] of [["sent", /^p1/], ["made", /^p2/], ["told", /^p3/]] as const) assert.match((await jump(page, `${name}.png`)).entry, row);
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("an item whose message isn't in the conversation on screen says so, and nothing moves", async () => {
+  // The list still holds a message the chat has since dropped: the server has no such row to send.
+  const stale = JSON.parse(LIGHT) as { items: TranscriptItem[] };
+  stale.items.unshift({ id: "dropped", kind: "assistant-text", at, drawings: [{ kind: "flow", title: "Taken back" }] });
+  const page = await open(390, { light: JSON.stringify(stale) });
+  try {
+    const top = () => page.locator("#transcript").evaluate((e) => e.scrollTop);
+    const before = await top();
+    await showInChat(page, "Taken back").click();
+    await page.locator(".toast", { hasText: "That message isn't in the transcript on screen." }).waitFor({ timeout: 15_000 });
+    assert.equal(await page.locator(".entry-jumped").count(), 0);
+    assert.equal(await top(), before);
+    assert.deepEqual(page.errors, []);
   } finally {
     await page.context().close();
   }
@@ -357,8 +437,10 @@ test("a chat on another computer: its pictures come from there, and no file offe
   }
 });
 
-test("a chat with a Lookbook has its section first, with its designs, Open Creative Director and the removed ones", async () => {
-  const page = await open(1440, { design: LOOKBOOK });
+test("a chat with a Lookbook has its section first, with its designs, Open Creative Director, the removed ones and its page assets", async () => {
+  const size = { w: 60, h: 40, bytes: 100 };
+  const asset = { name: "a1", sha256: "0", source: "page", mime: "image/png", ext: "png", bytes: 100, width: 60, height: 40, small: size, full: size, describe: size, context: {}, addedAt: at, note: "The shop's front" };
+  const page = await open(1440, { design: LOOKBOOK, assets: [asset] });
   try {
     await page.locator("#gallery-prototypes").waitFor();
     assert.deepEqual(await sections(page), ["Lookbook", "Images", "Drawings", "Files"]);
@@ -366,6 +448,9 @@ test("a chat with a Lookbook has its section first, with its designs, Open Creat
     assert.equal((await box.locator("#gallery-prototypes").innerText()).trim().toLowerCase(), "prototypes");
     assert.equal(await box.getByRole("button", { name: "Open Creative Director" }).count(), 1);
     assert.match(await box.innerText(), /Removed\s*·\s*1/);
+    const images = page.locator(".design-page-assets");
+    assert.match(await images.innerText(), /Page Assets · 1/i);
+    assert.equal(await images.getByRole("link", { name: "Download a1" }).count(), 1);
     assert.deepEqual(page.errors, []);
   } finally {
     await page.context().close();

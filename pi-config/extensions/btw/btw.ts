@@ -181,12 +181,32 @@ function stripDynamicSystemPromptFooter(systemPrompt: string): string {
 }
 
 /**
- * The side thread's whole system prompt: the main thread's, without its date and folder footer,
- * then the given sections. No skills, prompts or context files of the btw chat's own (its child.ts
+ * Asked on pi.events just before the main thread's prompt is read: a host that ends it with a block meant for that
+ * thread alone (Sova: the user's own instructions for its model) answers with the block's exact text. Nobody answers
+ * in the pi terminal, nor when there is none.
+ */
+export const PROMPT_TAIL_EVENT = "sova:prompt-tail";
+
+/** The main thread's prompt without the blocks answered. Each is matched whole, wherever it stands: its text may hold any tag. */
+function withoutPromptTail(pi: ExtensionAPI, ctx: ExtensionCommandContext): string {
+  const blocks: string[] = [];
+  pi.events?.emit(PROMPT_TAIL_EVENT, { version: 1, reply: (block: string) => void blocks.push(block) });
+  let prompt = ctx.getSystemPrompt();
+  for (const block of blocks) {
+    const at = block ? prompt.lastIndexOf(`\n\n${block}`) : -1;
+    if (at !== -1) prompt = prompt.slice(0, at) + prompt.slice(at + 2 + block.length);
+  }
+  return prompt;
+}
+
+/**
+ * The side thread's whole system prompt: the main thread's, without the host's block for that thread
+ * alone (`withoutPromptTail`) and its date and folder footer, then the given sections. No skills, prompts or context files of the btw chat's own (its child.ts
  * replaces pi's prompt with this text).
  */
-function btwSystemPrompt(ctx: ExtensionCommandContext, appendSystemPrompt: string[] = [BTW_SYSTEM_PROMPT]): string {
-  return [stripDynamicSystemPromptFooter(ctx.getSystemPrompt()), ...appendSystemPrompt].filter(Boolean).join("\n\n");
+function btwSystemPrompt(pi: ExtensionAPI, ctx: ExtensionCommandContext, appendSystemPrompt: string[] = [BTW_SYSTEM_PROMPT]): string {
+  // The block first: it ends the prompt, where the footer's cut looks.
+  return [stripDynamicSystemPromptFooter(withoutPromptTail(pi, ctx)), ...appendSystemPrompt].filter(Boolean).join("\n\n");
 }
 
 function extractText(parts: AssistantMessage["content"], type: "text" | "thinking"): string {
@@ -1631,7 +1651,7 @@ export function registerBtw(pi: ExtensionAPI, deps: BtwDeps = {}) {
     const seed = buildBtwSeedState(ctx, pendingThread, mode, settings.model);
     // Read-only: it reads and answers, never runs a command or changes a file.
     const sandboxKey = btwSandboxKey(sandboxOf());
-    const chat = await startBtwChat(ctx, mode, settings.model, settings.thinkingLevel, seed.messages, btwSystemPrompt(ctx), BTW_TOOLS);
+    const chat = await startBtwChat(ctx, mode, settings.model, settings.thinkingLevel, seed.messages, btwSystemPrompt(pi, ctx), BTW_TOOLS);
     return { chat, mode, sandboxKey };
   }
 

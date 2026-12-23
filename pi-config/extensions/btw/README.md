@@ -13,7 +13,8 @@ Forked from `npm:pi-btw` 0.4.1 (github.com/dbachelder/pi-btw, MIT). Diverges fro
   changes a file), inside the main chat's sandbox while that is On (the same
   `workerLaunch` call a worker's start makes; a refusal stops the thread from
   starting), and the main thread's system prompt
-  plus the aside instructions (`child.ts` replaces the chat's prompt with that text,
+  (without the block its host ends it with for that thread alone, such as Sova's
+  instructions per model) plus the aside instructions (`child.ts` replaces the chat's prompt with that text,
   read from a 0600 file in `<agent dir>/btw/.runs/<id>/`). Its model calls are
   counted like any chat's. A reload of the main session leaves it running; the
   reopened session reattaches it and records an answer it finished meanwhile, once

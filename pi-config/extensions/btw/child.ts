@@ -1,7 +1,7 @@
 /**
  * The extension a /btw hidden chat loads last (`./chat.ts`). Inert anywhere else: it acts only when
  * the parent set `PI_BTW_SYSTEM_PROMPT_FILE`. Each turn's whole system prompt is that file's text:
- * the main thread's prompt plus the aside instructions (or, for a summary, the summary
+ * the main thread's prompt, less its host's block for that thread alone, plus the aside instructions (or, for a summary, the summary
  * instructions alone), so pi's own prompt, context files and skills never reach the side thread.
  * The file is re-read each turn; one that can't be read leaves pi's prompt as it is.
  */

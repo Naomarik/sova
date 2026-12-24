@@ -543,7 +543,8 @@ took back (§chat.transcript/send-while-starting). A
 `Sending…` row and a delivered row draw no Remove at all, not even a disabled one. A message the
 server holds behind a turn (a playbook's follow-up, a steer waiting behind one) turns `Queued` and
 gets its Remove when the server says so. All of this holds in every chat: pi, Claude Code, workers,
-team members.
+team members. As the user decided, a `Queued` row in the Lookbook's two chats has this Remove too, with
+one difference: there it puts words you typed in the box back in it (§chat.design-mode/waiting-messages).
 
 **The live transcript keeps the session file's order at every moment.** A message waiting to be
 taken sits below everything the agent has done so far in the turn. When the agent takes it, its row

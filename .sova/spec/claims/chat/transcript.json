@@ -27,12 +27,15 @@
       "shared/protocol.ts",
       "server/ws.ts",
       "src/lib/first-connect-send.browser.test.ts",
-      "server/first-connect-send.integration.test.ts"
+      "server/first-connect-send.integration.test.ts",
+      "src/components/DesignWaiting.tsx",
+      "src/lib/design-outbox.ts",
+      "src/lib/design-outbox.browser.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-06T21:52Z",
-      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#c412bec1"
+      "at": "2026-12-22T22:59Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#07356a79"
     },
     "decisions": [
       {
@@ -46,6 +49,17 @@
         "at": "2026-12-17T19:35:38.801Z",
         "recordedByModel": "claude-opus-5-5",
         "statement": "Own messages now, this later"
+      },
+      {
+        "id": "dec_7d28234a-52ca-4103-a07c-6dbefd749dba",
+        "ask": "Should a Queued message in a Lookbook chat have the main chat's Remove action?",
+        "recommendation": "Show it, no Remove",
+        "rationale": "What you reported is not seeing the message; this fixes that everywhere now. Remove can be added afterwards without changing what is built here.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-22T22:56:48.933Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "A Queued message in a Lookbook chat shows with the main chat's Remove action"
       }
     ]
   },

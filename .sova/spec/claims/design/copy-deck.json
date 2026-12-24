@@ -209,7 +209,8 @@
       "src/lib/design-chat-bar.ts",
       "src/components/DesignMaterial.tsx",
       "src/lib/design-material.ts",
-      "src/components/DesignBrief.tsx"
+      "src/components/DesignBrief.tsx",
+      "src/components/ComposerTools.tsx"
     ],
     "about": [
       "§chat.design-mode/setup-card",
@@ -336,6 +337,11 @@
     "evidence": "reviewed",
     "about": [
       "§chat.transcript/message-actions"
+    ],
+    "code": [
+      "src/components/DesignWaiting.tsx",
+      "src/lib/design-outbox.ts",
+      "src/lib/design-ui.ts"
     ]
   },
   "§design.copy-deck/message-labels": {

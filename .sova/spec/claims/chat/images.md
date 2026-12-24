@@ -388,6 +388,10 @@ own step (§app.baton/images), from one module both use.
 - **A GIF** is never redrawn, since its animation would be lost.
 - **A picture the browser can't open or redraw** uploads as it is.
 
+**In the Lookbook's boxes** (the Creative Director's chat, a design's chat and Setup's request editor,
+§chat.design-mode/chat-with) images attach the same three ways, with the same list, 8 per message, and
+a limit of **8 MB each** in place of 5 (§chat.design-mode/own-images).
+
 The full-size original is never uploaded: whatever is made smaller is the only copy Sova keeps,
 the one the thumbnail, the full view and the agent see. A GIF, or a picture the browser can't
 open or redraw, that is still over 5 MB is rejected as `Over 5 MB`. While pictures are being made smaller,

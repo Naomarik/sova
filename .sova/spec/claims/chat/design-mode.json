@@ -78,7 +78,8 @@
       "§chat.design-mode/research",
       "§chat.design-mode/steady-cards",
       "§chat.design-mode/open-history",
-      "§chat.design-mode/coordinator-card"
+      "§chat.design-mode/coordinator-card",
+      "§chat.design-mode/waiting-messages"
     ],
     "agreed": {
       "by": "user",
@@ -324,13 +325,18 @@
       "src/lib/design-chat-bar.ts",
       "src/lib/design-chat-bar.test.ts",
       "src/lib/design-chat-fold.ts",
-      "src/lib/design-chat-fold.browser.test.ts"
+      "src/lib/design-chat-fold.browser.test.ts",
+      "src/lib/design-outbox.ts",
+      "src/lib/design-outbox.browser.test.ts",
+      "src/components/DesignWaiting.tsx"
     ],
-    "requires": [],
+    "requires": [
+      "§chat.design-mode/waiting-messages"
+    ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:21Z",
-      "source": "pi-session:01a1e98a-0191-73a5-b351-9401784d2b61#f2e1b5f9"
+      "at": "2026-12-22T22:59Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#07356a79"
     }
   },
   "§chat.design-mode/chat-with": {
@@ -353,20 +359,54 @@
       "src/components/MessageRows.tsx",
       "src/components/BuiltinKinds.tsx",
       "src/lib/transcript-kinds.ts",
-      "src/lib/transcript-kinds-rule.test.ts"
+      "src/lib/transcript-kinds-rule.test.ts",
+      "src/components/ComposerTools.tsx",
+      "src/components/ComposerAttachments.tsx",
+      "src/lib/plus-menu.ts",
+      "src/components/DesignCard.css",
+      "server/design/box-drafts.ts",
+      "src/lib/design-outbox.ts",
+      "src/lib/design-outbox.browser.test.ts",
+      "src/lib/design-api.ts",
+      "server/design/batch.test.ts",
+      "server/design/coordinator.test.ts",
+      "shared/design.ts",
+      "src/lib/auto-grow.ts",
+      "src/lib/placeholder-fit.ts"
     ],
     "requires": [
       "§app.subagents-pane/transcript-view",
       "§chat.design-mode/delivery",
       "§chat.design-mode/chat-placement",
       "§chat.design-mode/prompt-history",
-      "§chat.design-mode/coordinator-card"
+      "§chat.design-mode/coordinator-card",
+      "§chat.design-mode/waiting-messages",
+      "§chat/voice",
+      "§chat.images/composer-attachments",
+      "§chat.composer/composer-flyout",
+      "§chat.design-mode/own-images",
+      "§chat.composer/behavior"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-12T10:39Z",
-      "source": "pi-session:c6e7f9da-6608-46f4-a4d9-6db219882520#b5acf41a"
-    }
+      "at": "2026-12-23T13:30Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#3d34683d"
+    },
+    "decisions": [
+      {
+        "id": "dec_4c385168-63de-4288-9650-39342a3db28c",
+        "ask": "On a phone, should the Lookbook chat box grow as tall as the main chat's (40% of the screen), or stop lower so some of the conversation stays in view?",
+        "chosenOption": "Lower limit on phones",
+        "recommendation": "Lower limit on phones",
+        "rationale": "The Lookbook's chat gets only half a phone screen, so a lower limit keeps the conversation visible.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-23T14:06:18.430Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Lower limit on phones"
+      }
+    ]
   },
   "§chat.design-mode/commands": {
     "kind": "behavior",
@@ -382,10 +422,13 @@
       "server/commands-fuzz.test.ts",
       "docs/commands.md",
       "src/lib/design-api.ts",
-      "server/create-guide-growth.json"
+      "server/create-guide-growth.json",
+      "server/design/routes.ts",
+      "server/design/coordinator-routes.ts"
     ],
     "requires": [
-      "§app/commands"
+      "§app/commands",
+      "§chat.design-mode/waiting-messages"
     ],
     "agreed": {
       "by": "user",
@@ -441,7 +484,9 @@
       "src/components/DesignCard.tsx",
       "src/components/DesignBrief.tsx",
       "src/lib/design-ui.ts",
-      "src/components/DesignCard.css"
+      "src/components/DesignCard.css",
+      "server/chat-host.ts",
+      "server/chat-host.test.ts"
     ],
     "requires": [
       "§chat.design-mode/delivery",
@@ -502,17 +547,26 @@
       "server/design/pictures.ts",
       "server/design/store.ts",
       "server/design/tools.ts",
-      "server/design/setup-change.ts"
+      "server/design/setup-change.ts",
+      "server/design/waiting.ts",
+      "server/design/waiting.test.ts",
+      "server/design/coordinator.ts",
+      "server/design/coordinator.test.ts",
+      "src/components/DesignCard.tsx",
+      "src/lib/design-ui.ts"
     ],
     "requires": [
       "§app.worker-restore/resume",
       "§app.chat-processes/workers",
-      "§chat.design-mode/stop-remove"
+      "§chat.design-mode/stop-remove",
+      "§chat.design-mode/waiting-messages",
+      "§chat.design-mode/waiting-handover",
+      "§chat.design-mode/failed-designs"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T09:45Z",
-      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
+      "at": "2026-12-22T22:59Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#07356a79"
     }
   },
   "§chat.design-mode/describers": {
@@ -910,12 +964,14 @@
       "server/app.ts",
       "server/design/setup-change.ts",
       "server/design/setup-change.test.ts",
-      "server/design/coordinator.test.ts"
+      "server/design/coordinator.test.ts",
+      "server/design/waiting.ts"
     ],
     "requires": [
       "§chat.design-mode/own-images",
       "§chat.design-mode/version-reads",
-      "§chat.design-mode/views"
+      "§chat.design-mode/views",
+      "§chat.design-mode/waiting-handover"
     ],
     "agreed": {
       "by": "user",
@@ -1126,18 +1182,26 @@
       "server/design/pictures.ts",
       "pi-config/extensions/mode/design/coordinator.md",
       "server/design/material.test.ts",
-      "server/attachments.ts"
+      "server/attachments.ts",
+      "src/components/ComposerTools.tsx",
+      "src/components/ComposerAttachments.tsx",
+      "src/components/DesignSetupControls.tsx",
+      "server/design/routes.ts",
+      "server/design/batch.ts",
+      "server/design/batch.test.ts",
+      "src/lib/images.ts"
     ],
     "requires": [
       "§chat.design-mode/describers",
       "§chat.design-mode/brief-images",
       "§chat.design-mode/link-modes",
-      "§chat.design-mode/rebuilds"
+      "§chat.design-mode/rebuilds",
+      "§chat.design-mode/chat-with"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T09:45Z",
-      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
+      "at": "2026-12-22T22:59Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#07356a79"
     }
   },
   "§chat.design-mode/page-images": {
@@ -1393,7 +1457,12 @@
       "src/lib/design-material.ts",
       "src/components/DesignBrief.tsx",
       "src/lib/design-ui.ts",
-      "src/lib/design-ui.test.ts"
+      "src/lib/design-ui.test.ts",
+      "src/components/ComposerTools.tsx",
+      "src/components/ComposerAttachments.tsx",
+      "src/components/VoiceInput.tsx",
+      "server/design/asset-routes.ts",
+      "src/lib/auto-grow.ts"
     ],
     "requires": [
       "§chat.design-mode/model-picker",
@@ -1401,12 +1470,15 @@
       "§chat.design-mode/coordinator",
       "§chat.design-mode/asking",
       "§chat.design-mode/directions",
-      "§chat.design-mode/pairing"
+      "§chat.design-mode/pairing",
+      "§chat.voice/button",
+      "§chat.design-mode/own-images",
+      "§chat.composer/behavior"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-20T11:54Z",
-      "source": "pi-session:17c4d984-b812-4892-9565-2ad528655a2b#a0a09ab9"
+      "at": "2026-12-23T13:30Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#3d34683d"
     },
     "decisions": [
       {
@@ -1570,12 +1642,13 @@
       "§chat.design-mode/gallery",
       "§chat.design-mode/model-picker",
       "§chat.design-mode/directions",
-      "§chat.design-mode/stop-remove"
+      "§chat.design-mode/stop-remove",
+      "§chat.design-mode/chat-with"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:29Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-23T13:30Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#3d34683d"
     }
   },
   "§chat.design-mode/stop-remove": {
@@ -1599,13 +1672,15 @@
       "src/lib/design-ui.ts",
       "src/lib/design-ui.test.ts",
       "src/lib/design-api.ts",
-      "shared/commands/design.ts"
+      "shared/commands/design.ts",
+      "server/design/waiting.ts"
     ],
     "requires": [
       "§chat.design-mode/card",
       "§chat.design-mode/labels",
       "§chat.design-mode/storage",
-      "§chat.design-mode/gallery"
+      "§chat.design-mode/gallery",
+      "§chat.design-mode/waiting-handover"
     ],
     "agreed": {
       "by": "user",
@@ -1624,7 +1699,8 @@
       "server/design/history.ts",
       "server/design/views.ts",
       "server/design/batch.ts",
-      "server/session-share-designs.ts"
+      "server/session-share-designs.ts",
+      "server/design/box-drafts.ts"
     ],
     "requires": [
       "§app.tours/storage"
@@ -1780,6 +1856,101 @@
       "at": "2026-11-16T18:10Z",
       "source": "pi-session:25837150-f0d7-4f22-8f0d-b46d3508306c#e76aa240"
     }
+  },
+  "§chat.design-mode/waiting-handover": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/design/waiting.ts",
+      "server/design/waiting.test.ts",
+      "server/design/batch.ts",
+      "server/design/batch.test.ts",
+      "server/design/coordinator.ts",
+      "server/design/coordinator.test.ts",
+      "server/design/store.ts",
+      "server/design/routes.ts",
+      "server/design/coordinator-routes.ts",
+      "server/design/routes-words.ts",
+      "shared/design.ts",
+      "src/lib/design-outbox.ts",
+      "src/lib/design-outbox.browser.test.ts",
+      "src/components/DesignWaiting.tsx",
+      "src/components/DesignOpen.tsx",
+      "src/components/DesignCoordinator.tsx",
+      "src/components/DesignCard.tsx",
+      "src/components/MessageRows.tsx",
+      "src/lib/design-ui.ts",
+      "server/session-holds.ts",
+      "server/design/tools.ts",
+      "server/design/transcript.ts",
+      "server/attachments.ts",
+      "shared/lookbook-words.ts",
+      "server/design/lookbook-words.test.ts",
+      "src/components/BuiltinKinds.tsx",
+      "server/design/box-drafts.ts",
+      "src/lib/design-api.ts"
+    ],
+    "requires": [
+      "§chat.design-mode/waiting-messages",
+      "§chat.design-mode/delivery",
+      "§chat.design-mode/failed-designs",
+      "§chat.design-mode/main-chat",
+      "§chat.design-mode/chat-with"
+    ]
+  },
+  "§chat.design-mode/waiting-messages": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§chat.design-mode/chat-with",
+      "§chat.design-mode/delivery",
+      "§chat.transcript/a-queued-message",
+      "§chat.design-mode/waiting-handover"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-22T22:59Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#07356a79"
+    },
+    "decisions": [
+      {
+        "id": "dec_374c142f-1bc8-48c2-9ae3-6c85c14944e3",
+        "ask": "By \"the chats don't show me the queued messages\", did you mean the Lookbook's design chats (Chat with A), or have you also seen this in a main chat?",
+        "chosenOption": "The Lookbook's chats",
+        "recommendation": "The Lookbook's chats",
+        "rationale": "They are the only chats with a message box that provably show nothing while a message waits.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-22T22:56:48.933Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "The Lookbook's chats"
+      }
+    ],
+    "evidence": "verified",
+    "code": [
+      "server/design/waiting.ts",
+      "server/design/waiting.test.ts",
+      "server/design/batch.ts",
+      "server/design/batch.test.ts",
+      "server/design/coordinator.ts",
+      "server/design/coordinator.test.ts",
+      "server/design/store.ts",
+      "server/design/routes.ts",
+      "server/design/coordinator-routes.ts",
+      "server/design/routes-words.ts",
+      "shared/design.ts",
+      "src/lib/design-outbox.ts",
+      "src/lib/design-outbox.browser.test.ts",
+      "src/components/DesignWaiting.tsx",
+      "src/components/DesignOpen.tsx",
+      "src/components/DesignCoordinator.tsx",
+      "src/components/DesignCard.tsx",
+      "src/components/MessageRows.tsx",
+      "src/lib/design-ui.ts",
+      "src/components/SubagentPane.tsx",
+      "src/lib/queue-actions.ts"
+    ]
   },
   "§chat/design-mode": {
     "kind": "surface",

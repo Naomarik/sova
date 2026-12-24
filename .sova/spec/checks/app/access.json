@@ -356,10 +356,10 @@
   },
   "§app.access/your-click": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
     "recordSha": "c832dee5addd9ecc992dd4cf60b7a23e07c46afc6faee76bfac29a879afd135c",
-    "wordsSha256": "aa0c4ce36bd9c2e51b73b91e1cad616c8852cc8522800c82853cd726e20bd66e",
+    "wordsSha256": "80666f94f9a21550aa04330f98d13fef4d5fecb85c216844cd24385a3188de72",
     "files": [
       {
         "path": "AGENTS.md",
@@ -369,7 +369,7 @@
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "2868eecdc967801cfc976c0f19856d880d3a1ced8e6af0706be419f4210d8ac8"
+        "sha256": "adf65ea9ef784004ba6a71bd974011cd31cf63ce70c2d9992a9aded071d89955"
       },
       {
         "path": "scripts/chat-runtime-trial/run.mjs",
@@ -424,12 +424,12 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+        "sha256": "d64ab8594cf7917eaef9f7d007f2a0523585f6d3010d7315fbfadeb236236a2b"
       },
       {
         "path": "server/chat-runtime/host.ts",
         "state": "present",
-        "sha256": "aed9a5bba31301f637dfa4c2c34b456d14f1797fc99d04820d586ee50f90e91a"
+        "sha256": "c985cc6e1ec53fc1a343cf75e338b85099545ccfd12911659f558ed8dcd7b276"
       },
       {
         "path": "server/chat-runtime/methods.ts",
@@ -444,12 +444,12 @@
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "b8b422d64247206b5b718d36c62fff5d6125ac9014188ce504ba74b46eb1d589"
+        "sha256": "4a047223ddaedb9f0ec1de6c2e8843981fa157ade5484e94cd26667de5046feb"
       },
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "162b27e410881925fa4dc144ae8a05424ff04a5549381c70d6b56bcc006b0d83"
+        "sha256": "8a2ca88ead480308fc5d19da2a6f1cfe21d78d056cfa87d04718a7de2c56ad0b"
       },
       {
         "path": "server/design/asset-routes.ts",
@@ -459,7 +459,7 @@
       {
         "path": "server/design/coordinator-routes.ts",
         "state": "present",
-        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82"
+        "sha256": "106b1a6428569fed27399bd4cc3ddcf0d9c07f3c3a720804a9436c31af14489b"
       },
       {
         "path": "server/design/describe-routes.ts",
@@ -469,7 +469,7 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "46b952c219e54af990ed32d63ad55d852b4e5da1b7d1c657bd5523850fbc4f94"
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
       },
       {
         "path": "server/edit-ask.integration.test.ts",
@@ -737,6 +737,6 @@
         "sha256": "8473327318fab66620ed1f2f5bbc4ab39dc81c5026f2c66c43a8f7aad6527681"
       }
     ],
-    "note": "Compared the changed words with the code. An integration test tries Allow Once as a chat, a script and an extension, and each is refused. Not tried: a press from a linked computer. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "Read in the code: a design's message route refuses images from anything but the page (routes.ts), and the Creative Director's does too by its test; batch.test.ts and coordinator.test.ts cover both. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   }
 }

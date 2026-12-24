@@ -23,7 +23,12 @@
       "src/components/ComposerMenu.tsx",
       "src/lib/plus-menu.ts",
       "src/lib/photo-resize.ts",
-      "src/lib/photo-resize.test.ts"
+      "src/lib/photo-resize.test.ts",
+      "src/components/ComposerTools.tsx",
+      "src/components/ComposerAttachments.tsx",
+      "src/components/DesignCoordinator.tsx",
+      "src/components/DesignSetupControls.tsx",
+      "shared/design-assets.ts"
     ],
     "agreed": {
       "by": "user",

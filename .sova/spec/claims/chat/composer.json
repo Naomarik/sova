@@ -72,7 +72,8 @@
       "src/waiting.css",
       "server/message-box-short-window-browser.integration.test.ts",
       "server/message-box-extensions-browser.integration.test.ts",
-      "server/message-box-browser.test.helper.ts"
+      "server/message-box-browser.test.helper.ts",
+      "src/lib/auto-grow.ts"
     ],
     "requires": [
       "§chat.images/composer-attachments",
@@ -130,7 +131,8 @@
       "src/commands/keys.ts",
       "src/lib/plus-menu.ts",
       "src/lib/plus-menu.test.ts",
-      "src/lib/menu-place.ts"
+      "src/lib/menu-place.ts",
+      "src/components/ComposerTools.tsx"
     ],
     "agreed": {
       "by": "user",

@@ -81,15 +81,15 @@
   },
   "§chat.composer/behavior": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
-    "recordSha": "004bf321ded9b307fb434c5072b1ad39111ad0100cc33a8e6d4162e1de8fd67a",
-    "wordsSha256": "79d87695327f4590fb189152feac34d7dad20e23542c96d6154775408ee63ba8",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "5efadaba61c767e7d84e00e3c5f99b7dfdb3296ba294a0c3b5b3e9b1b82d5cef",
+    "wordsSha256": "4a5730d08748dfc5922b43a30eba3f1dd90949091b9ad2f3c04a4c34c97e9954",
     "files": [
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+        "sha256": "d64ab8594cf7917eaef9f7d007f2a0523585f6d3010d7315fbfadeb236236a2b"
       },
       {
         "path": "server/chat-queue-clients.test.ts",
@@ -129,12 +129,12 @@
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "6cfcd0187c216163a6a713bdca863c2c9e42b78ec3f9bc48a3deba56726090b8"
+        "sha256": "7aa30bdaebeffa176a265debf9dafff0f8d74320ddd015e5548db6afeba6c6e9"
       },
       {
         "path": "src/components/EffortRing.tsx",
@@ -149,7 +149,7 @@
       {
         "path": "src/components/VoiceInput.tsx",
         "state": "present",
-        "sha256": "e60afca5810479ce55de00b835a6f05784f7cb545d1b3d6fd70be653a81ceaec"
+        "sha256": "b2bec1c4271fd52d09f8e31cf8705af7a9be3964bf70cb1c75494bdf522e5680"
       },
       {
         "path": "src/components/fold-fit.ts",
@@ -160,6 +160,11 @@
         "path": "src/design/base.css",
         "state": "present",
         "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/auto-grow.ts",
+        "state": "present",
+        "sha256": "cba88665ed32cac61d52b9be910ce1404379abd28a9040c085d928b4a1d03e32"
       },
       {
         "path": "src/lib/card-controls.ts",
@@ -237,14 +242,14 @@
         "sha256": "051995f082208e18a206014dbc5fa52c7e82b22415ec27366203a3c6b3538094"
       }
     ],
-    "note": "Compared the changed words with the code. Browser tests cover the short window at three sizes and just above the limit, a held Enter, and the half second after a card's view puts text in the box. Known limits: at phone width, from 561 to about 730 px high, a long draft with 2 to 4 pictures can still push the foot off; in a very short window the opened list of running commands together with four of Sova's own notices can too. Not tried: typing with an input method, voice, and Safari, where an open keyboard may not make the window shorter. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "Read in the code: auto-grow.ts sets the fallback height to the text's height plus the box's borders. The fallback was not driven in a browser without field-sizing. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.composer/composer-flyout": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
-    "recordSha": "c54d3f5bb2ab7117c0f713b0a175a2c56f8673cc3bc20147c2e04458d029904e",
-    "wordsSha256": "226d32f4c6909414c251ebe4f6366960491730874201ef373c78d853d8f02c98",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "4896e0d014906c0d1446becdf21ce4043d591d142c707c5b52cc08e640ee3f05",
+    "wordsSha256": "64d9904a1996c6755e7c5c54e9e5080491c2a7eb7f2708ed6581c6143e459f13",
     "files": [
       {
         "path": "server/app.ts",
@@ -254,7 +259,7 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+        "sha256": "d64ab8594cf7917eaef9f7d007f2a0523585f6d3010d7315fbfadeb236236a2b"
       },
       {
         "path": "server/index.ts",
@@ -289,12 +294,17 @@
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "6cfcd0187c216163a6a713bdca863c2c9e42b78ec3f9bc48a3deba56726090b8"
+        "sha256": "7aa30bdaebeffa176a265debf9dafff0f8d74320ddd015e5548db6afeba6c6e9"
+      },
+      {
+        "path": "src/components/ComposerTools.tsx",
+        "state": "present",
+        "sha256": "7be42305c5fc15b197724c612024e2f8152db964eebedeab0e1292f80da326c5"
       },
       {
         "path": "src/components/EffortRing.tsx",
@@ -344,12 +354,12 @@
       {
         "path": "src/lib/plus-menu.test.ts",
         "state": "present",
-        "sha256": "6e015a65698ed48d8b8d745b3c4cb77d03255c112a180041718b17aeb4b02d46"
+        "sha256": "d8e861b9cf75c635c30e1aa4cb19d64df5156c5a2a1f48918325b6f660aabedd"
       },
       {
         "path": "src/lib/plus-menu.ts",
         "state": "present",
-        "sha256": "3159c98f849e64d4b3cb62927129bcddef5ffd46e589eb12ba26e401645d23db"
+        "sha256": "61c774b8ac7a7d02ae6ef6895b7f5b553be909449a9ccecaf196b6768fc249ba"
       },
       {
         "path": "src/lib/sandbox.test.ts",
@@ -362,7 +372,7 @@
         "sha256": "b923755066df9b46901510d21da220f3125663d83bac60e1bc6ee79b8c919ec5"
       }
     ],
-    "note": "Compared the changed words with the code. A browser test opens the menu with extensions' rows after Sova's own, under their titles. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "plus-menu.test.ts: a Lookbook box's menu is Attach images alone even when extensions add rows, and a chat's own box still lists them after Sova's. The menu was not opened in a browser on this rebuild. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.composer/disabled-states": {
     "by": "the user (Land)",

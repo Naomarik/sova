@@ -2225,7 +2225,10 @@ export function Sidebar(props: {
           when={topHides()}
           fallback={
             <Show when={query().trim() || hostFilter() !== null || personFilter() !== null} fallback={`${sessionTotal()} sessions`}>
-              {hits().length + archivedLeftOut()} of {sessionTotal()} sessions
+              {/* With a person chosen nobody knows whose the archived rows not read yet are: they are in neither number. */}
+              <Show when={personFilter() !== null} fallback={`${hits().length + archivedLeftOut()} of ${sessionTotal()} sessions`}>
+                {hits().length} of {filteredTotal()} sessions
+              </Show>
             </Show>
           }
         >

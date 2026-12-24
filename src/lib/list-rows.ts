@@ -297,9 +297,10 @@ export class ListRows {
       if (this.scope === "open" && f.archived !== undefined) heldBack = [f.archived, f.glance ?? null];
       changed = true;
     }
-    if (heldBack !== null) this.host.heldBack?.(...heldBack);
     if (!changed || !byPath) return false;
     this.rows = [...byPath.values()].sort(byActivity);
+    // After the sort: were it to throw, neither the rows nor the count has moved.
+    if (heldBack !== null) this.host.heldBack?.(...heldBack);
     return true;
   }
 

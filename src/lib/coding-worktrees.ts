@@ -23,8 +23,9 @@ export function codingModeHint(now: CodingModeNow): { before: string; mode: stri
 
 type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone"> & Partial<Pick<CodingWorktree, "ahead" | "head" | "base">>;
 
-/** Its branch moved, yet holds no commit of its own: it only took its target in, so all of it is there already. */
-const onlyFollowed = (w: Row): boolean => w.ahead === 0 && !!w.head && w.head !== w.base;
+/** Its branch moved, yet holds no commit of its own: it only took its target in, so all of it is there already:
+    nothing to merge, and Remove Worktree deletes it with its folder. */
+export const onlyFollowed = (w: Pick<Row, "ahead" | "head" | "base">): boolean => w.ahead === 0 && !!w.head && w.head !== w.base;
 
 /** Why a gesture can't run now (the disabled reason), or null when it can. */
 export type Gate = string | null;

@@ -31,8 +31,8 @@ and each merge becomes a card.
   of its own though its head moved past its base: its whole reflog, every move onto its target by name or that target's
   upstream. `probeMerge` uses it (`merged` is what a label or a merge record reads, `inTarget` what deleting a branch
   rests on), and so does every reading of the server that says merged: `server/project-worktrees.ts`,
-  `merge-readiness.ts`, `removed-worktrees.ts`, `worktree-cleanup.ts` (`followed`, for its count and the removal ledger
-  alone). Labels only: no removal and no branch deletion may rest on it. A kept answer resting on it stamps the
+  `merge-readiness.ts`, `removed-worktrees.ts`, `worktree-retire.ts` (the ledger's `noCommits`, worked
+  out once a removal is decided; `worktree-cleanup.ts` never asks it). Labels only: no removal and no branch deletion may rest on it. A kept answer resting on it stamps the
   branch's reflog and the repository's `config` too: a reflog expires with no ref moving.
 - `own-drafts.ts` (builtins only, git through a passed runner): which spec drafts are a branch's own (`ownDrafts`:
   carried uncommitted, or added or changed since it left the target; never a draft the target already has, even one

@@ -8,7 +8,6 @@ import { readdir, readFile, readlink, stat } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { SessionSummary, WorktreesSummary } from "../shared/protocol";
-import { onlyFollowed } from "../pi-config/extensions/worktrees/followed.ts";
 import { canonical, isWithin, WORKTREES_ENTRY_TYPE } from "../pi-config/extensions/worktrees/state.ts";
 import { readStoredCwd } from "./git-summary";
 import { lineHeader, lineNeedle } from "./harness/pi/reader";
@@ -20,7 +19,7 @@ import { parseTargetCwd } from "./targets";
 import { worktreesOf } from "./worktrees-state";
 import { retirementAllowed } from "./worktree-retire-gate";
 import { retirementCounts } from "./worktree-retire-view";
-import { execGit, gitRunOf, type GitRunner } from "./worktrees";
+import { execGit, type GitRunner } from "./worktrees";
 
 /** How long a count stands while git's list of worktrees doesn't change. */
 export const SUMMARY_TTL_MS = 30_000;
@@ -39,9 +38,6 @@ export interface ClassifiedTree {
   class: TreeClass;
   /** How a finished tree has nothing left: `leftover`, its only commits past the target are merges or it is the landed commit. */
   merged?: "ancestor" | "content" | "leftover";
-  /** `class` "merged": its reflog proves it only ever took the target in, so what is counted and recorded of it is a
-      branch with no commits. When it may go is the class's alone: this never delays or allows a removal. */
-  followed?: true;
   /** The branch is an ancestor of the main branch: `git branch -d` may delete it. */
   ancestor: boolean;
   /** Why a tree with work stays. */
@@ -370,10 +366,7 @@ export async function classifyRepo(dir: string, opts: GitRunner | ClassifyOpts =
       continue;
     }
     if (createdAt(commonDir, w.branch) === w.head) trees.push({ ...base, class: "empty", ancestor });
-    else {
-      const followed = left.code.kind === "ancestor" && (await onlyFollowed(gitRunOf(git), { cwd: main, commonDir, branch: w.branch, tip: w.head, targets: [target.name, mainBranch] }));
-      trees.push({ ...base, class: "merged", ...(followed ? { followed: true as const } : {}), merged: left.code.kind === "ancestor" ? "ancestor" : LEFTOVER_KINDS.has(left.code.kind) ? "leftover" : "content", ancestor });
-    }
+    else trees.push({ ...base, class: "merged", merged: left.code.kind === "ancestor" ? "ancestor" : LEFTOVER_KINDS.has(left.code.kind) ? "leftover" : "content", ancestor });
   }
   return { commonDir, main, ...(mainBranch ? { mainBranch } : {}), ...(target ? { target } : {}), trees };
 }
@@ -408,8 +401,8 @@ const countOf = (r: RepoTrees): WorktreesSummary => ({
   repo: r.main,
   ...(r.mainBranch ? { mainBranch: r.mainBranch } : {}),
   total: r.trees.length,
-  merged: r.trees.filter((t) => t.class === "merged" && !t.followed).length,
-  empty: r.trees.filter((t) => t.class === "empty" || t.followed).length,
+  merged: r.trees.filter((t) => t.class === "merged").length,
+  empty: r.trees.filter((t) => t.class === "empty").length,
   unmerged: r.trees.filter((t) => t.class === "unmerged").length,
   ...retirementCounts(r.commonDir, Date.now()),
   ...offForNow(),

@@ -18,7 +18,6 @@ import { computeBranches, computeReadiness, configureReadiness } from "./merge-r
 import { readWorktree, readWorktreeRefs, refReadingStats, removeWorktree, type WorktreeRecord } from "./project-worktrees";
 import { goneTreeState, resetRemovedWorktrees } from "./removed-worktrees";
 import { scratchRoot } from "./test-scratch";
-import { classifyRepo } from "./worktree-cleanup";
 import { describeWorktrees } from "./worktrees-state";
 
 const tmp = scratchRoot("sova-empty-branch-");
@@ -256,12 +255,10 @@ describe("its folder gone", () => {
     }
   });
 
-  test("the word changes no removal: Remove Worktree still takes an empty branch in its target, and cleanup may take its folder as soon as before", async () => {
+  test("the word changes no removal: Remove Worktree still takes an empty branch in its target, never work the target lacks", async () => {
     const w = world();
     w.targetMoves();
     git(w.wt, "merge", "-q", "master");
-    const tree = (await classifyRepo(w.root, { git: (args, o) => runGit([...args], o.cwd) }))!.trees.find((t) => t.branch === "feat/mine")!;
-    assert.deepEqual([tree.class, tree.merged, tree.followed], ["merged", "ancestor", true], "class decides when it goes; followed is only what is said of it");
     assert.deepEqual(await removeWorktree(w.record, w.root), { branchDeleted: true });
     assert.equal(existsSync(w.wt), false);
     // Work the target lacks stays.

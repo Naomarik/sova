@@ -22,6 +22,9 @@ export interface RemovedWorktree {
   tip: string;
   /** `leftover`: its only commits past the target were merges, or a folder left behind with its branch gone. */
   merged: "ancestor" | "content" | "leftover" | "empty";
+  /** Its branch never held a commit of its own, whatever `merged` says: what its row reads, and nothing else. A branch
+      that only took its target in is removed when and as a finished one is (`merged`), and landed nothing. */
+  noCommits?: true;
   branchDeleted: boolean;
   at: number;
   /** The branch it landed on, when known: what a message would bring it back fresh from. */
@@ -77,6 +80,9 @@ export function heldPartialEntry(entries: readonly RemovedWorktree[], at: string
   const e = newestCovering(entries, at);
   return e?.retired && e.partial && !e.backAt && !e.restoredAt && !folderGone(e.path) && !hasLiveGit(e.path) ? e : null;
 }
+
+/** The entry says the branch held no commit of its own. */
+export const saidEmpty = (e: Pick<RemovedWorktree, "merged" | "noCommits">): boolean => e.merged === "empty" || !!e.noCommits;
 
 /** The newest this many entries are kept. */
 export const LEDGER_MAX = 2000;
@@ -265,7 +271,7 @@ async function readGoneState(t: Pick<TrackedWorktree, "path" | "branch" | "base"
     // The branch the setting kept, still where it retired: what its landing said stands, however the target has moved.
     const kept = [...ledger()].reverse().find((e) => e.path === t.path && e.branch === t.branch);
     if (kept?.branchKept && kept.tip === sha && !kept.backAt && !kept.restoredAt) {
-      value = kept.merged === "empty" ? "empty" : "merged";
+      value = saidEmpty(kept) ? "empty" : "merged";
       break;
     }
     if (sha === t.base) {
@@ -302,7 +308,7 @@ async function readGoneState(t: Pick<TrackedWorktree, "path" | "branch" | "base"
   }
   if (value === null) {
     const removed = [...ledger()].reverse().find((e) => e.path === t.path && e.branch === t.branch);
-    if (removed) value = removed.merged === "empty" ? "empty" : "merged";
+    if (removed) value = saidEmpty(removed) ? "empty" : "merged";
   }
   return value;
 }

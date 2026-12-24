@@ -820,6 +820,50 @@ describe("the go-ahead ask, through the rows' own reads (§app.decisions/asks-us
     assert.ok((await bothPaths(s)).list?.kinds.includes("asks-you"));
   });
 
+  test("an inherited empty branch, untouched or having only taken its target in, is left out only while its folder is known clean", async () => {
+    const { execGit, worktreeInsights } = await import("./worktrees");
+    const { mergedInto } = await import("./worktrees-state");
+    const repo = join(root, "go-repo");
+    const run = async (cwd: string, ...args: string[]) => {
+      const x = await execGit(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd });
+      assert.equal(x.code, 0, x.stderr);
+      return x.stdout.trim();
+    };
+    mkdirSync(repo);
+    await run(repo, "init", "-q", "-b", "master");
+    await run(repo, "commit", "-q", "--allow-empty", "-m", "first");
+    const base = await run(repo, "rev-parse", "HEAD");
+    const cut = async (name: string) => (await run(repo, "worktree", "add", "-q", "-b", `feat/${name}`, join(root, name), base), join(root, name));
+    // The chat's own branch landed, so only the inherited one can hold the ask.
+    const landed = await cut("go-landed");
+    await run(landed, "commit", "-q", "--allow-empty", "-m", "its work");
+    await run(repo, "merge", "-q", "--no-ff", "-m", "land", "feat/go-landed");
+    for (const shape of ["untouched", "took its target in"] as const)
+      for (const folder of ["clean", "uncommitted files", "unreadable status"] as const) {
+        const name = `go-${shape === "untouched" ? "u" : "t"}-${folder[0]}${folder[2]}`;
+        const at = await cut(name);
+        if (shape !== "untouched") await run(at, "merge", "-q", "master");
+        if (folder !== "clean") writeFileSync(join(at, "wip.txt"), "wip\n");
+        deps(openTree);
+        r.configureReadiness({
+          git: execGit,
+          mergedInto: (t) => mergedInto(t, Date.now(), true),
+          insights: {
+            treeStatus: async (p: string) => {
+              const st = await worktreeInsights.treeStatus(p);
+              if (!st || p !== at || folder !== "unreadable status") return st;
+              const { dirty: _d, dirtyCount: _n, dirtyFiles: _f, ...rest } = st;
+              return rest;
+            },
+          },
+        });
+        const s = asking((id) => [tree(landed, "feat/go-landed", { base, session: id }), tree(at, `feat/${name}`, { base, session: PARENT })]);
+        const row = await read(s);
+        store.noteAskSettled(row, r.askTreesOf(row));
+        assert.equal(typeof settledOf(s.id) === "number", folder === "clean", `${shape}, ${folder}: ${JSON.stringify(r.askTreesOf(row))}`);
+      }
+  });
+
   test("every tree empty: nothing is covered, the ask stays", async () => {
     deps(emptyTree);
     const s = asking((id) => [tree(a, "feat/a", { session: id }), tree(b, "feat/b", { session: id })]);

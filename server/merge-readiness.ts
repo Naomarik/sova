@@ -1512,6 +1512,9 @@ function mergedByStamp(t: TrackedWorktree): Promise<SessionBranchRow["mergedInto
 export interface BranchReading {
   row: SessionBranchRow;
   root?: string;
+  /** No commit of its own and its folder read clean: an empty leftover (isEmptyLeftover), for a tree no readiness of this
+      chat's covers. Absent with uncommitted files, or when they couldn't be read. Never sent. */
+  leftover?: true;
 }
 
 /**
@@ -1549,7 +1552,7 @@ export async function computeBranches(s: Pick<SessionSummary, "id">, facts: Pick
         ...(noneLeft ? (undrafted?.length ? { left: "drafts" as const, draftsLeft: undrafted.length } : { left: "nothing" as const, ...(await removeFieldsOf(t.path)) }) : {}),
         ...(place ? { place } : {}),
       };
-      return q?.root ? { row, root: q.root } : { row };
+      return { row, ...(q?.root ? { root: q.root } : {}), ...(empty && st!.dirty === false ? { leftover: true as const } : {}) };
     }),
   );
 }
@@ -2036,9 +2039,9 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
     const reading = hit!.branches?.find((b) => b.row.path === t.path);
     // Read, and left out of the rows: a main checkout, attached before that was refused.
     if (hit!.branches && !reading) return [];
+    // An inherited empty leftover, by the same test: uncommitted files, or none read, still hold the ask.
+    if (!own && reading?.leftover) return [];
     const row = reading ? joinBranches([reading], deps.queueNow)[0] : undefined;
-    // An inherited one with no commit of its own holds no version to land either.
-    if (!own && row?.noCommits) return [];
     const began = reading?.root ? deps.queueBegan?.(reading.root, t.branch) : undefined;
     return [{
       merged: own ? !!own.merged : !!row?.mergedInto || row?.status === "merged",

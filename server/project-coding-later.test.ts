@@ -31,6 +31,10 @@ const { WORKTREES } = await import("./harness/state-kinds");
 const { settled } = await import("./workspace-git");
 const { adoptableTree, landedAsRecorded, noteBuildSettled, pruneBuildWorktrees, readBuild, sessionTreesStats, forgetSessionTreesForTest, withWorktreePath } = await import("./build-loadout");
 const { buildWorktreesFile, rememberBuildWorktree, rememberedBuildWorktree, resetBuildWorktreesForTest } = await import("./build-worktree-paths");
+const { buildMerged, resetBuildMerged, setBuildReader } = await import("./build-merged");
+const { readWorktreeRefs } = await import("./project-worktrees");
+const { ownerHome } = await import("./owner-page");
+const { setOwner } = await import("./owner");
 const { offersMerge, removeSentence } = await import("../src/lib/coding-worktrees");
 const { Hono } = await import("hono");
 const { registerProjectOverseerRoutes } = await import("./project-overseer-routes");
@@ -270,6 +274,8 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
   });
 
   test("an empty branch that took its target in goes with its worktree, and then reads Removed: nothing of it landed", async () => {
+    setOwner(org.id, (await orgs.addPerson(org.id, { name: "Kim Lee", role: "Coach" })).id);
+    let clock = Date.now();
     const made = (await (await post(project.id, { worktree: "later" })).json()) as { path: string; sessionId: string };
     const tree = toolCreate(client, "looked");
     await writeTreesElsewhere(made.path, [{ ...tree, baseBranch: "master", status: "active", session: made.sessionId, how: "created", at: 1 }]);
@@ -281,8 +287,21 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     assert.deepEqual([open.state, open.merged, open.ahead, offersMerge(open)], ["open", false, 0, false]);
     const confirm = (w: typeof open) => removeSentence(w, "f").filter((p) => typeof p === "string").join("");
     assert.match(confirm(open), /which has no commits of its own, go away/, "the confirm says what the removal below does");
+    // The owner page's count and the sidebar's Done, each through its own reader; every look a fresh one.
+    const finished = async () => (await ownerHome(org.id, (clock += 3_600_000))).projects.find((p) => p.name === "Portal")!.finished;
+    const done = async (id: string) => {
+      resetBuildMerged(); // a fresh server
+      const read = new Promise<void>((ok) => setBuildReader(async (r, root) => readWorktreeRefs(r.worktree, root).finally(() => setImmediate(ok))));
+      buildMerged(readBuild(project.id, id)!, client);
+      await read;
+      return buildMerged(readBuild(project.id, id)!, client);
+    };
+    const before = await finished();
+    assert.equal(await done(made.sessionId), false, "not Done while its folder is there");
     await po.removeCodingWorktree(project.id, made.sessionId);
     assert.equal(git(client, "branch", "--list", "feat/looked"), "", "its branch goes, as before");
+    assert.equal(await done(made.sessionId), false, "nor once it is removed");
+    assert.equal(await finished(), before, "and the owner page never counts it finished");
     const gone = await row();
     assert.deepEqual([gone.state, gone.merged, gone.branchGone], ["removed", false, true]);
     assert.equal(landedAsRecorded(readBuild(project.id, made.sessionId)!), false, "and the session list and owner page say the same");
@@ -295,7 +314,12 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     const kept = (await po.projectWorktrees(project.id)).sessions.find((x) => x.sessionId === late.sessionId)!;
     assert.match(confirm(kept), /keeps its commits/);
     git(client, "merge", "-q", "feat/worked");
+    assert.equal(await done(late.sessionId), true, "Done once its work landed");
+    assert.equal(await finished(), before + 1);
     await po.removeCodingWorktree(project.id, late.sessionId);
+    assert.equal(await done(late.sessionId), true);
+    assert.equal(await finished(), before + 1, "and it stays so once removed");
+    resetBuildMerged();
     assert.equal(landedAsRecorded(readBuild(project.id, late.sessionId)!), true, "work that landed still reads landed");
   });
 

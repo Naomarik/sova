@@ -392,6 +392,13 @@ export function App() {
     },
   });
   onCleanup(followListRows(listRows));
+  /** A read brought no rows (failed, or dropped): what the feed sent meanwhile lands on the rows held, its archived
+      count and its rows in one step. */
+  const landWaiting = () =>
+    batch(() => {
+      const moved = listRows.fetchFailed();
+      if (moved) setListHeld(landList(moved, listHeld(), Date.now() - ROW_STAMP_SLACK_MS));
+    });
   /** The re-read a saved list gets when no check follows it (SAVED_CHECK_MS). */
   let savedCheck: ReturnType<typeof setTimeout> | undefined;
   /** What a read brings back to `land`: its answer, and what it was sent against. */
@@ -428,8 +435,7 @@ export function App() {
         return { answer, revision, at, labels };
       } catch (err) {
         // Failed or aborted: what the feed sent meanwhile still lands on the rows held.
-        const moved = listRows.fetchFailed();
-        if (moved) setListHeld(landList(moved, listHeld(), Date.now() - ROW_STAMP_SLACK_MS));
+        landWaiting();
         throw err;
       }
     },
@@ -438,8 +444,7 @@ export function App() {
       const value = listHeld();
       if (value && revision !== archiveChanges.revision) {
         // An archive change made it stale: dropped, as always, and read again; what the feed sent meanwhile still lands.
-        const moved = listRows.fetchFailed();
-        if (moved) setListHeld(landList(moved, value, Date.now() - ROW_STAMP_SLACK_MS));
+        landWaiting();
         listReads.request();
         return;
       }

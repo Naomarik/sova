@@ -8,7 +8,7 @@ import { loadClaudeCatalog } from "./claude-catalog";
 import { noteMergeCards, noteMergeFeed } from "./merge-queue-client";
 import { noteReleaseFeed } from "./releases-client";
 import { noteLandingQueue, noteLandingRelease, refreshLandingSummary } from "./landing-bar-store";
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { batch, createEffect, createSignal, onCleanup } from "solid-js";
 import type { AttentionDigest, LlmInflight, OverseerInfo, SessionFeedMessage } from "../../shared/protocol";
 import { sameInflight } from "./llm-inflight";
 import { loadSessionGroups } from "./session-groups";
@@ -130,7 +130,9 @@ export function openSessionFeed(refreshList: () => void, onReconnect?: () => voi
       clearMeshProposals();
     },
     onMessage: (msg) => {
-      if (following?.message(msg)) return;
+      // One update, one step: a frame sets the archived count and the rows apart (lib/list-rows), and between the two a
+      // list of archived chats alone would read as no sessions.
+      if (batch(() => following?.message(msg))) return;
       if (msg.type === "marks") setOverlay((o) => applyMarks(o, msg));
       else if (msg.type === "list_changed") nudges.nudge();
       // A group made, renamed, reordered or deleted, or a member in or out, in any window or by the Overseer: the

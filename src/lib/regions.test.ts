@@ -206,7 +206,7 @@ test("Archive and its date sections: opened for the open session once, a collaps
         const dismissed = dismissalAfterToggle(open, holdsSelected, visit) === visit;
         assert.equal(archiveOpen({ stored: open, searching: false, holdsSelected, dismissed }), open, `was ${stored ? "open" : "closed"}, holds the open session: ${holdsSelected}, user ${open ? "opened" : "collapsed"} it`);
       }
-  assert.equal(archiveOpen({ ...closed, holdsSelected: true }), true, "moved to an archived session (case 1)");
+  assert.equal(archiveOpen({ ...closed, holdsSelected: true }), true, "moved to an archived session (case 2)");
   assert.equal(archiveOpen({ ...closed, holdsSelected: true, dismissed: true }), false, "collapsed on this visit: it stays shut");
   assert.equal(archiveOpen({ ...closed, stored: true, holdsSelected: true, dismissed: true }), true, "opened again by hand");
   const date = { stored: false, searching: false, holdsSelected: false, dismissed: false };

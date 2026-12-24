@@ -9,10 +9,10 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, test } from "node:test";
-import type { Browser, Page } from "playwright-core";
+import type { Browser, Page, WebSocketRoute } from "playwright-core";
 import type { ProjectSummary } from "../shared/projects";
 import type { MeshInfo, SessionSummary } from "../shared/protocol";
-import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope } from "../src/lib/summary-diff";
+import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
 import { launchTourBrowser } from "./tours/browser";
 import { builtApp } from "./built-app.test.helper";
 
@@ -68,11 +68,13 @@ interface Setup {
   peer?: SessionSummary[];
   /** The host menu's stored choice. */
   host?: string;
+  /** The session feed speaks rows, at version 1 of epoch "e1": its sockets land here, for the test to send frames on. */
+  feed?: WebSocketRoute[];
   width?: number;
   waitFor?: string;
 }
 
-async function open({ store = { rows: sessions }, peer, host, width = 1280, waitFor: ready = ".sidebar-archive > summary" }: Setup = {}): Promise<Page> {
+async function open({ store = { rows: sessions }, peer, host, feed, width = 1280, waitFor: ready = ".sidebar-archive > summary" }: Setup = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 800 } });
   await ctx.addInitScript((h) => {
     sessionStorage.setItem("sova:launched", "1");
@@ -85,7 +87,11 @@ async function open({ store = { rows: sessions }, peer, host, width = 1280, wait
   }, host ?? null);
   const page = await ctx.newPage();
   const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
-  await page.routeWebSocket(/.*/, () => {});
+  await page.routeWebSocket(/.*/, (ws) => {
+    if (!feed || !ws.url().includes("feed=sessions")) return;
+    feed.push(ws);
+    ws.send(JSON.stringify({ type: "rows_hello", epoch: "e1", version: 1 }));
+  });
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
@@ -94,7 +100,7 @@ async function open({ store = { rows: sessions }, peer, host, width = 1280, wait
       listReads++;
       if (url.searchParams.get("scope") !== "open") return route.fulfill(json(store.rows));
       const left = archivedGlance(store.rows);
-      const headers = { [ARCHIVED_COUNT_HEADER]: String(left.archive), [ARCHIVED_GLANCE_HEADER]: `${left.main},${left.folders}` };
+      const headers = { [ARCHIVED_COUNT_HEADER]: String(left.archive), [ARCHIVED_GLANCE_HEADER]: `${left.main},${left.folders}`, ...(feed && { [LIST_VERSION_HEADER]: "e1:1" }) };
       return route.fulfill({ ...json(store.rows.filter(inOpenScope)), headers });
     }
     if (p === "/api/sessions/archive") {
@@ -239,6 +245,42 @@ test("archiving the last open chat leaves Folders · 0 over the Archive", async 
     await page.getByRole("menuitem", { name: /^Archive/ }).click();
     await waitFor(() => listReads > before);
     await assertArchivedOnly(page, "after archiving", 4);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the only chat unarchived and archived again by live updates: no empty screen is ever built, and the Folders heading keeps the focus", async () => {
+  const only = row("only", "/w/notes", 5, { archived: true });
+  const feed: WebSocketRoute[] = [];
+  const page = await open({ store: { rows: [only] }, feed });
+  try {
+    await assertArchivedOnly(page, "on load", 1);
+    const reads = listReads;
+    await page.evaluate(() => {
+      document.querySelector(".sidebar-folders")!.setAttribute("data-same", "");
+      document.querySelector<HTMLElement>(".sidebar-folders > summary")!.focus();
+      // From the records, not the page: a node built and removed in one task is in them alone.
+      const built: string[] = ((window as unknown as { emptyBuilt: string[] }).emptyBuilt = []);
+      new MutationObserver((records) => {
+        for (const n of records.flatMap((r) => [...r.addedNodes])) if (n instanceof Element && (n.matches(".empty") || n.querySelector(".empty"))) built.push(n.textContent ?? "");
+      }).observe(document.querySelector(".sidebar-list")!, { childList: true, subtree: true });
+    });
+    const update = async (from: number, archived: boolean) => {
+      const frame = { type: "rows", epoch: "e1", from, to: from + 1, upsert: [{ ...only, archived }], remove: [], archived: archived ? 1 : 0, glance: archived ? [1, 1] : [0, 0] };
+      for (const ws of feed) ws.send(JSON.stringify(frame));
+      await page.locator(".sidebar-folders > summary .sidebar-region-count", { hasText: archived ? "· 0" : "· 1" }).waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(SETTLE_MS);
+      const when = archived ? "archived" : "unarchived";
+      assert.deepEqual(await page.evaluate(() => (window as unknown as { emptyBuilt: string[] }).emptyBuilt), [], `${when}: no empty screen, not for a moment`);
+      assert.equal(await page.locator(".sidebar-folders[data-same]").count(), 1, `${when}: Folders is the node it was`);
+      assert.equal(await page.locator(".sidebar-folders > summary").evaluate((el) => el === document.activeElement), true, `${when}: its heading keeps the focus`);
+    };
+    await update(1, false);
+    assert.equal(await page.locator(".sidebar-archive").count(), 0, "nothing archived any more");
+    await update(2, true);
+    await assertArchivedOnly(page, "archived again", 1);
+    assert.equal(listReads, reads, "the updates alone moved the list, no read");
   } finally {
     await page.context().close();
   }

@@ -2,14 +2,17 @@
 // real Chrome: the app's own build, every request answered here (no server, no network). The list is a project-only
 // setup: one standalone project with 2 open sessions, 3 archived sessions, nothing for Folders. The Archive starts
 // closed, one click on its heading opens it (a date section shows), the next closes it, and a list refresh leaves it
-// closed. Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
+// closed. The list is read as the server answers it: the page's first read (scope=open) leaves archived rows out and counts
+// them in a header. With every chat archived that read holds no row at all, and the sidebar still says Folders · 0 over a
+// closed Archive; "0 sessions" stands only when there are none. Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, test } from "node:test";
 import type { Browser, Page } from "playwright-core";
 import type { ProjectSummary } from "../shared/projects";
-import type { SessionSummary } from "../shared/protocol";
+import type { MeshInfo, SessionSummary } from "../shared/protocol";
+import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope } from "../src/lib/summary-diff";
 import { launchTourBrowser } from "./tours/browser";
 import { builtApp } from "./built-app.test.helper";
 
@@ -58,9 +61,23 @@ const CONTENT: Record<string, string> = { ".html": "text/html", ".js": "text/jav
 /** How many times the page read the session list. */
 let listReads = 0;
 
-async function open(): Promise<Page> {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  await ctx.addInitScript(() => sessionStorage.setItem("sova:launched", "1"));
+interface Setup {
+  /** This computer's sessions; a test changes `rows` to change what the next read answers. */
+  store?: { rows: SessionSummary[] };
+  /** One connected peer's sessions: the mesh is on. */
+  peer?: SessionSummary[];
+  /** The host menu's stored choice. */
+  host?: string;
+  width?: number;
+  waitFor?: string;
+}
+
+async function open({ store = { rows: sessions }, peer, host, width = 1280, waitFor: ready = ".sidebar-archive > summary" }: Setup = {}): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+  await ctx.addInitScript((h) => {
+    sessionStorage.setItem("sova:launched", "1");
+    if (h) localStorage.setItem("sova:host-filter", h);
+  }, host ?? null);
   const page = await ctx.newPage();
   const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
   await page.routeWebSocket(/.*/, () => {});
@@ -70,8 +87,22 @@ async function open(): Promise<Page> {
     const p = url.pathname;
     if (p === "/api/sessions") {
       listReads++;
-      return route.fulfill(json(sessions));
+      if (url.searchParams.get("scope") !== "open") return route.fulfill(json(store.rows));
+      const left = archivedGlance(store.rows);
+      const headers = { [ARCHIVED_COUNT_HEADER]: String(left.archive), [ARCHIVED_GLANCE_HEADER]: `${left.main},${left.folders}` };
+      return route.fulfill({ ...json(store.rows.filter(inOpenScope)), headers });
     }
+    if (p === "/api/sessions/archive") {
+      const { path, archived } = route.request().postDataJSON() as { path: string; archived: boolean };
+      store.rows = store.rows.map((s) => (s.path === path ? { ...s, archived } : s));
+      return route.fulfill(json(store.rows.find((s) => s.path === path)));
+    }
+    if (p === "/api/sessions/dir") return route.fulfill(json({ sessionsDir: "/w/sessions", home: "/w" }));
+    if (peer && p === "/api/mesh") {
+      const mesh = { enabled: true, self: { id: "here", label: "Here", hostname: "here" }, peers: [{ id: "far", label: "Far", state: "up" }], sync: [], frontDoor: null };
+      return route.fulfill(json(mesh as unknown as MeshInfo));
+    }
+    if (peer && p === "/api/mesh/sessions") return route.fulfill(json({ peers: [{ id: "far", label: "Far", state: "up", sessions: peer }] }));
     if (p === "/api/projects") return route.fulfill(json({ projects }));
     if (p === "/api/orgs") return route.fulfill(json({ operator: { name: "Operator" }, orgs: [] }));
     if (p === "/api/overseer/attention") return route.fulfill(json({ generatedAt: T0, counts: { act: 0, decide: 0, fyi: 0 }, items: [] }));
@@ -88,7 +119,7 @@ async function open(): Promise<Page> {
     return route.fulfill({ status: 200, contentType: "text/html", body: readFileSync(join(dist, "index.html")) });
   });
   await page.goto(`${ORIGIN}/`);
-  await page.locator(".sidebar-archive > summary").waitFor({ timeout: 20_000 });
+  await page.locator(ready).first().waitFor({ timeout: 20_000 });
   return page;
 }
 
@@ -124,6 +155,130 @@ test("with Folders at 0 the Archive starts closed and its heading opens and clos
     await page.context().close();
   }
 });
+
+const archivedOnly = () => sessions.filter((s) => s.archived);
+const countOf = async (page: Page, region: string) => (await page.locator(`.sidebar-${region} > summary .sidebar-region-count`).textContent())?.trim();
+const emptyTitles = (page: Page) => page.locator(".sidebar-list .empty-title").allTextContents();
+
+/** The sidebar with every chat of this computer archived: both regions, the Archive closed, no word of an empty list. */
+async function assertArchivedOnly(page: Page, when: string, archived = 3) {
+  await page.waitForTimeout(SETTLE_MS);
+  assert.deepEqual(await emptyTitles(page), [], `${when}: no "0 sessions" screen`);
+  assert.equal(await countOf(page, "folders"), "· 0", when);
+  assert.equal((await page.locator(".sidebar-folders .sidebar-region-note").textContent())?.trim(), "No sessions outside your projects. The archive below has the rest.", when);
+  assert.equal(await countOf(page, "archive"), `· ${archived}`, when);
+  assert.equal(await archiveOpen(page), false, `${when}: the Archive is closed`);
+  assert.equal((await page.locator("#session-count").textContent())?.trim(), `${archived} sessions`, `${when}: the spoken count`);
+}
+
+const refreshList = async (page: Page) => {
+  const before = listReads;
+  await page.evaluate(() => window.dispatchEvent(new Event("sova:list-refresh")));
+  await waitFor(() => listReads > before);
+};
+
+for (const width of [1280, 390])
+  test(`with only archived sessions the list says Folders · 0 over a closed Archive, never 0 sessions (${width} px)`, async () => {
+    const page = await open({ store: { rows: archivedOnly() }, width });
+    try {
+      await assertArchivedOnly(page, "on load");
+
+      // The rows land while the Archive opens: neither region is taken down for it, so the heading keeps the focus.
+      await page.evaluate(() => {
+        for (const d of document.querySelectorAll(".sidebar-folders, .sidebar-archive")) d.setAttribute("data-same", "");
+      });
+      const head = page.locator(".sidebar-archive > summary");
+      await head.focus();
+      await page.keyboard.press("Enter");
+      await page.locator(".sidebar-archive .archive-date > summary").first().waitFor({ state: "visible", timeout: 10_000 });
+      await page.waitForTimeout(SETTLE_MS);
+      assert.equal(await archiveOpen(page), true, "one press opens it");
+      assert.deepEqual(await emptyTitles(page), []);
+      assert.equal(await page.locator(".sidebar-folders[data-same], .sidebar-archive[data-same]").count(), 2, "the regions stay the nodes they were");
+      assert.equal(await head.evaluate((el) => el === document.activeElement), true, "the heading keeps the focus");
+
+      await head.click();
+      await assertArchivedOnly(page, "closed again");
+      await refreshList(page);
+      await assertArchivedOnly(page, "after a refresh");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+test("with only archived sessions a search says 0 matches of them, and the folded pane keeps a door to both regions", async () => {
+  const page = await open({ store: { rows: archivedOnly() } });
+  try {
+    await page.locator("#session-search").fill("zzz");
+    await waitForAsync(async () => (await emptyTitles(page)).join("|") === "0 of 3 match “zzz”.");
+    await page.locator("#session-search").fill("");
+    await refreshList(page);
+    await assertArchivedOnly(page, "after a search");
+
+    await page.getByRole("button", { name: "Collapse sessions pane" }).click();
+    const doors = page.locator(".spine-region");
+    await doors.first().waitFor();
+    assert.deepEqual(await doors.locator(".spine-count").allTextContents(), ["0", "3"], "Folders and the Archive");
+    await doors.first().click();
+    await assertArchivedOnly(page, "through the Folders door");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("archiving the last open chat leaves Folders · 0 over the Archive", async () => {
+  const page = await open({ store: { rows: [row("last", "/w/notes", 5), ...archivedOnly()] }, waitFor: ".sidebar-list a.session-row" });
+  try {
+    await page.locator(".sidebar-list a.session-row").first().click({ button: "right" });
+    const before = listReads;
+    await page.getByRole("menuitem", { name: /^Archive/ }).click();
+    await waitFor(() => listReads > before);
+    await assertArchivedOnly(page, "after archiving", 4);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("with no session at all the list says 0 sessions, with no Folders and no Archive", async () => {
+  const page = await open({ store: { rows: [] }, waitFor: ".sidebar-list .empty-title" });
+  try {
+    for (const when of ["on load", "after a refresh"]) {
+      await page.waitForTimeout(SETTLE_MS);
+      assert.match((await emptyTitles(page)).join("|"), /^0 sessions in ~?\/.*sessions\.$/, when);
+      assert.equal(await page.locator(".sidebar-folders, .sidebar-archive").count(), 0, when);
+      if (when === "on load") await refreshList(page);
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the host filter counts archived sessions not read yet: this computer's are its own, a peer's list has none", async () => {
+  const here = await open({ store: { rows: archivedOnly() }, peer: [row("far-0", "/w/far", 5)], host: ":self" });
+  try {
+    await here.waitForTimeout(SETTLE_MS);
+    assert.deepEqual(await emptyTitles(here), [], "this computer: 3 archived sessions pass the filter");
+    assert.equal(await countOf(here, "archive"), "· 3");
+    assert.equal((await here.locator("#session-count").textContent())?.trim(), "3 of 4 sessions");
+  } finally {
+    await here.context().close();
+  }
+  const far = await open({ store: { rows: archivedOnly() }, peer: [], host: "far", waitFor: ".sidebar-list .empty-title" });
+  try {
+    await waitForAsync(async () => (await emptyTitles(far)).join("|") === "0 of 3 sessions match this filter.");
+    assert.equal(await far.locator(".sidebar-archive").count(), 0, "the peer has none archived");
+  } finally {
+    await far.context().close();
+  }
+});
+
+async function waitForAsync(ok: () => Promise<boolean>, ms = 10_000) {
+  const end = Date.now() + ms;
+  while (!(await ok())) {
+    if (Date.now() > end) throw new Error("timed out");
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
 
 async function waitFor(ok: () => boolean, ms = 10_000) {
   const end = Date.now() + ms;

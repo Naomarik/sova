@@ -443,24 +443,25 @@ export function App() {
         listReads.request();
         return;
       }
-      // A server that sends every row whatever the scope says no count: it holds them all.
-      if (answer.heldBack !== null) {
-        setArchivedLeftOut(answer.heldBack);
-        setGlanceLeftOut(answer.glance);
-      }
-      const rows = listRows.snapshot(answer.rows, answer.at, answer.heldBack === null ? "all" : "open", answer.saved);
-      // The server's saved copy, right after its start: its check comes on the feed (rows, then rows_check).
-      // Should none come (no rows socket, a lost frame), read again: by then the server answers checked.
-      if (listRows.provisional) {
-        clearTimeout(savedCheck);
-        savedCheck = setTimeout(() => listRows.provisional && listReads.request(), SAVED_CHECK_MS);
-      }
-      if (listRows.held === "all") {
-        setArchivedLeftOut(null);
-        setGlanceLeftOut(null);
-      }
-      // With the rows, in one step: a filter by a label starts on rows that carry it (lib/labels-ask).
+      // With the rows, in one step: what the list leaves out and the rows it holds are one fact (between the two, a list
+      // of archived chats alone would read as no sessions), and a filter by a label starts on rows that carry it (lib/labels-ask).
       batch(() => {
+        // A server that sends every row whatever the scope says no count: it holds them all.
+        if (answer.heldBack !== null) {
+          setArchivedLeftOut(answer.heldBack);
+          setGlanceLeftOut(answer.glance);
+        }
+        const rows = listRows.snapshot(answer.rows, answer.at, answer.heldBack === null ? "all" : "open", answer.saved);
+        // The server's saved copy, right after its start: its check comes on the feed (rows, then rows_check).
+        // Should none come (no rows socket, a lost frame), read again: by then the server answers checked.
+        if (listRows.provisional) {
+          clearTimeout(savedCheck);
+          savedCheck = setTimeout(() => listRows.provisional && listReads.request(), SAVED_CHECK_MS);
+        }
+        if (listRows.held === "all") {
+          setArchivedLeftOut(null);
+          setGlanceLeftOut(null);
+        }
         noteLabelsRead([null], labels);
         setListHeld(landList(rows, value, at));
       });

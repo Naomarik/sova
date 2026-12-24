@@ -51,6 +51,11 @@ test("gestures: which are offered", () => {
   // It only took its target in: not merged, and nothing to merge either. With a commit of its own there is.
   assert.equal(offersMerge(wt({ ahead: 0, inTarget: true })), false);
   assert.equal(offersMerge(wt({ ahead: 1 })), true);
+  // Its target gone, git can't place it there, and still counts none of its own on it.
+  assert.equal(offersMerge(wt({ base: "b", head: "m", ahead: 0 })), false);
+  assert.equal(offersMerge(wt({ base: "b", head: "b", ahead: 0 })), true, "untouched, as ever");
+  assert.equal(offersMerge(wt({ base: "b", head: "m", ahead: 1 })), true);
+  assert.equal(offersMerge(wt({ base: "b", head: "m", ahead: 0, uncounted: true })), true, "not counted: it may hold work");
   // Its branch deleted: nothing left to merge.
   assert.equal(offersMerge(wt({ state: "removed", branchGone: true })), false);
   assert.equal(offersRemove(wt()), true);

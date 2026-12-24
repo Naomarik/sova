@@ -289,6 +289,11 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     const row = async () => (await po.projectWorktrees(project.id)).sessions.find((x) => x.sessionId === made.sessionId)!;
     const open = await row();
     assert.deepEqual([open.state, open.merged, open.ahead, offersMerge(open)], ["open", false, 0, false]);
+    // Its target renamed: still none of its own, and nowhere to merge it.
+    git(client, "branch", "-m", "master", "trunk");
+    const lost = await row();
+    assert.deepEqual([lost.merged, lost.ahead, offersMerge(lost)], [false, 0, false]);
+    git(client, "branch", "-m", "trunk", "master");
     const confirm = (w: typeof open) => removeSentence(w, "f").filter((p) => typeof p === "string").join("");
     assert.match(confirm(open), /which has no commits of its own, go away/, "the confirm says what the removal below does");
     // The sidebar's Done, through its own reader; every look a fresh one.

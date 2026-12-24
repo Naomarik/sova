@@ -21,7 +21,7 @@ export function codingModeHint(now: CodingModeNow): { before: string; mode: stri
 
 // ---- coding sessions and their worktrees ------------------------------------------------------------
 
-type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone"> & Partial<Pick<CodingWorktree, "inTarget">>;
+type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone"> & Partial<Pick<CodingWorktree, "inTarget" | "ahead" | "uncounted" | "head" | "base">>;
 
 /** Why a gesture can't run now (the disabled reason), or null when it can. */
 export type Gate = string | null;
@@ -43,8 +43,9 @@ export function mergeNote(w: Pick<CodingWorktree, "state" | "merged" | "mergedAt
 }
 
 /** Land is offered on a branch not yet in its target: open, or its folder gone (removed or missing) before a merge.
-    Never on one that only took its target in: it is there already, with nothing to land. */
-export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.inTarget && !w.branchGone;
+    Never on one that only took its target in: it is there already, with nothing to land; nor once that target is deleted
+    or renamed, when git counts none of its own on a branch that moved. */
+export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.inTarget && !w.branchGone && !(w.ahead === 0 && !w.uncounted && !!w.head && w.head !== w.base);
 /** Remove Worktree is offered while the worktree folder is there. */
 export const offersRemove = (w: Row): boolean => w.state === "open" || w.state === "merged";
 

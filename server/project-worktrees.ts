@@ -210,8 +210,9 @@ type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged"
 /** The refs part of each worktree's last reading, kept while the ref files it was read from stand:
     the project page re-reads every coding session's worktree on each poll. Dirty is read every time. */
 const refReadings = new Map<string, { token: string; value: RefsPart; until?: number }>();
-/** How long a reading git failed at stands with nothing moved, before git is asked again. */
-export const FAILED_READING_MS = idlePeriod(5 * 60_000);
+/** How long a reading git failed at stands with nothing moved, counted from when git was asked: the project page's polls.
+    A reader that waits between its own looks asks past it (`again`), so two waits never add up. */
+export const FAILED_READING_MS = idlePeriod(30_000);
 const REF_READINGS_MAX = 512;
 /** Counters for the idle read-out: refs parts read from Git, and answered from a reading whose ref files stand. */
 export const refReadingStats = { git: 0, kept: 0 };
@@ -228,15 +229,16 @@ export function refsToken(cwd: string, w: Pick<WorktreeRecord, "base" | "branch"
     same refs; gitRefsStamp needs the folder holding `.git`). */
 const stampAt = (cwd: string): string => knownTop(cwd) ?? cwd;
 
-async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<RefsPart> {
+async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git, again = false): Promise<RefsPart> {
   // Only the real runner reads real refs; an injected one is asked every time.
   const token = git === runGit ? refsToken(stampAt(cwd), w) : null;
   const hit = token ? refReadings.get(w.path) : undefined;
-  if (hit && hit.token === token && (hit.until === undefined || Date.now() < hit.until)) {
+  if (hit && hit.token === token && (hit.until === undefined || (!again && Date.now() < hit.until))) {
     refReadingStats.kept++;
     return hit.value;
   }
   refReadingStats.git++;
+  const asked = Date.now();
   // A killed or timed-out git said nothing: whatever is made of this reading, the next read asks again.
   let cut = false;
   const ask: Git = async (args, at, env) => {
@@ -294,7 +296,7 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
   // an answer, while what it rests on stands: git would only say it again. Not for good, in case it was a passing one.
   if (token && !cut && refsToken(stampAt(cwd), w) === token) {
     refReadings.delete(w.path);
-    refReadings.set(w.path, { token, value, ...(error !== undefined ? { until: Date.now() + FAILED_READING_MS } : {}) });
+    refReadings.set(w.path, { token, value, ...(error !== undefined ? { until: asked + FAILED_READING_MS } : {}) });
     if (refReadings.size > REF_READINGS_MAX) refReadings.delete(refReadings.keys().next().value!);
   }
   return value;
@@ -307,26 +309,28 @@ const refsCwd = (w: WorktreeRecord, root: string): string => (existsSync(w.path)
 export const worktreeRefsToken = (w: WorktreeRecord, root: string): string | null => refsToken(stampAt(refsCwd(w, root)), w);
 
 /** Only what the branch's refs say (merged, whether it exists): no `git status`, and no Git at all while the ref
-    files stand since the last reading (the session list's merged mark, server/build-merged.ts). */
+    files stand since the last reading (the session list's merged mark, server/build-merged.ts, which waits on its own
+    before it looks at a failed one again: git is asked then, whatever failure is kept here). */
 export async function readWorktreeRefs(w: WorktreeRecord, root: string, git: Git = runGit): Promise<Pick<WorktreeReading, "merged" | "branch" | "error">> {
   const cwd = refsCwd(w, root);
   try {
     if (!existsSync(cwd)) return { merged: false, branch: false };
     // A failed count is no failure here: it is no part of this answer.
-    const { merged, branch, unread, error } = await readRefsPart(w, cwd, git);
+    const { merged, branch, unread, error } = await readRefsPart(w, cwd, git, true);
     return { merged, branch, ...(unread && error ? { error } : {}) };
   } catch (err) {
     return { merged: false, branch: true, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
-/** What the project page shows of one session's worktree, read from git on this host (from the root when its folder is gone). */
-export async function readWorktree(w: WorktreeRecord, root: string, git: Git = runGit): Promise<WorktreeReading> {
+/** What the project page shows of one session's worktree, read from git on this host (from the root when its folder is
+    gone). `again`: a caller that keeps the answer for a time of its own, so a failure kept here is asked again. */
+export async function readWorktree(w: WorktreeRecord, root: string, git: Git = runGit, opts: { again?: boolean } = {}): Promise<WorktreeReading> {
   const here = existsSync(w.path);
   const cwd = here ? w.path : root;
   try {
     if (!existsSync(cwd)) return { state: "missing", merged: false, branch: false, ahead: 0, unmerged: 0, dirty: false, worktree: null };
-    const refs = await readRefsPart(w, cwd, git);
+    const refs = await readRefsPart(w, cwd, git, opts.again);
     // What the refs say stands when only the folder couldn't be read.
     let error = refs.error;
     const dirty = here ? await uncommitted(git, w.path).then((f) => f.length > 0, (err: Error) => ((error ??= err.message), false)) : false;

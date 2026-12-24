@@ -5,13 +5,13 @@
 import { scratchAgentDir } from "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildMerged, buildMergedStats, noteBuildMerged, resetBuildMerged, setBuildReader, setBuildStamper, sweepBuildRefs, BUILD_TTL_MS } from "./build-merged";
 import { seedBuildEffectsForTest, type BuildRow } from "./build-loadout";
 import { rowChangeSeq, rowChangedSince, rowsFollowed, runRowSweeps } from "./list-generation";
-import { readWorktreeRefs, refReadingStats } from "./project-worktrees";
+import { readWorktree, readWorktreeRefs, refReadingStats } from "./project-worktrees";
 
 const tree = { path: "/w/proj-x", branch: "sova/x", base: "abc", target: "main" };
 const row = (extra: Partial<BuildRow> = {}): BuildRow => ({ sessionId: "s1", kind: "coding", createdAt: "2026-09-01T00:00:00Z", worktree: tree, turn: "idle", workers: 0, configuration: [], ...extra });
@@ -229,4 +229,66 @@ test("real git: an unmoved branch costs no Git run; merging it into its target s
   await buildReadsSettled();
   assert.equal(buildMerged(r, root, 13 * BUILD_TTL_MS), true, "merged at the next look after the move");
   assert.equal(refReadingStats.git, gitRuns + 1, "one read after the move");
+});
+
+test("a landed branch git fails to read is Done, and right on the page, within 30 seconds of git's recovery, whoever looked in between", async () => {
+  const path = join(scratchAgentDir, "fails");
+  const w = { path: join(scratchAgentDir, "fails-x"), branch: "sova/x", base: "", target: "main" };
+  mkdirSync(path);
+  // Git answers with an ordinary error while `bad` holds: a program of its name, first on PATH.
+  const bin = join(scratchAgentDir, "bin-fails");
+  mkdirSync(bin);
+  const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
+  const g = (cwd: string, ...args: string[]) => execFileSync(real, ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
+  g(path, "init", "-q", "-b", "main");
+  g(path, "commit", "-q", "--allow-empty", "-m", "one");
+  w.base = g(path, "rev-parse", "HEAD");
+  g(path, "worktree", "add", "-q", "-b", w.branch, w.path);
+  g(w.path, "commit", "-q", "--allow-empty", "-m", "its work");
+  g(path, "merge", "-q", w.branch);
+  const loc = row({ sessionId: "s-fails", worktree: w });
+  const fails = (bad: boolean) => writeFileSync(join(bin, "git"), `#!/bin/sh\n${bad ? 'case "$*" in *--is-ancestor*) exit 128;; esac\n' : ""}exec '${real}' "$@"\n`, { mode: 0o755 });
+  const PATH = process.env.PATH;
+  const clock = Date.now;
+  let now = clock();
+  try {
+    fails(true);
+    process.env.PATH = `${bin}:${PATH}`;
+    Date.now = () => now;
+    const list = async () => {
+      const read = new Promise<void>((ok) => setBuildReader(async (r, at) => readWorktreeRefs(r.worktree, at).finally(() => setImmediate(ok))));
+      const reads = buildMergedStats.reads;
+      buildMerged(loc, path, now);
+      await tick(); // located, the first time
+      if (buildMergedStats.reads > reads) await read;
+      return buildMerged(loc, path, now);
+    };
+    const page = async () => (await readWorktree(w, path)).merged;
+    // Looks a second short of 30 apart, each reader's own and the other's before it; then git recovers.
+    for (const looks of [["list"], ["page"], ["page", "list"], ["list", "page"], ["page", "list", "page"]]) {
+      resetBuildMerged();
+      setBuildStamper(null);
+      g(path, "commit", "-q", "--allow-empty", "-m", "the target moves"); // no reading kept from before answers
+      fails(true);
+      for (const l of looks) {
+        assert.equal(await (l === "list" ? list() : page()), false, looks.join());
+        now += 29_000;
+      }
+      fails(false);
+      now += 1000; // 30 seconds after the last of them
+      assert.equal(await page(), true, `the page, after ${looks.join()}`);
+      assert.equal(await list(), true, `the list, after ${looks.join()}`);
+    }
+    // While it fails, the page's polls ask git once in that time.
+    fails(true);
+    g(path, "commit", "-q", "--allow-empty", "-m", "the target moves");
+    await page();
+    const asked = refReadingStats.git;
+    for (let i = 0; i < 5; i++) await page();
+    assert.equal(refReadingStats.git, asked);
+  } finally {
+    Date.now = clock;
+    process.env.PATH = PATH;
+    resetBuildMerged();
+  }
 });

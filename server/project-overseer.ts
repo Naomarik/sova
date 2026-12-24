@@ -406,7 +406,8 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
       }
       const merged = w.branch ? w.merged : w.merged || landedAsRecorded(r);
       // The session list's Builds read the same answer (build-merged.ts): a fresh one is shared.
-      noteBuildMerged(r.sessionId, merged, Date.now(), w.unread ? undefined : w.token);
+      // One git couldn't give is no answer to share: the list looks for itself, on its own time.
+      if (!w.unread) noteBuildMerged(r.sessionId, merged, Date.now(), w.token);
       // Git's facts reach the statechart (its tree and branch states) as the page reads them.
       await probeBuild(projectId, buildSid(projectId, r.sessionId), r, w).catch(() => {});
       return {

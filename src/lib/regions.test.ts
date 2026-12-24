@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
 import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
 import { archiveDateOpen, archiveOpen, canJoinGroup, foldersEmptyNote, foldersOpen, groupMembersOf, groupRefusal, inArchive, inFolders, inScratch, isMainThread, isOrdinarySession, isOrgSession, isOwnedSession, isProjectOwned, isTopSession, listedWithLocalProject, ORG_GROUP_REASON, isScratch, sidebarRegion, storedFoldersOpen, storedScratchOpen } from "./regions";
+import { dismissalAfterToggle } from "./section-reveal";
 import { groupSections } from "./session-groups";
 import { groupByCreation } from "./session-order";
 import { FOLDERS_KEY } from "./storage-keys";
@@ -193,11 +194,19 @@ test("Folders: open by default, a collapse kept for the tab, forced open by a se
 });
 
 test("Archive and its date sections: opened for the open session once, a collapse on that visit sticks", () => {
-  const closed = { stored: false, searching: false, topEmpty: false, holdsSelected: false, dismissed: false };
+  const closed = { stored: false, searching: false, holdsSelected: false, dismissed: false };
   assert.equal(archiveOpen(closed), false, "collapsed by default");
   assert.equal(archiveOpen({ ...closed, searching: true }), true);
-  assert.equal(archiveOpen({ ...closed, topEmpty: true }), true, "Folders empty (case 1)");
-  assert.equal(archiveOpen({ ...closed, holdsSelected: true }), true, "moved to an archived session (case 2)");
+  // With no search the user's toggle always wins, whatever it was before and whether it holds the open session: the
+  // state the sidebar keeps after a toggle is the stored choice and the dismissal `noteToggle` leaves.
+  const visit = 7;
+  for (const stored of [false, true])
+    for (const holdsSelected of [false, true])
+      for (const open of [false, true]) {
+        const dismissed = dismissalAfterToggle(open, holdsSelected, visit) === visit;
+        assert.equal(archiveOpen({ stored: open, searching: false, holdsSelected, dismissed }), open, `was ${stored ? "open" : "closed"}, holds the open session: ${holdsSelected}, user ${open ? "opened" : "collapsed"} it`);
+      }
+  assert.equal(archiveOpen({ ...closed, holdsSelected: true }), true, "moved to an archived session (case 1)");
   assert.equal(archiveOpen({ ...closed, holdsSelected: true, dismissed: true }), false, "collapsed on this visit: it stays shut");
   assert.equal(archiveOpen({ ...closed, stored: true, holdsSelected: true, dismissed: true }), true, "opened again by hand");
   const date = { stored: false, searching: false, holdsSelected: false, dismissed: false };

@@ -385,6 +385,46 @@ for (const { what, ext, spoken } of KIMS) {
   });
 }
 
+/** The spoken count and the list's own line, once the spoken one reads `want`: the same two numbers. */
+async function assertNoneMatch(page: Page, n: number) {
+  await waitForAsync(async () => (await page.locator("#session-count").textContent())?.trim() === `0 of ${n} sessions`);
+  await page.waitForTimeout(SETTLE_MS);
+  assert.equal((await page.locator("#session-count").textContent())?.trim(), `0 of ${n} sessions`, "spoken");
+  assert.deepEqual(await emptyTitles(page), [`0 of ${n} sessions match this filter.`], "on screen");
+}
+
+test("with a person and a peer chosen, both counts take in this computer's archived sessions not read yet", async () => {
+  // The peer's one session is Lee's; the 3 archived here are left out by the host filter, whoever's they are.
+  const page = await open({ store: { rows: ownedRows(0) }, ext: KIMS[0]!.ext, peer: [owned(row("far-0", "/w/far", 5), "lee")], host: "far", waitFor: ".app-sidebar" });
+  try {
+    await assertNoneMatch(page, 4);
+  } finally {
+    await page.context().close();
+  }
+});
+
+for (const { whose, kims } of [{ whose: "one of them theirs", kims: 1 }, { whose: "none of them theirs", kims: 0 }])
+  test(`with a person chosen and only archived sessions, 0 of 0 is spoken until the Archive is read, then the real numbers (${whose})`, async () => {
+    const page = await open({ store: { rows: archivedOnly().map((s, i) => owned(s, i < kims ? "kim" : "lee")) }, ext: KIMS[0]!.ext });
+    const spoken = async () => (await page.locator("#session-count").textContent())?.trim();
+    try {
+      await waitForAsync(async () => (await spoken()) === "0 of 0 sessions");
+      await page.waitForTimeout(SETTLE_MS);
+      assert.equal(await spoken(), "0 of 0 sessions");
+      assert.deepEqual(await emptyTitles(page), [], "nothing on screen says how many match");
+      await page.locator(".sidebar-archive > summary").click();
+      if (kims) {
+        await waitForAsync(async () => (await spoken()) === "1 of 3 sessions");
+        await page.waitForTimeout(SETTLE_MS);
+        assert.equal(await spoken(), "1 of 3 sessions");
+        assert.deepEqual(await emptyTitles(page), [], "one matches");
+        assert.equal(await countOf(page, "archive"), "· 1");
+      } else await assertNoneMatch(page, 3);
+    } finally {
+      await page.context().close();
+    }
+  });
+
 test("with no session at all the list says 0 sessions, with no Folders and no Archive", async () => {
   const page = await open({ store: { rows: [] }, waitFor: ".sidebar-list .empty-title" });
   try {

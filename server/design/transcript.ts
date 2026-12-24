@@ -2,10 +2,12 @@
 // the session's transcript sees a short line in its place.
 import { DESIGN_PAGE_END, DESIGN_PAGE_START } from "../../pi-config/extensions/mode/design-guide.ts";
 import type { TranscriptItem } from "../../shared/protocol";
-import { coordinatorMessageRow, designMessageRow, type LookbookSend } from "../../shared/lookbook-words";
+import { coordinatorMessageRow, designMessageRow, type LookbookRow, type LookbookSend } from "../../shared/lookbook-words";
 import { readHistory } from "./history";
 import { designChatDeleted, designSessions, readDesigns } from "./store";
+import { imageAttachment, MAX_ATTACHMENTS_PER_ROW } from "../attachments";
 import { withoutPages } from "./stream-decode";
+import { COORDINATOR_LANE, sentOfRow } from "./waiting";
 
 /** The note a page between markers leaves behind. */
 export const PAGE_NOTE = "\n(The page is on its card.)\n";
@@ -45,22 +47,35 @@ type Normalize = (text: string, part: "snapshot" | "append") => TranscriptItem[]
 export function lookbookNormalize(base: Normalize, s: LookbookSession, sends: (s: LookbookSession) => (LookbookSend & { id: string })[] = historySends): Normalize {
   let seen = 0;
   let used = new Set<string>();
+  /** The listed messages' keys its rows have answered to: one row each. */
+  let keyed = new Set<string>();
+  /** The row as it reads, with the key it was sent under and the pictures attached to it, there or gone. */
+  const asSent = (r: TranscriptItem & { text: string }, row: LookbookRow): TranscriptItem => {
+    const sent = sentOfRow(s.sessionId, s.kind === "design" ? s.label : COORDINATOR_LANE, r.text, keyed);
+    if (!sent) return { ...r, lookbook: row };
+    keyed.add(sent.key);
+    const have = r.attachments ?? [];
+    const attachments = [...have, ...(sent.images ?? []).filter((p) => !have.some((x) => x.path === p)).flatMap((p) => imageAttachment(p) ?? [])].slice(0, MAX_ATTACHMENTS_PER_ROW);
+    return { ...r, ...(attachments.length ? { attachments } : {}), lookbook: { ...row, key: sent.key } };
+  };
   return (text, part) => {
     const rows = base(text, part);
     if (part === "snapshot") {
       seen = 0;
       used = new Set();
+      keyed = new Set();
     }
     let left: (LookbookSend & { id: string })[] | null = null;
     return rows.map((r) => {
-      if (r.kind !== "user" || typeof r.text !== "string") return r;
+      const text = r.text;
+      if (r.kind !== "user" || typeof text !== "string") return r;
       const first = seen++ === 0;
-      if (s.kind === "coordinator") return { ...r, lookbook: coordinatorMessageRow(r.text) };
+      if (s.kind === "coordinator") return asSent({ ...r, text }, coordinatorMessageRow(text));
       left ??= sends(s).filter((x) => !used.has(x.id));
       const before = new Set(left.map((x) => x.id));
-      const row = designMessageRow(r.text, { first, sends: left });
+      const row = designMessageRow(text, { first, sends: left });
       for (const id of before) if (!left.some((x) => x.id === id)) used.add(id);
-      return row ? { ...r, lookbook: row } : r;
+      return row ? asSent({ ...r, text }, row) : r;
     });
   };
 }

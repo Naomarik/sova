@@ -10,6 +10,8 @@ const run: CommandParam = { type: "string", description: "The design run's id", 
 const text: CommandParam = { type: "string", description: "What to say to the design", in: "body", required: true };
 const key: CommandParam = { type: "string", description: "A key you make: sending again under it delivers nothing twice", in: "body", required: true };
 
+const waitingKey: CommandParam = { type: "string", description: "The waiting message's key, as design.list gives it", in: "path", required: true };
+
 const entry = (e: Omit<CommandEntry, "sessionKey" | "sessionFile" | "meshNeed"> & { meshNeed?: CommandEntry["meshNeed"] }): CommandEntry => ({ sessionKey: "path", sessionFile: "never", meshNeed: "full", ...e });
 
 export const DESIGN_ENTRIES: CommandEntry[] = [
@@ -26,5 +28,7 @@ export const DESIGN_ENTRIES: CommandEntry[] = [
   entry({ id: "design.remove", label: "Remove a Design", summary: "Set a design aside in its Lookbook's Removed section, stopping it first if it is being written. Nothing is deleted.", effect: "changes", params: { session, label }, route: { method: "POST", path: "/api/design/:label/remove" } }),
   entry({ id: "design.restore", label: "Restore a Design", summary: "Put a removed design back where it was, as it was.", effect: "changes", params: { session, label }, route: { method: "POST", path: "/api/design/:label/restore" } }),
   entry({ id: "design.history", label: "Read Lookbook History", summary: "What a chat's designs were told, in time order: each Full Prompt revision, each Start, every message a design was given and the version it led to, and each stop, removal and restore. Never a page's code.", effect: "looks", params: { session }, route: { method: "GET", path: "/api/design/history" } }),
+  entry({ id: "design.waiting.remove", label: "Remove a Design's Waiting Message", summary: "Take back a message a design hasn't been handed yet. It is never delivered. One being handed over stays.", effect: "changes", params: { session, label, key: waitingKey }, route: { method: "DELETE", path: "/api/design/:label/waiting/:key" } }),
+  entry({ id: "design.coordinator.waiting.remove", label: "Remove a Creative Director's Waiting Message", summary: "Take back a message the Creative Director hasn't been handed yet. It is never delivered. One being handed over stays.", effect: "changes", params: { session, key: waitingKey }, route: { method: "DELETE", path: "/api/design/coordinator/waiting/:key" } }),
   entry({ id: "design.delete", label: "Delete a Design", summary: "Remove one design from its chat.", effect: "changes", params: { session, label }, route: { method: "DELETE", path: "/api/design/:label" } }),
 ];

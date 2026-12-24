@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "no
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ToolSpec } from "../../shared/harness";
-import { DESIGN_ASK_ABOVE, designBriefBlock, designerSkills, runOwnImage, designDirectionLine, designPlan, isDesignLinkUse, type DesignAsk, type DesignBrief, type DesignBriefBlock, type DesignCoordinatorView, type DesignLinkUse, type DesignLook, type DesignMaterial, type DesignRecord, type DesignRun, type DesignSignInAnswer, type DesignSkill } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, designBriefBlock, designerSkills, runOwnImage, designDirectionLine, designPlan, isDesignLinkUse, type DesignAsk, type DesignBrief, type DesignBriefBlock, type DesignCoordinatorView, type DesignLinkUse, type DesignLook, type DesignMaterial, type DesignRecord, type DesignRun, type DesignSignInAnswer, type DesignSkill, type DesignWaiting } from "../../shared/design";
 import { isTourOrigin, type TourSize } from "../../shared/tour";
 import { serverToolCall } from "../chat-handle";
 import { modelDenial, readModelPolicy } from "../model-policy";
@@ -41,7 +41,8 @@ import { pagePathFor } from "./page-paths";
 import { designModelOptions, estimateForRun, type DesignModelOption } from "./setup";
 import { coordinatorSkillsBlock } from "./skills";
 import { designStatusWords } from "./status-words";
-import { changeDesigns, designRoot, designSessions, pageFile, readPage, runOf, setCoordinator, setRunPhase, viewOf } from "./store";
+import { changeDesigns, designRoot, designSessions, pageFile, readDesigns, readPage, runOf, setCoordinator, setRunPhase, viewOf, type HeldMessage } from "./store";
+import { COORDINATOR_LANE, enqueue, giveBackAll, giveBackHeld, hasWaiting, knownSend, laneIdle, laneUnsure, noteHandOver, pumpLane, sendDropped, sendTaken, stillWaiting, takeBack, type HandedOver, type Lane } from "./waiting";
 
 export const COORDINATOR_LIMITS = Object.freeze({ cardChars: 20_000, briefChars: 20_000, revisions: 50, shots: 200, notes: 200, textChars: 20_000 });
 
@@ -125,9 +126,12 @@ export interface CoordinatorPorts {
   /** Images it read on disk, into the chat's set as pasted ones go: one line for it. */
   addImageFiles?(parent: BrowseParent, paths: readonly string[]): Promise<{ line: string; names: string[] }>;
 }
+/** What its session's feed says of a message it was sent, or of the turn that just ended. `unsure`: its process went, or
+    frames were lost; `resuming`, whether the turn that was cut off goes on in a new process (absent: nothing said of it). */
+export type CoordinatorNews = { taken: string } | { dropped: string } | { turnOver: { failed?: string } } | { unsure: true; resuming?: boolean };
 export interface CoordinatorWorkers {
   /** Hear its state change; the returned function stops listening. */
-  watch(chatId: string, fn: () => void): () => void;
+  watch(chatId: string, fn: (told?: CoordinatorNews) => void): () => void;
   start(req: WorkerStart): Promise<{ chatId: string; sessionFile: string }>;
   send(chatId: string, input: { text: string; delivery: "followUp"; key: string; images?: { type: "image"; data: string; mimeType: string }[] }): Promise<{ queued: boolean }>;
   stop(chatId: string, reason: string): Promise<void>;
@@ -140,6 +144,9 @@ let portsOverride: CoordinatorPorts | null = null;
 export function setCoordinatorPorts(p: CoordinatorPorts | null): void {
   portsOverride = p;
   cache.clear();
+  for (const t of rests.values()) clearTimeout(t);
+  rests.clear();
+  resuming.clear();
 }
 
 /** How the real ports reach the worker registry: server/chat-host.ts installs it once its router is up. */
@@ -178,23 +185,46 @@ export function realCoordinatorSpec(parent: BrowseParent, cwd: string, model: st
   return { kind: "design-coordinator", parent: { sessionId: parent.sessionId, path: parent.path, workerId: "design-coordinator" }, cwd, model, thinking: null, builtins: [...COORDINATOR_BUILTINS], extensions: loaded.extensions, flags: loaded.flags ?? {}, appendSystemPrompt: systemPrompt, env: {}, agentDir: null, lowered: true };
 }
 
+/** The worker registry as this module uses it: `state` from the router, the news read off the session's feed. */
+export function coordinatorWorkers(host: WorkerHost, state: CoordinatorWorkers["state"]): CoordinatorWorkers {
+  return {
+    start: async (req) => {
+      const ref = await host.start(req);
+      return { chatId: ref.chatId, sessionFile: ref.sessionFile };
+    },
+    send: (chatId, input) => host.send(chatId, input),
+    stop: (chatId, reason) => host.stop(chatId, reason),
+    state,
+    watch: (chatId, fn) => {
+      let settled: string | null | undefined;
+      return host.watch(chatId, null, (f) => {
+        if (f.t === "event") {
+          const e = f.event as { type?: string; message?: { role?: string }; sendKey?: string };
+          if (e.sendKey && e.type === "message_start" && e.message?.role === "user") fn({ taken: e.sendKey });
+          else if (e.sendKey && e.type === "send_dropped") fn({ dropped: e.sendKey });
+          return;
+        }
+        if (f.t === "state") {
+          const last = f.state.lastSettled;
+          const news = settled !== undefined && last && last.key !== settled;
+          settled = last?.key ?? null;
+          if (news) fn({ turnOver: last.outcome === "error" ? { failed: last.error ?? "the model gave no reason." } : {} });
+        }
+        // Its process went (an idle stop, a reload, a crash it continues from), or frames were lost. A reload is also what a
+        // crash's new process says as it links, so only an idle stop takes the word of a turn to come back.
+        if (f.t === "ended" && f.resuming) fn({ unsure: true, resuming: true });
+        else if (f.t === "ended" && f.cause === "idle") fn({ unsure: true, resuming: false });
+        else if (f.t === "gap" || (f.t === "ended" && f.cause === "reload")) fn({ unsure: true });
+        if (f.t === "state" || f.t === "ended") fn();
+      });
+    },
+  };
+}
+
 const realPorts: CoordinatorPorts = {
   workers(parent) {
     if (!registry) throw new Error("The Creative Director needs Sova's chat runtime.");
-    const host = registry.workers(parent);
-    const statusOf = registry.status;
-    return {
-      start: async (req) => {
-        const ref = await host.start(req);
-        return { chatId: ref.chatId, sessionFile: ref.sessionFile };
-      },
-      send: (chatId, input) => host.send(chatId, input),
-      stop: (chatId, reason) => host.stop(chatId, reason),
-      state: statusOf,
-      watch: (chatId, fn) => host.watch(chatId, null, (f) => {
-        if (f.t === "state" || f.t === "ended") fn();
-      }),
-    };
+    return coordinatorWorkers(registry.workers(parent), registry.status);
   },
   designsFor: (sessionId) => viewOf(sessionId).designs,
   launchDesigns: async (parent, runId, a) => launchDesigns(parent, runId, a),
@@ -246,8 +276,16 @@ function save(st: CoordinatorState): void {
   cache.set(st.sessionId, st);
 }
 
-function viewFor(st: CoordinatorState): DesignCoordinatorView {
+/** Sessions whose crash cut a turn off that a new process continues, until that turn is seen running. */
+const resuming = new Set<string>();
+/** Where its session stands. Between a crash and the turn that continues, no process runs: it is still at work. */
+function stateOf(st: CoordinatorState): "running" | "idle" | "ended" | undefined {
   const state = ports().workers({ sessionId: st.sessionId, path: st.parentPath }).state(st.chatId);
+  return state !== "ended" && resuming.has(st.chatId) ? "running" : state;
+}
+
+function viewFor(st: CoordinatorState): DesignCoordinatorView {
+  const state = stateOf(st);
   return {
     sessionId: st.chatId,
     sessionFile: st.sessionFile,
@@ -286,20 +324,180 @@ function notAReference(st: CoordinatorState, url: unknown): string | null {
 }
 
 const following = new Map<string, () => void>();
-/** The card's status follows the session's. */
+/** The card's status follows the session's, and its line of waiting messages goes on as its turns end. */
 function follow(st: CoordinatorState): void {
   if (following.has(st.chatId)) return;
+  const chatId = st.chatId;
   let last = "";
-  following.set(st.chatId, ports().workers({ sessionId: st.sessionId, path: st.parentPath }).watch(st.chatId, () => {
+  following.set(chatId, ports().workers({ sessionId: st.sessionId, path: st.parentPath }).watch(chatId, (news) => {
     const cur = load(st.sessionId);
-    if (!cur) return;
+    if (!cur || cur.chatId !== chatId) return;
+    const lane = laneOf(cur.sessionId);
+    if (news) {
+      if ("taken" in news) sendTaken(lane, news.taken);
+      else if ("dropped" in news) {
+        if (given.get(cur.sessionId) === news.dropped) given.delete(cur.sessionId);
+        sendDropped(lane, news.dropped);
+      } else if ("unsure" in news) {
+        if (news.resuming) resuming.add(chatId);
+        else if (news.resuming === false) resuming.delete(chatId);
+        laneUnsure(lane);
+      } else {
+        resuming.delete(chatId);
+        given.delete(cur.sessionId);
+        // The next message would meet the same failure (a usage limit, a login): the words go back instead of being spent on it.
+        if (news.turnOver.failed) giveBackHeld(lane, `The reply before it failed: ${news.turnOver.failed}`);
+        settleOwed(cur.sessionId);
+        laneIdle(lane);
+      }
+      return;
+    }
+    // The turn that continues is seen, or never comes: its session says where it stands again.
+    const now = ports().workers({ sessionId: cur.sessionId, path: cur.parentPath }).state(chatId);
+    if (now === "running" || now === "ended") resuming.delete(chatId);
     const view = viewFor(cur);
-    if (view.status === last) return;
-    const ended = last === "running" && view.status === "idle";
-    last = view.status;
-    setCoordinator(cur.sessionId, view);
-    if (ended) onTurnEnded(cur);
+    if (view.status === "running") {
+      given.delete(cur.sessionId);
+      owed.delete(cur.sessionId);
+    }
+    if (view.status !== last) {
+      const ended = last === "running" && view.status === "idle";
+      last = view.status;
+      setCoordinator(cur.sessionId, view);
+      // A message of its line comes next: it isn't done for the brief until those are dealt with too.
+      if (ended && hasWaiting(lane)) owed.add(cur.sessionId);
+      else if (ended) onTurnEnded(cur);
+    }
+    if (view.status === "ended" && !replacing.has(cur.sessionId)) {
+      given.delete(cur.sessionId);
+      owed.delete(cur.sessionId);
+      if (!reviving.has(cur.sessionId)) giveBackAll(lane, "The Creative Director's session ended before it took this message.");
+    } else if (view.status !== "running") restLater(lane);
   }));
+}
+
+// ---- its line of waiting messages ----------------------------------------------------------------
+
+const rests = new Map<string, NodeJS.Timeout>();
+const REST_MS = 300;
+/** Its session came to rest: the next message goes a moment later, so the turn's end, told in a frame of its own when it
+    failed, comes first. */
+function restLater(lane: Lane): void {
+  if (rests.has(lane.sid) || !hasWaiting(lane)) return;
+  const t = setTimeout(() => {
+    rests.delete(lane.sid);
+    laneIdle(lane);
+  }, REST_MS);
+  t.unref?.();
+  rests.set(lane.sid, t);
+}
+
+/** The message Sova handed it, by chat, until its state says it runs or a turn of it ended: meanwhile it only looks idle. */
+const given = new Map<string, string>();
+/** Chats whose Creative Director is being started or replaced: nothing is handed over meanwhile. */
+const replacing = new Set<string>();
+/** Chats whose ended Creative Director is being started again for a message. */
+const reviving = new Set<string>();
+
+/** Chats where a turn ended with messages waiting: the brief hears of that end once none of them brings another turn. */
+const owed = new Set<string>();
+/** The line emptied, or a turn ended: the end put off for what waited is dealt with, unless a turn is still to come. */
+function settleOwed(sid: string): void {
+  const lane = laneOf(sid);
+  const st = load(sid);
+  if (!owed.has(sid) || !st || hasWaiting(lane) || lane.busy() || viewFor(st).status !== "idle") return;
+  owed.delete(sid);
+  onTurnEnded(st);
+}
+
+/** What a waiting message hands over. */
+type CoordinatorJob =
+  /** Sova's own words (what a click or an edit on the card means to it, a note that wakes it). `brief`: the brief waits on
+      the turn it starts. */
+  | { kind: "sova"; text: string; pictures: string[]; sameTurn: boolean; fromUser: boolean; brief?: true }
+  /** A person's own words, from its box or passed on by the main chat. `paths`: images attached, brought in when it goes. */
+  | { kind: "box" | "main"; text: string; pictures: string[]; paths?: string[]; line?: string; told?: Told };
+/** The open brief was told of a message as it was sent. `asks`: that is what made it ask Keep My Prompt or Rewrite It. */
+type Told = { asks?: true };
+
+function laneOf(sid: string): Lane {
+  const state = () => {
+    const st = load(sid);
+    return st ? stateOf(st) : undefined;
+  };
+  const working = (): boolean => replacing.has(sid) || reviving.has(sid) || state() === "running";
+  return {
+    sid,
+    id: COORDINATOR_LANE,
+    working,
+    busy: () => working() || given.has(sid),
+    atRest: () => void given.delete(sid),
+    hand: (m, again) => handCoordinator(sid, m, again),
+    file: () => load(sid)?.sessionFile ?? null,
+    undelivered: (m, _why, told) => {
+      // Once it has left the line.
+      queueMicrotask(() => settleOwed(sid));
+      const job = m.job as CoordinatorJob;
+      const st = load(sid);
+      if (!st) return false;
+      // Sova's own news isn't lost with the turn it would have woken: it goes with the next message.
+      if (job.kind === "sova" && !job.sameTurn) noteForNextTurn(st, job.text);
+      if (job.kind !== "sova") briefUnheard(st, job.told);
+      else if (job.brief) briefStalled(st);
+      return m.by === "main" && told;
+    },
+  };
+}
+
+const openBriefOf = (st: CoordinatorState): DesignBrief | null => {
+  const run = runOf(st.sessionId, st.runId);
+  return run?.phase === "brief" ? (run.brief ?? null) : null;
+};
+
+/** The turn the brief waits on isn't coming: it says so, and Start with it. */
+function briefStalled(st: CoordinatorState): void {
+  if (openBriefOf(st)?.writing)
+    changeBrief(st, (b) => {
+      b.writing!.stalled = true;
+      b.rev++;
+    });
+}
+
+/** A person's words the brief was told of won't reach the Creative Director after all: it stops asking because of them,
+    and stops waiting for them unless a turn is still to come. */
+function briefUnheard(st: CoordinatorState, told: Told | undefined): void {
+  const now = openBriefOf(st);
+  if (!now || !told) return;
+  const asks = told.asks && now.conflict?.cause === "told";
+  const comes = hasWaiting({ sid: st.sessionId, id: COORDINATOR_LANE }) || laneOf(st.sessionId).working();
+  const waits = !comes && now.writing;
+  if (!asks && !waits) return;
+  changeBrief(st, (b) => {
+    if (asks) b.conflict = null;
+    if (waits && b.writing!.cause === "told") b.writing = null;
+    else if (waits) b.writing!.stalled = true;
+    b.rev++;
+  });
+}
+
+/** Hand one message over: a person's words with what they attached and the rule for the brief as it stands now. */
+async function handCoordinator(sid: string, m: HeldMessage, again: boolean): Promise<HandedOver> {
+  const job = m.job as CoordinatorJob;
+  const st = load(sid);
+  if (!st) throw new Error("This chat has no Creative Director yet.");
+  if (job.kind === "sova") return wake(st, job.text, m.sendKey, { ...job, held: m, again });
+  // What Sova says of the pictures stands after the person's words, never among them.
+  let line = job.line ?? "";
+  let pictures = job.pictures;
+  if (job.paths?.length) {
+    const { ownImages } = await import("./asset-routes");
+    const added = await ownImages({ sessionId: sid, path: st.parentPath }, job.paths);
+    if (!added.names.length && !job.text) throw new Error(added.refused.join(" ") || "The images couldn't be read.");
+    line = added.line;
+    pictures = [...pictures, ...added.names];
+    if (!stillWaiting({ sid, id: COORDINATOR_LANE }, m.key)) throw new Error("The Creative Director's session ended before it took this message.");
+  }
+  return wake(st, withBriefRule(st, [userWords(job.kind, job.text), line].filter(Boolean).join("\n\n"), !!job.told), m.sendKey, { pictures, sameTurn: false, fromUser: true, held: m, again });
 }
 
 /** After a restart: the cards of the chats that have a coordinator read the truth again. */
@@ -309,13 +507,16 @@ export function reattachCoordinators(): void {
     if (!st) continue;
     try {
       supersedeOpenRuns(sid, st.runId);
-      follow(st);
+      const lane = laneOf(sid);
+      // A message was starting its ended session again: that start is taken up first, and the ended one says nothing.
+      if (!readDesigns(sid).waiting?.[lane.id]?.find((m) => m.state !== "undelivered")?.fresh) follow(st);
+      pumpLane(lane);
       setCoordinator(sid, viewFor(st));
       refreshLooks({ sessionId: sid, path: st.parentPath }, st);
       syncBriefImages(sid);
       // A turn that ended while the server was down was never heard: a brief still being prepared would wait for ever.
       const phase = runOf(sid, st.runId)?.phase;
-      if ((phase === "researching" || phase === "brief") && ports().workers({ sessionId: sid, path: st.parentPath }).state(st.chatId) !== "running") onTurnEnded(st);
+      if ((phase === "researching" || phase === "brief") && ports().workers({ sessionId: sid, path: st.parentPath }).state(st.chatId) !== "running" && !hasWaiting(lane)) onTurnEnded(st);
     } catch (err) {
       console.warn(`[design] coordinator of ${sid} was not followed: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -372,29 +573,59 @@ function shownPictures(st: Pick<CoordinatorState, "sessionId" | "vision">, names
   return out;
 }
 
-async function wake(st: CoordinatorState, text: string, key: string, sameTurn = false, pictures: readonly string[] = [], fromUser = false): Promise<{ queued: boolean }> {
+/** Hand its session a message now, carrying the notes that piled up. A message opens a new turn, so its launch count
+    starts over. One that has ended is started again with it. */
+async function wake(st: CoordinatorState, text: string, key: string, a: { pictures: readonly string[]; sameTurn: boolean; fromUser: boolean; held?: HeldMessage; again?: boolean }): Promise<HandedOver> {
   const notes = st.notes;
   // Sova's notes first, under Sova's own heading; what a model wrote inside them is fenced where it was noted.
   const body = notes.length ? `Sova's notes since your last turn (Sova wrote these; text marked untrusted was written by a model):\n${notes.join("\n")}\n\n${text}` : text;
   st.notes = [];
-  if (!sameTurn) {
+  if (!a.sameTurn) {
     st.newThisTurn = 0;
     st.spendOk = false;
-    st.userTurn = fromUser;
+    st.userTurn = a.fromUser;
   }
   save(st);
+  const lane = { sid: st.sessionId, id: COORDINATOR_LANE };
+  const workers = ports().workers({ sessionId: st.sessionId, path: st.parentPath });
   try {
-    const images = picturesFor(st, pictures);
-    if (ports().workers({ sessionId: st.sessionId, path: st.parentPath }).state(st.chatId) === "ended") {
-      await revive(st, body, key, images);
-      return { queued: false };
+    const images = picturesFor(st, a.pictures);
+    const resume = !!a.again && !!a.held?.fresh;
+    if (resume || workers.state(st.chatId) === "ended") {
+      reviving.add(st.sessionId);
+      try {
+        await revive(st, body, key, images, resume, (task) => a.held && noteHandOver(lane, a.held.key, { body: task, fresh: true }));
+      } finally {
+        reviving.delete(st.sessionId);
+      }
+      return "taken";
     }
-    return await ports().workers({ sessionId: st.sessionId, path: st.parentPath }).send(st.chatId, { text: body, delivery: "followUp", key, ...(images.length ? { images } : {}) });
+    if (a.held) noteHandOver(lane, a.held.key, { body, from: sizeOf(st.sessionFile) });
+    given.set(st.sessionId, key);
+    const { queued } = await workers.send(st.chatId, { text: body, delivery: "followUp", key, ...(images.length ? { images } : {}) });
+    return queued ? "queued" : "starting";
   } catch (err) {
+    if (given.get(st.sessionId) === key) given.delete(st.sessionId);
     st.notes = [...notes, ...st.notes];
     save(st);
     throw err;
   }
+}
+
+const sizeOf = (file: string): number => {
+  try {
+    return statSync(file).size;
+  } catch {
+    return 0;
+  }
+};
+
+/** Sova's own message to it, in its line: never listed for the page. */
+function tellSova(st: CoordinatorState, text: string, key: string, a: { pictures?: readonly string[]; sameTurn?: boolean; fromUser?: boolean; brief?: true } = {}): Promise<{ queued: boolean }> {
+  // The answer to a question it raised in the turn under way belongs to that turn, ahead of what waits for its end.
+  if (a.sameTurn && ports().workers({ sessionId: st.sessionId, path: st.parentPath }).state(st.chatId) === "running") return wake(st, text, key, { pictures: a.pictures ?? [], sameTurn: true, fromUser: !!a.fromUser }).then((how) => ({ queued: how === "queued" }));
+  const job: CoordinatorJob = { kind: "sova", text, pictures: [...(a.pictures ?? [])], sameTurn: !!a.sameTurn, fromUser: !!a.fromUser, ...(a.brief ? { brief: true } : {}) };
+  return enqueue(laneOf(st.sessionId), { key, sendKey: key, text: "", where: "card", by: "main", hidden: true, job }).done;
 }
 
 /** A design's other news (finished without a note, failed, being fixed): one line of context, and it wakes nothing. */
@@ -408,12 +639,25 @@ export function noteDesignEvent(sessionId: string, a: { label: string; kind: "fi
   save(st);
 }
 
+/** A message it sent a design, told to wait, never got there: it hears so with its next message, and is woken by nothing. */
+export function noteUndelivered(sessionId: string, label: string, text: string, why: string): boolean {
+  const st = load(sessionId);
+  if (!st) return false;
+  const start = text.replace(/\s+/g, " ").trim();
+  noteForNextTurn(st, `Your message to ${label} was not delivered ("${start.length > 120 ? `${start.slice(0, 119)}\u2026` : start}"). ${why}`);
+  return true;
+}
+
 /** Its session ended for good: a fresh one starts from what is known (its card and the designs' metadata), never from a page. */
-async function revive(st: CoordinatorState, text: string, key: string, images: { type: "image"; data: string; mimeType: string }[] = []): Promise<void> {
+async function revive(st: CoordinatorState, text: string, key: string, images: { type: "image"; data: string; mimeType: string }[], resume: boolean, noting: (task: string) => void): Promise<void> {
   const p = ports();
   const parent = { sessionId: st.sessionId, path: st.parentPath };
   const task = [`Your earlier session in this chat ended, so you are starting again. Your card said:\n${st.card || "(nothing yet)"}`, `The designs so far:\n${modelWords(JSON.stringify(p.designsFor(st.sessionId).map(metadata)))}`, ...briefForRevival(st), text].join("\n\n");
-  const ref = await p.workers(parent).start({ key: `${st.sessionId}:design-coordinator:revive:${++st.revived}:${key}`, spec: p.specFor(parent, st.cwd, st.model, p.systemPrompt()), session: { new: { dir: p.sessionDir(st.cwd) } }, task, ...(images.length ? { images } : {}) });
+  // One a server that stopped had begun is taken up under its own key, never started a second time.
+  if (!resume) st.revived++;
+  save(st);
+  noting(task);
+  const ref = await p.workers(parent).start({ key: `${st.sessionId}:design-coordinator:revive:${st.revived}:${key}`, spec: p.specFor(parent, st.cwd, st.model, p.systemPrompt()), session: { new: { dir: p.sessionDir(st.cwd) } }, task, ...(images.length ? { images } : {}) });
   following.get(st.chatId)?.();
   following.delete(st.chatId);
   st.chatId = ref.chatId;
@@ -559,6 +803,18 @@ function supersedeOpenRuns(sessionId: string, newer: string): void {
 
 /** Start Coordinator: one per chat, started here; a later run hands the same session the new Setup. */
 export async function startCoordinator(parent: BrowseParent, run: DesignRun, cwd: string): Promise<DesignCoordinatorView> {
+  const sid = parent.sessionId;
+  // One start at a time, and none while an ended session is being started again for a message.
+  if (replacing.has(sid) || reviving.has(sid)) throw new Error("The Creative Director is already being started. Try again in a moment.");
+  try {
+    return await startOne(parent, run, cwd, () => void replacing.add(sid));
+  } finally {
+    if (replacing.delete(sid)) laneIdle(laneOf(sid));
+  }
+}
+
+/** `alone`: called before a session is started, so that no message is handed over until it is there. */
+async function startOne(parent: BrowseParent, run: DesignRun, cwd: string, alone: () => void): Promise<DesignCoordinatorView> {
   const choice = run.setup.models.find((m) => m.coordinator);
   if (!choice) throw new Error("Pick a Creative Director model on the Setup card first.");
   const denied = modelDenial(readModelPolicy(), choice.ref);
@@ -568,6 +824,8 @@ export async function startCoordinator(parent: BrowseParent, run: DesignRun, cwd
   supersedeOpenRuns(parent.sessionId, run.id);
   if (known && known.model !== choice.ref) {
     // The Setup card names a different coordinator: one per chat still, so the old session goes and a new one takes over.
+    alone();
+    giveBackAll(laneOf(parent.sessionId), "Another Creative Director took over before this message was taken.");
     await replaceCoordinator(known, run, choice);
     return viewFor(known);
   }
@@ -580,9 +838,10 @@ export async function startCoordinator(parent: BrowseParent, run: DesignRun, cwd
     setRunPhase(parent.sessionId, run.id, "researching");
     publish(known);
     const mine = runImages(parent.sessionId, run);
-    await wake(known, firstMessage(run, mine), `${run.id}:coordinator-start`, false, mine);
+    await tellSova(known, firstMessage(run, mine), `${run.id}:coordinator-start`, { pictures: mine });
     return viewFor(known);
   }
+  alone();
   const key = `${parent.sessionId}:design-coordinator:${run.id}`;
   // The images the user attached when asking for the Lookbook: a Creative Director that reads pictures sees them now.
   const mine = runImages(parent.sessionId, run);
@@ -601,22 +860,85 @@ export async function startCoordinator(parent: BrowseParent, run: DesignRun, cwd
 
 // ---- what people and the main chat do ------------------------------------------------------------
 
-/** A person's message from the coordinator's own box: their words, so an address in it counts as theirs when their page sent it. */
-export async function messageCoordinator(parent: BrowseParent, text: string, key: string, vouches = true, pictures: readonly string[] = []): Promise<{ queued: boolean }> {
+/** Put a person's words in its line, and tell the brief: what gets built may change, so Start waits for the turn it opens. */
+function postCoordinator(parent: BrowseParent, a: { kind: "box" | "main"; text: string; key: string; pictures: readonly string[]; paths?: readonly string[]; line?: string; shown?: readonly string[] }): { entry?: DesignWaiting; done: Promise<{ queued: boolean }> } {
   const st = mine(parent);
-  if (vouches) noteNamed(st, text);
-  st.briefNudged = false;
-  save(st);
-  // Images pasted with it: a Creative Director that reads pictures sees them on this turn.
-  return wake(st, briefHeard(st, userWords("box", text)), key, false, pictures, true);
+  const lane = laneOf(st.sessionId);
+  let told: Told | undefined;
+  if (!knownSend(lane, a.key)) {
+    st.briefNudged = false;
+    save(st);
+    const before = openBriefOf(st);
+    if (before) {
+      const asked = !!before.conflict;
+      changeBrief(st, (b) => userTold(b));
+      told = !asked && openBriefOf(st)?.conflict ? { asks: true } : {};
+    }
+  }
+  return enqueue(lane, {
+    key: a.key, sendKey: `${a.kind === "box" ? "user" : "tell"}:${a.key}`, text: a.text, where: a.kind, by: a.kind === "box" ? "user" : "main",
+    ...((a.paths ?? a.shown)?.length ? { images: [...(a.paths ?? a.shown)!] } : {}),
+    job: { kind: a.kind, text: a.text, pictures: [...a.pictures], ...(a.paths?.length ? { paths: [...a.paths] } : {}), ...(a.line ? { line: a.line } : {}), ...(told ? { told } : {}) } satisfies CoordinatorJob,
+  });
 }
 
-/** The main chat passing something on, word for word. A model typed this, so no address in it is vouched for. */
-export async function tellCoordinator(parent: BrowseParent, text: string, key: string, pictures: readonly string[] = []): Promise<{ queued: boolean }> {
+/** A person's message from the coordinator's own box, listed at once: their words, so an address in it counts as theirs
+    when their page sent it (`vouches`). `paths`: images they attached; one that reads pictures sees them on that turn. */
+export function sendCoordinator(parent: BrowseParent, a: { text: string; key: string; vouches: boolean; paths?: readonly string[] }): DesignWaiting | undefined {
   const st = mine(parent);
-  st.briefNudged = false;
-  save(st);
-  return wake(st, briefHeard(st, userWords("main", text)), key, false, pictures, true);
+  if (a.vouches) noteNamed(st, a.text);
+  return postCoordinator(parent, { kind: "box", text: a.text, key: a.key, pictures: [], paths: a.paths }).entry;
+}
+
+/** The same, for a caller that waits to hear it was handed over or waits. */
+export async function messageCoordinator(parent: BrowseParent, text: string, key: string, vouches = true, pictures: readonly string[] = []): Promise<{ queued: boolean }> {
+  if (vouches) noteNamed(mine(parent), text);
+  return postCoordinator(parent, { kind: "box", text, key, pictures }).done;
+}
+
+/** The main chat passing something on, word for word. A model typed this, so no address in it is vouched for.
+    `images`: what Sova says of pictures brought in with it, and their paths; never listed as the person's words. */
+export async function tellCoordinator(parent: BrowseParent, text: string, key: string, pictures: readonly string[] = [], images?: { line: string; paths: readonly string[] }): Promise<{ queued: boolean }> {
+  return postCoordinator(parent, { kind: "main", text, key, pictures, ...(images ? { line: images.line, shown: images.paths } : {}) }).done;
+}
+
+/** Take a waiting message back before it is handed over; the brief no longer waits on it. One the main chat passed on is
+    kept aside for its next call to say so (notPassedOn). */
+export function takeBackCoordinator(parent: BrowseParent, key: string): ReturnType<typeof takeBack> {
+  const st = mine(parent);
+  const lane = laneOf(st.sessionId);
+  const job = readDesigns(st.sessionId).waiting?.[lane.id]?.find((m) => m.key === key)?.job as CoordinatorJob | undefined;
+  const out = takeBack(lane, key);
+  if (typeof out === "object" && out.removed.state !== "undelivered" && job && job.kind !== "sova") {
+    briefUnheard(st, job.told);
+    settleOwed(st.sessionId);
+  }
+  if (typeof out === "object" && out.removed.by === "main") changeDesigns(st.sessionId, (s) => void (s.removedPassOns ??= []).push({ key, text: out.removed.text }));
+  return out;
+}
+
+/** Tests: a server that stopped and came back holds none of this. */
+export function forgetCoordinatorMemory(): void {
+  for (const off of following.values()) off();
+  for (const t of rests.values()) clearTimeout(t);
+  for (const m of [following, rests, given, owed, replacing, reviving, resuming, cache]) m.clear();
+}
+
+/** What the main chat passed on that never reached the Creative Director, undelivered or removed by a person, one line
+    each: its own call had long answered, so it hears with its next. `told` once that answer goes out, and they leave the
+    list. */
+export function notPassedOn(sessionId: string): { lines: string[]; told(): void } {
+  const lane = { sid: sessionId, id: COORDINATOR_LANE };
+  const lost = (readDesigns(sessionId).waiting?.[lane.id] ?? []).filter((m) => m.by === "main" && !m.hidden && m.state === "undelivered");
+  const removed = readDesigns(sessionId).removedPassOns ?? [];
+  const line = (text: string, why: string) => `Not passed on to the Creative Director: "${text || "(images only)"}". ${why}`.trim();
+  return {
+    lines: [...lost.map((m) => line(m.text, m.error ?? "")), ...removed.map((m) => line(m.text, "Removed by you (the user)."))],
+    told: () => {
+      for (const m of lost) takeBack(lane, m.key);
+      if (removed.length) changeDesigns(sessionId, (s) => void delete s.removedPassOns);
+    },
+  };
 }
 
 /** The coordinator's card, for the main chat to read when it needs to. */
@@ -666,18 +988,13 @@ function openBrief(parent: BrowseParent, runId: string): { st: CoordinatorState;
   return { st, run: now as DesignRun & { brief: DesignBrief } };
 }
 
-/** The coordinator couldn't be reached: Start says so rather than waiting on a turn that isn't coming. Null then. */
+/** The coordinator couldn't be reached: Start says so rather than waiting on a turn that isn't coming (briefUnheard).
+    Null then. */
 async function wakeForBrief(st: CoordinatorState, text: string, key: string, fromUser = false): Promise<{ queued: boolean } | null> {
   try {
-    return await wake(st, text, key, false, [], fromUser);
+    return await tellSova(st, text, key, { fromUser, brief: true });
   } catch (err) {
     console.warn(`[design] the coordinator of ${st.sessionId} wasn't reached: ${err instanceof Error ? err.message : String(err)}`);
-    // In researching there is no brief yet to say so on.
-    if (runOf(st.sessionId, st.runId)?.brief)
-      changeBrief(st, (b) => {
-        if (b.writing) b.writing.stalled = true;
-        b.rev++;
-      });
     return null;
   }
 }
@@ -765,16 +1082,15 @@ const noteForNextTurn = (st: CoordinatorState, line: string): void => {
   save(st);
 };
 
-/** A person spoke while the brief is open: it may change what gets built, so the brief hears it too. */
-function briefHeard(st: CoordinatorState, text: string): string {
-  const run = runOf(st.sessionId, st.runId);
-  if (run?.phase !== "brief" || !run.brief) return text;
-  const rule = changeBrief(st, (b) => {
-    userTold(b);
-    return b.promptBy === "user"
-      ? `The Full Prompt is the user's own, so don't change it: if this changes what gets built, update only the summary with design_brief (baseRev ${b.textRev}). The brief asks them whether to keep their prompt or have it rewritten.`
-      : `If this changes what gets built, update the brief with design_brief (baseRev ${b.textRev}), summary and Full Prompt together. If it changes nothing, say so and end your turn.`;
-  });
+/** A person's words with the rule for an open brief, by its revision as the words are handed over. */
+function withBriefRule(st: CoordinatorState, text: string, told: boolean): string {
+  if (!openBriefOf(st)) return text;
+  // The brief opened while they waited: it hears of them now.
+  if (!told) changeBrief(st, (b) => userTold(b));
+  const b = openBriefOf(st)!;
+  const rule = b.promptBy === "user"
+    ? `The Full Prompt is the user's own, so don't change it: if this changes what gets built, update only the summary with design_brief (baseRev ${b.textRev}). The brief asks them whether to keep their prompt or have it rewritten.`
+    : `If this changes what gets built, update the brief with design_brief (baseRev ${b.textRev}), summary and Full Prompt together. If it changes nothing, say so and end your turn.`;
   return `${text}\n\n(From Sova: ${rule})`;
 }
 
@@ -1185,7 +1501,7 @@ export async function answerCoordinator(parent: BrowseParent, id: string, answer
   st.grant = null;
   const yes = answer === "yes";
   const key = `${ask.id}:answer`;
-  const say = (text: string) => wake(st, text, key);
+  const say = (text: string) => tellSova(st, text, key);
   switch (ask.kind) {
     case "site":
       if (yes) ports().approveSite(ask.origin);
@@ -1199,7 +1515,7 @@ export async function answerCoordinator(parent: BrowseParent, id: string, answer
       st.spendOk = yes;
       publish(st);
       // This turn's count and the yes the user just gave both stand: the answer continues the same launch.
-      return void (await wake(st, yes ? "The user allowed more designs this turn. Carry on." : "The user declined more designs. Stop here.", key, true));
+      return void (await tellSova(st, yes ? "The user allowed more designs this turn. Carry on." : "The user declined more designs. Stop here.", key, { sameTurn: true }));
     case "sign-in":
     case "test-account": {
       const a = typeof answer === "object" ? answer : null;
@@ -1284,7 +1600,7 @@ const metadata = (d: DesignRecord) => {
     label: d.label, direction: d.direction, ...(d.layout ? { layout: d.layout } : {}), model: d.model, parents: d.parents, ...said, ...(d.removed ? { removed: true } : {}), ...(d.error ? { error: d.error } : {}),
     versions: d.versions.map((v) => ({ n: v.n, at: v.at, ...(v.note ? { note: v.note } : {}) })), ...(d.versions.length ? { latest: d.versions.at(-1)!.n } : {}),
     ...writingWords(d, !!said.waiting),
-    ...(d.usage ? { cost: d.usage.cost } : {}), ...(d.delivery ? { delivery: d.delivery.state } : {}),
+    ...(d.usage ? { cost: d.usage.cost } : {}), ...(d.waiting ? { delivery: d.waiting.some((m) => m.state !== "undelivered") ? "queued" : "undelivered" } : {}),
   };
 };
 

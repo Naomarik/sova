@@ -5,17 +5,17 @@
 // the main chat: designs finishing send it nothing, one by one or as a batch.
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import type { WorkerHost, WorkerSpec, WorkerStart, WorkerState } from "../../shared/chat-runtime";
 import type { HEntry } from "../../shared/harness";
-import { DESIGN_ASK_ABOVE, DESIGN_FIX_TRIES, designerSkills, designPlan, type DesignActor, type DesignHistoryItem, type DesignNote, type DesignRecord, type DesignRun, type DesignSetup, type DesignStill, type DesignVersion } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, DESIGN_FIX_TRIES, designerSkills, designPlan, type DesignActor, type DesignHistoryItem, type DesignNote, type DesignRecord, type DesignRun, type DesignSetup, type DesignStill, type DesignVersion, type DesignWaiting } from "../../shared/design";
 import { DESIGN_PAGE_END, DESIGN_PAGE_START, designSessionPrompt } from "../../pi-config/extensions/mode/design-guide.ts";
 import { claudeCodeProviderLoad, sessionDirName } from "../../pi-config/extensions/subagents/worker-load.ts";
 import { SESSIONS_DIR } from "../paths";
 import { readBranch } from "../harness/pi/reader";
 import { agentRoot } from "../state-root";
 import { applySlice, clearLivePage, drawDraftLive, livePage } from "./live";
-import { noteDesignEvent } from "./coordinator";
+import { noteDesignEvent, noteUndelivered } from "./coordinator";
 import { pageProblem } from "./lint";
 import { assetNamesIn, assetNamesProblem } from "./assets";
 import { picturesForMessage, picturesOfImages, rebuildsPage, uniquePictures, type DesignPicture } from "./pictures";
@@ -30,7 +30,8 @@ import { dropHistory, historyVersion, recordHistory } from "./history";
 import { pageInReply } from "./stream-decode";
 import { designerSkillsBlock } from "./skills";
 import { SCREENSHOTS_HEADING, WORDS_ONLY_NOTE } from "../../shared/design-assets";
-import { changeDesign, changeDesigns, designOf, designRoot, designSessions, nextLabel, pendingPage, readDesigns, readPage, runOf, setPendingPage, setRunPhase, viewOf, writePage, writeStill } from "./store";
+import { changeDesign, changeDesigns, designOf, designRoot, designSessions, nextLabel, pendingPage, readDesigns, readPage, runOf, setPendingPage, setRunPhase, viewOf, writePage, writeStill, type HeldMessage } from "./store";
+import { enqueue, giveBackAll, giveBackHeld, hasWaiting, knownSend, laneIdle, laneUnsure, noteHandOver, pumpLane, sendDropped, sendTaken, stillWaiting, takeBack, type HandedOver, type Lane } from "./waiting";
 
 export interface DesignParent {
   sessionId: string;
@@ -330,17 +331,21 @@ export function pump(parent: DesignParent, restarted = false): void {
   for (const d of viewOf(sid).designs) {
     // Only a queued design waiting for its first session: never a stopped or a removed one.
     if (d.status !== "queued" || d.removed || d.sessionId || starting.has(startKey(sid, d.label))) continue;
-    void startSession(parent, d.label, undefined, restarted);
+    void startSession(parent, d.label, undefined, restarted).then(() => laneIdle(laneOf(parent, d.label)));
   }
 }
 
 /** Start a design's session. `resume`: under the last attempt's key, so the registry hands back the session a restart
-    cut off mid-start instead of opening a second one. */
+    cut off mid-start instead of opening a second one. `seed`: a message starts it, so a start that fails throws: the
+    message is what wasn't delivered, and the design stands as it was. */
 async function startSession(parent: DesignParent, label: string, seed?: DesignFirstMessage, resume = false): Promise<void> {
   const sid = parent.sessionId;
   const d = designOf(sid, label);
   const key = startKey(sid, label);
-  if (!d || starting.has(key)) return;
+  if (!d || starting.has(key)) {
+    if (seed) throw new Error(`Design ${label} is already being started.`);
+    return;
+  }
   const st = changeDesigns(sid, (s) => {
     const i = (s.internal ??= {})[label] ?? { attempt: 0, brief: "", by: "first" as const, parentPath: parent.path };
     if (!resume || !i.attempt) i.attempt++;
@@ -371,17 +376,19 @@ async function startSession(parent: DesignParent, label: string, seed?: DesignFi
       return;
     }
     // The attempt a restart cut off had already ended: a fresh one.
-    if (resume && ref.state === "ended") return void startSession(parent, label, seed);
+    if (resume && ref.state === "ended") return await startSession(parent, label, seed);
     changeDesign(sid, label, (x) => {
       x.sessionId = ref.chatId;
       x.sessionFile = ref.sessionFile;
       x.sessionEnded = false;
       x.workerState = "working";
     });
+    given.set(key, "its first message");
     follow(parent, label, ref.chatId);
   } catch (err) {
     starting.delete(key);
     if (haltedWhileStarting.delete(key)) return pump(parent);
+    if (seed) throw err;
     if (designOf(sid, label)) fail(parent, label, err instanceof Error ? err.message : String(err));
   }
 }
@@ -406,6 +413,8 @@ function fail(parent: DesignParent, label: string, why: string): void {
     d.workerState = d.sessionEnded ? "ended" : "idle";
   });
   noteDesignEvent(parent.sessionId, { label, kind: "failed", reason: why });
+  const d = designOf(parent.sessionId, label);
+  if (!d?.sessionId || d.sessionEnded) giveBackAll(laneOf(parent, label), `Design ${label} failed before it took this message: ${why}`);
   finishRun(parent, label);
 }
 
@@ -494,9 +503,11 @@ function heard(parent: DesignParent, label: string): void {
   watchdogs.set(key, quietClock.after(step, look));
 }
 
-/** Watch a design's session: its status, its queue, and how its turns end. */
-function follow(parent: DesignParent, label: string, chatId: string): void {
+/** Watch a design's session: its status, its queue, and how its turns end. `quiet`: one that can't be watched is left as
+    it stands. */
+function follow(parent: DesignParent, label: string, chatId: string, quiet = false): void {
   const key = `${parent.sessionId}\0${label}`;
+  const lane = laneOf(parent, label);
   following.get(key)?.();
   let baseline: string | null | undefined;
   try {
@@ -507,6 +518,7 @@ function follow(parent: DesignParent, label: string, chatId: string): void {
       if (f.t === "event" || (f.t === "state" && f.state.status === "running")) heard(parent, label);
       if (f.t === "state") {
         setWorkerState(parent, label, f.state);
+        if (f.state.status === "running") given.delete(key);
         const k = f.state.lastSettled?.key;
         if (k && k !== baseline) {
           baseline = k;
@@ -514,8 +526,16 @@ function follow(parent: DesignParent, label: string, chatId: string): void {
             const i = s.internal?.[label];
             if (i) i.settleKey = k;
           });
-          void settled(parent, label, f.state);
-        }
+          settling.add(key);
+          given.delete(key);
+          void settled(parent, label, f.state).finally(() => {
+            settling.delete(key);
+            const last = f.state.lastSettled;
+            // The next message would meet the same failure (a usage limit, a login): the words go back instead of being spent on it.
+            if (last?.outcome === "error") giveBackHeld(lane, `The reply before it failed: ${last.error ?? "the model gave no reason."}`);
+            laneIdle(lane);
+          });
+        } else if (f.state.status !== "running" && f.state.status !== "starting") restLater(lane);
       } else if (f.t === "event") {
         const e = f.event as { type?: string; message?: { role?: string }; sendKey?: string };
         // A think ends with its reply: until the next one begins there are no minutes to count.
@@ -524,10 +544,12 @@ function follow(parent: DesignParent, label: string, chatId: string): void {
         if (e.type === "message_end" && e.message?.role === "assistant" && d.sessionFile) void noteUsage(parent.sessionId, label, d.sessionFile);
         // The first words of its reply: past the wait for a provider slot, so Queued ends here.
         if (e.type === "message_start" && e.message?.role === "assistant" && d.status === "queued") changeDesign(parent.sessionId, label, (x) => void (x.status = "writing"));
-        if (e.type === "message_start" && e.message?.role === "user" && e.sendKey && d.delivery?.key === e.sendKey) changeDesign(parent.sessionId, label, (x) => void delete x.delivery);
+        if (e.type === "message_start" && e.message?.role === "user" && e.sendKey) sendTaken(lane, e.sendKey);
         if (e.type === "message_start" && e.message?.role === "user" && e.sendKey && readDesigns(parent.sessionId).internal?.[label]?.dropDraftOn === e.sendKey) dropDraft(parent.sessionId, label);
-        if (e.type === "send_dropped" && e.sendKey && d.delivery?.key === e.sendKey)
-          changeDesign(parent.sessionId, label, (x) => void (x.delivery = { state: "undelivered", key: e.sendKey!, at: new Date().toISOString(), error: "The session didn't take this message." }));
+        if (e.type === "send_dropped" && e.sendKey) {
+          if (given.get(key) === e.sendKey) given.delete(key);
+          sendDropped(lane, e.sendKey);
+        }
       } else if (f.t === "ended" && (f.cause === "killed" || f.cause === "died") && !f.resuming) {
         changeDesign(parent.sessionId, label, (x) => {
           x.sessionEnded = true;
@@ -547,14 +569,23 @@ function follow(parent: DesignParent, label: string, chatId: string): void {
             });
           else fail(parent, label, f.detail ?? "Its session stopped before it finished a page.");
         }
+        given.delete(key);
+        giveBackAll(lane, `Design ${label}'s session ended before it took this message.`);
       } else if (f.t === "ended" && f.cause === "idle") {
         changeDesign(parent.sessionId, label, (x) => void (x.workerState = "stopped"));
+        given.delete(key);
+        laneUnsure(lane);
+        laneIdle(lane);
+      } else if (f.t === "ended" || f.t === "gap") {
+        // Reloaded, or continuing after a crash; or frames were lost.
+        laneUnsure(lane);
+        restLater(lane);
       }
     });
     following.set(key, off);
     if (designOf(parent.sessionId, label)?.status !== "ready") heard(parent, label);
   } catch (err) {
-    fail(parent, label, err instanceof Error ? err.message : String(err));
+    if (!quiet) fail(parent, label, err instanceof Error ? err.message : String(err));
   }
 }
 
@@ -749,11 +780,11 @@ async function sendBack(parent: DesignParent, label: string, problem: string): P
   keepDraftOnTile(sid, label);
   const d = showFixing(sid, label, problem, tried.attempt);
   try {
-    await deliverDesign(parent, label, { text: fixMessage(d.route, problem, tried.attempt), key: `fix:${tried.session}:${tried.attempt}`, by: "server" });
+    // Part of the work under way, so it goes ahead of whatever waits for that work to end.
+    await handDesign(parent, label, { text: fixMessage(d.route, problem, tried.attempt), key: `fix:${tried.session}:${tried.attempt}`, by: "server" });
     heard(parent, label);
     return true;
   } catch {
-    changeDesign(sid, label, (x) => void delete x.delivery);
     return false;
   }
 }
@@ -1080,22 +1111,126 @@ export interface DesignSend {
   images?: string[];
 }
 
-/**
- * The one way anything reaches a design's session: the page, Refine, the coordinator and the main chat
- * alike. It goes through the worker registry, so the session's file has one writer and sends are taken
- * in order; a busy session's message waits and the card reads Queued. A session stopped as idle comes
- * back by itself. One that has ended is replaced by a fresh session seeded from the stored page.
- * Throws when it can't be delivered, with the card saying so and the sender's text kept.
- */
-export async function deliverDesign(parent: DesignParent, label: string, send: DesignSend): Promise<{ queued: boolean }> {
+/** A person's send from a page: the upload paths of the images attached, and a Refine's parts. */
+export interface DesignPost extends DesignSend {
+  by: "user" | "coordinator" | "main";
+  paths?: string[];
+  refine?: { quick: string[]; text: string };
+}
+
+/** Messages Sova handed a design's session, or started it with, by line, until its state says it runs or a turn of it
+    ended: meanwhile it only looks idle, its message taken or not. */
+const given = new Map<string, string>();
+/** Designs whose finished turn is being dealt with: what it wrote lands before the next message goes. */
+const settling = new Set<string>();
+const rests = new Map<string, NodeJS.Timeout>();
+const REST_MS = 300;
+
+/** A session at rest with no turn's end to deal with (one just opened, a compaction over). A moment later, so a turn's
+    end told in a frame of its own comes first. */
+function restLater(lane: Lane): void {
+  const key = startKey(lane.sid, lane.id);
+  if (rests.has(key) || !hasWaiting(lane)) return;
+  const t = setTimeout(() => {
+    rests.delete(key);
+    laneIdle(lane);
+  }, REST_MS);
+  t.unref?.();
+  rests.set(key, t);
+}
+
+/** A design's line of waiting messages. */
+function laneOf(parent: DesignParent, label: string): Lane {
   const sid = parent.sessionId;
+  const key = startKey(sid, label);
+  const working = (): boolean => starting.has(key) || settling.has(key) || (following.has(key) && designOf(sid, label)?.workerState === "working");
+  return {
+    sid,
+    id: label,
+    working,
+    busy: () => working() || given.has(key),
+    atRest: () => void given.delete(key),
+    hand: (m, again) => handDesign(parent, label, m.job as DesignPost, m, again),
+    file: () => designOf(sid, label)?.sessionFile ?? null,
+    // The Creative Director's own call has long answered: it hears with its next message.
+    undelivered: (m, why, told) => m.by !== "user" && (told || (m.by === "coordinator" && noteUndelivered(sid, label, m.text, why))),
+  };
+}
+
+/**
+ * The one way a message reaches a design's session: the page, Refine, the coordinator and the main chat alike. It joins
+ * the design's line and is handed over in its turn. `entry`: how it stands in the line now; `done`: that it was handed
+ * over or waits, or why it couldn't be. Throws when the design takes no messages, with nothing recorded.
+ */
+export function postDesign(parent: DesignParent, label: string, send: DesignPost): { entry?: DesignWaiting; done: Promise<{ queued: boolean }> } {
+  const sid = parent.sessionId;
+  const lane = laneOf(parent, label);
   const d = designOf(sid, label);
   if (!d) throw new Error(`No design ${label} in this chat.`);
-  if (d.removed) throw new DesignRefused(`Design ${label} is removed: restore it first.`);
-  if (d.status === "stopped") throw new DesignRefused(`Design ${label} is stopped: Start Again first.`);
-  if (!d.sessionId) throw new Error(`Design ${label} hasn't started yet.`);
+  // One sent again under its key answers how it stands, whatever became of the design since.
+  if (!knownSend(lane, send.key)) {
+    if (d.removed) throw new DesignRefused(`Design ${label} is removed: restore it first.`);
+    if (d.status === "stopped") throw new DesignRefused(`Design ${label} is stopped: Start Again first.`);
+    if (!d.sessionId && !starting.has(startKey(sid, label))) throw new Error(`Design ${label} hasn't started yet.`);
+    // Its status is only known while it is followed, and after a restart a finished design isn't.
+    if (d.sessionId && !d.sessionEnded && !following.has(startKey(sid, label))) follow(parent, label, d.sessionId, true);
+  }
+  return enqueue(lane, {
+    key: send.key,
+    sendKey: `design-send:${send.key}`,
+    text: send.historyText ?? send.text,
+    where: send.version === "refine" ? "refine" : send.by === "main" ? "main" : "chat",
+    by: send.by,
+    ...(send.paths?.length ? { images: send.paths } : {}),
+    ...(send.refine ? { refine: send.refine } : {}),
+    job: send,
+  });
+}
+
+/** Send a design a message and hear what became of it: handed over, or waiting behind its work (`queued`). */
+export async function deliverDesign(parent: DesignParent, label: string, send: DesignSend): Promise<{ queued: boolean }> {
+  // Sova's own fix request is part of the work under way: it waits behind nothing and isn't listed.
+  if (send.by === "server") return { queued: (await handDesign(parent, label, send)) === "queued" };
+  return postDesign(parent, label, { ...send, by: send.by }).done;
+}
+
+/** Take a waiting message back before it is handed over. One the Creative Director sent is a person's Remove: it hears so
+    with its next message, as of one never delivered, and is woken by nothing. */
+export function takeBackDesign(parent: DesignParent, label: string, key: string): ReturnType<typeof takeBack> {
+  const out = takeBack(laneOf(parent, label), key);
+  if (typeof out === "object" && out.removed.by === "coordinator") noteUndelivered(parent.sessionId, label, out.removed.text, "The user removed it.");
+  return out;
+}
+
+/**
+ * Hand one message to a design's session, through the worker registry, so the session's file has one writer. A session
+ * stopped as idle comes back by itself. One that has ended is replaced by a fresh session seeded from the stored page.
+ * Throws when it can't be handed over. `held`: its place in the design's line; none for Sova's own fix request.
+ */
+async function handDesign(parent: DesignParent, label: string, send: DesignSend & { paths?: string[] }, held?: HeldMessage, again = false): Promise<HandedOver> {
+  const sid = parent.sessionId;
+  const lane = laneOf(parent, label);
   const key = `design-send:${send.key}`;
   const by = send.version ?? (send.by === "coordinator" ? "coordinator" : "chat");
+  /** The design as it stands; throws once it takes no messages, or this one left its line while something was awaited. */
+  const now = (): DesignRecord & { sessionId: string } => {
+    const d = designOf(sid, label);
+    if (!d?.sessionId || d.removed || d.status === "stopped" || (held && !stillWaiting(lane, held.key))) throw new DesignRefused(`Design ${label} was stopped before it took this message.`);
+    return d as DesignRecord & { sessionId: string };
+  };
+  let names = send.images ?? [];
+  let text = send.text;
+  if (send.paths?.length) {
+    const { ownImages } = await import("./asset-routes");
+    const added = await ownImages(parent, send.paths);
+    if (!added.names.length && !text) throw new Error(added.refused.join(" ") || "The images couldn't be read.");
+    names = [...names, ...added.names];
+    if (added.refused.length) text = [text, ...added.refused.map((r) => `[${r}]`)].filter(Boolean).join("\n\n");
+  }
+  const had = now();
+  // One a server that stopped was starting a session for is taken up as that start, whatever the old session was.
+  const alive = !(again && held?.fresh) && (await workers(parent).list()).some((r) => r.chatId === had.sessionId);
+  const d = now();
   changeDesigns(sid, (s) => {
     const i = s.internal?.[label];
     if (i) {
@@ -1105,16 +1240,11 @@ export async function deliverDesign(parent: DesignParent, label: string, send: D
       i.looks = 0;
     }
   });
-  const undelivered = (error: string): never => {
-    changeDesign(sid, label, (x) => void (x.delivery = { state: "undelivered", key, at: new Date().toISOString(), error }));
-    throw new Error(error);
-  };
   let noted: string | null = null;
-  const brought = picturesOfImages(sid, send.images ?? [], screenUseOf(sid, d.runId));
+  const brought = picturesOfImages(sid, names, screenUseOf(sid, d.runId));
   try {
-    const alive = (await workers(parent).list()).some((r) => r.chatId === d.sessionId);
     // What goes with it: the pictures it brings, fitted beside its words; a fresh session gets all of the design's again.
-    const message = alive ? laterMessage(sid, d, send.text, brought) : restartMessage(sid, d, send.text, brought);
+    const message = alive ? laterMessage(sid, d, text, brought) : restartMessage(sid, d, text, brought);
     // In the history before the session can have it: a reader of the session's file finds the item for each message.
     noted = noteSent(sid, label, send, key, by, !alive, message);
     // A new request starts from the finished page: a draft left over from before it is dropped once the session
@@ -1128,32 +1258,51 @@ export async function deliverDesign(parent: DesignParent, label: string, send: D
         });
     }
     if (!alive) {
-      const out = await restartFromPage(parent, d, message);
+      if (held) noteHandOver(lane, held.key, { body: message.text, fresh: true });
+      await restartFromPage(parent, d, message, again && !!held?.fresh);
       noteAdded(sid, label, brought);
-      return out;
+      stands(sid, label, send);
+      return "taken";
     }
+    // Followed first: the session's feed says when it takes this.
+    if (!following.has(startKey(sid, label))) follow(parent, label, d.sessionId, true);
+    if (held) noteHandOver(lane, held.key, { body: message.text, from: sizeOf(d.sessionFile) });
+    given.set(startKey(sid, label), key);
     const { queued } = await workers(parent).send(d.sessionId, { text: message.text, delivery: "followUp", key, ...(message.images.length ? { images: message.images } : {}) });
     noteAdded(sid, label, brought);
-    if (!following.has(`${sid}\0${label}`)) follow(parent, label, d.sessionId);
-    changeDesign(sid, label, (x) => {
-      // A failed design's reason stays until a Retry: a message doesn't make it not have failed.
-      if (x.status !== "failed") delete x.error;
-      if (send.by !== "server") delete x.unchanged;
-      if (queued) x.delivery = { state: "queued", key, at: new Date().toISOString() };
-      else delete x.delivery;
-    });
-    return { queued };
+    stands(sid, label, send);
+    return queued ? "queued" : "starting";
   } catch (err) {
+    if (given.get(startKey(sid, label)) === key) given.delete(startKey(sid, label));
     // Never given: it leaves the history, and a retry under its key is recorded afresh.
     if (noted) unnoteSent(sid, label, key, noted);
-    return undelivered(err instanceof Error ? err.message : String(err));
+    throw err instanceof Error ? err : new Error(String(err));
   }
 }
+
+/** A message reached the design: what the card said of the request before it is over. */
+function stands(sid: string, label: string, send: DesignSend): void {
+  const d = designOf(sid, label);
+  if (!d || d.status === "stopped") return;
+  changeDesign(sid, label, (x) => {
+    // A failed design's reason stays until a Retry: a message doesn't make it not have failed.
+    if (x.status !== "failed") delete x.error;
+    if (send.by !== "server") delete x.unchanged;
+  });
+}
+
+const sizeOf = (file: string | undefined): number => {
+  try {
+    return file ? statSync(file).size : 0;
+  } catch {
+    return 0;
+  }
+};
 
 /** A later message with the pictures it brings: its words, then their legend. */
 function laterMessage(sid: string, d: DesignRecord, text: string, brought: readonly DesignPicture[]): DesignFirstMessage {
   const out = picturesForMessage(sid, brought, text, { vision: d.vision, words: true, later: true });
-  return { text: out.legend ? `${text}\n\n${out.legend}` : text, images: out.images, reference: "none", sent: out.sent, words: out.words };
+  return { text: [text, out.legend].filter(Boolean).join("\n\n"), images: out.images, reference: "none", sent: out.sent, words: out.words };
 }
 
 /** A fresh session's first message: its page so far, the message, and every picture the design has, those it brings
@@ -1162,7 +1311,7 @@ function restartMessage(sid: string, d: DesignRecord, text: string, brought: rea
   const page = readPage(sid, d.label);
   if (!page) throw new Error(`Design ${d.label} has no finished page to start again from. Use Retry.`);
   const pictures = uniquePictures([...designPictures(sid, d.label), ...brought]);
-  const body = `This is your page so far, as you last delivered it:\n\n${page}\n\n${text}`;
+  const body = `This is your page so far, as you last delivered it:\n\n${page}${text ? `\n\n${text}` : ""}`;
   const out = picturesForMessage(sid, pictures, body, { vision: d.vision, words: true });
   return { text: out.legend ? `${body}\n\n${out.legend}` : body, images: out.images, reference: referenceKind(pictures, out.sent, d.vision), sent: out.sent, words: out.words };
 }
@@ -1206,15 +1355,11 @@ function unnoteSent(sid: string, label: string, key: string, id: string): void {
 /** A refusal a person can act on (a removed or stopped design): the routes answer 409. */
 export class DesignRefused extends Error {}
 
-/** A session stopped for good: a new one starts from the stored page and is given the message, with the design's pictures. */
-async function restartFromPage(parent: DesignParent, d: DesignRecord, message: DesignFirstMessage): Promise<{ queued: boolean }> {
-  changeDesign(parent.sessionId, d.label, (x) => {
-    x.sessionEnded = true;
-    delete x.sessionId;
-    delete x.sessionFile;
-  });
-  await startSession(parent, d.label, message);
-  return { queued: false };
+/** A session stopped for good: a new one starts from the stored page and is given the message, with the design's pictures.
+    Until it has started the design names the old session, so a start that fails leaves the next message its own try. */
+async function restartFromPage(parent: DesignParent, d: DesignRecord, message: DesignFirstMessage, resume: boolean): Promise<void> {
+  changeDesign(parent.sessionId, d.label, (x) => void (x.sessionEnded = true));
+  await startSession(parent, d.label, message, resume);
 }
 
 /** Try a failed design again, or Start Again a stopped one: in a fresh session, writing its page afresh. */
@@ -1223,6 +1368,8 @@ export function retryDesign(parent: DesignParent, label: string, by: DesignActor
   if (!d) throw new Error(`No design ${label} in this chat.`);
   if (d.removed) throw new DesignRefused(`Design ${label} is removed: restore it first.`);
   if (d.status !== "failed" && d.status !== "stopped") throw new DesignRefused(`Design ${label} hasn't failed or been stopped.`);
+  giveBackAll(laneOf(parent, label), `Design ${label} was started again before it took this message.`);
+  given.delete(startKey(parent.sessionId, label));
   if (d.sessionId) void workers(parent).stop(d.sessionId, "retrying this design").catch(() => {});
   changeDesign(parent.sessionId, label, (x) => {
     x.status = "queued";
@@ -1231,7 +1378,6 @@ export function retryDesign(parent: DesignParent, label: string, by: DesignActor
     delete x.stopped;
     delete x.sessionId;
     delete x.sessionFile;
-    delete x.delivery;
     x.sessionEnded = false;
     x.workerState = "stopped";
   });
@@ -1276,6 +1422,9 @@ function halt(parent: DesignParent, label: string, by: DesignActor, toolCallId?:
   following.delete(key);
   stopWatching(sid, label);
   if (starting.has(startKey(sid, label))) haltedWhileStarting.add(startKey(sid, label));
+  // Before its session is stopped, and with the watch gone: the end this causes hands nothing over.
+  given.delete(key);
+  giveBackAll(laneOf(parent, label), `Design ${label} was ${removing ? "removed" : "stopped"} before it took this message.`);
   const d = designOf(sid, label)!;
   // The saved draft first: the live page may hold a part still being written onto it, or one already set aside.
   const written = pendingPage(sid, label) || livePage(sid, label)?.text || "";
@@ -1310,7 +1459,6 @@ function halt(parent: DesignParent, label: string, by: DesignActor, toolCallId?:
     delete x.thinking;
     delete x.thinkingSince;
     delete x.readingSkill;
-    delete x.delivery;
     if (x.sessionId) {
       x.sessionEnded = true;
       x.workerState = "ended";
@@ -1374,6 +1522,8 @@ export function deleteDesign(parent: DesignParent, label: string): void {
     s.designs = s.designs.filter((x) => x.label !== label);
     for (const r of s.runs) r.labels = r.labels.filter((l) => l !== label);
     delete s.internal?.[label];
+    delete s.waiting?.[label];
+    delete s.sent?.[label];
   });
   pump(parent);
 }
@@ -1394,9 +1544,27 @@ export function reattachDesigns(): void {
     const path = readDesigns(sid).parentPath;
     if (!path) continue;
     const parent = { sessionId: sid, path };
-    for (const d of view.designs) if (d.sessionId && atWork(d)) follow(parent, d.label, d.sessionId);
+    for (const d of view.designs) {
+      const lane = laneOf(parent, d.label);
+      const waits = readDesigns(sid).waiting?.[d.label]?.find((m) => m.state !== "undelivered");
+      // A message was starting it a new session: that start is taken up below, and the ended session says nothing.
+      if (waits?.fresh) continue;
+      // One with messages waiting too: what became of its turn while no server was here decides when they go.
+      if (d.sessionId && (atWork(d) || hasWaiting(lane))) follow(parent, d.label, d.sessionId, !atWork(d));
+    }
     pump(parent, true);
+    for (const d of view.designs) pumpLane(laneOf(parent, d.label));
   }
+}
+
+/** Tests: a server that stopped and came back watches nothing and holds nothing it was in the middle of. */
+export function forgetFollowing(): void {
+  for (const off of following.values()) off();
+  for (const t of rests.values()) clearTimeout(t);
+  for (const m of [following, rests, given]) m.clear();
+  starting.clear();
+  settling.clear();
+  haltedWhileStarting.clear();
 }
 
 export { readPage };

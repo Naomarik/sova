@@ -33,6 +33,8 @@ export interface PlusFacts {
   playbooks: boolean;
   hideTools: boolean;
   hideThinking: boolean;
+  /** A box that isn't a chat's own (the Lookbook's): images are all it can add, so extensions add no row either. */
+  attachOnly?: boolean;
 }
 
 export interface PlusRow {
@@ -51,8 +53,10 @@ export interface PlusRow {
 /** The rows in their order. Hiding is a view preference, never a write to the chat: the toggles act in a chat that
     takes no input too. */
 export function plusRows(f: PlusFacts): PlusRow[] {
+  const attach: PlusRow = { id: "attach", role: "menuitem", icon: "attach", label: PLUS_COPY.attach, reason: f.off };
+  if (f.attachOnly) return [attach];
   return [
-    { id: "attach", role: "menuitem", icon: "attach", label: PLUS_COPY.attach, reason: f.off },
+    attach,
     { id: "playbooks", role: "menuitem", icon: "file", label: PLUS_COPY.playbooks, reason: f.off ?? (f.playbooks ? null : CHAT_REASON.noPlaybooks) },
     { id: "hide-tools", role: "menuitemcheckbox", label: PLUS_COPY.hideTools, checked: f.hideTools, reason: null, sepBefore: true },
     { id: "hide-thinking", role: "menuitemcheckbox", label: PLUS_COPY.hideThinking, checked: f.hideThinking, reason: null },
@@ -69,10 +73,10 @@ export interface PlusAddedRow {
   entry: MenuEntry;
 }
 
-/** The whole menu: Sova's rows, then the extensions'. */
+/** The whole menu: Sova's rows, then the extensions' (none in an attachOnly box). */
 export const plusMenu = (f: PlusFacts, added: readonly MenuGroup[] = []): (PlusRow | PlusAddedRow)[] => [
   ...plusRows(f),
-  ...added.flatMap((g) =>
+  ...(f.attachOnly ? [] : added).flatMap((g) =>
     g.entries.map((entry): PlusAddedRow => ({
       id: `ext:${g.extension}:${entry.name}`,
       label: entry.label,

@@ -95,6 +95,8 @@ export function ComposerMenu(props: {
   path: string;
   /** Why the composer takes nothing now (its reason line's words), or null: Attach images and Playbooks say it. */
   reason: string | null;
+  /** The Lookbook's boxes: the "+" menu holds Attach images alone, and no key opens the flyout. */
+  attachOnly?: boolean;
   /** Opens the composer's file picker, synchronously: a phone opens a picker only from the gesture itself. */
   onAttach(): void;
   /** A Sova chat's Playbooks dialog; absent in a watch view, which can't send one. */
@@ -166,6 +168,7 @@ export function ComposerMenu(props: {
         playbooks: !!props.onPlaybooks,
         hideTools: hideTools(props.path),
         hideThinking: hideThinking(props.path),
+        attachOnly: props.attachOnly,
       },
       props.added,
     ).map((r): Row => "entry" in r ? {
@@ -340,7 +343,7 @@ export function ComposerMenu(props: {
     setPanel(to);
     place(); // now that the panel has a width
     if (to === "login") props.login?.refresh(); // standings change: read them at each opening
-    void ensureModels(host()).catch(() => {}); // the Thinking ladder needs the list; the picker reports its own failure
+    if (!props.attachOnly) void ensureModels(host()).catch(() => {}); // the Thinking ladder needs the list; the picker reports its own failure
     if (to !== "picker") focusFirst();
   };
   const close = (byChoice = false) => {

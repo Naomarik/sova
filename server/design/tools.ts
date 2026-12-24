@@ -4,7 +4,7 @@
 // `design_hand_in` (it is done: the page is checked here).
 import type { HEntry, ToolCtx, ToolResult, ToolSpec } from "../../shared/harness";
 import { DESIGN_ASK_ABOVE, DESIGN_MATERIAL, DESIGN_TOOL, designDirectionLine, isDesignLabel, type DesignNote, type DesignRecord } from "../../shared/design";
-import { coordinatorCard, materialChanged, skillsChanged, tellCoordinator } from "./coordinator";
+import { coordinatorCard, materialChanged, notPassedOn, skillsChanged, tellCoordinator } from "./coordinator";
 import { createRun } from "./setup";
 import { editSetup, leftOutWords, SetupRefused, setupSummary, type EditDeps, type SetupDelta } from "./setup-change";
 import { ownImages } from "./asset-routes";
@@ -93,9 +93,18 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
         },
         required: ["op"],
       },
-      execute: withRules(lookbookExecute, (params) => (opOf(params) ? `op ${opOf(params)}` : "lookbook"), (params) => LOOKBOOK_OP_RULES[opOf(params)] ?? [{ file: "lookbook", heading: "Starting" }]),
+      execute: withRules(lookbookTelling, (params) => (opOf(params) ? `op ${opOf(params)}` : "lookbook"), (params) => LOOKBOOK_OP_RULES[opOf(params)] ?? [{ file: "lookbook", heading: "Starting" }]),
     },
   ];
+
+  /** With what an earlier `tell` never delivered, once: a call that fails or is cut off leaves it for the next. */
+  async function lookbookTelling(toolCallId: string, params: LookbookParams, signal?: AbortSignal, update?: unknown, ctx?: ToolCtx): Promise<ToolResult> {
+    const out = await lookbookExecute(toolCallId, params, signal, update, ctx);
+    const lost = notPassedOn(parent().sessionId);
+    if (!lost.lines.length || signal?.aborted) return out;
+    lost.told();
+    return { ...out, content: [...out.content, { type: "text", text: lost.lines.join("\n") }] };
+  }
 
   async function lookbookExecute(toolCallId: string, params: LookbookParams, _signal?: AbortSignal, _update?: unknown, ctx?: ToolCtx): Promise<ToolResult> {
     const p = parent();
@@ -191,7 +200,7 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
       if (!params.text?.trim() && !paths.length) throw new Refusal("tell needs the text to pass on, or images.");
       // By reference: the pictures go straight into the chat's set, and only their names reach anyone's memory.
       const added = paths.length ? await ownImages(p, paths, pictures) : { line: "", names: [], refused: [] };
-      await tellCoordinator(p, [params.text?.trim(), added.line].filter(Boolean).join("\n\n"), `tell:${toolCallId}`, added.names);
+      await tellCoordinator(p, params.text?.trim() ?? "", `tell:${toolCallId}`, added.names, { line: added.line, paths });
       return say(added.line ? `Passed on. ${added.line}${added.refused.length ? `\n${places}` : ""}` : "Passed on.");
     }
     throw new Refusal('op must be "start", "edit", "read", "look" or "tell".');

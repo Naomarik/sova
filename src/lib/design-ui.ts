@@ -1,6 +1,6 @@
 /** Pure derivations behind the Design card and the Gallery: no DOM, no Solid, so they are unit-tested. */
 import { designModelOrder, designSectionOf, type DesignSection } from "../../shared/design-models";
-import { designEffortOf, designEffortReason, designHasEfforts, designRowEffort, DESIGN_DEFAULT_EFFORT, designPlan, type DesignLeftOut, type DesignChatView, type DesignCombine, type DesignCoordinatorView, type DesignModelChoice, type DesignPlan, type DesignRecord, type DesignRun, type DesignSetup, type DesignStatus } from "../../shared/design";
+import { designEffortOf, designEffortReason, designHasEfforts, designRowEffort, DESIGN_DEFAULT_EFFORT, designPlan, type DesignLeftOut, type DesignChatView, type DesignCombine, type DesignCoordinatorView, type DesignModelChoice, type DesignPlan, type DesignRecord, type DesignRun, type DesignSetup, type DesignStatus, type DesignWaiting } from "../../shared/design";
 import { waitingSentence, type ProviderWait } from "../../shared/provider-limits";
 import { fireworksModelName, namedModel } from "../../shared/fireworks";
 import { providerName } from "./cost-history";
@@ -323,6 +323,14 @@ export function designQueuedLine(d: DesignRecord, wait?: ProviderWait): string {
   return designWaitLine(wait) || "Waiting for its model to answer";
 }
 
+/** Messages wait for this session, or one couldn't be delivered (what the tiles and the bottom bar say of them). */
+export const hasQueued = (x: { waiting?: readonly DesignWaiting[] }): boolean => !!x.waiting?.some((w) => w.state === "queued");
+export const undeliveredOf = (x: { waiting?: readonly DesignWaiting[] }): DesignWaiting | undefined => x.waiting?.find((w) => w.state === "undelivered");
+
+/** The line for a message that came back, where its box isn't on screen: why, and where the words are. */
+export const undeliveredLine = (w: DesignWaiting, chat: string): string =>
+  `${(w.error || "That message couldn't be delivered.").replace(/[.\s]*$/, ".")}${w.by === "user" ? ` Open ${chat} and your message is back in the box.` : ""}`;
+
 /** " · 7 min", how long its session has been at the think under way, by the minute clock's `now`; "" in its first minute,
     where its start isn't known, and once a page is on the tile. */
 function thinkingMinutes(d: DesignRecord, now: number): string {
@@ -335,7 +343,7 @@ function thinkingMinutes(d: DesignRecord, now: number): string {
     design waiting for its provider (designReadsQueued), or one with a message waiting for it.
     `now`: say how long it has been thinking too ("Thinking · 7 min"). */
 export function designStatusWord(d: DesignRecord, wait?: ProviderWait, now?: number): string {
-  if (designReadsQueued(d, wait) || d.delivery?.state === "queued") return "Queued";
+  if (designReadsQueued(d, wait) || hasQueued(d)) return "Queued";
   if (d.status === "writing" && d.readingSkill && !d.live) return "Reading";
   if (d.status === "writing" && d.thinking) return `Thinking${now === undefined ? "" : thinkingMinutes(d, now)}`;
   if (d.status === "ready" && d.workerState === "working") return "Working";

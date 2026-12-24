@@ -22,6 +22,8 @@ import type { PaneInsight } from "./SessionPane";
 import { createSessionSpend } from "./SessionUsage";
 import { LinkedAgentMeta, LinkedAgentRow, LinkStateChip, LinkThreadView } from "./LinkedAgents";
 import { HistoryItems, ToolSourceContext, TranscriptSkeleton } from "./Thread";
+import { DesignWaitingRows, type WaitingChat } from "./DesignWaiting";
+import { waitingItem } from "../lib/design-outbox";
 import { holdEditMarks } from "../lib/edit-marks";
 import { Banner, Chip, Icon } from "./ui";
 import { TeamInbox } from "./TeamInbox";
@@ -930,6 +932,9 @@ export function WorkerTranscript(props: {
   rows?: (items: TranscriptItem[]) => TranscriptItem[];
   /** The newest message row of the list as drawn (undefined: none yet), each time it changes: a folded chat's bar line. */
   onLatest?(row: TranscriptItem | undefined): void;
+  /** Messages its session hasn't taken yet (a Lookbook chat's), drawn after the transcript: given the session's own
+      rows, so one already among them isn't drawn twice. `sends` moves when the reader sends one: the end comes into view. */
+  waiting?: WaitingChat;
   /** A team member with no instruction yet (§app/team-briefing/switch): its empty session says what it waits for. */
   awaitingBrief?: boolean;
 }) {
@@ -940,7 +945,8 @@ export function WorkerTranscript(props: {
     const list = items();
     return list && props.rows ? props.rows(list) : list;
   });
-  const latest = createMemo(() => latestMessageRow(shown() ?? [], props.author));
+  const waiting = createMemo(() => props.waiting?.rows(items() ?? []) ?? []);
+  const latest = createMemo(() => latestMessageRow([...(shown() ?? []), ...waiting().map(waitingItem)], props.author));
   createEffect(() => props.onLatest?.(latest()));
   const [error, setError] = createSignal<string | null>(null);
   const [gone, setGone] = createSignal(false);
@@ -989,6 +995,7 @@ export function WorkerTranscript(props: {
     setAway(null);
     toBottom();
   };
+  createEffect(on(() => props.waiting?.sends(), () => resume(), { defer: true }));
   const onScroll = () => {
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX;
     if (near === follow) return;
@@ -1074,14 +1081,14 @@ export function WorkerTranscript(props: {
               <Show
                 when={list().length > 0}
                 fallback={
-                  <div class="empty subagents-empty">
+                  <Show when={waiting().length === 0}><div class="empty subagents-empty">
                     <p class="empty-title">0 entries in {props.name}'s session so far.</p>
                     <p class="empty-body">
                       {props.awaitingBrief
                         ? "It's waiting for its coordinator's brief. Nothing runs until it arrives."
                         : "Entries show up here as it writes them."}
                     </p>
-                  </div>
+                  </div></Show>
                 }
               >
                 <ToolSourceContext.Provider value={{ ...props.source, host: props.host }}>
@@ -1090,6 +1097,7 @@ export function WorkerTranscript(props: {
               </Show>
             )}
           </Show>
+          <Show when={props.waiting}>{(w) => <DesignWaitingRows rows={waiting()} chat={w()} />}</Show>
         </div>
       </section>
       <button type="button" class="button jump-latest subagents-jump" data-shown={away() !== null ? "" : undefined} onClick={resume}>

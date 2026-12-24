@@ -321,6 +321,8 @@ const VALIDATE_ONLY: Record<string, string> = {
   "design.retry": "starts a model session again",
   "design.coordinator.message": "drives the coordinator's model session",
   "design.delete": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
+  "design.waiting.remove": "a message waits only for a design at work; server/design/batch.test.ts covers it, its route included",
+  "design.coordinator.waiting.remove": "a message waits only for a Creative Director at work; server/design/coordinator.test.ts covers it, its route included",
   "design.stop": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
   "design.remove": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
   "design.restore": "acts on a design only a model session makes; server/design/batch.test.ts covers it",

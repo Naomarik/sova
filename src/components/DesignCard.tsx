@@ -4,13 +4,17 @@ import {
   createMemo,
   createSignal,
   For,
+  Match,
   on,
   onCleanup,
   onMount,
   Show,
+  Switch,
+  untrack,
   useContext,
   type JSX,
 } from "solid-js";
+import { Portal } from "solid-js/web";
 import type {
   DesignChatView,
   DesignRecord,
@@ -43,18 +47,21 @@ import {
   designReadsQueued,
   designStatusWord,
   designWaitLine,
+  hasQueued,
   parentsLine,
   setupBlocked,
   setupCount,
   setupSummary,
   statusCounts,
+  undeliveredLine,
+  undeliveredOf,
   type DesignRunView,
 } from "../lib/design-ui";
 import { designPageText } from "../lib/design-store";
 import { createDesignWaits } from "../lib/design-waits";
 import { rememberDesignCardHeight } from "../lib/design-card-size";
 import { DesignBriefRow, DesignBriefStep } from "./DesignBrief";
-import { coordinatorChip, DesignAskPanel, DesignDeliveryLine } from "./DesignCoordinator";
+import { coordinatorChip, DesignAskPanel } from "./DesignCoordinator";
 import { DesignCardFoot } from "./DesignCardFoot";
 import { ActionMenu } from "./ActionMenu";
 import { Markdown } from "./Markdown";
@@ -73,13 +80,15 @@ import {
   DesignSealedFrame,
   DesignStreamFrame,
 } from "./DesignFrame";
-import { DesignOpenSlot } from "./DesignOpen";
 import { DesignSkillsLine } from "./DesignSkills";
 import { DesignSetupMaterial } from "./DesignMaterial";
 import { DesignSetupImages } from "./DesignBriefImages";
-import { useDesignOpen } from "../lib/design-history";
-import { hostOf } from "../lib/mesh";
+import { useDesignOpen, type DesignOpener } from "../lib/design-history";
+import { hostOf, recheckHost } from "../lib/mesh";
+import { chunkCache } from "../lib/settings/chunk-cache";
+import { chunkState } from "../lib/settings/chunk-state";
 import { useMinuteNow } from "../lib/minute-clock";
+import { NewerSovaBox } from "./NewerSovaBox";
 import { Chip, Icon } from "./ui";
 import "./DesignCard.css";
 
@@ -214,7 +223,7 @@ function DesignCardIn(props: {
                 />
               }
             >
-              <DesignSetupCard run={r()} store={store} />
+              <DesignSetupCard run={r()} store={store} path={props.path} />
             </Show>
           )}
         </Show>
@@ -225,7 +234,7 @@ function DesignCardIn(props: {
 
 // ---- Setup ------------------------------------------------------------------------------------
 
-function DesignSetupCard(props: { run: DesignRunView; store: DesignStore }) {
+function DesignSetupCard(props: { run: DesignRunView; store: DesignStore; path: string }) {
   const setup = createSetupDraft(() => props.run, props.store);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -264,7 +273,7 @@ function DesignSetupCard(props: { run: DesignRunView; store: DesignStore }) {
       </div>
       <div class="design-card-body design-setup">
         <div class="design-request-group">
-          <DesignRequestField setup={setup} openKey={`${props.run.id}:setup`} />
+          <DesignRequestField setup={setup} openKey={`${props.run.id}:setup`} store={props.store} path={props.path} />
           {/* The links in the request, each with how it's used, and the run's design skills, under its preview. */}
           <Show when={linkUrls().length > 0}>
             <div class="design-setup-links" aria-label="Links">
@@ -488,8 +497,17 @@ export function CoordinatorLine(props: { store: DesignStore }) {
               </Chip>
             </span>
             {/* With no note its line folds away, so the name sits on the bar's centre line; the bar keeps its height. */}
-            <span class="text-caption design-run-foot-note" data-empty={co().delivery ? undefined : ""}>
-              <DesignDeliveryLine delivery={co().delivery} name="the Creative Director" />
+            <span class="text-caption design-run-foot-note" data-empty={hasQueued(co()) || undeliveredOf(co()) ? undefined : ""}>
+              <Show
+                when={undeliveredOf(co())}
+                fallback={
+                  <Show when={hasQueued(co())}>
+                    <p class="text-caption text-muted">Queued for the Creative Director, after its current work.</p>
+                  </Show>
+                }
+              >
+                {(w) => <p class="field-error">{undeliveredLine(w(), "its chat")}</p>}
+              </Show>
             </span>
           </div>
         );
@@ -854,14 +872,8 @@ export function DesignTile(props: {
       return { text: "It waits until you or the Creative Director start it.", error: false, alert: false };
     if (props.d.status === "stopped")
       return { text: `${STOPPED_BY[props.d.stopped?.by ?? "user"]} Start Again writes the page afresh.`, error: false, alert: false };
-    if (props.d.delivery?.state === "undelivered")
-      return {
-        text:
-          props.d.delivery.error ||
-          "That message couldn't be delivered. Your text is still in the box.",
-        error: true,
-        alert: false,
-      };
+    const lost = undeliveredOf(props.d);
+    if (lost) return { text: undeliveredLine(lost, `${props.d.label}'s chat`), error: true, alert: false };
     if (props.wait) return { text: drawn() ? designWaitLine(props.wait) : "", error: false, alert: false };
     return { text: designNoteLine(props.d), error: false, alert: false };
   };
@@ -894,12 +906,12 @@ export function DesignTile(props: {
           <span class="design-tile-chip">
             <Chip
               tone={
-                props.d.delivery?.state === "queued" && !props.wait
+                hasQueued(props.d) && !props.wait
                   ? "accent"
                   : designStatusTone(props.d, props.wait)
               }
               live={
-                designIsBusy(props.d, props.wait) && props.d.delivery?.state !== "queued"
+                designIsBusy(props.d, props.wait) && !hasQueued(props.d)
               }
               title={designWaitLine(props.wait) || undefined}
             >
@@ -978,3 +990,69 @@ export function designGrid(view: DesignChatView | null): DesignRecord[] {
   );
 }
 
+// ---- The open view ----------------------------------------------------------------------------
+
+type OpenModule = Pick<typeof import("./DesignOpen"), "DesignOpen">;
+/** The open view's code once it has come: a view opened after that draws at once. */
+let loadedOpen: OpenModule | null = null;
+/** Its chat, message box and transcript are kept off the app's first load; a slot asks for them as it mounts. */
+const openCode = chunkCache<"open", OpenModule>({ open: () => import("./DesignOpen").then((m) => (loadedOpen = m)) });
+
+/**
+ * A chat's open Lookbook view, drawn by one of its surfaces (the card or the Gallery) from the shared
+ * opener, which keeps it in the browser's history and the address. An address naming a design (or a
+ * coordinator) this chat doesn't have shows the chat alone, and stops naming it.
+ */
+export function DesignOpenSlot(props: { nav: DesignOpener; store: DesignStore; path: string }) {
+  onMount(() => openCode.preload("open"));
+  const shown = createMemo(() => {
+    const t = props.nav.target();
+    const view = props.store.view();
+    if (!t || !view) return null;
+    const there = t.kind === "coordinator" ? !!coordinatorOf(view) : t.kind === "brief" ? view.runs.some((r) => r.id === t.runId && !!r.brief) : view.designs.some((x) => x.label === t.label);
+    return there ? t : "gone";
+  });
+  createEffect(() => shown() === "gone" && props.nav.drop());
+  const target = () => {
+    const t = shown();
+    return props.nav.draws() && t && t !== "gone" ? t : null;
+  };
+  // Each view is its own dialog: going from the Creative Director to a design (or Back) never reflows
+  // one in place, so nothing in it moves; the next one opens where the last one was.
+  const key = createMemo(() => {
+    const t = target();
+    // A run's brief is drawn by its own card, as a dialog over the chat, not here.
+    return t && t.kind !== "brief" ? (t.kind === "design" ? `design:${t.label}` : "coordinator") : null;
+  });
+  return (
+    <Show when={key()} keyed>
+      {(_view) => {
+        const t = untrack(target)!;
+        const draw = (m: OpenModule) => (
+          <Portal>
+            <m.DesignOpen target={t} store={props.store} path={props.path} onClose={() => props.nav.close()} onSwitch={(x) => props.nav.open(x)} />
+          </Portal>
+        );
+        if (loadedOpen) return draw(loadedOpen);
+        // No <Suspense>: it would also hold the view back for the view's own reads.
+        const code = chunkState(() => openCode.load("open"));
+        const ready = () => {
+          const s = code.state();
+          return s.kind === "ready" ? s.value : null;
+        };
+        return (
+          <Switch>
+            <Match when={ready()}>{(m) => draw(m())}</Match>
+            <Match when={code.state().kind === "failed"}>
+              {(() => {
+                // The host is asked now: the tab learns at once that it is the older build.
+                recheckHost();
+                return <NewerSovaBox />;
+              })()}
+            </Match>
+          </Switch>
+        );
+      }}
+    </Show>
+  );
+}

@@ -36,6 +36,9 @@ export const LB = {
   unchanged: "MK-LB-UNCHANGED-q7x",
   deliveryKey: "mk-lb-delivkey-q7x",
   deliveryError: "MK-LB-DELIVERR-q7x",
+  deliveryText: "MK-LB-DELIVTEXT-q7x",
+  deliveryImage: "/tmp/mk-lb-delivimage-q7x.png",
+  sentImage: "/tmp/mk-lb-sentimage-q7x.png",
   designSkillDir: "/var/mk-lb-dskill-q7x",
   cost: "0.876543219",
   effort: "mk-lb-effort-q7x",
@@ -286,7 +289,6 @@ export function writeLookbookChat(agentDir: string): LookbookFixture {
     effort: LB.effort,
     workerState: "idle",
     vision: true,
-    delivery: { state: "undelivered", key: LB.deliveryKey, at: iso(9), error: LB.deliveryError },
     usage: { input: 111, output: 222, cost: Number(LB.cost) },
     createdAt: iso(2),
     updatedAt: iso(9),
@@ -342,6 +344,10 @@ export function writeLookbookChat(agentDir: string): LookbookFixture {
       record("G", "run_mkq7xafter", LB_AFTER_CUT.runAfterCutStyle, undefined, "Mk After Model", [version(1, 27)]),
       record("H", "run_mkq7xunanchored", LB.unanchoredStyle, undefined, "Mk Unanchored Model", [version(1, 5)]),
     ],
+    // Messages not delivered yet, for a design that is shared and for the Creative Director.
+    waiting: Object.fromEntries(["A", "coordinator"].map((id) => [id, [{ key: LB.deliveryKey, sendKey: `user:${LB.deliveryKey}`, text: LB.deliveryText, where: "chat", by: "user", at: iso(9), state: "undelivered", error: LB.deliveryError, images: [LB.deliveryImage], job: { text: LB.deliveryText } }]])),
+    // Messages taken lately, with the pictures a person attached.
+    sent: Object.fromEntries(["A", "coordinator"].map((id) => [id, [{ key: "k-sent", at: iso(9), body: "digest", images: [LB.sentImage] }]])),
     coordinator: { sessionId: LB.coordinatorSession, sessionFile: LB.coordinatorFile, model: LB.coordinatorRef, status: "idle", card: LB.coordinatorCard, revision: 2, tracking: 5, ask: { id: "k1", text: LB.coordinatorAsk } },
     pending: { B: { html: pageWith(LB.pending), at: iso(9) } },
     parentPath: sessionPath,

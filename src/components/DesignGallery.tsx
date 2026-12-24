@@ -3,8 +3,7 @@ import { useDesignOpen } from "../lib/design-history";
 import { hostOf } from "../lib/mesh";
 import { useDesignStore } from "../lib/design-store";
 import { coordinatorOf } from "../lib/design-ui";
-import { designGrid, DesignTiles } from "./DesignCard";
-import { DesignOpenSlot } from "./DesignOpen";
+import { designGrid, DesignOpenSlot, DesignTiles } from "./DesignCard";
 import { createFontsSettled } from "./DesignFrame";
 import "./DesignCard.css";
 

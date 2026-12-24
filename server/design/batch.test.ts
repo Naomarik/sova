@@ -95,7 +95,7 @@ function makeRegistry(): void {
 const viewChecks: string[] = [];
 
 const settleKeyed = new Map<Fake, number>();
-function settle(f: Fake, outcome: "success" | "error" = "success", error?: string): void {
+function settle(f: Fake, outcome: "success" | "error" | "aborted" = "success", error?: string): void {
   const k = (settleKeyed.get(f) ?? 0) + 1;
   settleKeyed.set(f, k);
   f.mirror.worker.lastSettled = { key: `k${f.rec.chatId}#${k}`, outcome, ...(error ? { error } : {}) };
@@ -1859,6 +1859,38 @@ test("a designer whose Claude Code went silent reads the same, whichever 10 minu
   await waitFor(() => !!stat("A").unchanged);
   assert.deepEqual([stat("A").status, stat("A").unchanged!.reason], ["ready", QUIET]);
 });
+
+for (const first of ["the Lookbook's", "Claude Code's"] as const)
+  test(`a change that goes quiet on a half-built draft says it went quiet, never the draft's own problem, when ${first} limit runs out first`, async () => {
+    const QUIET = "Its session went quiet and stopped responding.";
+    const clock = handClock();
+    try {
+      withCoordinator();
+      const f = await start();
+      await finish(f, "A");
+      await ticks();
+      await deliverDesign(parent, "A", { text: "bigger", key: "k", by: "user", version: "refine" });
+      onLiveFrame(f.rec.chatId, { gen: 1, at: 0, text: `${HEAD}<main>half` });
+      await stream("A", { html: `${HEAD}<main>half` });
+      assert.equal(stat("A").status, "writing");
+      if (first === "the Lookbook's") {
+        clock.advance(10 * MIN + 10_000);
+        assert.deepEqual([stat("A").status, stat("A").unchanged?.reason], ["ready", QUIET]);
+        // The turn the watch stopped then ends, its draft still half built.
+        settle(f, "aborted");
+      } else settle(f, "error", "Claude Code sent nothing for 600 s; the request was ended");
+      await waitFor(() => stat("A").status === "ready");
+      await ticks();
+      assert.equal(store.pendingPage(parent.sessionId, "A"), `${HEAD}<main>half`);
+      assert.equal(stat("A").unchanged?.reason, QUIET);
+      assert.deepEqual([stat("A").status, stat("A").versions.length, store.readPage(parent.sessionId, "A")], ["ready", 1, PAGE], "its last version stands");
+      assert.equal(fixSends(f).length, 0);
+      assert.doesNotMatch(coordinatorNotes().join("\n"), /cut off/);
+    } finally {
+      setCoordinatorPorts(null);
+      setDesignQuietClockForTest(null);
+    }
+  });
 
 // ---- The live page follows the draft (designer steps) ----------------------------------------------
 

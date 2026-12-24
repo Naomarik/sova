@@ -655,7 +655,10 @@ async function settled(parent: DesignParent, label: string, state: WorkerState):
   const withoutCutOff = wrote.page ? null : (wrote.problem ?? refused ?? (atWork(d) && !d.versions.length ? NO_PAGE : null));
   const problem = withoutCutOff && (cutOff ?? withoutCutOff);
   const s = state.lastSettled;
-  const quiet = s?.outcome === "error" && CLAUDE_WENT_QUIET.test(s.error ?? "");
+  // It went quiet: its provider ended it, or this server's own watch already has (heard) and this is that turn's end.
+  // Then that is the reason, whatever its draft's own problem is.
+  const watchEndedIt = !atWork(d) && d.unchanged?.reason === WENT_QUIET && s?.outcome !== "success";
+  const quiet = watchEndedIt || (s?.outcome === "error" && CLAUDE_WENT_QUIET.test(s.error ?? ""));
   const failure = quiet ? WENT_QUIET : (s?.error ?? "The model's reply failed.");
   // The model can't act on these: a stop, or a provider's or login's failure.
   const fixable = !state.trip && s?.outcome === "success";
@@ -664,7 +667,7 @@ async function settled(parent: DesignParent, label: string, state: WorkerState):
   if (d.versions.length && !wrote.page) {
     const asked = readDesigns(sid).internal?.[label]?.by === "refine";
     const stopped = state.trip ? `It was stopped: ${state.trip}.` : s?.outcome === "error" ? failure : s?.outcome === "aborted" ? "It was stopped before it finished." : null;
-    if (quiet && atWork(d)) noteUnchanged(sid, label, WENT_QUIET);
+    if (quiet && (atWork(d) || problem || asked)) noteUnchanged(sid, label, WENT_QUIET);
     else if (problem || asked) noteUnchanged(sid, label, problem ?? stopped ?? cutOff ?? "It finished without changing the page.");
   }
   if (atWork(d)) {
@@ -678,7 +681,7 @@ async function settled(parent: DesignParent, label: string, state: WorkerState):
         delete x.thinkingSince;
         delete x.readingSkill;
       });
-      if (problem) noteDesignEvent(sid, { label, kind: "failed", reason: problem });
+      if (problem) noteDesignEvent(sid, { label, kind: "failed", reason: quiet ? WENT_QUIET : problem });
     } else {
       fail(parent, label, state.trip ? `Stopped: ${state.trip}.` : s?.outcome === "error" ? failure : s?.outcome === "aborted" ? "It was stopped before it finished a page." : (problem ?? NO_PAGE));
       return;

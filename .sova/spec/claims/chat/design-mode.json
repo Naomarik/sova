@@ -309,8 +309,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T09:48Z",
-      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
+      "at": "2026-12-23T12:16Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#d9c8b733"
     }
   },
   "§chat.design-mode/chat-placement": {
@@ -526,10 +526,13 @@
       "server/chat-workers.ts",
       "server/chat-host.ts",
       "shared/design-assets.ts",
-      "server/design/coordinator.ts"
+      "server/design/coordinator.ts",
+      "server/chat-runtime/host.ts",
+      "server/design/describe-thinking.integration.test.ts"
     ],
     "requires": [
-      "§chat.design-mode/design-sessions"
+      "§chat.design-mode/design-sessions",
+      "§app.claude-code-provider/hidden-thinking"
     ],
     "agreed": {
       "by": "user",
@@ -616,16 +619,19 @@
       "src/components/DesignCard.tsx",
       "src/components/DesignOpen.tsx",
       "server/design/live.ts",
-      "server/models.ts"
+      "server/models.ts",
+      "server/harness/pi/hidden-thinking.test.ts"
     ],
     "requires": [
       "§chat.design-mode/landing-checks",
-      "§chat.design-mode/stop-remove"
+      "§chat.design-mode/stop-remove",
+      "§app.claude-code-provider/concurrent-requests",
+      "§chat.design-mode/no-step-limit"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-20T12:20Z",
-      "source": "pi-session:17c4d984-b812-4892-9565-2ad528655a2b#2c429658"
+      "at": "2026-12-23T12:15Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#d9c8b733"
     },
     "decisions": [
       {
@@ -638,6 +644,26 @@
         "at": "2026-12-20T12:05:19.248Z",
         "recordedByModel": "claude-opus-5-5",
         "statement": "Sova never changes the effort you picked; fix the root cause (the wrong output limit) instead of stepping effort down on retries"
+      },
+      {
+        "id": "dec_2b8f097b-3dc0-46e9-944b-0763feadb648",
+        "ask": "When a designer sends nothing at all for 10 minutes, should it fail and wait for you, or try again once by itself?",
+        "chosenOption": "Fail and offer Retry",
+        "recommendation": "Fail and offer Retry",
+        "rationale": "It is the current behaviour, costs nothing extra, and a real hang should be rare enough that an automatic second run is not worth its cost.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T12:12:37.575Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Fail and offer Retry"
+      },
+      {
+        "id": "dec_3443b1c4-aa29-4910-8a2b-54443503b95c",
+        "at": "2026-12-23T23:11:52.881Z",
+        "statement": "A silent designer gives the same reason whichever of the two 10-minute limits, the Lookbook's or the Claude provider's, runs out first",
+        "basis": "delegated",
+        "recordedBy": "spec writer",
+        "recordedByModel": "claude-opus-5-6"
       }
     ]
   },
@@ -1001,21 +1027,56 @@
     "code": [
       "server/design/batch.ts",
       "server/design/batch.test.ts",
-      "server/provider-limits.ts"
+      "server/provider-limits.ts",
+      "server/chat-runtime/design-live.ts",
+      "server/chat-runtime/design-live.test.ts",
+      "server/chat-runtime/host.ts",
+      "server/chat-host.ts",
+      "server/chat-host.test.ts",
+      "shared/chat-runtime-wire.ts",
+      "server/harness/pi/hidden-thinking.test.ts"
     ],
     "requires": [
       "§chat.design-mode/building-in-steps",
       "§chat.design-mode/stop-remove",
       "§chat.design-mode/failed-designs",
       "§chat.design-mode/streaming",
-      "§chat.design-mode/design-sessions"
+      "§chat.design-mode/design-sessions",
+      "§app.claude-code-provider/hidden-thinking"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T09:48Z",
-      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
+      "at": "2026-12-24T00:20Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#20acecae"
     },
-    "evidence": "verified"
+    "evidence": "verified",
+    "decisions": [
+      {
+        "id": "dec_8bac3fab-b1e6-41f6-b867-baa1cc9e8b78",
+        "ask": "Once Sova can see that a designer is still thinking, should anything of Sova's stop it?",
+        "chosenOption": "No limit while it thinks",
+        "recommendation": "No limit while it thinks",
+        "rationale": "The output limit already ends a runaway think at about 20 minutes, and a second timer is what caused this failure in the first place.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T12:12:37.575Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "No limit while it thinks"
+      },
+      {
+        "id": "dec_06b74da8-7579-4ccf-9d01-834554c37b73",
+        "ask": "When a design that already has a version goes silent partway through a change, should its tile always say \"Its session went quiet and stopped responding\"?",
+        "chosenOption": "Fix it now",
+        "recommendation": "Fix it now",
+        "rationale": "It is small, it is on the same stop path this fix already touches, and it makes the promise true.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-24T00:19:40.109Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Fix it now"
+      }
+    ]
   },
   "§chat.design-mode/open-history": {
     "kind": "behavior",
@@ -1425,7 +1486,13 @@
       "server/design/setup-change.ts",
       "server/design/setup-change.test.ts",
       "server/design/coordinator.test.ts",
-      "server/design/batch.test.ts"
+      "server/design/batch.test.ts",
+      "server/chat-runtime/design-live.ts",
+      "server/chat-runtime/design-live.test.ts",
+      "src/lib/design-ui.ts",
+      "src/lib/design-ui.test.ts",
+      "src/components/DesignOpen.tsx",
+      "src/components/DesignCard.css"
     ],
     "requires": [
       "§chat.design-mode/brief-questions",
@@ -1433,13 +1500,36 @@
       "§chat.design-mode/brief",
       "§chat.design-mode/design-sessions",
       "§chat.design-mode/prototype-frame",
-      "§chat.design-mode/coordinator"
+      "§chat.design-mode/coordinator",
+      "§app.claude-code-provider/hidden-thinking"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T09:45Z",
-      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
-    }
+      "at": "2026-12-23T12:15Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#d9c8b733"
+    },
+    "decisions": [
+      {
+        "id": "dec_f189cc77-af0b-47dc-884d-721d9b34a97c",
+        "ask": "Should a thinking designer's tile also show how long it has been thinking?",
+        "chosenOption": "Thinking with minutes",
+        "recommendation": "Thinking with minutes",
+        "rationale": "Designers will now sit on Thinking for 10 to 20 minutes, which never happened before because they failed at 10; the minutes are what lets you judge whether to wait or stop.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T12:12:37.575Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Thinking with minutes"
+      },
+      {
+        "id": "dec_336280d2-64a7-4526-be09-c288ee68ec97",
+        "at": "2026-12-23T23:11:52.425Z",
+        "statement": "The tile reads plain Thinking for the first minute, then the whole minutes of the think under way; each new think starts the count over, and only a design with no page yet shows them",
+        "basis": "delegated",
+        "recordedBy": "spec writer",
+        "recordedByModel": "claude-opus-5-6"
+      }
+    ]
   },
   "§chat.design-mode/steady-cards": {
     "kind": "behavior",

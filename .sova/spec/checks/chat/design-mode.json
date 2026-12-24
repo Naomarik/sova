@@ -564,20 +564,20 @@
   },
   "§chat.design-mode/card": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:47:19.068Z",
-    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
-    "recordSha": "369f7e128966c46b984afe34826f97e2852c586a2ef13b69d26fd744b55f2231",
-    "wordsSha256": "b997b592e655c86db0c0a1ab2ac5e4390e4e3b0e3bf5d8b30735f31856fb73f9",
+    "at": "2026-12-24T14:50:24.297Z",
+    "commit": "2068b222a5a464ed5ceeb055f6faca5602341705",
+    "recordSha": "5dad8544b08b7e4a4afb1f47e945f5519c607afaf49cecb3b63864e6532bd034",
+    "wordsSha256": "5d5400a547bfc4fc11c43d36d7cc218819362e7d48d14c1488c85d72077e1f0e",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/design/batch.ts",
         "state": "present",
-        "sha256": "2a4a794d3d04941f2a1d3a51b6a69c16c8226c1367cdfc8b5fcfe345a55819e1"
+        "sha256": "2122cc761998cffbcafc80df53abd152d18083388ca21f8eebb737d9c7b4bd8e"
       },
       {
         "path": "server/design/live.ts",
@@ -612,27 +612,27 @@
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "ea45bfb7a0f47b20bb1d5beaac2c2b0cf06049abdd68b6a6722c465211742527"
+        "sha256": "f0ea3ebcd7a0768438c624df9022ba32437dfe6f0916a0e829dec70e839380bc"
       },
       {
         "path": "src/components/BuiltinKinds.tsx",
         "state": "present",
-        "sha256": "17a2a35c02aed90d42461d8d7c939d4dbca76587d72c1d550b2fca350b0d8d57"
+        "sha256": "21107dc1037b61855c775e1fb4abb572955fea025828e09deade2605736c8595"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/DesignCard.css",
         "state": "present",
-        "sha256": "07021ac1b42bf04b4defebbf7300bb7132d79e98fa618cd888c9cabbcb2f4c37"
+        "sha256": "a5e2f93c0096df4305b8c5af6f927a100ed8e7a0d21d0a48952271ee0f3284d8"
       },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "66a0e4fef6c98934e4e12db5bdb590d258ced5306d6d92c0d76af27f8c622daa"
+        "sha256": "7c890efdc50d89f7134d7826ee612980b1bb833611b939b44642e12b3321c305"
       },
       {
         "path": "src/components/DesignCardFoot.tsx",
@@ -647,12 +647,12 @@
       {
         "path": "src/components/DesignGallery.tsx",
         "state": "present",
-        "sha256": "941a925678f9294552d882121f2a0a2f39605b44e16a17c0e9338abf9f2b2d68"
+        "sha256": "0eca3524eb2aa52642a5f48ef741c2ff95a207ac4b6376fe9e8f2960d8271c75"
       },
       {
         "path": "src/components/DesignOpen.tsx",
         "state": "present",
-        "sha256": "c4e80146bef02dc0ad8bd897e5fbba615aa613fe9f497d252edf3f8ac372dbe2"
+        "sha256": "b767ef073c50a31a7e86ed8d47aec1fa9e77a9ec0d8f52fbe0600c1ce3aa7162"
       },
       {
         "path": "src/components/DesignSetupControls.tsx",
@@ -662,12 +662,12 @@
       {
         "path": "src/components/LiveKinds.tsx",
         "state": "present",
-        "sha256": "be3107137f7e4e146a4ad40fecdd0a9db520d01557aced510f2523c0c5288a87"
+        "sha256": "95e2d554ff3d83de5cdfd11b20fa87d9085653938178871a2c39b3c604faf088"
       },
       {
         "path": "src/components/Thread.tsx",
         "state": "present",
-        "sha256": "192678260dca4e1fba3d9c7fa2221b96b76a30c676dcac4ce8ecc629ac6e5970"
+        "sha256": "88339006cff230542e0b53f30b8d6ce73fc989c2f0864cd69d79052a11575b5a"
       },
       {
         "path": "src/lib/design-api.ts",
@@ -677,7 +677,7 @@
       {
         "path": "src/lib/design-rows.ts",
         "state": "present",
-        "sha256": "769954728d23d1a9dd95b674362398757ca69a22e5791828de361ab73ff5eb13"
+        "sha256": "61e067929e09df6bfb71c6cd87a3555fecbf5df646491d69ab0aa139e7d8f283"
       },
       {
         "path": "src/lib/design-setup-view.browser.test.ts",
@@ -702,12 +702,12 @@
       {
         "path": "src/lib/design-ui.test.ts",
         "state": "present",
-        "sha256": "2d4767c6b04792c6b5689a90ab3dafe7fcd718831853b7cf45d0959658fac6c4"
+        "sha256": "dbb5ce5ac6eb9788516a13b50373948ca90be5fc6beb3341a0f586cee2e2ef15"
       },
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "0046b84969bdd9fb48f1b0e516b91a0b59ab6568a2212636053a8c7276aada7d"
+        "sha256": "b96c4e3b4a4b711327232f886820c5e3cfbf19bab0203e72b18e18923a5b9ef0"
       },
       {
         "path": "src/lib/design-waits.browser.test.ts",
@@ -727,7 +727,7 @@
       {
         "path": "src/lib/transcript-kinds-rule.test.ts",
         "state": "present",
-        "sha256": "ced755ba4caf43d2a990e0fe9c32939a66373fe2ddad92557a5247bfaf70fbc7"
+        "sha256": "b48e7c81e9bfa1eb6e42f208e02ae2434a2d97048fdd10cb6367f3d816461aec"
       },
       {
         "path": "src/lib/transcript-kinds.test.ts",
@@ -737,10 +737,10 @@
       {
         "path": "src/lib/transcript-kinds.ts",
         "state": "present",
-        "sha256": "d1b0ff188ef021c2d81eeed21e46bf7ab61b597076fa40c7d9d46280c7ed7f92"
+        "sha256": "c8d29f98434c64783376e26df9fad57e5d268de0a3c7214d3059454135f271d6"
       }
     ],
-    "note": "Commits 98543263a and 0fe4c0f56 checked in a browser on a hermetic copy: once the designs run, the read-only Models and directions section sits under the Design Brief row above the tiles, and each tile and the opened design's head show the model with its effort; an older design reads Low where its card offered Low."
+    "note": "Live, hermetic, with a fake Claude: tiles read Thinking, Thinking with minutes, Writing, Ready, Working and Failed as described, the status inside its tile and uncut, with no sideways scroll. Screenshots: 1440 and 390 px in light and dark, 768 px in light only. On a desktop tile the longer status leaves less room for the style name. Only the Thinking status was checked for this change, not the rest of the card. Runs on the build just before it was committed as 7af07fe15: unit 23,508 pass, 0 fail, 10 skipped; integration (changed) 2,024 pass, 0 fail, 33 skipped. The builder's report has the claude-code suite at 409 pass, 0 fail. Not verified: a real Fable run with the finished fix, other Claude models or Claude Code versions. After master was merged in and the quiet-message fix committed (0bf9f4f22), the lead reports changed-files runs: unit 23,024 pass, 0 fail, 10 skipped; integration 2,105 pass, 0 fail, 11 skipped. The live and recorded checks above were made before that. The spec writer compared the text with the code by reading."
   },
   "§chat.design-mode/coordinator": {
     "by": "the user (Land)",
@@ -932,6 +932,61 @@
     ],
     "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
   },
+  "§chat.design-mode/describers": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T14:50:24.297Z",
+    "commit": "2068b222a5a464ed5ceeb055f6faca5602341705",
+    "recordSha": "3dcca263980544b8d9ea084fc8c02c766093a926a6b0873e30791aba343f8511",
+    "wordsSha256": "f410e8fc2f24e131e315763310b12673208333b3d390c2c2674c9d639dd9ef19",
+    "files": [
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "486069bef90fe1447b0b840e68e01cb60bc446c878fa27fde50dce78bc0b016e"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "c985cc6e1ec53fc1a343cf75e338b85099545ccfd12911659f558ed8dcd7b276"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "f4420863ee330dfcf007e346e9d066d261c11a2c2746107a495d160e29e460a2"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "999dcadf7fffcb1625584bbbc2bddaaa319f0247d2a265a66a3df72560afdaaf"
+      },
+      {
+        "path": "server/design/describe-routes.ts",
+        "state": "present",
+        "sha256": "caf1ae08fd39ff196332f8579a2210e0c9d00a617849c153cfb7d0a3c4c50d45"
+      },
+      {
+        "path": "server/design/describe-thinking.integration.test.ts",
+        "state": "present",
+        "sha256": "4b0c8ef56fe9d2296615f5d9a69c5895d8287f20a97532c125bb97e286c53580"
+      },
+      {
+        "path": "server/design/describe.test.ts",
+        "state": "present",
+        "sha256": "f2091368d64c89933859fa2bbbc7ec7f1e30a6d2250162f93a15ada8945438d4"
+      },
+      {
+        "path": "server/design/describe.ts",
+        "state": "present",
+        "sha256": "4efc1ac60bbd313d8f3d1be42cf9a9e806303e9549c07d1f6121ee4b4a76bf93"
+      },
+      {
+        "path": "shared/design-assets.ts",
+        "state": "present",
+        "sha256": "d0c4ad735f6e689188503a9bbeb8566e921d5dd4a3da7bbf449c08b9fe1999ee"
+      }
+    ],
+    "note": "An integration test through the real chat host with a fake Claude: a describing model that thinks past the quiet time is heard to its answer, a silent one is given up on. The checker also ran a version of it at the real 3 minutes: pass (246.6 s). Only the going-quiet part was checked for this change. Runs on the build just before it was committed as 7af07fe15: unit 23,508 pass, 0 fail, 10 skipped; integration (changed) 2,024 pass, 0 fail, 33 skipped. The builder's report has the claude-code suite at 409 pass, 0 fail. Not verified: a real Fable run with the finished fix, other Claude models or Claude Code versions. After master was merged in and the quiet-message fix committed (0bf9f4f22), the lead reports changed-files runs: unit 23,024 pass, 0 fail, 10 skipped; integration 2,105 pass, 0 fail, 11 skipped. The live and recorded checks above were made before that. The spec writer compared the text with the code by reading."
+  },
   "§chat.design-mode/design-sessions": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:23:59.183Z",
@@ -1089,20 +1144,20 @@
   },
   "§chat.design-mode/failed-designs": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:27:53.542Z",
-    "commit": "51aef37a3078a176df069ae157d2636c96a60f7c",
-    "recordSha": "53b471e51b185517a358b79f252e0fe4dbfd402ef237d7b1365f7b4438a8a2fc",
-    "wordsSha256": "ec7e22225663afcda6d0b326543d81e764f55a3fd3c88b17e13a8791f3b9bc8e",
+    "at": "2026-12-24T14:50:24.297Z",
+    "commit": "2068b222a5a464ed5ceeb055f6faca5602341705",
+    "recordSha": "735b1f887c2a50f8127997eada4c04610c15fb06b53db6439cca66660c3d54d4",
+    "wordsSha256": "482798e4be8c9bee527df09c0a68d0c377da3b46f8f23ebd09d576efd6008c06",
     "files": [
       {
         "path": "server/design/batch.test.ts",
         "state": "present",
-        "sha256": "e4c6e979f410091561e1ccc2049bc2e9806891486a936614d3de721357bb57c7"
+        "sha256": "a0219ce2afbbdc93e5fa96f24da11fc4d3a97a06faaf097315634bd1f07da6f1"
       },
       {
         "path": "server/design/batch.ts",
         "state": "present",
-        "sha256": "2a4a794d3d04941f2a1d3a51b6a69c16c8226c1367cdfc8b5fcfe345a55819e1"
+        "sha256": "2122cc761998cffbcafc80df53abd152d18083388ca21f8eebb737d9c7b4bd8e"
       },
       {
         "path": "server/design/live.ts",
@@ -1112,12 +1167,17 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
+        "sha256": "46b952c219e54af990ed32d63ad55d852b4e5da1b7d1c657bd5523850fbc4f94"
       },
       {
         "path": "server/design/tools.ts",
         "state": "present",
         "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "server/harness/pi/hidden-thinking.test.ts",
+        "state": "present",
+        "sha256": "79ea073e2e4b912ec76004c665166a8dda6116cb2684a669090400074e3207e1"
       },
       {
         "path": "server/models.ts",
@@ -1127,30 +1187,30 @@
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+        "sha256": "f0ea3ebcd7a0768438c624df9022ba32437dfe6f0916a0e829dec70e839380bc"
       },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924"
+        "sha256": "7c890efdc50d89f7134d7826ee612980b1bb833611b939b44642e12b3321c305"
       },
       {
         "path": "src/components/DesignOpen.tsx",
         "state": "present",
-        "sha256": "e271d3e222357ceb118906ad11b6eba165f240b9783a78dfc2d134bfcbb4067b"
+        "sha256": "b767ef073c50a31a7e86ed8d47aec1fa9e77a9ec0d8f52fbe0600c1ce3aa7162"
       },
       {
         "path": "src/lib/design-ui.test.ts",
         "state": "present",
-        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+        "sha256": "dbb5ce5ac6eb9788516a13b50373948ca90be5fc6beb3341a0f586cee2e2ef15"
       },
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "de1ba0e43de6edf1742b389d195d42e1d1019b150ae5dc972f59a2bdd2ffc33f"
+        "sha256": "b96c4e3b4a4b711327232f886820c5e3cfbf19bab0203e72b18e18923a5b9ef0"
       }
     ],
-    "note": "Checked at b5df668b9: batch.ts settled() gives a turn whose last reply stopped at the output limit its own reason (before writing the page, or partway through it) with the registry's limit and the session's effort, on the tile while fixed, in the fix note, the Creative Director's note, the Failed reason and an unchanged-page note; a model that simply stopped keeps the no-page reason; fixes and Retry keep the picked effort. batch.test.ts covers both cut-off cases and the plain stop; full pnpm test, typecheck and build pass. The real failed run's designer transcripts read as a length stop, thinking only, effort max. Not verified: a live cut-off on a running server, or a real DeepSeek designer at Max (no provider auth on the hermetic copy)."
+    "note": "Live, hermetic, with a fake Claude: a silent designer with no page went to Failed after about 10 minutes with the promised message and Retry; Retry started a fresh session at work (that session was not followed to a finished page). A test ends a design by the Claude provider's own 10-minute error and gets the same message, and pins the provider's wording. Runs on the build just before it was committed as 7af07fe15: unit 23,508 pass, 0 fail, 10 skipped; integration (changed) 2,024 pass, 0 fail, 33 skipped. The builder's report has the claude-code suite at 409 pass, 0 fail. At 0bf9f4f22 a new test has a change go quiet on a half-built draft, once with each 10-minute limit firing first: the tile keeps the quiet message and the last version, and the Creative Director's note doesn't give the draft's problem. It was seen failing on the old code; the design batch tests are now 98 pass, 0 fail. By reading, not tested: a message sent before the stopped turn ends can clear the quiet message. Not verified: a real Fable run with the finished fix, other Claude models or Claude Code versions. After master was merged in and the quiet-message fix committed (0bf9f4f22), the lead reports changed-files runs: unit 23,024 pass, 0 fail, 10 skipped; integration 2,105 pass, 0 fail, 11 skipped. The live and recorded checks above were made before that. The spec writer compared the text with the code by reading."
   },
   "§chat.design-mode/gallery": {
     "by": "the user (Land)",
@@ -1679,28 +1739,63 @@
   },
   "§chat.design-mode/no-step-limit": {
     "by": "the user (Land)",
-    "at": "2026-12-15T16:49:42.072Z",
-    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
-    "recordSha": "20441563df06134ff9fdf11f4f3ce311afa264b85c0e24126f89e9e8b67e3a40",
-    "wordsSha256": "06703033f982638ee56d40e2e0f6b3fed1fcf8529c08096ca7ec03fed9682dc1",
+    "at": "2026-12-24T14:50:24.297Z",
+    "commit": "2068b222a5a464ed5ceeb055f6faca5602341705",
+    "recordSha": "d492fe133f91c195854e5e15b7f03009ba168959472f3ef9f34fa766e2ffffa7",
+    "wordsSha256": "fca66fca22a98a10632aa13673626bd4843bf5c156644ef9eaaf3291c0ef496a",
     "files": [
+      {
+        "path": "server/chat-host.test.ts",
+        "state": "present",
+        "sha256": "4a9e2c910ad14db1da89acfaac8735886eaeb508fd8e243b0c3af27fb1f9c3f9"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "486069bef90fe1447b0b840e68e01cb60bc446c878fa27fde50dce78bc0b016e"
+      },
+      {
+        "path": "server/chat-runtime/design-live.test.ts",
+        "state": "present",
+        "sha256": "a432df7e507c1d5e195c24c75218c7e4307e6bf94c4bc7d04010179e0070a210"
+      },
+      {
+        "path": "server/chat-runtime/design-live.ts",
+        "state": "present",
+        "sha256": "da0e0a5bf2e260e3be16c0498b4590b75e2b60206a252f744256ad1f605ca359"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "c985cc6e1ec53fc1a343cf75e338b85099545ccfd12911659f558ed8dcd7b276"
+      },
       {
         "path": "server/design/batch.test.ts",
         "state": "present",
-        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+        "sha256": "a0219ce2afbbdc93e5fa96f24da11fc4d3a97a06faaf097315634bd1f07da6f1"
       },
       {
         "path": "server/design/batch.ts",
         "state": "present",
-        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+        "sha256": "2122cc761998cffbcafc80df53abd152d18083388ca21f8eebb737d9c7b4bd8e"
+      },
+      {
+        "path": "server/harness/pi/hidden-thinking.test.ts",
+        "state": "present",
+        "sha256": "79ea073e2e4b912ec76004c665166a8dda6116cb2684a669090400074e3207e1"
       },
       {
         "path": "server/provider-limits.ts",
         "state": "present",
-        "sha256": "ea4f358e3e23a0a5155dbe1bc60e6957bdaaa8bc29796f1ecf377c8227443db6"
+        "sha256": "26ae5cef0d23480d8b123eb4144fba7c7325008ac9f4e991b0b6bfa16ab5628f"
+      },
+      {
+        "path": "shared/chat-runtime-wire.ts",
+        "state": "present",
+        "sha256": "f2dd6a7f590a3a26ed1b518a906eddf6f741f8283428a7b5158618eb8dfcf2b2"
       }
     ],
-    "note": "Read against batch.ts heard(): a silent session is looked up in its provider's queue every 5 s at most, and a wait found there restarts the whole quiet time. Checker, live with zai/glm-5.3, zai limited to 1 and the quiet rule shortened to 30 s: 9 designs, 100 mid-turn waits, 41 over 30 s, the longest 68.6 s, none failed. batch.test.ts passes: a full quiet time runs from the wait's end, before the first reply and with a half-written page, and only then fails; a design that never waits fails after one quiet time. Not verified live: real silence after a wait (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+    "note": "A real Fable 5.2 High designer think, recorded on Claude Code 2.1.355 (18 min 53 s, longest gap 2.5 s, content removed), was replayed through the parser, provider, harness and quiet watch on a hand-moved clock and the designer was not stopped. Live, hermetic, with a fake Claude and the real 10-minute limit: a designer kept going through a 12.5-minute think; one silent from the start was stopped after about 10 minutes; one that thought 2 minutes and then went silent was stopped 11.9 minutes after its think began. Runs on the build just before it was committed as 7af07fe15: unit 23,508 pass, 0 fail, 10 skipped; integration (changed) 2,024 pass, 0 fail, 33 skipped. The builder's report has the claude-code suite at 409 pass, 0 fail. At 0bf9f4f22 a new test has a change go quiet on a half-built draft, once with each 10-minute limit firing first: the tile keeps the quiet message and the last version, and the Creative Director's note doesn't give the draft's problem. It was seen failing on the old code; the design batch tests are now 98 pass, 0 fail. By reading, not tested: a whole draft that passes its checks still lands as a new version when its session goes quiet (§chat.design-mode/building-in-steps), and a message sent before the stopped turn ends can clear the quiet message. Not verified: a real Fable run with the finished fix, other Claude models or Claude Code versions. After master was merged in and the quiet-message fix committed (0bf9f4f22), the lead reports changed-files runs: unit 23,024 pass, 0 fail, 10 skipped; integration 2,105 pass, 0 fail, 11 skipped. The live and recorded checks above were made before that. The spec writer compared the text with the code by reading."
   },
   "§chat.design-mode/own-images": {
     "by": "the user (Land)",
@@ -2064,15 +2159,15 @@
   },
   "§chat.design-mode/skills": {
     "by": "the user (Land)",
-    "at": "2026-12-15T21:10:02.143Z",
-    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
-    "recordSha": "bb82378f4a0a974718aa4414de66fa1ff7eeca5d07a88fe284eba21e0914289c",
-    "wordsSha256": "a2513b92f381ae83c86950490cb0050b54bc4295232ab69fa08527183f234b32",
+    "at": "2026-12-24T14:50:24.297Z",
+    "commit": "2068b222a5a464ed5ceeb055f6faca5602341705",
+    "recordSha": "39c1861cdb016528d7db50114cb21b8d9fc5dcdacadf3e5f55a8b7b514961d4b",
+    "wordsSha256": "9cd9aeef72158e1b78c91d655aa6b331eff80e0435e2874e7b43841b5ec5ebd2",
     "files": [
       {
         "path": "pi-config/extensions/mode/design/coordinator.md",
         "state": "present",
-        "sha256": "f38a8c4828fe9d6897da1d461c4f3af53e08b2df6dc0342d89f723ca4a80178f"
+        "sha256": "dcdf6b9c927631713824afded9d39257c74045bbac74d2c031d2d7b2d22e836a"
       },
       {
         "path": "pi-config/extensions/mode/design/session/brief.md",
@@ -2082,27 +2177,37 @@
       {
         "path": "pi-config/extensions/mode/vis/lookbook-setup.md",
         "state": "present",
-        "sha256": "89f42af806c2f82565b322e8084391e9a36bf7721ab98e28df3ed11fd78fc241"
+        "sha256": "ddac3f9f85803935c990ff99b922c47296d0b91d6e324aa4383536ef2c5d7d9b"
       },
       {
         "path": "pi-config/extensions/mode/vis/lookbook.md",
         "state": "present",
-        "sha256": "15fa968779c445131413d6433bd6b3a259180c04a25fc57caa32af6367b9995f"
+        "sha256": "3b799c93c03e664f8bf42257254a3f73754793b16b6f0a891048af42689037f6"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+        "sha256": "d64ab8594cf7917eaef9f7d007f2a0523585f6d3010d7315fbfadeb236236a2b"
+      },
+      {
+        "path": "server/chat-runtime/design-live.test.ts",
+        "state": "present",
+        "sha256": "a432df7e507c1d5e195c24c75218c7e4307e6bf94c4bc7d04010179e0070a210"
+      },
+      {
+        "path": "server/chat-runtime/design-live.ts",
+        "state": "present",
+        "sha256": "da0e0a5bf2e260e3be16c0498b4590b75e2b60206a252f744256ad1f605ca359"
       },
       {
         "path": "server/design/batch.test.ts",
         "state": "present",
-        "sha256": "107c04d82e052835cd1308e68777589733fd71ab95b66caba6995fa0fbf16bbe"
+        "sha256": "a0219ce2afbbdc93e5fa96f24da11fc4d3a97a06faaf097315634bd1f07da6f1"
       },
       {
         "path": "server/design/batch.ts",
         "state": "present",
-        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+        "sha256": "2122cc761998cffbcafc80df53abd152d18083388ca21f8eebb737d9c7b4bd8e"
       },
       {
         "path": "server/design/coordinator.test.ts",
@@ -2112,22 +2217,22 @@
       {
         "path": "server/design/coordinator.ts",
         "state": "present",
-        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+        "sha256": "999dcadf7fffcb1625584bbbc2bddaaa319f0247d2a265a66a3df72560afdaaf"
       },
       {
         "path": "server/design/setup-change.test.ts",
         "state": "present",
-        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
+        "sha256": "62ae62bc97ca398ca51d1e93d61e79ed534fec82af02f355077b87e352bddbb7"
       },
       {
         "path": "server/design/setup-change.ts",
         "state": "present",
-        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+        "sha256": "6e82b260621b754c201d30ad172de8dcb06eb68668c88d95bb81e33f3ca376df"
       },
       {
         "path": "server/design/setup.ts",
         "state": "present",
-        "sha256": "dc4b55a9301d2e02b2dd29672ebf697aab30c64aadf080788c54bf6ecf304af5"
+        "sha256": "fde76e642d4b0096756223398c208f5cbc28737e7abd9a71487d135245be1c17"
       },
       {
         "path": "server/design/skills.test.ts",
@@ -2152,17 +2257,27 @@
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+        "sha256": "f0ea3ebcd7a0768438c624df9022ba32437dfe6f0916a0e829dec70e839380bc"
       },
       {
         "path": "src/components/DesignBrief.tsx",
         "state": "present",
-        "sha256": "8c840fc9d2fe28311ae1a43d734a03ab7e590e26bda3dabf2483535ad0b7879e"
+        "sha256": "d6a57b6e7da343a36d325b0376e108273b591016dfc7b6bc900ed8ee99847d0a"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "a5e2f93c0096df4305b8c5af6f927a100ed8e7a0d21d0a48952271ee0f3284d8"
       },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924"
+        "sha256": "7c890efdc50d89f7134d7826ee612980b1bb833611b939b44642e12b3321c305"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "b767ef073c50a31a7e86ed8d47aec1fa9e77a9ec0d8f52fbe0600c1ce3aa7162"
       },
       {
         "path": "src/components/DesignSkills.tsx",
@@ -2178,9 +2293,19 @@
         "path": "src/lib/design-skills.ts",
         "state": "present",
         "sha256": "973d21bbd6d6931c82796446d5275aa0b4e1049ca5bad34a3bbef23cb30a4020"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "dbb5ce5ac6eb9788516a13b50373948ca90be5fc6beb3341a0f586cee2e2ef15"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "b96c4e3b4a4b711327232f886820c5e3cfbf19bab0203e72b18e18923a5b9ef0"
       }
     ],
-    "note": "read against the code at 6b63baccb after the queue's review: removals now free a place before the three-file limit, one edit changing material and skills carries both tells, the shared folder's read is one safe-read for pictures and written files; unit tier 19,150 pass, builds green."
+    "note": "Live, hermetic, with a fake Claude: the tile read Thinking, then 1 to 11 min as the think went on, and Thinking about the page beside it; the full-size head read the same; a design with a page showed no minutes. Tests cover the first full minute, a restart with each think, and a clock behind the server's. Screenshots: 1440 and 390 px in light and dark, 768 px in light only. At 390 and 768 px the page area cuts off Thinking about the page, as it did before this build. Runs on the build just before it was committed as 7af07fe15: unit 23,508 pass, 0 fail, 10 skipped; integration (changed) 2,024 pass, 0 fail, 33 skipped. The builder's report has the claude-code suite at 409 pass, 0 fail. Not verified: a real Fable run with the finished fix, other Claude models or Claude Code versions. After master was merged in and the quiet-message fix committed (0bf9f4f22), the lead reports changed-files runs: unit 23,024 pass, 0 fail, 10 skipped; integration 2,105 pass, 0 fail, 11 skipped. The live and recorded checks above were made before that. The spec writer compared the text with the code by reading."
   },
   "§chat.design-mode/steady-cards": {
     "by": "the user (Land)",

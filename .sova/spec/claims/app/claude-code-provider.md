@@ -96,6 +96,22 @@ arrive for a session whose earlier turn hasn't finished. Neither crosses answers
   error ("Claude Code sent nothing for 600 s; the request was ended"), and that process is stopped;
   the next turn starts a new one. A turn that keeps streaming, however long, is never cut by this.
 
+## §app.claude-code-provider/hidden-thinking — Hidden thinking still shows it is alive
+
+A Claude model's thinking can reach Sova hidden: no text of it arrives, only Claude Code's reports
+that it goes on. While those reports keep coming, the provider passes on, every few seconds at most,
+that the reply is still thinking, and never any text for it. A Lookbook designer lives by that sign:
+it counts as activity (§chat.design-mode/no-step-limit) and its tile says it is thinking
+(§chat.design-mode/skills). When Claude Code sends nothing, no sign is passed on, so a process that
+really hangs is still found (§app.claude-code-provider/concurrent-requests).
+
+- **Only thinking counts.** Two kinds of line count, the two a recorded long think shows: Claude
+  Code's thinking-progress line and an empty piece of thinking. They count only while a think is open
+  in the reply. Any other line, such as Claude Code's own status, passes on no sign, and neither does
+  a wait before the think begins.
+- **An ordinary Claude chat or worker shows nothing new** while its model thinks. The reply it saves is
+  the same, and so is that reply's recorded timing (§app.insights/reply-timing).
+
 ## §app.claude-code-provider/invalid-tool-input — A tool call whose arguments are not valid JSON
 
 Claude sometimes streams a tool call whose arguments, once complete, are not valid JSON or are not

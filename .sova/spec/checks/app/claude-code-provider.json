@@ -309,6 +309,91 @@
     ],
     "note": "Changed sentences: a new child starts when the chat may no longer use its login, and a fork resumes only on the same login. session-bridge.ts is as at 6cda7e43c; the rules it asks were read. Tests: login-failover.test.ts 'a chat whose own group is removed…', 'a copy made by someone on another login…' and the switched-off test (a chat that ran on a reserved login leaves it); bridge.test.ts for the rest. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
   },
+  "§app.claude-code-provider/hidden-thinking": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T14:50:24.297Z",
+    "commit": "2068b222a5a464ed5ceeb055f6faca5602341705",
+    "recordSha": "959d6f5223dece7c82fec6f4e1f519ca62c4781bb2c4be05985516e09f5be802",
+    "wordsSha256": "c3b8ee4b696f9d6e36a0914be3855607306e8327bd6f7c002c5179f83194f5ee",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/README.md",
+        "state": "present",
+        "sha256": "e55eca3920b69e438d2b6c49a3de48955a85f8762cf9c70e595e7147def77c6f"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/bridge.test.ts",
+        "state": "present",
+        "sha256": "f410214c5f4126ce62761b752659a584fbbc4a5fce000978d54767ebfd64406a"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/fixtures/fable-long-think.ndjson",
+        "state": "present",
+        "sha256": "2d1e35ec053c978da0c93bf33e372ada8cb772cb17c9bd14c9c78acaafab4803"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/frames.test.ts",
+        "state": "present",
+        "sha256": "73c843468e84d4c5105a2f94de601f0c49de4180a50b10182c962bf473e3cdf2"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/login-failover.test.ts",
+        "state": "present",
+        "sha256": "0c6fa849a5ce31bb8b25e2a8ad0d9c73e70009dada8168de861af7072f7fd7e1"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/session-bridge.ts",
+        "state": "present",
+        "sha256": "64f6a1dd50703eb6a4ce6be381bd2db48ebea3870f2acfb48f01b1ab13e20e59"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/stream.test.ts",
+        "state": "present",
+        "sha256": "7a582cf6a7c4b7a3491a1ac01788e253bbeeba4adb90097cccb1d986314b108b"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/stream.ts",
+        "state": "present",
+        "sha256": "d0f17694ed239a658f14844fa8d1d55ef3ef8e3af39f81d512277436c4715203"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/types.ts",
+        "state": "present",
+        "sha256": "e2e800710943146452ccfe97ae98428b30bee9197c39d42039bb50e19f506943"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "d64ab8594cf7917eaef9f7d007f2a0523585f6d3010d7315fbfadeb236236a2b"
+      },
+      {
+        "path": "server/harness/pi/hidden-thinking.test.ts",
+        "state": "present",
+        "sha256": "79ea073e2e4b912ec76004c665166a8dda6116cb2684a669090400074e3207e1"
+      },
+      {
+        "path": "server/harness/pi/reply-timing-chat.test.ts",
+        "state": "present",
+        "sha256": "c029a3597adf3b738bec248b9c0ccb47e876ec0dad16eba2c15c8848934b5e14"
+      },
+      {
+        "path": "server/harness/pi/session.test.ts",
+        "state": "present",
+        "sha256": "a3fd21fcfbda8fe11bda4cfaa060acafe635903c955d009da5041c0bbacaa905"
+      },
+      {
+        "path": "server/harness/pi/session.ts",
+        "state": "present",
+        "sha256": "05ba1551556322f5bfe050aff1a2a892e23bf802cf4b5d35b246393875aabc71"
+      },
+      {
+        "path": "shared/harness-session.ts",
+        "state": "present",
+        "sha256": "93dcbf5737e3e6e591dc50eff20e0156b7840cf182509eca9e16376924e10823"
+      }
+    ],
+    "note": "A real Fable 5.2 High designer think, recorded on Claude Code 2.1.355 (18 min 53 s, longest gap 2.5 s, content removed), was replayed through the parser, provider, harness and quiet watch on a hand-moved clock: signs came throughout, at least 5 s apart, and the saved reply, its timing and the stream guard were the same as without them. Tests: status, retry and other lines give no sign, nor does progress outside an open think. Live, an ordinary chat on a fake Claude that thought 25 s showed no new events. Runs on the build just before it was committed as 7af07fe15: unit 23,508 pass, 0 fail, 10 skipped; integration (changed) 2,024 pass, 0 fail, 33 skipped. The builder's report has the claude-code suite at 409 pass, 0 fail. Not verified: a real Fable run with the finished fix, other Claude models or Claude Code versions. After master was merged in and the quiet-message fix committed (0bf9f4f22), the lead reports changed-files runs: unit 23,024 pass, 0 fail, 10 skipped; integration 2,105 pass, 0 fail, 11 skipped. The live and recorded checks above were made before that. The spec writer compared the text with the code by reading."
+  },
   "§app.claude-code-provider/legacy-ids": {
     "by": "the user (Land)",
     "at": "2026-12-22T10:08:35.912Z",

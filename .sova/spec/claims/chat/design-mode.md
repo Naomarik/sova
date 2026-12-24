@@ -20,8 +20,8 @@ how a page streams and how its frame is sealed, the
 Gallery's prototypes, labels, storage, the Creative Director, its name and its card, the skills a run
 uses and the written files it carries, how the main chat and the Creative Director read a version and look at its views, what each
 design was told, research, the brief and Start, links and images, the limits on a launch, what the
-Creative Director may do across projects and sites, changing a design, stopping, removing and
-restoring one, and new designs made from others.
+Creative Director may do across projects and sites, changing a design, how a message to a design or the
+Creative Director waits and comes back, stopping, removing and restoring a design, and new designs made from others.
 
 Not here: the mode menu and the vis minor mode itself (§chat/mode-menu, §chat.markdown/visuals),
 worker processes in general
@@ -179,13 +179,22 @@ chat filled in, which keeps the main chat's context clean."
   two lines of What Do You Want to Design with an **Edit** button beside it, never a box that
   scrolls inside the card. Pressing the text or Edit opens an editor holding the whole request: a
   dialog on a desktop and a sheet rising from the bottom on a phone (a window 480 pixels wide or
-  less), with **Cancel** and **Save**. Nothing on the card changes until Save; Cancel, Escape and a
+  less), with **Cancel** and **Save**. As the user decided, the editor has the main composer's
+  **Dictate** and `+` at the left of its text, as the Lookbook's chats do
+  (§chat.design-mode/chat-with), and its text box grows as theirs do: one line tall when empty, taller
+  as you type or dictate up to the main composer's maximum height (§chat.composer/behavior), then
+  scrolling inside, and opening grown to fit a request that already has text. Dictate and `+` sit
+  beside the box, lined up along its bottom, never in an empty strip down its left side. Dictated
+  text lands at the caret, Escape while recording cancels only
+  the recording (§chat.voice/states), and images you attach join the run's images on Save
+  (§chat.design-mode/own-images), showing on the card's Images row. When they can't be added, the
+  editor stays open with the reason and nothing is saved. Nothing on the card changes until Save; Cancel, Escape and a
   tap outside it drop what was typed and nothing else, and Save with the text unchanged sends
   nothing. The link rows, the Material row and the Design skills line stay on the card under the
   preview; the hint on using a link is in the editor.
 - **Images show on the card.** An **Images · {n}** row of small pictures shows whenever the run
-  has images, whether they came with the card or the main chat added them later
-  (§chat.design-mode/own-images), and none shows while it has none. You only look at them on Setup:
+  has images, whether they came with the card, you attached them in the request's editor or the main
+  chat added them later (§chat.design-mode/own-images), and none shows while it has none. You only look at them on Setup:
   the row has no control.
 - **Material shows on the card.** A **Material** row shows whenever the run has material, whether it
   came with the card or the main chat added it later: each file's name and its size, and nothing to
@@ -895,8 +904,8 @@ hold still.
   above it.
 - **The open view holds still too.** Its status chip, version picker and More menu have fixed
   places, the picker there even with one version, so a new version arriving moves nothing beside it.
-  Its message box is a fixed three lines tall and scrolls past that, instead of growing as the main
-  composer's does.
+  Its message box is the exception: as the user decided, it grows as you type and shrinks back after
+  Send, as the main composer's does (§chat.design-mode/chat-with).
 - **An opened page reloads only for a new version.** A design opened full size reloads its page only
   when the version on show changes: a new version arriving while you follow the latest, or one you
   pick. Another design's progress, and this design's own status, notes and costs, never reload it or
@@ -970,7 +979,8 @@ tile or in the open view's head, and the Creative Director can too, but only whe
   reload and a Sova restart. One stopped during a change keeps its last finished version and reads
   Ready (§chat.design-mode/failed-designs). The tile says who stopped it ("Stopped by you.", "Stopped
   by the Creative Director.", "Stopped from your chat.") and that **Start Again** writes the page
-  afresh.
+  afresh. Messages still waiting for it are not delivered, and come back
+  (§chat.design-mode/waiting-handover); Remove does the same.
 - **Nothing starts it again by itself.** A stopped design is never queued, sent back or retried by
   Sova, nor revived after a restart, and nothing its ending session still sends (a late page, a
   hand-in, its turn ending) changes it.
@@ -1042,7 +1052,36 @@ shows live in the same place, the old version holding until the new one has text
 head has the design's More menu (§chat.design-mode/stop-remove). This message box exists for these two
 kinds of session only (§app.subagents-pane/transcript-view), and the Creative Director's chat is the
 one place you write to it: the Lookbook card and the brief have no box for it
-(§chat.design-mode/coordinator-card). What is sent goes the way of §chat.design-mode/delivery.
+(§chat.design-mode/coordinator-card). What is sent goes the way of §chat.design-mode/delivery, and
+shows in the chat from the moment you send it (§chat.design-mode/waiting-messages).
+
+**The box has the main composer's mic and `+`.** As the user decided, **Dictate** sits at the left of
+the input in both chats, with its recording strip: the text lands at the caret and is never sent by
+itself, and with no voice installed it opens the same setup (§chat/voice). Beside it, `+` attaches
+images. They show as thumbnails in the box before you send
+(§chat.images/composer-attachments), and go with the message as pictures.
+
+The `+` opens the composer's menu with **Attach images** alone (§chat.composer/composer-flyout); an
+image can also be pasted or dropped on the box. A message takes up to 8 images of 8 MB each
+(§chat.design-mode/own-images).
+
+**The box grows with your text.** As the user decided, both boxes size themselves as the main
+composer's does (§chat.composer/behavior, "Auto-grow"): one line tall when empty, growing a line at a
+time as you type or dictate up to a maximum height, then scrolling inside, and one line tall again
+after Send. The mic, `+` and Send stay lined up along the bottom of the box as it grows. Words that
+come back to the box, or a draft kept from before, show it grown to fit them, up to the same maximum.
+
+**The maximum is lower on a phone.** On a desktop it is the main composer's. As the user decided, below
+768 pixels wide the box stops growing at 22% of the screen's height, so some of the conversation stays
+in view, and then it scrolls.
+
+**The placeholder stays on one line.** One too wide for the empty box steps down to the smaller size,
+and one still too wide is cut back to its last whole word with an ellipsis ("Message the Creative…"), as
+in the main composer (§chat.composer/behavior, "The placeholder fits its box"). Only what is seen is
+cut: a screen reader still hears the box's full name, "Message the Creative Director".
+
+Each box keeps what you haven't sent, words and images, as its own draft with the chat, so it is there
+again after the view closes or the page is reloaded.
 
 As the user decided, these chats read as they were meant, while what each model receives stays byte
 for byte as it was (§chat.design-mode/coordinator, "Whose words are whose"):
@@ -1132,6 +1171,8 @@ place in it kept.
   the chat at its present share of the screen and moves the focus to **Hide Chat** in the chat's
   title row, never into its message box; Hide Chat folds it again and the focus goes back to the
   bar.
+- **A waiting message is the newest line.** One you sent that the model hasn't taken yet shows on the
+  bar as the latest message (§chat.design-mode/waiting-messages).
 - **Nothing is lost while folded.** A message you were typing, your place in the chat and its
   latest line are kept while it is folded.
 - **A short header.** As the user decided, from 441 to 767 pixels wide the view's head is one row:
@@ -1167,7 +1208,8 @@ As the user decided: "As long as the chat, only inside it". Designs follow the r
 - **Stored by chat.** A chat's designs are kept on this computer in its design store, with every
   version, and survive a reload and a Sova restart. The card's state and Setup's edits are kept there
   too (§chat.design-mode/setup-card), and so are a design's draft not yet handed in
-  (§chat.design-mode/building-in-steps), a stopped design's still (§chat.design-mode/stop-remove), what each design was told (§chat.design-mode/prompt-history) and
+  (§chat.design-mode/building-in-steps), a stopped design's still (§chat.design-mode/stop-remove), what each design was told (§chat.design-mode/prompt-history),
+  messages still waiting (§chat.design-mode/waiting-messages), what each message box holds unsent (§chat.design-mode/chat-with) and
   the pictures of each version's views (§chat.design-mode/views).
 - **Images too.** A chat's images follow this rule (§chat.design-mode/asset-storage).
 - **Archiving keeps them.** Only actual deletion of the chat removes them. Cleanup runs after a chat
@@ -1270,9 +1312,10 @@ HTML they generate would be the issue."
 The Creative Director has a card that follows the conversation, like an alignment card: what it has
 concluded and made so far, at full length with no scroll box, any yes-or-no question it is waiting on
 as buttons (Allow Site, Start Copy and the like), its state ("Tracking 6 designs", counting only
-designs not removed) and **Chat with the Creative Director**, which opens its chat
-(§chat.design-mode/chat-with). Each update replaces what the card said before. It lives in the
-Lookbook card, last before the bottom bar, and in the Creative Director's own view.
+designs not removed, its dot live while the Creative Director works; before there is a design to track,
+**Working** while a turn of its runs and **Idle** between turns) and **Chat with the Creative
+Director**, which opens its chat (§chat.design-mode/chat-with). Each update replaces what the card
+said before. It lives in the Lookbook card, last before the bottom bar, and in the Creative Director's own view.
 
 As the user decided, the card has no message box, on the designs or on the brief: you talk to the
 Creative Director in its chat, whose box also takes pasted images (§chat.design-mode/own-images).
@@ -1408,7 +1451,10 @@ on what it does as designs land: "No note, it reads when asked".
   or your request needs its picture.
 - **It passes things on word for word.** If you tell the main chat "tell B to go darker", it uses
   `lookbook {op:"tell", text}`, which forwards your words to the Creative Director and returns only an
-  acknowledgement. An image attached to your message goes with it by reference
+  acknowledgement. When those words later can't be delivered, the answer to its next `lookbook` call
+  says so, once, with the words and the reason, and so it does when you removed them before they were
+  delivered (§chat.design-mode/waiting-handover). A call that fails doesn't use that news up, and
+  nothing wakes the main chat for it. An image attached to your message goes with it by reference
   (§chat.design-mode/own-images); after Start the Creative Director sends it on to the designs your
   words name (§chat.design-mode/coordinator). A skill to add or take off is never passed on in words: until Start
   on the brief it changes the run's skills with `lookbook {op:"edit"}`, and Sova tells the Creative
@@ -1564,6 +1610,12 @@ opens on the same Lookbook card (**Lookbook · Brief**), then you press Start, a
 - **A newer brief replaces an unstarted one.** A run whose brief a newer run's replaced reads Stopped,
   with the reason ("A newer run's brief replaced this one, so it wasn't started. Use the newer
   card."), and has no Start.
+- **Settled when its turn ends.** What the brief waits for from the Creative Director is settled when
+  the Creative Director's turn ends. A turn that ends without the brief, or without the Full Prompt it
+  owes, gets one reminder from Sova, and none while it waits for your answer. When messages wait for
+  the Creative Director (§chat.design-mode/waiting-messages), they go first, and the reminder comes
+  after them only if it is still needed. After a reminder with nothing written, the card says so and
+  Sova sends no other.
 - **It moves nothing.** Going from the brief to the designs never moves anything above the card
   (§chat.design-mode/steady-cards).
 
@@ -1723,16 +1775,21 @@ As the user decided: "i can also paste in my own images too - whatever i want. t
 trivial the way sova works, can be simply passed to coordinator if it was done in main chat - and/or
 can do it in Creative Director myself".
 
-Paste any image into the Creative Director's box, or into the main chat, which passes it to the Creative Director
-without keeping it in mind beyond that. A screenshot attached in the main chat when you ask for the
-Lookbook goes in with its start, so Setup already shows it and the Creative Director sees it on its
+Paste any image into the Creative Director's box or attach it there with `+`
+(§chat.design-mode/chat-with), attach it to the request in Setup's editor (§chat.design-mode/setup-card), or
+put it in the main chat, which passes it to the Creative Director without keeping it in mind beyond that. An
+image you attach in a design's own chat goes to that design, with your message, and joins the chat's
+images. A screenshot
+attached in the main chat when you ask for the Lookbook goes in with its start, so Setup already
+shows it and the Creative Director sees it on its
 first turn (§chat.design-mode/main-chat). Your images join the brief's image grid alongside anything
 captured, are described the same way (§chat.design-mode/describers), and are kept or dropped the same
 way. A run can use your images with no link at all. An image file you point the Creative Director to
 on this computer ("the logo is in my Downloads folder") joins the same way once it has read it
 (§chat.design-mode/coordinator).
 
-They need no site approval, and the limit of 8 MB per image applies.
+They need no site approval, and the limit of 8 MB per image applies, with at most 8 images to one
+message. A model that can't read pictures gets their names and descriptions in words instead.
 
 - **Where the main chat may take a picture from.** As the user decided, a picture the main chat
   hands over, when it opens the card, when it changes it (§chat.design-mode/setup-card) or with
@@ -1930,13 +1987,25 @@ instead. Each pass keeps the earlier page, as a new version of that label.
 ## §chat.design-mode/delivery — One way to reach a session
 
 A design's chat, the Creative Director's chat, the Creative Director's messages to designs, Refine and
-what the main chat passes on all reach a session the same way, and in the order they were sent.
+what the main chat passes on all reach a session the same way: strictly one at a time to each design
+and to the Creative Director, in the order they were sent.
 
-- **Busy.** The message waits, and the tile shows Queued ("Queued for {name}, after its current
-  work.").
-- **Can't be delivered.** The card says so, and your text stays in the box.
+- **Busy.** The message waits for the current turn to end, shown in that session's chat
+  (§chat.design-mode/waiting-messages), and then starts a turn of its own
+  (§chat.design-mode/waiting-handover). A design's tile reads Queued meanwhile, and the card's bottom
+  bar says "Queued for the Creative Director, after its current work."
+- **Can't be delivered.** The card says so, and text you typed in the box returns to it with the
+  reason; for a message from the main chat or the Creative Director, its sender is told instead. The same
+  holds for a message still waiting when you press Stop or Retry or the session ends: it is marked not
+  delivered, never dropped silently (§chat.design-mode/waiting-messages).
+- **Sova's own fix goes first.** A page sent back to be fixed is part of the work under way, so it goes
+  ahead of whatever waits (§chat.design-mode/failed-designs).
 - **Shut down.** A session that has stopped starts again by itself when a message reaches it, with no
-  action of yours and no wake of the main chat (§app.worker-restore/resume).
+  action of yours and no wake of the main chat (§app.worker-restore/resume). Several messages sent to
+  it quickly start it once, and all arrive in order.
+- **After a crash.** When a crash cuts off the Creative Director's turn and Sova resumes it, messages
+  waiting for the Creative Director stay queued until the resumed turn ends. If its session ends
+  instead, they are given back (§chat.design-mode/waiting-handover).
 - **Stopped for good.** Its tile still shows the page, and a message starts a fresh session from that
   page.
 - **Not to a design set aside.** A message to a stopped design is refused until it is started again,
@@ -1950,6 +2019,75 @@ what the main chat passes on all reach a session the same way, and in the order 
   in the first message of its fresh session.
 - **Stays here.** What you do here doesn't wake the main chat. Sova's web app never writes the session
   file itself.
+
+## §chat.design-mode/waiting-messages — What you send shows at once, and waits in the chat
+
+In the Lookbook's two chats, the Creative Director's and each design's (§chat.design-mode/chat-with),
+a message you send is on screen from the moment you press Send.
+
+- **It shows at once.** The box empties, and your words, with any images, appear at the bottom of that
+  chat under "You", marked `Sending…`, then `Queued` while the model is busy. When the model takes the
+  message it becomes the normal sent message, in the place where it landed. The two words mean what
+  they mean in the main chat (§chat.transcript/a-queued-message).
+- **You can send the next one straight away.** The messages arrive in the order sent, one at a time
+  (§chat.design-mode/delivery), each when the turn before it has ended
+  (§chat.design-mode/waiting-handover).
+- **Every waiting message is kept.** Sova keeps each one with its words, for the Creative Director as
+  for a design, not only the last. It survives a reload, shows on your other devices, and leaves the
+  list the moment the model takes it.
+- **Other waiting words show the same way**, under the labels these chats already use: a Refine,
+  something the main chat passed on, and the Creative Director's message to a design. Sova's own
+  background notes don't show until they are delivered.
+- **Remove takes it back.** As the user decided, a `Queued` row has the main chat's Remove. It takes
+  the message off before the model takes it and puts the words you typed back in the box. If the model
+  took it at that moment, it shows as sent.
+- **Nothing is dropped silently.** When a send fails, or you press Stop or Retry or the session ends
+  while a message waits, the message is marked not delivered, and the words you typed return to the
+  box, with the images they carried, ahead of anything typed since, with the reason.
+- **Only words you typed in a Lookbook box come back to it.** When a message from the main chat or from
+  the Creative Director can't be delivered or is removed, its sender is told instead, and nothing is
+  put in your box.
+- **No line above the box.** The chat shows the message itself, so its box has no "Queued for A"
+  line. The Lookbook card's tiles and its bottom bar keep their Queued note
+  (§chat.design-mode/delivery, §chat.design-mode/coordinator-card).
+
+## §chat.design-mode/waiting-handover — How a waiting message is handed over, or given back
+
+How the messages of §chat.design-mode/waiting-messages go in, and what happens to one that can't.
+
+- **A turn of its own.** Sova holds each message until the session's current turn ends, then hands it
+  over, and it starts a turn of its own. When that turn's page didn't land, the page is fixed first
+  (§chat.design-mode/failed-designs) and the message goes after it. A message to a session that is
+  just being started waits for that turn too.
+- **What waits comes back when the turn fails.** A reply that ends in an error for good (a usage limit,
+  a login) would fail the next message the same way, so the messages still waiting are given back with
+  that error instead of being spent on it.
+- **When it is given back.** Stop, Retry, Start Again and Remove on a design, the session ending, and
+  another Creative Director taking over each mark what waits not delivered, and the reason says which.
+  A message is never both delivered and given back: one the session already has stays its own.
+- **Where your words return.** To the box they were sent from: the page that sent them takes them at
+  once, and another page with that box open takes them after a few seconds, as the same page does once
+  it is reloaded. On a phone with the chat folded, the bar says they are back and why. The tile, or the
+  card's bottom bar, gives the reason until a box has taken them. Words and images back in a box are
+  saved with it, like any typed there, so a reload keeps them (§chat.design-mode/chat-with).
+- **An undelivered Refine** comes back to that design's box as text: its quick prompts and its words,
+  one on each line.
+- **One the main chat passed on** that can't be delivered shows **Not delivered** in the chat, with the
+  reason and a Remove. The main chat is told with its next `lookbook` call, once
+  (§chat.design-mode/main-chat), and the row goes then.
+- **One the Creative Director sent a design** that can't be delivered leaves the design's chat, and the
+  Creative Director is told with its next message. Nothing wakes it for that.
+- **Removing someone else's message.** On a row you didn't write, the button reads **Remove this
+  message** and puts nothing in your box. Whether the message was still queued or not delivered, its
+  sender is told that you removed it, in the same way and at the same moment as of one that couldn't be
+  delivered.
+- **Removed too late.** A message being handed over has no Remove, and a Remove that comes too late says
+  "Already sent. It can't be removed now."
+- **The brief.** Taking back a message the open brief was waiting for ends that wait
+  (§chat.design-mode/brief-start).
+- **Its images stay with it.** A waiting message shows your images, and so does the sent message it
+  becomes, once each, after a reload too. What Sova adds about them folds under **Sova's note**
+  (§chat.design-mode/chat-with). Images the main chat passed on show as a count while they wait.
 
 ## §chat.design-mode/new-from-parents — New designs made from others
 
@@ -1987,11 +2125,13 @@ Each action a person takes on designs has an entry in Sova's command list (§app
 chat's designs, reading a page, changing Setup, hiding or showing a provider on Setup
 (**Hide a Lookbook Provider**, §chat.design-mode/model-picker), Start Creative Director, a message, a Refine, a Retry
 (which also starts a stopped design again), stopping, removing and restoring a design, deleting a
-design, a message to the Creative Director, and reading what the designs were told
+design, a message to the Creative Director, taking back a message that waits for a design or for the
+Creative Director (§chat.design-mode/waiting-messages), and reading what the designs were told
 (§chat.design-mode/prompt-history). Entries about the whole Lookbook carry its name (**Change Lookbook
 Setup**, **Start Lookbook Creative Director**, **Message the Lookbook Creative Director**, **Read
 Lookbook History**), and entries about one page stay a design's (**List Designs**, **Read Design
 Page**, **Message a Design**, **Refine a Design**, **Retry a Design**, **Stop a Design**, **Remove a
-Design**, **Restore a Design**, **Delete a Design**). Their ids stay as they were. What only a person's own click may do (the
+Design**, **Restore a Design**, **Remove a Design's Waiting Message**, **Remove a Creative Director's
+Waiting Message**, **Delete a Design**). Their ids stay as they were. What only a person's own click may do (the
 brief's Start, answers and edits, the Creative Director's questions, bringing in images and an image's own
 note) has no entry (§app.access/your-click).

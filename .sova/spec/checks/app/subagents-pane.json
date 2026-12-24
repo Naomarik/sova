@@ -759,6 +759,141 @@
     ],
     "note": "Compared the changed words with the code. Unit tests cover the order, the kept tab and what shows when it is gone; a browser test covers that the shortcuts stay with Sova's eight. Not tried: several panes side by side, a screen reader. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
+  "§app.subagents-pane/transcript-view": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "b97dfce2fbdc36cd7eefa8d70c6b35bc1fdbbd4dd2834b6e22d06b7535cebc3b",
+    "wordsSha256": "2576a04bac401450c746507aa2309ce9a51de3df0983104b640be8ea5b106948",
+    "files": [
+      {
+        "path": "server/design/transcript.ts",
+        "state": "present",
+        "sha256": "cddc8d203c7d91447a33499ecfd1871483aa3cb99bac237374b311eec54e02b6"
+      },
+      {
+        "path": "server/insights-workers.test.ts",
+        "state": "present",
+        "sha256": "d692f9638eb19c16a905012df5b4b8ac5bfc22e508648a1a07f0aec357da32b0"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "82a222ff8b131ea7136b271c15195c388d09f16c044395113e8f4fcacc8311df"
+      },
+      {
+        "path": "server/usage-helper/query.ts",
+        "state": "present",
+        "sha256": "41595acca8c0039fe4813c16fa2e6808ec85a5fe06bddfac6ace7345189156fc"
+      },
+      {
+        "path": "shared/lookbook-words.ts",
+        "state": "present",
+        "sha256": "308c1ccd5014ed57c269b0b2b49ecf4b293a9456e55a020877e71130f0d0a49a"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "shared/usage/wire.ts",
+        "state": "present",
+        "sha256": "3e2bef6e3242dfda37f2617214df212147aafbab9b144a8a2e9e7a95d2975e11"
+      },
+      {
+        "path": "src/components/ConnectionBanner.tsx",
+        "state": "present",
+        "sha256": "b9c97ca5217b8d79908d456eca1a50d2c45608cf78f2ffd2c0a76b680d981a7d"
+      },
+      {
+        "path": "src/components/ContextGauge.tsx",
+        "state": "present",
+        "sha256": "4237802f710177a03fb59e704bdf1b886e8eaee2f5a824e6dd48e1574692671b"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
+      },
+      {
+        "path": "src/components/DesignWaiting.tsx",
+        "state": "present",
+        "sha256": "b77b9085f1914abe17cbfc98a919ca6ba4aa2b3bd70ed05eef567c39bbd4023a"
+      },
+      {
+        "path": "src/components/MessageRows.tsx",
+        "state": "present",
+        "sha256": "cd504cdd03ebb37d5dc9bca0e0f9c46de0d2e2421c4b34aea4966645ebb74d54"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793"
+      },
+      {
+        "path": "src/components/SessionUsage.tsx",
+        "state": "present",
+        "sha256": "bb121ef3e06413c7f29dbc999825042a351373b5506e05611c353d89fbabb754"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "63c434056c17c43fc7c22cc97ad6c23889fd53354acebc690d1796b96310381c"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      },
+      {
+        "path": "src/lib/design-outbox.ts",
+        "state": "present",
+        "sha256": "59eb39d922b06bf1a2b6862441b17d7eacec22b5b54c9af3560725a041b76ba8"
+      },
+      {
+        "path": "src/lib/page-back.ts",
+        "state": "present",
+        "sha256": "c6ba7ca3e158c7bc651285a62e8e41c66b6901534fc06243840899280accef85"
+      },
+      {
+        "path": "src/lib/socket.ts",
+        "state": "present",
+        "sha256": "0bf023a4d85941e34c98c79935c4bb30d03f64bd9ae93cb0c75d043797483786"
+      },
+      {
+        "path": "src/lib/spend.test.ts",
+        "state": "present",
+        "sha256": "03715074696a1975d65fd7c920c93935579ef5cf95e7b566ecc4679276132672"
+      },
+      {
+        "path": "src/lib/spend.ts",
+        "state": "present",
+        "sha256": "06338e69077237e9551e12d08487f5995d2d5e7a066b30068213403e7f4b6594"
+      },
+      {
+        "path": "src/lib/workers.ts",
+        "state": "present",
+        "sha256": "8e4253b5178fc9f7264e867f1e7dc222d28de838b41c65dbd078cbdf68a3a870"
+      }
+    ],
+    "note": "Read in the code: waiting rows are drawn after the transcript (SubagentPane, DesignWaiting). Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: waiting rows under both chats at desktop and phone width, 44 px controls. For about one screen frame as a message is taken, neither row is drawn. Not verified: a screen reader. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
   "§app.subagents-pane/worker-rows": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:23:59.183Z",

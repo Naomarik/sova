@@ -1,15 +1,15 @@
 {
   "§app.commands/catalogue": {
     "by": "the user (Land)",
-    "at": "2026-12-23T21:40:17.583Z",
-    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
     "recordSha": "c91839399a55ac6d63a9046afdb8be8336ed633682b5fb3f45aa3b17aa43bc8a",
-    "wordsSha256": "b78a1c3f8f07a3830818aa6a88c516e82cbc33d712da9496fe6b680a7fc4bff2",
+    "wordsSha256": "88fd279a3b42803b65b6dcf27dd9a7375d380933393e2eabdf2d958dad3df73b",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "ca3edcec5ddc1eeb0761d7eb0c666c921345b267714829f36f9e85e2451215f6"
+        "sha256": "adf65ea9ef784004ba6a71bd974011cd31cf63ce70c2d9992a9aded071d89955"
       },
       {
         "path": "server/commands-catalog.test.ts",
@@ -19,17 +19,17 @@
       {
         "path": "server/commands-fuzz.test.ts",
         "state": "present",
-        "sha256": "721a17d39d333740ebc3ea50ee46a1527d44dfa65326c235b64b58293fc7bb7d"
+        "sha256": "ec3833782a4c3ccdf2d9b0a913c659b1f865d04fdc94ead2f33dad7bb5ec6563"
       },
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "0242ab5bbca977e624dde995845aabef25564737bcfb66f2417db520edd4de91"
+        "sha256": "4a047223ddaedb9f0ec1de6c2e8843981fa157ade5484e94cd26667de5046feb"
       },
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "f3206cbc0b17362f3baf5db58d9bd26b8cc72f808c93d870644be999e7db223b"
+        "sha256": "8a2ca88ead480308fc5d19da2a6f1cfe21d78d056cfa87d04718a7de2c56ad0b"
       },
       {
         "path": "server/commands-routes.ts",
@@ -39,17 +39,17 @@
       {
         "path": "server/create-guide-growth.json",
         "state": "present",
-        "sha256": "c09b5c5615144c81612fe3a9dae52b4680a7e6fbd9c751c6c8aa4b9551e8eee0"
+        "sha256": "09d13a7c026d3dd0f4a4b60897e741e3dc73c1e123a2084476ebae39dae58b7d"
       },
       {
         "path": "server/mesh/access.ts",
         "state": "present",
-        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
       },
       {
         "path": "server/topic-pairs.ts",
         "state": "present",
-        "sha256": "0b74305b1dc5911e936f08a4d47780350ac7f89f00e2924ed07f41bb9f4da290"
+        "sha256": "c41d78dffabcf413c890fa2cba174071709569d163bdf25cd6116fb25ae962b9"
       },
       {
         "path": "shared/commands-catalog.test.ts",
@@ -64,7 +64,7 @@
       {
         "path": "shared/commands-ids.json",
         "state": "present",
-        "sha256": "8af3dee6362b3b7e109efb801a18de19f3464ea77d0808178da8ca3436e36074"
+        "sha256": "9689bc7f9aab4606d705ecab1460960102e6559a5a98ebfa11b56341622c9ccc"
       },
       {
         "path": "shared/commands-path-dots.test.ts",
@@ -84,7 +84,7 @@
       {
         "path": "shared/commands/design.ts",
         "state": "present",
-        "sha256": "37db7156dc87c7bd8fef87df7b7ba59b12a0a7f20ea0d6be98a4e9503d74bac9"
+        "sha256": "7c54ef21d38bc399f295c7132c9e8020ab7d345b8c51c1d022ea3826e85ef6ea"
       },
       {
         "path": "shared/commands/login-reservations.ts",
@@ -109,10 +109,10 @@
       {
         "path": "src/card-toolkit/commands.gen.ts",
         "state": "present",
-        "sha256": "0214c7c1d2ea680206f6380aed3da2ac5e91a67fb049735d4f5a3d49a86f3f90"
+        "sha256": "8cdb65400062cc87054046574f2e6a2029822e17bdca23895f873e713d055976"
       }
     ],
-    "note": "Read the code at 8a3dbc265. session.file is the last id in shared/commands-ids.json's ids. Saw server/commands-inventory.test.ts (18 pass) run and pass. The rest was not re-checked."
+    "note": "The two waiting-message ids follow session.file in the id list; the inventory, catalogue and fuzz tests pass with them and docs/commands.md is current. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§app.commands/cli": {
     "by": "the user (Land)",

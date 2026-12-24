@@ -342,6 +342,14 @@ export async function readTmpImage(realPath: string): Promise<Buffer | null> {
   }
 }
 
+/** An image path as a row shows it: servable or not, as the file stands now. Null for a path that names no image. */
+export function imageAttachment(path: string): TmpAttachment | null {
+  const mimeType = MIME_BY_EXT[extname(path).toLowerCase()];
+  if (!mimeType) return null;
+  const check = checkTmpImage(path);
+  return { path, name: basename(path), mimeType, ...(check.size !== undefined ? { size: check.size } : {}), available: check.ok };
+}
+
 /**
  * Find image paths (in /tmp or an attachments folder) in a row's text (outside markdown code; the first
  * MAX_ATTACHMENTS_PER_ROW distinct ones). With `strip` (user rows), paths pi inserted for a
@@ -354,14 +362,7 @@ export function inlineTmpImages(text: string, strip = false): { text?: string; a
   for (const m of findTmpImagePaths(text)) {
     if (!found.has(m.path)) {
       if (found.size >= MAX_ATTACHMENTS_PER_ROW) continue;
-      const check = checkTmpImage(m.path);
-      found.set(m.path, {
-        path: m.path,
-        name: basename(m.path),
-        mimeType: MIME_BY_EXT[extname(m.path).toLowerCase()]!,
-        ...(check.size !== undefined ? { size: check.size } : {}),
-        available: check.ok,
-      });
+      found.set(m.path, imageAttachment(m.path)!);
     }
     if (strip && isPiClipboardName(basename(m.path))) cut.push(m);
   }

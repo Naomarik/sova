@@ -1,30 +1,35 @@
 {
   "§chat.images/composer-attachments": {
     "by": "the user (Land)",
-    "at": "2026-12-20T10:08:43.787Z",
-    "commit": "b3e09ef12c8885bd2634d194bfdcb0ee7171642e",
-    "recordSha": "337fe30b3e7fb3332f999de49f24c6127d96199dce122da8a9e87235705f3661",
-    "wordsSha256": "d93aa2a1400a1cf10884b9d29aca701de7c3eb91f73bb449163d36c08f77bae6",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "84374c4bb98418ca2667d8095fa8504c8fffd248346d0e3abc3f1e6a03bced62",
+    "wordsSha256": "e8fc111ab3466492f0a40dcae756dd098fc86ee130d3df9e2d152140bdd4118c",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/attachments.ts",
         "state": "present",
-        "sha256": "d253f7b496b06fce6c15ac4712c31ea801961527e863c0e9dd47b94e33154017"
+        "sha256": "fca7fbf1be00be9cc10ba21f8be3c559b14bc37bbcc23328a6242c0248ad2a98"
       },
       {
         "path": "server/drafts.ts",
         "state": "present",
-        "sha256": "edc961a3a2d6b0f9324c37091767e4694245a64b1be8e70965cd5890c5b884f1"
+        "sha256": "40f490e4f91be4f28804fd404b0d81ae76a6d28584449485e64ecf66a7f98f6c"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "shared/design-assets.ts",
+        "state": "present",
+        "sha256": "d0c4ad735f6e689188503a9bbeb8566e921d5dd4a3da7bbf449c08b9fe1999ee"
       },
       {
         "path": "src/commands/app-keys.ts",
@@ -44,22 +49,42 @@
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "1a937a1a5f7869ec789221b358ab889db93ac544dbafb02334bc2ca9d853beeb"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
+      },
+      {
+        "path": "src/components/ComposerAttachments.tsx",
+        "state": "present",
+        "sha256": "9882c8aadae372450294b27f838dcb61205249a881d09a8b93d6d962685664db"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
+        "sha256": "7aa30bdaebeffa176a265debf9dafff0f8d74320ddd015e5548db6afeba6c6e9"
+      },
+      {
+        "path": "src/components/ComposerTools.tsx",
+        "state": "present",
+        "sha256": "7be42305c5fc15b197724c612024e2f8152db964eebedeab0e1292f80da326c5"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignSetupControls.tsx",
+        "state": "present",
+        "sha256": "b0aa73731c4708ba7217ca92fc104aba9f01d63018642c3cc8c660ecca2bd516"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/images.ts",
         "state": "present",
-        "sha256": "f87ebe6e723f812e1286e1f6bde6720f4411a80854e314ea7ebd5cd1eaee1494"
+        "sha256": "5498913cf341ef559e986cb87fdd1859d5276558fa4004b7bda698221c23250e"
       },
       {
         "path": "src/lib/photo-resize.test.ts",
@@ -74,10 +99,10 @@
       {
         "path": "src/lib/plus-menu.ts",
         "state": "present",
-        "sha256": "0edb4a40a6dea190f85fecfaa0d1b57288251863f5ce74cc4bfb6e42c614ee84"
+        "sha256": "61c774b8ac7a7d02ae6ef6895b7f5b553be909449a9ccecaf196b6768fc249ba"
       }
     ],
-    "note": "Re-read after rebasing onto master fca78d5 and restoring src/lib/plus-menu.ts in the code list: prose matches src/lib/photo-resize.ts (attachPlan, shrinkForAttach), src/lib/images.ts (5 MB check after resize, resized announcement) and Composer.tsx chip note; plus-menu wording unchanged from master"
+    "note": "Read in the code: the Lookbook's boxes use the main composer's attach part with a limit of 8 MB, 8 images. Not tried with a large file. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: images attached in the Lookbook's boxes. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.images/lightbox": {
     "by": "the user (Land)",

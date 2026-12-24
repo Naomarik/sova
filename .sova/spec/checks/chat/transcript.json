@@ -1,4 +1,149 @@
 {
+  "§chat.transcript/a-queued-message": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "11e7ce9344ff8a49224729fd140b467a28245eb02f39213e73e15086e982fc3e",
+    "wordsSha256": "b0e855b77c6df97486cab6ed91174832825078864353bf8e380011487354479b",
+    "files": [
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "d64ab8594cf7917eaef9f7d007f2a0523585f6d3010d7315fbfadeb236236a2b"
+      },
+      {
+        "path": "server/chat-queue-clients.test.ts",
+        "state": "present",
+        "sha256": "af33cb52088bc91c26cb2895e8729d304eed4de3d58c5084750a2e2483b7c0cb"
+      },
+      {
+        "path": "server/first-connect-send.integration.test.ts",
+        "state": "present",
+        "sha256": "3755edf7b3d6e63d8075983f993c6aee544f6b8546030ad5e2c038e89f34d342"
+      },
+      {
+        "path": "server/harness/pi/QUIRKS.md",
+        "state": "present",
+        "sha256": "c59519ffdb521a1270f0a9641a8063b827fa2b8aaf530f5a6e716921b83ae2a5"
+      },
+      {
+        "path": "server/harness/pi/chat-wiring.test.ts",
+        "state": "present",
+        "sha256": "e6ec7e9aa7268b188fcc0bae93760550c786d254b9d896266ab9905d741e0657"
+      },
+      {
+        "path": "server/harness/pi/contract.test.ts",
+        "state": "present",
+        "sha256": "f5387dad400f0c8e0c3977ea4e68455b265a353ef6ac6b0cde03f023f073a9cd"
+      },
+      {
+        "path": "server/harness/pi/queue-modes.ts",
+        "state": "present",
+        "sha256": "b61b8c4b2d1044c6e3f4b064be33ebded359b07a72b94a5b3b63969f6532d766"
+      },
+      {
+        "path": "server/harness/pi/quirks.ts",
+        "state": "present",
+        "sha256": "c24b39b717901cfad7fffe8e7d00494eb160aa879c03fe43256d96517a6dbff9"
+      },
+      {
+        "path": "server/harness/pi/session-golden.test.ts",
+        "state": "present",
+        "sha256": "706faac49e1507f2fe217425f74004a45c12f21c5c084973e48cd261bc5c4de4"
+      },
+      {
+        "path": "server/harness/pi/session.ts",
+        "state": "present",
+        "sha256": "05ba1551556322f5bfe050aff1a2a892e23bf802cf4b5d35b246393875aabc71"
+      },
+      {
+        "path": "server/harness/pi/steer-ticket.test.ts",
+        "state": "present",
+        "sha256": "3974feab1829177cd0ded545075789cde4a2ce1995c7cf030724535bc85d8bad"
+      },
+      {
+        "path": "server/harness/pi/steer-ticket.ts",
+        "state": "present",
+        "sha256": "7e338354d426fd631942f00225f2ccad95a65a69ca2ec9304074b8dee638816e"
+      },
+      {
+        "path": "server/queue.test.ts",
+        "state": "present",
+        "sha256": "445841608cce44a3e0e16f6bb1e756858c13030c42cd49e97e43a83f05b1997c"
+      },
+      {
+        "path": "server/queue.ts",
+        "state": "present",
+        "sha256": "a80ae3d7d069e6167d819b78b85c0075c90cbdd6533f8748105b4c7d74d46213"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
+      },
+      {
+        "path": "shared/harness-session.ts",
+        "state": "present",
+        "sha256": "93dcbf5737e3e6e591dc50eff20e0156b7840cf182509eca9e16376924e10823"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/DesignWaiting.tsx",
+        "state": "present",
+        "sha256": "b77b9085f1914abe17cbfc98a919ca6ba4aa2b3bd70ed05eef567c39bbd4023a"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "88339006cff230542e0b53f30b8d6ce73fc989c2f0864cd69d79052a11575b5a"
+      },
+      {
+        "path": "src/lib/design-outbox.browser.test.ts",
+        "state": "present",
+        "sha256": "149958346a220e1d5164873c26951e0d190ab70fb596bd5dda12253a2f9cc538"
+      },
+      {
+        "path": "src/lib/design-outbox.ts",
+        "state": "present",
+        "sha256": "59eb39d922b06bf1a2b6862441b17d7eacec22b5b54c9af3560725a041b76ba8"
+      },
+      {
+        "path": "src/lib/first-connect-send.browser.test.ts",
+        "state": "present",
+        "sha256": "ed0a5ac4956b2e5e5a140c9af490c2cd2846df5f88bfe13f39c28869b5127176"
+      },
+      {
+        "path": "src/lib/live.test.ts",
+        "state": "present",
+        "sha256": "d0e0c5d9ad0572021d77bf57d6f7c98dd4d4bfe71fecd3e9685bfe84ac028d8e"
+      },
+      {
+        "path": "src/lib/live.ts",
+        "state": "present",
+        "sha256": "5396c9eada3ebb5c8f4b81b89c20c75f2f641e6a492cdbb8cef516ed47023de6"
+      },
+      {
+        "path": "src/lib/queue-actions.browser.test.ts",
+        "state": "present",
+        "sha256": "109c5aa64cd1357c1ea42f57504bc12e684173c8785434c82d104a3266665f29"
+      },
+      {
+        "path": "src/lib/queue-actions.ts",
+        "state": "present",
+        "sha256": "1d51d29a7fcabb7927861f3f31793b54ef4166160980fa2fb5788aa45b17f2aa"
+      }
+    ],
+    "note": "Only the Lookbook sentence changed. design-outbox.browser.test.ts: every Queued message has a Remove, typed words return to the box, another sender's never enter it. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: Remove by mouse and touch on the person's own rows. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
   "§chat.transcript/anatomy": {
     "by": "the user (Land)",
     "at": "2026-12-13T10:20:55.810Z",

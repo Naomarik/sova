@@ -193,25 +193,25 @@
   },
   "§design.copy-deck/composer-flyout": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
     "recordSha": "97f676f073cf8eeb73e46ea26e53a35419d0a4889d590e752a27118514c0a45a",
-    "wordsSha256": "7843424d506e2e10f18edf9b65303a3260013b0ed9399dde187dc0ec3b25b818",
+    "wordsSha256": "143d70ed8a03e2ed8deeb273f6d5529e708759089430cb6e15f00b98b70194d1",
     "files": [
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "6cfcd0187c216163a6a713bdca863c2c9e42b78ec3f9bc48a3deba56726090b8",
-        "oid": "85d9ad4d6413afac294ad66c4af03a40c0e28677"
+        "sha256": "7aa30bdaebeffa176a265debf9dafff0f8d74320ddd015e5548db6afeba6c6e9",
+        "oid": "56e2f09f43abf468c16e28fedb9ee1a0a53eb61a"
       },
       {
         "path": "src/lib/plus-menu.ts",
         "state": "present",
-        "sha256": "3159c98f849e64d4b3cb62927129bcddef5ffd46e589eb12ba26e401645d23db",
-        "oid": "c6c3de20bd0fa0fdc26d76145e2ccc2c41caae78"
+        "sha256": "61c774b8ac7a7d02ae6ef6895b7f5b553be909449a9ccecaf196b6768fc249ba",
+        "oid": "ee7204437bf35742b28898aba5b3f7bd61d505f0"
       }
     ],
-    "note": "Compared the changed rows with the words in the code. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "plus-menu.test.ts: Attach images alone in a Lookbook box, extension rows present or not. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§design.copy-deck/gallery-tab": {
     "by": "the user (Land)",
@@ -249,12 +249,12 @@
   },
   "§design.copy-deck/images": {
     "by": "the user (Land)",
-    "at": "2026-12-23T21:40:17.583Z",
-    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
     "recordSha": "201e01c3a62ffdea588549516de20d0f4355d6309a15d86ad8d077f428eb1c19",
-    "wordsSha256": "0fc7380535023e7db7b220ae6e980695662d1d3bcab18abc3298f21efefd6bde",
+    "wordsSha256": "d242017a0c7a6de7bb3d66d077f1ef9b10a3007851e06d4d9280e24666760a11",
     "files": [],
-    "note": "Read the code at 8a3dbc265. Compared only the image viewer's button words; they match."
+    "note": "Read in the code: a refused picture names the box's own limit, which is 8 MB in a Lookbook box. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§design.copy-deck/insights": {
     "by": "the user (Land)",
@@ -344,11 +344,17 @@
   },
   "§design.copy-deck/lookbook-setup": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:47:19.068Z",
-    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
-    "recordSha": "d3525efab0c14c624c2becbe04666f2fab3a84df21b98060584a599511ef62c4",
-    "wordsSha256": "f7deb27ae40aecc13befded7212f3151df2f189254ccfcff77b0a0608d9427a9",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "fc4924bf57a91f5fed6a27cdef2273c5ee481a80fdebc6867f86255c2d3bf5e7",
+    "wordsSha256": "85706df43a3f3883188323dd540003c2d01ee9260d1ac14003815c29ca7f4389",
     "files": [
+      {
+        "path": "src/components/ComposerTools.tsx",
+        "state": "present",
+        "sha256": "7be42305c5fc15b197724c612024e2f8152db964eebedeab0e1292f80da326c5",
+        "oid": "9f32928f3d09039677764e011fca47d23fc07911"
+      },
       {
         "path": "src/components/DesignBrief.tsx",
         "state": "present",
@@ -358,8 +364,8 @@
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "66a0e4fef6c98934e4e12db5bdb590d258ced5306d6d92c0d76af27f8c622daa",
-        "oid": "fb8209bed5053a69d39dec6aaf140567dcf5428b"
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee",
+        "oid": "1dad32cdd135a20b744f84d5ff91352eefed55ba"
       },
       {
         "path": "src/components/DesignMaterial.tsx",
@@ -370,14 +376,14 @@
       {
         "path": "src/components/DesignOpen.tsx",
         "state": "present",
-        "sha256": "c4e80146bef02dc0ad8bd897e5fbba615aa613fe9f497d252edf3f8ac372dbe2",
-        "oid": "f4cb9e08bda1fc037ab1d8581075b7e892801a01"
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2",
+        "oid": "40413942416d5afab3784a0e387c043b4a744f4b"
       },
       {
         "path": "src/components/DesignSetupControls.tsx",
         "state": "present",
-        "sha256": "08486db97e7142609eb725be554c7ed8f9e52d26c01854ee64a0b2a6e18ac51b",
-        "oid": "62524b1907c88bfc8c98069aa21633c0c1a9f93e"
+        "sha256": "b0aa73731c4708ba7217ca92fc104aba9f01d63018642c3cc8c660ecca2bd516",
+        "oid": "afef66ece8b982383821487d42d9d353c1c7b2bc"
       },
       {
         "path": "src/lib/design-chat-bar.ts",
@@ -394,11 +400,11 @@
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "0046b84969bdd9fb48f1b0e516b91a0b59ab6568a2212636053a8c7276aada7d",
-        "oid": "3387b8dcb777bc0bcc378659180364a3b3e5ca63"
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82",
+        "oid": "7b40ccc89bc52ba9a4c81ac4317ec086a1eec4ed"
       }
     ],
-    "note": "Strings compared against commits 0fe4c0f56 and 6d05bc51b (DesignSetupControls, DesignCard, DesignBrief, design-ui) and the server's effort reasons in 98543263a; the card's strings were seen in a browser on a hermetic copy."
+    "note": "Read in the code: the editor's hint, Uploading and the words when images couldn't be added are as written here. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: the editor at desktop and phone width. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§design.copy-deck/mcp-servers": {
     "by": "the user (Land)",
@@ -690,6 +696,34 @@
       }
     ],
     "note": "Compared the changed rows with the words in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§design.copy-deck/message-actions": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "4dcf9ef47b0f79280b64ddd630d25cd261351b92f98afbcf2217b22731af3440",
+    "wordsSha256": "87d05765001dee34c472280612d3fb455d0c095fa710ddd5e30a77967511eb83",
+    "files": [
+      {
+        "path": "src/components/DesignWaiting.tsx",
+        "state": "present",
+        "sha256": "b77b9085f1914abe17cbfc98a919ca6ba4aa2b3bd70ed05eef567c39bbd4023a",
+        "oid": "b617f9df0c6b0c66f97ba799b5530ce41603c66d"
+      },
+      {
+        "path": "src/lib/design-outbox.ts",
+        "state": "present",
+        "sha256": "59eb39d922b06bf1a2b6862441b17d7eacec22b5b54c9af3560725a041b76ba8",
+        "oid": "97efbea31e29a48245bdd86179e9f7a78940091a"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82",
+        "oid": "7b40ccc89bc52ba9a4c81ac4317ec086a1eec4ed"
+      }
+    ],
+    "note": "Read in the code: the row labels, Remove this message, Removed, the words for a message that is back in the box and for a Remove that comes too late. The last is unit-tested only. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§design.copy-deck/mode-menu": {
     "by": "the user (Land)",
@@ -1277,10 +1311,10 @@
   },
   "§design.copy-deck/your-click": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
     "recordSha": "aa69e75122f1ef39fc2d2183c71fbc8689804938fc9f7f57783ebd78b269a165",
-    "wordsSha256": "f7150e2b584ff825c6e507e662c95ca0c09aae74046a83129aa64ba6a7829876",
+    "wordsSha256": "e8657979299e315b55ba421dcc543ae7b87f4a6916891bfce8beadfab298d5ab",
     "files": [
       {
         "path": "server/design/asset-routes.ts",
@@ -1291,8 +1325,8 @@
       {
         "path": "server/design/coordinator-routes.ts",
         "state": "present",
-        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82",
-        "oid": "bedecb567ab34879513da8c2bdcbfee17ab8a2f9"
+        "sha256": "106b1a6428569fed27399bd4cc3ddcf0d9c07f3c3a720804a9436c31af14489b",
+        "oid": "5609e8094f69e7b7e443d592837aaa2b390bad47"
       },
       {
         "path": "server/design/describe-routes.ts",
@@ -1303,8 +1337,8 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "46b952c219e54af990ed32d63ad55d852b4e5da1b7d1c657bd5523850fbc4f94",
-        "oid": "68153b621a7d8f60685ac60b96411d5401a2f6d7"
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b",
+        "oid": "b8cfd843684edae5f7da827ff4240f90ce54d58c"
       },
       {
         "path": "server/extension-routes.ts",
@@ -1349,6 +1383,6 @@
         "oid": "4bd8470738dd928df9f04ceca91ebc6703e1e3d9"
       }
     ],
-    "note": "Compared the changed rows with the words in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "Read in the code: the refusal's words are the design message route's, and batch.test.ts covers the refusal. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   }
 }

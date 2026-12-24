@@ -710,7 +710,8 @@
       "§app.subagents-pane/context-fill",
       "§chat.context-window/last-reply",
       "§chat.context-window/sidebar-ring",
-      "§chat.design-mode/chat-with"
+      "§chat.design-mode/chat-with",
+      "§chat.design-mode/waiting-messages"
     ],
     "code": [
       "src/components/ConnectionBanner.tsx",
@@ -734,12 +735,15 @@
       "src/lib/socket.ts",
       "src/lib/page-back.ts",
       "server/insights.ts",
-      "server/insights-workers.test.ts"
+      "server/insights-workers.test.ts",
+      "src/components/DesignWaiting.tsx",
+      "src/lib/design-outbox.ts",
+      "src/components/DesignCoordinator.tsx"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-11T18:07Z",
-      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
+      "by": "user",
+      "at": "2026-12-22T22:59Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#07356a79"
     }
   },
   "§app.subagents-pane/trigger": {

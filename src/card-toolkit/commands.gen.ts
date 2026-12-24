@@ -322,6 +322,8 @@ export type CommandId =
   | "design.remove"
   | "design.restore"
   | "design.history"
+  | "design.waiting.remove"
+  | "design.coordinator.waiting.remove"
   | "design.delete"
   | "login-reservations.get"
   | "login-reservations.set"
@@ -5650,6 +5652,22 @@ export interface CommandParams {
     /** The chat the designs belong to, by id or by path */
     "session"?: string;
   };
+  /** Take back a message a design hasn't been handed yet. It is never delivered. One being handed over stays. (changes something; needs the card's owner trusted) */
+  "design.waiting.remove": {
+    /** The chat the designs belong to, by id or by path */
+    "session"?: string;
+    /** The design's label (A, B, … AA) */
+    "label": string;
+    /** The waiting message's key, as design.list gives it */
+    "key": string;
+  };
+  /** Take back a message the Creative Director hasn't been handed yet. It is never delivered. One being handed over stays. (changes something; needs the card's owner trusted) */
+  "design.coordinator.waiting.remove": {
+    /** The chat the designs belong to, by id or by path */
+    "session"?: string;
+    /** The waiting message's key, as design.list gives it */
+    "key": string;
+  };
   /** Remove one design from its chat. (changes something; needs the card's owner trusted) */
   "design.delete": {
     /** The chat the designs belong to, by id or by path */
@@ -6121,6 +6139,8 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "design.remove": "changes",
   "design.restore": "changes",
   "design.history": "looks",
+  "design.waiting.remove": "changes",
+  "design.coordinator.waiting.remove": "changes",
   "design.delete": "changes",
   "login-reservations.get": "looks",
   "login-reservations.set": "changes",

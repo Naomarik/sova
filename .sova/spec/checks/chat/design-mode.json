@@ -94,6 +94,12 @@
           "state": "passing",
           "revision": "c98222d6ca2bb22dbdb169b3561ce790c73e1c71",
           "day": "2026-12-22"
+        },
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "f11ca0914dbf7d0afd37aead8a696a3ee72904d3",
+          "day": "2026-12-24"
         }
       ]
     },
@@ -203,16 +209,22 @@
           "state": "passing",
           "revision": "c98222d6ca2bb22dbdb169b3561ce790c73e1c71",
           "day": "2026-12-22"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "f11ca0914dbf7d0afd37aead8a696a3ee72904d3",
+          "day": "2026-12-24"
         }
       ]
     }
   },
   "§chat.design-mode/brief": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:47:19.068Z",
-    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
-    "recordSha": "f5aee8887e56caa757a1333b60627a5f158a4bfe13901cbf765b8187b87749a8",
-    "wordsSha256": "a11a6ce53ca41e581f5d1efd9f7e172d5bb5be0c570d7e3a261c09c48df8601f",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "975d07bda17e7280caafdcd37b18fa646ff5af9129c5f60fd1725525cff059b6",
+    "wordsSha256": "23025662548dcef49e7ebee6c58f7aca49def26850823545a73f6fef620cfac2",
     "files": [
       {
         "path": "server/design/brief.test.ts",
@@ -227,12 +239,12 @@
       {
         "path": "server/design/coordinator.test.ts",
         "state": "present",
-        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+        "sha256": "ad8cf8f52b6fb98c31e3f34d9e5e0140e5e6ec1cd875570777b014e91336ac27"
       },
       {
         "path": "server/design/coordinator.ts",
         "state": "present",
-        "sha256": "999dcadf7fffcb1625584bbbc2bddaaa319f0247d2a265a66a3df72560afdaaf"
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
       },
       {
         "path": "server/design/material.test.ts",
@@ -242,7 +254,7 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "46b952c219e54af990ed32d63ad55d852b4e5da1b7d1c657bd5523850fbc4f94"
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
       },
       {
         "path": "server/design/setup-change.test.ts",
@@ -257,7 +269,7 @@
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "ea45bfb7a0f47b20bb1d5beaac2c2b0cf06049abdd68b6a6722c465211742527"
+        "sha256": "76df096e9c52480920fb737eef8c7ea9433c3545e66b3c179e7b6b91b5dab822"
       },
       {
         "path": "src/components/DesignBrief.css",
@@ -287,7 +299,7 @@
       {
         "path": "src/components/DesignSetupControls.tsx",
         "state": "present",
-        "sha256": "08486db97e7142609eb725be554c7ed8f9e52d26c01854ee64a0b2a6e18ac51b"
+        "sha256": "b0aa73731c4708ba7217ca92fc104aba9f01d63018642c3cc8c660ecca2bd516"
       },
       {
         "path": "src/components/DesignSkills.tsx",
@@ -297,12 +309,12 @@
       {
         "path": "src/lib/design-brief.test.ts",
         "state": "present",
-        "sha256": "ef3ac03646660850c1a6616adb3493efd9dc13f8288e50f143f5e66124d03d47"
+        "sha256": "1771bc23b7a5cf41d638282bb9f17f9fbe716d93ca11825f749c2f5676de6dd0"
       },
       {
         "path": "src/lib/design-brief.ts",
         "state": "present",
-        "sha256": "7e1df26c06b2b5425ae48d51dbac35e708e8771e10de33a68a8aacd05d9339db"
+        "sha256": "c1967a580e14ae5fbf605ed1b8a263c8776f5e9da62fc0583d98f5a43fb9f2d5"
       },
       {
         "path": "src/lib/design-handover.test.ts",
@@ -327,7 +339,7 @@
       {
         "path": "src/lib/design-setup-view.ts",
         "state": "present",
-        "sha256": "3e0c7e265aed46930857a6d2954c5f8387484ac9c1afdcab55545768178d88a4"
+        "sha256": "3e0f3128755f6e1e808f003d9bb3a14fc80fec118f8e0c85ac9b4842df90ef45"
       },
       {
         "path": "src/lib/design-skills.test.ts",
@@ -340,7 +352,7 @@
         "sha256": "973d21bbd6d6931c82796446d5275aa0b4e1049ca5bad34a3bbef23cb30a4020"
       }
     ],
-    "note": "Commits 98543263a and 0fe4c0f56 checked in a browser on a hermetic copy: the brief keeps the Models and Style and Layout rows as a standing section with no Change link, the bottom bar's second line names a missing effort, and the rows stay read only after Start."
+    "note": "coordinator.test.ts: a turn's end with a message waiting reminds of nothing yet, the reminder comes once, a written brief settles with none. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: a brief run with a message waiting, with no stray reminder. The delayed reminder was never seen live. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.design-mode/brief-layers": {
     "by": "the user (Land)",
@@ -742,6 +754,291 @@
     ],
     "note": "Live, hermetic, with a fake Claude: tiles read Thinking, Thinking with minutes, Writing, Ready, Working and Failed as described, the status inside its tile and uncut, with no sideways scroll. Screenshots: 1440 and 390 px in light and dark, 768 px in light only. On a desktop tile the longer status leaves less room for the style name. Only the Thinking status was checked for this change, not the rest of the card. Runs on the build just before it was committed as 7af07fe15: unit 23,508 pass, 0 fail, 10 skipped; integration (changed) 2,024 pass, 0 fail, 33 skipped. The builder's report has the claude-code suite at 409 pass, 0 fail. Not verified: a real Fable run with the finished fix, other Claude models or Claude Code versions. After master was merged in and the quiet-message fix committed (0bf9f4f22), the lead reports changed-files runs: unit 23,024 pass, 0 fail, 10 skipped; integration 2,105 pass, 0 fail, 11 skipped. The live and recorded checks above were made before that. The spec writer compared the text with the code by reading."
   },
+  "§chat.design-mode/chat-placement": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "86c1b779e0412db0819723b6c25f711bec08d539c5ac701481ce76bea94216df",
+    "wordsSha256": "9fc7c4cb738b4981501844c7ba7cb8e4ed0179e5a577321e4bce5d2f023de34d",
+    "files": [
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "7839956658fa47e93f1817a3e54c323bf9a8f6461525ff4f1e1abb996bf25ffb"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
+      },
+      {
+        "path": "src/components/DesignWaiting.tsx",
+        "state": "present",
+        "sha256": "b77b9085f1914abe17cbfc98a919ca6ba4aa2b3bd70ed05eef567c39bbd4023a"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "63c434056c17c43fc7c22cc97ad6c23889fd53354acebc690d1796b96310381c"
+      },
+      {
+        "path": "src/lib/design-chat-bar.test.ts",
+        "state": "present",
+        "sha256": "daabc0e7ed2f27ed289ce19c821f0646f9d01ac0d90f70560a3633dccca9c646"
+      },
+      {
+        "path": "src/lib/design-chat-bar.ts",
+        "state": "present",
+        "sha256": "08e1e22a9c4fe57d3b58443619217f465719b6b454aef137dd3ec209d08d3253"
+      },
+      {
+        "path": "src/lib/design-chat-fold.browser.test.ts",
+        "state": "present",
+        "sha256": "b7156aa5da7c44417d8bd7802693f16eb8e8c7d4d72b5c169a2f01cb60d5e2d0"
+      },
+      {
+        "path": "src/lib/design-chat-fold.ts",
+        "state": "present",
+        "sha256": "ce3107581da190a63999eb8005b63c300471007db009d09031affa37bd23c9d5"
+      },
+      {
+        "path": "src/lib/design-outbox.browser.test.ts",
+        "state": "present",
+        "sha256": "149958346a220e1d5164873c26951e0d190ab70fb596bd5dda12253a2f9cc538"
+      },
+      {
+        "path": "src/lib/design-outbox.ts",
+        "state": "present",
+        "sha256": "59eb39d922b06bf1a2b6862441b17d7eacec22b5b54c9af3560725a041b76ba8"
+      }
+    ],
+    "note": "design-outbox.browser.test.ts: the folded bar shows the newest waiting message. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: the folded bar on a phone with a waiting message and with words that came back. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
+  "§chat.design-mode/chat-with": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "3701ea1db526c04c52328d5e6860f2744c188795dc1848ab172a4d7207317a93",
+    "wordsSha256": "5d6f4d30b14786aae2f738e09fa63732dc8d7e12b180f4903b06de60daae229b",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "a571d7ccfef86468c1a9ceb408195a4444e17ccf2a21ff8c52520bb47fcf7017"
+      },
+      {
+        "path": "server/design/box-drafts.ts",
+        "state": "present",
+        "sha256": "4cb23d7b92807ac839f1e6fd93a5de8f92c8bd89fe3a43707f5f461fc3f3e55c"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "106b1a6428569fed27399bd4cc3ddcf0d9c07f3c3a720804a9436c31af14489b"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "ad8cf8f52b6fb98c31e3f34d9e5e0140e5e6ec1cd875570777b014e91336ac27"
+      },
+      {
+        "path": "server/design/lookbook-words.test.ts",
+        "state": "present",
+        "sha256": "b01e99f7f9c8e08bfc2be62c7786bead3aa952a322ba8ecdfe0e88f5ea69ac28"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
+      },
+      {
+        "path": "server/design/transcript.ts",
+        "state": "present",
+        "sha256": "cddc8d203c7d91447a33499ecfd1871483aa3cb99bac237374b311eec54e02b6"
+      },
+      {
+        "path": "server/watch.ts",
+        "state": "present",
+        "sha256": "d9992c3853a59043f33260b7ef000ee007951c83a53d0171d61218026a7ba802"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "76df096e9c52480920fb737eef8c7ea9433c3545e66b3c179e7b6b91b5dab822"
+      },
+      {
+        "path": "shared/lookbook-words.ts",
+        "state": "present",
+        "sha256": "308c1ccd5014ed57c269b0b2b49ecf4b293a9456e55a020877e71130f0d0a49a"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "shared/wire-areas.json",
+        "state": "present",
+        "sha256": "fc5ef9efa8534cd0834cfaf9354ae7c3d7d76ca052f46cd33f7407b43baba504"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "c192afea41aaad33ad11c41db01e201809339d497408578e407363c60fde4c9f"
+      },
+      {
+        "path": "src/components/ComposerAttachments.tsx",
+        "state": "present",
+        "sha256": "9882c8aadae372450294b27f838dcb61205249a881d09a8b93d6d962685664db"
+      },
+      {
+        "path": "src/components/ComposerTools.tsx",
+        "state": "present",
+        "sha256": "7be42305c5fc15b197724c612024e2f8152db964eebedeab0e1292f80da326c5"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "7839956658fa47e93f1817a3e54c323bf9a8f6461525ff4f1e1abb996bf25ffb"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
+      },
+      {
+        "path": "src/components/MessageRows.tsx",
+        "state": "present",
+        "sha256": "cd504cdd03ebb37d5dc9bca0e0f9c46de0d2e2421c4b34aea4966645ebb74d54"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "63c434056c17c43fc7c22cc97ad6c23889fd53354acebc690d1796b96310381c"
+      },
+      {
+        "path": "src/lib/auto-grow.ts",
+        "state": "present",
+        "sha256": "cba88665ed32cac61d52b9be910ce1404379abd28a9040c085d928b4a1d03e32"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "fac91208b33426d62259ae75934a044e25bc59cb3bc5b951b948bcb3c3d5b119"
+      },
+      {
+        "path": "src/lib/design-outbox.browser.test.ts",
+        "state": "present",
+        "sha256": "149958346a220e1d5164873c26951e0d190ab70fb596bd5dda12253a2f9cc538"
+      },
+      {
+        "path": "src/lib/design-outbox.ts",
+        "state": "present",
+        "sha256": "59eb39d922b06bf1a2b6862441b17d7eacec22b5b54c9af3560725a041b76ba8"
+      },
+      {
+        "path": "src/lib/placeholder-fit.ts",
+        "state": "present",
+        "sha256": "7da622f90a055742930c5ebeffc439e2f49472ffadf9373bd0e547fedef2484e"
+      },
+      {
+        "path": "src/lib/plus-menu.ts",
+        "state": "present",
+        "sha256": "61c774b8ac7a7d02ae6ef6895b7f5b553be909449a9ccecaf196b6768fc249ba"
+      },
+      {
+        "path": "src/lib/transcript-kinds-rule.test.ts",
+        "state": "present",
+        "sha256": "b48e7c81e9bfa1eb6e42f208e02ae2434a2d97048fdd10cb6367f3d816461aec"
+      },
+      {
+        "path": "src/lib/transcript-kinds.ts",
+        "state": "present",
+        "sha256": "c8d29f98434c64783376e26df9fad57e5d268de0a3c7214d3059454135f271d6"
+      }
+    ],
+    "note": "Read in the code: both boxes share the mic, the + and auto-grow, start at one line, fit the placeholder, and stop at 22dvh on a phone (DesignCard.css). Drafts per box: coordinator.test.ts and design-outbox.browser.test.ts. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: one line when empty, five lines and returned words in full, a long text scrolling, on desktop and at 390x844. Dictation with a real microphone was never tried. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
+  "§chat.design-mode/commands": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "705dafe4037f32c27a5176c0bc50645596ee8e14dec31635b93e8579471a227c",
+    "wordsSha256": "87f97dd852e0852b4386409e2f952a671aca3af106861469e1bcd9cd13bb92b7",
+    "files": [
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "adf65ea9ef784004ba6a71bd974011cd31cf63ce70c2d9992a9aded071d89955"
+      },
+      {
+        "path": "server/commands-fuzz.test.ts",
+        "state": "present",
+        "sha256": "ec3833782a4c3ccdf2d9b0a913c659b1f865d04fdc94ead2f33dad7bb5ec6563"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "4a047223ddaedb9f0ec1de6c2e8843981fa157ade5484e94cd26667de5046feb"
+      },
+      {
+        "path": "server/commands-inventory/scan.ts",
+        "state": "present",
+        "sha256": "8a2ca88ead480308fc5d19da2a6f1cfe21d78d056cfa87d04718a7de2c56ad0b"
+      },
+      {
+        "path": "server/create-guide-growth.json",
+        "state": "present",
+        "sha256": "09d13a7c026d3dd0f4a4b60897e741e3dc73c1e123a2084476ebae39dae58b7d"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "106b1a6428569fed27399bd4cc3ddcf0d9c07f3c3a720804a9436c31af14489b"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "9689bc7f9aab4606d705ecab1460960102e6559a5a98ebfa11b56341622c9ccc"
+      },
+      {
+        "path": "shared/commands/design.ts",
+        "state": "present",
+        "sha256": "7c54ef21d38bc399f295c7132c9e8020ab7d345b8c51c1d022ea3826e85ef6ea"
+      },
+      {
+        "path": "shared/commands/other.ts",
+        "state": "present",
+        "sha256": "a713c1d0c96eba6e7f44d52a9f859ddc5474970b4c58d3656b5d1428240dc664"
+      },
+      {
+        "path": "src/card-toolkit/commands.gen.ts",
+        "state": "present",
+        "sha256": "8cdb65400062cc87054046574f2e6a2029822e17bdca23895f873e713d055976"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "fac91208b33426d62259ae75934a044e25bc59cb3bc5b951b948bcb3c3d5b119"
+      }
+    ],
+    "note": "Read in the code: both entries are in the catalogue under the names the promise gives; the inventory, catalogue and fuzz tests pass and docs/commands.md lists both. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
   "§chat.design-mode/coordinator": {
     "by": "the user (Land)",
     "at": "2026-12-15T21:10:02.143Z",
@@ -824,25 +1121,35 @@
   },
   "§chat.design-mode/coordinator-card": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:47:19.068Z",
-    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
-    "recordSha": "b9a20f1d7195daa9167f75ffb8328e9ccd8134c8a7a7adb6facf26f4bbb3ab21",
-    "wordsSha256": "fa451e45a44e6ef455566dcb5c760087557024b04b371c8ca5f14d6d8c425307",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "7e9a5e47aec2e545b7ae1b643b90ee61c7fc29587fb8d403a6fd9d6d2cfd6f69",
+    "wordsSha256": "78c0c073665090da34d993da36b022021087fe23fd7f8a16fd99fad73ed18be4",
     "files": [
+      {
+        "path": "server/chat-host.test.ts",
+        "state": "present",
+        "sha256": "bfa8ba2618e299dd96022d186887b9fffbcdeb357e7604ac1141987b67fa746f"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "0be5be9be417a6e2c2c82c9ca4140b1e1a26b49c3e3b15cff3799d2771a7ca61"
+      },
       {
         "path": "server/design/coordinator-routes.ts",
         "state": "present",
-        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82"
+        "sha256": "106b1a6428569fed27399bd4cc3ddcf0d9c07f3c3a720804a9436c31af14489b"
       },
       {
         "path": "server/design/coordinator.test.ts",
         "state": "present",
-        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+        "sha256": "ad8cf8f52b6fb98c31e3f34d9e5e0140e5e6ec1cd875570777b014e91336ac27"
       },
       {
         "path": "server/design/coordinator.ts",
         "state": "present",
-        "sha256": "999dcadf7fffcb1625584bbbc2bddaaa319f0247d2a265a66a3df72560afdaaf"
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
       },
       {
         "path": "src/components/DesignBrief.tsx",
@@ -852,47 +1159,57 @@
       {
         "path": "src/components/DesignCard.css",
         "state": "present",
-        "sha256": "07021ac1b42bf04b4defebbf7300bb7132d79e98fa618cd888c9cabbcb2f4c37"
+        "sha256": "7839956658fa47e93f1817a3e54c323bf9a8f6461525ff4f1e1abb996bf25ffb"
       },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "66a0e4fef6c98934e4e12db5bdb590d258ced5306d6d92c0d76af27f8c622daa"
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee"
       },
       {
         "path": "src/components/DesignCoordinator.tsx",
         "state": "present",
-        "sha256": "8d26c37b8793490e79896df604299b906182d2e8ee7131467c3b29f326660574"
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
       },
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "0046b84969bdd9fb48f1b0e516b91a0b59ab6568a2212636053a8c7276aada7d"
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82"
       }
     ],
-    "note": "Commits 98543263a and 0fe4c0f56 checked in a browser on a hermetic copy: with no note the Creative Director name and status sit on the bar's centre line beside Chat with the Creative Director; with a queued note both lines centre together; the bar keeps its height, and keeps the note's room when stacked on a narrow card."
+    "note": "chat-host.test.ts: a Creative Director at work reads as running; coordinator.test.ts: it reads as working until its turn ends. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: the status in the running copy. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.design-mode/delivery": {
     "by": "the user (Land)",
-    "at": "2026-12-15T21:10:02.143Z",
-    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
-    "recordSha": "717306ad4ba2c3061445c677575652aa381faabb8f8fcd157747617206f9c9c7",
-    "wordsSha256": "90e2600b9535f6e1dcf56709aa73fbef0e1decbc369e9998b3615be4c81f48e7",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "2670e55fe44f6797e7739f399f3b327ef263535d9c782dcc17b858e7bbfaff8c",
+    "wordsSha256": "879c073cf103f902598561e96236c972e018d59e944c8fbf536649ef76f37455",
     "files": [
       {
         "path": "server/chat-workers.ts",
         "state": "present",
-        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+        "sha256": "652daefe294f4dbac0fcafe1803db68c1a2096306e4cec5600690d3adf48f9f2"
       },
       {
         "path": "server/design/batch.test.ts",
         "state": "present",
-        "sha256": "107c04d82e052835cd1308e68777589733fd71ab95b66caba6995fa0fbf16bbe"
+        "sha256": "a571d7ccfef86468c1a9ceb408195a4444e17ccf2a21ff8c52520bb47fcf7017"
       },
       {
         "path": "server/design/batch.ts",
         "state": "present",
-        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+        "sha256": "6879295584a4976c0fba870c3c732b85c6e18a963068495ee7c08d78f20f447c"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "ad8cf8f52b6fb98c31e3f34d9e5e0140e5e6ec1cd875570777b014e91336ac27"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
       },
       {
         "path": "server/design/pictures.ts",
@@ -902,35 +1219,55 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
       },
       {
         "path": "server/design/setup-change.ts",
         "state": "present",
-        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+        "sha256": "6e82b260621b754c201d30ad172de8dcb06eb68668c88d95bb81e33f3ca376df"
       },
       {
         "path": "server/design/store.ts",
         "state": "present",
-        "sha256": "2cd79e329fa5550a07e67f022dfa789e0fd532a139798ee55016506c6bf0b730"
+        "sha256": "e2f1fcf81fa2c4dcffb1432d187242101ea5aae099b8b1fe285607cfda4512a8"
       },
       {
         "path": "server/design/tools.ts",
         "state": "present",
-        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+        "sha256": "2c96cd582925be97ee9ed6a65d2d4c7abeff45b1269e88ef1bbc842428fb0bd6"
+      },
+      {
+        "path": "server/design/waiting.test.ts",
+        "state": "present",
+        "sha256": "d4b17cc46dce4e15eaa4fd36cc24eda5fdb7285339d808d3f4ffcfde9cc2ce89"
+      },
+      {
+        "path": "server/design/waiting.ts",
+        "state": "present",
+        "sha256": "f475b42b6c89950f44d2edf6c5e9cacb97ba79844f41e3e6898c8e105e9191b8"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee"
       },
       {
         "path": "src/components/DesignCoordinator.tsx",
         "state": "present",
-        "sha256": "8d26c37b8793490e79896df604299b906182d2e8ee7131467c3b29f326660574"
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
       },
       {
         "path": "src/components/DesignOpen.tsx",
         "state": "present",
-        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82"
       }
     ],
-    "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+    "note": "Read in the code: waiting.ts hands over one message at a time per target. Tests: order, two at once to an ended session start it once, a page sent back goes ahead, messages wait through a crash's resumed turn. The crash was tested with a stand-in session only. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: several messages in a row going one at a time. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.design-mode/describers": {
     "by": "the user (Land)",
@@ -1489,10 +1826,10 @@
   },
   "§chat.design-mode/main-chat": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:47:19.068Z",
-    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
-    "recordSha": "a208952936499ca25c079e0b59339f6064c244ff5622f8e569b296f10236778d",
-    "wordsSha256": "6eec04612843f658d1ad28ab37bcb16d7349f87b9f7e8e42d44399237c4d5482",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "a755686e43b4cad83d8cb8b8e07be7d4af8d9b808fd7e43068a2b24230b6ffe2",
+    "wordsSha256": "203b88705a71d3f0465916e02e2eb0ded16b23ba2bbcde92d89509541ed65771",
     "files": [
       {
         "path": "pi-config/extensions/mode/vis/lookbook-passing-on.md",
@@ -1507,17 +1844,17 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/design/coordinator.test.ts",
         "state": "present",
-        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+        "sha256": "ad8cf8f52b6fb98c31e3f34d9e5e0140e5e6ec1cd875570777b014e91336ac27"
       },
       {
         "path": "server/design/coordinator.ts",
         "state": "present",
-        "sha256": "999dcadf7fffcb1625584bbbc2bddaaa319f0247d2a265a66a3df72560afdaaf"
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
       },
       {
         "path": "server/design/own-images.ts",
@@ -1562,7 +1899,7 @@
       {
         "path": "server/design/tools.ts",
         "state": "present",
-        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+        "sha256": "2c96cd582925be97ee9ed6a65d2d4c7abeff45b1269e88ef1bbc842428fb0bd6"
       },
       {
         "path": "server/design/versions.ts",
@@ -1570,12 +1907,17 @@
         "sha256": "74aeb24219cb433e45810cdb29e99ecef2e3b2044175df7aa0afe31231f519f4"
       },
       {
+        "path": "server/design/waiting.ts",
+        "state": "present",
+        "sha256": "f475b42b6c89950f44d2edf6c5e9cacb97ba79844f41e3e6898c8e105e9191b8"
+      },
+      {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "66a0e4fef6c98934e4e12db5bdb590d258ced5306d6d92c0d76af27f8c622daa"
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee"
       }
     ],
-    "note": "Server commit 98543263a on a hermetic copy: lookbook read and edit on a Setup card list each designer with its effort, mark an unpicked one as having no effort picked, and add a line naming every designer still without one; setup-change tests pass."
+    "note": "coordinator.test.ts: what the main chat passed on and never arrived is told in its next lookbook call, once, and a call that fails leaves it. Tests only, never seen live. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.design-mode/model-picker": {
     "by": "the user (Land)",
@@ -1799,20 +2141,20 @@
   },
   "§chat.design-mode/own-images": {
     "by": "the user (Land)",
-    "at": "2026-12-15T21:10:02.143Z",
-    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
-    "recordSha": "c339e75a306e8681e0d6914eca57484431ded90ec2a01cb32b678dce84cc3c8a",
-    "wordsSha256": "6d80985cc5e247dce34d26eaeed0c84f9f62207274d28b27660ce39f81734456",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "410a45bb41bd668fde692192c3c38fc9a68007afb235cf0d95351b51281084e9",
+    "wordsSha256": "7c457b695d7bb1f49852add746edcb978955e0b02ce0b18b7d485c5086416eb6",
     "files": [
       {
         "path": "pi-config/extensions/mode/design/coordinator.md",
         "state": "present",
-        "sha256": "f38a8c4828fe9d6897da1d461c4f3af53e08b2df6dc0342d89f723ca4a80178f"
+        "sha256": "dcdf6b9c927631713824afded9d39257c74045bbac74d2c031d2d7b2d22e836a"
       },
       {
         "path": "server/attachments.ts",
         "state": "present",
-        "sha256": "d253f7b496b06fce6c15ac4712c31ea801961527e863c0e9dd47b94e33154017"
+        "sha256": "fca7fbf1be00be9cc10ba21f8be3c559b14bc37bbcc23328a6242c0248ad2a98"
       },
       {
         "path": "server/design/asset-routes.ts",
@@ -1825,19 +2167,29 @@
         "sha256": "85c6d41baa09bf4278a081c4d1fd0a746617cd91e75e1e9d10f0beaa3ac447be"
       },
       {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "a571d7ccfef86468c1a9ceb408195a4444e17ccf2a21ff8c52520bb47fcf7017"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "6879295584a4976c0fba870c3c732b85c6e18a963068495ee7c08d78f20f447c"
+      },
+      {
         "path": "server/design/coordinator-routes.ts",
         "state": "present",
-        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82"
+        "sha256": "106b1a6428569fed27399bd4cc3ddcf0d9c07f3c3a720804a9436c31af14489b"
       },
       {
         "path": "server/design/coordinator.ts",
         "state": "present",
-        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
       },
       {
         "path": "server/design/describe.ts",
         "state": "present",
-        "sha256": "d27324844def19af567219ea064ad8338a156122ba52f8ba99418e4b21d3254d"
+        "sha256": "4efc1ac60bbd313d8f3d1be42cf9a9e806303e9549c07d1f6121ee4b4a76bf93"
       },
       {
         "path": "server/design/material.test.ts",
@@ -1860,9 +2212,14 @@
         "sha256": "a873de42eda747ccb2a634f0066039b7d59bb706f04cd5809cf630f810ce2f24"
       },
       {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
+      },
+      {
         "path": "server/design/setup-change.ts",
         "state": "present",
-        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+        "sha256": "6e82b260621b754c201d30ad172de8dcb06eb68668c88d95bb81e33f3ca376df"
       },
       {
         "path": "server/design/tell-images.test.ts",
@@ -1872,7 +2229,7 @@
       {
         "path": "server/design/tools.ts",
         "state": "present",
-        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+        "sha256": "2c96cd582925be97ee9ed6a65d2d4c7abeff45b1269e88ef1bbc842428fb0bd6"
       },
       {
         "path": "server/tours/darkroom-child.ts",
@@ -1897,25 +2254,45 @@
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+        "sha256": "76df096e9c52480920fb737eef8c7ea9433c3545e66b3c179e7b6b91b5dab822"
+      },
+      {
+        "path": "src/components/ComposerAttachments.tsx",
+        "state": "present",
+        "sha256": "9882c8aadae372450294b27f838dcb61205249a881d09a8b93d6d962685664db"
+      },
+      {
+        "path": "src/components/ComposerTools.tsx",
+        "state": "present",
+        "sha256": "7be42305c5fc15b197724c612024e2f8152db964eebedeab0e1292f80da326c5"
       },
       {
         "path": "src/components/DesignBriefImages.tsx",
         "state": "present",
-        "sha256": "99eec57dca74def06e4727e0e6e98a7c68204960f7964ce69d3fa6984b26780f"
+        "sha256": "b82bb0333aa339ebc956dd45448e7d05f2fe89969a43ea92f59d80e4c01a01e5"
       },
       {
         "path": "src/components/DesignCoordinator.tsx",
         "state": "present",
-        "sha256": "8d26c37b8793490e79896df604299b906182d2e8ee7131467c3b29f326660574"
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignSetupControls.tsx",
+        "state": "present",
+        "sha256": "b0aa73731c4708ba7217ca92fc104aba9f01d63018642c3cc8c660ecca2bd516"
       },
       {
         "path": "src/lib/design-brief.ts",
         "state": "present",
-        "sha256": "e5cccabda76a323ca5d8ea3461a9c6a98d640d10362c7c674f3af6177201cd3a"
+        "sha256": "c1967a580e14ae5fbf605ed1b8a263c8776f5e9da62fc0583d98f5a43fb9f2d5"
+      },
+      {
+        "path": "src/lib/images.ts",
+        "state": "present",
+        "sha256": "5498913cf341ef559e986cb87fdd1859d5276558fa4004b7bda698221c23250e"
       }
     ],
-    "note": "read against the code at 6b63baccb after the queue's review: removals now free a place before the three-file limit, one edit changing material and skills carries both tells, the shared folder's read is one safe-read for pictures and written files; unit tier 19,150 pass, builds green."
+    "note": "Read in the code: 8 MB for each image in these boxes and 8 to a message. batch.test.ts and coordinator.test.ts: attached images join the chat's set and go with the message. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: a picture on a Creative Director whose model reads pictures and on one whose model doesn't. Not verified: a design on a model that reads pictures. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.design-mode/prompt-history": {
     "by": "the user (Land)",
@@ -2004,15 +2381,20 @@
   },
   "§chat.design-mode/setup-card": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:47:19.068Z",
-    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
-    "recordSha": "786ff323f3a01c718c76c2035b2b9acd30924b0495f9b824ac38448d03de021e",
-    "wordsSha256": "634ac397a6bbe5e631d5cb688f4e89d0887b2ff8ab1b4fc2d73666357168b228",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "36b8983f60c24a3fbbb37cf517e5881a0edb4c10a2ff552f5ce31c6982cfabb4",
+    "wordsSha256": "ac143a0cd29702c9a9aca192c31319b6d74661a1166361a3cd42e99edf7edc80",
     "files": [
       {
         "path": "pi-config/extensions/mode/vis/lookbook-setup.md",
         "state": "present",
         "sha256": "ddac3f9f85803935c990ff99b922c47296d0b91d6e324aa4383536ef2c5d7d9b"
+      },
+      {
+        "path": "server/design/asset-routes.ts",
+        "state": "present",
+        "sha256": "48a08c072fccdec1110fa5c1fc5dd67be09ae2c22b14a25c12dbe30f257332bb"
       },
       {
         "path": "server/design/material.test.ts",
@@ -2027,7 +2409,7 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "46b952c219e54af990ed32d63ad55d852b4e5da1b7d1c657bd5523850fbc4f94"
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
       },
       {
         "path": "server/design/setup-change.test.ts",
@@ -2052,12 +2434,12 @@
       {
         "path": "server/design/store.ts",
         "state": "present",
-        "sha256": "2cd79e329fa5550a07e67f022dfa789e0fd532a139798ee55016506c6bf0b730"
+        "sha256": "e2f1fcf81fa2c4dcffb1432d187242101ea5aae099b8b1fe285607cfda4512a8"
       },
       {
         "path": "server/design/tools.ts",
         "state": "present",
-        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+        "sha256": "2c96cd582925be97ee9ed6a65d2d4c7abeff45b1269e88ef1bbc842428fb0bd6"
       },
       {
         "path": "server/harness/state-kinds.test.ts",
@@ -2072,7 +2454,17 @@
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "ea45bfb7a0f47b20bb1d5beaac2c2b0cf06049abdd68b6a6722c465211742527"
+        "sha256": "76df096e9c52480920fb737eef8c7ea9433c3545e66b3c179e7b6b91b5dab822"
+      },
+      {
+        "path": "src/components/ComposerAttachments.tsx",
+        "state": "present",
+        "sha256": "9882c8aadae372450294b27f838dcb61205249a881d09a8b93d6d962685664db"
+      },
+      {
+        "path": "src/components/ComposerTools.tsx",
+        "state": "present",
+        "sha256": "7be42305c5fc15b197724c612024e2f8152db964eebedeab0e1292f80da326c5"
       },
       {
         "path": "src/components/DesignBrief.tsx",
@@ -2082,17 +2474,17 @@
       {
         "path": "src/components/DesignBriefImages.tsx",
         "state": "present",
-        "sha256": "99eec57dca74def06e4727e0e6e98a7c68204960f7964ce69d3fa6984b26780f"
+        "sha256": "b82bb0333aa339ebc956dd45448e7d05f2fe89969a43ea92f59d80e4c01a01e5"
       },
       {
         "path": "src/components/DesignCard.css",
         "state": "present",
-        "sha256": "07021ac1b42bf04b4defebbf7300bb7132d79e98fa618cd888c9cabbcb2f4c37"
+        "sha256": "7839956658fa47e93f1817a3e54c323bf9a8f6461525ff4f1e1abb996bf25ffb"
       },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "66a0e4fef6c98934e4e12db5bdb590d258ced5306d6d92c0d76af27f8c622daa"
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee"
       },
       {
         "path": "src/components/DesignMaterial.tsx",
@@ -2102,7 +2494,7 @@
       {
         "path": "src/components/DesignSetupControls.tsx",
         "state": "present",
-        "sha256": "08486db97e7142609eb725be554c7ed8f9e52d26c01854ee64a0b2a6e18ac51b"
+        "sha256": "b0aa73731c4708ba7217ca92fc104aba9f01d63018642c3cc8c660ecca2bd516"
       },
       {
         "path": "src/components/DesignSkills.tsx",
@@ -2110,14 +2502,24 @@
         "sha256": "99a10a754f48850af4d788d1a1ef21d9bdd33f424426ebb6e9974a13385e0d18"
       },
       {
+        "path": "src/components/VoiceInput.tsx",
+        "state": "present",
+        "sha256": "b2bec1c4271fd52d09f8e31cf8705af7a9be3964bf70cb1c75494bdf522e5680"
+      },
+      {
+        "path": "src/lib/auto-grow.ts",
+        "state": "present",
+        "sha256": "cba88665ed32cac61d52b9be910ce1404379abd28a9040c085d928b4a1d03e32"
+      },
+      {
         "path": "src/lib/design-api.ts",
         "state": "present",
-        "sha256": "d7283a8152eeb0b551cc9a0a14ea3cf41f24b30d063f6c59f4bf39c54057575d"
+        "sha256": "fac91208b33426d62259ae75934a044e25bc59cb3bc5b951b948bcb3c3d5b119"
       },
       {
         "path": "src/lib/design-brief.ts",
         "state": "present",
-        "sha256": "7e1df26c06b2b5425ae48d51dbac35e708e8771e10de33a68a8aacd05d9339db"
+        "sha256": "c1967a580e14ae5fbf605ed1b8a263c8776f5e9da62fc0583d98f5a43fb9f2d5"
       },
       {
         "path": "src/lib/design-material.ts",
@@ -2132,7 +2534,7 @@
       {
         "path": "src/lib/design-setup-view.ts",
         "state": "present",
-        "sha256": "3e0c7e265aed46930857a6d2954c5f8387484ac9c1afdcab55545768178d88a4"
+        "sha256": "3e0f3128755f6e1e808f003d9bb3a14fc80fec118f8e0c85ac9b4842df90ef45"
       },
       {
         "path": "src/lib/design-skills.ts",
@@ -2147,15 +2549,15 @@
       {
         "path": "src/lib/design-ui.test.ts",
         "state": "present",
-        "sha256": "2d4767c6b04792c6b5689a90ab3dafe7fcd718831853b7cf45d0959658fac6c4"
+        "sha256": "48df9db2def422a11f1a2d04a5f7c45c3eb6842deb282756760f657a1c009aa7"
       },
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "0046b84969bdd9fb48f1b0e516b91a0b59ab6568a2212636053a8c7276aada7d"
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82"
       }
     ],
-    "note": "Commits 98543263a, 0fe4c0f56 and 6d05bc51b checked in a browser on a hermetic copy: a new card ticks no style and no effort, Start Creative Director waits with Pick an effort for the model (the server refuses the same), the Models and directions section stays on the card while the brief is prepared and on the brief, the Creative Director's model fixed once started, read only after Start under the Design Brief row, and a run stopped before its designs started says so instead."
+    "note": "Read in the code: the request editor has the mic and + beside its box, grows with its text, adds images before it saves, and on a failure stays open and says nothing was saved. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: the editor at desktop and phone width, one line when empty and five lines in full. The rest of the card is unchanged and was not checked again. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat.design-mode/skills": {
     "by": "the user (Land)",
@@ -2309,10 +2711,10 @@
   },
   "§chat.design-mode/steady-cards": {
     "by": "the user (Land)",
-    "at": "2026-12-21T17:47:19.068Z",
-    "commit": "63dff5b9aa50a8131e4cd539d9e6d4606d7f59ba",
-    "recordSha": "8880b60b98d25af637618feb86dd289a5196d99e7139de13065f01a62360ef00",
-    "wordsSha256": "e962e47bb9deb4a791c9f01e47d43d2290bff7f2a2e36242bdf74464482a6416",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "6e3fc3ec987cb1df50df120e42bb29e0f9a1f32ba895ea03bd5603b753061ba5",
+    "wordsSha256": "4d7fc6e419ebda10d1f6952cbe72c8aab294f84c215348d2d8910bf16629a8b5",
     "files": [
       {
         "path": "scripts/e2e/transcript-follow.mjs",
@@ -2322,12 +2724,12 @@
       {
         "path": "server/design/batch.test.ts",
         "state": "present",
-        "sha256": "e4c6e979f410091561e1ccc2049bc2e9806891486a936614d3de721357bb57c7"
+        "sha256": "a571d7ccfef86468c1a9ceb408195a4444e17ccf2a21ff8c52520bb47fcf7017"
       },
       {
         "path": "server/design/batch.ts",
         "state": "present",
-        "sha256": "2a4a794d3d04941f2a1d3a51b6a69c16c8226c1367cdfc8b5fcfe345a55819e1"
+        "sha256": "6879295584a4976c0fba870c3c732b85c6e18a963068495ee7c08d78f20f447c"
       },
       {
         "path": "server/design/live-route.test.ts",
@@ -2342,7 +2744,7 @@
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "fdfc72a82e0fed240ce0e361364be7f8951a183b392116c01f14b97119dbd83d"
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
       },
       {
         "path": "src/components/DesignBrief.css",
@@ -2357,12 +2759,12 @@
       {
         "path": "src/components/DesignCard.css",
         "state": "present",
-        "sha256": "07021ac1b42bf04b4defebbf7300bb7132d79e98fa618cd888c9cabbcb2f4c37"
+        "sha256": "7839956658fa47e93f1817a3e54c323bf9a8f6461525ff4f1e1abb996bf25ffb"
       },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "66a0e4fef6c98934e4e12db5bdb590d258ced5306d6d92c0d76af27f8c622daa"
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee"
       },
       {
         "path": "src/components/DesignCardFoot.tsx",
@@ -2377,22 +2779,22 @@
       {
         "path": "src/components/DesignGallery.tsx",
         "state": "present",
-        "sha256": "941a925678f9294552d882121f2a0a2f39605b44e16a17c0e9338abf9f2b2d68"
+        "sha256": "1d90f1519b1157faf74514c1376a942f103f42341697b62c5e2596ce12a2f15a"
       },
       {
         "path": "src/components/DesignOpen.tsx",
         "state": "present",
-        "sha256": "c4e80146bef02dc0ad8bd897e5fbba615aa613fe9f497d252edf3f8ac372dbe2"
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
       },
       {
         "path": "src/components/DesignSetupControls.tsx",
         "state": "present",
-        "sha256": "08486db97e7142609eb725be554c7ed8f9e52d26c01854ee64a0b2a6e18ac51b"
+        "sha256": "b0aa73731c4708ba7217ca92fc104aba9f01d63018642c3cc8c660ecca2bd516"
       },
       {
         "path": "src/components/Thread.tsx",
         "state": "present",
-        "sha256": "192678260dca4e1fba3d9c7fa2221b96b76a30c676dcac4ce8ecc629ac6e5970"
+        "sha256": "88339006cff230542e0b53f30b8d6ce73fc989c2f0864cd69d79052a11575b5a"
       },
       {
         "path": "src/lib/design-card-size.test.ts",
@@ -2442,17 +2844,432 @@
       {
         "path": "src/lib/transcript-kinds.ts",
         "state": "present",
-        "sha256": "d1b0ff188ef021c2d81eeed21e46bf7ab61b597076fa40c7d9d46280c7ed7f92"
+        "sha256": "c8d29f98434c64783376e26df9fad57e5d268de0a3c7214d3059454135f271d6"
       }
     ],
-    "note": "Commits 98543263a and 0fe4c0f56 checked in a browser on a hermetic copy: the Creative Director's bar keeps its height with or without a note, and the picks rows keep their heights and open state from the preparing state to the brief to the designs."
+    "note": "Read in the code: the open view's message box grows with its text. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: the head above it stays in place as it grows. Shrinking after Send was read in the code only. The rest of the promise is unchanged and was not checked again. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
+  "§chat.design-mode/stop-remove": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "bd24b5b6c55d7888aed2ccf268ca47816d38f0ce0b48d5583956a73cbb41a027",
+    "wordsSha256": "3dbac2a30e65ef912d9efe7c9a4c11935d932e31100dfd3515d161bf0009b22a",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "a571d7ccfef86468c1a9ceb408195a4444e17ccf2a21ff8c52520bb47fcf7017"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "6879295584a4976c0fba870c3c732b85c6e18a963068495ee7c08d78f20f447c"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "ad8cf8f52b6fb98c31e3f34d9e5e0140e5e6ec1cd875570777b014e91336ac27"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
+      },
+      {
+        "path": "server/design/live.ts",
+        "state": "present",
+        "sha256": "f367b1991f52bb8f9b5011c745a732c1dfd700d3a3e0ec7da3130069d2d6a823"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
+      },
+      {
+        "path": "server/design/store.ts",
+        "state": "present",
+        "sha256": "e2f1fcf81fa2c4dcffb1432d187242101ea5aae099b8b1fe285607cfda4512a8"
+      },
+      {
+        "path": "server/design/waiting.ts",
+        "state": "present",
+        "sha256": "f475b42b6c89950f44d2edf6c5e9cacb97ba79844f41e3e6898c8e105e9191b8"
+      },
+      {
+        "path": "shared/commands/design.ts",
+        "state": "present",
+        "sha256": "7c54ef21d38bc399f295c7132c9e8020ab7d345b8c51c1d022ea3826e85ef6ea"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "76df096e9c52480920fb737eef8c7ea9433c3545e66b3c179e7b6b91b5dab822"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "7839956658fa47e93f1817a3e54c323bf9a8f6461525ff4f1e1abb996bf25ffb"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignGallery.tsx",
+        "state": "present",
+        "sha256": "1d90f1519b1157faf74514c1376a942f103f42341697b62c5e2596ce12a2f15a"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "fac91208b33426d62259ae75934a044e25bc59cb3bc5b951b948bcb3c3d5b119"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "48df9db2def422a11f1a2d04a5f7c45c3eb6842deb282756760f657a1c009aa7"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82"
+      }
+    ],
+    "note": "Read in the code: Stop, Remove and Retry give back everything still waiting. batch.test.ts covers each keeping every word. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: Stop with messages waiting. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
+  "§chat.design-mode/storage": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "60eff2406706a1e89d7343173701e5f400caa3e62fc654160e855c02b490800e",
+    "wordsSha256": "5a2617936e0166382a327a4acedf736a715f3b802f4250f314243212a1abbf0b",
+    "files": [
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "6879295584a4976c0fba870c3c732b85c6e18a963068495ee7c08d78f20f447c"
+      },
+      {
+        "path": "server/design/box-drafts.ts",
+        "state": "present",
+        "sha256": "4cb23d7b92807ac839f1e6fd93a5de8f92c8bd89fe3a43707f5f461fc3f3e55c"
+      },
+      {
+        "path": "server/design/history.ts",
+        "state": "present",
+        "sha256": "c7eb9555bef5f297df0e949870af56d51fcae5d83281c6b889ecced50c53510e"
+      },
+      {
+        "path": "server/design/store.ts",
+        "state": "present",
+        "sha256": "e2f1fcf81fa2c4dcffb1432d187242101ea5aae099b8b1fe285607cfda4512a8"
+      },
+      {
+        "path": "server/design/views.ts",
+        "state": "present",
+        "sha256": "c4d1ebb09daeffeb20700e822225f71bb381fdd90cc34318ac100939eaee536d"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
+      },
+      {
+        "path": "server/session-share-designs.ts",
+        "state": "present",
+        "sha256": "90a9521c952f34d7921ad6e16199c17cc2adc7e85ca4488bf0abb88442a44be6"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
+      }
+    ],
+    "note": "Read in the code: waiting messages are in the chat's state.json and unsent boxes are kept per box. coordinator.test.ts and batch.test.ts: both outlive a restart of Sova. Tests only. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
+  "§chat.design-mode/waiting-handover": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "4a9fe1c3e5cdf61c2007408abd3b9de8b97b09843946ba83b0aa513c2c36417c",
+    "wordsSha256": "89d1ff660cd6c55553d5c285ae2d5885af2613ae79d0fa193e9720ecd230182d",
+    "files": [
+      {
+        "path": "server/attachments.ts",
+        "state": "present",
+        "sha256": "fca7fbf1be00be9cc10ba21f8be3c559b14bc37bbcc23328a6242c0248ad2a98"
+      },
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "a571d7ccfef86468c1a9ceb408195a4444e17ccf2a21ff8c52520bb47fcf7017"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "6879295584a4976c0fba870c3c732b85c6e18a963068495ee7c08d78f20f447c"
+      },
+      {
+        "path": "server/design/box-drafts.ts",
+        "state": "present",
+        "sha256": "4cb23d7b92807ac839f1e6fd93a5de8f92c8bd89fe3a43707f5f461fc3f3e55c"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "106b1a6428569fed27399bd4cc3ddcf0d9c07f3c3a720804a9436c31af14489b"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "ad8cf8f52b6fb98c31e3f34d9e5e0140e5e6ec1cd875570777b014e91336ac27"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
+      },
+      {
+        "path": "server/design/lookbook-words.test.ts",
+        "state": "present",
+        "sha256": "b01e99f7f9c8e08bfc2be62c7786bead3aa952a322ba8ecdfe0e88f5ea69ac28"
+      },
+      {
+        "path": "server/design/routes-words.ts",
+        "state": "present",
+        "sha256": "07d16e37af28fcf5eb786b63a38a644126faa127a300910cbbd1719d57e4b37a"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
+      },
+      {
+        "path": "server/design/store.ts",
+        "state": "present",
+        "sha256": "e2f1fcf81fa2c4dcffb1432d187242101ea5aae099b8b1fe285607cfda4512a8"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "2c96cd582925be97ee9ed6a65d2d4c7abeff45b1269e88ef1bbc842428fb0bd6"
+      },
+      {
+        "path": "server/design/transcript.ts",
+        "state": "present",
+        "sha256": "cddc8d203c7d91447a33499ecfd1871483aa3cb99bac237374b311eec54e02b6"
+      },
+      {
+        "path": "server/design/waiting.test.ts",
+        "state": "present",
+        "sha256": "d4b17cc46dce4e15eaa4fd36cc24eda5fdb7285339d808d3f4ffcfde9cc2ce89"
+      },
+      {
+        "path": "server/design/waiting.ts",
+        "state": "present",
+        "sha256": "f475b42b6c89950f44d2edf6c5e9cacb97ba79844f41e3e6898c8e105e9191b8"
+      },
+      {
+        "path": "server/session-holds.ts",
+        "state": "present",
+        "sha256": "2b2b1067e9f11a2f5b1e5afcb021b0451dd7d6c0f680d2c2532e246131c08f0d"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "76df096e9c52480920fb737eef8c7ea9433c3545e66b3c179e7b6b91b5dab822"
+      },
+      {
+        "path": "shared/lookbook-words.ts",
+        "state": "present",
+        "sha256": "308c1ccd5014ed57c269b0b2b49ecf4b293a9456e55a020877e71130f0d0a49a"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "c192afea41aaad33ad11c41db01e201809339d497408578e407363c60fde4c9f"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
+      },
+      {
+        "path": "src/components/DesignWaiting.tsx",
+        "state": "present",
+        "sha256": "b77b9085f1914abe17cbfc98a919ca6ba4aa2b3bd70ed05eef567c39bbd4023a"
+      },
+      {
+        "path": "src/components/MessageRows.tsx",
+        "state": "present",
+        "sha256": "cd504cdd03ebb37d5dc9bca0e0f9c46de0d2e2421c4b34aea4966645ebb74d54"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "fac91208b33426d62259ae75934a044e25bc59cb3bc5b951b948bcb3c3d5b119"
+      },
+      {
+        "path": "src/lib/design-outbox.browser.test.ts",
+        "state": "present",
+        "sha256": "149958346a220e1d5164873c26951e0d190ab70fb596bd5dda12253a2f9cc538"
+      },
+      {
+        "path": "src/lib/design-outbox.ts",
+        "state": "present",
+        "sha256": "59eb39d922b06bf1a2b6862441b17d7eacec22b5b54c9af3560725a041b76ba8"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82"
+      }
+    ],
+    "note": "Read in the code (waiting.ts, design-outbox.ts): one hand-over at a time, given back with its reason, never both delivered and given back. Tests cover a failed turn, a page fixed first, removed and undelivered messages of others and who is told, Refines, images, returned words outliving a reload. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: Stop with messages and a Refine waiting, another Creative Director taking over. Tests only: a server restart with messages waiting, the senders being told. Not verified: a design on a model that reads pictures. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
+  "§chat.design-mode/waiting-messages": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "8961cb541f1438fe7d99ae3022561bca8eac50a984f70776fc7530863142834a",
+    "wordsSha256": "ad4f281ae3819e3f35a84a47954d924ea28e80ff8a95dd5f8ac973ad21c77142",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "a571d7ccfef86468c1a9ceb408195a4444e17ccf2a21ff8c52520bb47fcf7017"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "6879295584a4976c0fba870c3c732b85c6e18a963068495ee7c08d78f20f447c"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "106b1a6428569fed27399bd4cc3ddcf0d9c07f3c3a720804a9436c31af14489b"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "ad8cf8f52b6fb98c31e3f34d9e5e0140e5e6ec1cd875570777b014e91336ac27"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
+      },
+      {
+        "path": "server/design/routes-words.ts",
+        "state": "present",
+        "sha256": "07d16e37af28fcf5eb786b63a38a644126faa127a300910cbbd1719d57e4b37a"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "46a707a546a84ad6809c4bdc5c953f511cab2ccbcebbfb6d79d9c5d67e94607b"
+      },
+      {
+        "path": "server/design/store.ts",
+        "state": "present",
+        "sha256": "e2f1fcf81fa2c4dcffb1432d187242101ea5aae099b8b1fe285607cfda4512a8"
+      },
+      {
+        "path": "server/design/waiting.test.ts",
+        "state": "present",
+        "sha256": "d4b17cc46dce4e15eaa4fd36cc24eda5fdb7285339d808d3f4ffcfde9cc2ce89"
+      },
+      {
+        "path": "server/design/waiting.ts",
+        "state": "present",
+        "sha256": "f475b42b6c89950f44d2edf6c5e9cacb97ba79844f41e3e6898c8e105e9191b8"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "76df096e9c52480920fb737eef8c7ea9433c3545e66b3c179e7b6b91b5dab822"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "1de9281c6afaccc18707060134bc8d33a2bbf4f7ca4983b4e4e61b1319f32fee"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
+      },
+      {
+        "path": "src/components/DesignWaiting.tsx",
+        "state": "present",
+        "sha256": "b77b9085f1914abe17cbfc98a919ca6ba4aa2b3bd70ed05eef567c39bbd4023a"
+      },
+      {
+        "path": "src/components/MessageRows.tsx",
+        "state": "present",
+        "sha256": "cd504cdd03ebb37d5dc9bca0e0f9c46de0d2e2421c4b34aea4966645ebb74d54"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "63c434056c17c43fc7c22cc97ad6c23889fd53354acebc690d1796b96310381c"
+      },
+      {
+        "path": "src/lib/design-outbox.browser.test.ts",
+        "state": "present",
+        "sha256": "149958346a220e1d5164873c26951e0d190ab70fb596bd5dda12253a2f9cc538"
+      },
+      {
+        "path": "src/lib/design-outbox.ts",
+        "state": "present",
+        "sha256": "59eb39d922b06bf1a2b6862441b17d7eacec22b5b54c9af3560725a041b76ba8"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82"
+      },
+      {
+        "path": "src/lib/queue-actions.ts",
+        "state": "present",
+        "sha256": "1d51d29a7fcabb7927861f3f31793b54ef4166160980fa2fb5788aa45b17f2aa"
+      }
+    ],
+    "note": "Read in the code (design-outbox.ts, DesignWaiting.tsx, waiting.ts): the box empties and the row shows at once, every Queued row has Remove, typed words come back ahead of newer text with the reason, others' words never enter the box. Tests cover each. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: rows at once in both chats, Remove by mouse and touch, a removal seen in another page. Remove on another sender's row: tests only. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§chat/design-mode": {
     "by": "the user (Land)",
-    "at": "2026-12-15T21:10:02.143Z",
-    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
     "recordSha": "887204e6866b99d13c8295faacba98f37feed7636ef92092dce3cf017ecf6dd7",
-    "wordsSha256": "df2306df9a10dcc5302404b1cb185c19b9b5d3e537455e12c1d2af465b52d96a",
+    "wordsSha256": "59a6453915efa0604b255ca414b74b7bb423f761bab8e8136eacfe589fd653f9",
     "files": [
       {
         "path": "agents/modes/design/overview.md",
@@ -2462,19 +3279,19 @@
       {
         "path": "agents/modes/overview.md",
         "state": "present",
-        "sha256": "9a3ef95357969e12ad09385805cca82c137e5a495b81138e5061c61b03523c36"
+        "sha256": "1c50125da0b9339e24e9680ecc7c11d1719e868a3c71905954643e965d5d6657"
       },
       {
         "path": "pi-config/extensions/mode/README.md",
         "state": "present",
-        "sha256": "4e65de8a49c2035ce9c594806e3c197667910ade782d6b28b84ea8d19a242c11"
+        "sha256": "92d26cb695e79870bd0c3dc4553bd93ef4731956ed1ab38609ce1329cf7b437a"
       },
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+        "sha256": "76df096e9c52480920fb737eef8c7ea9433c3545e66b3c179e7b6b91b5dab822"
       }
     ],
-    "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+    "note": "The overview's list of what it owns names waiting messages, and the two new promises it points to are in this draft. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   }
 }

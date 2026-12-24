@@ -167,8 +167,9 @@ are kept, and what the foot and its model indicator show.
   opened list of commands in a window as low as 320px. The lines above the box (held notes, staged answers, notices) never
   shrink: several at once can still push the foot off. In a taller window none of this applies.
 - **Auto-grow.** The textarea grows from 1 line (44px) up to `--composer-max` (40vh), or less in a short window (above), then
-  scrolls. `field-sizing: content` handles it in Chromium. As a fallback, on input set
-  `style.height = "auto"` and then `style.height = scrollHeight + "px"`.
+  scrolls. `field-sizing: content` handles it in Chromium. As a fallback, whenever the text changes set
+  `style.height = "auto"` and then `style.height` to `scrollHeight` plus the box's own top and bottom
+  borders, in px.
 - **Keys.**
   - **Touch mode.** How the textarea was last pressed decides what `Enter` does. A `pointerdown`
     on it with `pointerType` "touch" turns touch mode on; a mouse or pen press turns it off.
@@ -516,7 +517,8 @@ belongs to, even in a workspace whose focused pane is another: **Attach images**
 extensions add, each extension's under its own title (§app.extensions/plus-menu). Everything else you can
 run lives in the command palette, which only `Ctrl/⌘+K` opens (§app.command-palette/opening) and
 which still lists these four among its actions (§app.command-palette/rows); undoing the last turn
-is the Timeline's Rewind (§chat.timeline/rewind). The button is the menu's trigger:
+is the Timeline's Rewind (§chat.timeline/rewind). In the Lookbook's boxes (§chat.design-mode/chat-with,
+§chat.design-mode/setup-card) the same `plus` opens this menu with **Attach images** alone. The button is the menu's trigger:
 `aria-haspopup="menu"`, `aria-controls="composer-flyout"`, and `aria-expanded` true while the
 flyout is open on this panel; clicking it again closes it. Its `aria-label` and its `title` are
 both "More Actions", with no key: the menu has none (§app.keyboard/hover-text).

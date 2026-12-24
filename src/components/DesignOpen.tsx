@@ -1,18 +1,20 @@
 import { createEffect, createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show, untrack } from "solid-js";
-import { Portal } from "solid-js/web";
 import { designDirectionLine, type DesignHistoryItem, type DesignRecord } from "../../shared/design";
 import type { ProviderWait } from "../../shared/provider-limits";
 import type { TranscriptItem } from "../../shared/protocol";
 import { foldedCalls, historyRows, mergeHistory } from "../lib/lookbook-history";
 import { createChatFold, type ChatFold } from "../lib/design-chat-fold";
 import { versionLabel } from "../lib/design-frame";
-import type { DesignOpener } from "../lib/design-history";
 import { createPageSlots } from "../lib/design-page-slots";
 import { designPageText, type DesignStore } from "../lib/design-store";
 import { createDesignWaits } from "../lib/design-waits";
 import { coordinatorOf, designHoldEnds, designIsBusy, designIsWriting, designNoteLine, designLatest, designEffortWord, designMeta, designQueuedLine, designReadsQueued, designStatusWord, designWaitLine, parentsLine } from "../lib/design-ui";
 import { useMinuteNow } from "../lib/minute-clock";
 import { DesignActionsMenu, designStatusTone, DesignTiles, designGrid, designWaiting, type DesignOpenTarget } from "./DesignCard";
+import { cameBackShort, outboxOf, waitingItem, type OutboxApi, type OutboxTarget } from "../lib/design-outbox";
+import { latestMessageRow } from "../lib/design-chat-bar";
+import { announce } from "../lib/ui-state";
+import { createWaitingChat, DesignWaitingRows, type WaitingChat } from "./DesignWaiting";
 import { DesignCoordinatorPanel, DesignMessageBox } from "./DesignCoordinator";
 import { DesignSealedFrame, DesignStreamFrame } from "./DesignFrame";
 import { WorkerTranscript } from "./SubagentPane";
@@ -75,7 +77,7 @@ function PageFrame(props: { d: DesignRecord; wait?: ProviderWait; version: numbe
  * The view's chat. Always mounted, so its typed words, its scroll place and its bar's line live as long
  * as the view: on a phone it starts folded to a bar (the newest message on one line) that shows it.
  */
-function ChatPane(props: { sessionFile?: string; host: string | null; name: string; author: string; streaming: boolean; children: any; note?: string; rows?: (items: TranscriptItem[]) => TranscriptItem[]; fold: ChatFold; empty: string }) {
+function ChatPane(props: { sessionFile?: string; host: string | null; name: string; author: string; streaming: boolean; children: any; note?: string; rows?: (items: TranscriptItem[]) => TranscriptItem[]; fold: ChatFold; empty: string; waiting: WaitingChat; problem: string }) {
   const id = createUniqueId();
   const line = createMemo(() => props.fold.line(props.author));
   let bar!: HTMLButtonElement;
@@ -97,13 +99,16 @@ function ChatPane(props: { sessionFile?: string; host: string | null; name: stri
       >
         <span class="visually-hidden">Show Chat: </span>
         <Icon name="chat" class="design-open-bar-icon" />
-        <Show when={line()} fallback={<span class="design-open-bar-text text-muted">{props.empty}</span>}>
-          {(l) => (
-            <>
-              <b class="design-open-bar-who">{l().who}</b>
-              <span class="design-open-bar-text">{l().text}</span>
-            </>
-          )}
+        {/* Folded, the box is out of sight: words that came back to it say so here, with why. */}
+        <Show when={!props.problem} fallback={<span class="design-open-bar-text field-error" title={props.problem}>{cameBackShort(props.problem)}</span>}>
+          <Show when={line()} fallback={<span class="design-open-bar-text text-muted">{props.empty}</span>}>
+            {(l) => (
+              <>
+                <b class="design-open-bar-who">{l().who}</b>
+                <span class="design-open-bar-text">{l().text}</span>
+              </>
+            )}
+          </Show>
         </Show>
         <Icon name="chevron-down" small class="design-open-bar-up" />
       </button>
@@ -128,21 +133,39 @@ function ChatPane(props: { sessionFile?: string; host: string | null; name: stri
           <Show
             when={props.sessionFile}
             keyed
-            fallback={
-              <div class="empty subagents-empty">
-                <p class="empty-body">Its session hasn't started yet. Your messages can wait until it does.</p>
-              </div>
-            }
+            fallback={<NoSessionYet waiting={props.waiting} author={props.author} onLatest={props.fold.onLatest} />}
           >
-            {(file) => <WorkerTranscript source={{ kind: "pi", path: file }} host={props.host} name={props.name} author={props.author} streaming={props.streaming} onContext={() => {}} rows={props.rows} onLatest={props.fold.onLatest} />}
+            {(file) => <WorkerTranscript source={{ kind: "pi", path: file }} host={props.host} name={props.name} author={props.author} streaming={props.streaming} onContext={() => {}} rows={props.rows} onLatest={props.fold.onLatest} waiting={props.waiting} />}
           </Show>
         </div>
         <Show when={props.note}>
           <p class="field-hint design-open-note">{props.note}</p>
         </Show>
-        <div class="composer design-open-composer">{props.children}</div>
+        {props.children}
       </div>
     </section>
+  );
+}
+
+/** A chat whose session has no file yet: what waits for it, or that it hasn't started. */
+function NoSessionYet(props: { waiting: WaitingChat; author: string; onLatest(row: TranscriptItem | undefined): void }) {
+  const rows = createMemo(() => props.waiting.rows([]));
+  createEffect(() => props.onLatest(latestMessageRow(rows().map(waitingItem), props.author)));
+  return (
+    <Show
+      when={rows().length > 0}
+      fallback={
+        <div class="empty subagents-empty">
+          <p class="empty-body">Its session hasn't started yet. Your messages can wait until it does.</p>
+        </div>
+      }
+    >
+      <section class="subagents-transcript pane" aria-label="Messages waiting" tabindex="0">
+        <div class="thread">
+          <DesignWaitingRows rows={rows()} chat={props.waiting} />
+        </div>
+      </section>
+    </Show>
   );
 }
 
@@ -173,6 +196,19 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
     return { rows: historyRows(items), folded: foldedCalls(items) };
   });
   const withPromptItems = (list: TranscriptItem[]) => mergeHistory(list, promptItems().rows, promptItems().folded);
+  // The box and what it sent belong to the design (or the Creative Director), not to this view.
+  const target: OutboxTarget = untrack(() => (props.target.kind === "design" ? { kind: "design", label: props.target.label } : { kind: "coordinator" }));
+  const saved = untrack(() => props.store.api);
+  const box = outboxOf(untrack(() => props.path), target, announce, {
+    load: () => saved.boxDraft(target).then((d) => ({ text: d.text, images: d.attachments })),
+    save: (d, leaving) => saved.saveBoxDraft(target, { text: d.text, attachments: d.images }, leaving),
+  });
+  const api: OutboxApi = {
+    send: (text, key, images) => (target.kind === "design" ? props.store.api.message(target.label, text, key, images) : props.store.api.coordinatorMessage(text, key, images)),
+    takeBack: (key) => props.store.api.takeBack(target, key),
+    refresh: () => props.store.refresh(),
+  };
+  const waiting = createWaitingChat({ box, api, waiting: () => (target.kind === "design" ? d()?.waiting : coordinator()?.waiting) ?? [], where: target.kind === "design" ? "chat" : "box" });
   const [hideChat, setHideChat] = createSignal(false);
   // Below 768px the chat folds to a bar instead, and every view starts folded: nothing is remembered.
   const chat = createChatFold();
@@ -232,6 +268,8 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
               </div>
               <ChatPane
                 fold={chat}
+                waiting={waiting}
+                problem={box.error()}
                 empty={`Message ${x().label}`}
                 sessionFile={x().sessionFile}
                 host={hostOf()}
@@ -240,7 +278,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
                 streaming={x().status === "writing"}
                 note={x().workerState === "stopped" ? `${x().label}'s session has shut down. A message starts it again.` : x().sessionEnded ? `${x().label}'s session has ended. A message starts a fresh one from its stored page.` : undefined}
               >
-                <DesignMessageBox label={`Message ${x().label}`} placeholder={`Message ${x().label}`} delivery={x().delivery} name={x().label} send={(text, key) => props.store.api.message(x().label, text, key)} onSent={() => props.store.refresh()} />
+                <DesignMessageBox label={`Message ${x().label}`} placeholder={`Message ${x().label}`} box={box} api={api} path={props.path} />
               </ChatPane>
             </>
           )}
@@ -252,52 +290,13 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
                 <DesignCoordinatorPanel coordinator={c()} view={view()} store={props.store} bare />
                 <DesignTiles designs={designGrid(view())} store={props.store} cacheKey={props.path} class="design-open-grid" onOpen={(label) => props.onSwitch({ kind: "design", label })} />
               </div>
-              <ChatPane fold={chat} empty="Message the Creative Director" sessionFile={c().sessionFile} host={hostOf()} name="the Creative Director" author="Creative Director" streaming={c().status === "running"} note="It knows each design and can open its saved page." rows={withPromptItems}>
-                <DesignMessageBox label="Message the Creative Director" placeholder="Message the Creative Director" delivery={c().delivery} name="the Creative Director" send={(text, key, images) => props.store.api.coordinatorMessage(text, key, images)} upload={props.store.api.uploadImage} onSent={() => props.store.refresh()} />
+              <ChatPane fold={chat} waiting={waiting} problem={box.error()} empty="Message the Creative Director" sessionFile={c().sessionFile} host={hostOf()} name="the Creative Director" author="Creative Director" streaming={c().status === "running"} note="It knows each design and can open its saved page." rows={withPromptItems}>
+                <DesignMessageBox label="Message the Creative Director" placeholder="Message the Creative Director" box={box} api={api} path={props.path} />
               </ChatPane>
             </>
           )}
         </Show>
       </div>
     </dialog>
-  );
-}
-
-/**
- * A chat's open Lookbook view, drawn by one of its surfaces (the card or the Gallery) from the shared
- * opener, which keeps it in the browser's history and the address. An address naming a design (or a
- * coordinator) this chat doesn't have shows the chat alone, and stops naming it.
- */
-export function DesignOpenSlot(props: { nav: DesignOpener; store: DesignStore; path: string }) {
-  const shown = createMemo(() => {
-    const t = props.nav.target();
-    const view = props.store.view();
-    if (!t || !view) return null;
-    const there = t.kind === "coordinator" ? !!coordinatorOf(view) : t.kind === "brief" ? view.runs.some((r) => r.id === t.runId && !!r.brief) : view.designs.some((x) => x.label === t.label);
-    return there ? t : "gone";
-  });
-  createEffect(() => shown() === "gone" && props.nav.drop());
-  const target = () => {
-    const t = shown();
-    return props.nav.draws() && t && t !== "gone" ? t : null;
-  };
-  // Each view is its own dialog: going from the Creative Director to a design (or Back) never reflows
-  // one in place, so nothing in it moves; the next one opens where the last one was.
-  const key = createMemo(() => {
-    const t = target();
-    // A run's brief is drawn by its own card, as a dialog over the chat, not here.
-    return t && t.kind !== "brief" ? (t.kind === "design" ? `design:${t.label}` : "coordinator") : null;
-  });
-  return (
-    <Show when={key()} keyed>
-      {(_view) => {
-        const t = untrack(target)!;
-        return (
-          <Portal>
-            <DesignOpen target={t} store={props.store} path={props.path} onClose={() => props.nav.close()} onSwitch={(x) => props.nav.open(x)} />
-          </Portal>
-        );
-      }}
-    </Show>
   );
 }

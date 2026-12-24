@@ -9,7 +9,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node
 import { join } from "node:path";
 import { isNoAnswer, NO_ANSWER, type WorkerCursor, type WorkerFeedFrame, type WorkerHost, type WorkerKind, type WorkerRef, type WorkerSpec, type WorkerStart, type WorkerState } from "../shared/chat-runtime";
 import type { FrameOf } from "../shared/chat-runtime-wire";
-import type { HEntry } from "../shared/harness";
 import { CRASH_RESUME_TEXT } from "./auto-resume";
 import { acquireChatHandle } from "./chat-handle";
 import { isArchived } from "./archived-sessions";
@@ -19,7 +18,7 @@ import type { RemoteChatHandle } from "./chat-handle-remote";
 import type { ChatDeath } from "./chat-runtime/supervisor";
 import { crashResumeOn, crashSkip } from "./chat-runtime/crash";
 import type { InflightMarker } from "./chat-runtime/inflight";
-import { joinedText, toHEntry } from "./harness/pi/reader";
+import { sessionHolds } from "./session-holds";
 import { createWorkerSession } from "./harness/pi/worker-session";
 import { placedByParent } from "./chat-homes/place";
 import { homeOf, membersFromRegistry, registerHomeMember, reloadHome, setHelperRecordSource } from "./chat-homes/records";
@@ -116,32 +115,6 @@ function sizeOf(path: string): number {
   } catch {
     return 0;
   }
-}
-
-/** Whether a user message holding `task.text` was written to session file `path` after `task.from`. */
-function sessionHolds(path: string, task: { text: string; from: number }): boolean {
-  // An empty task matches any message: never taken for one. A file shorter than at the start was
-  // rewritten: what follows `from` is no record of this start (the key still dedupes on a live process).
-  if (!task.text.trim()) return false;
-  let tail: string;
-  try {
-    const bytes = readFileSync(path);
-    if (bytes.length < task.from) return false;
-    tail = bytes.subarray(task.from).toString("utf8");
-  } catch {
-    return false;
-  }
-  for (const line of tail.split("\n")) {
-    if (!line.includes('"user"')) continue;
-    let h: HEntry | null;
-    try {
-      h = toHEntry(JSON.parse(line));
-    } catch {
-      continue; // a partial last line
-    }
-    if (h?.kind === "user" && joinedText(h, { sep: "", images: false }).includes(task.text)) return true;
-  }
-  return false;
 }
 
 /** The death text (§app.chat-processes/worker-crash): how it ended, then its last output. */

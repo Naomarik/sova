@@ -212,6 +212,7 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Remove landed | SR "Removed from the queue." in every tab, including the one that asked. Delete is a DISCARD: the message does NOT come back to the composer (that is Stop's job, §chat/composer "Stop"), so no sentence claims it did |
 | A queued message that will never be sent (`queue_item_gone`) | dropped (an extension handled it instead): SR "That message was handled without being sent. It's back in the composer." · failed (the hand-off was refused): SR "That message couldn't be sent. It's back in the composer." — both only in the tab that sent it, which is the only one with a composer to put it in · an Overseer card's click, here or wherever an unsent message would come back: toast and SR "Your click didn't reach the Overseer. Click again.", its card's buttons back, nothing in the composer (§app.overseer/confirm) |
 | Remove refused | Already sent. It can't be removed now. (the agent took it, even in the same instant) · That message isn't in the queue anymore. · a follow-up handed to the agent meanwhile: "Couldn't remove it from the queue. It's already with the agent, which takes it at its next step. Stop takes it back." · Sova can't name the one message a handed steer is (server reason `shared_queue`): "pi queued work of its own alongside this message, so it can't be taken back on its own. Press Stop to clear the queue." (NOT transient: that row's Remove stays off from then on, so the copy never invites a retry that cannot succeed) · The session is busy right now. Try again in a moment. · unknown code: "Couldn't remove it from the queue. {server message}" |
+| A Lookbook chat's waiting message (§chat.design-mode/waiting-messages) | head: `Sending…` · `Queued` · `Not delivered`, the reason under the words · strip `aria-label`: Actions for your queued message · not delivered: Actions for this message · another sender's, queued: Actions for this queued message · the button on either: `Remove this message` · removed: SR "Removed from the queue. Your message is back in the box." · another sender's taken off the list: SR "Removed." · Remove too late: Already sent. It can't be removed now. · given back, over the box and SR: "{reason}. Your message is back in the box." · on the tile or the bottom bar until a box takes it: "{reason}. Open {A's chat, its chat} and your message is back in the box." |
 | Fork landed | SR "Opened a fork. The original conversation is unchanged."; opens the independent session, with no model prompt |
 | Blocked Fork (`title`) | Open this session as a chat in Sova to fork it. · This session is open in a terminal. Fork it from an idle chat in Sova. · A session action is already in progress. · Stop the current turn first. · Wait for the compaction to finish. · the composer's own reason while paused; server refusals stay on the selected reply |
 
@@ -290,7 +291,7 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Trigger | `aria-label`: More Actions · `title`: More Actions, no key (§app.keyboard/hover-text) · `aria-haspopup="menu"` |
 | Trigger opens | the flyout's plus panel, right above the `plus`, on this chat (§chat.composer/composer-flyout) |
 | Plus panel `aria-label` | More actions |
-| Plus panel rows, in order | Attach images · Playbooks · divider · Hide tool calls · Hide thinking (checkboxes: a tick while hidden; the words never change) |
+| Plus panel rows, in order | Attach images · Playbooks · divider · Hide tool calls · Hide thinking (checkboxes: a tick while hidden; the words never change) · in a Lookbook box: Attach images alone |
 | Plus rows from extensions, after Sova's (§app.extensions/plus-menu) | a group per extension, headed {extension title}: each row the command's label, with its summary under it |
 | Plus rows, off (the reason under the label) | Attach images and Playbooks: the composer's own reason · Playbooks with no Sova chat: Only a chat open in Sova can send a playbook. (§app.command-palette/disabled) · the Hide rows are never off |
 | Model panel `aria-label` | Model and thinking |
@@ -444,7 +445,7 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Pasted image name | Pasted image |
 | Remove / Dismiss `aria-label` | Remove {name} · rejected: Dismiss {name} |
 | Rejected: wrong type | Unsupported type (the meta line fits about 18 mono characters; the full reason is in the announcement) |
-| Rejected: too large | Over 5 MB (only a picture that can't be made smaller: a GIF, or one the browser can't open) |
+| Rejected: too large | Over 5 MB, in a Lookbook box Over 8 MB (only a picture that can't be made smaller: a GIF, or one the browser can't open) |
 | Pending meta, made smaller | {size} · resized |
 | Rejected: too many | Over 8 images |
 | Drop overlay | Drop images to attach · reject: Only images can be attached |
@@ -572,6 +573,7 @@ the person clicks.
 | Starting a setup chat for public links | Only the user starts a setup chat. Ask them to press Set Up With a Chat in Settings → Public links. Nothing was started. |
 | Choosing where links open (a chat, the Overseer, an extension) | Only the user changes where links open. Ask them to pick it in Settings → Public links. Nothing was changed. |
 | A design run's Start | Only your own click on the Lookbook's brief in Sova's page starts the designs. |
+| A message to a design that carries images | Only your own message box in Sova's page can attach images. |
 | A design run's brief, and answering a Lookbook Creative Director | Only your own click on the Creative Director's card or the Lookbook's brief in Sova's page answers this. |
 | Bringing in a design image, or a signed-in capture | Only your own click on the Lookbook card in Sova's page answers this. |
 | A design image's note, or Describe Again | Only your own click on the image in Sova's page changes this. |
@@ -2058,7 +2060,7 @@ Sova's merge thread's own note.
 
 | Where | Copy |
 |---|---|
-| The request | heading What Do You Want to Design · its first two lines (empty: Say what to design.) · button `Edit` · the editor: title What Do You Want to Design, hint Paste a link to use a page's images or its feel., buttons `Cancel` · `Save` |
+| The request | heading What Do You Want to Design · its first two lines (empty: Say what to design.) · button `Edit` · the editor: title What Do You Want to Design, hint Paste a link to use a page's images or its feel., at the left of its text `Dictate` (§design.copy-deck/composer, Mic) and the image `+` (§design.copy-deck/composer-flyout), buttons `Cancel` · `Save` · uploading: Uploading… in place of the hint · images that couldn't be added: "{reason} Nothing was saved. Try again." |
 | The Material line | heading Material · each file by name and its size, each a button that opens the text as it was taken, read only · no files: no row |
 | The Models row | heading Models · designers "{model} {effort}" joined with " · ", Low included (a model with no efforts: its name alone; no effort picked yet: "{model} (no effort)"; none: None designing) · second line "Creative Director: {model}" · count "{n} models" ("1 model"; dropped on a phone) |
 | A provider's closed row | designers as "{model} · {effort}", Low included (no effort picked yet: "{model} · no effort"; on a run from before efforts could be left unpicked, Low left out) · None designing · `All` |

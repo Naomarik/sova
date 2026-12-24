@@ -5,7 +5,13 @@ import { coordinatorChangeLine } from "../lib/design-brief";
 import { designSectionOf } from "../../shared/design-models";
 import { canShuffle, designModelName, designSections, effortAllMissing, effortForAll, effortLabel, leftOutLine, modelsSummary, moveCoordinator, pairsLine, searchModels, setCombine, setEffort, setEffortAll, setupCount, setupSummary, shufflePairs, tickedLine, toggleDirection, toggleGroup, toggleLayout, toggleModel, type DesignRunView } from "../lib/design-ui";
 import { createRequestEditor, setupOpenState, type RequestEditor, type SetupDraft, type SetupOpenState } from "../lib/design-setup-view";
+import { DESIGN_ASSET_LIMITS } from "../../shared/design-assets";
+import { createAutoGrow } from "../lib/auto-grow";
+import { announce, toast } from "../lib/ui-state";
 import { ActionMenu } from "./ActionMenu";
+import { AttachmentStrip, createAttachments } from "./ComposerAttachments";
+import { ComposerTools } from "./ComposerTools";
+import { createVoiceInput, VoiceStrip } from "./VoiceInput";
 import { Icon } from "./ui";
 import { SearchField, Select, TextArea, Toggle } from "./form";
 
@@ -89,7 +95,7 @@ export function showUnpickedEfforts(runId: string, setup: DesignSetup, root: Par
 
 /** What do you want to design: the request's first 2 lines and Edit; the whole request opens in an editor of its own
     (a window, a sheet on a phone), and the card changes only at Save. */
-export function DesignRequestField(props: { setup: SetupDraft; openKey: string }) {
+export function DesignRequestField(props: { setup: SetupDraft; openKey: string; store: DesignStore; path: string }) {
   const kept = setupOpenState(props.openKey);
   const editor = createRequestEditor(
     () => props.setup.draft().brief,
@@ -111,13 +117,13 @@ export function DesignRequestField(props: { setup: SetupDraft; openKey: string }
         </button>
       </div>
       <Show when={editor.text() !== null}>
-        <RequestEditorDialog editor={editor} kept={kept.request} />
+        <RequestEditorDialog editor={editor} kept={kept.request} store={props.store} path={props.path} />
       </Show>
     </div>
   );
 }
 
-function RequestEditorDialog(props: { editor: RequestEditor; kept: SetupOpenState["request"] }) {
+function RequestEditorDialog(props: { editor: RequestEditor; kept: SetupOpenState["request"]; store: DesignStore; path: string }) {
   let dialog!: HTMLDialogElement;
   let area!: HTMLTextAreaElement;
   const titleId = createUniqueId();
@@ -128,22 +134,53 @@ function RequestEditorDialog(props: { editor: RequestEditor; kept: SetupOpenStat
     const caret = props.kept.caret ?? [area.value.length, area.value.length];
     area.setSelectionRange(caret[0], caret[1]);
   });
+  createAutoGrow(() => area, () => props.editor.text() ?? "");
   const keepCaret = () => (props.kept.caret = [area.selectionStart, area.selectionEnd]);
-  const close = (save: boolean) => {
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal("");
+  const voice = createVoiceInput({ input: () => area, announce });
+  const attach = createAttachments({ path: () => props.path, list: props.kept.images, setList: (_path, list) => props.kept.setImages(list), maxBytes: DESIGN_ASSET_LIMITS.eachBytes, off: busy, input: () => area, announce });
+  const cancel = () => {
+    if (busy()) return;
     props.kept.caret = null;
-    if (save) props.editor.save();
-    else props.editor.cancel();
+    props.kept.setImages([]);
+    props.editor.cancel();
+  };
+  /** The images join the run first (its own row on the card), then the text is saved: a failure keeps the editor as it is. */
+  const save = async () => {
+    if (busy() || attach.uploading() > 0) return;
+    const paths = props.kept.images().map((x) => x.path);
+    if (paths.length) {
+      setBusy(true);
+      setError("");
+      try {
+        const { refused } = await props.store.api.ownImages(paths);
+        if (refused.length) toast(refused.map((r) => `${r.what} wasn't added: ${r.reason}`).join(" "));
+        props.store.refresh();
+      } catch (e) {
+        setError(`${e instanceof Error ? e.message : "Those images couldn't be added."} Nothing was saved. Try again.`);
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    props.kept.caret = null;
+    props.kept.setImages([]);
+    props.editor.save();
   };
   return (
     <dialog
       ref={dialog}
-      class="design-request-dialog"
+      class="design-request-dialog design-request-editor"
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
-        close(false);
+        cancel();
       }}
-      onClick={(e) => e.target === dialog && close(false)}
+      onClick={(e) => e.target === dialog && cancel()}
+      onDragOver={attach.onDragOver}
+      onDragLeave={attach.onDragLeave}
+      onDrop={attach.onDrop}
     >
       <div class="sheet-grip" aria-hidden="true" />
       <div class="modal-head">
@@ -152,28 +189,44 @@ function RequestEditorDialog(props: { editor: RequestEditor; kept: SetupOpenStat
         </h2>
       </div>
       <div class="design-request-dialog-body">
-        <TextArea
-          ref={area}
-          class="design-request-field"
-          inputClass="design-request-area"
-          label="What Do You Want to Design"
-          hideLabel
-          value={props.editor.text() ?? ""}
-          onInput={(text) => {
-            props.editor.setText(text);
-            keepCaret();
-          }}
-          onSelect={keepCaret}
-          onKeyUp={keepCaret}
-        />
-        <p class="text-caption text-muted design-request-hint">Paste a link to use a page's images or its feel.</p>
+        <VoiceStrip voice={voice} />
+        <AttachmentStrip attach={attach} />
+        <div class="composer-row">
+          <ComposerTools voice={voice} attach={attach} path={props.path} onRefocus={() => area.focus()} />
+          <TextArea
+            ref={area}
+            class="design-message-field"
+            inputClass="composer-input"
+            rows="1"
+            label="What Do You Want to Design"
+            hideLabel
+            value={props.editor.text() ?? ""}
+            onInput={(text) => {
+              props.editor.setText(text);
+              keepCaret();
+            }}
+            onSelect={keepCaret}
+            onKeyUp={keepCaret}
+            onPaste={(e) => {
+              const files = [...(e.clipboardData?.files ?? [])];
+              if (!files.length) return;
+              if (!e.clipboardData?.getData("text/plain")) e.preventDefault();
+              attach.add(files, true);
+            }}
+          />
+        </div>
+        <Show when={error()} fallback={<p class="text-caption text-muted design-request-hint">{attach.uploading() > 0 ? "Uploading…" : "Paste a link to use a page's images or its feel."}</p>}>
+          <p class="field-error design-request-hint" role="alert">
+            {error()}
+          </p>
+        </Show>
       </div>
       <div class="modal-foot">
         <span class="modal-spacer" />
-        <button type="button" class="button button-ghost" onClick={() => close(false)}>
+        <button type="button" class="button button-ghost" disabled={busy()} onClick={cancel}>
           Cancel
         </button>
-        <button type="button" class="button button-primary" onClick={() => close(true)}>
+        <button type="button" class="button button-primary" disabled={busy() || attach.uploading() > 0} onClick={() => void save()}>
           Save
         </button>
       </div>

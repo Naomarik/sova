@@ -80,6 +80,16 @@ test("extensions' rows come after every one of Sova's, each group's in declared 
   ]);
 });
 
+test("a Lookbook box's menu is Attach images alone, whatever its chat could do and whatever extensions add", () => {
+  const added = [{ extension: "a", title: "A", entries: [{ extension: "a", extensionTitle: "A", name: "x", label: "x" }] }];
+  for (const f of every) {
+    assert.ok(plusMenu(f, added).some((r) => "entry" in r), "a chat's own box shows the extension's row");
+    const rows = plusMenu({ ...f, attachOnly: true }, added);
+    assert.deepEqual(rows, plusRows(f).slice(0, 1));
+    assert.deepEqual(rows.map((r) => r.id), ["attach"]);
+  }
+});
+
 test("every name Sova's rows show, or their toggles showed, is one an extension's row can't take", () => {
   for (const f of every) for (const r of plusRows(f)) assert.ok(COMPOSER_MENU_NAMES.includes(r.label), r.label);
 });

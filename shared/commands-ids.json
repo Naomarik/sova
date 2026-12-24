@@ -344,7 +344,9 @@
     "login-reservations.group.delete",
     "login-reservations.login.reserve",
     "login-reservations.login.unreserve",
-    "session.file"
+    "session.file",
+    "design.waiting.remove",
+    "design.coordinator.waiting.remove"
   ],
   "retired": [
     "settings.agents.get",

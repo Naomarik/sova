@@ -45,17 +45,20 @@
 .design-request-box { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--r-md); }
 .design-request-text { flex: 1 1 0; min-width: 0; margin: 0; cursor: pointer; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .design-request-edit { flex: none; }
-/* The editor: a window over the page on a desktop, a sheet from the bottom on a phone. Its box takes the room. */
+/* The editor: a window over the page on a desktop, a sheet from the bottom on a phone. */
 .design-request-dialog { position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(640px, calc(100vw - var(--space-8))); height: min(720px, calc(100dvh - var(--space-8))); max-width: none; max-height: none; padding: 0; border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-xl); background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-3); overflow: clip; }
 .design-request-dialog[open] { display: flex; flex-direction: column; animation: enter-fade var(--dur-base) var(--ease-standard); }
 .design-request-dialog::backdrop { background: var(--scrim); }
 .design-request-dialog .modal-head, .design-request-dialog .modal-foot { flex: none; }
 .design-request-dialog-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }
-.design-request-field { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.design-request-area { flex: 1 1 auto; min-height: 0; height: auto; resize: none; line-height: var(--lh-body); }
 .design-request-hint { margin: 0; }
+/* The request's editor is as tall as its text, whose box grows as the main composer's does. Its top holds still on a
+   desktop, its bottom on a phone. */
+.design-request-editor { height: fit-content; max-height: 80dvh; margin-top: 15dvh; }
+.design-request-editor .design-request-dialog-body { overflow-y: auto; }
 @media (max-width: 480px) {
   .design-request-dialog { inset: auto 0 0 0; width: 100%; height: 88dvh; border-radius: var(--r-xl) var(--r-xl) 0 0; border-bottom: 0; }
+  .design-request-editor { height: fit-content; max-height: 88dvh; margin-top: 0; }
   .design-request-dialog .sheet-grip { display: block; flex: none; width: 36px; height: 4px; margin: var(--space-3) auto 0; border-radius: var(--r-full); background: var(--color-border-strong); }
   .design-request-dialog .sheet-grip + .modal-head { padding-top: var(--space-2); }
 }
@@ -288,9 +291,11 @@
    its one line of news, which lays upward over what's above it when it wraps, so nothing moves. */
 .design-message-box { position: relative; max-width: none; margin: 0; gap: 0; }
 .design-open-composer .design-message-box { position: static; }
+.design-message-box > .voice-strip, .design-message-box > .attachments { margin-bottom: var(--space-2); }
 .design-message-field { flex: 1 1 0; min-width: 0; }
+/* In the field's column the main composer's `flex: 1` would ignore the height the auto-grow fallback sets. */
+.design-message-field > .composer-input { flex: none; }
 .design-box-status { position: relative; flex: none; height: 18px; font-size: var(--fs-caption); }
-.design-box-link { padding: 0; border: 0; background: none; color: var(--color-accent); cursor: pointer; font: inherit; text-decoration: underline; }
 .design-box-status p { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; background: var(--color-surface); line-height: 18px; }
 .design-message-box .design-box-status { position: static; height: 0; }
 .design-message-box .design-box-status p { bottom: 100%; z-index: 2; padding-block: var(--space-1); }
@@ -381,6 +386,7 @@
   .design-open-bar-who { flex: none; font-weight: var(--fw-semibold); }
   .design-open-bar-text { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink-2); }
   .design-open-bar-text.text-muted { color: var(--color-ink-muted); }
+  .design-open-bar-text.field-error { color: var(--status-error); }
   .design-open-bar-up { flex: none; transform: rotate(180deg); color: var(--color-ink-muted); }
 }
 @media (max-width: 440px) {
@@ -411,15 +417,10 @@
 .design-open-transcript .message-user { min-width: min(100%, 17rem); }
 .design-open-transcript .message-user .message-head { justify-content: flex-start; }
 .design-open-transcript .message-head .live-dot { order: 1; }
-/* Its message box is one size, three lines tall, and scrolls past that: a box that grew with the text
-   would move its own top on every line typed and back on sending. */
-.design-open-composer .composer-input,
-.design-open-composer .composer-input:placeholder-shown {
-  field-sizing: fixed;
-  height: calc(var(--control-md) + 2 * var(--fs-body) * var(--lh-body));
-  min-height: calc(var(--control-md) + 2 * var(--fs-body) * var(--lh-body));
-  max-height: calc(var(--control-md) + 2 * var(--fs-body) * var(--lh-body));
-  overflow-y: auto;
+/* On a phone the chat has under half the screen: its box stops growing sooner, so the mic, the plus and
+   Send stay in sight with some of the chat above them. */
+@media (max-width: 767px) {
+  .design-open-composer .composer-input { max-height: min(var(--composer-max), 22dvh); }
 }
 /* Setup's images: one fixed row of thumbnails that scrolls sideways, so any count takes the same room. */
 .design-setup-images { display: flex; flex-direction: column; gap: var(--space-1); }

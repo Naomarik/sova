@@ -9,7 +9,10 @@ import { after, beforeEach, test } from "node:test";
 process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "design-batch-"));
 const { DESIGN_FIX_TRIES } = await import("../../shared/design");
 const { setCoordinatorPorts } = await import("./coordinator");
-const { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, installDesignHost, launchDesigns, newDesign, pageProblem, pump, reattachDesigns, removeDesign, restoreDesign, retryDesign, onDesignHandIn, onLiveFrame, setDesignModelSourceForTest, setDesignOutputLimitForTest, setDesignQuietClockForTest, setDesignQuietMsForTest, specFor, stopDesign } = await import("./batch");
+const { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, installDesignHost, launchDesigns, forgetFollowing, newDesign, pageProblem, postDesign, pump, reattachDesigns, removeDesign, restoreDesign, retryDesign, onDesignHandIn, onLiveFrame, setDesignModelSourceForTest, setDesignOutputLimitForTest, setDesignQuietClockForTest, setDesignQuietMsForTest, specFor, stopDesign, takeBackDesign } = await import("./batch");
+const { forgetLanes } = await import("./waiting");
+const { setOwnImageDepsForTest } = await import("./asset-routes");
+const { lookbookNormalize } = await import("./transcript");
 const history = await import("./history");
 const store = await import("./store");
 const { sessionDesignTools } = await import("./tools");
@@ -69,6 +72,11 @@ function makeRegistry(): void {
           call: async (m, a) => {
             if (m === "send") {
               f.sends.push(a as Fake["sends"][number]);
+              // As a real session does: a message that starts a turn is told of, by its key, before its receipt.
+              if (!f.queued) {
+                takes(f, f.sends.at(-1)!.key);
+                working(f, true);
+              }
               return { queued: f.queued, turnId: null };
             }
             return null;
@@ -91,6 +99,20 @@ function makeRegistry(): void {
   });
 }
 
+const seqs = new Map<Fake, number>();
+const feed = (f: Fake, event: unknown): void => {
+  const seq = (seqs.get(f) ?? 0) + 1;
+  seqs.set(f, seq);
+  registry.onFeed(f as never, { t: "feed", cursor: { proc: f.mirror.worker.proc, seq }, event } as never);
+};
+/** The session's turn begins with the message sent under `sendKey`. */
+const takes = (f: Fake, sendKey: string): void => feed(f, { type: "message_start", message: { role: "user" }, sendKey });
+/** The session runs a turn, or comes to rest with no turn's end to tell. */
+const working = (f: Fake, on: boolean): void => {
+  f.mirror.running = on;
+  registry.onState(f as never);
+};
+
 /** The browser passes asked for, as label and version. */
 const viewChecks: string[] = [];
 
@@ -98,6 +120,7 @@ const settleKeyed = new Map<Fake, number>();
 function settle(f: Fake, outcome: "success" | "error" | "aborted" = "success", error?: string): void {
   const k = (settleKeyed.get(f) ?? 0) + 1;
   settleKeyed.set(f, k);
+  f.mirror.running = false;
   f.mirror.worker.lastSettled = { key: `k${f.rec.chatId}#${k}`, outcome, ...(error ? { error } : {}) };
   registry.onState(f as never);
 }
@@ -129,6 +152,8 @@ function newRun(models: string[], directions: string[], layouts: string[] = [], 
   return id;
 }
 
+/** What the page sees waiting for a design: each message's words and state. */
+const waits = (label: string) => (store.viewOf(parent.sessionId).designs.find((d) => d.label === label)?.waiting ?? []).map((m) => `${m.text}: ${m.state}${m.handed ? ", handed" : ""}`);
 const stat = (label: string) => store.designOf(parent.sessionId, label)!;
 const finish = async (f: Fake, label: string): Promise<void> => {
   const tools = sessionDesignTools(parent, label);
@@ -191,6 +216,7 @@ test("a launch past Z starts every design once, each in its own labelled session
   const ab = fakes.find((f) => f.rec.chatId === stat("AB").sessionId)!;
   await finish(ab, "AB");
   await waitFor(() => stat("AB").status === "ready");
+  await ticks();
   assert.equal(store.readPage(parent.sessionId, "AB"), PAGE);
   await deliverDesign(parent, "AB", { text: "darker", key: "k", by: "user" });
   assert.equal(ab.sends.at(-1)!.text, "darker");
@@ -485,6 +511,7 @@ test("a picture sent to a design later goes with its message, and its fresh sess
   await ticks();
   await finish(fakes[0]!, "A");
   const logo = image("logo");
+  await ticks();
   await deliverDesign(parent, "A", { text: "put the logo in", key: "k1", by: "coordinator", images: [logo] });
   const later = fakes[0]!.sends.at(-1) as Sent;
   assert.equal(later.images?.length, 1);
@@ -671,6 +698,7 @@ test("an idle-stopped session takes a message by coming back on its own, with no
   launchDesigns(parent, run, {});
   await ticks();
   await finish(fakes[0]!, "A");
+  await ticks();
   // Its process stops as idle; the record waits.
   registry.onExit(fakes[0]!.rec.chatId, "idle");
   assert.equal(registry.record(fakes[0]!.rec.chatId)?.state, "idle");
@@ -680,32 +708,320 @@ test("an idle-stopped session takes a message by coming back on its own, with no
   assert.equal(fakes[1]!.sends[0]!.text, "go on");
 });
 
-test("a message and a parent's message sent at once to a busy session both arrive, in order, and read Queued (t20)", async () => {
-  const run = newRun(["zai/a"], ["Minimalist"]);
-  launchDesigns(parent, run, {});
+test("messages sent at once to a busy design wait in the order sent, and go one at a time as its turns end (t20)", async () => {
+  launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
   await ticks();
-  fakes[0]!.queued = true;
+  const f = fakes[0]!;
+  working(f, true);
   const [a, b] = await Promise.all([deliverDesign(parent, "A", { text: "first", key: "k1", by: "user" }), deliverDesign(parent, "A", { text: "second", key: "k2", by: "main" })]);
-  assert.deepEqual([a.queued, b.queued], [true, true]);
-  // Sends go only through the session's own queue: the first message, then these two, in this order.
-  assert.deepEqual(fakes[0]!.sends.slice(1).map((s) => [s.text, s.delivery]), [["first", "followUp"], ["second", "followUp"]]);
-  assert.equal(stat("A").delivery?.state, "queued");
-  assert.equal(stat("A").delivery?.key, "design-send:k2");
-  // Its message entering the context clears the card's Queued.
-  (registry as unknown as { onFeed(h: unknown, f: unknown): void }).onFeed(fakes[0], { t: "feed", cursor: { proc: fakes[0]!.mirror.worker.proc, seq: 1 }, event: { type: "message_start", message: { role: "user" }, sendKey: "design-send:k2" } });
-  assert.equal(stat("A").delivery, undefined);
+  assert.deepEqual([a, b], [{ queued: true }, { queued: true }], "a sender hears at once that it waits");
+  assert.deepEqual(waits("A"), ["first: queued", "second: queued"]);
+  assert.equal(f.sends.length, 1, "nothing goes into a session at work: it couldn't be taken back out");
+  await finishInto("A");
+  working(f, false);
+  settle(f);
+  await waitFor(() => f.sends.length === 2);
+  assert.deepEqual([f.sends[1]!.text, f.sends[1]!.delivery], ["first", "followUp"]);
+  assert.deepEqual(waits("A"), ["second: queued"], "the first left the list as its turn began");
+  working(f, true);
+  await ticks();
+  assert.equal(f.sends.length, 2, "one at a time");
+  working(f, false);
+  settle(f);
+  await waitFor(() => f.sends.length === 3);
+  assert.equal(f.sends[2]!.text, "second");
+  assert.deepEqual(waits("A"), []);
 });
 
-test("a message a session can't take stays visibly undelivered and throws, so the box keeps its text", async () => {
-  const run = newRun(["zai/a"], ["Minimalist"]);
-  launchDesigns(parent, run, {});
+test("a message a session can't take stays listed as undelivered, with its words and why, and the next one still goes", async () => {
+  launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
   await ticks();
-  fakes[0]!.call = async () => {
-    throw new Error("no such thing");
+  const f = fakes[0]!;
+  settle(f, "aborted");
+  await waitFor(() => stat("A").status === "failed");
+  const call = f.call;
+  let calls = 0;
+  f.call = async (m, a) => {
+    if (m === "send" && ++calls === 1) throw new Error("no such thing");
+    return call(m, a);
   };
-  await assert.rejects(deliverDesign(parent, "A", { text: "x", key: "k", by: "user" }), /no such thing/);
-  assert.equal(stat("A").delivery?.state, "undelivered");
-  assert.deepEqual(history.readHistory(parent.sessionId).items.filter((i) => i.kind === "message"), [], "a message never given leaves no item");
+  const [x, y] = await Promise.allSettled([deliverDesign(parent, "A", { text: "x", key: "k", by: "user" }), deliverDesign(parent, "A", { text: "y", key: "k2", by: "user" })]);
+  assert.match(String((x as PromiseRejectedResult).reason), /no such thing/);
+  assert.equal(y.status, "fulfilled");
+  await waitFor(() => f.sends.at(-1)!.text === "y");
+  assert.deepEqual(waits("A"), ["x: undelivered"]);
+  assert.match(store.viewOf(parent.sessionId).designs[0]!.waiting![0]!.error!, /no such thing/);
+  assert.deepEqual(history.readHistory(parent.sessionId).items.filter((i) => i.kind === "message").map((i) => i.text), ["y"], "a message never given leaves no item");
+});
+
+/** Design A with a version, its session at work on a change: a message to it waits. */
+async function busyA(): Promise<Fake> {
+  launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+  await ticks();
+  const f = fakes[0]!;
+  await finish(f, "A");
+  await ticks();
+  working(f, true);
+  return f;
+}
+
+for (const [how, act, why] of [
+  ["Stop", () => void stopDesign(parent, "A", "user"), /was stopped before it took this message/],
+  ["Remove", () => void removeDesign(parent, "A", "user"), /was removed before it took this message/],
+  ["the session's end", () => registry.stop(stat("A").sessionId!, "test"), /session ended before it took this message/],
+  ["a reply that failed", () => (working(fakes[0]!, false), settle(fakes[0]!, "error", "usage limit reached")), /usage limit reached/],
+] as const)
+  test(`${how} while messages wait delivers none of them and keeps every word`, async () => {
+    const f = await busyA();
+    await deliverDesign(parent, "A", { text: "bigger type", key: "k1", by: "user" });
+    await deliverDesign(parent, "A", { text: "Refine your page.\n\nDarker", key: "k2", by: "user", version: "refine", historyText: "Darker" });
+    await act();
+    await ticks();
+    working(f, false);
+    settle(f);
+    await ticks();
+    assert.deepEqual(waits("A"), ["bigger type: undelivered", "Darker: undelivered"]);
+    assert.match(store.viewOf(parent.sessionId).designs[0]!.waiting![0]!.error!, why);
+    assert.equal(fakes.flatMap((x) => x.sends).length, 1, "only its first task was ever sent");
+    // Read again from disk: another device, or this server restarted.
+    store.forgetDesignCache();
+    assert.deepEqual(waits("A"), ["bigger type: undelivered", "Darker: undelivered"]);
+    // Acknowledged once, by whoever gave the words back.
+    assert.equal(typeof takeBackDesign(parent, "A", "k1"), "object");
+    assert.equal(takeBackDesign(parent, "A", "k1"), "unknown");
+  });
+
+test("Retry of a failed design whose session is at work again keeps what waited, undelivered", async () => {
+  launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+  await ticks();
+  settle(fakes[0]!, "error", "rate limited");
+  await ticks();
+  working(fakes[0]!, true);
+  await deliverDesign(parent, "A", { text: "try blue", key: "k1", by: "user" });
+  retryDesign(parent, "A");
+  await ticks();
+  assert.deepEqual(waits("A"), ["try blue: undelivered"]);
+  assert.equal(fakes[1]!.sends.some((s) => s.text.includes("try blue")), false);
+});
+
+test("two messages at once to a design whose session ended start it once and arrive in order, each whole", async () => {
+  const f = await busyA();
+  await registry.stop(f.rec.chatId, "test");
+  await ticks();
+  const release = holdStarts();
+  // Not awaited: the second is sent while the first's start is under way.
+  const m1 = deliverDesign(parent, "A", { text: "m1", key: "k1", by: "user" });
+  const m2 = deliverDesign(parent, "A", { text: "m2", key: "k2", by: "user" });
+  await ticks();
+  assert.equal(startCalls, 2, "its first session, and one start for both");
+  assert.deepEqual(waits("A"), ["m1: sending, handed", "m2: queued"]);
+  // The first is on its way and stays; the second can still go.
+  assert.equal(takeBackDesign(parent, "A", "k1"), "handed");
+  release();
+  await Promise.all([m1, m2]);
+  assert.deepEqual(waits("A"), ["m2: queued"], "the fresh session is at the first; the second waits for it");
+  settle(fakes[1]!);
+  await waitFor(() => waits("A").length === 0);
+  assert.equal(startCalls, 2);
+  assert.equal(fakes.length, 2);
+  assert.ok(fakes[1]!.sends[0]!.text.endsWith("\n\nm1"));
+  assert.deepEqual(fakes[1]!.sends.slice(1).map((s) => s.text), ["m2"]);
+});
+
+test("a fresh session that won't start gives its message back, and the next message gets a try of its own", async () => {
+  const f = await busyA();
+  await registry.stop(f.rec.chatId, "test");
+  failingStarts = new Set([2]);
+  const [m1, m2] = await Promise.allSettled([deliverDesign(parent, "A", { text: "m1", key: "k1", by: "user" }), deliverDesign(parent, "A", { text: "m2", key: "k2", by: "user" })]);
+  assert.equal(m1.status, "rejected");
+  assert.equal(m2.status, "fulfilled");
+  await waitFor(() => waits("A").length === 1);
+  assert.deepEqual(waits("A"), ["m1: undelivered"]);
+  assert.ok(fakes[1]!.sends[0]!.text.endsWith("\n\nm2"));
+  assert.equal(stat("A").status, "ready", "its page still stands");
+});
+
+test("a Stop while a message's fresh session is starting: that session is stopped, and the words are kept", async () => {
+  const f = await busyA();
+  await registry.stop(f.rec.chatId, "test");
+  await ticks();
+  const release = holdStarts();
+  const sent = deliverDesign(parent, "A", { text: "m1", key: "k1", by: "user" });
+  sent.catch(() => {});
+  await ticks();
+  stopDesign(parent, "A", "user");
+  release();
+  await assert.rejects(sent, /was stopped before it took this message/);
+  await ticks();
+  assert.deepEqual(waits("A"), ["m1: undelivered"]);
+  assert.equal(registry.list(parent.sessionId).length, 0, "nothing is left running");
+});
+
+test("Remove takes a waiting message out for good; once the session has it, there is nothing to remove", async () => {
+  const f = await busyA();
+  await deliverDesign(parent, "A", { text: "one", key: "k1", by: "user" });
+  await deliverDesign(parent, "A", { text: "two", key: "k2", by: "user" });
+  const out = takeBackDesign(parent, "A", "k1") as { removed: { text: string } };
+  assert.equal(out.removed.text, "one");
+  // The page's POST tried again after its answer was lost: a message removed never comes back.
+  assert.equal(postDesign(parent, "A", { text: "one", key: "k1", by: "user" }).entry, undefined);
+  working(f, false);
+  settle(f);
+  await waitFor(() => waits("A").length === 0 && f.sends.length === 2);
+  assert.deepEqual(f.sends.slice(1).map((s) => s.text), ["two"]);
+  assert.equal(takeBackDesign(parent, "A", "k2"), "unknown");
+  assert.deepEqual(f.sends.slice(1).map((s) => s.text), ["two"], "and it stays sent");
+  assert.deepEqual(history.readHistory(parent.sessionId).items.filter((i) => i.kind === "message").map((i) => i.text), ["two"]);
+});
+
+test("a message sent again under its key is one message, waiting or taken", async () => {
+  const f = await busyA();
+  for (let i = 0; i < 2; i++) assert.equal(postDesign(parent, "A", { text: "one", key: "k1", by: "user" }).entry?.state, "queued");
+  assert.deepEqual(waits("A"), ["one: queued"]);
+  working(f, false);
+  settle(f);
+  await waitFor(() => f.sends.length === 2);
+  assert.equal(postDesign(parent, "A", { text: "one", key: "k1", by: "user" }).entry, undefined);
+  await ticks();
+  assert.equal(f.sends.length, 2);
+});
+
+test("a message a session was given and then dropped is undelivered, never lost", async () => {
+  launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+  await ticks();
+  const f = fakes[0]!;
+  await finish(f, "A");
+  await ticks();
+  // It was at work after all: the message waits in its own queue, where it can't be taken back.
+  f.queued = true;
+  await deliverDesign(parent, "A", { text: "one", key: "k1", by: "user" });
+  assert.deepEqual(waits("A"), ["one: queued, handed"]);
+  assert.equal(takeBackDesign(parent, "A", "k1"), "handed");
+  feed(f, { type: "send_dropped", sendKey: "design-send:k1" });
+  assert.deepEqual(waits("A"), ["one: undelivered"]);
+});
+
+/** The server stops and comes back: its memory goes, the store and the workers' records stay. `during`: what happens
+    meanwhile. */
+async function restartServer(during: () => void = () => {}): Promise<void> {
+  forgetLanes();
+  forgetFollowing();
+  during();
+  store.forgetDesignCache();
+  reattachDesigns();
+  await ticks();
+}
+
+test("messages waiting when Sova stops go in order once it is back, though the turn ended meanwhile", async () => {
+  const f = await busyA();
+  await deliverDesign(parent, "A", { text: "one", key: "k1", by: "user" });
+  await deliverDesign(parent, "A", { text: "two", key: "k2", by: "user" });
+  await restartServer(() => {
+    working(f, false);
+    settle(f);
+  });
+  await waitFor(() => f.sends.length === 2);
+  assert.deepEqual(waits("A"), ["two: queued"]);
+  settle(f);
+  await waitFor(() => waits("A").length === 0);
+  assert.deepEqual(f.sends.slice(1).map((s) => s.text), ["one", "two"]);
+});
+
+test("a hand-over Sova stopped in the middle of is neither repeated nor lost", async () => {
+  const f = await busyA();
+  working(f, false);
+  await ticks();
+  // The session never says it took it: no message_start reaches this server.
+  f.queued = true;
+  await deliverDesign(parent, "A", { text: "one", key: "k1", by: "user" });
+  assert.deepEqual(waits("A"), ["one: queued, handed"]);
+  // Not in its file: sent again under the same key, which a session answers as it did the first time.
+  await restartServer();
+  assert.deepEqual(f.sends.slice(1).map((s) => [s.text, s.key]), [["one", "design-send:k1"], ["one", "design-send:k1"]]);
+  assert.deepEqual(waits("A"), ["one: queued, handed"]);
+  // Taken while no server listened: its file says so, and nothing is sent.
+  await restartServer(() => writeFileSync(stat("A").sessionFile!, `${readFileSync(stat("A").sessionFile!, "utf8")}${JSON.stringify({ type: "message", id: "u1", parentId: null, timestamp: new Date().toISOString(), message: { role: "user", content: [{ type: "text", text: "one" }], timestamp: Date.now() } })}\n`));
+  assert.deepEqual(waits("A"), []);
+  assert.equal(f.sends.length, 3);
+});
+
+test("a fresh start Sova stopped in the middle of is taken up, not started twice", async () => {
+  const f = await busyA();
+  await registry.stop(f.rec.chatId, "test");
+  await ticks();
+  holdStarts();
+  void deliverDesign(parent, "A", { text: "m1", key: "k1", by: "user" }).catch(() => {});
+  await ticks();
+  assert.equal(startCalls, 2);
+  // Another server reads the same records: the one it finds under the same key is finished, not joined by a second.
+  startGate = null;
+  forgetLanes();
+  forgetFollowing();
+  store.forgetDesignCache();
+  makeRegistry();
+  reattachDesigns();
+  await waitFor(() => waits("A").length === 0);
+  assert.equal(registry.list(parent.sessionId).length, 1);
+  assert.ok(fakes.at(-1)!.sends[0]!.text.endsWith("\n\nm1"));
+});
+
+test("a page sent back to be fixed goes ahead of a waiting message", async () => {
+  launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+  await ticks();
+  const f = fakes[0]!;
+  working(f, true);
+  await deliverDesign(parent, "A", { text: "mine", key: "k1", by: "user" });
+  working(f, false);
+  settle(f);
+  await waitFor(() => f.sends.length === 2);
+  assert.match(f.sends[1]!.text, /^Your page didn't land/);
+  assert.deepEqual(waits("A"), ["mine: queued"]);
+  await finish(f, "A");
+  await waitFor(() => f.sends.length === 3);
+  assert.equal(f.sends[2]!.text, "mine");
+});
+
+test("images attached to a message join the chat's set and go with it, in its place in the line; one that isn't an image is said", async () => {
+  const f = await busyA();
+  const shots = mkdtempSync(join(tmpdir(), "design-own-"));
+  let drew!: () => void;
+  const drawing = new Promise<void>((r) => (drew = r));
+  const part = { bytes: new Uint8Array(PNG_BYTES), w: 1, h: 1 };
+  setOwnImageDepsForTest({ context: async () => ({}) as never, draw: async (_c, images) => (await drawing, images.map(() => ({ width: 80, height: 60, full: part, small: part, describe: part }) as never)) });
+  const pic = `/tmp/sova-test-${process.pid}-${n}.png`;
+  writeFileSync(pic, PNG_BYTES);
+  try {
+    working(f, false);
+    await ticks();
+    const { entry } = postDesign(parent, "A", { text: "like this", key: "k1", by: "user", paths: [pic, join(shots, "gone.png")] });
+    assert.deepEqual([entry?.state, entry?.images], ["sending", [pic, join(shots, "gone.png")]], "listed before the picture is drawn");
+    postDesign(parent, "A", { text: "and then", key: "k2", by: "user" });
+    await ticks();
+    assert.equal(f.sends.length, 1);
+    drew();
+    await waitFor(() => f.sends.length === 2);
+    settle(f);
+    await waitFor(() => f.sends.length === 3);
+    settle(f);
+    await ticks();
+    const sent = f.sends[1] as Fake["sends"][number] & { images?: unknown[] };
+    assert.match(sent.text, /^like this\n\n\[\S*gone\.png wasn't added: [^\n]+\]\n\nPICTURES WITH THIS MESSAGE: 1/);
+    assert.equal(sent.images?.length, 1);
+    assert.equal(f.sends[2]!.text, "and then");
+    // How it reads in its chat: the person's words alone, under the key they were sent with.
+    const read = lookbookNormalize(() => [{ id: "e1", kind: "user", text: "The brief." }, { id: "e2", kind: "user", text: sent.text }], { sessionId: parent.sessionId, kind: "design", label: "A" });
+    const row = read("", "snapshot")[1]!.lookbook!;
+    assert.deepEqual([row.from, row.words, row.key], ["you", "like this", "k1"]);
+    // With the pictures attached, one that is gone included.
+    assert.deepEqual(read("", "snapshot")[1]!.attachments?.map((x) => [x.path, x.available]), [[pic, true], [join(shots, "gone.png"), false]]);
+    rmSync(pic);
+    assert.deepEqual(read("", "snapshot")[1]!.attachments?.map((x) => x.available), [false, false], "the row still draws once the file is gone");
+    // Nothing usable and no words: there is nothing to send, and the message says why.
+    await assert.rejects(postDesign(parent, "A", { text: "", key: "k3", by: "user", paths: [join(shots, "gone.png")] }).done, /gone\.png wasn't added/);
+  } finally {
+    setOwnImageDepsForTest(null);
+    rmSync(pic, { force: true });
+  }
 });
 
 test("a session stopped for good is replaced by a fresh one seeded from its stored page", async () => {
@@ -1293,7 +1609,7 @@ test("a reply's cost is Sova's price for it, as the usage ledger counts it, even
   const usage = { input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0, totalTokens: 1_000_000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
   writeFileSync(file, [{ type: "session", version: 3, id: "x", timestamp: at, cwd: dir }, { type: "message", id: "a", parentId: null, timestamp: at, message: { role: "assistant", provider: "ollama-cloud", model: "glm-5.3", content: [], usage, stopReason: "stop", timestamp: Date.parse(at) } }].map((l) => JSON.stringify(l)).join("\n") + "\n");
   store.changeDesign(parent.sessionId, "A", (d) => void (d.sessionFile = file));
-  (registry as unknown as { onFeed(h: unknown, x: unknown): void }).onFeed(f, { t: "feed", cursor: { proc: f.mirror.worker.proc, seq: 1 }, event: { type: "message_end", message: { role: "assistant" } } });
+  feed(f, { type: "message_end", message: { role: "assistant" } });
   await waitFor(() => stat("A").usage !== undefined);
   // The seed table's price for it: $4.40 a million output tokens. The provider said $0.
   assert.ok(Math.abs(stat("A").usage!.cost - 4.4) < 1e-9, String(stat("A").usage!.cost));
@@ -1306,7 +1622,7 @@ test("each reply's end records what the session holds, the next reply's input fo
   const usage = { input: 1_000, output: 300, cacheRead: 30_000, cacheWrite: 700, totalTokens: 32_000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
   writeFileSync(file, [{ type: "session", version: 3, id: "x", timestamp: at, cwd: dir }, { type: "message", id: "a", parentId: null, timestamp: at, message: { role: "assistant", content: [], usage, stopReason: "stop" } }].map((l) => JSON.stringify(l)).join("\n") + "\n");
   store.changeDesign(parent.sessionId, "A", (d) => void (d.sessionFile = file));
-  (registry as unknown as { onFeed(h: unknown, x: unknown): void }).onFeed(f, { t: "feed", cursor: { proc: f.mirror.worker.proc, seq: 1 }, event: { type: "message_end", message: { role: "assistant" } } });
+  feed(f, { type: "message_end", message: { role: "assistant" } });
   await waitFor(() => store.readDesigns(parent.sessionId).internal?.A?.context === 32_000);
 });
 
@@ -1317,7 +1633,7 @@ test("the cost moves as each reply ends, and a session past its reach ends in Fa
   const usage = { input: 3, output: 4, cacheRead: 0, cacheWrite: 0, totalTokens: 7, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.5 } };
   writeFileSync(file, [{ type: "session", version: 3, id: "x", timestamp: at, cwd: dir }, { type: "message", id: "a", parentId: null, timestamp: at, message: { role: "assistant", content: [], usage, stopReason: "stop" } }].map((l) => JSON.stringify(l)).join("\n") + "\n");
   store.changeDesign(parent.sessionId, "A", (d) => void (d.sessionFile = file));
-  (registry as unknown as { onFeed(h: unknown, x: unknown): void }).onFeed(f, { t: "feed", cursor: { proc: f.mirror.worker.proc, seq: 1 }, event: { type: "message_end", message: { role: "assistant" } } });
+  feed(f, { type: "message_end", message: { role: "assistant" } });
   await waitFor(() => stat("A").usage?.output === 4);
   assert.equal(stat("A").status === "failed", false);
   // The fix can't reach it: the page is gone with its session, so the card says what went wrong.
@@ -1326,7 +1642,7 @@ test("the cost moves as each reply ends, and a session past its reach ends in Fa
   };
   settle(f);
   await waitFor(() => stat("A").status === "failed");
-  assert.equal(stat("A").delivery, undefined);
+  assert.deepEqual(waits("A"), []);
   assert.match(stat("A").error ?? "", /without writing a page/);
 });
 
@@ -1624,6 +1940,8 @@ test("every message a design is given is in the history once, word for word, wit
   await deliverDesign(parent, "A", { text: "make it blue", key: "k1", by: "user" });
   assert.equal(itemsAtSend, 1);
   await deliverDesign(parent, "A", { text: "make it blue", key: "k1", by: "user" });
+  settle(f);
+  await ticks();
   await deliverDesign(parent, "A", { text: "and wider", key: "c1", by: "coordinator", toolCallId: "call_7" });
   assert.deepEqual(ofKind("message").map((i) => [i.by, i.via, i.text, i.toolCallId]), [["user", "chat", "make it blue", undefined], ["coordinator", "coordinator", "and wider", "call_7"]]);
   await finishInto("A");
@@ -1775,7 +2093,11 @@ test("a draft left from before a new request is dropped when the session takes t
   const feed = (key: string) => (registry as unknown as { onFeed(h: unknown, f: unknown): void }).onFeed(f, { t: "feed", cursor: { proc: f.mirror.worker.proc, seq: ++feedSeq }, event: { type: "message_start", message: { role: "user" }, sendKey: `design-send:${key}` } });
   feed("srv");
   assert.equal(store.pendingPage(parent.sessionId, "A"), HEAD, "the server's fix works on the draft");
+  // The fix was cut short, so its draft is still there as the person's request goes over.
+  f.queued = true;
   await deliverDesign(parent, "A", { text: "darker", key: "u1", by: "user", version: "refine" });
+  settle(f, "aborted");
+  await waitFor(() => f.sends.at(-1)!.text === "darker");
   assert.equal(store.pendingPage(parent.sessionId, "A"), HEAD, "kept until the session takes the request up");
   feed("u1");
   assert.equal(store.pendingPage(parent.sessionId, "A"), null);
@@ -2014,3 +2336,207 @@ test("a design's first message carries the run's written files whole, after the 
   assert.deepEqual(fakes[0]!.rec.spec.builtins, [], "nothing about a designer's reach changes");
   assert.equal(store.runOf(parent.sessionId, run)!.brief!.prompt, "FULL PROMPT: build a pricing page.", "the Full Prompt is still the Creative Director's text");
 });
+
+test("a design's routes: a send answers with its place in the line, Remove with the message or why not, a stopped design takes none, and only the page attaches images", async () => {
+  const { Hono } = await import("hono");
+  const { mountDesignRoutes } = await import("./routes");
+  const { SESSIONS_DIR } = await import("../paths");
+  const { pageHeaders } = await import("../testing/page");
+  const sid = `01a2b3c4-0000-7000-8000-${String(++n).padStart(12, "0")}`;
+  mkdirSync(join(SESSIONS_DIR, "--design-waits--"), { recursive: true });
+  parent = { sessionId: sid, path: join(SESSIONS_DIR, "--design-waits--", `2026-12-01T00-00-00-000Z_${sid}.jsonl`) };
+  writeFileSync(parent.path, "");
+  const f = await busyA();
+  const app = new Hono();
+  mountDesignRoutes(app);
+  const q = `?path=${encodeURIComponent(parent.path)}`;
+  const post = async (name: string, body: unknown, headers: Record<string, string> = pageHeaders()) => {
+    const res = await app.request(`/api/design/A/${name}${q}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    return { status: res.status, body: (await res.json()) as { waiting?: Record<string, unknown> } };
+  };
+  const drop = async (key: string) => (await app.request(`/api/design/A/waiting/${key}${q}`, { method: "DELETE", headers: pageHeaders() })).status;
+  assert.equal((await post("message", { text: "one", key: "k1" })).body.waiting?.state, "queued");
+  const refine = (await post("refine", { text: "More air", quick: ["Darker"], key: "k2" })).body.waiting!;
+  assert.deepEqual([refine.text, refine.where, refine.refine], ["Darker\nMore air", "refine", { quick: ["Darker"], text: "More air" }], "the person's words, never Sova's around them");
+  assert.equal((await post("message", { text: "", key: "k3", images: ["/tmp/a.png"] }, { "x-sova-token": "t" })).status, 403);
+  assert.deepEqual((await post("message", { text: "", key: "k3", images: ["/tmp/a.png"] })).body.waiting?.images, ["/tmp/a.png"]);
+  assert.deepEqual([await drop("k3"), await drop("k3")], [200, 404]);
+  // Handed over and waiting in its session's own queue: it can't be taken back.
+  f.queued = true;
+  settle(f);
+  await waitFor(() => waits("A")[0] === "one: queued, handed");
+  assert.equal(await drop("k1"), 409);
+  working(f, true);
+  await app.request(`/api/design/A/stop${q}`, { method: "POST", headers: pageHeaders() });
+  assert.deepEqual(waits("A"), ["one: undelivered", "Darker\nMore air: undelivered"]);
+  // Its page asking again after a lost answer hears how the message stands; the refusal of a new one doesn't list it.
+  assert.equal((await post("message", { text: "one", key: "k1" })).body.waiting?.state, "undelivered");
+});
+
+// ---- the Creative Director over the same registry --------------------------------------------------
+
+const cd = await import("./coordinator");
+const { setWaitingRecheckMsForTest } = await import("./waiting");
+
+/** A Creative Director at work on its first message, in a real registry: its state and its feed come as frames. */
+async function director(): Promise<Fake> {
+  setCoordinatorPorts(null);
+  const at = registry;
+  cd.installCoordinatorRegistry({
+    workers: (p) => at.bind(p),
+    status: (chatId) => {
+      const r = at.record(chatId);
+      if (!r) return undefined;
+      return r.state === "ended" ? "ended" : at.working(chatId) ? "running" : "idle";
+    },
+  });
+  const id = newRun(["zai/a"], ["Minimalist"]);
+  store.changeDesigns(parent.sessionId, (s) => {
+    const run = s.runs.find((r) => r.id === id)!;
+    run.setup.models.push({ ref: "zai/cd", name: "cd", design: false, coordinator: true, vision: false, route: "tool" });
+    // Past its brief: its turns' ends ask for nothing.
+    run.phase = "generating";
+  });
+  await cd.startCoordinator(parent, store.runOf(parent.sessionId, id)!, dir);
+  store.setRunPhase(parent.sessionId, id, "generating");
+  return fakes.at(-1)!;
+}
+const cdWaits = () => (store.viewOf(parent.sessionId).coordinator?.waiting ?? []).map((m) => `${m.text}: ${m.state}${m.handed ? ", handed" : ""}`);
+const toDirector = (text: string, key: string) => cd.sendCoordinator(parent, { text, key, vouches: true });
+
+test("a Creative Director at work reads as working, and its messages stay in Sova's list, removable, until the turn ends", async () => {
+  setWaitingRecheckMsForTest(20);
+  try {
+    const f = await director();
+    assert.equal(store.viewOf(parent.sessionId).coordinator!.status, "running");
+    toDirector("m1", "k1");
+    toDirector("m2", "k2");
+    await new Promise((r) => setTimeout(r, 120));
+    assert.deepEqual(cdWaits(), ["m1: queued", "m2: queued"], "however long the turn is");
+    assert.equal(f.sends.length, 1);
+    settle(f);
+    await waitFor(() => f.sends.length === 2);
+    assert.deepEqual(cdWaits(), ["m2: queued"]);
+    settle(f);
+    await waitFor(() => f.sends.length === 3);
+    assert.deepEqual(cdWaits(), []);
+  } finally {
+    setWaitingRecheckMsForTest(10_000);
+  }
+});
+
+for (const who of ["a design", "the Creative Director"] as const)
+  test(`${who}: a message handed over as its turn came to rest is never also given back when that turn turns out to have failed`, async () => {
+    const f = who === "a design" ? await busyA() : await director();
+    const post = (text: string, key: string) => void (who === "a design" ? postDesign(parent, "A", { text, key, by: "user" }) : toDirector(text, key));
+    const list = () => (who === "a design" ? waits("A") : cdWaits());
+    post("one", "k1");
+    post("two", "k2");
+    // It reads idle first; how the turn ended is told only later, once "one" is in the session's own queue.
+    f.queued = true;
+    working(f, false);
+    await waitFor(() => f.sends.length === 2);
+    settle(f, "error", "usage limit reached");
+    await ticks();
+    assert.deepEqual(list(), ["one: queued, handed", "two: undelivered"]);
+    // Told its turn failed before anything was handed over, nothing is spent on the same failure.
+    feed(f, { type: "send_dropped", sendKey: f.sends[1]!.key });
+    assert.deepEqual(list(), ["one: undelivered", "two: undelivered"]);
+  });
+
+test("nothing goes to a session between the message it was just given and the first sign of that turn", async () => {
+  for (const f of [await busyA(), await director()]) {
+    const design = f.rec.spec.kind === "design";
+    const post = (text: string, key: string) => void (design ? postDesign(parent, "A", { text, key, by: "user" }) : toDirector(text, key));
+    settle(f);
+    await ticks();
+    // Its receipt says the turn starts, and it names the message; its state still reads idle.
+    const call = f.call;
+    f.call = async (m, a) => {
+      if (m !== "send") return call(m, a);
+      f.sends.push(a as Fake["sends"][number]);
+      takes(f, f.sends.at(-1)!.key);
+      return { queued: false, turnId: null };
+    };
+    post("one", "k1");
+    // However long the turn before took to be dealt with under load.
+    await waitFor(() => f.sends.length === 2);
+    await ticks();
+    post("two", "k2");
+    await ticks();
+    assert.equal(f.sends.length, 2, f.rec.spec.kind);
+    settle(f);
+    await waitFor(() => f.sends.length === 3);
+  }
+});
+
+test("Sova restarts while a finished design is still at work on a change: what waits for it goes when that turn ends", async () => {
+  const f = await busyA();
+  await deliverDesign(parent, "A", { text: "one", key: "k1", by: "user" });
+  await restartServer();
+  assert.deepEqual([f.sends.length, waits("A")], [1, ["one: queued"]]);
+  settle(f);
+  await waitFor(() => f.sends.length === 2);
+  assert.deepEqual(waits("A"), []);
+});
+
+test("a design_send that waited and never arrived leaves the design's list, and the Creative Director is told with its next message", async () => {
+  const d = await director();
+  settle(d);
+  await ticks();
+  const labels = launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+  await ticks();
+  const label = labels[0]!;
+  assert.deepEqual(await deliverDesign(parent, label, { text: "bigger type", key: "c1", by: "coordinator" }), { queued: true });
+  stopDesign(parent, label, "user");
+  assert.deepEqual(waits(label), []);
+  toDirector("go on", "k1");
+  await waitFor(() => d.sends.length === 2);
+  assert.match(d.sends[1]!.text, new RegExp(`Your message to ${label} was not delivered \\("bigger type"\\)\\. Design ${label} was stopped`));
+});
+
+test("a design_send you remove while it waits is never delivered: the Creative Director hears so with its next message, and is not woken", async () => {
+  const d = await director();
+  settle(d);
+  await ticks();
+  const label = launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {})[0]!;
+  await ticks();
+  await deliverDesign(parent, label, { text: "bigger type", key: "c1", by: "coordinator" });
+  await deliverDesign(parent, label, { text: "mine", key: "k0", by: "user" });
+  const before = d.sends.length;
+  assert.equal(typeof takeBackDesign(parent, label, "c1"), "object");
+  assert.equal(typeof takeBackDesign(parent, label, "k0"), "object");
+  assert.deepEqual(waits(label), []);
+  await ticks();
+  assert.equal(d.sends.length, before, "it wakes nothing");
+  toDirector("go on", "k1");
+  await waitFor(() => d.sends.length === before + 1);
+  assert.match(d.sends.at(-1)!.text, new RegExp(`Your message to ${label} was not delivered \\("bigger type"\\)\\. The user removed it\\.`));
+  assert.doesNotMatch(d.sends.at(-1)!.text, /"mine"/, "your own message is no news to it");
+});
+
+for (const who of ["a design", "the Creative Director"] as const)
+  for (const [how, act] of [
+    ["its process stops as idle", (f: Fake) => registry.onExit(f.rec.chatId, "idle")],
+    ["its process is replaced", (f: Fake) => registry.onFeed(f as never, { t: "feed", cursor: { proc: `p${++n}`, seq: 1 }, event: { type: "agent_end" } } as never)],
+    ["its feed loses frames", (f: Fake) => ((f.mirror.worker.seq = 500), registry.onState(f as never))],
+  ] as const)
+    test(`${who}: a message in its session's own queue goes back when ${how} and the session never got it`, async () => {
+      setWaitingRecheckMsForTest(20);
+      try {
+        const f = who === "a design" ? await busyA() : await director();
+        settle(f);
+        await ticks();
+        f.queued = true;
+        if (who === "a design") postDesign(parent, "A", { text: "one", key: "k1", by: "user" });
+        else toDirector("one", "k1");
+        const list = () => (who === "a design" ? waits("A") : cdWaits());
+        await waitFor(() => list()[0] === "one: queued, handed");
+        await new Promise((r) => setTimeout(r, 80));
+        assert.deepEqual(list(), ["one: queued, handed"], "silence alone gives nothing back");
+        act(f);
+        await waitFor(() => list()[0] === "one: undelivered");
+      } finally {
+        setWaitingRecheckMsForTest(10_000);
+      }
+    });

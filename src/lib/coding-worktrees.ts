@@ -21,7 +21,10 @@ export function codingModeHint(now: CodingModeNow): { before: string; mode: stri
 
 // ---- coding sessions and their worktrees ------------------------------------------------------------
 
-type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone">;
+type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone"> & Partial<Pick<CodingWorktree, "ahead" | "head" | "base">>;
+
+/** Its branch moved, yet holds no commit of its own: it only took its target in, so all of it is there already. */
+const onlyFollowed = (w: Row): boolean => w.ahead === 0 && !!w.head && w.head !== w.base;
 
 /** Why a gesture can't run now (the disabled reason), or null when it can. */
 export type Gate = string | null;
@@ -42,8 +45,9 @@ export function mergeNote(w: Pick<CodingWorktree, "state" | "merged" | "mergedAt
   return `${n} new commit${n === 1 ? "" : "s"} since the last merge into`;
 }
 
-/** Land is offered on a branch not yet in its target: open, or its folder gone (removed or missing) before a merge. */
-export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.branchGone;
+/** Land is offered on a branch not yet in its target: open, or its folder gone (removed or missing) before a merge.
+    Never on one that only took its target in: it is there already, with nothing to land. */
+export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.branchGone && !onlyFollowed(w);
 /** Remove Worktree is offered while the worktree folder is there. */
 export const offersRemove = (w: Row): boolean => w.state === "open" || w.state === "merged";
 

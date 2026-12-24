@@ -278,7 +278,7 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     git(tree.path, "merge", "-q", "master");
     const row = async () => (await po.projectWorktrees(project.id)).sessions.find((x) => x.sessionId === made.sessionId)!;
     const open = await row();
-    assert.deepEqual([open.state, open.merged, open.ahead], ["open", false, 0]);
+    assert.deepEqual([open.state, open.merged, open.ahead, offersMerge(open)], ["open", false, 0, false]);
     await po.removeCodingWorktree(project.id, made.sessionId);
     assert.equal(git(client, "branch", "--list", "feat/looked"), "", "its branch goes, as before");
     const gone = await row();

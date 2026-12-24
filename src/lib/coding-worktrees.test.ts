@@ -48,6 +48,9 @@ test("gestures: which are offered", () => {
   // Its folder deleted by hand: the branch can still be merged.
   assert.equal(offersMerge(wt({ state: "missing" })), true);
   assert.equal(offersMerge(wt({ state: "missing", merged: true })), false);
+  // It only took its target in: not merged, and nothing to merge either. With a commit of its own there is.
+  assert.equal(offersMerge(wt({ base: "b", head: "m", ahead: 0 })), false);
+  assert.equal(offersMerge(wt({ base: "b", head: "m", ahead: 1 })), true);
   // Its branch deleted: nothing left to merge.
   assert.equal(offersMerge(wt({ state: "removed", branchGone: true })), false);
   assert.equal(offersRemove(wt()), true);

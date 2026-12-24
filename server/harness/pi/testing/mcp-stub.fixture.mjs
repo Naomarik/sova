@@ -1,13 +1,22 @@
 // A stub MCP stdio server for tests (server/harness/pi/mcp.integration.test.ts). Node builtins only.
 // argv: --name n --log file [--delay ms] [--tools a,b] [--extra] [--announce] [--write path [--need-write]]
 //       [--net url [--need-net]] [--die-on-call] [--leak ENV_NAME]. --log gets one JSON line per thing that happens.
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+
+/** Process 1's command line: in the Linux sandbox, the runner's, which any local user reads. */
+function runnerLine() {
+  try {
+    return readFileSync("/proc/1/cmdline", "utf8").split("\0");
+  } catch {
+    return [];
+  }
+}
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
 const flag = (k) => process.argv.includes(`--${k}`);
 const name = arg("name", "stub"), log = arg("log"), delay = +arg("delay", "0");
 const note = (o) => log && appendFileSync(log, JSON.stringify({ at: Date.now(), name, pid: process.pid, ...o }) + "\n");
-note({ event: "start", cwd: process.cwd(), canary: process.env.SOVA_CANARY ?? null, X: process.env.X ?? null, envKeys: Object.keys(process.env).sort() });
+note({ event: "start", cwd: process.cwd(), canary: process.env.SOVA_CANARY ?? null, X: process.env.X ?? null, runner: runnerLine(), envKeys: Object.keys(process.env).sort() });
 const nonce = process.env.STUB_NONCE ?? "NONCE-" + name;
 const names = arg("tools", "echo").split(",");
 if (flag("extra")) names.push("appeared_after_check");

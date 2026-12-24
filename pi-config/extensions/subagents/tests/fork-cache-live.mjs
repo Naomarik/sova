@@ -10,7 +10,7 @@
 // `/fork-probe` (tests/fork-probe.ts) starts one background fork with a one-word task. The parent's
 // last request and the fork's first request are read from the two session JSONLs' usage.
 //
-//   PI_CODING_AGENT_DIR=<hermetic agent dir> node tests/fork-cache-live.mjs --model zai/glm-5.3
+//   PI_CODING_AGENT_DIR=<hermetic agent dir> node tests/fork-cache-live.mjs --model zai/glm-5.4
 //   ... --model openai-codex/gpt-6-sol --thinking low
 //   ... --model claude-code-cli/haiku --cwd <a dir whose Claude project dir is writable>   (real `claude`)
 //

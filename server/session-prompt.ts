@@ -9,6 +9,7 @@ import { ARCHIVED_REFUSAL } from "./archived-sessions";
 import { EXTENSION_CARD_DOORS } from "./extension-doors";
 import type { ExtensionSender } from "./extension-sender";
 import { queueChatRole } from "../shared/merge-queue";
+import { CHECK_CHAT_REFUSAL } from "../shared/quiet-chats";
 import { outsideSentHeader } from "../shared/profiles";
 import { viewConversation } from "./archive-compress/view";
 import { compressedAt } from "./archive-compress/store";
@@ -77,6 +78,8 @@ export interface PromptOptions {
   fromExtension?: ExtensionSender | null;
   /** Who sent it (server/session-senders.ts memberOfSend), set only while an active extension asks for senders. */
   member?: { by: string; label?: string };
+  /** A check chat's instructions, from its own start (server/check-chats.ts): the one message it takes. Never from a request. */
+  checkStart?: true;
 }
 
 /**
@@ -104,6 +107,8 @@ export async function promptSession(path: string, text: string, options: PromptO
   if (projectOverseerOfPath(path)) return { ok: false, status: 409, error: "That is a project overseer's own conversation." };
   // Only a baton session's participants write in it, each through their own channel (§app.baton/attribution).
   if (s.baton) return { ok: false, status: 409, error: "That is a baton session: only its participants write in it." };
+  // One message, its extension's instructions, sent by the start alone (server/check-chats.ts).
+  if (s.checkChat && !options.checkStart) return { ok: false, status: 409, error: CHECK_CHAT_REFUSAL };
   if (fromExtension && queueChatRole(s.profile)) return { ok: false, status: 409, error: EXTENSION_CARD_DOORS.sendToQueueChat };
   if (s.live) return { ok: false, status: 409, error: `It is open in a terminal (pid ${s.live.pid}), so this server must not write to it.` };
   // A chat that moved away (its Moved row is archived), or is in a Move's switch, says where (§app.transport/switch).

@@ -18,10 +18,9 @@ import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Mesh's own words, from one compiled SSR graph (cached by file content).
-const { PageView, words, rowDrawers } = await loadR1Screen("mesh", {
+const { PageView, words } = await loadR1Screen("mesh", {
   component: new URL("../components/MeshSettings.tsx", import.meta.url),
   words: "MESH_WORDS",
-  rowDrawers: "MESH_ROW_DRAWERS",
 });
 
 type Ids = SettingIdsOf<"mesh">;
@@ -200,17 +199,17 @@ const html = (f: () => unknown) =>
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 /** The page as the screen draws it (its own words), over a form of the test's. */
-const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, rowDrawers }));
+const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words }));
 
-test("the page is the brief's: J's two sections in order, today's legend, labels, hints and placeholder", async () => {
+test("the page is the brief's: two sections in order, today's headings, labels, hints and placeholder", async () => {
   const { form } = await loaded();
   const out = render(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["this-host", "what-syncs"]);
-  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["This host", "What syncs"]);
-  assert.deepEqual([...out.matchAll(/<legend class="legend">([^<]+)</g)].map((m) => m[1]!.trim()), ["Keep in sync with peers"]);
+  assert.deepEqual([...out.matchAll(/<h3 class="form-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["This host", "Keep in sync with peers"]);
+  assert.equal(out.split("Keep in sync with peers").length - 1, 1, "said once: the section's heading, no legend under it");
   const labels = [...out.matchAll(/<(?:span class="toggle-title"|label class="field-label"[^>]*|legend class="field-label")>([^<]+)/g)].map((m) => m[1]!.trim());
   assert.deepEqual(
-    labels.filter((l) => !/^mesh\.|^This host$|^What syncs$/.test(l)),
+    labels.filter((l) => !/^mesh\.|^This host$/.test(l)),
     ["This host's name", "Front door", "Settings", "Themes", "Extensions", "Logins", "Sync subscriptions to this host"],
   );
   for (const w of [

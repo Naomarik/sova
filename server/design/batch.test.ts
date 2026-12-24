@@ -95,7 +95,7 @@ function makeRegistry(): void {
 const viewChecks: string[] = [];
 
 const settleKeyed = new Map<Fake, number>();
-function settle(f: Fake, outcome: "success" | "error" = "success", error?: string): void {
+function settle(f: Fake, outcome: "success" | "error" | "aborted" = "success", error?: string): void {
   const k = (settleKeyed.get(f) ?? 0) + 1;
   settleKeyed.set(f, k);
   f.mirror.worker.lastSettled = { key: `k${f.rec.chatId}#${k}`, outcome, ...(error ? { error } : {}) };
@@ -1449,6 +1449,26 @@ test("a design that never waits fails one quiet time after its last sign of life
   }
 });
 
+test("a change that goes quiet while it thinks ends Ready on its last version, no longer thinking", async () => {
+  const clock = handClock();
+  try {
+    launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+    await ticks();
+    await finish(fakes[0]!, "A");
+    await ticks();
+    await deliverDesign(parent, "A", { text: "bigger", key: "k", by: "user", version: "refine" });
+    store.changeDesign(parent.sessionId, "A", (d) => void (d.status = "writing"));
+    onLiveFrame(fakes[0]!.rec.chatId, { thinking: true, since: 1_000, gen: 1, at: 0, text: "" });
+    clock.advance(9.9 * MIN);
+    assert.deepEqual([stat("A").status, stat("A").thinking, stat("A").thinkingSince], ["writing", true, new Date(1_000).toISOString()]);
+    clock.advance(0.2 * MIN);
+    assert.deepEqual([stat("A").status, stat("A").thinking, stat("A").thinkingSince], ["ready", undefined, undefined]);
+    assert.equal(stat("A").unchanged?.reason, "Its session went quiet and stopped responding.");
+  } finally {
+    setDesignQuietClockForTest(null);
+  }
+});
+
 test("a page that is empty or cut off is no page", () => {
   assert.equal(pageProblem(PAGE), null);
   for (const bad of ["", "   ", "<div>half", "<!doctype html><html><body>cut"]) assert.ok(pageProblem(bad), bad);
@@ -1795,6 +1815,82 @@ test("thinking after reading a skill reads Thinking; reading a skill after think
   assert.equal(stat("A").readingSkill, true);
   assert.equal(stat("A").thinking, undefined);
 });
+
+test("each think's minutes count from its own start, and stop with it", async () => {
+  const { readingSkill } = await import("./batch");
+  const f = await start();
+  const think = (since?: number) => onLiveFrame(f.rec.chatId, { thinking: true, ...(since === undefined ? {} : { since }), gen: 0, at: 0, text: "" });
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const event = (e: object) => (registry as unknown as { onFeed(h: unknown, x: unknown): void }).onFeed(f, { t: "feed", cursor: { proc: f.mirror.worker.proc, seq: ++n }, event: e });
+  think(1_000);
+  assert.equal(stat("A").thinkingSince, iso(1_000));
+  think(9_000);
+  assert.equal(stat("A").thinkingSince, iso(9_000), "another think, whatever came between them");
+  event({ type: "message_end", message: { role: "assistant" } });
+  assert.deepEqual([stat("A").thinking, stat("A").thinkingSince], [true, undefined], "its reply ended: no minutes run on");
+  think();
+  const first = stat("A").thinkingSince;
+  assert.ok(first, "a chat on older code doesn't say when: from the first sign heard");
+  think();
+  assert.equal(stat("A").thinkingSince, first);
+  readingSkill(parent, "A");
+  assert.equal(stat("A").thinkingSince, undefined);
+  think(20_000);
+  onLiveFrame(f.rec.chatId, { gen: 1, at: 0, text: "<!doctype html><html>" });
+  assert.deepEqual([stat("A").thinking, stat("A").thinkingSince], [undefined, undefined], "its page began");
+});
+
+test("a designer whose Claude Code went silent reads the same, whichever 10 minutes ran out first", async () => {
+  const words = readFileSync(new URL("../../pi-config/extensions/claude-code/provider/session-bridge.ts", import.meta.url), "utf8");
+  assert.ok(words.includes("`Claude Code sent nothing for ${Math.round(limit / 1000)} s; the request was ended`"), "the provider's own words, which the design's reason is told from");
+  const SILENT = "Claude Code sent nothing for 600 s; the request was ended";
+  const QUIET = "Its session went quiet and stopped responding.";
+  const f = await start();
+  settle(f, "error", SILENT);
+  await waitFor(() => stat("A").status === "failed");
+  assert.equal(stat("A").error, QUIET);
+  // One with a version keeps it, and says the same of the change that never came.
+  retryDesign(parent, "A", "user");
+  await waitFor(() => fakes.length === 2 && fakes[1]!.sends.length === 1);
+  await finish(fakes[1]!, "A");
+  await ticks();
+  await deliverDesign(parent, "A", { text: "bigger", key: "k2", by: "user", version: "refine" });
+  settle(fakes[1]!, "error", SILENT);
+  await waitFor(() => !!stat("A").unchanged);
+  assert.deepEqual([stat("A").status, stat("A").unchanged!.reason], ["ready", QUIET]);
+});
+
+for (const first of ["the Lookbook's", "Claude Code's"] as const)
+  test(`a change that goes quiet on a half-built draft says it went quiet, never the draft's own problem, when ${first} limit runs out first`, async () => {
+    const QUIET = "Its session went quiet and stopped responding.";
+    const clock = handClock();
+    try {
+      withCoordinator();
+      const f = await start();
+      await finish(f, "A");
+      await ticks();
+      await deliverDesign(parent, "A", { text: "bigger", key: "k", by: "user", version: "refine" });
+      onLiveFrame(f.rec.chatId, { gen: 1, at: 0, text: `${HEAD}<main>half` });
+      await stream("A", { html: `${HEAD}<main>half` });
+      assert.equal(stat("A").status, "writing");
+      if (first === "the Lookbook's") {
+        clock.advance(10 * MIN + 10_000);
+        assert.deepEqual([stat("A").status, stat("A").unchanged?.reason], ["ready", QUIET]);
+        // The turn the watch stopped then ends, its draft still half built.
+        settle(f, "aborted");
+      } else settle(f, "error", "Claude Code sent nothing for 600 s; the request was ended");
+      await waitFor(() => stat("A").status === "ready");
+      await ticks();
+      assert.equal(store.pendingPage(parent.sessionId, "A"), `${HEAD}<main>half`);
+      assert.equal(stat("A").unchanged?.reason, QUIET);
+      assert.deepEqual([stat("A").status, stat("A").versions.length, store.readPage(parent.sessionId, "A")], ["ready", 1, PAGE], "its last version stands");
+      assert.equal(fixSends(f).length, 0);
+      assert.doesNotMatch(coordinatorNotes().join("\n"), /cut off/);
+    } finally {
+      setCoordinatorPorts(null);
+      setDesignQuietClockForTest(null);
+    }
+  });
 
 // ---- The live page follows the draft (designer steps) ----------------------------------------------
 

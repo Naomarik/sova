@@ -222,6 +222,17 @@ test("no path: the default refuses Create, and lists it nowhere", async () => {
   assert.deepEqual(info.chatModes?.map((m) => m.id), ["create"], "a peer's chat reads this list, so its menu still has the row");
 });
 
+test("a request from an extension's own page, or a frame, switches nothing; Sova's own page does", async () => {
+  const path = await newChat();
+  const from: Record<string, string>[] = [{ referer: "http://127.0.0.1:4800/ext/kit/index.html" }, { "sec-fetch-dest": "iframe" }];
+  for (const headers of from) {
+    const res = await post(path, { minorModes: ["memory"] }, headers);
+    assert.equal(res.status, 403);
+    assert.match(((await res.json()) as { error: string }).error, /^An extension's page can't change a chat's mode\./);
+  }
+  assert.equal((await post(path, { minorModes: ["memory"] }, { referer: "http://127.0.0.1:4800/" })).status, 200);
+});
+
 test("the Overseer can't switch a chat to Create", async () => {
   await ensureOverseer();
   const path = await newChat();

@@ -75,13 +75,14 @@ function lineFrom(child: ChildProcess, re: RegExp, ms: number): Promise<RegExpEx
   });
 }
 
-/** `env`: the server's test knobs (SOVA_RELEASE_QUIET_MS, SOVA_RELEASE_STALL_POLL_MS, …). */
-export async function startReleaseServer(o: { env?: Record<string, string> } = {}): Promise<ReleaseServer> {
+/** `env`: the server's test knobs (SOVA_RELEASE_QUIET_MS, SOVA_RELEASE_STALL_POLL_MS, …). `extensions`, `root`: as
+    the hermetic server takes them (a chat that starts workers, or turns its sandbox On). */
+export async function startReleaseServer(o: { env?: Record<string, string>; extensions?: string[]; root?: string } = {}): Promise<ReleaseServer> {
   const model = spawn("node", [join(HERE, "scripted-model.mjs"), "0"], { stdio: ["ignore", "pipe", "inherit"] });
   const port = Number((await lineFrom(model, /^listening (\d+)$/m, 10_000))[1]);
   let hs: HermeticServer;
   try {
-    hs = await startHermeticServer({ bootTimeoutMs: 90_000, env: o.env });
+    hs = await startHermeticServer({ bootTimeoutMs: 90_000, env: o.env, ...(o.extensions ? { extensions: o.extensions } : {}), ...(o.root ? { root: o.root } : {}) });
   } catch (e) {
     model.kill("SIGKILL");
     throw e;

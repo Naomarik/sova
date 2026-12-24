@@ -1,138 +1,177 @@
-/* Settings → Profiles: the list and editor are separate sections of the page. */
-.profiles-list-pane,
-.profiles-editor {
-  min-width: 0;
+/* Settings → Profiles: the list beside the open profile's editor; on a narrow panel the editor is under it. The rows,
+   fields and gaps are the shared ones (SettingsDialog.css). */
+.profiles-screen { min-width: 0; }
+@container form (width >= 480px) {
+  .profiles-screen > .settings-page {
+    display: grid;
+    grid-template-columns: clamp(11rem, 26%, 15rem) minmax(0, 1fr);
+    /* The list spans every row; the last takes what it needs beyond the editor, so no section is stretched. */
+    grid-template-rows: repeat(9, auto) 1fr;
+    column-gap: var(--space-5);
+    border-top: var(--stroke-thin) solid var(--color-border);
+  }
+  .profiles-screen > .settings-page > * { grid-column: 2; min-width: 0; }
+  .profiles-screen > .settings-page:not(:has(.profiles-list-pane)) > * { grid-column: 1 / -1; }
+  .settings-modal #settings-profiles-list { grid-column: 1; grid-row: 1 / span 10; padding: var(--space-4) var(--space-4) 0 0; border-inline-end: var(--stroke-thin) solid var(--color-border); }
+  .settings-modal #settings-profiles-editor-head { border-top: 0; }
+  /* Not read yet, or not readable: no list and no column line, only what the page has to say, clear of the head. */
+  .settings-modal .profiles-screen > .settings-page:not(:has(.profiles-list-pane)) > #settings-profiles-list { grid-column: 1 / -1; padding-inline-end: 0; border-inline-end: 0; }
+  .settings-modal .profiles-screen > .settings-page > [data-item]:first-child:has(> .banner) { margin-top: var(--space-4); }
+  /* The list stays in view beside a long editor, and scrolls by itself when it is the taller one. */
+  #settings-profiles-list > .form-body {
+    position: sticky;
+    top: var(--space-4);
+    max-height: calc(min(var(--settings-height), 100dvh - var(--space-8)) - 13rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  /* While rows are hidden under its end, that end fades (as the tabs' strip does): there is more. */
+  @supports (animation-timeline: scroll()) {
+    #settings-profiles-list > .form-body {
+      mask: linear-gradient(to bottom, black calc(100% - var(--profiles-list-fade)), transparent);
+      animation: profiles-list-fade linear both;
+      animation-timeline: scroll(self block);
+    }
+  }
 }
-.profiles-picks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+@property --profiles-list-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes profiles-list-fade {
+  from, 90% { --profiles-list-fade: var(--space-7); }
+  to { --profiles-list-fade: 0px; }
 }
-.profiles-pick {
-  width: 100%;
+/* With no list drawn there is no gap above for the reading line: it has a line of its own. */
+.settings-modal .profiles-screen > .settings-page:not(:has(.profiles-list-pane)) > #settings-profiles-list > .form-head { position: static; }
+.settings-modal .profiles-screen > .settings-page > #settings-profiles-list { margin-top: 0; }
+/* The editor is a panel of its own: its rows stack by its width, not the dialog's. */
+.profiles-screen .form-section:not(#settings-profiles-list) { container: form / inline-size; }
+.settings-modal #settings-profiles-editor-head { padding-bottom: 0; }
+/* No profile open: no empty section. */
+.settings-modal #settings-profiles-editor-head:has(.editor-host:empty) { display: none; }
+/* The tabs name the part, so its heading is read aloud only; the place words sit at the end of the tabs' line. */
+.settings-modal .profiles-screen :is([data-section="models"], [data-section="starts"]) { border-top: 0; }
+.settings-modal .profiles-screen :is([data-section="models"], [data-section="starts"]) > .form-head { position: absolute; inset-inline-end: 0; bottom: 100%; height: var(--tap-min); margin: 0; }
+.settings-modal .profiles-screen :is([data-section="models"], [data-section="starts"]) > .form-head .form-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Only the open part draws anything; the other section takes no space. */
+.settings-modal .profiles-screen [data-section="models"]:not(:has(.profile-models)),
+.settings-modal .profiles-screen [data-section="starts"]:not(:has(.profiles-starts)) { display: none; }
+
+/* The list. */
+.profiles-list-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; overflow-wrap: anywhere; }
+.profiles-group-head { margin: 0; padding: 0 var(--space-3) var(--space-1); }
+.profiles-none { max-width: var(--measure); padding-inline: var(--space-3); }
+.profiles-picks { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.profiles-pick,
+.profiles-problem {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  text-align: left;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: transparent;
-  border: 1px solid transparent;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+}
+.profiles-pick {
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--color-ink-2);
+  font: inherit;
+  text-align: start;
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard);
 }
-.profiles-pick.is-picked {
-  border-color: var(--border-strong, currentColor);
-}
-.profiles-pick-name {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.profiles-pick-title {
-  font-weight: 600;
-}
-.profiles-pick-meta {
-  font-size: 12px;
-  opacity: 0.75;
-}
-.profiles-chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.profiles-row-problem {
-  display: flex;
-  gap: 8px;
-  padding: 6px 10px;
-}
-.profiles-row-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.profiles-row-error {
-  color: var(--danger, #b42318);
-}
-/* No empty section or second divider while there's no profile in the editor. */
-#settings-profiles-editor-head:has(.editor-host:empty) { display: none; }
+.profiles-pick:hover { color: var(--color-ink); }
+.profiles-pick:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-width) * -1); }
+.profiles-pick.is-picked { background: var(--color-accent-tint); color: var(--color-ink); }
+.profiles-pick[aria-disabled="true"] { cursor: default; }
+.profiles-pick-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); max-width: 100%; }
+.profiles-pick-title { min-width: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-medium); }
+/* As tall as the name's line, so chips under a long name stand clear of the line below them. */
+.profiles-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-height: calc(var(--fs-body) * var(--lh-body)); }
+.profiles-chips:empty { display: none; }
+.profiles-pick-meta { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.profiles-pick.is-picked .profiles-pick-meta { color: var(--color-ink-2); }
 
-.profiles-editor-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.profiles-editor-name-field {
-  flex: 1 1 220px;
-}
-.profiles-editor-name-readonly {
-  font-weight: 600;
-  margin: 0;
-}
-.profiles-editor-actions {
-  margin: 8px 0;
-}
-.profiles-more {
-  position: relative;
-}
-.profiles-more-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 0;
-}
-.profiles-starts-group {
-  border: 0;
-  padding: 0;
-  margin: 0 0 12px;
-  min-width: 0;
-}
-.profiles-starts-checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-.profiles-limits {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
-}
-.profiles-model-row {
-  border-top: 1px solid var(--border-subtle, rgba(127, 127, 127, 0.2));
-  padding: 8px 0;
-}
-.profile-model-label {
-  background: transparent;
-  border: 0;
-  padding: 4px 0;
-  font-weight: 600;
-  cursor: pointer;
-}
-.profile-worker-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.profile-worker-slot {
-  font-size: 12px;
-  opacity: 0.75;
-}
-.profiles-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+/* The open profile: its name, whether it is the default, what else can be done; what is worth knowing; its parts. */
+.profiles-head { display: grid; gap: var(--space-3); min-width: 0; }
+.profiles-head > .field-hint { max-width: var(--measure); }
+.profiles-editor > [data-item]:has(> .banner) { margin-bottom: var(--space-3); }
+.profiles-editor-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }
+.profiles-editor-name-field { flex: 1 1 14rem; min-width: 0; }
+.profiles-editor-name-readonly { flex: 1 1 14rem; min-width: 0; margin: 0; align-self: center; font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+/* The name's box is the head's, so it takes no row's padding or columns; its count sits under it. */
+.settings-modal .profiles-editor-name-field .form-row { display: flex; flex-direction: column-reverse; align-items: stretch; gap: var(--space-1); min-height: 0; padding: 0; }
+/* Changed stands on the count's line; a problem has one of its own. */
+.settings-modal .profiles-editor-name-field .form-row-text { flex-flow: row wrap; align-items: center; gap: 0; padding: 0; }
+.settings-modal .profiles-editor-name-field .form-row-text > .cluster { order: 1; margin-inline-start: var(--space-2); }
+.settings-modal .profiles-editor-name-field .form-row-text > .field-error:not(.text-num) { flex: 1 1 100%; order: 2; }
+.settings-modal .profiles-default { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); height: var(--control-md); margin: 0; padding: 0; border: 0; }
+.profiles-default > span:last-child { display: inline-flex; }
+.profiles-this-chat { display: contents; }
+/* Level with the Default chip and the buttons, whatever stands under the name's box. */
+.profiles-this-chat > .chip { margin-top: calc((var(--control-md) - var(--chip-h)) / 2); }
+.profiles-this-chat > .field-hint { flex: 1 1 100%; order: 1; margin: 0; }
+.profiles-more { position: relative; }
+.profiles-more > summary { list-style: none; }
+.profiles-more > summary::-webkit-details-marker { display: none; }
+.profiles-more-menu { position: absolute; z-index: 5; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; width: max-content; max-width: min(20rem, 80vw); }
+.profiles-more-menu .row-button { gap: 0; align-items: stretch; }
+.profiles-more-menu .popover-item:disabled { opacity: .42; cursor: not-allowed; }
+.profiles-more-menu .popover-item[aria-busy="true"] { opacity: 1; }
+.profiles-more-menu :is(.field-error, .field-hint) { display: block; padding: 0 var(--space-3) var(--space-1); }
+@container form (width < 480px) {
+  .profiles-editor-name-field, .profiles-editor-name-readonly { flex-basis: 100%; }
 }
 
-/* The part tabs switch today's two parts: only the active part's section shows (the inactive editor/view draws
-   nothing, so its section has no body and is hidden here). */
-section[data-section="models"]:not(:has(.profile-models)),
-section[data-section="starts"]:not(:has(.profiles-starts)) {
-  display: none;
+.profiles-foot { display: grid; justify-items: start; gap: var(--space-2); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.profiles-foot a { margin-inline-start: var(--space-2); }
+
+/* ---- Role rows and their editors. A role is one row of a .form-list: its label, its worker, and open, its editor in
+   the same row. The rows and fields are the shared ones (base.css FORM, form/model-row.css); only what a role adds
+   is here. ---- */
+.profile-models-lead { display: grid; gap: var(--space-1); }
+.profile-models-lead > .field-hint { max-width: var(--measure); margin: 0; }
+.profile-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
+.profile-jump > .button { padding-inline: var(--space-2); }
+.settings-modal .profile-models .form-legend:focus { outline: none; }
+.settings-modal .profile-models .form-legend:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
+.profile-models :is(.profile-teams, .profile-no-helpers) { display: grid; gap: var(--space-3); }
+
+/* A worker: its model, then its backend and effort with what is wrong. The fallback is the quieter one, run together. */
+.role-worker { min-width: 0; overflow: clip; overflow-wrap: anywhere; }
+.role-worker > .role-model { display: block; }
+.role-model { color: var(--color-ink); }
+.role-model.text-mono { font-size: var(--fs-mono); }
+/* Each part brings the dot before it; the line's first one falls outside the edge, so no line starts or ends on a dot. */
+.role-parts { display: flex; flex-wrap: wrap; margin-inline-start: calc(var(--space-3) * -1); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.role-part { position: relative; min-width: 0; max-width: 100%; box-sizing: border-box; padding-inline-start: var(--space-3); }
+.role-part::before { content: "·"; position: absolute; inset-inline-start: 0; width: var(--space-3); text-align: center; color: var(--color-ink-muted); }
+.role-part .role-model { color: var(--color-ink-2); }
+.role-facts, .role-none { color: var(--color-ink-muted); }
+.role-facts { font-size: var(--fs-caption); line-height: var(--lh-caption); }
+
+/* Open: the workers, then the role's own settings. */
+.role-slots { display: grid; gap: var(--space-3); padding: var(--space-1) var(--space-3) var(--space-2); }
+.role-slot-row { display: grid; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; }
+/* With a fallback, each worker's place leads its line in a narrow column; the fallback's is the quieter one. */
+.role-slot-row.is-paired { grid-template-columns: 4rem minmax(0, 1fr); align-items: start; }
+.role-slot-row.is-paired > :not(.role-slot-name) { grid-column: 2; }
+.role-slot-name { display: flex; align-items: center; min-height: var(--control-md); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--color-ink-2); }
+.role-slot-row ~ .role-slot-row > .role-slot-name { color: var(--color-ink-muted); }
+.role-subhead { margin: 0; padding: var(--space-2) var(--space-3) 0; font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
+
+@container form (width < 480px) {
+  .role-slot-row.is-paired { grid-template-columns: minmax(0, 1fr); }
+  .role-slot-row.is-paired > :not(.role-slot-name) { grid-column: 1; }
+  .role-slot-name { min-height: 0; }
 }
+
+/* When a Chat Starts */
+.settings-modal .profile-tool { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-modal .form-list > fieldset.profile-tool:not(:first-child) { border-top: var(--stroke-thin) solid var(--color-border); }
+/* The legend sits in the row's first column: floated, it is an ordinary child of the fieldset's grid. */
+.settings-modal fieldset.profile-add-ons { border-inline: 0; border-bottom: 0; }
+.settings-modal .profile-add-ons > legend { float: inline-start; padding-inline: 0; }
+.settings-modal .profile-add-ons > .form-row-control { padding-bottom: var(--space-1); row-gap: var(--space-2); }

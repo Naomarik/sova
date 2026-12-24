@@ -21,7 +21,8 @@
       "docs/public-links.md",
       "README.md",
       "vite.config.ts",
-      "scripts/sova.mjs"
+      "scripts/sova.mjs",
+      "server/extension-asker.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -120,7 +121,9 @@
       "server/networks/live.ts",
       "server/networks/listeners.ts",
       "server/trusted-networks.integration.test.ts",
-      "server/auth-hosts-wiring.ts"
+      "server/auth-hosts-wiring.ts",
+      "server/extension-pass.ts",
+      "server/extension-pass.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -190,7 +193,8 @@
       "§chat.merge-queue/sova-restart",
       "§app.session-share/link",
       "§chat.composer/message-limit",
-      "§mesh/lan"
+      "§mesh/lan",
+      "§chat.transcript-cards/answering"
     ],
     "code": [
       "server/chat-manager.ts",
@@ -221,7 +225,9 @@
       "server/chat-body-limit.ts",
       "server/chat-body-limit.test.ts",
       "server/ws-message-limit.integration.test.ts",
-      "server/chat-actions.ts"
+      "server/chat-actions.ts",
+      "server/card-answered-by.test.ts",
+      "server/transcript-cards-routes.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -369,7 +375,8 @@
       "server/extension-link-trust.test.ts",
       "server/session-shares-routes.ts",
       "server/preview-links-routes.ts",
-      "server/merge-queue/routes-add-set.test.ts"
+      "server/merge-queue/routes-add-set.test.ts",
+      "server/edit-ask.integration.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

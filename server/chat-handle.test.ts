@@ -69,7 +69,8 @@ test("a refusal crosses as its kind and comes back as the class the chat threw",
   const cases: [Error, (e: Error) => boolean][] = [
     [new BusyError("a TUI has it", "busy"), (e) => e instanceof BusyError && e.code === "busy"],
     [new BusyError("someone wrote", "recent"), (e) => e instanceof BusyError && e.code === "recent"],
-    [new ModeRefusedError("no mode here"), (e) => e instanceof ModeRefusedError],
+    [new ModeRefusedError("no mode here"), (e) => e instanceof ModeRefusedError && e.approvedNow === undefined],
+    [Object.assign(new ModeRefusedError("one refused"), { approvedNow: ["look"] }), (e) => e instanceof ModeRefusedError && e.approvedNow?.[0] === "look"],
     [new RefusedError("not yours"), (e) => e instanceof RefusedError && !(e instanceof ModeRefusedError)],
     [new ConfigError("gone", "/nowhere"), (e) => e instanceof ConfigError && e.cwd === "/nowhere"],
   ];

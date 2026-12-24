@@ -27,6 +27,10 @@ export interface CompositeEditButtonProps extends EditPartOptions {
   variant?: EditVariantId;
   /** Its accessible name when the visible label repeats across rows, plain data; left out, its label names it. */
   name?: string;
+  /** Drawn as a row of the menu it sits in (.popover-item), not as a button of its own. */
+  menuRow?: boolean;
+  /** On a line of its own under a block: the full button, not a row's small one. */
+  ownLine?: boolean;
 }
 
 function lookClass(look: "destructive" | "quiet" | "primary" | undefined): string {
@@ -60,7 +64,7 @@ function CompositeEditButtonFor(props: CompositeEditButtonProps): JSX.Element {
     <>
       <button
         type="button"
-        class={`button button-sm${lookClass(binding().decl.look)}`}
+        class={props.menuRow ? "popover-item" : `button${props.ownLine ? "" : " button-sm"}${lookClass(binding().decl.look)}`}
         data-item={binding().decl.id}
         data-edit-part={props.field.decl.id}
         data-edit-variant={props.variant}

@@ -362,6 +362,26 @@ describe("the live factory's actions", () => {
     stale.live.dispose();
   });
 
+  test("Edit's filled boxes say Changed only once they differ from the server's own entry; a new form starts from empty", async () => {
+    const w = wire();
+    await w.live.open();
+    const alpha = await addServer(w.live, "alpha", { secret: "s3cret", secretName: "API_TOKEN" });
+    const command = partOf(w.live, ADD_COMMAND_PART);
+    const secretName = partOf(w.live, ADD_SECRET_NAME_PART);
+    w.live.source.pressEdit(alpha);
+    assert.deepEqual([command.dirty(), secretName.dirty()], [false, false], "nothing is changed yet");
+    command.input("node other.js");
+    assert.deepEqual([command.dirty(), secretName.dirty()], [true, false]);
+    command.input("node alpha.js");
+    assert.equal(command.dirty(), false, "typed back to the entry's own command");
+    w.live.source.pressCancelForm();
+    w.live.source.pressAddServer();
+    assert.deepEqual([command.text(), secretName.text()], ["", ""], "Add Server starts empty after an edit");
+    command.input("node alpha.js");
+    assert.equal(command.dirty(), true);
+    w.live.dispose();
+  });
+
   test("Edit prefills address, command and secret name, and Save and Check writes the edited entry", async () => {
     const w = wire();
     await w.live.open();

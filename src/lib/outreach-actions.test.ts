@@ -416,28 +416,66 @@ test("Manage another number clears the open unlink confirm and its typed word, t
   assertClear("after opening again");
 });
 
-test("a failed action's error clears when Manage switches the managed number: control, link and unlink alike", async () => {
+type SendersIds = "outreach.sender" | "outreach.numbers" | "outreach.labels";
+/** The Sender numbers editor as the component draws it, over a stand-in server. */
+async function renderSenders(opts: WorldOpts) {
   // @ts-expect-error untyped .mjs import
   const { importSsr } = await import("./align-card-ssr.mjs");
   const { renderToString } = await import("solid-js/web");
   const mod = (await importSsr(new URL("../components/OutreachSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as {
-    screenOver: (forms: readonly FormBinding<any>[], t?: Transport) => { editors: { manage: (p: EditorProps<"outreach.labels">) => unknown }; source: OutreachScreen };
+    screenOver: (forms: readonly FormBinding<any>[], t?: Transport) => { editors: { senders: (p: EditorProps<SendersIds>) => unknown }; source: OutreachScreen };
   };
-  const renderManage = async (opts: WorldOpts) => {
-    const w = world(opts);
-    const staged = createForm(OUTREACH_FORM, w.t, plainCells);
-    const paused = createForm(OUTREACH_PAUSED_FORM, w.t, plainCells);
-    const screen = mod.screenOver([staged, paused], w.t);
-    await Promise.all([staged.load(), paused.load()]);
-    const props: EditorProps<"outreach.labels"> = { fields: { "outreach.labels": staged.field("outreach.labels") }, part: (id, spec) => staged.part(id, spec) };
-    const html = () =>
-      renderToString(() => screen.editors.manage(props) as never)
-        .replace(/ data-hk="[^"]*"/g, "")
-        .replace(/<!--[\s\S]*?-->/g, "");
-    return { w, sc: screen.source, html };
+  const w = world(opts);
+  const staged = createForm(OUTREACH_FORM, w.t, plainCells);
+  const paused = createForm(OUTREACH_PAUSED_FORM, w.t, plainCells);
+  const screen = mod.screenOver([staged, paused], w.t);
+  await Promise.all([staged.load(), paused.load()]);
+  await screen.source.readSenders();
+  const props: EditorProps<SendersIds> = {
+    fields: { "outreach.sender": staged.field("outreach.sender"), "outreach.numbers": staged.field("outreach.numbers"), "outreach.labels": staged.field("outreach.labels") },
+    part: (id, spec) => staged.part(id, spec),
   };
+  const html = () =>
+    renderToString(() => screen.editors.senders(props) as never)
+      .replace(/ data-hk="[^"]*"/g, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  return { w, staged, sc: screen.source, html };
+}
+const OFFICE_FILE: Partial<OutreachFile> = { numbers: [{ id: "office", socket: "/srv/wa/office/sender.sock" }] };
+
+test("opening another sender's row reads it and never changes the default or the draft", async () => {
+  const c = await renderSenders({ file: OFFICE_FILE, selected: "local", senders: [LOCAL, OFFICE] });
+  const rows = () => [...c.html().matchAll(/<button type="button"[^>]*data-local="Open Row"[^>]*>([^<]*)</g)].map((m) => [m[1], /aria-expanded="true"/.test(m[0]), /disabled/.test(m[0])]);
+  assert.deepEqual(rows(), [["This host", true, false], ["office", false, false]], "each row is a plain button, so Enter and Space open it");
+  const before = c.w.calls.length;
+  await c.sc.manageButton("local:office").press();
+  assert.deepEqual(rows(), [["This host", false, false], ["office", true, false]], "one is open at a time");
+  assert.deepEqual(c.staged.field("outreach.sender").value(), { local: {} });
+  assert.equal(c.staged.dirty(), false);
+  assert.ok(c.w.calls.slice(before).every((x) => x.method === "GET"), "it only reads");
+  assert.match(c.html(), /<option value="local"[^>]* selected/);
+});
+
+test("the list can't be read: the default still shows, and a saved number doesn't say it is added when you save", async () => {
+  const c = await renderSenders({
+    file: { ...OFFICE_FILE, sender: { via: { nodeId: "nDESK" } } },
+    selected: "peer:nDESK",
+    peers: [{ nodeId: "nDESK", label: "Desk" }],
+    rosterFails: "no answer",
+  });
+  const out = c.html();
+  assert.match(out, /The list of senders can't be read\. Check Again to retry\./);
+  assert.match(out, /<option value="peer:nDESK"[^>]* selected[^>]*>Desk</, "never Off in its place");
+  assert.match(out, /data-local="Open Row"[^>]*>office</, "the saved number keeps its row");
+  assert.doesNotMatch(out, /Added when you save|Remove Number|No sender answers/);
+  // One added here and not saved yet does say it.
+  c.staged.field("outreach.numbers").pick([...OFFICE_FILE.numbers!, { id: "sales", socket: "/srv/wa/sales/sender.sock" }]);
+  assert.equal((c.html().match(/Added when you save/g) ?? []).length, 1);
+});
+
+test("a failed action's error clears when another sender's row opens: control, link and unlink alike", async () => {
   // Pause Sender fails: the reason shows on the card and #control-failed marks it; Manage office clears both.
-  const c = await renderManage({ selected: "local", sender: OPEN, senders: [LOCAL, OFFICE], pauseFails: "The sender didn't answer.", unlinkFails: "The sender didn't answer." });
+  const c = await renderSenders({ file: OFFICE_FILE, selected: "local", sender: OPEN, senders: [LOCAL, OFFICE], pauseFails: "The sender didn't answer.", unlinkFails: "The sender didn't answer." });
   await press(c.sc.actions["outreach.pause-sender"]!);
   assert.equal(c.sc.actions["outreach.pause-sender"]!.error()?.message, "The sender didn't answer.");
   assert.ok(c.sc.senderActionErrors());
@@ -465,7 +503,7 @@ test("a failed action's error clears when Manage switches the managed number: co
   assert.doesNotMatch(unlinkCleared, /data-item="outreach\.link-phone#failed"/);
   assert.ok(!unlinkCleared.includes("The sender didn't answer."));
   // A failed Link a Phone clears on Manage as well (the link action's own error).
-  const l = await renderManage({ selected: "local", sender: { state: "unpaired" }, senders: [LOCAL, OFFICE], linkFails: "The sender didn't answer." });
+  const l = await renderSenders({ file: OFFICE_FILE, selected: "local", sender: { state: "unpaired" }, senders: [LOCAL, OFFICE], linkFails: "The sender didn't answer." });
   await press(l.sc.actions["outreach.link-phone"]!);
   assert.equal(l.sc.actions["outreach.link-phone"]!.error()?.message, "The sender didn't answer.");
   assert.ok(l.sc.linkActionErrors());
@@ -536,7 +574,7 @@ test("a peer switched off and on again is not an unsaved change: the list compar
   first.pick(true);
   assert.equal(form.dirty(), false, "the first peer switched off and on again is no change either");
   const p = form.part("outreach.accept-from", ACCEPT_MODE);
-  assert.equal(p.value(), undefined, "some peers check neither named mode");
+  assert.equal(p.value(), "some", "some peers is These peers");
 });
 
 test("a cleared label typed again, and a label saved with spacing, are not changes after the read normalizes them", async () => {

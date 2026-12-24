@@ -51,13 +51,16 @@ approved by you, repeats with no model to re-arm it, and can start a new session
   gets the same refusal (§design.copy-deck/your-click), and a fresh click gets a fresh one-time proof.
 - **Pinned to what you saw.** An approval records the schedule's pin: its `when:` and `tz:` lines,
   the linked profile's identity (§chat.profiles/projects), and that profile's powers (what it removes
-  and grants, One at a time, and whether the Overseer may start it). `pin` is the one the client was
+  and grants, and One at a time). `pin` is the one the client was
   shown; the approve is refused (409) when the file's pin differs now, and while the linked project
   profile still needs its own approval (§chat.profiles/trust).
 - **When it asks again.** A change to `when:`, `tz:` or the linked profile (another profile, or the
   same one with other powers) pauses the schedule: "Changed since you approved it", until you approve
   it again. Edits to the playbook's instructions and to `task:` never ask again: the profile, which
-  is pinned, is what decides what a run may do. A missing playbook, a missing profile, or a project
+  is pinned, is what decides what a run may do. Nor does the retired `overseerMayStart`
+  (§chat.profiles/model), in a linked profile or in an automation file's permissions: an
+  approval stays valid whether it was on or off when you approved, and after it is changed or
+  removed, by a save in Settings or by hand. A missing playbook, a missing profile, or a project
   profile that needs its own approval (§chat.profiles/trust) pauses it too, and says which.
 - **Stored outside every repo**, `<state root>/schedules.json`: each schedule by its project root and
   playbook id, with an id `sN` numbered per host and never reused, its approval (pin and time), its
@@ -84,13 +87,14 @@ file, in the project.
 | `playbook` | Required: the id of the playbook it runs |
 | `session` | Required, and `long-running` is the only kind |
 | `settings` | Optional: `model` (`provider/id`), `thinking`, `mode` (`normal` or `delegate`), `minorModes` (align, spec, vis, memory), `memory` (`{type, size?}`) |
-| `permissions` | Optional: `remove`, `grant`, `oneAtATime`, `limits` (whole numbers, 1 to 10000), `overseerMayStart`. Left out: nothing removed or granted, not One at a time, the default limits, and the Overseer can't start it |
+| `permissions` | Optional: `remove`, `grant`, `oneAtATime`, `limits` (whole numbers, 1 to 10000). Left out: nothing removed or granted, not One at a time, and the default limits. An `overseerMayStart` in an older file, whatever its value, is still accepted and ignored, as in a playbook's `run.permissions` |
 
 - **All or nothing.** An unknown key, a wrong type or a bad value makes the whole file invalid: it is
   shown with its exact error and never fires.
 - **Approval.** A new file reads Needs approval, and nothing fires until you approve it, by
   `POST /api/schedules/approve` with `{cwd, automation, pin}` (§chat.schedules/approval). The approval
-  covers its triggers, zone, playbook id, session kind and every permission. A change to any of those
+  covers its triggers, zone, playbook id, session kind and every permission (never the ignored
+  `overseerMayStart`, §chat.schedules/approval). A change to any of those
   pauses it, Changed since you approved it, until you approve again. Its settings, label, task and the
   playbook's text aren't covered, so changing them asks nothing.
 - **One session.** The first fire makes a new session in the project's root, with the file's permissions

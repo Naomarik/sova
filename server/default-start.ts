@@ -1,4 +1,4 @@
-import { isCapabilityNeutral, type JoinedProfile, type Profile } from "../shared/profiles";
+import type { JoinedProfile, Profile } from "../shared/profiles";
 import { scratchModePatch } from "../shared/scratch-sessions";
 import { acquireChatHandle, ModeRefusedError } from "./chat-handle";
 import { resolveDefaultProfile } from "./default-profile";
@@ -15,10 +15,10 @@ import { shippedChatModel } from "../pi-config/extensions/subagents/builtin-prof
  * picked as on the empty screen, so its chip, its When a Chat Starts part, its model and its helpers
  * are the chat's.
  *
- * An Overseer's start (and any start a person didn't make) never gets powers or tool changes the
- * profile isn't marked for: a default that isn't capability-neutral and lacks "Overseer may start"
- * (or still needs approval) gives such a chat only its modes, its model and effort and its helpers,
- * with no profile entry. The same holds when its One at a time is live elsewhere.
+ * A default that still needs approval gives the chat only its modes, its model and effort and its
+ * helpers, with no profile entry. The same holds when its One at a time is live elsewhere.
+ *
+ * `byOverseer`: an Overseer's start, which the chat's profile entry says; it gets what any start gets.
  *
  * `helpers`: the subagent pick the start named, already on file: it stays the chat's pick whatever
  * the default's helpers are.
@@ -53,16 +53,15 @@ type Started = { ok: true; applied: "none" | "whole" | "models" } | { ok: false;
  * and whether it is picked whole (`whole`; else its modes, model and effort and helpers alone). Null when the default
  * has no session half (or there is none). The one decision startOnDefault applies, and a new chat's hand-off record.
  */
-export async function defaultStartPlan(cwd: string, byOverseer: boolean): Promise<{ row: JoinedProfile; half: NonNullable<JoinedProfile["session"]>; whole: boolean } | null> {
+export async function defaultStartPlan(cwd: string): Promise<{ row: JoinedProfile; half: NonNullable<JoinedProfile["session"]>; whole: boolean } | null> {
   const d = await resolveDefaultProfile(cwd).catch(() => null);
   const half = d?.row.session;
   if (!d || !half) return null;
-  const whole = !byOverseer || isCapabilityNeutral(half) || (half.overseerMayStart && half.approval !== "needed");
-  return { row: d.row, half, whole: whole && half.approval !== "needed" };
+  return { row: d.row, half, whole: half.approval !== "needed" };
 }
 
 async function startOn(path: string, cwd: string, byOverseer: boolean, helpers: string | undefined, ownProfile: boolean): Promise<Started> {
-  const plan = await defaultStartPlan(cwd, byOverseer);
+  const plan = await defaultStartPlan(cwd);
   // Helpers alone (a library profile, or a seeded starter shown as Claude, which keeps its own models): nothing to
   // write. The chat follows the default's helpers, and its card is the checked one, named by them
   // (§chat.profiles/default). A built-in profile the accounts give, though nobody chose it, is picked whole, as a

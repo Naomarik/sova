@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 756 |
-| Routes a catalogue entry points at | 265 |
-| Catalogue entries | 343 |
+| Routes registered | 770 |
+| Routes a catalogue entry points at | 266 |
+| Catalogue entries | 344 |
 | Class: Peer protocol | 59 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -23,19 +23,21 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Transport and frames | 1 |
 | Class: The catalogue itself | 1 |
 | Class: Test only | 0 |
-| Class: Pages and assets | 7 |
-| Class: Trust grants | 26 |
+| Class: Pages and assets | 9 |
+| Class: Trust grants | 29 |
+| Class: An extension program's own calls | 4 |
 | Class: A card view's own calls | 5 |
+| Class: An extension's own signal | 1 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 299 |
-| Class: Page plumbing | 32 |
+| Class: Page plumbing | 35 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
 | Document/window keydown listeners | 17 |
-| Hand-written tool specs | 160 |
+| Hand-written tool specs | 161 |
 
 ## Catalogue entries
 
@@ -73,6 +75,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `session.workers.checks` | Show Worker Report Checks | looks | `GET /api/sessions/worker-checks` | sessions |
 | `session.context` | Show Session Context | looks | `GET /api/sessions/context` | sessions |
 | `session.context.file` | Read Context File | looks | `GET /api/sessions/context/file` | sessions |
+| `session.file` | Read Chat Document | looks | `GET /api/sessions/file` | sessions |
 | `session.folder-approvals.get` | Show Folder Context Files and Skills | looks | `GET /api/folder-approvals` | sessions |
 | `session.folder-approvals.set` | Set Folder Context Files and Skills | changes | `PUT /api/folder-approvals` | admin |
 | `session.approval.set` | Approve or Disallow in a Chat | changes | `POST /api/sessions/approval` | sessions |
@@ -538,7 +541,7 @@ Sockets and the chat frame relay: how actions travel, not actions.
 
 No route of the main listener's test build is in this class.
 
-### Pages and assets (7)
+### Pages and assets (9)
 
 The app shell, design CSS and explanation pages: what the browser loads to draw.
 
@@ -547,12 +550,14 @@ The app shell, design CSS and explanation pages: what the browser loads to draw.
 | `GET /*` | full |
 | `ALL /design/*` | full |
 | `GET /design/base.css` | full |
+| `GET /design/drawing.css` | full |
+| `GET /design/drawing.js` | full |
 | `GET /design/tokens.css` | full |
 | `ALL /explain` | full |
 | `ALL /explain/*` | full |
 | `GET /explain/:id` | full |
 
-### Trust grants (26)
+### Trust grants (29)
 
 Approving what a project's files may make Sova do (an offers file's run buttons, §chat.offers/approval; a project's transcript cards, §chat.transcript-cards/trust), applying a settings card with its approvals (§app.project-overseer/settings), adding, approving, signing in to and changing an MCP server (§app.mcp/approval), adding, approving and changing an extension and setting this machine's copy limit, whose raise is a grant (§app.project-services/services-ui; an agent proposes it through sova_settings): the operator's own grant of trust, never an action a script or an agent runs.
 
@@ -560,11 +565,14 @@ Approving what a project's files may make Sova do (an offers file's run buttons,
 | --- | --- |
 | `DELETE /api/extensions/:id` | full |
 | `POST /api/extensions/:id/approve` | full |
+| `POST /api/extensions/:id/dev` | full |
+| `POST /api/extensions/:id/edits` | full |
 | `POST /api/extensions/:id/folder` | full |
 | `POST /api/extensions/:id/link-trust` | full |
 | `POST /api/extensions/:id/off` | full |
 | `POST /api/extensions/:id/on` | full |
 | `POST /api/extensions/:id/program` | full |
+| `POST /api/extensions/edit-refusals/:id/allow` | full |
 | `POST /api/extensions/inspect` | full |
 | `POST /api/extensions/install` | full |
 | `DELETE /api/mcp/rows/:id` | full |
@@ -585,6 +593,17 @@ Approving what a project's files may make Sova do (an offers file's run buttons,
 | `GET /api/session-cards/trust` | sessions |
 | `POST /api/session-cards/trust` | admin |
 
+### An extension program's own calls (4)
+
+What only an extension's key may call, for itself: starting, reading and stopping its own check chats (§app.extensions/check-chats). The operator's token, a chat and a page are refused, so no command could run it.
+
+| Route | Mesh need |
+| --- | --- |
+| `GET /api/extensions/check-chats` | full |
+| `POST /api/extensions/check-chats` | full |
+| `GET /api/extensions/check-chats/:id` | full |
+| `POST /api/extensions/check-chats/:id/stop` | full |
+
 ### A card view's own calls (5)
 
 What a transcript card's, a drawing's or the session list's top's sealed view asks through its box, for its own card only (§chat.transcript-cards/view-api, /drawing-kinds): its built code, the state Sova keeps for it, and a catalogue command run as the card (which records the command itself). The box's plumbing, from the page: never an action of its own.
@@ -596,6 +615,14 @@ What a transcript card's, a drawing's or the session list's top's sealed view as
 | `POST /api/session-cards/run` | admin |
 | `POST /api/session-cards/state` | admin |
 | `GET /api/session-cards/view` | sessions |
+
+### An extension's own signal (1)
+
+An extension's program telling Sova that its answer for one of its places changed (§app.extensions/read-again): its key only, about itself, and nothing a person does. Exactly this route.
+
+| Route | Mesh need |
+| --- | --- |
+| `POST /api/extensions/read-again` | full |
 
 ### Middleware and fallbacks (2)
 
@@ -912,7 +939,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/voice/transcribe` | admin |
 | `POST /api/voice/warm` | admin |
 
-### Page plumbing (32)
+### Page plumbing (35)
 
 Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).
 
@@ -929,6 +956,7 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/design/shots/:file` | full |
 | `GET /api/explanations` | sessions |
 | `GET /api/extensions/:id/log` | full |
+| `GET /api/extensions/:id/rev` | full |
 | `GET /api/extensions/installed` | full |
 | `POST /api/links/:id/seen` | sessions |
 | `GET /api/links/:id/thread` | sessions |
@@ -943,10 +971,12 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/projects/:pid/spec` | sessions |
 | `GET /api/projects/:pid/spec/promise` | sessions |
 | `GET /api/projects/:pid/spec/updates` | sessions |
+| `GET /api/session-edits` | sessions |
 | `GET /api/sessions/dir` | sessions |
 | `GET /api/sessions/spec` | sessions |
 | `GET /api/targets/:name/folders` | sessions |
 | `POST /api/time-spent/report` | sessions |
+| `GET /api/transcript/image` | sessions |
 | `GET /api/transcript/tool` | sessions |
 | `POST /api/upload` | sessions |
 | `POST /api/worktrees/cleanup` | sessions |
@@ -1194,6 +1224,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `POST /api/sessions/delete-scratch` | sessions | `session.scratch.delete-all` |
 | `GET /api/sessions/draft` | sessions | `session.draft.get` |
 | `PUT /api/sessions/draft` | sessions | `session.draft.set` |
+| `GET /api/sessions/file` | sessions | `session.file` |
 | `POST /api/sessions/fork` | sessions | `session.fork` |
 | `GET /api/sessions/jobs` | sessions | `session.job.list` |
 | `POST /api/sessions/jobs/stop` | sessions | `session.job.stop` |
@@ -1315,6 +1346,7 @@ Per file, the tool names its object literals declare (`<computed: …>` where th
 | `server/design/coordinator.ts` | 14 | `design_status`, `design_brief`, `design_browse`, `design_capture`, `design_send`, `design_new`, `design_stop`, `design_remove`, `design_restore`, `design_start_again`, `design_models`, `coordinator_card`, `project_verbs`, `design_images` |
 | `server/design/describe.ts` | 1 | `asset_report` |
 | `server/design/tools.ts` | 6 | `lookbook`, `design_skill`, `design_look`, `design_stream`, `design_page`, `design_hand_in` |
+| `server/extension-dev-tool.ts` | 1 | `extension_dev` |
 | `server/feature-chat-align.ts` | 1 | `align` |
 | `server/harness/pi/session.ts` | 1 | `<computed: t.name>` |
 | `server/memory/tools.ts` | 3 | `<computed: MEMORY_ZOOM_TOOL>`, `<computed: MEMORY_DATE_TOOL>`, `<computed: MEMORY_RECALL_TOOL>` |

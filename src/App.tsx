@@ -81,7 +81,7 @@ import { sessionsGlance } from "./lib/home-sessions";
 import { applySidebarWidth } from "./lib/sidebar-width";
 import { closeSettings, loadSettingsSections, openSettings, openSettingsAddress, settingsAddressFromHash, settingsHashNamesSection, settingsOpenAt, settingsTabFromHash, type SettingsAddress } from "./lib/settings-nav";
 import type { RewindControl } from "./lib/inputs";
-import { activeTab, announce, focusMoving, focusView, groupSendAll, home, setActiveTab, setAdopter, setDraftText, toast } from "./lib/ui-state";
+import { activeTab, announce, focusMoving, focusView, groupSendAll, helperAsked, home, setActiveTab, setAdopter, setDraftText, toast } from "./lib/ui-state";
 import { ensureHome } from "./lib/home-folder";
 import { createPaneInsight } from "./lib/pane-insight";
 import type { SessionRowActions } from "./lib/session-row-actions";
@@ -105,7 +105,8 @@ import { closeMonitor, monitorOpen } from "./lib/monitor-nav";
 import { paneIdFor, workspaceFocus } from "./lib/group-pane";
 import type { PaneWiring } from "./components/GroupView";
 import type { PaneInsight, TabId } from "./components/SessionPane";
-import { openingTab } from "./lib/pane-tabs";
+import { keptTab } from "./lib/pane-tabs";
+import { setExtensionTabHost } from "./lib/open-extension-tab";
 import { SessionView } from "./components/SessionView";
 import { startTimeSpent } from "./lib/time-spent";
 import { BrandLink, sessionHref, Sidebar } from "./components/Sidebar";
@@ -114,6 +115,7 @@ import { GlobalRegions } from "./components/GlobalRegions";
 import { Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extension-list-refresh";
+import { DEV_LIST_POLL_MS, noteExtensionList } from "./lib/extension-reloads";
 import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
 import { createLabelShow, LabelShowContext } from "./lib/label-show-page";
@@ -768,6 +770,14 @@ export function App() {
   });
   const extensions = createPoll(fetchExtensions, EXTENSIONS_POLL_MS);
   setExtensionListRefresh(() => extensions.refetch());
+  // While one is in Development mode the list is read more often, so this window hears of its reloads soon. Never otherwise.
+  const [developing, setDeveloping] = createSignal(false);
+  createEffect(() => setDeveloping(noteExtensionList(extensions.data())));
+  createEffect(() => {
+    if (!developing()) return;
+    const timer = setInterval(() => !document.hidden && extensions.refetch(), DEV_LIST_POLL_MS);
+    onCleanup(() => clearInterval(timer));
+  });
   /** The landing page shows the Extensions section only when something is installed. */
   const installed = createMemo(() => {
     const items = extensions.data();
@@ -1458,6 +1468,15 @@ export function App() {
     setActiveTab(path, tab);
     if (!open) setSubagents({ path, selected: null });
   };
+  /** A line in the thread that names one helper opens it: never closes the pane. */
+  createEffect(
+    on(helperAsked, (h) => {
+      if (!h) return;
+      if (subagentsPath() !== h.path) subagentsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setActiveTab(h.path, "agents");
+      setSubagents((s) => (s?.path === h.path ? { ...s, selected: h.worker } : { path: h.path, selected: h.worker }));
+    }, { defer: true }),
+  );
   /** The composer's subagents row and /subagents promise the workers: Agents. */
   const toggleSubagents = (path: string) => openPane(path, "agents");
   /** A session row's Session details button (the Agents board, a project's Sessions tab): the pane in place,
@@ -1517,7 +1536,7 @@ export function App() {
   /** Session details open or closed on a chat on screen: closed when open on it, else open on the tab it last showed. */
   const toggleDetails = (path: string) => {
     if (subagentsPath() === path) return closeSubagents();
-    if (openPaths().includes(path)) openPane(path, openingTab(activeTab(path), "session"));
+    if (openPaths().includes(path)) openPane(path, keptTab(activeTab(path)) ?? "session");
   };
   /** Session details on `path` at `tab`, never closing it; a chat not on screen opens first. */
   const detailsAt = (path: string, tab: TabId) => {
@@ -1527,6 +1546,8 @@ export function App() {
     }
     if (!paneOn(path, tab)) openPane(path, tab);
   };
+  /** An extension's own tab, opened from beside a chat (lib/open-extension-tab). */
+  onCleanup(setExtensionTabHost({ current: focusedPath, detailsAt }));
   /** What the command palette and the app keys both ask of the shell (commands/palette-open's ShellHost). */
   const shell: ShellHost = {
     unfolded,

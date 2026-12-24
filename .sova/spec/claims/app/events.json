@@ -50,7 +50,9 @@
       "server/events.test.ts",
       "scripts/perf-events.mjs",
       "server/events-ws.ts",
-      "shared/events.ts"
+      "shared/events.ts",
+      "server/check-chats.integration.test.ts",
+      "server/ready-ask.marks.test.ts"
     ],
     "requires": [
       "§app.decisions/push"
@@ -82,7 +84,13 @@
       "server/attention-memo.ts",
       "server/events.test.ts",
       "server/events.integration.test.ts",
-      "server/chat-home-events.ts"
+      "server/chat-home-events.ts",
+      "server/check-chats.ts",
+      "server/check-chats.integration.test.ts",
+      "server/branch-marks.ts",
+      "server/merge-readiness.ts",
+      "server/ready-ask.marks.test.ts",
+      "server/ready-ask.integration.test.ts"
     ],
     "requires": [
       "§app.decisions/push"

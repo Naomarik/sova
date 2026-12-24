@@ -1,10 +1,10 @@
 {
   "§app.notifications/settings": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "1c7aca5ad05a941fdd74022021b958119ca8fc8d7d58460696c6ffc107bea458",
-    "wordsSha256": "34296a104d8705d3903c1200595a19da4aebb36457becd28d3d5f7245efc7b54",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "dfff2787a79298f06514a70ff8d0c5016936f52a304736df9ecf47dc289f9235",
+    "wordsSha256": "7555eae12c3b581416fd9e79b2aa4da18bf0e1295ebc4bbec7d7af933863b9a4",
     "files": [
       {
         "path": "public/sw.js",
@@ -39,7 +39,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "shared/push-limits.ts",
@@ -49,27 +49,27 @@
       {
         "path": "src/components/NotificationsSettings.css",
         "state": "present",
-        "sha256": "20f30e74dc9b3362ad5e4897fbb59198167bdfedbff3dc67fa68ec21fe44c6f1"
+        "sha256": "6acb6c0ae78cd23adfd647bec49c7ee5398bbce58c1e0e9e4dae4c0fb27210f9"
       },
       {
         "path": "src/components/NotificationsSettings.tsx",
         "state": "present",
-        "sha256": "45a51498380ff296e77fd35051ed85fe8bcc88e9c08dc9aee18a825194cff140"
+        "sha256": "19ee3808d45a5c38597ac129895c4e3ec622984d392b7156d7ce9b2d7e3a999d"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+        "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4"
       },
       {
         "path": "src/components/form/index.tsx",
         "state": "present",
-        "sha256": "f9e6da2f23dd83318d6161b629d29bd77cb13fe34c52e06678322d83d0afeba1"
+        "sha256": "51750c69bf712a2711a41d6251870d509b917a85fc747991224982c725e342e0"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
       },
       {
         "path": "src/lib/api.ts",
@@ -97,6 +97,11 @@
         "sha256": "869136738556b7747bfb1d2310ea542591f8fd902b8b174e1a8709763ce84f7d"
       },
       {
+        "path": "src/lib/settings-kit-notifications.test.ts",
+        "state": "present",
+        "sha256": "e2649ebe9993786f24f5aaa6286bc24f7b18cb5f531906f7110ef0b980b6e382"
+      },
+      {
         "path": "src/lib/settings-nav.ts",
         "state": "present",
         "sha256": "18df6d0c2395320f3a5327f39ea5d910824b6f8e79a98a8553409675f8ed0c11"
@@ -107,6 +112,6 @@
         "sha256": "11e0ce7947551b105f423b3444f9e9abf3195ff20e6a275a175a1feec73e3ea2"
       }
     ],
-    "note": "Code list moved to the rebuilt screen (NotificationsSettings.tsx, notifications-draft.ts, notifications-screen.ts); prose unchanged and checked against them at 1c6450662 (quiet hours as on master, Kit 57 dropped: recorded as a delegated decision); review screen-notifications.md."
+    "note": "Compared NotificationsSettings.tsx: the panel title and blocker words, the This device chip. settings-kit-notifications.test.ts passes. No real subscription was made."
   }
 }

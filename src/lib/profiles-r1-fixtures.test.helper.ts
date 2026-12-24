@@ -43,7 +43,7 @@ export const HELPER = (over: Partial<Helpers> = {}): Helpers =>
 export const ROW = (over: Partial<DraftRow> = {}): DraftRow => ({
   key: "user:mine",
   name: "Mine",
-  starts: { ...plainStarts(), mode: "normal", minorModes: ["align", "spec"], remove: ["web"], grant: ["sessions.read"], firstMessage: "Hello", overseerMayStart: true },
+  starts: { ...plainStarts(), mode: "normal", minorModes: ["align", "spec"], remove: ["web"], grant: ["sessions.read"], firstMessage: "Hello" },
   model: "claude-code-cli/claude-sonnet-5-5",
   thinking: "low",
   lib: "mine",
@@ -57,7 +57,7 @@ export const USER_JOINED = {
   group: "yours",
   name: "Mine",
   libraryId: "mine",
-  session: { id: "mine", label: "Mine", icon: "grid", description: "", remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: false, source: "user", key: "user:mine" },
+  session: { id: "mine", label: "Mine", icon: "grid", description: "", remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, source: "user", key: "user:mine" },
   footprint: "Sonnet 5.5 + glm-5.3",
   providers: ["claude", "pi"],
   helperRoles: 4,
@@ -72,7 +72,6 @@ export const BUILTIN_SESSION = {
   grant: [],
   singleton: false,
   limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 },
-  overseerMayStart: false,
   mode: "normal",
   minorModes: ["align"],
   model: "claude-code-cli/claude-sonnet-5-5",
@@ -105,7 +104,7 @@ export const PROJECT_JOINED = {
   providers: ["claude"],
   helperRoles: 2,
   approval: "needed",
-  session: { id: "team", label: "Team", icon: "grid", description: "", remove: [], grant: ["sessions.read", "sessions.message"], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true, source: "project", key: "project:/work#team" },
+  session: { id: "team", label: "Team", icon: "grid", description: "", remove: [], grant: ["sessions.read", "sessions.message"], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, source: "project", key: "project:/work#team" },
 };
 
 export function listingOf(over: Partial<ProfilesListing> = {}): ProfilesListing {

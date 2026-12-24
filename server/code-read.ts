@@ -24,8 +24,10 @@ export const DENIED = "That file can't be read here.";
 export const NOT_FOUND = "There is no such file or folder in the project.";
 export const HIDDEN = "[hidden]";
 
+/** Folders that hold credentials. */
+const CREDENTIAL_DIRS = [".git", ".ssh", "secrets", ".gnupg", ".aws", ".docker", ".kube"];
 /** Folders never entered (any path part). */
-const DENY_DIRS = new Set([".git", ".sova", "node_modules", ".ssh", "secrets", ".gnupg", ".aws", ".docker", ".kube"]);
+const DENY_DIRS = new Set([...CREDENTIAL_DIRS, ".sova", "node_modules"]);
 /** File names never read. */
 const DENY_FILE = [
   /^\.env(?:\..*)?$/i,
@@ -55,6 +57,9 @@ export function deniedPath(rel: string, opts: { sovaOk?: boolean } = {}): boolea
   const name = parts[parts.length - 1]!;
   return DENY_FILE.some((r) => r.test(name));
 }
+
+/** Whether a folder is, or lies in, one that holds credentials, by its exact name (`token-shop` is not one). Pure. */
+export const inCredentialFolder = (path: string): boolean => path.split("/").some((p) => CREDENTIAL_DIRS.includes(p.toLowerCase()));
 
 const KEY_LINE = [
   /-----BEGIN [A-Z ]*(?:PRIVATE KEY|CERTIFICATE|KEY)-----/,

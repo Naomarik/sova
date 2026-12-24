@@ -1540,7 +1540,7 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
   if (specs.some((s) => (s.settings as readonly string[]).includes("profiles.yours"))) {
     const stateDir = join(agentDir, "sova");
     mkdirSync(stateDir, { recursive: true });
-    writeFileSync(join(stateDir, "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "claude", label: "Claude", overseerMayStart: true }] }));
+    writeFileSync(join(stateDir, "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "claude", label: "Claude" }] }));
   }
   if (needsClaudeGuard(specs)) {
     const { pathWithoutClaude } = await import("../../../server/testing/path-without-claude");

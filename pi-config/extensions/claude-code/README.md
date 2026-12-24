@@ -314,7 +314,10 @@ divergence is stated, and are confirmed by `docs/protocol-probes.md`.
   directory.
 - **Thinking text is redacted** under subscription auth: thinking blocks arrive
   empty with a signature. pi shows no reasoning text for these models, and
-  thinking cannot be turned off (the lowest effort still thinks).
+  thinking cannot be turned off (the lowest effort still thinks). While the CLI reports that
+  the think goes on (`system/thinking_tokens` lines, empty `thinking_delta`s), the provider
+  sends an empty `thinking_delta` on the open block, at most one in 5 s: a sign of life for
+  whoever watches the stream, which adds nothing to the message.
 - **No sampling control.** Temperature, top-p, max tokens and stop sequences do
   not exist on the CLI; pi's settings for them are ignored.
 - **Cost shows as $0.** Subscription turns have no per-token price; the CLI's

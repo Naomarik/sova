@@ -1,4 +1,5 @@
 import type { TranscriptItem } from "../../shared/protocol";
+import type { JumpTarget } from "./jump";
 import type { LiveTool } from "./live";
 import { resultDetails, toolResultView } from "./message";
 
@@ -15,6 +16,10 @@ export function normalizeDesignCard(details: unknown): DesignCardDetails | undef
   const runId = card && typeof card === "object" ? (card as { runId?: unknown }).runId : undefined;
   return typeof runId === "string" && runId ? { runId } : undefined;
 }
+
+/** The card a successful result stands for: in its details, or, on a light row, which has none, in `designRun`. */
+const cardOf = (result: TranscriptItem): DesignCardDetails | undefined =>
+  normalizeDesignCard(resultDetails(result)) ?? (result.tool?.designRun ? { runId: result.tool.designRun } : undefined);
 
 /**
  * One Design card per run, the same rule a tour card follows: every successful `design` call that
@@ -34,7 +39,7 @@ export function designFold(items: readonly TranscriptItem[]): DesignFold {
   for (const it of items) {
     if (it.kind !== "tool-call" || !it.toolCallId || it.text !== DESIGN_TOOL) continue;
     const result = results.get(it.toolCallId);
-    const card = result && !toolResultView(result).isError ? normalizeDesignCard(resultDetails(result)) : undefined;
+    const card = result && !toolResultView(result).isError ? cardOf(result) : undefined;
     if (!card) continue;
     rows.set(it.id, card);
     newest.set(card.runId, it.id);
@@ -46,6 +51,20 @@ export function designFold(items: readonly TranscriptItem[]): DesignFold {
 export function newestDesignRows(items: readonly TranscriptItem[], liveRuns?: ReadonlySet<string>): Set<string> {
   const { newest } = designFold(items);
   return new Set([...newest].filter(([runId]) => !liveRuns?.has(runId)).map(([, rowId]) => rowId));
+}
+
+/**
+ * Where each run's card stands, for a jump: run id → its newest call. Null when the rows can't say: a host from before
+ * light rows named runs sends `lookbook` results that name none.
+ */
+export function designCardTargets(items: readonly TranscriptItem[]): Map<string, JumpTarget> | null {
+  const { newest } = designFold(items);
+  const calls = new Map(items.flatMap((it) => (it.kind === "tool-call" && it.text === DESIGN_TOOL && it.toolCallId ? [[it.id, it.toolCallId] as const] : [])));
+  if (!newest.size) {
+    const callIds = new Set(calls.values());
+    if (items.some((it) => it.kind === "tool-result" && !!it.toolCallId && callIds.has(it.toolCallId) && !toolResultView(it).isError)) return null;
+  }
+  return new Map([...newest].map(([runId, rowId]) => [runId, { rowId, callId: calls.get(rowId)! }]));
 }
 
 /** This turn's finished design calls: run id → the call id of its newest. */

@@ -751,6 +751,8 @@ const FIXTURES: Record<string, Fixture> = {
   "session.context": { values: () => ({ session: session()[0] }), status: 200 },
   // A path the setup doesn't list: refused before any read.
   "session.context.file": { values: () => ({ session: session()[0], file: "/etc/hostname" }), status: 404 },
+  // A file the chat never used: refused before any read.
+  "session.file": { values: () => ({ session: session()[0], file: "/etc/notes.md" }), status: 404 },
   "session.context.view": { values: () => ({ session: session()[0] }), status: 200 },
   "session.align.triage": { values: () => ({ session: session()[0] }), status: 200 },
   "session.time-spent": { values: () => ({ session: session()[0] }), status: 200 },

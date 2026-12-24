@@ -1,39 +1,38 @@
-/* Settings → Accounts' provider part bodies: the key row and Antigravity's usage meters (loaded with the parts). */
-.accounts-key { display: flex; flex-direction: column; gap: var(--space-2); }
-.accounts-key-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.accounts-key-title { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-medium); }
-.accounts-key-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.accounts-key-field > .field { flex: 1 1 16rem; min-width: 0; margin: 0; }
-.accounts-key-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.accounts-key-check > .field-hint { margin: 0; flex: 1 1 14rem; }
+/* Settings → Accounts' provider bodies, loaded with them. Rows, headings, buttons and questions are the shared ones. */
 
-/* Accounts → Antigravity's usage limits (§app/antigravity-provider): one group per agy limit group, a meter per window. */
-.antigravity-usage { display: flex; flex-direction: column; gap: var(--space-3); }
-.antigravity-usage > .settings-type-title { margin: 0; }
-.antigravity-usage-group { display: flex; flex-direction: column; gap: var(--space-2); max-width: 24rem; }
-.antigravity-usage-group > p { margin: 0; }
-.antigravity-usage > .field-hint { margin: 0; }
-.accounts-key-field > div[data-item="accounts.api-keys"] { flex: 1 1 16rem; min-width: 0; }
-.accounts-login-toggle { display: inline-flex; align-items: center; }
-.accounts-login-toggle > .field { margin: 0; }
+/* A heading and its hint over the lists that follow: the gap a group keeps. With no lists, the next heading keeps its own. */
+.accounts-intro:has(+ .accounts-pool > *) { margin-bottom: calc(var(--space-2) * -1); }
+.accounts-intro:not(:first-child) { margin-top: var(--space-2); }
+.accounts-intro > .form-legend { margin-bottom: var(--space-1); }
+.accounts-pool:not(:has(*)) { display: none; }
+.accounts-accounts { margin: 0; padding: 0; list-style: none; }
+.settings-modal .accounts-account-name { font-weight: var(--fw-semibold); }
+/* One fact a line, under a login's name. */
+.accounts-line { display: block; }
 
-/* Claude and OpenAI: space the contents of each step, not just its outer wrapper. */
-.accounts-flow > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-.accounts-add p { margin: 0; }
-.accounts-add > .field-hint { margin-bottom: var(--space-1); }
-.accounts-flow-actions { justify-content: flex-end; }
-.accounts-flow .button-sm { min-height: var(--tap-min); }
+.accounts-rename-box > .form-actions { padding: var(--space-2) var(--space-3); }
+
+/* A login's Use switch: its row names the login, so the switch's own words are for screen readers. What a failed change
+   says stands under the lists, not beside the switch. */
+.accounts-login-toggle :is(.row-changed, .row-failed) { display: none; }
+
+/* A sign-in's link: on one line beside Copy Link, which copies all of it. */
+.accounts-flow-url { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; }
+.accounts-flow-url > .button { flex: none; }
 .accounts-flow-url a {
+  flex: 1;
+  min-width: 0;
   padding-inline: var(--space-3);
-  line-height: var(--tap-min);
-  background: var(--color-sunken);
-  border-radius: var(--r-md);
-  white-space: nowrap;
   overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--color-sunken);
+  font-size: var(--fs-caption);
+  line-height: var(--tap-min);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
+/* The OpenAI sign-in's short code (§app.openai-login/sign-in): read aloud, typed on another device. */
+.accounts-flow-code { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); letter-spacing: 0.08em; color: var(--color-ink); }
 
-@media (max-width: 767px) {
-  .accounts-key-field > .button-row { flex-wrap: wrap; }
-  .antigravity-usage-group { max-width: none; }
-}
+/* Antigravity's usage limits (§app/antigravity-provider): a row per limit group, a meter per window. */
+.antigravity-usage-group { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); }

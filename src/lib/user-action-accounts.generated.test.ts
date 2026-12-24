@@ -40,7 +40,8 @@ test("accounts: user-action chunks load only at their listed addresses or after 
         "target": "src/lib/accounts-rename-box.tsx",
         "addresses": [],
         "click": {
-          "text": "Rename Work of work@example.com"
+          "text": "Rename Work of work@example.com",
+          "first": "Work of work@example.com"
         }
       },
       {

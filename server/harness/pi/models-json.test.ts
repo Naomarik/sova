@@ -1,6 +1,6 @@
 // Run: pnpm test -- server/harness/pi/models-json.test.ts. The models.json Sova ships (pi-config/models.json)
-// loads in the pinned pi: its added openai-codex model joins the built-in list and runs on the provider's
-// own sign-in. Everything runs in a temp agent dir with a fake credential: no network, no ~/.pi.
+// loads in the pinned pi: its added openai-codex and zai models join the built-in lists and run on each
+// provider's own sign-in or key. Everything runs in a temp agent dir with a fake credential: no network, no ~/.pi.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,4 +59,25 @@ test("pi-config/models.json: openai-codex/gpt-6.3-astra is listed beside gpt-6-a
   const signedOut = await ModelRuntime.create({ authPath: join(dir, "none.json"), modelsPath: MODELS_JSON, allowModelNetwork: false, refreshOnCreate: false });
   const none = ((await signedOut.getAvailable()) as any[]).filter((m) => m.provider === "openai-codex");
   assert.deepEqual(none, [], "without the sign-in it isn't offered: it carries no key of its own");
+});
+
+test("pi-config/models.json: zai/glm-5.4 is listed beside glm-5.3 with its settings, plus images, on a Z.ai key only", async () => {
+  const authPath = join(dir, "auth.json");
+  writeFileSync(authPath, JSON.stringify({ zai: { type: "api_key", key: "fake-key" } }));
+  const runtime = await ModelRuntime.create({ authPath, modelsPath: MODELS_JSON, allowModelNetwork: false, refreshOnCreate: false });
+  const all = runtime.getModels() as any[];
+  const zai = all.filter((m) => m.provider === "zai").map((m) => m.id);
+  assert.ok(zai.includes("glm-5.3"), `the built-in list stays: ${zai.join(", ")}`);
+  assert.ok(zai.includes("glm-5.4"), `the added model joins it: ${zai.join(", ")}`);
+  const glm54 = all.find((m) => m.provider === "zai" && m.id === "glm-5.4");
+  const glm53 = all.find((m) => m.provider === "zai" && m.id === "glm-5.3");
+  assert.equal(glm54.name, "GLM-5.4");
+  assert.equal(glm54.contextWindow, 1_000_000);
+  assert.deepEqual(glm54.input, ["text", "image"]);
+  for (const key of ["api", "baseUrl", "reasoning", "thinkingLevelMap", "maxTokens", "contextWindow", "compat", "cost"]) assert.deepEqual(glm54[key], glm53[key], key);
+  const available = ((await runtime.getAvailable()) as any[]).filter((m) => m.provider === "zai").map((m) => m.id);
+  assert.ok(available.includes("glm-5.4"), `the Z.ai key covers it: ${available.join(", ")}`);
+  const noKey = await ModelRuntime.create({ authPath: join(dir, "none.json"), modelsPath: MODELS_JSON, allowModelNetwork: false, refreshOnCreate: false });
+  const none = ((await noKey.getAvailable()) as any[]).filter((m) => m.provider === "zai");
+  assert.deepEqual(none, [], "without the key it isn't offered: it carries no key of its own");
 });

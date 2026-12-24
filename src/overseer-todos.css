@@ -117,18 +117,6 @@
 }
 .todos-row:last-child { border-bottom: 0; }
 .todos-check { flex: none; justify-content: center; width: var(--tap-min); margin-left: calc(var(--space-2) * -1); }
-/* A ticked box shows its check, not just the fill: state never by colour alone. */
-.todos-check input:checked ~ .toggle-box {
-  position: relative;
-}
-.todos-check input:checked ~ .toggle-box::after {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  background: var(--color-on-accent);
-  -webkit-mask: url(/icons/check.svg) center / contain no-repeat;
-  mask: url(/icons/check.svg) center / contain no-repeat;
-}
 .todos-main { flex: 1; min-width: 0; padding: var(--space-1) 0; }
 .todos-text {
   display: block;

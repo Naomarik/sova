@@ -117,8 +117,8 @@ describe("a project's run buttons", async () => {
 
 describe("a profile's powers", async () => {
   const p = await project("profiles");
-  writeFileSync(join(p.dir, ".sova", "profiles", "mini.json"), JSON.stringify({ id: "mini", label: "Mini", grant: ["sessions.read"], overseerMayStart: false }));
-  const body = { cwd: p.dir, id: "mini", grant: ["sessions.read"], overseerMayStart: false };
+  writeFileSync(join(p.dir, ".sova", "profiles", "mini.json"), JSON.stringify({ id: "mini", label: "Mini", grant: ["sessions.read"] }));
+  const body = { cwd: p.dir, id: "mini", grant: ["sessions.read"] };
 
   test("refused to everyone but the page, the Overseer too, and nothing is approved", async () => {
     const all = [...notTheUser(), ["the Overseer", { [OVERSEER_SENDER_HEADER]: senderSecret() }, undefined] as (typeof notTheUser extends () => (infer T)[] ? T : never)];
@@ -131,6 +131,15 @@ describe("a profile's powers", async () => {
     const r = await call("POST", "/api/profiles/approve", body, pageHeaders());
     assert.equal(r.status, 200, await r.clone().text());
     assert.ok(readFileSync(trustFile(), "utf8").includes("mini"));
+  });
+
+  test("a page opened before the update still sends whether the Overseer may start it: ignored, and the approval goes through", async () => {
+    for (const overseerMayStart of [true, false]) {
+      rmSync(trustFile(), { force: true });
+      const r = await call("POST", "/api/profiles/approve", { ...body, overseerMayStart }, pageHeaders());
+      assert.equal(r.status, 200, await r.clone().text());
+      assert.ok(readFileSync(trustFile(), "utf8").includes("mini"));
+    }
   });
 });
 

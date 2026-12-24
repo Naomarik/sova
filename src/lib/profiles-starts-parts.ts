@@ -141,12 +141,3 @@ export const firstMessagePart = (key: string) =>
         }),
       ),
   }));
-
-export const overseerPart = (key: string) =>
-  spec(Y, `overseer:${key}`, () => ({
-    key: `overseer:${key}`,
-    label: "The Overseer may start it",
-    kind: "switch",
-    read: (whole) => rowsOf(whole).find((r) => r.key === key)?.starts?.overseerMayStart ?? false,
-    toValue: (whole, on) => updateRow(whole, key, (r) => withStarts(r, (s) => void (s.overseerMayStart = on))),
-  }));

@@ -214,6 +214,48 @@
       "source": "pi-session:11c2d12a-bd23-4062-86b0-4bda053a8931#e9d77662"
     }
   },
+  "§app.claude-code-provider/hidden-thinking": {
+    "kind": "behavior",
+    "requires": [
+      "§app/claude-code-provider",
+      "§app.claude-code-provider/concurrent-requests",
+      "§app.insights/reply-timing"
+    ],
+    "authority": "accepted",
+    "code": [
+      "pi-config/extensions/claude-code/provider/stream.ts",
+      "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      "pi-config/extensions/claude-code/provider/types.ts",
+      "pi-config/extensions/claude-code/provider/fixtures/fable-long-think.ndjson",
+      "pi-config/extensions/claude-code/provider/stream.test.ts",
+      "pi-config/extensions/claude-code/provider/bridge.test.ts",
+      "pi-config/extensions/claude-code/provider/frames.test.ts",
+      "pi-config/extensions/claude-code/provider/login-failover.test.ts",
+      "pi-config/extensions/claude-code/README.md",
+      "server/harness/pi/session.ts",
+      "server/harness/pi/session.test.ts",
+      "server/harness/pi/hidden-thinking.test.ts",
+      "server/harness/pi/reply-timing-chat.test.ts",
+      "server/chat-manager.ts",
+      "shared/harness-session.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T12:16Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#d9c8b733"
+    },
+    "evidence": "verified",
+    "decisions": [
+      {
+        "id": "dec_23187d6a-8027-488d-9b11-c2cff7e157a2",
+        "at": "2026-12-23T23:11:53.344Z",
+        "statement": "Only the two kinds of progress line seen in a recorded long think count as thinking, and only while a think is open; no other line from Claude Code does",
+        "basis": "delegated",
+        "recordedBy": "spec writer",
+        "recordedByModel": "claude-opus-5-6"
+      }
+    ]
+  },
   "§app.claude-code-provider/invalid-tool-input": {
     "kind": "behavior",
     "requires": [],

@@ -2,8 +2,10 @@
 
 One small kit draws the boxes Sova's screens take values in: text, number and long-text boxes,
 lists, switches, checkboxes and choices. Each is drawn, checked and explained the same way on every
-screen that uses it, with the classes §design.overview/class-index lists under Form fields and no
-look of its own. Which screens use it, and the few boxes that aren't its, are
+screen that uses it, with the design system's classes (§design.overview/class-index) and no
+look of its own. Where fields sit is the same on every form that uses the shared layout
+(§design.forms/layout), with its rows that open (§design.forms/opening-rows), its panels for a state
+(§design.forms/status-panels) and its questions in place (§design.forms/questions). Which screens use it, and the few boxes that aren't its, are
 §design.forms/inventory. A Settings screen rebuilt on it is drawn whole from its settings' declarations
 (§design.forms/settings-pages).
 
@@ -14,9 +16,10 @@ its message. A value the field doesn't take turns the box red (`aria-invalid="tr
 sentence under it, tied to the box (`aria-describedby`) so a screen reader reads it with the box.
 A box never shows more than one message, and never the red without the sentence: a sentence the
 form itself knows (a clash with another field, the server's refusal of a save) takes the rule's
-place under the box, never a second line. Typing a value the field takes clears both at once.
+place under the box, never a second line. In a form laid out in rows (§design.forms/layout) these
+lines, and the count below, stand under the label, beside the box. Typing a value the field takes clears both at once.
 
-A text box with a most length always shows its count under it, "{n} / {max}" with en-US
+A text box with a most length shows its count under it once it holds anything, "{n} / {max}" with en-US
 separators ("8,001 / 8,000"), grey, and red past the most, when its sentence says how long it may
 be. Where the rule trims the text, the count is of the trimmed text. A switch, checkbox or choice is a label row
 whose text and control are one target (§app.settings-dialog/toggle-target); a switch a form holds off
@@ -93,15 +96,18 @@ A Settings screen rebuilt on the kit is drawn from its declarations: its section
 under its title, and in them its rows, whose labels, choices and defaults are the settings' own;
 the screen adds only a row's hint, the words for each option, and parts of its own that change
 nothing. A row is the kit's control for its setting's kind: a switch, a choice of cards with a
-round radio dot (each choice named by its title alone, its sentence read as its description), a
-number or text box, a list, or a model picker. A switch is announced to screen
+round radio dot (each choice named by its title alone, its sentence read as its description) or a
+list, a number or text box, a list, or a model picker. Plain rows next to each other share one bordered list; cards,
+groups and editors are blocks of their own (§design.forms/layout). A switch is announced to screen
 readers as a switch (on or off), not as a checkbox, unless its row's copy names `form: "checkbox"`: that row draws
 today's checkbox with its label beside it (no switch track, no role=switch), keeping the switch row's mark, name,
 Changed word, hints and problems. A row whose value differs from
-the saved one says "Changed", with a dot; its name stays its label, and a screen reader hears
+the saved one says "Changed", with a dot, beside its label or, where the section's title is its heading, beside that title; its name stays its label, and a screen reader hears
 "Changed", as written, as the control's description. While the screen reads its settings, the
-screen says "Not read yet." once, beside the first section's title that its condition doesn't hide, never under each row; its
-controls are off and each names that line as its description (a button that waits on the read
+screen says "Not read yet." once, beside the first section's title that its condition doesn't hide (an untitled
+first section right above a titled one leaves it to that one), never under each row; its
+controls are off and empty, before the read and after one that failed: a switch stands between on and off, a choice has nothing chosen, a list and a box are blank, and
+no default is drawn as if it were the saved value. Each names that line as its description (a button that waits on the read
 too), each row is marked busy for screen
 readers only while the read runs (never after it fails), and draws no line of its own. The line's
 place is kept in every state, so nothing on the screen moves when the read lands. Once read, a row that can't be changed now says why under it: "Saving…" while Save Changes
@@ -196,8 +202,8 @@ the form with its plain-data label, is off while the value is invalid, unchanged
 typed text only for the fields it carried and, in a composite, only for the parts its written value differed in; a
 sibling part the save didn't write keeps what was typed into it.
 Every radio the read state draws is one of a choice's cards: a page row's cards from the page's copy, or the cards of
-a row drawn inside an editor for one of the editor's declared settings (a choice row's cards, a model row's none
-cards, a composite's CompositeChoice option labels inside that editor's drawn region); any other radio fails.
+a row drawn inside an editor for one of the editor's declared settings (a choice row's cards, a
+composite's CompositeChoice option labels inside that editor's drawn region); any other radio fails.
 A condition-only fact (a fact some `visibleWhen` names, like Mesh's `mesh.on`) has no find entry and needs no
 page section; its dependents keep theirs. R2 prepares a condition naming a declared fact through the form's outside
 answer (the fact's value set to the condition's `equals`) before driving the setting's edges.
@@ -223,18 +229,19 @@ in one marker element, and R1 checks each declared mark is drawn inside that dra
 isn't declared; the same check holds a view to the facts and actions it declares.
 A composite's own editor may draw CompositeChoice over the composite field: each option a card
 `<id>#<key>` named by its title and described by its hint, picking its value or opening its setup
-(exactly one of the two; an opening option never picks, so the field stays clean). A model row's copy
-may add its None/A model cards (None picks none; A model opens the picker with nothing picked until a
+(exactly one of the two; an opening option never picks, so the field stays clean, the mark stays on the option really
+chosen, and pressing it again opens its setup again). A model row's copy
+may add its None or A model select (None picks none; A model opens the picker with nothing picked until a
 whole choice is), an options-unchecked warning banner while the list read failed and the value isn't
 none, and a refused line under `<id>#refused` (role alert) for a save refused naming the setting;
 while a drawn row says the refusal the form's save-failed banner keeps its title alone.
-A model setting that may hold none draws its none control above the picker: two cards (None picks
+A model setting that may hold none draws its none control above the picker: a select on the row's own line (None picks
 none; A model starts choosing) or one switch labelled with the screen's own word, on while a model is
 held. While none is held the picker is hidden, and a switch draws the screen's no-fallback line under
 it while off. Turning it on starts choosing with no half-made value: the value stays none until a
-whole model is picked, and turning it off picks none. R1 holds every choice card's radio to its title
-and sentence, and every radio the page draws to one of those cards; a model row's switch-form none
-draws no cards, so its `<id>#none` switch is held to the screen's label instead.
+whole model is picked, and turning it off picks none. Until the setting is read, neither the none control nor the picker is drawn. R1 holds every choice card's radio to its title
+and sentence, and every radio the page draws to one of those cards; a model row's `<id>#none` select option or switch
+is held to the screen's words.
 A page model row's options-unchecked banner follows the screen's live model offer read: while that
 read's `failed()` holds and the row's value isn't none, the row draws the banner in its `copy.unchecked` words, and its
 Check Again calls the read's `retry` once, so a successful re-read clears the banner and a failed one keeps it. An
@@ -246,7 +253,7 @@ screen's exported offer read to PageView so a named state drives the banner as i
 element; a button row takes a per-placement label (its visible words and, unless named, its accessible name), a
 per-row accessible name (`name`: the inline confirm group's name follows it, its button its visible words), a look
 ("destructive" or "quiet": base.css classes only) and a tooltip; R1 counts `title` attributes inside a marked element
-as drawn words. A list row may name `copy.lines: { rows }` and is then drawn as one textarea holding one item per
+as drawn words. A text row may name `copy.lines: { rows }` for a box of that many lines; a list row that does is drawn as one textarea holding one item per
 line, its raw text kept while the binding holds what it picked, picking trimmed non-blank lines. A fact part may have
 a kit DisclosureRow whose binding reads a document through the page transport and opens it in the reading window,
 drawing nothing until offered, naming its disabled reason as the button's description, and saying its failed words
@@ -255,7 +262,7 @@ with the reason as a toast; it saves nothing.
 when the binding is made, extra keys are ignored). The open confirm lives on the action binding (`asking()`): its
 question is one string or several lines, its checkboxes and any typed-word gate; a named state opens it by pressing the
 binding with an ask that waits. The confirm draws its question lines inside a group marked `<id>#confirm`, yes button
-`<id>#now` and cancel `<id>#cancel` (the placement may rename those parts and the button words), and a declared
+`<id>#now` and cancel `<id>#cancel` (the placement may rename those parts and the button words, and give the yes button a look of its own), and a declared
 confirmAction as its own ButtonRow inside the group labelled from its declaration. A gate's labelled text input sits
 under `<id>#input`, its confirm button off until the box is exactly the declared word (case-sensitive, untrimmed); the
 typed text lives on the binding and is reset on open, cancel, answer and the visit's end. A confirm group's accessible
@@ -264,7 +271,7 @@ name is its declaration's confirm name where it has one (General's "Confirm the 
 as today's screens drew them. R1 checks each open confirm's lines, its own buttons and any confirmAction's label.
 A drawn confirm owns Escape while it is open: Escape cancels
 it as its own Cancel does (no action runs, the event is stopped so Settings stays open, and focus returns to the control
-that opened it; a busy confirm ignores Escape as its Cancel button does); with several open, the latest (innermost)
+that opened it, back in its place, §design.forms/questions; a busy confirm ignores Escape as its Cancel button does); with several open, the latest (innermost)
 cancels first, and a directly drawn ConfirmOptions cancels through its confirm's Cancel (or Keep) control. With no
 confirm open, Escape is left to Settings.
 A button row's root carries the action's mark `<id>` around both the opener and its inline confirm, so words
@@ -391,12 +398,15 @@ declared label/variant, look, icon and disabled reason. Profiles' seven edit par
 proves each part stages only its declared keys and the declared effect runs at save.
 
 Item 75b (`Section.reset`, change 59): a section may name a head reset (`{ settings, label, part? }`, plain data). PageView
-draws it in the section's head cluster with the title (and a folded section's fold drawer draws it in its `.sec-head`
+draws it at the end of the section's heading (and a folded section's fold drawer draws it in its `.form-head`
 beside the summary), through the screen's reset drawer (`rowDrawers.reset`, `RESET_ITEM_DRAWER`; a missing drawer throws
 naming the prop). The button carries its part's parity mark, stages the named settings' defaults through their field
 bindings exactly as a reset item does (Save writes them), and is off while all of them hold their defaults or a save
 runs. The rule test checks the settings belong to the screen, the label is non-blank and the mark is a reset mark when
-given; R1's `sectionResetProblems` checks the mark and label are inside the section's `.sec-head`.
+given; R1's `sectionResetProblems` checks the mark and label are inside the section's `.form-head`. A plain, unfolded group may name one the same way,
+drawn at the end of its legend's line and no part of the group's name (Overseer's Idea explorer). A section may also name one of the
+screen's views as `end`, the button that adds to its list (Add Server, Add Extension), or as `help`, a "?" right
+after its title, outside the heading (Memory's).
 
 Item 159 (change 60): a ruleless text setting may declare `empty: false` (`SettingSpec.empty`, plain data, refused on any
 other kind or a text with a rule); `profiles.default` does, so its empty box is not a value the setting holds and R2's
@@ -410,7 +420,7 @@ it. Overseer's lead line uses it.
 Item 70 (`RowCopy.unlimited`, change 62): a number setting that may hold null may give its row copy `unlimited: { label }`.
 PageView routes such a number row to the screen's number drawer (`rowDrawers.number`, `NUMBER_ROW_DRAWER` from
 src/components/form/number-row.tsx; a missing drawer throws naming the prop and the setting). The drawer draws the ∞
-button beside the box in one `.num-line` marked `<id>#unlimited` (title "Unlimited", accessible name `label`, pressed
+button beside the box in one `.form-number` marked `<id>#unlimited` (title "Unlimited", accessible name `label`, pressed
 while null); while null the box is disabled and reads "No limit"; pressing picks null through the field binding, pressing
 again picks the last valid number typed before it else the default; typing a number picks it and releases ∞.
 
@@ -453,7 +463,7 @@ CHOICE_SELECT_DRAWER (choice-select.tsx), CHOICE_CARDS_DRAWER (cards; choice-car
 (live optionsFrom; choice-options-from.tsx) and CHOICE_OUTSIDE_DRAWER (outside templates; choice-outside.tsx); a row of
 another path asked of the wrong drawer throws naming the drawer to pass.
 
-Item 169 (change 69): the cards-form `RowCopy.none` gains the same `seed?: ModelNoneSeed` as the switch form (101
+Item 169 (change 69): the select-form `RowCopy.none` (`form: "select"`; the cards form is gone) takes the same `seed?: ModelNoneSeed` as the switch form (101
 templates filled from `RowProps.values`, or a literal seed needing none); picking "A model" stages the filled seed
 through the field binding before the picker opens; a seed on another picker row is refused at render naming it.
 
@@ -465,3 +475,91 @@ a duplicated or new item — the row follows the new binding: its value, draft, 
 problem are the new field's, and a change through it changes the new field only, leaving the old one untouched. While
 the binding is the same object, the drawing is kept, so typing keeps focus and each accessor stays reactive to that
 binding's own signals.
+
+## §design.forms/layout — One layout for any form
+
+A form is laid out by one set of rules, so a screen gives only its words and its controls; where they stand, how
+wide they are and the room between them come from the design system (`src/design/base.css`), and the design skill's
+form page describes them for any form. Every Settings screen follows them. A form elsewhere does where it has been
+moved to them; most haven't yet.
+
+- **One bordered list for a run of values,** a thin line between rows. A row has its label at the left, with
+  a quiet hint under it, and its control at the right. Every control ends on one line, and lists and text boxes
+  start on one line too. A number, a switch or a button is only as wide as itself. A long text or a list of
+  items takes the row's whole width, under its label.
+- **Headings** step down in size: page, section, sub-heading, row. What belongs to a whole section or group (where
+  it is kept, its Reset, its Add button) stands at the end of that heading's line. A sub-heading that only repeats
+  its section's title is read aloud, never shown.
+- **Things with several controls each** share one set of columns under their names. Too narrow for that, each
+  control carries its name and the thing's own name has a line to itself.
+- **Lists that make one value together** (backend or provider, model, effort) stand on one line, the model widest,
+  each with a small name over it. With less room the first goes on a line above; with still less, each has its own. A model id too long for its
+  list shows whole on hover. Profiles keeps two exceptions: This chat's model and effort are a row each, and a role's
+  pickers have names for screen readers only (§chat.subagent-profiles/editor-rows).
+- **Buttons.** On a line of their own, under a block, they are 44px tall, the main one first. In a row or a
+  heading's line they are smaller, and 44px on a phone. Buttons side by side always have room between them.
+- **Narrow.** A form goes by its own width, not the window's. Under 480px a control goes under its label; switches
+  and numbers stay beside it, and small buttons do while the words keep room. Long names and paths wrap, and nothing
+  scrolls sideways.
+- **Nothing there yet** is one quiet line where the list would be.
+- **A long list people scan** may be dense, with smaller labels and nothing else changed. Settings → Keyboard is one;
+  a page of settings never is.
+- **"Stored in …"** is the last line of its screen or section: the path with the home folder as `~`, then **Copy Path**
+  right after its last word, copying the path as shown. It isn't drawn until the path is known.
+
+## §design.forms/opening-rows — A row that opens
+
+Something that holds more than one value is one row that opens in place: a role in Profiles, a server, a login, a
+sender, a calibration result, an Overseer quick action.
+
+- **Folded, it says what it holds now,** or why it holds nothing; a label alone is never enough. Something with a state shows it as
+  chips after its name, with its facts in a quiet line under it. A row with nothing inside only reads, with no arrow.
+- **The whole line opens it,** and an arrow at its end turns. What it holds follows in the same row, with no line
+  between. An Overseer quick action has **Edit** and **Done** in place of the arrow.
+- **What must stay in reach stays on the line,** open or folded: a login's Use switch, a server's New Chats switch. A folded server
+  has its one next action there too. Every other button is inside, under the row's content.
+- **Where each thing in a list can be removed, Remove, Delete and Forget are plain buttons;** red is for the yes of
+  their question (§design.forms/questions), so a list never fills with red.
+- **To a screen reader** the row is a button that says whether it is open, named by its label and described by its chips, by "Changed" and, folded, by
+  its value. While its form saves, a press does nothing and the focus stays.
+
+## §design.forms/status-panels — One panel for a state and what to do about it
+
+A standing fact with something to do about it is one bordered panel, not a row: General's Chats folder, Server and
+Updates, Voice's setup, engine and device, Notifications' this device. Search's overall reading is drawn as one too.
+
+- **Its title says the state,** with an icon that repeats it, and a quieter line under it says when or why. Its
+  buttons stand at the end of that line; three of them go under the words together. Under it comes what follows from
+  the state (progress, a warning, a note), and at the foot the plain facts, such as the version that runs.
+- **A state that failed is seen at once:** the panel's border turns the error colour, and the state's line has an
+  error banner's tint. Where the title is about something else that still holds, the failure is an error banner
+  inside the panel, and only the border turns.
+- **A press that was refused** says why under the buttons, which stay where they are.
+- **Work that runs in steps** lists them, each with a mark and a word, never colour alone: Waiting, Running, Done, Skipped or Failed.
+  An upgrade's short steps are a track across the panel, their words read aloud; on a narrow panel the track is a list again
+  and each word shows, so a skipped step doesn't look finished.
+
+## §design.forms/questions — A question takes its button's place
+
+A button that asks first gives way to its question, and comes back when the question is answered or cancelled. The
+question says what goes and what stays, then has the button that does it and **Cancel** (or **Keep**). Other buttons on
+the line stay.
+
+- **Focus goes with it.** When the pressed button had the focus, the question's first box takes it, or with no
+  box Cancel, whatever the action, so pressing Enter twice or holding it never says yes. Cancel and Escape bring the
+  button back with the focus, unless you have moved on.
+- **The button that does it wears the action's look,** red for something destructive, also where the button that asked was
+  plain.
+- **Its box.** In a row of a list or in a panel the question has none of its own and takes their width under the words. Beside
+  buttons that stay it has a border and a line of its own.
+
+This is the kit's question, on every Settings screen. A question that comes from elsewhere than a button, such as a
+key that is already taken (§app.keyboard/recording) or a switch that must ask, stands under its own row.
+
+## §design.forms/toggles — A tick, a round radio, and a switch you can see
+
+- **What is chosen reads from a shape,** never from colour alone, on every screen: a ticked checkbox shows a tick, a
+  partly ticked one a dash, and a radio is round with a ring inside. A switch has its knob.
+- **A switch, checkbox or radio that takes the focus scrolls wholly into view,** with room around it.
+- **Choice cards.** An arrow key picks the next card and the focus stays on the card it picked. The chosen card has an
+  accent outline, a tint and a round mark, or, for a theme, a check.

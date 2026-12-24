@@ -25,6 +25,7 @@ import { TransportAgentCard } from "./TransportAgentCard";
 import { profileIconName } from "../lib/profiles";
 import { useThreadRows } from "./thread-rows";
 import type { McpNote } from "../../shared/mcp";
+import { HelperRefusalRow } from "./EditMarks";
 import { chatNoteText, NOTE_LINK, noteOnHost } from "../lib/mcp";
 import { hostLabel, hostOf, meshState } from "../lib/mesh";
 import { openMcpRow } from "../lib/mcp-link";
@@ -65,6 +66,7 @@ export const BUILTIN_VIEWS = {
   "owner-request": (props: KindViewProps<NonNullable<TranscriptItem["ownerRequest"]>>) => <OwnerRequestNote card={props.value} />,
   "transport-agent": (props: KindViewProps<NonNullable<TranscriptItem["transportAgent"]>>) => <TransportAgentCard card={props.value} />,
   "handoff-run": (props: KindViewProps<HandoffRunInfo>) => <HandoffRunRow run={props.value} text={props.item.text ?? ""} />,
+  "edit-refusal": (props: KindViewProps) => <EditRefusalRow item={props.item} />,
   "mcp-note": (props: KindViewProps<McpNote>) => <McpNoteRow note={props.value} />,
   "approval-pending": (props: KindViewProps<NonNullable<TranscriptItem["approvalPending"]>>) => <ApprovalPendingRow item={props.value} text={props.item.text ?? ""} path={props.limitPath} />,
   "overseer-answer": (props: KindViewProps<Extract<NonNullable<TranscriptItem["overseerMark"]>, { kind: "dialog-answer" }>>) => <OverseerChoiceRow title={props.value.title} answer={props.value.answer} />,
@@ -116,6 +118,12 @@ function HandoffRunRow(props: { run: HandoffRunInfo; text: string }) {
       </span>
     </div>
   );
+}
+
+/** A helper's edit an extension refused (§app.extensions/edit-refused). */
+function EditRefusalRow(props: { item: TranscriptItem }) {
+  const source = useThreadRows().toolSource();
+  return <HelperRefusalRow path={source?.kind === "pi" ? source.path : undefined} rowId={props.item.id} />;
 }
 
 /** A server failed in this chat (§app.mcp/in-a-chat): the note names it and links to its row. */
@@ -399,6 +407,7 @@ function ToolRow(props: KindViewProps) {
       fallback={
     <ToolCard
       name={item.text ?? "tool"}
+      call={{ path: source?.kind === "pi" ? source.path : undefined, id: item.toolCallId, row: item.id }}
       mcp={item.mcp}
       args={toolCallArgs(item)}
       summary={rows.tourEarlier(item) ?? item.tool?.summary}

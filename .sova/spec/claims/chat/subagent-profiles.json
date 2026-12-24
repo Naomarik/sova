@@ -21,7 +21,8 @@
       "server/default-profile-accounts.test.ts",
       "pi-config/extensions/claude-code/accounts.ts",
       "pi-config/extensions/claude-code/login-reservations.ts",
-      "server/plain-node.integration.test.ts"
+      "server/plain-node.integration.test.ts",
+      "server/settings-proof/receiver-builtin-profiles.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -139,13 +140,24 @@
     "code": [
       "src/components/ProfilesSettings.tsx",
       "src/components/ProfilesSettings.css",
-      "src/components/WorkerSlotRow.tsx"
+      "src/components/WorkerSlotRow.tsx",
+      "src/design/base.css",
+      "src/lib/profiles-worker-details.tsx"
     ],
     "agreed": {
       "by": "naomarik",
       "at": "2026-11-24T13:41Z",
       "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_4fee72e2-3aa6-4101-b943-01fdc637fdfa",
+        "at": "2026-12-22T16:49:48.695Z",
+        "statement": "On a phone a worker takes three lines, one per picker, and Add and Remove Fallback stand on the role name line everywhere.",
+        "basis": "delegated",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§chat.subagent-profiles/file": {
     "kind": "behavior",
@@ -331,7 +343,10 @@
       "server/chat-manager.ts",
       "server/default-start.ts",
       "server/overseer-tools.test.ts",
-      "server/modes/engine.ts"
+      "server/modes/engine.ts",
+      "server/overseer-prompt.md",
+      "server/project-overseer-prompt.md",
+      "server/session-fork-routes.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

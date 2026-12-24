@@ -64,14 +64,14 @@ export const helpersOf = (p: SubagentProfile): Helpers => {
   return rest;
 };
 export const startsOf = (p: Profile): Starts => {
-  const s: Starts = { icon: p.icon, description: p.description, remove: [...p.remove], grant: [...p.grant], singleton: p.singleton, limits: { ...p.limits }, overseerMayStart: p.overseerMayStart };
+  const s: Starts = { icon: p.icon, description: p.description, remove: [...p.remove], grant: [...p.grant], singleton: p.singleton, limits: { ...p.limits } };
   if (p.mode === "normal" || p.mode === "delegate") s.mode = p.mode;
   if (p.minorModes !== undefined) s.minorModes = [...p.minorModes];
   if (p.firstMessage !== undefined) s.firstMessage = p.firstMessage;
   return s;
 };
 /** A new profile's When a Chat Starts: nothing removed or granted, the session defaults. */
-export const plainStarts = (): Starts => ({ icon: "grid", description: "", remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false });
+export const plainStarts = (): Starts => ({ icon: "grid", description: "", remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS } });
 
 /** The draft of what's saved: every one of yours, and each library half once (`builtins`: the shipped profiles too). */
 function draftRows(rows: readonly JoinedRowWire[], defaultKey: string, builtins: boolean): ProfilesDraft {

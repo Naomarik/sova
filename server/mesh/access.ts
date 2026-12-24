@@ -298,6 +298,8 @@ const READ_PREFIXES = [
   "session-offers",
   // Transcript cards (§chat/transcript-cards): reading a session's cards is a read; raising, answering and trust are admin acts.
   "session-cards",
+  // The edits extensions refused in a chat (§app.extensions/edit-refused): a read; Allow Once stays under extensions.
+  "session-edits",
   // The merge queue's chat cards (GET /api/merge-queue/cards): a read. Its verbs stay under project-services.
   "merge-queue",
   // Any folder's context files and skills (shared/approvals.ts): reading is a read; a decision an admin act, as a project's.

@@ -1053,7 +1053,7 @@ the parent's own cache entry), then one background fork; it compares the parent'
 request with the fork's first, from the two session files.
 
 ```sh
-PI_CODING_AGENT_DIR=<hermetic agent dir> node tests/fork-cache-live.mjs --model zai/glm-5.3
+PI_CODING_AGENT_DIR=<hermetic agent dir> node tests/fork-cache-live.mjs --model zai/glm-5.4
 ```
 
 ## Verification

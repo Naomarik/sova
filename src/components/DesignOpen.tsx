@@ -11,6 +11,7 @@ import { createPageSlots } from "../lib/design-page-slots";
 import { designPageText, type DesignStore } from "../lib/design-store";
 import { createDesignWaits } from "../lib/design-waits";
 import { coordinatorOf, designHoldEnds, designIsBusy, designIsWriting, designNoteLine, designLatest, designEffortWord, designMeta, designQueuedLine, designReadsQueued, designStatusWord, designWaitLine, parentsLine } from "../lib/design-ui";
+import { useMinuteNow } from "../lib/minute-clock";
 import { DesignActionsMenu, designStatusTone, DesignTiles, designGrid, designWaiting, type DesignOpenTarget } from "./DesignCard";
 import { DesignCoordinatorPanel, DesignMessageBox } from "./DesignCoordinator";
 import { DesignSealedFrame, DesignStreamFrame } from "./DesignFrame";
@@ -157,6 +158,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
     if (opener?.isConnected) opener.focus();
   });
   const view = () => props.store.view();
+  const now = useMinuteNow();
   const d = createMemo(() => (props.target.kind === "design" ? view()?.designs.find((x) => x.label === (props.target as { label: string }).label) : undefined));
   const wait = createDesignWaits(() => (d() ? [d()!] : []));
   /** The head's line: a click that failed, then a wait on its provider, then a repair or a request that changed nothing. */
@@ -204,7 +206,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
             <>
               <span class="design-open-chip">
                 <Chip tone={designStatusTone(x(), wait(x()))} live={designIsBusy(x(), wait(x()))} title={designReadsQueued(x(), wait(x())) ? designWaitLine(wait(x())) : undefined}>
-                  {designStatusWord(x(), wait(x()))}
+                  {designStatusWord(x(), wait(x()), now())}
                 </Chip>
               </span>
               {/* Always there, so a new version arriving moves nothing beside it. */}

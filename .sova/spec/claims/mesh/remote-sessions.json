@@ -203,7 +203,8 @@
       "server/mesh/proxy-pairing.test.ts",
       "docs/mesh.md",
       "server/mesh/index.ts",
-      "server/mesh/mesh.test.ts"
+      "server/mesh/mesh.test.ts",
+      "server/mesh/remote-commands.integration.test.ts"
     ],
     "agreed": {
       "by": "user (omar)",

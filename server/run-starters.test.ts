@@ -19,7 +19,7 @@ process.env.CLAUDE_CONFIG_DIR = join(tmp, "claude");
 for (const d of [join(agentDir, "sessions", "live"), join(agentDir, "sova")]) mkdirSync(d, { recursive: true });
 writeFileSync(join(agentDir, "models.json"), JSON.stringify(scriptedModelsJson()));
 writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ defaultProvider: "scripted", defaultModel: "scripted", retry: { enabled: false } }));
-const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true };
+const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 } };
 writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ ...half, id: "plain", label: "Plain" }] }));
 process.env.SOVA_EXTENSIONS_FILE = join(agentDir, "extensions-list.json");
 writeFileSync(process.env.SOVA_EXTENSIONS_FILE, JSON.stringify({ version: 1, extensions: [] }));
@@ -47,7 +47,7 @@ after(() => disposeAllChats());
 
 const request = statingOwnNumber(app);
 const keeper = startScheduleKeeper(request) as unknown as { deps: { create(root: string, profile: object, text: string, title: string): Promise<{ ok: boolean; id: string; path: string; error?: string }> } };
-const permissions = { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false };
+const permissions = { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS } };
 type Made = { ok: boolean; id?: string; path?: string; error?: string };
 const RUNS: Record<string, () => Promise<Made>> = {
   "an automation": () => createAutomationSession(request, cwd, { id: "nightly", label: "Nightly", when: "", triggers: [], playbook: "nightly", session: "long-running", settings: {}, permissions }, "Go.", "Nightly") as Promise<Made>,

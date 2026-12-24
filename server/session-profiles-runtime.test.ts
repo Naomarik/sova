@@ -64,17 +64,17 @@ after(async () => {
 });
 
 /** The project fixtures (§chat.profiles/projects): `cwd` is a plain folder, so its own project. Its
-    One at a time captain reads, messages and sees all, and the Overseer may start it once approved.
-    Its mini overseer reads and messages sessions in its project, can't edit, and the Overseer may start it.
-    Its read-only reviewer reads sessions, has no shell, edits or workers, and the Overseer may start it. */
-const CAPTAIN = { id: "captain", label: "Release captain", icon: "branch", remove: ["workers", "web"], grant: ["sessions.read", "sessions.message", "sessions.all"], singleton: true, overseerMayStart: true };
+    One at a time captain reads, messages and sees all.
+    Its mini overseer reads and messages sessions in its project, can't edit.
+    Its read-only reviewer reads sessions, has no shell, edits or workers. */
+const CAPTAIN = { id: "captain", label: "Release captain", icon: "branch", remove: ["workers", "web"], grant: ["sessions.read", "sessions.message", "sessions.all"], singleton: true };
 mkdirSync(join(cwd, ".sova", "profiles"), { recursive: true });
-const MINI = { id: "mini-overseer", label: "Mini overseer", icon: "network", remove: ["edit", "workers"], grant: ["sessions.read", "sessions.message"], overseerMayStart: true };
-const REVIEWER = { id: "reviewer", label: "Read-only reviewer", icon: "eye", remove: ["shell", "edit", "workers"], grant: ["sessions.read"], overseerMayStart: true };
+const MINI = { id: "mini-overseer", label: "Mini overseer", icon: "network", remove: ["edit", "workers"], grant: ["sessions.read", "sessions.message"] };
+const REVIEWER = { id: "reviewer", label: "Read-only reviewer", icon: "eye", remove: ["shell", "edit", "workers"], grant: ["sessions.read"] };
 const FIXTURES: Record<string, object> = { captain: CAPTAIN, "mini-overseer": MINI, reviewer: REVIEWER };
 for (const f of Object.values(FIXTURES) as (typeof MINI)[]) {
   writeFileSync(join(cwd, ".sova", "profiles", `${f.id}.json`), JSON.stringify(f));
-  approve((await findProfile({ source: "project", id: f.id }, cwd))!, { grant: f.grant as never, overseerMayStart: true });
+  approve((await findProfile({ source: "project", id: f.id }, cwd))!, { grant: f.grant as never });
 }
 /** A project fixture's snapshot. */
 const profile = (id: string) => ({ ...(parseProfile(FIXTURES[id]) as object), source: "project", project: cwd, projectName: "cwd" });
@@ -339,7 +339,7 @@ describe("One at a time (§chat.profiles/singleton)", () => {
     const other = join(agentDir, "other-project");
     mkdirSync(join(other, ".sova", "profiles"), { recursive: true });
     writeFileSync(join(other, ".sova", "profiles", "captain.json"), JSON.stringify(CAPTAIN));
-    approve((await findProfile({ source: "project", id: "captain" }, other))!, { grant: CAPTAIN.grant as never, overseerMayStart: true });
+    approve((await findProfile({ source: "project", id: "captain" }, other))!, { grant: CAPTAIN.grant as never });
     const a = makeSession();
     const b = makeSession(undefined, other);
     assert.deepEqual(await applyProfile(a, CAPTAIN_PICK), { ok: true });
@@ -359,7 +359,7 @@ describe("One at a time (§chat.profiles/singleton)", () => {
     const a = makeSession(undefined, fresh);
     const r = await applyProfile(a, "captain");
     assert.ok(!r.ok && r.approval && r.status === 409);
-    assert.match(!r.ok ? r.error : "", /^Release captain is a profile from fresh-project's files that can read other sessions, message other sessions, see all Sova sessions and be started by the Overseer\. Approve it/);
+    assert.match(!r.ok ? r.error : "", /^Release captain is a profile from fresh-project's files that can read other sessions, message other sessions and see all Sova sessions\. Approve it/);
     assert.ok(!entries(a).some((e) => e.customType === PROFILE_ENTRY));
   });
 
@@ -540,7 +540,7 @@ describe("the Overseer and the one profile id (§chat.subagent-profiles/overseer
     return { run, requests };
   }
 
-  test("sova_create_session: a profile with only a Models part needs no mark: it starts as Off with that profile's helpers", async () => {
+  test("sova_create_session: a profile with only a Models part starts as Off with that profile's helpers", async () => {
     mkdirSync(join(agentDir, "sova"), { recursive: true });
     writeFileSync(join(agentDir, "subagent-profiles.json"), JSON.stringify({ version: 1, profiles: [LIB] }));
     const h = harness();
@@ -549,12 +549,13 @@ describe("the Overseer and the one profile id (§chat.subagent-profiles/overseer
     assert.match(create, /"subagent_profile":"gpt-crew"/, "its helpers are the session's pick");
     assert.doesNotMatch(create, /"profile":/, "no session profile: no When a Chat Starts part, so no tool or power changes");
     assert.match((r.content[0] as { text: string }).text, /Profile: GPT crew, its models and helpers \(this session only\)\./);
-    // A saved profile with powers and no mark is still refused, as before: the id names its session half.
-    writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "spec-auditor", label: "Spec auditor", icon: "eye", remove: ["edit"], grant: ["sessions.read"], subagents: "gpt-crew", overseerMayStart: false }] }));
+    // A saved profile's id names its session half, which the route is asked for whole.
+    writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "spec-auditor", label: "Spec auditor", icon: "eye", remove: ["edit"], grant: ["sessions.read"], subagents: "gpt-crew" }] }));
     const g = harness();
-    await assert.rejects(g.run("sova_create_session", { cwd, profile: "spec-auditor" }), /isn't marked "The Overseer may start it"/);
     await assert.rejects(g.run("sova_create_session", { cwd, profile: "gpt-crew", subagent_profile: "off" }), /Give profile or subagent_profile, not both/);
     assert.deepEqual(g.requests, [], "refused before anything is asked or created");
+    await g.run("sova_create_session", { cwd, profile: "spec-auditor" });
+    assert.match(g.requests.join("\n"), /^POST \/api\/sessions .*"profile":\{"source":"user","id":"spec-auditor"\}/m);
   });
 
   test("sova_set_session: profile switches the whole Models part through the switch route; refusals change nothing", async () => {
@@ -578,22 +579,22 @@ describe("the Overseer and the one profile id (§chat.subagent-profiles/overseer
   test("sova_list_profiles and its older name answer the same joined list, from the route", async () => {
     const joined = [
       { id: "off", kind: "off", name: "Off", footprint: "Keeps the chat's own model", isDefault: true },
-      { id: "claude", kind: "pair", name: "Claude", footprint: "Opus 5.5", libraryId: "claude-lib", session: { overseerMayStart: false } },
+      { id: "claude", kind: "pair", name: "Claude", footprint: "Opus 5.5", libraryId: "claude-lib", session: {} },
       { id: "gpt-crew", kind: "library", name: "GPT crew", footprint: "gpt-6.1-sol", libraryId: "gpt-crew" },
     ];
     const h = harness((path) => (path.startsWith("/api/profiles") ? Response.json({ joined }) : undefined));
     const a = ((await h.run("sova_list_profiles", {})).content[0] as { text: string }).text;
     const b = ((await h.run("sova_list_subagent_profiles", {})).content[0] as { text: string }).text;
     assert.equal(a, b);
-    assert.equal(a.split("\n")[1], 'claude: Claude · Opus 5.5 · When a Chat Starts + Models · subagent_profile claude-lib · not marked "The Overseer may start it"');
+    assert.equal(a.split("\n")[1], 'claude: Claude · Opus 5.5 · When a Chat Starts + Models · subagent_profile claude-lib');
     assert.match(a, /^off: Off · .* · default$/m);
     // An older peer with no joined list: its library, Models part only.
     const old = harness((path) => (path.startsWith("/api/profiles") ? Response.json({ profiles: [] }) : undefined));
-    assert.match(((await old.run("sova_list_profiles", {})).content[0] as { text: string }).text, /^gpt-crew: GPT crew · y · Models part only · needs no mark$/m);
+    assert.match(((await old.run("sova_list_profiles", {})).content[0] as { text: string }).text, /^gpt-crew: GPT crew · y · Models part only$/m);
   });
 });
 
-describe("the Overseer may start only profiles marked for it (§app.overseer/tools)", () => {
+describe("the Overseer starts a chat on any profile it can list (§app.overseer/tools)", () => {
   function harness(sessions: SessionSummary[]) {
     const requests: string[] = [];
     const host = {
@@ -616,11 +617,15 @@ describe("the Overseer may start only profiles marked for it (§app.overseer/too
     return { call, requests };
   }
 
-  test("a saved profile not marked is refused before anything is created", async () => {
+  test("a saved profile starts whatever an older file says of it; an unknown or unapproved one is refused before anything is created", async () => {
     mkdirSync(join(agentDir, "sova"), { recursive: true });
-    writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "spec-auditor", label: "Spec auditor", icon: "eye", remove: ["edit"], grant: ["sessions.read"], overseerMayStart: false }] }));
     const h = harness([]);
-    await assert.rejects(h.call({ cwd, profile: "spec-auditor" }), /isn't marked "The Overseer may start it"/);
+    for (const says of [{}, { overseerMayStart: false }]) {
+      writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "spec-auditor", label: "Spec auditor", icon: "eye", remove: ["edit"], grant: ["sessions.read"], ...says }] }));
+      const starts = harness([]);
+      await starts.call({ cwd, profile: "spec-auditor" });
+      assert.match(starts.requests[0] ?? "", /^\/api\/sessions .*"profile":\{"source":"user","id":"spec-auditor"\}/, JSON.stringify(says));
+    }
     await assert.rejects(h.call({ cwd, profile: "nope" }), /Unknown profile: nope\. sova_list_profiles lists them\. No session was created\./);
     // A project profile the user hasn't approved: refused the same way, before anything or any cap.
     const fresh = join(agentDir, "fresh-overseer");
@@ -647,9 +652,9 @@ describe("the Overseer may start only profiles marked for it (§app.overseer/too
     mkdirSync(join(pbRoot, ".sova", "profiles"), { recursive: true });
     mkdirSync(join(pbRoot, ".sova", "playbooks", "tidy"), { recursive: true });
     writeFileSync(join(pbRoot, ".sova", "playbooks", "tidy", "PLAYBOOK.md"), "---\ntitle: Tidy\n---\n\n# Tidy\n\nSweep.\n");
-    writeFileSync(join(pbRoot, ".sova", "profiles", "tidier.json"), JSON.stringify({ id: "tidier", label: "Tidier", remove: ["web"], playbook: "tidy", overseerMayStart: true }));
-    writeFileSync(join(pbRoot, ".sova", "profiles", "lost.json"), JSON.stringify({ id: "lost", label: "Lost", remove: ["web"], playbook: "gone", overseerMayStart: true }));
-    for (const id of ["tidier", "lost"]) approve((await findProfile({ source: "project", id }, pbRoot))!, { grant: [], overseerMayStart: true });
+    writeFileSync(join(pbRoot, ".sova", "profiles", "tidier.json"), JSON.stringify({ id: "tidier", label: "Tidier", remove: ["web"], playbook: "tidy" }));
+    writeFileSync(join(pbRoot, ".sova", "profiles", "lost.json"), JSON.stringify({ id: "lost", label: "Lost", remove: ["web"], playbook: "gone" }));
+    for (const id of ["tidier", "lost"]) approve((await findProfile({ source: "project", id }, pbRoot))!, { grant: [] });
     const h = harness([]);
     await h.call({ cwd: pbRoot, profile: "tidier", prompt: "only src/" });
     const sent = h.requests.find((r) => r.startsWith("/api/sessions/prompt "));

@@ -21,10 +21,15 @@
 // answer needs one, then encoded on the wire it is sent on. Totals, jumps and scroll-back stay exact; the
 // memory a long chat holds does not grow with its text.
 
+import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
+import { DESIGN_TOOL, isDesignCardDetails } from "../shared/design";
+import { fileToolUse } from "../shared/document-files";
 import type { HEntry } from "../shared/harness";
-import type { ContextInfo, TranscriptItem, WireVersion } from "../shared/protocol";
+import { isLinkTool } from "../shared/link-tools";
+import type { ContextInfo, LightDrawing, TranscriptItem, WireVersion } from "../shared/protocol";
 import { cardResultOfRow, entryOfRow, summarize } from "../shared/row-counts";
+import { normalizeTourCardDetails, TOUR_TOOLS } from "../shared/tour";
 import { PARSE_SLICE_MS } from "./jsonl";
 import { entriesAt, PiFileFold, type LineSpan, type PiFoldView } from "./harness/pi/reader";
 import type { ContextEntry } from "./harness/pi/usage";
@@ -44,6 +49,7 @@ import {
 } from "./transcript";
 import { chunkStart, HISTORY_CHUNK_CHARS, rangeStart, TAIL_CHARS, TAIL_MIN_ROWS, tailStart, type CutRow } from "./tail-hello";
 import type { ReplyTimings } from "./reply-facts";
+import { drawingsOf } from "./vis-fences";
 import { rowFor } from "./wire-rows";
 
 /** One row's place, kept for every row even where the rows themselves are not: the least the cuts read
@@ -610,6 +616,14 @@ export async function rowsForCalls(path: string, ids: readonly string[], read?: 
   return out;
 }
 
+/** The one row `id` names on the file's active branch, whole, or null: above the limit only its own entry is
+    read from the file (server/transcript-image.ts). */
+export async function rowById(path: string, id: string, read?: WindowRead): Promise<TranscriptItem | null> {
+  const rows = await rowsOf(path);
+  const i = indexOfRow(rows, id);
+  return i < 0 ? null : ((await windowOf(rows, i, i + 1, read))[0] ?? null);
+}
+
 /** The branch's entries as far as the context fill reads them: an HEntry, or above the limit the few fields
     contextOfBranch looks at (server/harness/pi/usage.ts). */
 function contextEntries(rows: Rows): ContextEntry[] {
@@ -752,14 +766,65 @@ function summarizeRows(rows: Rows, from: number): ReturnType<typeof summarize> {
 const LIGHT_TEXT = new Set<TranscriptItem["kind"]>(["user", "wake", "info", "tool-call", "shell"]);
 /** A tool call's line is kept this long. */
 const LIGHT_ARG_CHARS = 200;
+/** The calls whose line is the file or the link they name, which the pane lists: theirs is kept whole. One
+    longer than LIGHT_PLACE_CHARS is cut as any other, so a line of exactly LIGHT_ARG_CHARS may be a cut one. */
+const LIGHT_PLACE_CHARS = 4096;
 /** A compaction's summary is kept this long. */
 const LIGHT_SUMMARY_CHARS = 400;
+
+/** What a light row says about the pictures and drawings it leaves out (TranscriptItem.imageKeys, `drawings`). */
+type LightExtras = Pick<TranscriptItem, "imageKeys" | "drawings">;
+
+/** Each such row's extras, by the row: a light row is made once per wire, its pictures hashed and its fences
+    parsed once. Only rows with images or a drawing are here. */
+const lightExtras = new WeakMap<TranscriptItem, LightExtras>();
+
+/** Tests: rows whose pictures or fences were read since the server started. */
+let extrasRead = 0;
+export const lightExtrasForTests = (): number => extrasRead;
+
+/** An image's content key (TranscriptItem.imageKeys): 16 hex of a hash of its data. Its declared type is left
+    out, so the same bytes are the same picture. */
+export const imageKeyOf = (dataUrl: string): string => createHash("sha256").update(dataUrl.slice(dataUrl.indexOf(",") + 1)).digest("hex").slice(0, 16);
+
+function extrasOf(it: TranscriptItem): LightExtras | undefined {
+  if (!it.images?.length && !(it.kind === "assistant-text" && it.text)) return undefined;
+  const had = lightExtras.get(it);
+  if (had) return had;
+  const drawings: LightDrawing[] = it.kind === "assistant-text" ? drawingsOf(it.text ?? "") : [];
+  if (!it.images?.length && drawings.length === 0) return undefined;
+  const extras: LightExtras = {
+    ...(it.images?.length ? { imageKeys: it.images.map(imageKeyOf) } : {}),
+    ...(drawings.length ? { drawings } : {}),
+  };
+  extrasRead++;
+  lightExtras.set(it, extras);
+  return extras;
+}
+
+/** The tour a successful tour tool's result row left (ToolRowInfo.tour), read from the strict card the row
+    already carries (transcript.ts): a failed call, or details that don't check out, left none. */
+function tourOf(it: TranscriptItem): { tourId: string; title: string; steps: number } | undefined {
+  if (it.kind !== "tool-result" || it.meta?.isError || !TOUR_TOOLS.has(it.meta?.toolName ?? "")) return undefined;
+  const card = normalizeTourCardDetails(it.tool?.details);
+  return card ? { tourId: card.tourId, title: card.title, steps: card.steps } : undefined;
+}
+
+/** The Lookbook run a successful `lookbook` result left a card for (ToolRowInfo.designRun): a failed call, or one that
+    names no run (a read, a message sent), leaves none. */
+function designRunOf(it: TranscriptItem): string | undefined {
+  if (it.kind !== "tool-result" || it.meta?.isError || it.meta?.toolName !== DESIGN_TOOL) return undefined;
+  const details = it.tool?.details;
+  return isDesignCardDetails(details) ? details.designCard.runId || undefined : undefined;
+}
 
 /**
  * A row as the session pane reads it (the Session tab's changes and fill, the Timeline's inputs,
  * turns, markers and chapters), without what only the thread draws: a reply's text, a tool's
  * content, image bytes (each image stays, as ""), a report's body (and its preview, but a worker's), an unknown row's
- * entry, a compaction's details. Every row stays, in order, so a turn's reply and tool counts and
+ * entry, a compaction's details. In their place it names them for the pane's Gallery: each image's content
+ * key, a reply's drawings, the tour a tour tool left, the run a Lookbook card stands for.
+ * Every row stays, in order, so a turn's reply and tool counts and
  * its time are the same as on the whole branch. Made on wire 1: a wire-2 light row is this one's
  * mapping, so its compaction facts lose the details and the long summary too.
  */
@@ -778,9 +843,17 @@ export function lightRow(it: TranscriptItem): TranscriptItem {
   }
   if (it.tool) {
     const { args: _args, output: _output, details: _details, ...tool } = it.tool;
-    if (tool.summary !== undefined) tool.summary = tool.summary.slice(0, LIGHT_ARG_CHARS);
+    if (tool.summary !== undefined) {
+      const place = it.kind === "tool-call" && (fileToolUse(it.text) !== null || isLinkTool(it.text));
+      if (!place || tool.summary.length > LIGHT_PLACE_CHARS) tool.summary = tool.summary.slice(0, LIGHT_ARG_CHARS);
+    }
+    const tour = tourOf(it);
+    if (tour) tool.tour = tour;
+    const designRun = designRunOf(it);
+    if (designRun) tool.designRun = designRun;
     out.tool = tool;
   }
+  Object.assign(out, extrasOf(it));
   delete out.entry;
   return out;
 }

@@ -11,6 +11,7 @@ import {
   createAgentSessionServices,
   ModelRuntime,
   SessionManager,
+  SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import type { HarnessSession, SessionRead, StateView } from "../../../shared/harness";
 import { applyForkCacheRouting } from "../../../pi-config/extensions/subagents/fork/cache.ts";
@@ -214,7 +215,7 @@ export function getModelRuntime(): Promise<ModelRuntime> {
  * no extension gets no flag at all (a flag nobody registered only logs "Unknown option"), and its
  * `flags` are never read.
  */
-async function servicesForCwd(cwd: string, modelRuntime: ModelRuntime, flags: () => OpenFlags, loader: PiLoaderOptions, scopeCwd: string = cwd) {
+async function servicesForCwd(cwd: string, modelRuntime: ModelRuntime, flags: () => OpenFlags, loader: PiLoaderOptions, scopeCwd: string = cwd, folderUntrusted = false) {
   // Its workers and tool commands start below the server (§app.load-priority/workers).
   installWorkerNice();
   // Every Sova extension from this process's own copy, discovered and listed alike, and Sova's mode
@@ -231,6 +232,7 @@ async function servicesForCwd(cwd: string, modelRuntime: ModelRuntime, flags: ()
     // A loader that loads no extension reads no flag; a worker's loads only its own sources, which do.
     extensionFlagValues: resourceLoaderOptions.noExtensions && !resourceLoaderOptions.additionalExtensionPaths?.length ? new Map() : extensionFlagValues(flags()),
     resourceLoaderOptions,
+    ...(folderUntrusted ? { settingsManager: SettingsManager.create(cwd, agentRoot(), { projectTrusted: false }) } : {}),
   });
   sandbox.attach(services);
   lowerToolCommands(services.settingsManager);
@@ -447,6 +449,9 @@ export interface PiBuild {
   /** The folder its starting context files are scoped from (server/context-scope.ts), when it isn't the runtime's
       own: a chat opened in the home folder because its folder is gone is scoped by its stored one. */
   contextScopeCwd?: string;
+  /** Its folder is only something to read (a check chat, its helpers): pi's own "untrusted project", so none of the
+      folder's `.pi` settings, extensions, prompts and system prompts, nor its skills, load or run. */
+  folderUntrusted?: true;
 }
 
 /** The loader with `notes` appended to its system prompt appends, after whatever its own override keeps
@@ -504,7 +509,7 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
       onStep("loadout");
       const plan = await build({ cwd, read: openRead(sessionManager) });
       onStep("extensions load");
-      const services = await servicesForCwd(cwd, modelRuntime, plan.flags, plan.promptNotes?.length ? withPromptNotes(plan.loader, plan.promptNotes) : plan.loader, plan.contextScopeCwd ?? cwd);
+      const services = await servicesForCwd(cwd, modelRuntime, plan.flags, plan.promptNotes?.length ? withPromptNotes(plan.loader, plan.promptNotes) : plan.loader, plan.contextScopeCwd ?? cwd, plan.folderUntrusted);
       const present = services.resourceLoader.getExtensions().extensions.flatMap((e) => [...e.tools.keys()]);
       const excluded = plan.exclude(present);
       for (const d of services.diagnostics) console.warn(`[chat] runtime ${d.type}: ${d.message}`);

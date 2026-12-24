@@ -14,6 +14,7 @@ describe("resuming", () => {
       "/arch": { id: "arch", title: "x", name: "Old", archived: true },
       "/tui": { id: "tui", title: "x", name: "Terminal", live: { pid: 1 } },
       "/ov": { id: "ov", title: "x", name: "Overseer", overseer: true },
+      "/check": { id: "check", title: "x", name: "Judge", checkChat: { extension: "boxes" } },
       "/bat": { id: "bat", title: "x", name: "Baton", baton: {} },
     };
     let free = 10;
@@ -34,9 +35,9 @@ describe("resuming", () => {
   }
   const runs = (...paths: [string, InFlight][]) => new Map(paths);
 
-  test("each cut-off session gets one continue; the overseers and baton sessions are left alone, the rest reported", async () => {
+  test("each cut-off session gets one continue; the overseers, baton sessions and check chats are left alone, the rest reported", async () => {
     const h = deps();
-    const out = await resumeInterrupted(runs(["/a", { since: 1 }], ["/arch", { since: 2 }], ["/tui", { since: 3 }], ["/ov", { since: 4 }], ["/bat", { since: 5 }], ["/gone", { since: 6 }]), h.d);
+    const out = await resumeInterrupted(runs(["/a", { since: 1 }], ["/arch", { since: 2 }], ["/tui", { since: 3 }], ["/ov", { since: 4 }], ["/bat", { since: 5 }], ["/check", { since: 5 }], ["/gone", { since: 6 }]), h.d);
     assert.deepEqual(h.sent, ["/a"]);
     assert.deepEqual(out.resumed, [{ id: "a", name: "Fix sandbox menu" }]);
     assert.deepEqual(out.skipped.map((s) => s.why), ["it is archived", "it is open in a terminal", "it is gone"]);

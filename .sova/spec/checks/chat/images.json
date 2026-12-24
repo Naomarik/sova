@@ -78,5 +78,45 @@
       }
     ],
     "note": "Re-read after rebasing onto master fca78d5 and restoring src/lib/plus-menu.ts in the code list: prose matches src/lib/photo-resize.ts (attachPlan, shrinkForAttach), src/lib/images.ts (5 MB check after resize, resized announcement) and Composer.tsx chip note; plus-menu wording unchanged from master"
+  },
+  "§chat.images/lightbox": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "4c5e7edf2e3b8c5a490c21b0112b47f722b9e866b5fc2b4e799356b586d429fc",
+    "wordsSha256": "200bee6d27e786ab05dc83d7ccd1c906492495d5433d41a3adb561cb17df542b",
+    "files": [
+      {
+        "path": "server/gallery-tab.integration.test.ts",
+        "state": "present",
+        "sha256": "67d6c4d4fa8445b3b843600ccfea7b9f439e69b711df2643b0563c7a074cae2f"
+      },
+      {
+        "path": "src/components/ImageStrip.tsx",
+        "state": "present",
+        "sha256": "38d9e6c10c09068a462f3e75e93d3592219a31b4d7e3b79d72a7e57db89f464a"
+      },
+      {
+        "path": "src/components/Lightbox.tsx",
+        "state": "present",
+        "sha256": "2e3694e4b658578ddddd0ddbee026038b6ecd5cb78ce82e37bb760e9c68a3982"
+      },
+      {
+        "path": "src/components/SessionGallery.tsx",
+        "state": "present",
+        "sha256": "8881f91617c97a3792fd78930488c3cfb94d30455f2dfd881d58896644f76e93"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "9b4aa7f2af3c147c8aa47d2cc915732cf59efc343b521fe54225601df778de7a"
+      },
+      {
+        "path": "src/lib/ui-state.ts",
+        "state": "present",
+        "sha256": "831b35c5677e7316b5e3135f4a765cb601b6f06212f49c7166af026347ad684f"
+      }
+    ],
+    "note": "Read the code at c14ff498d. The viewer is untouched by the fixes and the Gallery opens it as before. Saw the browser test of the tab (12 cases) pass at 8a3dbc265, before the four fixes; its three cases added since were read, not seen run. The layout and token lines were not re-checked."
   }
 }

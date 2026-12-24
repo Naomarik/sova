@@ -262,9 +262,10 @@ export function createContextMenu<K>() {
   /**
    * The menu's panel. Mount one beside the place, so the body lives in the place's tree. `live`
    * says whether a key still has its thing: one that goes away closes the menu. The body is handed
-   * the open key (null while closed) and the api; it draws its rows with `api.Item`.
+   * the open key (null while closed) and the api; it draws its rows with `api.Item`. `mount`: where
+   * it is attached (default the body).
    */
-  function Panel(props: { live(key: K): boolean; children(key: () => K | null, api: ContextMenuApi): JSX.Element }) {
+  function Panel(props: { mount?: Node; live(key: K): boolean; children(key: () => K | null, api: ContextMenuApi): JSX.Element }) {
     let menu!: HTMLDivElement;
     const [ask, setAsk] = createSignal<Ask<K> | null>(null);
     const [screen, setScreen] = createSignal<string | null>(null);
@@ -362,7 +363,7 @@ export function createContextMenu<K>() {
     const api: ContextMenuApi = { close, run, screen, show: setScreen, dismiss, focusTrigger: focusBack, Item: (p) => <Item {...p} run={run} /> };
 
     return (
-      <Portal>
+      <Portal mount={props.mount}>
         <div
           ref={menu}
           class="model-menu action-menu"

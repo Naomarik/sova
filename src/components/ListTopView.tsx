@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import { getDrawingRuns, getListTopView, setDrawingRuns } from "../lib/api";
+import { onExtensionReloaded } from "../lib/extension-reloads";
 import { openCardBox, themeNow, wallFrame, type CardBoxHost } from "../lib/card-box-host";
 import type { TopPlace } from "../lib/list-top";
 import { REFUSED, type ViewRefusal } from "../lib/list-top-refusal";
@@ -44,6 +45,14 @@ export default function ListTopView(props: ListTopViewProps) {
   const path = createMemo(() => props.place.view?.view);
   // Another program, the same one approved again, or the page looked at again, is another try.
   createEffect(on([path, () => props.place.changed, looked], () => setDown(null), { defer: true }));
+  // Its code was reloaded (Development mode): the new drawing takes the old one's place.
+  onCleanup(
+    onExtensionReloaded((id) => {
+      if (id !== props.place.id) return;
+      setAttempt((n) => n + 1);
+      setDown(null);
+    }),
+  );
   const why = (): Down | null => (props.place.changed ? "changed" : down());
   const words = () => {
     const t = props.place.title;

@@ -345,9 +345,6 @@
 .owner-update-down .owner-update-text { color: var(--color-ink-muted); }
 .owner-update-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .owner-update-meta { white-space: normal; }
-/* `.button-row` has no rule in base.css: the owner card's and the updates log's rows lay out here. */
-.orgs-owner-actions .button-row,
-.orgs-owner-confirm .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
 /* ---- A project's overseer in the sidebar (§app.session-list/organizations): not a row but an eye
    on its project's sticky heading. The heading row sticks now (the h4 inside it no longer does), so

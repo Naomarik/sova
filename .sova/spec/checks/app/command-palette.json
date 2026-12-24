@@ -241,15 +241,15 @@
   },
   "§app.command-palette/rows": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "f406efefb3942aaa819b592d7b199f514d3fbcafb0c7468471e347cf92ed83b9",
-    "wordsSha256": "6742beb55ebeab9fba971c8897b819731453f96ee261c39788ad6058cdd58c70",
+    "wordsSha256": "c67b8b84a55a52153f6e15f21dad12e246e1a974052d33974d396a55b36ed762",
     "files": [
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
       },
       {
         "path": "src/command-palette.css",
@@ -264,17 +264,17 @@
       {
         "path": "src/commands/keys.ts",
         "state": "present",
-        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+        "sha256": "fcde1b7fe695aae0fbc0681b799936b8f9b4898486db9cb858f1eed72f1d94bf"
       },
       {
         "path": "src/components/CommandPalette.tsx",
         "state": "present",
-        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+        "sha256": "a500ec04a50dd7db256f0dabe337db546581d001faac30c98e59c643190b6d24"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
       },
       {
         "path": "src/lib/key-bindings.ts",
@@ -284,15 +284,15 @@
       {
         "path": "src/lib/palette.test.ts",
         "state": "present",
-        "sha256": "ea35fb52007a7119b1aeea76baed6e10e688c0cc80a5f6dc2ee2f88007d1f048"
+        "sha256": "23cd62fa609472f2c85b338359396c8ea9ad310047cca657efa10d6402c0c9e5"
       },
       {
         "path": "src/lib/palette.ts",
         "state": "present",
-        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+        "sha256": "a860b9337099d0b8409e45450735a8684c30ba9c2bcd351620f0484f9bb2fc58"
       }
     ],
-    "note": "checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md: rows' aria-keyshortcuts Alt+N, Alt+Shift+D (Alt+D on Mac), Control+P / Meta+P; 'Nothing matches “…”. Ctrl+Enter starts a new session with it.' seen; the sessions-empty line read in code (same submitKey); sequences get none (keys.test)."
+    "note": "Compared the changed words with the code. The palette takes its tabs from Sova's own fixed list; that an extension's tab never shows was read in the code, no test asserts it. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.command-palette/shortcut-sheet": {
     "by": "the user (Land)",

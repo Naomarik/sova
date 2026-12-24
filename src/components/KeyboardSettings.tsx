@@ -46,9 +46,8 @@ export function KeyboardSettingsSection() {
   createEffect(() => {
     if (keyChangeRequest() && _form.loaded()) LIVE.pursueKeyChange();
   });
-  // Reset All Keys' kit confirm focus moves (KEY-040): opening focuses the confirm (with today's id/tabindex and
-  // described-by question, set on the kit's group), Cancel returns focus to its opener, and a landed reset focuses
-  // Undo.
+  // Reset All Keys' kit confirm (KEY-040): its group has today's id and is described by its question (the kit puts the
+  // focus on its Cancel), Cancel returns focus to its opener, and a landed reset focuses Undo.
   let wasAskingReset = false;
   createEffect(() => {
     const a = LIVE.actions["keyboard.reset-all"]!;
@@ -58,13 +57,11 @@ export function KeyboardSettingsSection() {
         const group = document.querySelector('[data-item="keyboard.reset-all#confirm"]') as HTMLElement | null;
         if (!group) return;
         group.id = "kb-reset-all";
-        group.setAttribute("tabindex", "-1");
         const q = group.querySelector("p");
         if (q && !q.id) {
           q.id = "kb-reset-all-why";
           group.setAttribute("aria-describedby", q.id);
         }
-        group.focus?.();
       });
     }
     if (wasAskingReset && !asking && !a.running() && typeof document !== "undefined") {

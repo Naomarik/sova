@@ -1,0 +1,16 @@
+/* Settings → Outreach. Rows, lists and spacing are the shared form's (base.css); here only the open sender's sentence,
+   what stands under its buttons, the linking of a phone, and the peers under Accept sends from. */
+.outreach-state { margin: 0; padding: 0 var(--space-3) var(--space-1); max-width: var(--measure); color: var(--color-ink-2); }
+/* One line of buttons: the linking's own mark wraps some of them, and every note stands under the line. */
+.outreach-link-actions { display: contents; }
+.outreach-sender-actions :is(.field-hint, .field-error) { flex: 1 1 100%; order: 10; }
+.settings-modal .form-actions.outreach-sender-actions .row-button > .confirm { order: 11; }
+.outreach-pair > .form-actions { padding: var(--space-2) var(--space-3); }
+.outreach-link { padding: var(--space-2) var(--space-3); }
+.outreach-link-qr { display: block; width: calc(var(--space-8) * 5); max-width: 100%; height: auto; color: light-dark(var(--color-ink), var(--color-surface)); }
+.outreach-link-code { margin: 0; font-family: var(--font-mono); font-size: var(--fs-display-l); letter-spacing: 0.08em; color: var(--color-ink); }
+.outreach-link-steps { margin: 0; max-width: var(--measure); color: var(--color-ink); }
+.outreach-protected { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+/* The peers are rows of the list around them. */
+.outreach-accept > * + * { border-top: var(--stroke-thin) solid var(--color-border); }
+.outreach-accept-none { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--fs-caption); color: var(--color-ink-muted); }

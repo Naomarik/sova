@@ -147,13 +147,13 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   if (!show()) return null;
   return (
     <details class="mq-proposed" open={open()}>
-      <summary class="mq-proposed-summary">Proposed changes · {count()} change{count() === 1 ? "" : "s"}</summary>
-    <div class="mqs-save" role="region" aria-label="Save to the project file">
+      <summary>Proposed changes · {count()} change{count() === 1 ? "" : "s"}</summary>
+    <div class="mq-proposed-body" role="region" aria-label="Save to the project file">
       <Show when={form()?.error() === null ? S.saveErrorNow() : null}>
         {(message) => <SaveErrorOverride message={message()} />}
       </Show>
       <Show when={confirming() && changes() && !problem()}>
-        <div class="mqs-confirm" role="group" aria-label="Confirm the save" data-item="merge-queue.save-project#confirm">
+        <div class="confirm" role="group" aria-label="Confirm the save" data-item="merge-queue.save-project#confirm">
           <p class="field-label">Confirm the save</p>
           <Show when={cw()}>
             {(w) => (
@@ -163,31 +163,31 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
                   <span class="text-mono">{w().file}</span>
                   {w().tail}
                 </p>
-                <ul class="mqs-confirm-list">
+                <ul class="confirm-list">
                   <For each={w().lines}>{(l) => <li>{l}</li>}</For>
                 </ul>
                 <p class="text-caption text-muted">{w().applies}</p>
               </>
             )}
           </Show>
-          <div class="button-row">
-            <button type="button" data-local="cancel-confirm" class="button button-sm button-ghost" data-item="merge-queue.save-project#cancel" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelConfirm()}>
+          <div class="confirm-actions">
+            <ButtonRow action={pressPart()} label={busy() ? "Saving…" : undefined} look="primary" />
+            <button type="button" data-local="cancel-confirm" class="button button-ghost" data-item="merge-queue.save-project#cancel" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.cancelConfirm()}>
               Cancel
             </button>
-            <ButtonRow action={pressPart()} label={busy() ? "Saving…" : undefined} size="sm" look="primary" />
           </div>
         </div>
       </Show>
       <Show when={!confirming() || problem()}>
-        <div data-item="merge-queue.save-project#count">
-          <Show when={problem()} fallback={<span class="text-caption">{count()} change{count() === 1 ? "" : "s"} to the project file.</span>}>
-            {(p) => <span class="field-error">{p()}</span>}
+        <div class="mq-proposed-count" data-item="merge-queue.save-project#count">
+          <Show when={problem()} fallback={<p class="text-body">{count()} change{count() === 1 ? "" : "s"} to the project file.</p>}>
+            {(p) => <p class="field-error">{p()}</p>}
           </Show>
-          <div class="button-row">
-            <button type="button" data-local="discard-changes" class="button button-sm button-ghost" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
+          <div class="form-actions">
+            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} name={byRequest() ? verb() : undefined} part={triggerPart()} look="primary" />
+            <button type="button" data-local="discard-changes" class="button" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
               Discard Changes
             </button>
-            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} name={byRequest() ? verb() : undefined} part={triggerPart()} />
           </div>
         </div>
       </Show>

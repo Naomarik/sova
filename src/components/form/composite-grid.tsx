@@ -20,8 +20,8 @@ import { For, Show, type JSX } from "solid-js";
 import type { CompositeGridCopy, FieldBinding } from "../../../shared/settings-kit";
 import { fillTemplate } from "../../lib/settings-kit/action-state";
 import { columnsFromTops, gridNextIndex, gridTabStop } from "../../lib/settings-kit/grid-keyboard";
-import { checkOption, chooseComposite, type CompositeOption } from "./composite-choice";
-import { ChangedMark, changedId, checkboxChange, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
+import { checkOption, chooseComposite, compositeRadios, type CompositeOption } from "./composite-choice";
+import { ChangedMark, changedId, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
 import { followField } from "./follow-field";
 
 export interface CompositeGridProps<C> {
@@ -92,6 +92,7 @@ function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
     if (!next.is(field.value())) chooseComposite(field, next);
     inputs[to]?.focus?.();
   };
+  const radios = compositeRadios(field);
   const card = (option: CompositeOption<C>) => {
     const pos = props.options.indexOf(option);
     const oid = `${fid}-option-${pos}`;
@@ -108,7 +109,7 @@ function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
         >
           <span class="choice-text" data-item={props.copy?.marks?.broken}>
             <span class="choice-title">{option.label}</span>
-            <span class="choice-desc choice-error">{disabledWords(option, "reason")}</span>
+            <span class="choice-desc">{disabledWords(option, "reason")}</span>
             <Show when={props.copy?.disabled?.spoken !== undefined}>
               <span class="visually-hidden">{disabledWords(option, "spoken")}</span>
             </Show>
@@ -142,6 +143,7 @@ function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
         <input
           ref={(el) => {
             inputs[u] = el;
+            radios.ref(() => option)(el);
           }}
           type="radio"
           name={`${fid}-choice`}
@@ -158,7 +160,7 @@ function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
           onClick={(e) => {
             if (off().ignore) e.preventDefault();
           }}
-          onChange={(e) => void checkboxChange(e.currentTarget, option.is(field.value()), off().ignore, () => chooseComposite(field, option))}
+          onChange={(e) => radios.press(e.currentTarget, option, off().ignore)}
         />
         <span class="toggle-box" aria-hidden="true" />
         <span class="choice-text">
@@ -167,8 +169,8 @@ function CompositeGridFor<C>(props: CompositeGridProps<C>): JSX.Element {
           </span>
           <Show when={option.badge ?? chip()}>
             <span class="cluster choice-tags">
-              <Show when={option.badge}>{(b) => <span class="chip choice-badge">{b()}</span>}</Show>
-              <Show when={chip()}>{(c) => <span class="chip choice-chip">{c()}</span>}</Show>
+              <Show when={option.badge}>{(b) => <span class="chip">{b()}</span>}</Show>
+              <Show when={chip()}>{(c) => <span class="chip">{c()}</span>}</Show>
             </span>
           </Show>
           <Show when={option.hint}>{(hint) => <span class="choice-desc" id={`${oid}-desc`}>{hint()}</span>}</Show>

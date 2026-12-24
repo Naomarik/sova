@@ -1,15 +1,70 @@
 {
+  "§chat.schedules/approval": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "59b002770d6f1682315297ec47154b8a9a5958f98ccf8a37e00d14c2bb66d4bd",
+    "wordsSha256": "0b6ca69ae085a9bf0cae57c3e12fe0f701b98e9bc20567860432d909d9bea92b",
+    "files": [
+      {
+        "path": "server/schedule-routes.ts",
+        "state": "present",
+        "sha256": "391d8becb293edc4968b50c337787fe760aaeca2a91e737bc0b2e5fa10d72ec3"
+      },
+      {
+        "path": "server/schedules-carry.test.ts",
+        "state": "present",
+        "sha256": "448e4fbeb1364ec2b8a0487364fffa1db7ea1b7877245a6148bf27b75e3067d2"
+      },
+      {
+        "path": "server/schedules.test.ts",
+        "state": "present",
+        "sha256": "df2a3b10e4f5070e619df82d77cbe0e4f42ebdcaaac0c646a68c1553396b71ac"
+      },
+      {
+        "path": "server/schedules.ts",
+        "state": "present",
+        "sha256": "4396511e607a4a1282cff5cf5801adcc60ca697d8e44b78a9b4e7a05fc644107"
+      },
+      {
+        "path": "shared/automations.test.ts",
+        "state": "present",
+        "sha256": "aa6eed59d198e47609885dc0f5d42eec95d96823b7388b0c41b58a1cc0e7fc02"
+      },
+      {
+        "path": "shared/automations.ts",
+        "state": "present",
+        "sha256": "48c8222d953f6a031d92c9d22dd769839f2248a3769f0b0257edb9b8d7b389ec"
+      },
+      {
+        "path": "shared/schedules.ts",
+        "state": "present",
+        "sha256": "eda156238fb38f108975e8cd01c26762d0bf860348110e8c2d8dc4c274c8b75b"
+      },
+      {
+        "path": "src/components/PlaybooksDialog.tsx",
+        "state": "present",
+        "sha256": "6dd1758735957cd4dc037c3cba0e855ac14386d2e3ef06ae95d4a9fd28b0b951"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "21e1bb50f2d31ed69e290a0cfbeb3169caf453f4ab14793bf20a1a8592e23a74"
+      }
+    ],
+    "note": "Read at 3a3c8c544: pinsOf and pins2Of (server/schedules.ts) match a stored or shown pin made with either value, in evaluate, adopt, verifiedLegacyPin2 and approve. By tests: old pins, on and off, stay active for a header and an automation, carry over, and any grant, remove, when, tz or limit change asks again (schedules-carry.test.ts, automations.test.ts). Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
+  },
   "§chat.schedules/automation-file": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "8f2cec1fb4051ee22ba9972676e7ba617a7b3ace6bb8cd4aa72b512f5528d3e3",
-    "wordsSha256": "2db3db9ba57af84e421be6b426dce685d23e09bc544eb9525cc3075e90066982",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "e2bd69dc1fb6e3296ccbe016613d97bcd5434b25e852a523b5fc61b2dcf220f8",
+    "wordsSha256": "9963c301a582aeb7bb5de11beafb2717a192e982a70d2a24625ae92ade782c7f",
     "files": [
       {
         "path": "server/automation-default-refused.test.ts",
         "state": "present",
-        "sha256": "4a09384eeb70b1440ec319bac719cf868a55a971dce1f45051634bc5d5665d80"
+        "sha256": "989f3b41d0fb468e625183a01ef738ec457ea48194de68c8f97ad0610233bab5"
       },
       {
         "path": "server/automation-files.ts",
@@ -19,17 +74,17 @@
       {
         "path": "server/automation-modes.test.ts",
         "state": "present",
-        "sha256": "429dcabd8b39e11e8dbe5bba449966d73da08f02f1a8e8aff7df79b0e9c64756"
+        "sha256": "0b9ce55ce6b529a2dc328bdd147966acf93dd89dd1cae030818005901338cab5"
       },
       {
         "path": "server/automation-session.ts",
         "state": "present",
-        "sha256": "89d47701d3f7a121f3664c68e030c7143cc247599c3d6db7282de0af6b9272b4"
+        "sha256": "c500fc3b924b8d455bb1de46777cd88da21958718b0ce923061991652d034766"
       },
       {
         "path": "server/default-start.ts",
         "state": "present",
-        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+        "sha256": "cfd5485b2dc6fef43fd284bd77804efc8a689d1990152770b7070ea16dc4edb7"
       },
       {
         "path": "server/mode-state.ts",
@@ -44,15 +99,25 @@
       {
         "path": "server/schedules.ts",
         "state": "present",
-        "sha256": "2936cab27c110f2df33121dd72a5192a27d7f9168f3ed52f54330f2738ee3222"
+        "sha256": "4396511e607a4a1282cff5cf5801adcc60ca697d8e44b78a9b4e7a05fc644107"
+      },
+      {
+        "path": "shared/automations.test.ts",
+        "state": "present",
+        "sha256": "aa6eed59d198e47609885dc0f5d42eec95d96823b7388b0c41b58a1cc0e7fc02"
       },
       {
         "path": "shared/automations.ts",
         "state": "present",
-        "sha256": "f83d2cebf8ccc12e775306a191b485c474108259ba6b29038991a85073356fa9"
+        "sha256": "48c8222d953f6a031d92c9d22dd769839f2248a3769f0b0257edb9b8d7b389ec"
+      },
+      {
+        "path": "shared/playbook-format.ts",
+        "state": "present",
+        "sha256": "4a2e90fad6cfd9753cbf5dbc68a33901a55f5be82149b987c4a946c72105543e"
       }
     ],
-    "note": "Read and compared at 26f726e88. Read createAutomationSession, configureAutomationSession, withoutNewUserModes and startOn with 2a671cfca. Run by me at 26f726e88, passing: automation-default-refused.test.ts (10, with the default One at a time and running elsewhere, or a project's not approved, each also reopened after the saved modes changed), automation-modes.test.ts (10, with reopens, refused runs and the run log), run-starters.test.ts (5), schedules.test.ts (23). An edited Claude nobody made the default, One at a time and live in another chat: reproduced as wrong on f1b62996c, right now. By the team on cc9d1389d: 80 combinations for an existing user equal the code before the branch; those two cases were not among them, and there an automation deliberately no longer starts in the default's modes. Not verified: macOS, real logins, linked computers."
+    "note": "Read at 3a3c8c544: RETIRED_PERMISSION_KEYS and parsePermissions (shared/automations.ts), shared with a playbook's run.permissions (shared/playbook-format.ts), accept the key with any value and drop it. By tests: the same pin with it on, off or absent (automations.test.ts, schedules-carry.test.ts). Only the permissions row and approval line were reviewed. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
   },
   "§chat.schedules/fire": {
     "by": "the user (Land)",

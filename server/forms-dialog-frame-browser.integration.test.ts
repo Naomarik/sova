@@ -152,11 +152,20 @@ const scanPhoneTargets = (args: { sel: string; screen: string; allowed: readonly
     }
     return false;
   };
+  // A row's label or button that takes presses on the whole row does it with its own ::after, laid over the row: that
+  // box is its target, not its words'.
+  const pressArea = (e: HTMLElement): HTMLElement => {
+    const over = getComputedStyle(e, "::after");
+    if (over.content === "none" || over.position !== "absolute" || over.pointerEvents === "none") return e;
+    let at: HTMLElement | null = e;
+    while (at && getComputedStyle(at).position === "static") at = at.parentElement;
+    return at ?? e;
+  };
   const small: { label: string; tag: string; cls: string; w: number; h: number }[] = [];
   const exempt: { label: string; w: number; h: number }[] = [];
   for (const e of modal.querySelectorAll<HTMLElement>(sel)) {
     if (!e.getClientRects().length) continue;
-    const b = e.getBoundingClientRect();
+    const b = pressArea(e).getBoundingClientRect();
     if (b.width <= 0 || b.height <= 0) continue;
     if (b.width >= 44 && b.height >= 44) continue;
     const label = (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -207,7 +216,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     }
     await page.locator("#settings-tab-general").click();
     await page.locator("#settings-panel-general .settings-page-title").waitFor({ timeout: 15_000 });
-    await page.locator("#settings-panel-general .settings-field").first().waitFor({ timeout: 15_000 });
+    await page.locator("#settings-panel-general .form-row").first().waitFor({ timeout: 15_000 });
     // A script's scroll of the frame does nothing: it can't scroll at all. The probe makes content overflow the
     // frame, so `overflow: hidden` would scroll while `overflow: clip` still cannot; forcing hidden first proves the
     // probe sees the difference.
@@ -281,7 +290,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await until("ArrowUp returns to General", async () => (await activeId()) === "settings-tab-general", 5_000, activeId);
-    await page.locator("#settings-panel-general .settings-field").first().waitFor({ timeout: 10_000 });
+    await page.locator("#settings-panel-general .form-row").first().waitFor({ timeout: 10_000 });
     // Tab order: from the selected tab, through the rail's more cue when it shows, into the panel; back to the
     // selected tab, then the find trigger (other tabs are skipped: only the selected one is a tab stop).
     const where = () =>
@@ -532,7 +541,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     const panel = page.locator("#settings-panel-alignment");
     await panel.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
     await page.evaluate(() => {
-      const body = document.querySelector<HTMLElement>("#settings-alignment-defaults .sec-body")!;
+      const body = document.querySelector<HTMLElement>("#settings-alignment-defaults .form-body")!;
       const probe = document.createElement("div");
       probe.id = "headingless-first-row";
       probe.textContent = "First row of the headingless section.";
@@ -599,6 +608,124 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.equal(afterSection.tabindex, "-1", "the first row wasn't made focusable");
     assert.equal(afterSection.focused, true);
     await page.evaluate(() => document.getElementById("headingless-first-row")?.remove());
+  });
+
+  test("a read that hasn't landed or failed shows no value on any control, and none can be changed", async () => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    // Screens whose settings are all the server's; each reads as its tab opens.
+    const screens = ["alignment", "memory", "summaries", "overseer"];
+    /** Every control that claims a value or can be changed, by its name. */
+    const claims = (screen: string) =>
+      page.evaluate((id) => {
+        const p = document.querySelector<HTMLElement>(`#settings-panel-${id}`)!;
+        // An empty picker's own words are no value: "Choose", or what it waits for.
+        const asks = (text: string) => text === "" || /^(Choose|Checking…)/.test(text);
+        const name = (e: Element) => e.closest("[data-item]")?.getAttribute("data-item") ?? e.id;
+        const out: string[] = [];
+        let seen = 0;
+        for (const e of p.querySelectorAll<HTMLInputElement | HTMLSelectElement>("select, input")) {
+          seen++;
+          if (!e.disabled && e.getAttribute("aria-disabled") !== "true") out.push(`${name(e)} can be changed`);
+          if (e instanceof HTMLSelectElement ? !asks(e.selectedOptions[0]?.text ?? "") : e.type === "checkbox" ? !e.indeterminate : e.type === "radio" ? e.checked : e.value !== "")
+            out.push(`${name(e)} shows ${e instanceof HTMLSelectElement ? e.selectedOptions[0]?.text : e.type === "checkbox" ? (e.checked ? "on" : "off") : e.value}`);
+        }
+        return { seen, out };
+      }, screen);
+    const reads = /\/api\//;
+    const wrong: string[] = [];
+    for (const how of ["held", "failed"] as const) {
+      await open("keyboard");
+      const held: (() => void)[] = [];
+      await page.route(reads, async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        if (how === "failed") return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"fixture"}' });
+        await new Promise<void>((resolve) => held.push(resolve));
+        await route.continue().catch(() => {});
+      });
+      try {
+        for (const screen of screens) {
+          await page.locator(`#settings-tab-${screen}`).click();
+          await until(
+            `${screen}'s controls are drawn, its read ${how}`,
+            () =>
+              page.evaluate(
+                ([id, h]) => {
+                  const p = document.querySelector<HTMLElement>(`#settings-panel-${id}`);
+                  return !!p?.querySelector("select, input") && !!p.querySelector(h === "held" ? '[aria-busy="true"]' : '[data-item$="#load-error"]');
+                },
+                [screen, how] as const,
+              ),
+            10_000,
+          );
+          const c = await claims(screen);
+          assert.ok(c.seen > 0, `${screen} drew no control`);
+          wrong.push(...c.out.map((x) => `${how}: ${x}`));
+        }
+      } finally {
+        for (const release of held) release();
+        await page.unroute(reads);
+      }
+    }
+    assert.deepEqual(wrong, [], "controls that show or take a value nobody read");
+  });
+
+  test("a hit lands on what is drawn: the button of a row with no box of its own, the box around one that is off, or a control outside the item's hidden section", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    await open("alignment");
+    const panel = page.locator("#settings-panel-alignment");
+    await panel.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
+    const pick = async () => {
+      await page.evaluate(() => {
+        document.querySelector<HTMLElement>("#settings-panel-alignment")!.scrollTop = 0;
+      });
+      await page.locator(".settings-find-trigger").click();
+      const box = page.locator("#settings-find-q");
+      await box.waitFor({ timeout: 10_000 });
+      await box.fill("Reset Alignment to Defaults");
+      await until("the find box lists the reset action", async () => (await page.locator(".settings-find-option").count()) === 1, 10_000);
+      await page.keyboard.press("Enter");
+    };
+    /** The element in focus is `selector`'s and is inside the panel's view. */
+    const landed = (what: string, selector: string) =>
+      until(
+        what,
+        () =>
+          page.evaluate((sel) => {
+            const p = document.querySelector<HTMLElement>("#settings-panel-alignment")!;
+            const at = document.querySelector<HTMLElement>(sel);
+            if (!at || document.activeElement !== at) return false;
+            const r = at.getBoundingClientRect();
+            const b = p.getBoundingClientRect();
+            return r.top >= b.top - 1 && r.top < b.bottom;
+          }, selector),
+        10_000,
+        () => page.evaluate(() => `active ${document.activeElement?.tagName}#${document.activeElement?.id}[${document.activeElement?.getAttribute("data-item") ?? ""}]`),
+      );
+    // The row leaves its layout to the box around it, as a line of buttons does. Its button is off: that box is it.
+    await page.evaluate(() => {
+      const row = document.querySelector<HTMLElement>('#settings-panel-alignment [data-item="alignment.reset"]')!;
+      const around = document.createElement("div");
+      around.id = "fixture-around";
+      row.replaceWith(around);
+      around.append(row);
+      row.style.display = "contents";
+      row.querySelector("button")!.id = "fixture-button";
+    });
+    await pick();
+    await landed("the box around the row takes focus while its button is off", "#fixture-around");
+    await page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>("#fixture-button")!.disabled = false;
+    });
+    await pick();
+    await landed("the row's own button takes focus", "#fixture-button");
+    // The item's section draws nothing now, and its Add button stands in another section's heading, after a chip.
+    await page.evaluate(() => {
+      document.getElementById("settings-alignment-defaults")!.style.display = "none";
+      const head = document.querySelector<HTMLElement>("#settings-alignment-review .form-head")!;
+      head.insertAdjacentHTML("beforeend", '<span data-item="alignment.reset#chip">Off</span><span data-item="alignment.reset#start" style="display: contents"><button type="button" id="fixture-start">Start</button></span>');
+    });
+    await pick();
+    await landed("the item's control outside its hidden section takes focus, never its chip", "#fixture-start");
   });
 
   test("a hit whose row isn't drawn gives up to its section", async () => {
@@ -940,7 +1067,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
           const m = document.querySelector<HTMLElement>(".settings-modal")!;
           const p = m.querySelector<HTMLElement>(".settings-panel")!;
           for (const d of p.querySelectorAll<HTMLDetailsElement>("details:not([open])")) d.open = true;
-          for (const b of p.querySelectorAll<HTMLButtonElement>(".model-policy-provider button[aria-expanded='false']")) b.click();
+          for (const b of p.querySelectorAll<HTMLButtonElement>("button[data-item='models.list#twisty'][aria-expanded='false']")) b.click();
           await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
           m.scrollTop = 10_000;
           const scrolled = m.scrollTop;
@@ -1062,8 +1189,9 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       assert.deepEqual(contextReloaded, { allowWithoutAsking: targetContext }, "the reload's GET reads the saved Context files and skills switch");
       assert.deepEqual(writes.map((w) => ({ method: w.method, path: w.path })), [{ method: "PUT", path: "/api/updates/settings" }, { method: "PUT", path: "/api/settings/context-approval" }], "the reload and its reads sent no additional write");
       // An invalid staged branch name: the box goes red and keeps the text, Save Changes waits, nothing is written.
-      await dialog().locator('[data-item="general.update-source#branch"]').evaluate((e) => (e as HTMLElement).click());
-      await until("the Branch source is picked", async () => (await dialog().locator('[data-item="general.update-source#branch"] input').isChecked()), 10_000);
+      const updateFrom = dialog().getByRole("combobox", { name: "Update from", exact: true });
+      await updateFrom.selectOption("branch");
+      await until("the Branch source is picked", async () => (await updateFrom.inputValue()) === "branch", 10_000);
       const branch = dialog().getByRole("textbox", { name: "Branch", exact: true });
       await branch.waitFor({ state: "visible", timeout: 15_000 });
       await branch.fill("bad branch");
@@ -1493,6 +1621,50 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     }
   });
 
+  test("Save Changes keeps the focus while it saves and when the save fails, saves once, and hands it to Close once nothing is left to save", async () => {
+    await open("alignment");
+    const save = dialog().locator(".settings-foot-edit");
+    const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim());
+    const alignRoute = /\/api\/.*align/;
+    let writes = 0;
+    let fail = true;
+    let release = (): void => {};
+    await page.route(alignRoute, async (route) => {
+      if (route.request().method() === "GET") return route.continue();
+      writes++;
+      await new Promise<void>((resolve) => (release = resolve));
+      return fail ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"fixture"}' }) : route.continue();
+    });
+    const card = dialog().locator('[data-item="alignment.style"] label.choice:not(:has(input:checked))').first();
+    const before = await dialog().locator('[data-item="alignment.style"] input:checked').getAttribute("value");
+    try {
+      await card.waitFor({ timeout: 15_000 });
+      await card.click();
+      await save.waitFor({ timeout: 10_000 });
+      await save.focus();
+      for (const outcome of ["failed", "saved"] as const) {
+        fail = outcome === "failed";
+        writes = 0;
+        await page.keyboard.press("Enter");
+        await until("the save is on its way", () => Promise.resolve(writes === 1), 10_000);
+        assert.equal(await focused(), "Saving…", "the focus stays on the button while it saves");
+        await page.keyboard.press("Enter");
+        release();
+        const then = outcome === "failed" ? "Save Changes" : "Close";
+        await until(`${outcome}: focus is on ${then}`, async () => (await focused()) === then, 10_000, async () => String(await focused()));
+        assert.equal(writes, 1, "a second press while it saves writes nothing");
+      }
+    } finally {
+      release();
+      await page.unroute(alignRoute);
+      if (before !== null) {
+        await dialog().locator(`[data-item="alignment.style"] input[value="${before}"]`).evaluate((e) => (e as HTMLElement).click());
+        if ((await save.count()) > 0) await save.click();
+        await untilStatus(/Saved|No unsaved/);
+      }
+    }
+  });
+
   test("Keyboard's Delete Set confirm takes its own full-width row below the set actions, with its card border", async () => {
     await page.setViewportSize({ width: 900, height: 700 });
     await page.goto("about:blank");
@@ -1514,6 +1686,20 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       await deleteButton.click();
       const confirm = actions.locator('.confirm[data-item="keyboard.delete-set#confirm"]');
       await confirm.waitFor({ state: "visible", timeout: 10_000 });
+      // The question stands in its button's place and takes the focus: on Cancel, so a second Enter deletes nothing.
+      // Escape and Cancel each bring the button back, focused, with Settings still open.
+      const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim());
+      for (const leave of ["Escape", "Enter"] as const) {
+        assert.equal(await deleteButton.isVisible(), false, "the button is gone while its question is open");
+        await until("focus is on Cancel", async () => (await focused()) === "Cancel", 5_000, async () => String(await focused()));
+        await page.keyboard.press(leave);
+        await confirm.waitFor({ state: "detached", timeout: 10_000 });
+        assert.equal(await deleteButton.isVisible(), true, `${leave} on Cancel brings the button back`);
+        await until("focus is back on Delete Set", async () => (await focused()) === "Delete Set", 5_000, async () => String(await focused()));
+        assert.equal(await dialog().isVisible(), true, "Settings stays open");
+        await deleteButton.click();
+        await confirm.waitFor({ state: "visible", timeout: 10_000 });
+      }
       const m = await page.evaluate(() => {
         const cluster = document.querySelector<HTMLElement>("#settings-panel-keyboard .kb-set-actions")!;
         const confirmEl = cluster.querySelector<HTMLElement>('.confirm[data-item="keyboard.delete-set#confirm"]')!;

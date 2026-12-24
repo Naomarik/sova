@@ -12,8 +12,8 @@ export function OtherBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX.
   return (
     <>
       <div data-item="accounts.api-keys#other-intro">
-        <h4 class="settings-type-title">Other provider</h4>
-        <p class="field-hint">Save a key for any other provider your chats can use. Sova saves it as given and doesn't check it.</p>
+        <h4 class="visually-hidden">Other provider</h4>
+        <p class="form-lead">Save a key for any other provider your chats can use. Sova saves it as given and doesn't check it.</p>
       </div>
       <Show when={info()}>
         {(i) => <OtherProvider info={i()} ctx={ctx} edit={props} />}

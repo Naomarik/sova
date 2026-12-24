@@ -10,6 +10,7 @@ import { HOW_HINT, HOW_LABEL, inEffectWords, signInWords, suggestionWords } from
 import { checkParts, checksCaptionOf, moreChecksLabel, shownChecks, type CheckRow, type ChecksValue } from "../lib/merge-queue-form";
 import { modelWords } from "../lib/merge-queue-words";
 import { ChoiceRow, rowBusy, ChangedMark } from "./form/rows";
+import { ChoiceSelectRow } from "./form/choice-select";
 import { ButtonRow } from "./form/button-row";
 import { NumberRow, SwitchRow } from "./form/rows";
 import { createActionPart } from "../lib/settings-kit/action-part";
@@ -85,10 +86,19 @@ function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan",
         </>
       }
     >
-      <div class={`mq-landhow${land ? "" : " mq-scan"}`} role="group" aria-labelledby={`mq-${kind}-label`}>
-        <div class="spread mq-landhow-head">
-          <span class="field-hint">{inEffect()}</span>
-          {((from() === "computer") ? <ButtonRow action={clearPart} size="sm" look="quiet" /> : null)}
+      <div class="form-stack mq-landhow" role="group" aria-label={legend}>
+        <div class="form-list">
+          <div class="form-row form-row-fact">
+            <span class="form-row-text">
+              <span class="form-row-label">
+                In effect
+              </span>
+            </span>
+            <span class="form-row-control">
+              <span class="form-row-value">{inEffect()}</span>
+            </span>
+            {((from() === "computer") ? <span class="form-row-end"><ButtonRow action={clearPart} size="sm" /></span> : null)}
+          </div>
         </div>
         <ChoiceRow
           field={
@@ -107,10 +117,10 @@ function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan",
             } as RowCopy<unknown>
           }
         />
-        {((suggestion()) ? <p class="text-caption text-muted mq-landhow-suggest" data-item="merge-queue.land#suggested">
+        {((suggestion()) ? <p class="field-hint" data-item="merge-queue.land#suggested">
               {(suggestion())!}
             </p> : null)}
-        {((signIn()) ? <p class="text-caption mq-landhow-warn" role="note" data-item="merge-queue.land#sign-in">
+        {((signIn()) ? <p class="text-caption mq-warn" role="note" data-item="merge-queue.land#sign-in">
               {(signIn())!}
             </p> : null)}
         {((picked()) ? <Save kind={kind} ids={ids} target={target} where={where} disabled={disabled} off={offReason} rdNow={rdNow} /> : null)}
@@ -124,6 +134,9 @@ function OverrideEditorInner(Save: OverrideSaveComponent, kind: "land" | "scan",
     </Show>
   );
 }
+
+/** What each column of the checks is, over the list and, in a narrow one, over each control. */
+const CHECK_COLUMNS = { limit: "Time limit", rerun: "Reruns failed files", when: "When it runs" } as const;
 
 const checkSpecCache = new WeakMap<object, Map<string, ReturnType<typeof checkParts>>>();
 function partsFor(field: object, row: CheckRow): ReturnType<typeof checkParts> {
@@ -159,18 +172,31 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
       when={S.viewNow() !== null}
       fallback={
         <fieldset class="field row-group" data-item="merge-queue.checks" aria-busy={rowBusy(field)}>
-          <legend class="field-label">Checks</legend>
+          <legend class="visually-hidden">Checks</legend>
         </fieldset>
       }
     >
-      <fieldset class="field row-group mq-checks" data-item="merge-queue.checks" aria-busy={rowBusy(field)} aria-describedby={rdNow()}>
-        <legend class="field-label">Checks</legend>
-        <Show when={field.dirty()}>
-          <ChangedMark fid="setting-merge-queue.checks" />
-        </Show>
-        <p class="text-caption text-muted" data-item="merge-queue.checks#caption">
-          {checksCaptionOf(value() ?? null)}
-        </p>
+      <fieldset class="mq-checks" data-item="merge-queue.checks" aria-busy={rowBusy(field)} aria-describedby={rdNow()}>
+        <legend class="visually-hidden">Checks</legend>
+        <div class="cluster mq-checks-lead">
+          <p class="form-lead" data-item="merge-queue.checks#caption">
+            {checksCaptionOf(value() ?? null)}
+          </p>
+          <Show when={field.dirty()}>
+            <ChangedMark fid="setting-merge-queue.checks" />
+          </Show>
+        </div>
+        <Show when={rows().length > 0}>
+        {/* A form of its own: beside Proposed changes it is narrower than the page. */}
+        <div class="form">
+        <div class="form-table mq-check-table">
+        <div class="form-table-names" aria-hidden="true">
+          <span>Check</span>
+          <span>{CHECK_COLUMNS.limit}</span>
+          <span>{CHECK_COLUMNS.rerun}</span>
+          <span>{CHECK_COLUMNS.when}</span>
+        </div>
+        <div class="form-list">
         <For each={stableVisible()}>
           {(row) => {
             const parts = partsFor(field, row);
@@ -178,28 +204,48 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
             const rerunPart = () => props.part("merge-queue.checks", parts.rerun);
             const whenPart = () => props.part("merge-queue.checks", parts.when);
             return (
-              <div class="mq-check-row" data-check={row.id}>
-                <div class="mq-check-line">
-                  <NumberRow field={minutesPart() as PartBinding<number>} copy={{ unit: "min" } as RowCopy<number>} />
+              <div class="form-table-row mq-check" role="group" aria-label={row.label} data-check={row.id}>
+                <span class="form-row-label cluster">
+                  <span>{row.label}</span>
+                  <Show when={minutesPart().dirty() || rerunPart().dirty() || whenPart().dirty()}>
+                    <ChangedMark fid={`setting-merge-queue.checks-${row.id}`} />
+                  </Show>
+                </span>
+                {/* Each control's own name says which check too; its column's name is the same fact for the eye. */}
+                <div class="field mq-check-limit">
+                  <span class="field-label" aria-hidden="true">{CHECK_COLUMNS.limit}</span>
+                  <NumberRow field={minutesPart() as PartBinding<number>} copy={{ unit: "min", hideLabel: true } as RowCopy<number>} />
+                </div>
+                <div class="field">
+                  <span class="field-label" aria-hidden="true">{CHECK_COLUMNS.rerun}</span>
                   <SwitchRow field={rerunPart()} />
                 </div>
+                <div class="field">
+                  <span class="field-label" aria-hidden="true">{CHECK_COLUMNS.when}</span>
+                  <ChoiceSelectRow
+                    field={whenPart()}
+                    copy={
+                      {
+                        as: "select",
+                        hideLabel: true,
+                        choices: {
+                          always: { label: "Every time", part: "every-time" },
+                          picked: { label: "Only when picked", part: "only-when-picked" },
+                        },
+                      } as never
+                    }
+                  />
+                </div>
                 {((badCheck()?.id === row.id) ? <div data-item="merge-queue.checks#time-limit-problem" hidden /> : null)}
-                <ChoiceRow
-                  field={whenPart()}
-                  copy={
-                    {
-                      choices: {
-                        always: { label: "Every time", part: "every-time" },
-                        picked: { label: "Only when picked", part: "only-when-picked" },
-                      },
-                    } as never
-                  }
-                />
               </div>
             );
           }}
         </For>
-        {((more()) ? <button type="button" data-local="show-more-checks" class="button button-sm button-ghost mqs-more" data-item="merge-queue.checks#show-more" disabled={rdNow() !== undefined} aria-describedby={rdNow()} aria-expanded={showAll()} onClick={() => mergeQueueLive.toggleShowAll()}>
+        </div>
+        </div>
+        </div>
+        </Show>
+        {((more()) ? <button type="button" data-local="show-more-checks" class="button" data-item="merge-queue.checks#show-more" disabled={rdNow() !== undefined} aria-describedby={rdNow()} aria-expanded={showAll()} onClick={() => mergeQueueLive.toggleShowAll()}>
               {(more())!}
             </button> : null)}
       </fieldset>
@@ -247,22 +293,26 @@ function ModelEditorInner(which: "review" | "thread", props: EditorProps<"merge-
     if ((a?.state === "saving" || a?.state === "saved") && me?.which === which) S.setModelError(null);
   });
   return (
-    <fieldset class="field row-model mq-model-row" data-item={id} aria-busy={rowBusy(field)}>
+    <fieldset class="mq-model-row" data-item={id} aria-busy={rowBusy(field)}>
       <legend class="visually-hidden">{field.decl.label}</legend>
-      <div class="item-head" data-item="merge-queue.review-model#shown">
-        <span class="field-label">{field.decl.label}</span>{" "}
-        <span class="fact-value">
-          {words().value}
-          {((words().today) ? <span class="text-muted"> ({(words().today)!} today)</span> : null)}
-        </span>
-        {((words().why) ? <span class="field-hint"> {(words().why)!}</span> : null)}
-        {chipOf(id)}
-      </div>
-      <div class="button-row">
-        <button type="button" data-local="change-model" class="button button-sm button-ghost" data-item={chooseMark} disabled={rdNow() !== undefined || field.disabled() !== null} aria-describedby={rdNow()} aria-expanded={choosing()} onClick={() => mergeQueueLive.toggleModelPicker(which)}>
-          Change
-        </button>
-        {((hasPick() && !field.disabled()) ? <ButtonRow action={useNewChat} size="sm" look="quiet" /> : null)}
+      <div class="form-row form-row-fact" data-item="merge-queue.review-model#shown">
+        <div class="form-row-text">
+          <span class="form-row-label">{field.decl.label}</span>
+        </div>
+        <div class="form-row-control">
+          <span class="form-row-value">
+            {words().value}
+            {((words().today) ? <span class="text-muted"> ({(words().today)!} today)</span> : null)}
+          </span>
+          {((words().why) ? <span class="form-row-hint">{(words().why)!}</span> : null)}
+        </div>
+        <div class="form-row-end">
+          {((hasPick() && !field.disabled()) ? <ButtonRow action={useNewChat} size="sm" /> : null)}
+          <button type="button" data-local="change-model" class="button button-sm" data-item={chooseMark} disabled={rdNow() !== undefined || field.disabled() !== null} aria-describedby={rdNow()} aria-expanded={choosing()} onClick={() => mergeQueueLive.toggleModelPicker(which)}>
+            Change
+          </button>
+          {chipOf(id)}
+        </div>
       </div>
       {((choosing() && S.viewNow() !== null) ? <div class="mq-model-picker" data-item={chooseMark}>
           <LazyModelPicker field={field as never} which={which} />

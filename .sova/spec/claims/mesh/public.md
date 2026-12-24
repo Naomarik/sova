@@ -523,20 +523,21 @@ mesh off. Copy is §design.copy-deck/public-links.
   cloudflared` warn, `Tunnel down` error; `Can't read setting` error while it is unreadable,
   §mesh.public/free-default), the line, then the **Address** row: the effective address in mono and its
   source (`Set by environment ({var})`, `Cloudflare Free tunnel`, `Cloudflare Account`, `From this
-  setting`, `From {gateway}`, `Bound address`), or `None`. Then **Where links open**, the sectioned
+  setting`, `From {gateway}`, `Bound address`), or `None`. For Account and for this
+  host as gateway **Verify Address** is in that row too, beside the state chip. Then **Where links open**, the sectioned
   list (§mesh.public/where-links-open), each option with its hint. Then **Visitor logging**, whatever the route: two checkboxes, **Log
   visitors** and **Send the visitor's address to preview apps**, each with its hint
   (§mesh.public/visitor-log). The route's own fields follow.
-- **Free:** its tunnel's state and address, and Turn On and Download while needed (§mesh/tunnel).
+- **Free:** under **Cloudflare tunnel**, its tunnel's state and address, and Turn On and Download while needed (§mesh/tunnel).
   **Account:** Public address, Preview address (optional) and the token field (§mesh.tunnel/account),
-  then Verify Address.
+  then the same **Cloudflare tunnel** part.
 - **Funnel, Your own web server, You run it** (this host is the gateway): Public address, Preview address (optional, `https://*.<domain>`,
-  §mesh.public/preview-address), Front (Your own web server's two: `Your web server`, `Caddy on this host`), Local port, Accept
-  links from (`All hosts` or `These hosts`, a checklist of every peer; a saved StableID with no
+  §mesh.public/preview-address), Front (a list of Your own web server's two: `Your web server`, `Caddy on this host`), Local port, Accept
+  links from (a list, `All hosts` or `These hosts`, the second with a switch for every peer; a saved StableID with no
   peer shows as its id), the front's steps under "Set up the front once" (each step's label, a
   `Needs root` chip when it does, `Copy Step`, the text in mono, then the guide's notes; while the
   form's front differs from the saved one: "Save Changes to see the step for this setting."),
-  **Verify Address**, and **Hosts sending links here** (one read-only row per routed host: its
+  and **Hosts sending links here** (one read-only row per routed host: its
   name, `{n} links`, `Last push {time}` or `Never pushed`, and `Up` / `Down`, or `Not accepted`
   in its place; none: "No other host sends its links here yet.").
 - **Through {computer}:** the always-on advice, Ingress port, and, while that gateway is the saved

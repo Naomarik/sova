@@ -1,0 +1,8 @@
+/* The text is part of the extension's page, not a message in a thread: it sheds the reply's bubble, as Sova's own
+   Markdown viewer does (design/markdown-viewer.css). The page frames its element as it likes. */
+.sova-drawing > .message-body {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}

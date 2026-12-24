@@ -739,7 +739,7 @@ function toolHost(rt: Rt): PoToolHost {
     transcript: async (path) => allRows(await readablePath(path)),
     async codingMode(req) {
       const c = checkedCodingModeChoice(req);
-      return "error" in c ? c : withNamedProfile(c.mode, req, projectOf(projectId).root, true, isPlaced(projectId));
+      return "error" in c ? c : withNamedProfile(c.mode, req, projectOf(projectId).root, true, { inOrg: isPlaced(projectId), unattended: !rt.attended() });
     },
     async codingSwitch(req) {
       const c = codingModeSwitch(req);
@@ -1038,7 +1038,7 @@ async function itemCodeMode(body: ModeRequest, root: string, inOrg: boolean): Pr
   if (body.mode === undefined && body.minor_modes === undefined && body.subagent_profile === undefined && body.profile === undefined) return undefined;
   const c = checkedCodingModeChoice({ ...body, by: "the Overseer" });
   if ("error" in c) throw new OrgError(c.error, 400);
-  const named = await withNamedProfile(c.mode, body, root, true, inOrg);
+  const named = await withNamedProfile(c.mode, body, root, true, { inOrg });
   if ("error" in named) throw new OrgError(named.error, 400);
   return named.mode;
 }

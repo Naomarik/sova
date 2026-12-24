@@ -6,8 +6,8 @@ import type { Page } from "../../../shared/settings-kit";
  * wording (src/components/MeshSettings.tsx before the rebuild); no J sample copy.
  *
  * Settled by the brief and the main chat's rulings (settings-parallel/briefs/RULINGS.md):
- * - two sections, J's headings: "This host" (name, front door) then "What syncs" (the four categories, under today's
- *   legend "Keep in sync with peers", and the subscriptions row);
+ * - two sections: "This host" (name, front door), then "Keep in sync with peers", today's words for the four categories
+ *   and the subscriptions row (J's "What syncs" over that legend said the same twice);
  * - ruling 6: "Sync subscriptions to this host" stays on/off (on = all, off = api-keys), not J's wording;
  * - J's "Peers" section and its "Stored in ~/.sova/mesh.json" block are not built (verdict (b); peers are added on the
  *   Mesh page, and no path or Copy Path is added).
@@ -35,41 +35,36 @@ export const PAGE = {
     },
     {
       id: "what-syncs",
-      title: "What syncs",
+      title: "Keep in sync with peers",
       items: [
         {
-          group: "Keep in sync with peers",
-          items: [
-            {
-              row: "mesh.sync-settings",
-              copy: { hint: "Sova's settings, the model policy and mode defaults." },
-            },
-            {
-              row: "mesh.sync-themes",
-              copy: { hint: "The themes in your themes folder. Which one this browser wears stays its own." },
-            },
-            {
-              row: "mesh.sync-extensions",
-              copy: { hint: "Installed extensions and their manifest." },
-            },
-            {
-              row: "mesh.sync-logins",
-              copy: { hint: "Provider sign-ins and API keys in pi's auth.json, and Claude Code's login. Tailscale and SSH keys never leave their machine." },
-            },
-            {
-              row: "mesh.subscriptions",
-              copy: {
-                choices: {
-                  all: { label: "On", hint: "Sign-ins like Claude Code and ChatGPT move with the API keys.", part: "on" },
-                  "api-keys": {
-                    label: "Off",
-                    hint: "Only API keys come and go. Sign-ins already here stay, but nothing refreshes or shares them, so a copy from another host can go stale.",
-                    part: "off",
-                  },
-                },
+          row: "mesh.sync-settings",
+          copy: { hint: "Sova's settings, the model policy and mode defaults." },
+        },
+        {
+          row: "mesh.sync-themes",
+          copy: { hint: "The themes in your themes folder. Which one this browser wears stays its own." },
+        },
+        {
+          row: "mesh.sync-extensions",
+          copy: { hint: "Installed extensions and their manifest." },
+        },
+        {
+          row: "mesh.sync-logins",
+          copy: { hint: "Provider sign-ins and API keys in pi's auth.json, and Claude Code's login. Tailscale and SSH keys never leave their machine." },
+        },
+        {
+          row: "mesh.subscriptions",
+          copy: {
+            choices: {
+              all: { label: "On", hint: "Sign-ins like Claude Code and ChatGPT move with the API keys.", part: "on" },
+              "api-keys": {
+                label: "Off",
+                hint: "Only API keys come and go. Sign-ins already here stay, but nothing refreshes or shares them, so a copy from another host can go stale.",
+                part: "off",
               },
             },
-          ],
+          },
         },
       ],
     },

@@ -7,7 +7,7 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
     store: "session-profiles",
     pick: (s) => s.profiles,
     samples: [
-      [{ id: "mine", label: "Mine", mode: "delegate", minorModes: ["align"], remove: ["web"], grant: ["sessions.read"], limits: { hops: 2 }, firstMessage: "hi", overseerMayStart: true }],
+      [{ id: "mine", label: "Mine", mode: "delegate", minorModes: ["align"], remove: ["web"], grant: ["sessions.read"], limits: { hops: 2 }, firstMessage: "hi" }],
       [{ id: "a", label: "A" }, { id: "a", label: "B" }],
       [{ id: "default", label: "Mine" }],
       [{ id: "x", label: "X", minorModes: ["memory"] }],

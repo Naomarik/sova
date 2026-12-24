@@ -5,8 +5,8 @@
 A profile is one named setup for a chat, in two parts:
 
 - **When a Chat Starts**: the mode and add-on modes a chat starts in, which of the default tools it
-  loses, which session powers it gains, One at a time, the limits on its sends, a first message, and
-  whether the Overseer may start it. This part is fixed once the chat's first message is sent.
+  loses, which session powers it gains, One at a time, the limits on its sends and a first message.
+  This part is fixed once the chat's first message is sent.
 - **Models**: the chat's own model and effort, and the models of its helpers: Delegate's four work
   kinds, the team coordinator, monitor and members default, the spec writer and the reviewer, with
   the alignment settings. A chat can switch this part at any time, all at once.
@@ -147,8 +147,7 @@ actually runs.
   "limits": { "targetsPerRun": 10, "perDay": 80 },
   "model": "claude-code-cli/claude-opus-5-5",
   "thinking": "high",
-  "subagents": "claude-team",
-  "overseerMayStart": false
+  "subagents": "claude-team"
 }
 ```
 
@@ -168,10 +167,9 @@ actually runs.
 | `thinking` | no | The chat's own effort: `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max` |
 | `subagents` | no | The id of its library profile, or `"off"`: the link to its helpers. Absent: this computer's default helpers |
 | `firstMessage` | no | Text put in an empty message box |
-| `overseerMayStart` | no | `true`: the Overseer may start a session with it |
 
-Any other field is an error, and so is an unknown capability name. A `playbook` key, which older
-Sova wrote, is ignored.
+Any other field is an error, and so is an unknown capability name. The keys `playbook`
+and `overseerMayStart`, which older Sova wrote, are read and ignored.
 
 **Removable** (`remove`): `shell` (bash), `edit` (edit, write), `workers` (subagents and teams),
 `web` (search and fetch), `worktrees`, `timers` (wake-ups), `mcp` (the chat's MCP servers).
@@ -182,17 +180,22 @@ them messages), `sessions.all` (see every session on this host, not just this pr
 ## The Overseer
 
 The Overseer's `sova_list_profiles` (also named `sova_list_subagent_profiles`) lists Off and every
-profile, with its id, name, footprint, which parts it has, whether the Overseer may start it and
-which is the default. `sova_create_session` takes a `profile` id and starts the session on it, both
-parts; a profile with a When a Chat Starts part needs `overseerMayStart` (and, from a project, your
-approval), one with only a Models part needs neither. `sova_set_session` takes `profile` and
-switches only that chat's Models part, so it never changes a chat's tools or powers.
+profile, with its id, name, footprint, which parts it has and which is the default.
+`sova_create_session` takes a `profile` id, which the Overseer names only when you asked for one, and
+starts the session on it, both parts, tool changes and session powers included; a project's profile
+that grants session powers needs your approval first. With none named, the session starts on this
+computer's default, whole, as your own new chat does. `sova_set_session` takes `profile` and switches only that chat's Models part, so it never changes a chat's tools or powers.
 `subagent_profile` is still taken on both and switches only the helpers. No Overseer call moves the
 default.
 
+A project's coding sessions take less. With no profile named they take the default's models, helpers
+and modes, never its tool changes or session powers. A profile named for one brings its session powers
+too, but not in an organization's project, and a project's overseer can name one only in a turn you
+started. A profile that takes tools away, has a first message or is One at a time can't start one.
+
 ## Approving a project's profile
 
-A project profile that grants a session power, or that the Overseer may start, needs your approval
+A project profile that grants a session power needs your approval
 once before it is used, and again whenever those powers grow. Approve it on the picker or in
 Settings → Profiles. Approvals are kept in `profile-trust.json` in Sova's state folder, outside every
 repository. A profile that only removes things, or only sets models, needs none.

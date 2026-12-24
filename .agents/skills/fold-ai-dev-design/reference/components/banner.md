@@ -10,8 +10,10 @@ An in-flow, persistent statement of fact. A banner carries the fact itself — u
 |---|---|---|
 | `.banner` | Base — 12px radius, in flow | Border by default |
 | `.banner-icon` | Leading glyph | Takes the status color |
+| `.banner-main` | Wraps the title and the body | Always: without it, the words drop under the icon when narrow |
 | `.banner-title` | Semibold first line | The fact |
 | `.banner-body` | Muted second line | The consequence |
+| `.banner-action` | One small button at the end | Leave it out when there is nothing to do |
 | `.banner-success|warn|error|info` | Soft background | Border becomes transparent |
 
 ## Tokens used
@@ -27,10 +29,11 @@ An in-flow, persistent statement of fact. A banner carries the fact itself — u
 ```html
 <div class="banner banner-error">
   <span class="banner-icon">×</span>
-  <div>
+  <div class="banner-main">
     <p class="banner-title">This run failed at step 4 and stopped.</p>
     <p class="banner-body">Nothing was merged. Retry or discard it.</p>
   </div>
+  <div class="banner-action"><button class="button button-sm">Retry</button></div>
 </div>
 ```
 

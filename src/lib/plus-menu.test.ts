@@ -2,9 +2,10 @@
 // toggles; each row can't act exactly when the command palette's row of the same act can't, and says the same why.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { plusRows, type PlusFacts, type PlusRowId } from "./plus-menu";
+import { composerSession, plusMenu, plusRows, type PlusFacts, type PlusRowId } from "./plus-menu";
 import { ACTION_COPY, actionBlocked, type ActionId, type PaletteChat } from "./palette";
 import { CHAT_REASON } from "../commands/chat-acts";
+import { COMPOSER_MENU_NAMES } from "./menu-place";
 
 const OFF = "This session is open in the terminal.";
 const every: PlusFacts[] = [];
@@ -60,4 +61,33 @@ test("each row is the palette's act: its label, and it can't act exactly when th
   assert.deepEqual(reasons({ off: OFF, playbooks: false, hideTools: false, hideThinking: false }), [OFF, OFF, null, null]);
   assert.deepEqual(reasons({ off: null, playbooks: false, hideTools: false, hideThinking: false }), [null, CHAT_REASON.noPlaybooks, null, null]);
   assert.deepEqual(reasons({ off: null, playbooks: true, hideTools: true, hideThinking: true }), [null, null, null, null]);
+});
+
+test("extensions' rows come after every one of Sova's, each group's in declared order; with none the menu is Sova's alone", () => {
+  const f = every[0]!;
+  assert.deepEqual(plusMenu(f), plusRows(f));
+  const entry = (extension: string, name: string, summary?: string) => ({ extension, extensionTitle: extension.toUpperCase(), name, label: name, ...(summary ? { summary } : {}) });
+  const groups = [
+    { extension: "b", title: "B", entries: [entry("b", "two", "Second"), entry("b", "one")] },
+    { extension: "a", title: "A", entries: [entry("a", "x")] },
+  ];
+  const all = plusMenu(f, groups);
+  assert.deepEqual(all.slice(0, plusRows(f).length), plusRows(f));
+  assert.deepEqual(all.slice(plusRows(f).length), [
+    { id: "ext:b:two", label: "two", summary: "Second", from: { extension: "b", title: "B" }, entry: groups[0]!.entries[0] },
+    { id: "ext:b:one", label: "one", from: { extension: "b", title: "B" }, entry: groups[0]!.entries[1] },
+    { id: "ext:a:x", label: "x", from: { extension: "a", title: "A" }, entry: groups[1]!.entries[0] },
+  ]);
+});
+
+test("every name Sova's rows show, or their toggles showed, is one an extension's row can't take", () => {
+  for (const f of every) for (const r of plusRows(f)) assert.ok(COMPOSER_MENU_NAMES.includes(r.label), r.label);
+});
+
+test("extensions add rows in an ordinary chat of this computer's that takes your messages, and in no other", () => {
+  const here = { linked: false, archived: false, readOnly: false };
+  assert.equal(composerSession({ id: "s1" }, here), "s1");
+  for (const s of [undefined, { id: "s1", overseer: true as const }, { id: "s1", projectOverseer: { projectId: "p" } }, { id: "s1", queueChat: { role: "thread" as const } }, { id: "s1", queueChat: { role: "reviewer" as const } }, { id: "s1", checkChat: { extension: "notes", title: "Notes" } }])
+    assert.equal(composerSession(s, here), undefined, JSON.stringify(s));
+  for (const k of ["linked", "archived", "readOnly"] as const) assert.equal(composerSession({ id: "s1" }, { ...here, [k]: true }), undefined, k);
 });

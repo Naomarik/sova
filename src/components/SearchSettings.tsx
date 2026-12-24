@@ -18,9 +18,12 @@ import {
 } from "../lib/search-settings";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { PAGE } from "../lib/settings-pages/search";
-import { copyText } from "../lib/ui-state";
+import { tildePath } from "../lib/format";
+import { copyText, home } from "../lib/ui-state";
 import { ButtonRow } from "./form/button-row";
 import { PageView, type FormWords } from "./form/page";
+import { StatusPanel } from "./form/status-panel";
+import { StoredIn } from "./form/stored-in";
 import { Banner } from "./ui";
 import "./SearchSettings.css";
 
@@ -38,7 +41,7 @@ function Chip(props: { tone: ChipTone; word: string; part?: string; testid?: str
   );
 }
 
-/** J's summary box: the overall reading word and its consequence, built from the sources only; when the form read
+/** The overall reading's word and its consequence, built from the sources only; when the form read
  * but the poll failed, the reason it has no standing to draw. */
 function SummaryText(props: { source: SearchViewSource }) {
   const reading = () => {
@@ -57,12 +60,8 @@ function SummaryText(props: { source: SearchViewSource }) {
       </Show>
       <Show when={reading()}>
         {(r) => (
-          <div class="search-summary-text">
-            <p class={`status-word tone-${r().tone}`} role="status">
-              <i class="chip-dot" aria-hidden="true" />
-              {r().word}
-            </p>
-            <p class="summary-text">{r().text}</p>
+          <div role="status">
+            <StatusPanel icon={r().tone === "success" ? "check-circle" : "alert-circle"} tone={r().tone === "success" ? "success" : "warn"} title={r().word} meta={r().text} />
           </div>
         )}
       </Show>
@@ -78,10 +77,19 @@ function LocalState(props: { source: SearchViewSource }) {
       {(it) => {
         const local = () => it().local;
         return (
-          <div class="search-local-state">
-            <div class="search-local-status" role="status" aria-live="polite">
-              <Chip tone={localChip(local()).tone} word={localChip(local()).word} part={`search.local-service#${localPart(local())}`} testid="search-local-chip" />
-              <span class="search-local-line">{localLine(local())}</span>
+          <div class="form-list search-local">
+            <div class="form-row form-row-short">
+              <div class="form-row-text" role="status" aria-live="polite">
+                <span class="search-local-line">{localLine(local())}</span>
+              </div>
+              <div class="form-row-control">
+                <Chip tone={localChip(local()).tone} word={localChip(local()).word} part={`search.local-service#${localPart(local())}`} testid="search-local-chip" />
+              </div>
+              <Show when={canRetry(local())}>
+                <div class="form-actions search-retry" data-item={props.source.action.error() ? "search.start#failed" : undefined}>
+                  <ButtonRow action={props.source.action} size="sm" />
+                </div>
+              </Show>
             </div>
           </div>
         );
@@ -96,35 +104,30 @@ function Engine(props: { source: SearchViewSource }) {
   return (
     <Show when={info()}>
       {(it) => (
-        <div class="field row-fact search-engine" data-item={`search.engine#${enginePart(it().local)}`}>
-          <span class="field-label" data-item="search.engine">
-            {SEARCH["search.engine"].label}
-          </span>
-          <span class="fact-value">{engineLine(it().local)}</span>
+        <div class="form-list search-local" data-item={`search.engine#${enginePart(it().local)}`}>
+          <div class="form-row form-row-short">
+            <div class="form-row-text">
+              <span class="field-label" data-item="search.engine">
+                {SEARCH["search.engine"].label}
+              </span>
+              <span class="form-row-hint">{engineLine(it().local)}</span>
+            </div>
+          </div>
         </div>
       )}
     </Show>
   );
 }
 
-/** The summary box's foot: the counts line (sources and helpers only) and Try Again when the service can't start. */
+/** Under the service: the counts line (sources and helpers only). */
 function Foot(props: { source: SearchViewSource }) {
   const info = () => props.source.info();
   return (
     <Show when={info()}>
       {(it) => (
-        <div class="search-summary-foot">
-          <span class="search-tally" data-testid="search-tally">
-            {tallyLine(it())}
-          </span>
-          <Show when={canRetry(it().local)}>
-            <Show when={props.source.action.error()} fallback={<ButtonRow action={props.source.action} />}>
-              <div class="search-try-again" data-item="search.start#failed">
-                <ButtonRow action={props.source.action} />
-              </div>
-            </Show>
-          </Show>
-        </div>
+        <p class="search-tally" data-testid="search-tally">
+          {tallyLine(it())}
+        </p>
       )}
     </Show>
   );
@@ -135,7 +138,7 @@ function Foot(props: { source: SearchViewSource }) {
 function FactList(props: { titleId: string; part: string; children: JSX.Element }) {
   return (
     <div data-item={`${props.part}#list`}>
-      <ul class="search-facts" data-item={props.part} aria-labelledby={props.titleId}>
+      <ul class="form-list search-facts" data-item={props.part} aria-labelledby={props.titleId}>
         {props.children}
       </ul>
     </div>
@@ -150,13 +153,15 @@ function Sources(props: { source: SearchViewSource }) {
         <FactList titleId="settings-search-sources-title" part="search.sources">
           <For each={it().sources}>
             {(s) => (
-              <li class="fact-row">
-                <div class="fact-main">
-                  <p class="fact-name">{s.label}</p>
-                  <p class="fact-meta">{s.role}</p>
+              <li class="form-row form-row-short">
+                <div class="form-row-text">
+                  <span class="form-row-label">{s.label}</span>
+                  <span class="form-row-hint">{s.role}</span>
+                  <Show when={!s.available ? s.why : undefined}>{(why) => <span class="form-row-hint">{why()}</span>}</Show>
                 </div>
-                <Chip tone={sourceChip(s).tone} word={sourceChip(s).word} />
-                <Show when={!s.available ? s.why : undefined}>{(why) => <p class="fact-why">{why()}</p>}</Show>
+                <div class="form-row-control">
+                  <Chip tone={sourceChip(s).tone} word={sourceChip(s).word} />
+                </div>
               </li>
             )}
           </For>
@@ -174,12 +179,14 @@ function Helpers(props: { source: SearchViewSource }) {
         <FactList titleId="settings-search-helpers-title" part="search.helpers">
           <For each={it().helpers}>
             {(h) => (
-              <li class="fact-row">
-                <div class="fact-main">
-                  <p class="fact-name text-mono">{h.name}</p>
-                  <p class="fact-meta">Reads {h.reads}</p>
+              <li class="form-row form-row-short">
+                <div class="form-row-text">
+                  <span class="form-row-label text-mono">{h.name}</span>
+                  <span class="form-row-hint">Reads {h.reads}</span>
                 </div>
-                <Chip tone={helperChip(h).tone} word={helperChip(h).word} />
+                <div class="form-row-control">
+                  <Chip tone={helperChip(h).tone} word={helperChip(h).word} />
+                </div>
               </li>
             )}
           </For>
@@ -189,29 +196,9 @@ function Helpers(props: { source: SearchViewSource }) {
   );
 }
 
-/** Copy Path: copies the settings file path (J-150); the screen's toast says it was copied. */
-function CopyPath(props: { path: string; copy: (text: string) => Promise<boolean> }) {
-  return (
-    <button type="button" class="button button-sm button-ghost search-copy-path" data-local="Copy Path" onClick={() => void props.copy(props.path)}>
-      Copy Path
-    </button>
-  );
-}
-
-/** Stored in: the settings file path the screen shows, with Copy Path beside it (J-150). The heading is the
- * kit's titled section (item 59), so Find a setting lists it and its focus id is the kit's. */
-function StoredIn(props: { source: SearchViewSource }) {
-  const info = () => props.source.info();
-  return (
-    <Show when={info()}>
-      {(it) => (
-        <div class="search-stored-in" data-item="frame:search#stored-in">
-          <span class="search-path text-mono">{it().file}</span>
-          <CopyPath path={it().file} copy={props.source.copy} />
-        </div>
-      )}
-    </Show>
-  );
+/** Stored in: the settings file's path, home shortened, and Copy Path (J-150), the page's last line. */
+function FileLine(props: { source: SearchViewSource }) {
+  return <Show when={props.source.info()}>{(it) => <StoredIn screen="search" path={tildePath(it().file, home())} canCopy onCopy={props.source.copy} />}</Show>;
 }
 
 /** A titled section's live count (" · 4"); an ellipsis before the first answer, when there is nothing to count yet. */
@@ -231,7 +218,7 @@ export function makeSearchViews(source: SearchViewSource): Readonly<Record<strin
     foot: () => <Foot source={source} />,
     sources: () => <Sources source={source} />,
     helpers: () => <Helpers source={source} />,
-    "stored-in": () => <StoredIn source={source} />,
+    "stored-in": () => <FileLine source={source} />,
   };
 }
 

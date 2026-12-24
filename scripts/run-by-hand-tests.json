@@ -36,12 +36,12 @@
     {
       "glob": "pi-config/extensions/explain/tests/live.mjs",
       "reason": "opt-in live test: a real /explain end to end, spends model calls (and writes its page to the real ~/.pi/agent/explanations on purpose)",
-      "run": "cd pi-config/extensions/explain && node tests/live.mjs --model zai/glm-5.3"
+      "run": "cd pi-config/extensions/explain && node tests/live.mjs --model zai/glm-5.4"
     },
     {
       "glob": "pi-config/extensions/subagents/tests/fork-cache-live.mjs",
       "reason": "opt-in live test: a background fork's first request reads the parent's warm prompt cache; spends small model calls",
-      "run": "cd pi-config/extensions/subagents && PI_CODING_AGENT_DIR=<hermetic agent dir> node tests/fork-cache-live.mjs --model zai/glm-5.3"
+      "run": "cd pi-config/extensions/subagents && PI_CODING_AGENT_DIR=<hermetic agent dir> node tests/fork-cache-live.mjs --model zai/glm-5.4"
     }
   ]
 }

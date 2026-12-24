@@ -5,6 +5,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ModeSource } from "../engine";
 
 // The parent session's own spec variables must not reach the engine (a worker's env names them).
 for (const k of Object.keys(process.env)) if (/^(SPEC_AGREE_|SOVA_SPEC_|PI_SPEC_)/.test(k)) delete process.env[k];
@@ -19,7 +20,7 @@ process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
 const { modesExtension } = await import("../../harness/pi/modes");
 const { WEB_MODE_HOOK } = await import("../../../pi-config/extensions/mode/state.ts");
-const { MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT } = await import("../../../pi-config/extensions/mode/events.ts");
+const { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT } = await import("../../../pi-config/extensions/mode/events.ts");
 
 export type Entry = { type: string; customType?: string; data?: unknown; content?: unknown; details?: unknown; message?: unknown };
 type Handler = (event: unknown, ctx: unknown) => unknown;
@@ -30,7 +31,7 @@ export type ClaudeModels = () => Promise<{ id: string; efforts: string[] }[]>;
 const noop = () => {};
 
 /** A pi as far as the engine uses it, on the chat's entries `entries`, in `cwd`, with launch flags `flags`. */
-export function fakePi(entries: Entry[], opts: { cwd?: string; flags?: Record<string, string | boolean>; claudeModels?: ClaudeModels; models?: unknown[]; tools?: string[]; worker?: boolean } = {}) {
+export function fakePi(entries: Entry[], opts: { cwd?: string; flags?: Record<string, string | boolean>; claudeModels?: ClaudeModels; models?: unknown[]; tools?: string[]; worker?: boolean; modes?: ModeSource } = {}) {
   const handlers = new Map<string, Handler[]>();
   const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void> | void; getArgumentCompletions?: (prefix: string) => { value: string }[] | null }>();
   const listeners = new Map<string, ((data: unknown) => void)[]>();
@@ -84,13 +85,14 @@ export function fakePi(entries: Entry[], opts: { cwd?: string; flags?: Record<st
   };
   // A worker's session: the subagents extension answers the engine's role question, as in a worker it does.
   if (opts.worker) listeners.set(WORKER_ROLE_DISCOVER_EVENT, [() => (base.events as { emit: (n: string, d: unknown) => void }).emit(WORKER_ROLE_EVENT, { version: 1 })]);
-  const handle = modesExtension(pi as never, { claudeModels: opts.claudeModels ?? (async () => []) });
+  const handle = modesExtension(pi as never, { claudeModels: opts.claudeModels ?? (async () => []), ...(opts.modes ? { modes: () => opts.modes } : {}) });
   const fire = async (name: string, event: unknown = {}) => {
     let result: unknown;
     for (const fn of handlers.get(name) ?? []) result = (await fn(event, ctx)) ?? result;
     return result;
   };
   return {
+    engine: handle.engine,
     notes,
     sent,
     tools,
@@ -99,11 +101,18 @@ export function fakePi(entries: Entry[], opts: { cwd?: string; flags?: Record<st
     commands,
     ctx,
     workerEvents,
+    /** What the subagents extension asks before each worker it starts (or resumes): the answer is the last of `workerEvents`. */
+    askWorkerModes: () => {
+      (base.events as { emit: (n: string, d: unknown) => void }).emit(MODE_WORKER_DISCOVER_EVENT, { version: 1 });
+      return workerEvents.at(-1);
+    },
     fire,
     /** The engine's background routing probe now in flight (ModeEngine.routingSettled): resolves once that probe
         has landed, its routes and notices in; at once when none runs. */
     probed: () => handle.engine.routingSettled(),
     on: (event: string, fn: (data: unknown) => void) => (base.events as { on: (e: string, f: (d: unknown) => void) => void }).on(event, fn),
+    /** An event on pi's bus, as another extension sends it. */
+    emit: (event: string, data: unknown) => (base.events as { emit: (e: string, d: unknown) => void }).emit(event, data),
     activeTools: () => [...active],
     /** Another extension changing the loadout. */
     setTools: (next: string[]) => {

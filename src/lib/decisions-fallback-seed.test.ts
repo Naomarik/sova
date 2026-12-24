@@ -1,5 +1,5 @@
 // Run: pnpm test -- src/lib/decisions-fallback-seed.test.ts
-// Kit 169: choosing "A model" in Decisions' Fallback row stages the literal seed { backend: "claude-code", model: "",
+// Kit 169: choosing "A model" in Decisions' Fallback model row stages the literal seed { backend: "claude-code", model: "",
 // effort: "" } — master's fallbackOn(true) (src/lib/decision-form.ts:77) — not the first Delegate backend or an
 // empty value. Driven through the real rendered Fallback section (PageView + the page's own editor and the kit's
 // ModelRow, in the unit DOM shim) with the server's backend order pi-first. RED until the Kit 169 line lands (this
@@ -93,7 +93,7 @@ const tick = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-test("Kit 169: Decisions' A model card stages fallbackOn(true) = claude-code, not the server's first backend pi", async () => {
+test("Kit 169: Decisions' A model stages fallbackOn(true) = claude-code, not the server's first backend pi", async () => {
   await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends: BACKENDS }));
   let saved = defaults();
   let puts: DecisionSettings[] = [];
@@ -123,12 +123,10 @@ test("Kit 169: Decisions' A model card stages fallbackOn(true) = claude-code, no
     await form.load();
     const dispose = shim.render(() => solid.createComponent(fixture.FallbackSection, { form }), root);
     await tick();
-    const row = byMark(root, "decisions.fallback#model")[0];
-    assert.ok(row, "the A model card's radio is drawn");
-    const radio = findAll(row, (n) => n.tag === "input")[0]!;
-    const box = radio as unknown as { checked?: boolean };
-    box.checked = true;
-    fireBubble(radio, handlerNames("onChange"), { type: "change" });
+    const select = findAll(root, (n) => n.tag === "select" && n.id === "setting-decisions.fallback-none")[0] as unknown as { value?: string };
+    assert.ok(select, "the None / A model select is drawn");
+    select.value = "some";
+    fireBubble(select as never, handlerNames("onChange"), { type: "change" });
     await tick();
     assert.deepEqual(
       form.field("decisions.fallback").value(),

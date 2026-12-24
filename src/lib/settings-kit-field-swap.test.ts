@@ -813,6 +813,25 @@ test("item 186: every kit row and drawer follows a swapped field — the new fie
       dispose();
     });
 
+    await run("composite choice whose options are built anew on every pick (Public Links' route)", async () => {
+      const field = await liveField("alignment.style", { stored: "pm" });
+      // One option is offered only while it is chosen, so the cards after it change places.
+      const options = () =>
+        ["default", ...(field.value() === "pm" ? ["pm"] : []), "simplified"].map((v) => ({ key: v, label: v.toUpperCase(), hint: `${v}, now ${field.value()}`, group: v === "default" ? "One" : "Two", value: v, is: (x: unknown) => x === v }));
+      const { root, dispose } = mount(b, fx.CompositeChoiceMount, () => ({ field, get options() { return options(); } }));
+      const radio = (v: string) => findAll(root, (n) => n.kind === "el" && n.tag === "input" && n.props?.value === v)[0]!;
+      const pressed = radio("simplified");
+      pressed.focus!();
+      pickRadio(pressed);
+      await tick();
+      assert.equal(field.value(), "simplified");
+      assert.ok(radio("pm") === undefined, "the option offered only while chosen is gone");
+      assert.ok(radio("simplified") === pressed, "the pressed radio is still the same element");
+      assert.ok(b.doc.activeElement === pressed, "and keeps the focus");
+      assert.ok(domText(marks(root, "alignment.style#simplified")[0]!).includes("now simplified"), "its words are the new options'");
+      dispose();
+    });
+
     await run("composite grid", async () => {
       const A = await liveField("alignment.eagerness", { stored: "eager" });
       const B = await liveField("alignment.style", { stored: "pm" });

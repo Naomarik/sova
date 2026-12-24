@@ -343,7 +343,8 @@
     "login-reservations.group.set",
     "login-reservations.group.delete",
     "login-reservations.login.reserve",
-    "login-reservations.login.unreserve"
+    "login-reservations.login.unreserve",
+    "session.file"
   ],
   "retired": [
     "settings.agents.get",

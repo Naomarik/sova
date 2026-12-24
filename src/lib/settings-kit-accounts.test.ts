@@ -504,6 +504,26 @@ test("B2: a write carrying accounts.tab and a typed key saves the tab alone and 
   assert.deepEqual(sent, [], "the tab saves alone: no key PUT is sent");
 });
 
+test("a login's row: folded, its name, chips, facts and Use switch; its buttons once it is open; two accounts' Login 1 are spoken apart", async () => {
+  const claude = baseClaude();
+  claude.pool = basePool();
+  const { form, live, sc, ctx } = await setup({ open: "claude", init: { claude } });
+  const props = editorProps(form);
+  sc.editors.accounts!(props);
+  const rows = rowsGraph.makeClaudeRows(ctx(), props) as unknown as { LoginRow: unknown };
+  const l = { ...live.claude.get()!.pool!.logins[0]!, label: undefined } as unknown as ClaudeLoginRow;
+  const draw = () => renderToString((() => createComponent(rows.LoginRow as never, { l, groupLogins: [l], pooled: true, index: 0, count: 1 } as never)) as never).replace(/ data-hk="[^"]*"/g, "");
+  const toggle = (html: string) => /<button[^>]*class="form-row-label open-row-toggle"[^>]*>([^<]*)</.exec(html)!;
+  const folded = draw();
+  assert.equal(toggle(folded)[1], "Login 1", "the row shows the login's name");
+  assert.match(toggle(folded)[0], /aria-label="Login 1 of a@example\.com"/, "its button is spoken with the account");
+  assert.match(folded, /data-item="accounts\.claude-logins#standing"/);
+  assert.match(folded, /role="switch"/, "Use is there without opening the row");
+  assert.doesNotMatch(folded, /data-local="Rename Login"|accounts\.remove-login/, "folded, no buttons");
+  sc.state.ui.openLogins[1](new Set([l.id]));
+  assert.match(draw(), /data-local="Rename Login"[\s\S]*accounts\.remove-login/, "open, Rename and Remove");
+});
+
 test("PinSelect is a kit choice row over accounts.pool-logins: same options and words as today, one write per pick", async () => {
   const claude = baseClaude();
   claude.pool = basePool();
@@ -515,8 +535,8 @@ test("PinSelect is a kit choice row over accounts.pool-logins: same options and 
   const html = renderToString((() => createComponent(rows.PinSelect as never, { l: poolLogin, name: "Free One" } as never)) as never).replace(/ data-hk="[^"]*"/g, "");
   assert.match(html, /<span data-item="accounts\.pool-logins" aria-labelledby="pool-pin-title-p-free">/);
   assert.match(html, /Always give to/);
-  assert.match(html, /<fieldset class="field row-choice row-select"/);
-  assert.match(html, /<legend class="field-label">Always give Free One of a@example\.com to<\/legend>/);
+  assert.match(html, /<div class="field form-row row-select"/);
+  assert.match(html, /<label class="field-label" for="[^"]+">Always give Free One of a@example\.com to<\/label>/);
   const options = [...html.matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
   assert.deepEqual(options, ["No pin", "Pin to This device", "Pin to Laptop"], "the same options and words as today's select");
   const binding = rowsGraph.pinPart(props, live, poolLogin, "Free One");

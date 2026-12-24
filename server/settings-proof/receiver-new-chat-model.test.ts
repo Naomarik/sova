@@ -6,8 +6,7 @@
  *      the POST says why, and the chat's branch holds no profile entry. Only this gate keeps the entry out: without it
  *      the pick writes its entry and fails later, at the model;
  *    - a default not picked whole, its modes, model and effort alone (server/default-start.ts startOn's models-only path:
- *      an Overseer's start on a profile that isn't capability-neutral and lacks "Overseer may start"): the model is
- *      refused in the start site's own words, "model (<the policy's refusal>)". This gate (default-start.ts:96) is there
+ *      a One at a time default a chat already holds): the model is refused in the start site's own words, "model (<the policy's refusal>)". This gate (default-start.ts:96) is there
  *      for its clearer wording, which this test pins; chat-manager.ts setModel stays the hard stop. Without the gate,
  *      setModel refuses it a step later and nothing is written either way, so the words are all that tell them apart:
  *      there it reads "model (Error: <the policy's refusal>)" (the main chat's ruling);
@@ -23,7 +22,7 @@
  */
 import "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { json, PROOF_PI_OTHER, PROOF_PI_SEER, proofEnv } from "./harness.test.helper";
@@ -62,8 +61,8 @@ async function policy(key: "disabledProviders" | "disabledModels", list: readonl
 }
 
 /** A new chat as the page makes one (no profile named: it starts on the default), and what its start left. */
-async function newChat(byOverseer = false): Promise<{ path: string; defaultNotApplied: string | null; entries: number; model: string | null }> {
-  const res = await env.request("/api/sessions", json("POST", { cwd: cwdOf(env), ...(byOverseer ? { byOverseer: true } : {}) }));
+async function newChat(): Promise<{ path: string; defaultNotApplied: string | null; entries: number; model: string | null }> {
+  const res = await env.request("/api/sessions", json("POST", { cwd: cwdOf(env) }));
   const made = (await res.json()) as { path?: string; error?: string; defaultNotApplied?: string };
   assert.ok(res.ok && made.path, `a new chat: ${res.status} ${made.error}`);
   const chat = await acquireChat(made.path!);
@@ -107,19 +106,22 @@ for (const { setting, key, list } of LISTS)
     });
 
     test("a default not picked whole: the start site refuses its model in its own words", async () => {
-      // Proof Mine's second version as the default: on the same model, taking the shell and granting a power, and not
-      // marked "Overseer may start", so an Overseer's start gives it its modes, model and effort alone.
+      // Proof Mine's second version as the default, One at a time, with a chat already on it: a new chat gets its modes,
+      // model and effort alone.
       const yours = SERVER_BINDINGS["profiles.yours"] as SettingBinding;
-      const b = valuesOf(SETTINGS["profiles.yours"] as never, yours)[1] as readonly { model: string; overseerMayStart: boolean }[];
-      assert.ok(b[0]!.model === OFF && !b[0]!.overseerMayStart, "Proof Mine's second version is on the turned-off model, and the Overseer may not start it whole");
-      assert.ok((await yours.save(b as never, env)).ok, "Proof Mine saved");
+      const b = valuesOf(SETTINGS["profiles.yours"] as never, yours)[1] as readonly { model: string }[];
+      assert.equal(b[0]!.model, OFF, "Proof Mine's second version is on the turned-off model");
+      assert.ok((await yours.save([{ ...b[0]!, singleton: true }] as never, env)).ok, "Proof Mine saved");
       const put = await env.request("/api/profiles/default", json("PUT", { key: MINE, cwd: cwdOf(env) }));
       assert.ok(put.ok, `Proof Mine as the default: ${await put.text()}`);
+      await policy(key, []);
+      const holder = await newChat();
       try {
+        assert.ok(holder.entries > 0, "a first chat holds it");
         await policy(key, list);
         const denial = modelDenial(readModelPolicy(), OFF);
         assert.ok(denial, "the policy turns the model off");
-        const off = await newChat(true);
+        const off = await newChat();
         try {
           assert.ok(off.defaultNotApplied?.includes(`model (${denial})`), `the start site refuses the model in its own words: ${off.defaultNotApplied}`);
           assert.notEqual(off.model, OFF, "the chat isn't on the turned-off model");
@@ -127,7 +129,7 @@ for (const { setting, key, list } of LISTS)
           await disposeHeldChat(off.path, "test");
         }
         await policy(key, []);
-        const on = await newChat(true);
+        const on = await newChat();
         try {
           assert.equal(on.defaultNotApplied, null, "with the list emptied, its models apply");
           assert.equal(on.model, OFF, "and the chat is on its model");
@@ -136,6 +138,8 @@ for (const { setting, key, list } of LISTS)
           await disposeHeldChat(on.path, "test");
         }
       } finally {
+        await disposeHeldChat(holder.path, "test");
+        rmSync(holder.path, { force: true }); // gone, so the next list's first chat holds it
         const back = await (SERVER_BINDINGS["profiles.default"] as SettingBinding).save("proof-default-b", env);
         assert.ok(back.ok, "Proof Default B as the default again");
       }

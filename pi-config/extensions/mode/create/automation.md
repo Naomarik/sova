@@ -9,7 +9,7 @@ Schedules and automation files need a project in Git. In a project with no merge
 ## Automation files
 
 - Change: a schedule that keeps one long-running session, woken by each fire, with that session's own settings and permissions in the file instead of a profile.
-- Lives: `.sova/automations/<id>.json` in the project, the file's name being its `id`. Keys: `id`, `label`, `when`, `tz`, `task`, `playbook`, `session` (only `long-running`), `settings` (`model`, `thinking`, `mode`, `minorModes`, `memory`) and `permissions` (`remove`, `grant`, `oneAtATime`, `limits`, `overseerMayStart`). It's parsed strictly. `settings.mode` is `normal` or `delegate`: Create is chosen in each chat, so an automation can't name it.
+- Lives: `.sova/automations/<id>.json` in the project, the file's name being its `id`. Keys: `id`, `label`, `when`, `tz`, `task`, `playbook`, `session` (only `long-running`), `settings` (`model`, `thinking`, `mode`, `minorModes`, `memory`) and `permissions` (`remove`, `grant`, `oneAtATime`, `limits`). It's parsed strictly; an older file's `overseerMayStart` is ignored. `settings.mode` is `normal` or `delegate`: Create is chosen in each chat, so an automation can't name it.
 - Approves: only the person's own click in the page: Approve in the Playbooks dialog. It asks again when the triggers, zone, playbook, session kind or permissions change, not for settings, label, task or the playbook's text.
 - By: Land. No card holds an automation file.
 - Live: after landing and approval, from its next time.

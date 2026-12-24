@@ -323,12 +323,21 @@ export function designQueuedLine(d: DesignRecord, wait?: ProviderWait): string {
   return designWaitLine(wait) || "Waiting for its model to answer";
 }
 
+/** " · 7 min", how long its session has been at the think under way, by the minute clock's `now`; "" in its first minute,
+    where its start isn't known, and once a page is on the tile. */
+function thinkingMinutes(d: DesignRecord, now: number): string {
+  if (d.live || d.versions.length) return "";
+  const min = Math.floor((now - Date.parse(d.thinkingSince ?? "")) / 60_000);
+  return min >= 1 ? ` · ${min} min` : "";
+}
+
 /** The word on a design's chip: what its session is doing now, which can be more than its page's status. Queued is a
-    design waiting for its provider (designReadsQueued), or one with a message waiting for it. */
-export function designStatusWord(d: DesignRecord, wait?: ProviderWait): string {
+    design waiting for its provider (designReadsQueued), or one with a message waiting for it.
+    `now`: say how long it has been thinking too ("Thinking · 7 min"). */
+export function designStatusWord(d: DesignRecord, wait?: ProviderWait, now?: number): string {
   if (designReadsQueued(d, wait) || d.delivery?.state === "queued") return "Queued";
   if (d.status === "writing" && d.readingSkill && !d.live) return "Reading";
-  if (d.status === "writing" && d.thinking) return "Thinking";
+  if (d.status === "writing" && d.thinking) return `Thinking${now === undefined ? "" : thinkingMinutes(d, now)}`;
   if (d.status === "ready" && d.workerState === "working") return "Working";
   if (d.status === "queued") return "Starting";
   if (designNeverStarted(d)) return "Not started";

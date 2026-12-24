@@ -218,7 +218,7 @@ describe("file changes: a card, a Sova-owned ref, and Apply on the branch", asyn
   });
 
   test("Land: uncommitted settings edits commit as they are, approving the grants they hold; other files stay", async () => {
-    writeFileSync(join(dir, ".sova", "profiles", "wide.json"), `${JSON.stringify({ id: "wide", label: "Wide", grant: ["sessions.message"], overseerMayStart: true }, null, 2)}\n`);
+    writeFileSync(join(dir, ".sova", "profiles", "wide.json"), `${JSON.stringify({ id: "wide", label: "Wide", grant: ["sessions.message"] }, null, 2)}\n`);
     writeFileSync(join(dir, "README.md"), "edited\n");
     const a = app();
     const info = await (await a.request(`/api/projects/${pid}/settings`)).json();
@@ -291,7 +291,7 @@ describe("a project that isn't in Git", async () => {
     const out = await run(project.id, true, { op: "get" });
     for (const s of ["overseer.watch", "overseer.powers", "overseer.limits", "services", "offers"]) assert.match(out.content[0]!.text, new RegExp(`- ${s.replace(".", "\\.")}`), s);
     const ref = await run(project.id, true, { op: "reference", setting: "profile" });
-    assert.match(ref.content[0]!.text, /overseerMayStart/);
+    assert.match(ref.content[0]!.text, /overseerMayStart: retired: read and ignored/);
   });
 });
 

@@ -37,6 +37,209 @@
       "§app.project-assistant/feature-chats"
     ]
   },
+  "§chat.mode-menu/extension-mode-owner": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.mode-menu/extension-modes",
+      "§app.extensions/loader"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-22T23:22Z",
+      "source": "pi-session:01a29ec4-2c6a-767f-92ca-915807b95cf1#4ce4d58d"
+    },
+    "decisions": [
+      {
+        "id": "dec_2837f5c2-d3d8-4145-bd34-d291eadc1592",
+        "ask": "How much of the promotion path should this chat build?",
+        "chosenOption": "Make it safe now",
+        "recommendation": "Make it safe now",
+        "rationale": "The costly mistakes are the ones saved into chats and projects, so those are settled now. The rest is small and is better designed with a real extension in hand.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "reason": "Extensions and Sova's own features should share as many code paths as possible, so bringing an extension in later stays fairly easy without being a plain copy and paste.",
+        "recordedBy": "agent",
+        "at": "2026-12-22T23:06:44.695Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Make it safe now"
+      }
+    ],
+    "code": [
+      "pi-config/extensions/mode/project-format.ts",
+      "pi-config/extensions/mode/project-tools.ts",
+      "server/modes/extension-modes.ts",
+      "server/modes/engine.ts",
+      "server/modes/personal.ts",
+      "server/mode-commands.ts",
+      "server/project-mode-menu.ts",
+      "server/extension-loader.ts",
+      "server/extension-mode-approvals.ts",
+      "pi-config/extensions/mode/project-tools.test.ts",
+      "server/modes/extension-modes.integration.test.ts",
+      "server/modes/extension-modes-chat.integration.test.ts",
+      "server/modes/extension-modes-in-force.integration.test.ts"
+    ]
+  },
+  "§chat.mode-menu/extension-mode-removed": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.mode-menu/extension-mode-updates",
+      "§chat.mode-menu/extension-modes",
+      "§chat.mode-menu/typed-commands",
+      "§chat.mode-menu/project-mode-hooks",
+      "§app.extensions/loader",
+      "§app.overseer/tools"
+    ],
+    "code": [
+      "server/modes/extension-modes.ts",
+      "server/modes/engine.ts",
+      "server/modes/registry.ts",
+      "server/project-mode-menu.ts",
+      "server/chat-manager.ts",
+      "server/app.ts",
+      "server/chat-handle-remote.ts",
+      "server/chat-runtime/host.ts",
+      "shared/chat-runtime-wire.ts",
+      "shared/protocol.ts",
+      "shared/project-modes.ts",
+      "server/extension-mode-approvals.ts",
+      "server/extension-loader.ts",
+      "server/harness/pi/modes-project-tools-worker.ts",
+      "server/overseer-tools.ts",
+      "src/lib/mode-menu.ts",
+      "src/components/ModeMenu.tsx",
+      "src/lib/follow-extension-modes.ts",
+      "src/components/ChatView.tsx",
+      "server/modes/extension-modes-in-force.integration.test.ts",
+      "server/modes/extension-modes.integration.test.ts",
+      "server/modes/extension-modes-chat.integration.test.ts",
+      "src/lib/follow-extension-modes.browser.test.ts",
+      "src/lib/mode-menu.test.ts",
+      "server/project-mode-menu.test.ts",
+      "server/chat-handle.ts",
+      "server/chat-runtime/methods.ts",
+      "shared/chat-runtime.ts",
+      "server/project-modes-chat.test.ts",
+      "server/extension-loader.test.ts",
+      "server/overseer-tools.test.ts",
+      "server/edit-ask-with-ext-modes.integration.test.ts"
+    ]
+  },
+  "§chat.mode-menu/extension-mode-updates": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.mode-menu/extension-modes",
+      "§chat.mode-menu/extension-mode-owner",
+      "§chat.mode-menu/workers",
+      "§app.extensions/loader",
+      "§chat.mode-menu/extension-mode-removed",
+      "§app.extensions/dev-mode"
+    ],
+    "code": [
+      "server/modes/extension-modes.ts",
+      "server/modes/engine.ts",
+      "server/harness/pi/modes-project-tools-worker.ts",
+      "server/mode-commands.ts",
+      "server/extension-mode-approvals.ts",
+      "server/extension-loader.ts",
+      "server/extension-fingerprint.ts",
+      "server/chat-manager.ts",
+      "server/project-mode-menu.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/project-tools.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "src/components/ModeMenu.tsx",
+      "src/lib/mode-menu.ts",
+      "pi-config/extensions/mode/project-tools.test.ts",
+      "server/modes/extension-modes.integration.test.ts",
+      "server/modes/extension-modes-chat.integration.test.ts",
+      "server/extension-gate.ts",
+      "src/lib/follow-extension-modes.ts",
+      "src/lib/follow-extension-modes.browser.test.ts",
+      "server/modes/extension-modes-in-force.integration.test.ts",
+      "shared/project-modes.ts",
+      "shared/extension-loader.ts",
+      "src/lib/extensions-settings.ts",
+      "src/components/ChatView.tsx",
+      "server/modes/registry.ts",
+      "server/modes/extension-modes-dev.integration.test.ts",
+      "server/extension-dev.ts",
+      "pi-config/extensions/mode/project-tools-approval.ts",
+      "server/edit-ask-with-ext-modes.integration.test.ts",
+      "server/extension-update-browser.integration.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_b5c2c088-2841-4b70-b7c3-6612ef324246",
+        "ask": "When you turn an extension off while a reply is being written, when should its mode's instructions stop?",
+        "chosenOption": "When that reply ends",
+        "recommendation": "When that reply ends",
+        "rationale": "The tools are what can do harm and they stop at once; cutting replies off would lose work.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T09:55:34.475Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "When that reply ends"
+      }
+    ]
+  },
+  "§chat.mode-menu/extension-modes": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.mode-menu/project-modes",
+      "§chat.mode-menu/project-mode-commands",
+      "§chat.mode-menu/project-mode-hooks",
+      "§chat.mode-menu/personal-modes",
+      "§chat.mode-menu/menu",
+      "§app.extensions/folder",
+      "§app.extensions/loader",
+      "§app.extensions/not-you",
+      "§chat.mode-menu/extension-mode-removed"
+    ],
+    "code": [
+      "server/modes/extension-modes.ts",
+      "server/modes/registry.ts",
+      "server/modes/engine.ts",
+      "server/modes/personal.ts",
+      "server/project-mode-menu.ts",
+      "server/extension-mode-approvals.ts",
+      "server/extension-description.ts",
+      "shared/extension-loader.ts",
+      "shared/protocol.ts",
+      "shared/extension-contract.ts",
+      "pi-config/extensions/mode/project-format.ts",
+      "pi-config/extensions/mode/project-tools-approval.ts",
+      "src/components/ModeMenu.tsx",
+      "src/lib/mode-menu.ts",
+      "src/components/ExtensionsSettings.tsx",
+      "src/lib/extensions-settings.ts",
+      "server/extension-routes.ts",
+      "docs/customization.md",
+      "site/src/content/docs/modes/project-modes.md",
+      "src/lib/mode-menu.test.ts",
+      "src/lib/extensions-settings.test.ts",
+      "server/modes/extension-modes.integration.test.ts",
+      "server/modes/extension-modes-chat.integration.test.ts",
+      "server/extension-fingerprint.ts",
+      "server/extension-loader.ts",
+      "server/chat-manager.ts",
+      "server/mode-state.ts",
+      "server/edit-ask-with-ext-modes.integration.test.ts",
+      "server/extension-folder.ts",
+      "shared/project-modes.ts",
+      "server/modes/extension-modes-in-force.integration.test.ts",
+      "server/extension-update-browser.integration.test.ts"
+    ]
+  },
   "§chat.mode-menu/how-a-switch-reaches-the-chat": {
     "kind": "behavior",
     "authority": "accepted",
@@ -111,7 +314,13 @@
       "src/lib/mode-menu-actions.test.ts",
       "src/components/ChatView.tsx",
       "src/lib/profile-switch.ts",
-      "server/profile-menu-browser.integration.test.ts"
+      "server/profile-menu-browser.integration.test.ts",
+      "server/project-mode-menu.ts",
+      "server/modes/extension-modes-chat.integration.test.ts",
+      "src/lib/keep-same.ts",
+      "src/lib/keep-same.test.ts",
+      "server/mode-menu-late-answer-browser.integration.test.ts",
+      "server/mode-menu-browser.test.helper.ts"
     ],
     "agreed": {
       "by": "user",
@@ -331,7 +540,11 @@
       "server/mode-commands.ts",
       "src/lib/mode-menu-actions.test.ts",
       "server/modes/engine-hooks.test.ts",
-      "server/modes/engine-project-tools.integration.test.ts"
+      "server/modes/engine-project-tools.integration.test.ts",
+      "server/modes/extension-modes.ts",
+      "server/modes/registry.ts",
+      "server/modes/tool-launch.ts",
+      "server/modes/tool-launch.integration.test.ts"
     ],
     "evidence": "reviewed"
   },
@@ -431,7 +644,11 @@
       "server/profile-editor-routes.ts",
       "server/default-profile.ts",
       "server/profile-reset-modes.test.ts",
-      "server/profile-menu-browser.integration.test.ts"
+      "server/profile-menu-browser.integration.test.ts",
+      "src/lib/keep-same.ts",
+      "src/lib/keep-same.test.ts",
+      "server/mode-menu-late-answer-browser.integration.test.ts",
+      "server/mode-menu-browser.test.helper.ts"
     ],
     "evidence": "verified"
   },
@@ -575,7 +792,9 @@
       "server/modes/golden/cases/c23-spec-reads-one-source.json",
       "server/modes/golden/cases/w09-tree-config-parent-spec-off.json",
       "server/modes/engine-rules.test.ts",
-      "server/modes/tests/engine-host.fixture.ts"
+      "server/modes/tests/engine-host.fixture.ts",
+      "server/modes/extension-modes.ts",
+      "server/modes/extension-modes.integration.test.ts"
     ],
     "evidence": "reviewed"
   },
@@ -720,7 +939,8 @@
       "§chat.mode-menu/sova-runs-modes",
       "§chat.mode-menu/project-modes",
       "§chat.mode-menu/strict",
-      "§chat.slash-commands/in-the-thread"
+      "§chat.slash-commands/in-the-thread",
+      "§chat.mode-menu/extension-mode-removed"
     ],
     "authority": "accepted",
     "agreed": {
@@ -735,7 +955,9 @@
       "server/sova-modes-owner.test.ts",
       "server/harness/pi/golden/session/S15-mode-command.trace",
       "server/mode-commands-routes.test.ts",
-      "server/modes/engine-rules.test.ts"
+      "server/modes/engine-rules.test.ts",
+      "server/modes/registry.ts",
+      "server/modes/extension-modes.integration.test.ts"
     ],
     "evidence": "verified"
   },
@@ -781,7 +1003,9 @@
       "server/harness/pi/modes.ts",
       "server/modes/engine-project-tools.integration.test.ts",
       "pi-config/extensions/mode/align.ts",
-      "server/modes/engine-hooks.test.ts"
+      "server/modes/engine-hooks.test.ts",
+      "server/harness/pi/modes-project-tools-worker.ts",
+      "server/modes/extension-modes.integration.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -809,7 +1033,9 @@
       "pi-config/extensions/mode/minor.ts",
       "pi-config/extensions/mode/project-format.ts",
       "server/default-start.ts",
-      "server/scratch-routes.test.ts"
+      "server/scratch-routes.test.ts",
+      "server/modes/registry.ts",
+      "server/modes/extension-modes.ts"
     ],
     "agreed": {
       "by": "user",

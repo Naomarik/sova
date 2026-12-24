@@ -68,6 +68,9 @@ export function resolveClaudeEffort(model: Model<Api>, reasoning: string | undef
 	return typeof mapped === "string" ? mapped : undefined;
 }
 
+/** How often a think whose text is hidden says it goes on, at most (an empty `thinking_delta`). */
+export const THINKING_SIGN_EVERY_MS = 5_000;
+
 function emptyUsage(): AssistantMessage["usage"] {
 	return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
 }
@@ -204,6 +207,8 @@ export function streamClaudeCode(
 		let sawStreamedContent = false;
 		let responded = false;
 		let sawUsage = false;
+		/** When this message last said it was thinking, shown or not. */
+		let lastThinkingSign = -Infinity;
 		/**
 		 * The current CLI message, of possibly several in this pi message: the CLI
 		 * retries a rejected tool call by calling the model again in the same turn.
@@ -310,7 +315,7 @@ export function streamClaudeCode(
 			stream.push({ type: "start", partial: output });
 
 			for await (const frame of untilAborted(bridge.runTurn(payload, options?.signal), options?.signal)) {
-				if (!responded) {
+				if (!responded && frame.type !== "thinking_progress") {
 					responded = true;
 					// The CLI is not HTTP; report the synthetic "response received"
 					// point that the ProviderConfig contract asks every provider for.
@@ -356,8 +361,22 @@ export function streamClaudeCode(
 			stream.end();
 		}
 
+		/**
+		 * The model goes on thinking with nothing to show: an empty `thinking_delta` on its open thinking block, now and
+		 * then. It adds nothing to the message; whoever watches the stream for signs of life hears one.
+		 */
+		function thinkingGoesOn(): void {
+			const contentIndex = blocks.findIndex((block) => block.index !== undefined && block.type === "thinking");
+			if (contentIndex < 0) return;
+			const now = Date.now();
+			if (now - lastThinkingSign < THINKING_SIGN_EVERY_MS) return;
+			lastThinkingSign = now;
+			stream.push({ type: "thinking_delta", contentIndex, delta: "", partial: output });
+		}
+
 		function handleFrame(frame: ClaudeFrame): void {
 			if (frame.type === "init") return;
+			if (frame.type === "thinking_progress") return thinkingGoesOn();
 			if (frame.type === "result") {
 				// The result's `usage` is the SUM over every API call in the CLI turn
 				// (every tool step since the user prompt), not this message's. Its
@@ -488,8 +507,9 @@ export function streamClaudeCode(
 					} else if (event.delta.kind === "thinking" && block.type === "thinking") {
 						// Under subscription auth thinking is redacted: the deltas
 						// arrive empty and only the signature carries the payload.
-						// An empty delta is not an event worth pushing.
-						if (!event.delta.thinking) return;
+						// An empty one only says the think goes on.
+						if (!event.delta.thinking) return thinkingGoesOn();
+						lastThinkingSign = Date.now();
 						block.thinking += event.delta.thinking;
 						stream.push({ type: "thinking_delta", contentIndex, delta: event.delta.thinking, partial: output });
 					} else if (event.delta.kind === "signature" && block.type === "thinking") {

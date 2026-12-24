@@ -374,7 +374,7 @@ test("the page draws the brief's sections in order, with today's hints, about li
   const { form } = await loaded();
   const closed = renderPage(form);
   assert.deepEqual([...closed.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["proactivity", "model", "overseer-limits", "quick-actions", "standing-notes", "advanced", "stored-in"]);
-  assert.deepEqual([...closed.matchAll(/class="sec-title[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Proactivity", "Model", "Limits", "Quick actions", "Standing notes", "Advanced"]);
+  assert.deepEqual([...closed.matchAll(/class="form-title[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Proactivity", "Model", "Limits", "Quick actions", "Standing notes", "Advanced"]);
   assert.equal((closed.match(/>Reset to Defaults</g) ?? []).length, 2, "Limits and Quick actions draw their head resets");
   assert.ok(!closed.includes('data-item="overseer.explorer#about"'), "Advanced starts folded: its body is not drawn");
   assert.ok(closed.includes("All at default"), "the Per-message limits fold's summary is drawn closed");
@@ -420,10 +420,11 @@ test("each Reset to Defaults stages its own group's defaults only, is off at def
   const sectionResets: ResetItem[] = (PAGE.sections as readonly { readonly reset?: { readonly settings: readonly string[]; readonly label: string; readonly part?: string }; readonly items: readonly unknown[] }[])
     .filter((sec) => sec.reset !== undefined)
     .map((sec) => ({ reset: sec.reset!.settings, label: sec.reset!.label, part: sec.reset!.part }));
-  const itemResets: ResetItem[] = PAGE.sections
+  const groupResets: ResetItem[] = PAGE.sections
     .flatMap((sec) => flatItems(sec.items))
-    .filter((i): i is ResetItem => typeof i === "object" && i !== null && "reset" in i);
-  const resets = [...sectionResets, ...itemResets];
+    .filter((i): i is { reset: { settings: readonly string[]; label: string; part?: string } } => typeof i === "object" && i !== null && "group" in i && "reset" in i)
+    .map((i) => ({ reset: i.reset.settings, label: i.reset.label, part: i.reset.part }));
+  const resets = [...sectionResets, ...groupResets];
   const byPart = (part: string): ResetItem => resets.find((r) => r.part === part)!;
   assert.equal(resets.length, 3, "Limits and Quick actions in their section heads; Idea explorer in its group");
   const disabled = (out: string, part: string) => new RegExp(`data-item="${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"><button[^>]*disabled`).test(out);

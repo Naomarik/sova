@@ -4,6 +4,7 @@ import type { R1State } from "./settings-kit/r1.test.helper";
 import {
   noteOutreachInfo,
   noteOutreachSenders,
+  setAcceptHeld,
   setAdding,
   setCodeEntry,
   setLastRead,
@@ -49,7 +50,7 @@ const entry = (id: string, where: "local" | "peer", label: string, status: Sende
 });
 const LOCAL = (status: SenderStatus = { state: "open" }) => entry("local", "local", "This host", status);
 const OFFICE = (status: SenderStatus = { state: "open" }) => entry("local:office", "local", "office", status, { socket: "/srv/wa/office/sender.sock" });
-const PEER = () => entry("peer:nDESK", "peer", "Desk", { state: "open" }, { nodeId: "nDESK" });
+const PEER = (status: SenderStatus = { state: "open" }) => entry("peer:nDESK", "peer", "Desk", status, { nodeId: "nDESK" });
 
 interface StateParts {
   info?: Partial<OutreachInfo>;
@@ -144,7 +145,7 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
 
   "missing sender": state(["outreach.sender#not-answering"], {
     info: { selected: "local", sender: { state: "open", me: "…400" } },
-    senders: { list: [LOCAL({ state: "open", me: "…400" }), OFFICE({ state: "unreachable" })] },
+    senders: { list: [LOCAL({ state: "open", me: "…400" }), OFFICE({ state: "unreachable" }), PEER({ state: "unreachable" })] },
     setup: (forms) => pick(forms, "outreach.numbers", [{ id: "office", socket: "/srv/wa/office/sender.sock" }]),
   }),
 
@@ -491,7 +492,7 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
       },
   }),
 
-  "accept mixed": state(["outreach.accept-from", "outreach.accept-from#mode#none", "outreach.accept-from#mode#all", "outreach.accept-from#peer"], {
+  "accept mixed": state(["outreach.accept-from", "outreach.accept-from#mode#none", "outreach.accept-from#mode#some", "outreach.accept-from#mode#all", "outreach.accept-from#peer"], {
     info: { ...OPEN_LOCAL, peers: [{ nodeId: "nDESK", label: "Desk" }, { nodeId: "nOTHER", label: "Other" }] },
     senders: { list: [LOCAL()] },
     setup: (forms) => {
@@ -500,7 +501,17 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
     },
   }),
 
-  "accept all": state(["outreach.accept-from", "outreach.accept-from#mode#all", "outreach.accept-from#peer"], {
+  "accept held": state(["outreach.accept-from", "outreach.accept-from#mode#some", "outreach.accept-from#peer"], {
+    info: { ...OPEN_LOCAL, peers: [{ nodeId: "nDESK", label: "Desk" }] },
+    senders: { list: [LOCAL()] },
+    setup: (forms) => {
+      pick(forms, "outreach.sender", { local: {} });
+      pick(forms, "outreach.accept-from", []);
+      setAcceptHeld("[]");
+    },
+  }),
+
+  "accept all": state(["outreach.accept-from", "outreach.accept-from#mode#all"], {
     info: { ...OPEN_LOCAL, peers: [{ nodeId: "nDESK", label: "Desk" }, { nodeId: "nOTHER", label: "Other" }] },
     senders: { list: [LOCAL()] },
     setup: (forms) => {

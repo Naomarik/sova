@@ -108,7 +108,6 @@ test("the merge-thread profile ships with Sova, is valid, and has no web, worker
   assert.equal(raw.id, "merge-thread");
   for (const r of ["web", "workers", "timers"]) assert.ok(raw.remove.includes(r));
   assert.deepEqual(raw.grant, []);
-  assert.equal(raw.overseerMayStart, false);
 });
 
 test("both queue profiles name their modes outright: mode normal, no minor modes, so mode.json's default never reaches them", async () => {

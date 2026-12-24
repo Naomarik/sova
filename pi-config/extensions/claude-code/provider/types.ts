@@ -58,6 +58,8 @@ export type ClaudeFrame =
 	/** `system`/`init`: the CLI is up; carries the session it will keep using. */
 	| { type: "init"; sessionId?: string }
 	| { type: "stream"; event: ClaudeStreamEvent }
+	/** The model is thinking where its text is hidden (THINKING_PROGRESS_SUBTYPES): nothing to say, only that it goes on. */
+	| { type: "thinking_progress" }
 	/** Whole-message `assistant` frame; only used to backfill blocks partial streaming missed. */
 	| { type: "assistant"; blocks: ClaudeAssistantBlock[]; stopReason?: string; usage?: ClaudeUsage; model?: string }
 	/** Terminal frame for the turn. `aborted` covers every `aborted*` terminal reason. */
@@ -127,6 +129,13 @@ export interface ClaudeSessionBridge {
 export interface ClaudeTurnPayload extends ClaudeTurnRequest {
 	provider: "claude-code-cli";
 }
+
+/**
+ * The `system` lines the CLI sends while the model thinks and its thinking is hidden: progress, with no text. Only
+ * what a recorded think shows counts (fixtures/fable-long-think.ndjson), never "any line arrived": a CLI that only
+ * reports its own status is not thinking. The other kind is an empty `thinking_delta`, which stream.ts reads.
+ */
+export const THINKING_PROGRESS_SUBTYPES: ReadonlySet<string> = new Set(["thinking_tokens"]);
 
 function record(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -260,6 +269,7 @@ export function parseClaudeFrame(value: unknown): ClaudeFrame | undefined {
 	const frame = requireRecord(value, "stream-json frame");
 	switch (frame.type) {
 		case "system":
+			if (typeof frame.subtype === "string" && THINKING_PROGRESS_SUBTYPES.has(frame.subtype)) return { type: "thinking_progress" };
 			if (frame.subtype !== "init") return undefined;
 			return { type: "init", sessionId: typeof frame.session_id === "string" ? frame.session_id : undefined };
 		case "stream_event": {

@@ -62,6 +62,7 @@ const MOVED: Record<string, string[]> = {
   "transport-agent": ["TransportAgentCard"],
   "handoff-run": ["HandoffRunRow"],
   "mcp-note": ["McpNoteRow"],
+  "edit-refusal": ["EditRefusalRow", "HelperRefusalRow"],
   "approval-pending": ["ApprovalPendingRow"],
   "overseer-answer": ["OverseerChoiceRow"],
   "profile-mark": [],

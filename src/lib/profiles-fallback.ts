@@ -5,24 +5,21 @@
 import type { WorkerChoice } from "../../shared/protocol";
 import { updateLibrary, type DelegateRouteKey } from "./profiles-parts";
 
-export type FallbackTarget = { kind: "delegate"; route: DelegateRouteKey } | { kind: "review"; id: "spec" | "reviewer" };
+export type FallbackTarget = { kind: "delegate"; route: DelegateRouteKey } | { kind: "team"; role: "coordinator" | "monitor" } | { kind: "review"; id: "spec" | "reviewer" };
 export type FallbackVariant = "add" | "remove";
 
 /** `wholeHelpers` is the profiles.helpers field value (`{ library }`); answers the new field value (same shape). */
 export function fallbackStage(wholeHelpers: unknown, lib: string, target: FallbackTarget, variant?: FallbackVariant): { library: Record<string, unknown> } {
   const h = (wholeHelpers as { library?: Record<string, any> } | null | undefined)?.library?.[lib];
   if (!h) return { library: (wholeHelpers as { library?: Record<string, unknown> } | undefined)?.library ?? {} };
-  const current: WorkerChoice | null =
-    target.kind === "delegate" ? (h.delegate?.[target.route]?.fallback ?? null) : target.id === "spec" ? (h.specWriter?.fallback ?? null) : (h.reviewer?.fallback ?? null);
+  const pairOf = (x: Record<string, any>): { primary: WorkerChoice; fallback: WorkerChoice | null } | null | undefined =>
+    target.kind === "delegate" ? x.delegate?.[target.route] : target.kind === "team" ? x.teams?.[target.role] : target.id === "spec" ? x.specWriter : x.reviewer;
+  const current: WorkerChoice | null = pairOf(h)?.fallback ?? null;
   if (variant === "add" && current) return { library: (wholeHelpers as any).library };
   if (variant === "remove" && !current) return { library: (wholeHelpers as any).library };
-  const primary: WorkerChoice | undefined =
-    target.kind === "delegate" ? h.delegate?.[target.route]?.primary : target.id === "spec" ? h.specWriter?.primary : h.reviewer?.primary;
+  const primary = pairOf(h)?.primary;
   if (!primary) return { library: (wholeHelpers as any).library };
   return updateLibrary(wholeHelpers, lib, (x) => {
-    const next = current ? null : { backend: primary.backend, model: "", effort: "" };
-    if (target.kind === "delegate") x.delegate[target.route].fallback = next as never;
-    else if (target.kind === "review" && target.id === "spec") x.specWriter!.fallback = next as never;
-    else if (target.kind === "review") x.reviewer!.fallback = next as never;
+    pairOf(x)!.fallback = current ? null : { backend: primary.backend, model: "", effort: "" };
   });
 }

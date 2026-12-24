@@ -10,7 +10,7 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { DynamicChoice, FieldBinding, OptionCopy, RowBinding, RowCopy, RowDrawer, RowDrawerProps } from "../../../shared/settings-kit";
-import { ChangedMark, ChoiceRow, controlOff, keyOf, rowBusy, rowDescribedBy, RowTail, rowWhy, rowValue } from "./rows";
+import { ChangedMark, ChoiceRow, controlOff, keyOf, rowBusy, rowDescribedBy, RowTail, rowWhy, rowValue, UnreadOption } from "./rows";
 import { followField } from "./follow-field";
 
 /** One offered option: a DynamicChoice from the view, or the stored value outside its list (raw text, marked outside). */
@@ -92,41 +92,50 @@ function ChoiceFromRowFor<T>(props: ChoiceFromRowProps<T>): JSX.Element {
   }
   return (
     <Show when={field.shown()}>
-      <fieldset class="field row-choice row-select" data-item={id} title={c?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
-        <legend class="field-label">{field.decl.label}</legend>
-        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
-        <div class="select-wrap">
-            <select
-              class="select"
-              id={fid}
-              disabled={off().disabled}
-              aria-disabled={off().ariaDisabled}
-              aria-invalid={problem() ? "true" : undefined}
-              aria-describedby={describedBy() || undefined}
-              onChange={(e) => {
-                if (off().ignore) return;
-                const hit = offered().find((o) => keyOf(o.choice.value) === e.currentTarget.value);
-                if (hit) field.pick(hit.choice.value as never);
-              }}
-            >
-              <For each={offered()}>
-                {(o) => (
-                  <option
-                    value={keyOf(o.choice.value)}
-                    data-item={`${id}#${o.outside ? "outside" : keyOf(o.choice.value)}`}
-                    selected={chosen(o.choice.value)}
-                  >
-                    {o.choice.label}
-                  </option>
-                )}
-              </For>
-            </select>
-          <span class="select-caret" aria-hidden="true">
+      <div class="field form-row row-select" data-item={id} title={c?.title} aria-busy={rowBusy(field)}>
+        <div class="form-row-text">
+          <div class="cluster">
+            <label class="field-label" for={fid}>
+              {field.decl.label}
+            </label>
+            <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+          </div>
+          <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={stateKey} hint={select ? chosenHint : undefined} />
+        </div>
+        <div class="form-row-control">
+          <div class="select-wrap">
+              <select
+                class="select"
+                id={fid}
+                disabled={off().disabled}
+                aria-disabled={off().ariaDisabled}
+                aria-invalid={problem() ? "true" : undefined}
+                aria-describedby={describedBy() || undefined}
+                onChange={(e) => {
+                  if (off().ignore) return;
+                  const hit = offered().find((o) => keyOf(o.choice.value) === e.currentTarget.value);
+                  if (hit) field.pick(hit.choice.value as never);
+                }}
+              >
+                <UnreadOption field={field} />
+                <For each={offered()}>
+                  {(o) => (
+                    <option
+                      value={keyOf(o.choice.value)}
+                      data-item={`${id}#${o.outside ? "outside" : keyOf(o.choice.value)}`}
+                      selected={field.form.loaded() && chosen(o.choice.value)}
+                    >
+                      {o.choice.label}
+                    </option>
+                  )}
+                </For>
+              </select>
+            <span class="select-caret" aria-hidden="true">
               ▾
             </span>
+          </div>
         </div>
-        <RowTail field={field} id={id} copy={props.copy} fid={fid} stateKey={stateKey} hint={select ? chosenHint : undefined} />
-      </fieldset>
+      </div>
     </Show>
   );
 }

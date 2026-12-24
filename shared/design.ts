@@ -113,6 +113,8 @@ export interface DesignRecord {
   versions: DesignVersion[];
   /** Its session is thinking and hasn't begun the page: draw that instead of an empty Writing. */
   thinking?: true;
+  /** When the think under way began (ISO). Absent between two thinks, and on a record from before it was kept. */
+  thinkingSince?: string;
   /** The skill folders this design may read with its skill reader, taken from its run at launch: a design revived after a
       restart keeps them. Absent: none. */
   skills?: { name: string; dir: string }[];

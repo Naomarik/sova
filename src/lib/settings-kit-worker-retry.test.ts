@@ -224,7 +224,7 @@ test("item 173 audit: the fold drawer keeps its reactive where words (a later wh
       root,
     );
     await tick();
-    const scope = () => findAll(root, (n) => n.kind === "el" && String(n.props?.class ?? "").includes("sec-scope"))[0];
+    const scope = () => findAll(root, (n) => n.kind === "el" && String(n.props?.class ?? "").includes("settings-scope"))[0];
     assert.ok(scope(), "the folded section's head is drawn");
     assert.match(domText(scope()!), /This computer/);
     setWhere("Project file");

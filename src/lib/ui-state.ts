@@ -269,9 +269,10 @@ export async function copyText(text: string, done: string): Promise<boolean> {
 }
 
 export interface LightboxState {
-  /** One row's images; the caption is each image's alt. `width`: shown at that CSS width (a picture
-      drawn at twice its size); `download`: a file name, and the viewer offers Save Image. */
-  images: { src: string; alt: string; width?: number; download?: string }[];
+  /** The images it steps through: one row's, or all the Gallery's; the caption is each image's alt. `width`: shown
+      at that CSS width (a picture drawn at twice its size); `download`: a file name, and the viewer offers Save
+      Image; `jump`: lands on the image's place in the chat, and the viewer offers Show in Chat. */
+  images: { src: string; alt: string; width?: number; download?: string; jump?: () => void }[];
   index: number;
   /** The thumbnail that opened it, focused again on close. */
   opener: HTMLElement | null;
@@ -429,3 +430,8 @@ export function rememberSend(path: string, id: string): void {
 
 /** Whether this tab sent that message — the gate on handing its text back. */
 export const sentHere = (path: string, id: string): boolean => !!id && readSends(path).includes(id);
+
+const [helperAsked, setHelperAsked] = createSignal<{ path: string; worker: string } | null>(null, { equals: false });
+/** A helper to show in its chat's Agents tab, as asked last (App opens the pane on it). */
+export { helperAsked };
+export const openHelper = (h: { path: string; worker: string }): void => void setHelperAsked(h);

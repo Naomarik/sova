@@ -107,10 +107,10 @@ test("a marked branch something holds lists with the ready ones, in its own word
 });
 
 test("a ready branch carries its chat's failing check reading as a caution, for its line and Land's confirm", () => {
-  const caution = "Chat's last test run failed at c0ffee1: 1 failing file.";
-  const b = branchStateOf("b", qrow("ready", { action: "land", label: "Ready to land", mark: { chat: "Chat: marked done at c0ffee1", code: "Code: …", caution } }), { worktree: "/w" });
-  assert.deepEqual([b.stage, b.caution, b.why], ["ready", caution, undefined]);
-  assert.equal(branchStateOf("b", qrow("ready", { action: "land" }), { worktree: "/w" }).caution, undefined);
+  const cautions = [{ state: "caution" as const, text: "Chat's last test run failed at c0ffee1: 1 failing file." }, { from: { id: "g", title: "Guard" }, state: "fail" as const, text: "2 broken" }];
+  const b = branchStateOf("b", qrow("ready", { action: "land", label: "Ready to land", mark: { chat: "Chat: marked done at c0ffee1", code: "Code: …", cautions } }), { worktree: "/w" });
+  assert.deepEqual([b.stage, b.word, b.tone, b.cautions, b.why], ["ready", "Ready to land", "success", cautions, undefined]);
+  assert.equal(branchStateOf("b", qrow("ready", { action: "land" }), { worktree: "/w" }).cautions, undefined);
 });
 
 const qrow = (key: QueueRow["key"], over: Partial<QueueRow> = {}): QueueRow => ({ key, label: `label of ${key}`, tone: "neutral", notes: [], action: "none", ...over });

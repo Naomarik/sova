@@ -5,8 +5,8 @@ import { stateRoot } from "./state-root";
 
 /**
  * Approvals of what a project's profile may do (§chat.profiles/trust), `<state root>/profile-trust.json`
- * `{version: 1, approved: {<identity>: {grant, overseerMayStart, at}}}`: outside every repo, so no
- * branch or clone can approve itself. An approval covers the powers it recorded and anything less;
+ * `{version: 1, approved: {<identity>: {grant, at}}}` (an older Sova's entry also says whether the Overseer might
+ * start it, which counts for nothing): outside every repo, so no branch or clone can approve itself. An approval covers the powers it recorded and anything less;
  * a wider file needs approving again. Read and written through server/state-file.ts: a damaged file is kept aside
  * (every profile asks again, the old approvals kept in the copy), one a newer Sova saved is never written over.
  */
@@ -15,7 +15,6 @@ export const trustFile = () => join(stateRoot(), "profile-trust.json");
 
 export interface Approved {
   grant: Grantable[];
-  overseerMayStart: boolean;
   at: string;
 }
 
@@ -39,7 +38,6 @@ export function parseTrust(v: unknown): StoreParse<TrustFile> {
     if (!v || typeof v !== "object" || !Array.isArray(v.grant)) continue;
     approved[key] = {
       grant: GRANTABLE.filter((g) => (v.grant as unknown[]).includes(g)),
-      overseerMayStart: v.overseerMayStart === true,
       at: typeof v.at === "string" ? v.at : "",
     };
   }
@@ -58,16 +56,15 @@ export function readTrust(file = trustFile()): Record<string, Approved> {
 }
 
 /** Whether `p` (a project profile) needs approving, is approved, or needs nothing (undefined). */
-export function approvalOf(p: Pick<ListedProfile, "source" | "key" | "grant" | "overseerMayStart">, trust: Record<string, Approved> = readTrust()): "needed" | "approved" | undefined {
+export function approvalOf(p: Pick<ListedProfile, "source" | "key" | "grant">, trust: Record<string, Approved> = readTrust()): "needed" | "approved" | undefined {
   if (p.source !== "project" || !powersToApprove(p)) return undefined;
   const a = trust[p.key];
   if (!a) return "needed";
-  const covered = p.grant.every((g) => a.grant.includes(g)) && (!p.overseerMayStart || a.overseerMayStart);
-  return covered ? "approved" : "needed";
+  return p.grant.every((g) => a.grant.includes(g)) ? "approved" : "needed";
 }
 
 /** The refusal sentence for an unapproved project profile. */
-export function approvalRefusal(p: Pick<ListedProfile, "label" | "projectName" | "grant" | "overseerMayStart">): string {
+export function approvalRefusal(p: Pick<ListedProfile, "label" | "projectName" | "grant">): string {
   return `${p.label} is a profile from ${p.projectName ?? "this project"}'s files that can ${powersText(p)}. Approve it in Settings → Profiles or on the picker first.`;
 }
 
@@ -75,11 +72,11 @@ export function approvalRefusal(p: Pick<ListedProfile, "label" | "projectName" |
  * Record `p`'s powers as approved. `seen`: the powers the person approving was shown; refused when
  * the file has other powers now, so what is approved is what was seen.
  */
-export function approve(p: Pick<ListedProfile, "key" | "grant" | "overseerMayStart">, seen: Pick<Profile, "grant" | "overseerMayStart">, file = trustFile()): void {
-  const same = seen.grant.length === p.grant.length && p.grant.every((g) => seen.grant.includes(g)) && seen.overseerMayStart === p.overseerMayStart;
+export function approve(p: Pick<ListedProfile, "key" | "grant">, seen: Pick<Profile, "grant">, file = trustFile()): void {
+  const same = seen.grant.length === p.grant.length && p.grant.every((g) => seen.grant.includes(g));
   if (!same) throw new Error("The profile's file changed since it was shown: it now asks for other powers. Look at it again, then approve.");
   // A fresh read: another approval written meanwhile stays; a file this Sova can't use refuses the write (it throws).
   const all = { ...readTrustFile(file).raw };
-  all[p.key] = { grant: [...p.grant], overseerMayStart: p.overseerMayStart, at: new Date().toISOString() };
+  all[p.key] = { grant: [...p.grant], at: new Date().toISOString() };
   writeJsonStore(file, { version: TRUST_VERSION, approved: all }, { pretty: true });
 }

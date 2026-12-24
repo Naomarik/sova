@@ -91,15 +91,15 @@
   },
   "§chat.profiles/default": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "7908c8acec9f687d0bb76a77662459d2386a7d8b80346e0fbb851595e635ad98",
-    "wordsSha256": "09e4f50110019c1dd65fe63238c96898401829c1b8a8f03120a74e2d927d4339",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "03fe77172bc422083b000ea58a66fa858df983d7be990b99406f0df93e0d7496",
+    "wordsSha256": "68191dca3ee260c4aa501dd49dd4cb83e04b11186d25e2fc708865cc59fdbb7f",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
       },
       {
         "path": "server/chat-handle-remote.test.ts",
@@ -119,32 +119,32 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
       },
       {
         "path": "server/default-profile-accounts.test.ts",
         "state": "present",
-        "sha256": "c1b59e581e6ff4bd7fde4a4592b7465d4b3dfc6f9d744ac6934109541e0b6d9c"
+        "sha256": "0f123201851f0aa86abaa033369bf4c4e9eed305138bd6f92e9e8cf0cbf952f0"
       },
       {
         "path": "server/default-profile-modes.test.ts",
         "state": "present",
-        "sha256": "61d558fa4f9447a18e151459f850b9b7677c7c733604b33a108f120b2ca7977f"
+        "sha256": "7c5342af9d8f9d8a43e1ad74446875beb60c20204538b661330c5b961e4c750d"
       },
       {
         "path": "server/default-profile.ts",
         "state": "present",
-        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+        "sha256": "7e0a045e35b5648bbe659f3532757ca26c7078413755e446ce0a001be2fd9f78"
       },
       {
         "path": "server/default-start-builtin-update.test.ts",
         "state": "present",
-        "sha256": "00301bcac60a0278323b7c213ce287acf986d43df60a6bc1da51836f32911e6a"
+        "sha256": "ca28a19c9a5731b2ea026b9e71f99f6aa46257941522206a88554a65cba41452"
       },
       {
         "path": "server/default-start-modes-kept.test.ts",
         "state": "present",
-        "sha256": "c6ce65eaf322e64a0daccf8e2fcb98904d359fb46ddae6208bdb9845cbfa4a10"
+        "sha256": "46d0c240f752480d7c5995d34b382c73496fdc6ad2fd9900e8eea0a2327c854a"
       },
       {
         "path": "server/default-start-notes.ts",
@@ -154,12 +154,12 @@
       {
         "path": "server/default-start.ts",
         "state": "present",
-        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+        "sha256": "cfd5485b2dc6fef43fd284bd77804efc8a689d1990152770b7070ea16dc4edb7"
       },
       {
         "path": "server/joined-profiles.test.ts",
         "state": "present",
-        "sha256": "5e820b7ff748d3230346ba57365f0ac06b8feb8a001be84d35735b84945db0ab"
+        "sha256": "cccc0751e4f9351a677ee9d754e75bca02f05ba869183ae4209a6b1e332dca27"
       },
       {
         "path": "server/mode-state.ts",
@@ -174,22 +174,22 @@
       {
         "path": "server/profile-editor.test.ts",
         "state": "present",
-        "sha256": "77e847691f186cccd13ec7f0d3fa5c734f2518b78e2b5756bebca32bbced09b3"
+        "sha256": "624d57800103e309a678f3a42dafb4ea27a5650acc475ba96d8e27c63bdf82a9"
       },
       {
         "path": "server/profile-editor.ts",
         "state": "present",
-        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+        "sha256": "4d1410a1d53e29ee81cb00f165abb4d6ba7524f09712f584ed5e4670acd4697e"
       },
       {
         "path": "server/project-coding-runtime.test.ts",
         "state": "present",
-        "sha256": "2752b57955953b67d14b2de545a74cf0435f694cd209e10592a5e66671373eb7"
+        "sha256": "3e0f9c6276c35633bbc2bcc3e5ff27729abe5c013b7ba8688f9984af4d93234a"
       },
       {
         "path": "server/run-starters.test.ts",
         "state": "present",
-        "sha256": "caa5dafa4780530dd0e7d56b21b3856f6fe56fd25e1ea6125cd8c03837c690a3"
+        "sha256": "e94e78d5de8a79eb10efa16a6c52761883c0a4127cbf8374b56f36775c0cfc7d"
       },
       {
         "path": "server/scratch-routes.test.ts",
@@ -199,22 +199,27 @@
       {
         "path": "server/session-fork-routes.test.ts",
         "state": "present",
-        "sha256": "092af8473f5fe29190ea47764ac54932844f9eadb84c9d28a60d7b219b14a258"
+        "sha256": "4880d2e011efebe768292488031e3f2ed0474d4a9c3ea8bcbd697891796afe3a"
       },
       {
         "path": "server/session-profile-cards.test.ts",
         "state": "present",
-        "sha256": "846a6b30d356f1b4f06792564f8d7e6d3e75ebdee7fd567ce76ada09c4e2e7d5"
+        "sha256": "77a14d45200c58d4385db435cbae7d8af87f76b744bd457ea9b54a786013331e"
       },
       {
         "path": "server/session-profile-routes.ts",
         "state": "present",
-        "sha256": "6d563cb441d17a625687a7bc6f8b26a9e86c6db26ce6bdec37194ee9d7d3860c"
+        "sha256": "594a232233b1c5213d0816dccdd268d09566d05041069eac34190c23e66f6332"
+      },
+      {
+        "path": "server/settings-proof/receiver-new-chat-model.test.ts",
+        "state": "present",
+        "sha256": "7ae6284c9dfc067fe5440bcf3c35ebd726b96b3c543c186f5004ec5acf59eff5"
       },
       {
         "path": "server/subagent-profiles.ts",
         "state": "present",
-        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+        "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
       },
       {
         "path": "server/web-defaults.ts",
@@ -224,12 +229,12 @@
       {
         "path": "shared/profiles.ts",
         "state": "present",
-        "sha256": "e402919e28ed9daff09ffe9d8f724b426ab45fb0ea355396df1e4160df127b95"
+        "sha256": "5d4a7677ce92e5d6da8f186fc4d4805094b48bcda7e9d3c8afc7cddc2ea1671c"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "cd57fd3a11722a0807f487d2d7048f33a221504fe98b2c91aea5b51dcf6c986f"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "shared/scratch-sessions.ts",
@@ -239,7 +244,7 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "ce9c2b9b1785e7972c075d034d99ab55959606dce1c970edcd0d175e74886693"
+        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
       },
       {
         "path": "src/components/ModeMenu.tsx",
@@ -259,12 +264,12 @@
       {
         "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "5a0e761106be8a5aaad08148d6b2fff7d75983511b3291a88376239c9da8d0f1"
+        "sha256": "8d3afe2102fcf7802e824ee24cf5f24de4ec4c9a309481be2400c6f2721464b5"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+        "sha256": "21e1bb50f2d31ed69e290a0cfbeb3169caf453f4ab14793bf20a1a8592e23a74"
       },
       {
         "path": "src/lib/default-not-applied.test.ts",
@@ -289,22 +294,22 @@
       {
         "path": "src/lib/profiles-draft.ts",
         "state": "present",
-        "sha256": "f59db7ad07570a2c8680fd308f6f90ef6fd173646ee1d8b7c630334761d6438c"
+        "sha256": "8f178bfe0bd4f8568213bf41df5023a456d3853fd358234e97e85427669dfbbb"
       },
       {
         "path": "src/lib/profiles-settings.test.ts",
         "state": "present",
-        "sha256": "45167712410d9f8630797411abf933e774dd94fb2ce190a469f673e6fd8aa1a4"
+        "sha256": "8e28ccbf687fec892e31a732c3cbbfeb6c4bb9eddf2e3fe1aeceb17cc2a6b727"
       },
       {
         "path": "src/lib/profiles-settings.ts",
         "state": "present",
-        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c"
+        "sha256": "2a7eb4830d6e5ced34ca19639615f396e7431a77d4fedbb23ab1bde424b0b6b3"
       },
       {
         "path": "src/lib/profiles.ts",
         "state": "present",
-        "sha256": "f98a4a3b01295d1f57dcca49368c53b95d00ab6e9db8cd70d153426f24c75232"
+        "sha256": "de9c78897167ca9f18b0e81888ac0ec9301058b83888aa6f3344471d359841b7"
       },
       {
         "path": "src/lib/row-profile.ts",
@@ -312,7 +317,7 @@
         "sha256": "2870d0a708a4bb4b63cd1cf28bb55e8b606ae8853570602642cfbbbe6d19e0fd"
       }
     ],
-    "note": "Read and compared at 26f726e88. Read default-profile.ts (writeOlderDefaults, giveUpModes, giveUpModel, resetDefaultTo, chooseDefaultProfile), default-start.ts with 2a671cfca, default-start-notes.ts, saveMine, pickerNewChatLine and onDefaultProfile. Run by me at 26f726e88, passing: automation-default-refused.test.ts (10: the default's model refused, the default One at a time and running elsewhere, and a project's not approved, each for an automation, a playbook run with and without permissions and a person's chat), default-profile-modes.test.ts (6), profile-reset-modes.test.ts (16), default-start-modes-kept.test.ts (6), run-starters.test.ts (5). On f1b62996c: profile-joined-cards.test.ts (9), whose code has not changed since. By the team on a running server, cc9d1389d: 104 Make Default checks. A model refused: by the team on f358ec4aa with a fault patched in. Not verified: macOS, real logins, linked computers."
+    "note": "Read at 3a3c8c544: defaultStartPlan is whole unless approval is needed, startOn falls back to modes and models when a One at a time default is live, and startCodingSession/codingTakesOf give coding sessions no tool change or power from the default. By tests: an Overseer's local and peer start gets the grants whole (session-fork-routes, session-profile-cards). The approval and One at a time exceptions I checked by reading. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
   },
   "§chat.profiles/derived-default": {
     "by": "the user (Land)",
@@ -441,15 +446,15 @@
   },
   "§chat.profiles/model": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "3f87a7c8fb6d9dadbce2207c88a0ada89414c24f0ee335abe6c28bd7b6f861bb",
-    "wordsSha256": "84b3eb61891b9cee05009d6d7f24d439def13761f57e6d7aca134429fd10a463",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "e3397be4624cd53f4200afe2b4663683e3b51fc7aca6745ca6ee4a934db14153",
+    "wordsSha256": "66f83337b133c7fb3f028acc71133f6b69cb83c11b99eeb82ed84fde0b596279",
     "files": [
       {
         "path": "docs/profiles.md",
         "state": "present",
-        "sha256": "62d4fa93b6bf84c2260e5866eb3c171425419de41d2831075888955f6426bd40"
+        "sha256": "aac56ec480669e21eeb00c7eab9ff6a6634361c6082af6732deba91628e8e9ad"
       },
       {
         "path": "server/harness/state-kinds.ts",
@@ -457,19 +462,29 @@
         "sha256": "109d223ff70be2831f2776c808ce22c1246a443670d08eb4faa9dae4aa78613e"
       },
       {
+        "path": "server/profile-editor.test.ts",
+        "state": "present",
+        "sha256": "624d57800103e309a678f3a42dafb4ea27a5650acc475ba96d8e27c63bdf82a9"
+      },
+      {
+        "path": "server/profile-editor.ts",
+        "state": "present",
+        "sha256": "4d1410a1d53e29ee81cb00f165abb4d6ba7524f09712f584ed5e4670acd4697e"
+      },
+      {
         "path": "server/profiles-store.ts",
         "state": "present",
-        "sha256": "c673fcc91302c93bc5c97692ff916abde2c10dc2802ae99f68518f997899cf67"
+        "sha256": "7597e9e0d9ea1d4c64e7c2360416914eef5691a64e1e6d95b1920a3239f3f26b"
       },
       {
         "path": "server/session-profile.ts",
         "state": "present",
-        "sha256": "11eb94fa645911adbfb31e84c2fe8357229e6f4d20f68dd7f0848e41b82fb853"
+        "sha256": "6346235a5d71a31e960baf3aa8e04b76524295dfaf718eae15c84757020bb354"
       },
       {
         "path": "server/session-profiles.test.ts",
         "state": "present",
-        "sha256": "fae072dee2ad1c7937eeee84bafaff9cb9946a3fa5c591fd6be2a31959d48fcf"
+        "sha256": "1e8d16dc1810b6640251c44f4ea2d4d078e03a4b39bc9bfb8261083a26f34c7e"
       },
       {
         "path": "server/sessions-index.ts",
@@ -479,12 +494,12 @@
       {
         "path": "shared/profiles.ts",
         "state": "present",
-        "sha256": "e402919e28ed9daff09ffe9d8f724b426ab45fb0ea355396df1e4160df127b95"
+        "sha256": "5d4a7677ce92e5d6da8f186fc4d4805094b48bcda7e9d3c8afc7cddc2ea1671c"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "cd57fd3a11722a0807f487d2d7048f33a221504fe98b2c91aea5b51dcf6c986f"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "src/lib/summary-diff.test.ts",
@@ -492,7 +507,7 @@
         "sha256": "2a20564e476b300bca14459ce4e4376208bd0f87a4ca92a2e08048e05705a72d"
       }
     ],
-    "note": "Read and compared at 26f726e88. Compared only the two lines this draft changes: absent modes come from loadState, and ProfileEntryData in shared/profiles.ts holds base and workers, written by applyBoard; docs/profiles.md changed only on how the default is found. Run by me at 26f726e88, passing: mode-state.test.ts (36). On f1b62996c: custom-board.test.ts (10), whose code has not changed since. The rest was read but not compared with the code."
+    "note": "Read at 3a3c8c544: RETIRED_PROFILE_FIELDS accepts overseerMayStart with any value and parseProfile drops it (shared/profiles.ts), the session entry's check keeps an old copy (server/harness/state-kinds.ts), applyStarts never writes the key (server/profile-editor.ts), and master's parser reads a missing key as off. By tests: a save leaves the key, new and duplicated profiles never get it (profile-editor.test.ts). Not run: a real sync with an older device, or an old session file carrying the key. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
   },
   "§chat.profiles/picker": {
     "by": "the user (Land)",
@@ -758,5 +773,85 @@
       }
     ],
     "note": "Foundation team prose: a chat on a profile by its helpers alone takes the picked profile's model and effort (the user's decision q7, a repair); checked against server/chat-manager.ts switchChangesNothing at 1c6450662, proof bindings in server/settings-proof (profiles)."
+  },
+  "§chat.profiles/trust": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "07eb7b151569df82c7369c5cb9e256cff595eca478eee32603e0ee40e6021756",
+    "wordsSha256": "283b0953e15bbfe6bf0662c96a085a855d2598d6b71e353d85ce051e0725c4c7",
+    "files": [
+      {
+        "path": "server/profile-trust.ts",
+        "state": "present",
+        "sha256": "7ad8dd33b146438c77ec3b8227282ed48ff96e85bd1e1c2d2a97d553b4514e1e"
+      },
+      {
+        "path": "server/session-profile-routes.ts",
+        "state": "present",
+        "sha256": "594a232233b1c5213d0816dccdd268d09566d05041069eac34190c23e66f6332"
+      },
+      {
+        "path": "server/session-profile.ts",
+        "state": "present",
+        "sha256": "6346235a5d71a31e960baf3aa8e04b76524295dfaf718eae15c84757020bb354"
+      },
+      {
+        "path": "server/session-profiles.test.ts",
+        "state": "present",
+        "sha256": "1e8d16dc1810b6640251c44f4ea2d4d078e03a4b39bc9bfb8261083a26f34c7e"
+      },
+      {
+        "path": "server/state-stores.test.ts",
+        "state": "present",
+        "sha256": "ac0cbb923350d66a80e9a1cf7a5054a29b94085e470c43ff78179eeb7399d49e"
+      },
+      {
+        "path": "server/your-click.test.ts",
+        "state": "present",
+        "sha256": "c747df2987332d7b26e60ee97b109b450f84a6622ad560ccb061854fafd2cd42"
+      },
+      {
+        "path": "shared/profiles.ts",
+        "state": "present",
+        "sha256": "5d4a7677ce92e5d6da8f186fc4d4805094b48bcda7e9d3c8afc7cddc2ea1671c"
+      },
+      {
+        "path": "src/components/ProfilePicker.tsx",
+        "state": "present",
+        "sha256": "b2a6a60ca86b07fef61e8447bb5627669717594be908e50c157d86cf5778449b"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "8d3afe2102fcf7802e824ee24cf5f24de4ec4c9a309481be2400c6f2721464b5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "21e1bb50f2d31ed69e290a0cfbeb3169caf453f4ab14793bf20a1a8592e23a74"
+      }
+    ],
+    "note": "Read at 3a3c8c544: approvalOf, approve and approvalRefusal compare grants only (server/profile-trust.ts); the approve route takes {cwd, id, grant} and ignores the old field. By tests: old approvals hold with the key on, off or gone, the key alone asks nothing, a wider grant asks (session-profiles.test.ts); an older page's body is accepted (your-click.test.ts). Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
+  },
+  "§chat/profiles": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "30d91bb84a38aaf7a2cd90a8b19b17090cc934ce8f4478602e91e7370799d8a1",
+    "wordsSha256": "c389a7055677229badb1ab0ec7c9b2523a9cdbbf50823f273f69c2a10d30a9e4",
+    "files": [
+      {
+        "path": "server/joined-profiles.ts",
+        "state": "present",
+        "sha256": "894c5a9af9bebcdb39e9adc021ee211b111d7d08c9958c62fbe43b2401c91317"
+      },
+      {
+        "path": "shared/profiles.ts",
+        "state": "present",
+        "sha256": "5d4a7677ce92e5d6da8f186fc4d4805094b48bcda7e9d3c8afc7cddc2ea1671c"
+      }
+    ],
+    "note": "Read at 3a3c8c544: ProfileStarts and PROFILE_FIELDS (shared/profiles.ts) no longer hold the setting; sova_create_session has no mark check (server/overseer-tools.ts). Reading only."
   }
 }

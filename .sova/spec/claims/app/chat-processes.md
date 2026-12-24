@@ -547,7 +547,7 @@ starts each from the loadout its parent computed (model, effort, tools, MCP serv
 system prompt, sandbox, remote target, modes, team identity, agent dir), with nothing of an ordinary chat
 added (no profile, mode menu, memory, topics, links or session powers, and of the Sova-served tools
 only `project_verbs` with its instance note, on the rule of §app.project-services/tool-offered, never
-for a hidden chat, and Search and Read by §app.web-search/who-gets; each, hidden or not, gets the kill guard, §chat/kill-guard), and
+for a hidden chat, the reload tool by §app.extensions/dev-tool, and Search and Read by §app.web-search/who-gets; each, hidden or not, gets the kill guard, §chat/kill-guard), and
 opens it the way it opens any chat. A worker chat has exactly the built-in tools its loadout lists:
 the rest are excluded and the listed ones are on (no list keeps pi's default set). The parent never starts a worker's process and never talks to
 it directly: the server passes it the parent's task, steers, follow-ups, aborts and stops, and
@@ -607,7 +607,7 @@ A worker's or a hidden chat's settings, its extensions and MCP servers, and the 
 - **Trust.** A worker trusts its project's local files as every Sova chat does.
 - **MCP servers.** A worker or team member gets only the servers its parent named, and a hidden
   chat gets none (§app.mcp/who-gets).
-- **Archiving or deleting the parent** stops its workers and their background jobs, and cancels
+- **Archiving or deleting the parent** stops its workers, any they started themselves, and their background jobs, and cancels
   their wake nudges (§app.background-jobs/stopping, §chat.wake-nudges/archive).
 - **Design sessions, the design coordinator and describing helpers.** The server starts these three
   kinds itself, from a chat's Lookbook card, with no `agent_spawn` and no parent's loadout: a design

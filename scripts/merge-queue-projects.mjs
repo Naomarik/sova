@@ -58,7 +58,7 @@ const WS = runWorkspace(BASE, names.join("+"), PORT, opt("--ws", ""));
 const LOGS = join(WS, "logs");
 const tag = `projects:${names.join("+")}`;
 const log = (...a) => plog(tag, ...a);
-const sova = new SovaUnderTest({ ws: WS, port: PORT, model: opt("--model", "zai/glm-5.3"), realModel: has("--real-model"), tag });
+const sova = new SovaUnderTest({ ws: WS, port: PORT, model: opt("--model", "zai/glm-5.4"), realModel: has("--real-model"), tag });
 const R = new Results(join(WS, "results.json"), tag, { fresh: has("--fresh") });
 
 /** Stops everything when a real repo's target moved: nothing here may touch it. */

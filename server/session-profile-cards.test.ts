@@ -453,23 +453,16 @@ describe("a new chat with no profile named starts on this computer's default", (
     });
   });
 
-  test("an Overseer's start never gets the powers of a default not marked for it: modes and helpers only, no profile entry", async () => {
-    await withReader({}, async () => {
-      const path = makeSession();
-      const r = await startOnDefault(path, cwd, true);
-      assert.deepEqual(r, { ok: true, applied: "models" });
-      assert.deepEqual(profileEntries(path), [], "no entry, so no grants");
-      assert.deepEqual(pinned(path)?.minorModes, ["spec"]);
-      assert.equal(pickOf(path), "claude-subs");
-    });
-  });
-
-  test("an Overseer's start takes the whole default when the profile says the Overseer may start it", async () => {
-    await withReader({ overseerMayStart: true }, async () => {
-      const path = makeSession();
-      assert.deepEqual(await startOnDefault(path, cwd, true), { ok: true, applied: "whole" });
-      assert.deepEqual(profileEntries(path).map((x) => x?.grant), [["sessions.read"]]);
-    });
+  test("from an Overseer's start too, the whole default, whatever an older file says of it; its entry says the Overseer started it", async () => {
+    for (const says of [{}, { overseerMayStart: false }])
+      await withReader({ remove: ["web"], ...says }, async () => {
+        const path = makeSession();
+        assert.deepEqual(await startOnDefault(path, cwd, true), { ok: true, applied: "whole" });
+        assert.deepEqual(profileEntries(path).map((x) => [x?.id, x?.grant]), [["reader", ["sessions.read"]]]);
+        assert.equal(entries(path).filter((e) => e.customType === PROFILE_ENTRY).map((e) => (e.data as { by?: string }).by).at(-1), "overseer");
+        assert.deepEqual(pinned(path)?.minorModes, ["spec"]);
+        assert.equal(pickOf(path), "claude-subs");
+      });
   });
 
   test("an older Off as the default reads as none chosen: the saved default helpers, nothing written, and the new chat's card is theirs", async () => {

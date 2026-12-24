@@ -9,13 +9,15 @@ import { createEffect, Show, type JSX } from "solid-js";
 import type { FieldBinding, GroupDrawerProps, RowCopy } from "../../../shared/settings-kit";
 import { foldView } from "./fold-view";
 import { fieldOf } from "./page";
-import { SwitchRow } from "./rows";
+import { inTitledSection, SwitchRow } from "./rows";
 
 export function GroupView(props: GroupDrawerProps): JSX.Element {
   const view = props.view;
   const screen = view.page.screen;
+  const repeatsSection = inTitledSection();
   const switchId = typeof props.group === "object" && props.group !== null ? props.group.switch : undefined;
   if (props.fold) {
+    if (props.end) throw new Error(`settings kit: ${screen}'s group ${props.path} folds: a folded group takes no reset`);
     if (switchId !== undefined) throw new Error(`settings kit: ${screen}'s group ${switchId} folds: only a plain group folds`);
     // Item 173: getters keep the group drawer's reactive props (the where words) when they reach foldView.
     return foldView({
@@ -49,24 +51,29 @@ export function GroupView(props: GroupDrawerProps): JSX.Element {
     });
   }
   return (
-    <fieldset class="field row-group">
+    <fieldset class={`field row-group${switchId ? " row-group-switch" : ""}`}>
       <Show
         when={switchId}
         fallback={
-          <legend class="legend">
-            {props.group as string} <Show when={props.where}>{(w) => <span class="scope">{w()}</span>}</Show>
+          <legend class={`form-legend${repeatsSection(props.group) ? " visually-hidden" : ""}`}>
+            {props.group as string} <Show when={props.where}>{(w) => <span class="settings-scope">{w()}</span>}</Show>
           </legend>
         }
       >
         {(id) => (
-          <legend class="legend">
-            <SwitchRow field={fieldOf(view.forms, id() as never) as unknown as FieldBinding<never>} copy={props.copy as RowCopy<never>} />
-            <Show when={props.where}>{(w) => <span class="scope">{w()}</span>}</Show>
+          <legend class="form-legend">
+            <SwitchRow
+              field={fieldOf(view.forms, id() as never) as unknown as FieldBinding<never>}
+              copy={props.copy as RowCopy<never>}
+              tag={<Show when={props.where}>{(w) => <span class="settings-scope">{w()}</span>}</Show>}
+            />
           </legend>
         )}
       </Show>
+      {/* Beside the legend, not in it: the button is no part of the group's name. */}
+      <Show when={props.end}>{(end) => <span class="form-group-end">{end()() as JSX.Element}</span>}</Show>
       <Show when={props.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
-      <div class="rows">{props.renderItems(props.items ?? [], props.path) as unknown as JSX.Element}</div>
+      <div class="form-stack">{props.renderItems(props.items ?? [], props.path) as unknown as JSX.Element}</div>
     </fieldset>
   );
 }

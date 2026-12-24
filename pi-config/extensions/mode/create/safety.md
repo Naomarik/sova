@@ -19,7 +19,7 @@ To stop a tool call in every ordinary chat on this computer, such as reading `.e
 | Subagents only (the start) | Unconfined | Writes only in that worktree | Unconfined |
 | On | Sandbox | Sandbox, narrowed to that worktree | Sandbox |
 
-With On, files outside the chat's folder and its worktrees are read-only, the agent folder is read-only, credentials are hidden, the network goes through an allowlist, and by how it's built the chat can't reach Sova at all. So a chat with the sandbox On can't write files on this computer, reach Sova's commands, or run project tools, and it says so first.
+With On, files outside the chat's folder and its worktrees are read-only, the agent folder is read-only, credentials are hidden, the network goes through an allowlist, and by how it's built the chat can't reach Sova at all. So a chat with the sandbox On can't write files on this computer or reach Sova's commands, and it says so first; a project's tools run inside the sandbox.
 
 Be exact about what it is: containment for an agent's mistakes on a single-user computer, not a wall against hostile code. It confines tools, not the chat's own process, so add-ons aren't confined. It doesn't reach what the person later runs from what the agent wrote: `npm run`, `make`, an editor task. Reviewing the changes first is the control there.
 

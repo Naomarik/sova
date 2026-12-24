@@ -43,7 +43,7 @@ const { readProfilesDefault } = await import("../pi-config/extensions/subagents/
 const policy = { version: 1 as const, disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] };
 const deps = { sources: { piModels: async () => { throw new Error("offline"); }, policy: () => policy } } as never;
 const ok = (r: { ok: boolean; error?: string }) => assert.ok(r.ok, r.error);
-const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true };
+const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 } };
 type Modes = { mode?: "normal" | "delegate"; minorModes?: ("align" | "spec" | "vis")[] };
 const OLD: Modes = { mode: "delegate", minorModes: ["align", "spec"] };
 

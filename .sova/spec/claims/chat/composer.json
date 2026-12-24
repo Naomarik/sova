@@ -66,7 +66,13 @@
       "src/lib/compact.ts",
       "src/lib/compact.test.ts",
       "src/lib/shell-mode.ts",
-      "src/lib/shell-mode.test.ts"
+      "src/lib/shell-mode.test.ts",
+      "src/lib/card-controls.ts",
+      "src/components/CardView.tsx",
+      "src/waiting.css",
+      "server/message-box-short-window-browser.integration.test.ts",
+      "server/message-box-extensions-browser.integration.test.ts",
+      "server/message-box-browser.test.helper.ts"
     ],
     "requires": [
       "§chat.images/composer-attachments",
@@ -80,7 +86,22 @@
       "by": "naomarik",
       "at": "2026-11-07T13:31Z",
       "source": "pi-session:01a1b2ec-ac6a-73d4-9fe9-b83cb85cdc7f#f856a549"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_b11229d9-00a0-4392-9082-77d4e74a9ccf",
+        "ask": "On a phone with the keyboard open, should the message box and its pictures shrink so that everything under them stays on screen?",
+        "chosenOption": "Keep it",
+        "recommendation": "Keep it",
+        "rationale": "On a narrow folding phone, closed, it already helps with a long message and two pictures, and it changes nothing for ordinary messages.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-23T21:59:36.416Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Keep it"
+      }
+    ]
   },
   "§chat.composer/composer-flyout": {
     "kind": "behavior",
@@ -108,7 +129,8 @@
       "src/lib/model-panel.test.ts",
       "src/commands/keys.ts",
       "src/lib/plus-menu.ts",
-      "src/lib/plus-menu.test.ts"
+      "src/lib/plus-menu.test.ts",
+      "src/lib/menu-place.ts"
     ],
     "agreed": {
       "by": "user",
@@ -300,7 +322,10 @@
       "server/spec-freshness.test.ts",
       "server/merge-readiness.ts",
       "shared/protocol.ts",
-      "src/lib/worktrees.ts"
+      "src/lib/worktrees.ts",
+      "src/components/BranchCautions.tsx",
+      "shared/ready-asks.ts",
+      "server/ready-ask-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -451,7 +476,9 @@
       "src/components/ChatView.tsx",
       "src/components/WaitingGlyph.tsx",
       "src/waiting-glyph.css",
-      "src/lib/context.ts"
+      "src/lib/context.ts",
+      "src/lib/card-controls.ts",
+      "server/message-box-extensions-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -477,7 +504,9 @@
       "src/lib/waiting.test.ts",
       "src/waiting.css",
       "src/components/ChatView.tsx",
-      "src/lib/offer-rows-card.test.ts"
+      "src/lib/offer-rows-card.test.ts",
+      "src/lib/card-heading.ts",
+      "server/message-box-extensions-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -563,7 +592,10 @@
       "server/merge-queue-ui.test.helper.ts",
       "src/components/LandAll.tsx",
       "src/lib/land-all.ts",
-      "src/lib/land-all.test.ts"
+      "src/lib/land-all.test.ts",
+      "src/components/BranchCautions.tsx",
+      "shared/ready-asks.ts",
+      "server/ready-ask-browser.integration.test.ts"
     ]
   },
   "§chat/composer": {

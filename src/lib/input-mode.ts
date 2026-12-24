@@ -49,6 +49,43 @@ export function escStops(e: EscKey, stop: StopButton, popoverOpen: () => boolean
   return stop === "usable" && !popoverOpen();
 }
 
+/** Enter doesn't send for this long after a card's view put text in the box. */
+export const ENTER_SETTLE_MS = 500;
+
+/** Whether an Enter was down as that text came, or came too soon after it (createEnterHold). */
+export type EnterHold = { blocks(e: { timeStamp: number }): boolean };
+
+/**
+ * Keeps an Enter from sending what a card's view just put in the message box: one still down as the text came, or
+ * pressed right after it, was meant for what was there before. After `pressed()`, the moment the text came, no Enter
+ * sends until that key has come up and ENTER_SETTLE_MS have passed. Enter is known to be down from
+ * the page's own keydown and keyup; a page that lost the keyboard, or a pointer press, forgets it, and so does letting
+ * go of the macOS command key, under which Enter's own keyup never comes.
+ */
+export function createEnterHold(target: EventTarget = window, now: () => number = () => performance.now()): EnterHold & { pressed(): void; dispose(): void } {
+  let down = false;
+  let held = false;
+  let until = -Infinity;
+  const onDown = (e: Event) => {
+    if ((e as KeyboardEvent).key === "Enter") down = true;
+  };
+  const onUp = (e: Event) => {
+    if (["Enter", "Meta"].includes((e as KeyboardEvent).key)) down = held = false;
+  };
+  const lost = () => (down = held = false);
+  const pointer = () => (down = false);
+  const all: [string, (e: Event) => void][] = [["keydown", onDown], ["keyup", onUp], ["blur", lost], ["pointerdown", pointer]];
+  for (const [type, on] of all) target.addEventListener(type, on, type !== "blur");
+  return {
+    pressed() {
+      held = down;
+      until = now() + ENTER_SETTLE_MS;
+    },
+    blocks: (e) => held || e.timeStamp < until,
+    dispose: () => all.forEach(([type, on]) => target.removeEventListener(type, on, type !== "blur")),
+  };
+}
+
 /** When the page's Esc before a given one went down (`event.timeStamp`), or null (createEscTimes). */
 export type EscTimes = { before(e: { timeStamp: number }): number | null };
 
@@ -83,6 +120,8 @@ export type ComposerKey =
   | "mention-close"
   | "stop"
   | "send"
+  /** An Enter that would send but is a held key's repeat, or belongs to before a card's view filled the box: nothing happens. */
+  | "held"
   | "default";
 
 /** What the message box knows when a key goes down. */
@@ -102,14 +141,16 @@ export type ComposerKeyState = {
   /** The box is in shell mode (lib/shell-box): Esc never stops the reply there. An empty box's Esc
       left shell mode before this rule is asked; with a command typed, the reply keeps running. */
   shell?: boolean;
+  /** A card's view just filled the box (createEnterHold): an Enter of that moment never sends. */
+  enter?: EnterHold;
 };
 
 /**
  * The message box's one key rule: what a keydown does, asked in this order. The / menu, then the @
  * menu, each takes its arrows (with rows to move through), Enter or Tab (with a row to pick) and
  * Esc (always: it closes, and never stops); an IME composition leaves both menus alone. Then Esc
- * may stop the reply (escStops), never in shell mode, then Enter may send (enterSends). Anything
- * else is "default".
+ * may stop the reply (escStops), never in shell mode, then Enter may send (enterSends), except as a
+ * held key's repeat or right after a card's view filled the box ("held"). Anything else is "default".
  */
 export function composerKey(e: EscKey, s: ComposerKeyState): ComposerKey {
   if (s.slash.open && !e.isComposing && !s.runsLocal) {
@@ -121,7 +162,7 @@ export function composerKey(e: EscKey, s: ComposerKeyState): ComposerKey {
     if (k) return k === "default" ? k : `mention-${k}`;
   }
   if (!s.shell && escStops(e, s.stop, s.popoverOpen, s.escs.before(e))) return "stop";
-  if (enterSends(e, s.touch)) return "send";
+  if (enterSends(e, s.touch)) return e.repeat || s.enter?.blocks(e) ? "held" : "send";
   return "default";
 }
 
@@ -151,6 +192,36 @@ export function toEnd(box: Box): void {
   const end = box.value.length;
   box.setSelectionRange(end, end);
   box.scrollTop = box.scrollHeight;
+}
+
+/** After the box got shorter than `was`: the caret's line, in sight until then, still is. */
+export function keepCaret(box: HTMLTextAreaElement, was: number): void {
+  if (box.scrollHeight <= box.clientHeight) return;
+  const { paddingBottom, lineHeight } = getComputedStyle(box);
+  const pad = parseFloat(paddingBottom);
+  const line = pad + textHeight(box, box.value.slice(0, box.selectionEnd));
+  // By its middle: the browser itself leaves a line's last pixels under the edge.
+  if (line - parseFloat(lineHeight) / 2 <= box.scrollTop + was && line > box.scrollTop + box.clientHeight - pad) box.scrollTop = line + pad - box.clientHeight;
+}
+
+/** What decides where the box breaks its lines, and how tall each is. */
+const LINE_STYLES = ["font", "letterSpacing", "wordSpacing", "lineHeight", "tabSize", "whiteSpace", "overflowWrap", "wordBreak", "padding", "border", "scrollbarWidth"] as const;
+
+/**
+ * How tall the box draws `text`, without its padding: a copy of the box, as wide and with only that in it, says. It
+ * stands outside the composer: anything put in there has Chromium lay it out again at a height from before (base.css,
+ * .composer-fit), and the box is scrolled against that one.
+ */
+function textHeight(box: HTMLTextAreaElement, text: string): number {
+  const copy = document.createElement("textarea");
+  const drawn = getComputedStyle(box);
+  for (const k of LINE_STYLES) copy.style[k] = drawn[k];
+  copy.style.cssText += `position:absolute;top:0;visibility:hidden;box-sizing:border-box;width:${box.offsetWidth}px;height:0;min-height:0`;
+  copy.value = text;
+  document.body.append(copy);
+  const height = copy.scrollHeight - parseFloat(drawn.paddingTop) - parseFloat(drawn.paddingBottom);
+  copy.remove();
+  return height;
 }
 
 /**

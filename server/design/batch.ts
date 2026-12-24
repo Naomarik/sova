@@ -401,6 +401,7 @@ function fail(parent: DesignParent, label: string, why: string): void {
     delete d.fix;
     delete d.live;
     delete d.thinking;
+    delete d.thinkingSince;
     delete d.readingSkill;
     d.workerState = d.sessionEnded ? "ended" : "idle";
   });
@@ -426,6 +427,10 @@ const following = new Map<string, () => void>();
     slow provider's whole-page wait, thinking included. Time it waits in its provider's queue doesn't count. */
 let quietMs = 10 * 60_000;
 export const setDesignQuietMsForTest = (ms: number): void => void (quietMs = ms);
+const WENT_QUIET = "Its session went quiet and stopped responding.";
+/** The same silence as the claude-code provider ends it, by its own 10 minutes (pi-config's session-bridge.ts words it):
+    whichever limit runs out first, the design says the same. */
+export const CLAUDE_WENT_QUIET = /Claude Code sent nothing for \d+ s; the request was ended/;
 /** How often a silent session is looked up in its provider's queue, at most. */
 const QUIET_CHECK_MS = 5_000;
 /** The quiet watch's clock: a test moves it by hand. */
@@ -479,10 +484,12 @@ function heard(parent: DesignParent, label: string): void {
         x.status = "ready";
         delete x.fix;
         delete x.live;
+        delete x.thinking;
+        delete x.thinkingSince;
       });
-      noteUnchanged(parent.sessionId, label, "Its session went quiet and stopped responding.");
+      noteUnchanged(parent.sessionId, label, WENT_QUIET);
       finishRun(parent, label);
-    } else fail(parent, label, "Its session went quiet and stopped responding.");
+    } else fail(parent, label, WENT_QUIET);
   };
   watchdogs.set(key, quietClock.after(step, look));
 }
@@ -511,6 +518,8 @@ function follow(parent: DesignParent, label: string, chatId: string): void {
         }
       } else if (f.t === "event") {
         const e = f.event as { type?: string; message?: { role?: string }; sendKey?: string };
+        // A think ends with its reply: until the next one begins there are no minutes to count.
+        if (e.type === "message_end" && e.message?.role === "assistant" && d.thinkingSince) changeDesign(parent.sessionId, label, (x) => void delete x.thinkingSince);
         // Each reply as it ends: the card's cost keeps climbing through a long or repeated turn.
         if (e.type === "message_end" && e.message?.role === "assistant" && d.sessionFile) void noteUsage(parent.sessionId, label, d.sessionFile);
         // The first words of its reply: past the wait for a provider slot, so Queued ends here.
@@ -533,6 +542,8 @@ function follow(parent: DesignParent, label: string, chatId: string): void {
             changeDesign(parent.sessionId, label, (x) => {
               x.status = "ready";
               delete x.fix;
+              delete x.thinking;
+              delete x.thinkingSince;
             });
           else fail(parent, label, f.detail ?? "Its session stopped before it finished a page.");
         }
@@ -635,6 +646,7 @@ async function settled(parent: DesignParent, label: string, state: WorkerState):
   if (d.thinking || d.readingSkill)
     changeDesign(sid, label, (x) => {
       delete x.thinking;
+      delete x.thinkingSince;
       delete x.readingSkill;
     });
   // A turn that has nothing new to land is fine for a design with a page (a question in Chat); for one without, that is the problem.
@@ -643,14 +655,20 @@ async function settled(parent: DesignParent, label: string, state: WorkerState):
   const withoutCutOff = wrote.page ? null : (wrote.problem ?? refused ?? (atWork(d) && !d.versions.length ? NO_PAGE : null));
   const problem = withoutCutOff && (cutOff ?? withoutCutOff);
   const s = state.lastSettled;
+  // It went quiet: its provider ended it, or this server's own watch already has (heard) and this is that turn's end.
+  // Then that is the reason, whatever its draft's own problem is.
+  const watchEndedIt = !atWork(d) && d.unchanged?.reason === WENT_QUIET && s?.outcome !== "success";
+  const quiet = watchEndedIt || (s?.outcome === "error" && CLAUDE_WENT_QUIET.test(s.error ?? ""));
+  const failure = quiet ? WENT_QUIET : (s?.error ?? "The model's reply failed.");
   // The model can't act on these: a stop, or a provider's or login's failure.
   const fixable = !state.trip && s?.outcome === "success";
   if (problem && fixable && (await sendBack(parent, label, problem))) return;
   // Asked for a change and got none: a page that didn't land, or a turn that wrote nothing or stopped.
   if (d.versions.length && !wrote.page) {
     const asked = readDesigns(sid).internal?.[label]?.by === "refine";
-    const stopped = state.trip ? `It was stopped: ${state.trip}.` : s?.outcome === "error" ? (s.error ?? "The model's reply failed.") : s?.outcome === "aborted" ? "It was stopped before it finished." : null;
-    if (problem || asked) noteUnchanged(sid, label, problem ?? stopped ?? cutOff ?? "It finished without changing the page.");
+    const stopped = state.trip ? `It was stopped: ${state.trip}.` : s?.outcome === "error" ? failure : s?.outcome === "aborted" ? "It was stopped before it finished." : null;
+    if (quiet && (atWork(d) || problem || asked)) noteUnchanged(sid, label, WENT_QUIET);
+    else if (problem || asked) noteUnchanged(sid, label, problem ?? stopped ?? cutOff ?? "It finished without changing the page.");
   }
   if (atWork(d)) {
     if (d.versions.length) {
@@ -660,11 +678,12 @@ async function settled(parent: DesignParent, label: string, state: WorkerState):
         delete x.fix;
         delete x.live;
         delete x.thinking;
+        delete x.thinkingSince;
         delete x.readingSkill;
       });
-      if (problem) noteDesignEvent(sid, { label, kind: "failed", reason: problem });
+      if (problem) noteDesignEvent(sid, { label, kind: "failed", reason: quiet ? WENT_QUIET : problem });
     } else {
-      fail(parent, label, state.trip ? `Stopped: ${state.trip}.` : s?.outcome === "error" ? (s.error ?? "The model's reply failed.") : s?.outcome === "aborted" ? "It was stopped before it finished a page." : (problem ?? NO_PAGE));
+      fail(parent, label, state.trip ? `Stopped: ${state.trip}.` : s?.outcome === "error" ? failure : s?.outcome === "aborted" ? "It was stopped before it finished a page." : (problem ?? NO_PAGE));
       return;
     }
   }
@@ -701,6 +720,7 @@ function showFixing(sid: string, label: string, problem: string, attempt: number
     x.fix = { reason: problem, attempt, of: DESIGN_FIX_TRIES };
     delete x.error;
     delete x.thinking;
+    delete x.thinkingSince;
     delete x.readingSkill;
   });
   noteDesignEvent(sid, { label, kind: "fixing", reason: problem });
@@ -854,6 +874,7 @@ function commitVersion(parent: DesignParent, label: string, html: string, note: 
     delete d.unchanged;
     delete d.live;
     delete d.thinking;
+    delete d.thinkingSince;
     delete d.readingSkill;
   });
   if (note) for (const fn of handInListeners) fn({ sessionId: sid, label, version: n, note });
@@ -910,6 +931,7 @@ export function refusedPage(parent: DesignParent, label: string, problem: string
       delete x.fix;
       delete x.live;
       delete x.thinking;
+      delete x.thinkingSince;
       delete x.readingSkill;
     });
     noteUnchanged(sid, label, problem);
@@ -940,6 +962,7 @@ export function readingSkill(parent: DesignParent, label: string): void {
     if (x.status === "queued") x.status = "writing";
     x.readingSkill = true;
     delete x.thinking;
+    delete x.thinkingSince;
   });
 }
 
@@ -985,7 +1008,7 @@ export function handIn(parent: DesignParent, label: string, html: string, note: 
 }
 
 /** A slice of the page being written, as its session's process sent it. */
-export function onLiveFrame(chatId: string, f: { thinking?: true; gen: number; at: number; text: string; append?: true }): void {
+export function onLiveFrame(chatId: string, f: { thinking?: true; since?: number; gen: number; at: number; text: string; append?: true }): void {
   const owner = host?.owner(chatId);
   const label = owner && labelOf(owner.workerId);
   if (!owner || !label) return;
@@ -998,9 +1021,12 @@ export function onLiveFrame(chatId: string, f: { thinking?: true; gen: number; a
   heard(owner.parent, label);
   if (f.thinking) {
     // The newer of the two: thinking after reading a skill is thinking, and the tile says so.
-    if (!d.live && (!d.thinking || d.readingSkill))
+    // Each think counts from its own start (a chat on older code doesn't say when: the first sign heard stands in).
+    const since = f.since !== undefined ? new Date(f.since).toISOString() : (d.thinkingSince ?? new Date().toISOString());
+    if (!d.live && (!d.thinking || d.readingSkill || d.thinkingSince !== since))
       changeDesign(sid, label, (x) => {
         x.thinking = true;
+        x.thinkingSince = since;
         delete x.readingSkill;
       });
     return;
@@ -1017,6 +1043,7 @@ function showLive(sid: string, label: string, version: number, draw: number): vo
     if (x.status !== "fixing") x.status = "writing";
     x.live = { version, chars: livePage(sid, label)?.chars ?? 0, draw };
     delete x.thinking;
+    delete x.thinkingSince;
     delete x.readingSkill;
   });
 }
@@ -1281,6 +1308,7 @@ function halt(parent: DesignParent, label: string, by: DesignActor, toolCallId?:
     delete x.fix;
     delete x.live;
     delete x.thinking;
+    delete x.thinkingSince;
     delete x.readingSkill;
     delete x.delivery;
     if (x.sessionId) {

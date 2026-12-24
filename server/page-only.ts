@@ -86,8 +86,12 @@ const DOORS = {
   restart: "Only the user restarts Sova. Ask them to press Restart Sova in Settings → General. Nothing was restarted.",
   update: "Only the user updates Sova. Ask them to do it in Settings → General. Nothing was changed.",
   cardClick: "Only the user answers a card. Ask them to click it in that chat. Nothing was sent.",
+  cardAnswer: "Only the user's own click answers a card as the user. Ask them to click it in that chat. Nothing was answered.",
+  cardAnswerSent: "Only the user's own click answers a card as the user. Ask them to click it in that chat. The card is still open.",
   playbookStart: "Only the user starts a playbook run. Ask them to press Start on its card in Sova's page. Nothing was started.",
   playbookDefaults: "Only the user saves a playbook's defaults. Ask them to press Save as My Defaults on its card in Sova's page. Nothing was saved.",
+  editAllow: "Only the user allows an edit an extension refused. Ask them to press Allow Once on it in that chat. Nothing was allowed.",
+  extensionEdits: "Only the user changes whether an extension can refuse edits. Ask them to do it in Settings → Extensions. Nothing was changed.",
   extensions: "Only the user changes extensions. Ask them to do it in Settings → Extensions. Nothing was changed.",
   agentCpu: "Only the user changes how much CPU agents may use. Ask them to do it in Settings → General. Nothing was changed.",
   chatsFolder: "Only the user moves the chats folder. Ask them to do it in Settings → General. Nothing was moved.",
@@ -99,6 +103,7 @@ const DOORS = {
   trustNetwork: "Only the user trusts a network. Ask them to press Trust on the Access page. Nothing was trusted.",
   meshProposal: "Only the user links a computer or gives it more access. Ask them to answer the dialog Sova shows in its page. Nothing changed.",
   linkTrust: "Only the user lets an extension link computers without asking. Ask them to turn it on in Settings → Extensions. Nothing changed.",
+  devMode: "Only the user turns development mode on or off. Ask them to do it in Settings → Extensions. Nothing was changed.",
   shareLink: "Only the user shares a session by public link. Ask them to do it from the Sharing section in that chat's Session detail. Nothing was shared.",
   previewLink: "Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed.",
   openLink: "Only the user's own click on a link in Sova's page opens it in their browser. Nothing was opened.",
@@ -112,8 +117,12 @@ const SCHEDULE_THROUGH_A_PEER = "This computer couldn't confirm your click with 
 
 const SHARE_THROUGH_A_PEER = "This computer couldn't confirm your click with the one the chat is on. Try again, or share it on that computer's page. Nothing was shared.";
 
+const CARD_THROUGH_A_PEER = "This computer couldn't confirm your click with the one the chat is on. Try again, or answer it on that computer's page. Nothing was answered.";
+/** A gathered pick's: the message that carried it is already in the chat. */
+const SENT_CARD_THROUGH_A_PEER = "This computer couldn't confirm your click with the one the chat is on. Your message was sent, but the card is still open: answer it again, or on that computer's page.";
+
 /** The doors a click on another computer's page can pass (a proven click, server/mesh/click-proof.ts), with their own words for a failed proof. */
-const PEER_PROVEN: Partial<Record<keyof typeof DOORS, string>> = { schedule: SCHEDULE_THROUGH_A_PEER, shareLink: SHARE_THROUGH_A_PEER };
+const PEER_PROVEN: Partial<Record<keyof typeof DOORS, string>> = { schedule: SCHEDULE_THROUGH_A_PEER, shareLink: SHARE_THROUGH_A_PEER, cardAnswer: CARD_THROUGH_A_PEER, cardAnswerSent: SENT_CARD_THROUGH_A_PEER };
 
 const doorWords = (door: YourClickDoor): string =>
   typeof door === "object" && "drawingOf" in door

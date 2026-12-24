@@ -20,7 +20,7 @@ export interface InFlight {
 export interface ResumeDeps {
   enabled: boolean;
   /** The session now, or null when it is gone. */
-  session(path: string): Promise<{ id: string; title: string; name: string; archived?: boolean; live?: unknown; overseer?: boolean; projectOverseer?: boolean; baton?: unknown; workerSession?: unknown } | null>;
+  session(path: string): Promise<{ id: string; title: string; name: string; archived?: boolean; live?: unknown; overseer?: boolean; projectOverseer?: boolean; baton?: unknown; workerSession?: unknown; checkChat?: unknown } | null>;
   /** Free running-at-once slots of the Overseer's cap. */
   freeSlots(): number;
   /** Send the resume message; throws with the refusal. `key`: sent again, it is accepted once (§app.chat-processes/server-messages). */
@@ -47,8 +47,9 @@ export async function resumeInterrupted(runs: Map<string, InFlight>, deps: Resum
       out.skipped.push({ id: s?.id ?? null, name: s?.name ?? path, why });
       deps.log(path, "refused", why);
     };
-    // The overseers and baton sessions are never resumed, and not reported either.
-    if (s && (s.overseer || s.projectOverseer || s.baton || s.workerSession)) continue;
+    // The overseers and baton sessions are never resumed, and not reported either; nor is an extension's check chat, which
+    // its keeper ends (server/check-chats.ts).
+    if (s && (s.overseer || s.projectOverseer || s.baton || s.workerSession || s.checkChat)) continue;
     if (!s) skip("it is gone");
     else if (s.archived) skip("it is archived");
     else if (s.live) skip("it is open in a terminal");

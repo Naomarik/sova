@@ -126,7 +126,7 @@ monitor wraps up at 60%
 context, checks every 10 minutes and pauses at 90% usage, resuming with a 5-minute margin, and the
 retire timeout is 10 minutes. None has a spec writer, a reviewer or an alignment override. Their When
 a Chat Starts part sets nothing (no mode, add-ons, tool change or power), so each is
-capability-neutral and the Overseer may start it. Their ids are `claude`, `openai` and `deepseek`,
+capability-neutral. Their ids are `claude`, `openai` and `deepseek`,
 their keys `sova:claude`, `sova:openai` and `sova:deepseek`.
 
 - **Listed only where their account is connected.** Claude with a Claude sign-in, OpenAI with pi's
@@ -448,7 +448,7 @@ are the library halves of these profiles (§chat.profiles/joined).
     never writes `coordinator.enabled` or `monitor.enabled`. Once chosen, the monitor's own settings
     sit under it: wrap-up context %, check interval, and the pause near a usage limit with its resume
     margin. The retire timeout is a **Handover** line under both roles. These five are number boxes,
-    each hint under its box, that keep what was typed (§app.settings-dialog/number-boxes): Wrap-up
+    each with its hint, that keep what was typed (§app.settings-dialog/number-boxes): Wrap-up
     context % and Pause usage % are 1 to 100, Check every (minutes) and Retire timeout (minutes) 1 to
     1,440, Resume margin (minutes) 0 to 1,440, each refused as "{label} must be a whole number from
     {min} to {max}.". There is no Members row, switch or save check: a member runs on its work
@@ -497,16 +497,16 @@ one small ghost button each for **Delegate**, **Teams**, **Review** and **Alignm
 narrow panel) scrolls that group's heading to the top of the Settings panel and moves focus to it;
 the heading shows the focus ring only for keyboard focus.
 
-- **One line per worker.** Backend, Model and Effort sit side by side while the panel has room.
-  On a phone's panel a worker takes two lines: Backend, then Model and Effort, so the model id
-  gets most of the width. Their names are the selects' accessible names, not visible labels,
+- **One line per worker.** Backend, Model and Effort sit side by side while they have room, the model widest.
+  With less, as beside the profile list, a worker takes two lines: Backend, then Model and Effort. On a phone's panel it
+  takes three, one for each, so the model id gets the whole width. Their names are the selects' accessible names, not visible labels,
   because each select shows its value. A model id too long for its select ends in an ellipsis and
   shows whole on hover.
-- **Primary and Fallback** lead their rows in a narrow column. On a phone's panel they lead the
-  Backend line. The fallback's label is quieter than the primary's.
-- **Add Fallback and Remove Fallback** sit on the route's head line, beside its name. In Teams that
-  is the role's name; in Spec writer and Reviewer it is the switch's line. They never sit on a line
-  of their own under the rows.
+- **Primary and Fallback** lead their rows in a narrow column. On a phone's panel each stands
+  on a line of its own above its Backend. The fallback's label is quieter than the primary's.
+- **Add Fallback and Remove Fallback** sit on the open row's head line, at the end of the line with its name: a route's, a
+  Teams role's, and Spec writer's and Reviewer's too, there only while its switch is on. One button turns into the other, so
+  the focus stays on it. They never sit on a line of their own under the rows.
 - **Hierarchy.** A section's header reads a step above the group headings inside it (the work kinds,
   Coordinator, Monitor, Handover), and those read above field labels. Switches
   inside the editor read as ordinary text, not as headings, and the team number fields are sized
@@ -551,14 +551,20 @@ switches automatically, and there is no near-limit hint.
   profile's its library id, a built-in one's `claude`, `openai` or `deepseek`; each is taken
   wherever a call names a `profile`), name,
   footprint, which parts it has, the library id `subagent_profile` takes where it differs from the
-  profile's id, whether it is marked "The Overseer may start it" ("needs no mark" for one with only a
-  Models part). Under its other name, `sova_list_subagent_profiles` lists the same; from a peer on an
+  profile's id, and whether it still needs your approval. Under its other name, `sova_list_subagent_profiles` lists the same; from a peer on an
   older build without the joined list, its library is listed, each a profile with only a Models
   part, and the Off that build lists is left out. Each list marks which is the default.
+- **Any profile it can list, and only when you ask.** An Overseer can start a chat on every profile
+  `sova_list_profiles` lists, with no setting on the profile to allow it. Both Overseers are told, in
+  their prompts and tool descriptions, to name a profile only when the user asked for one; otherwise
+  they name none and the chat starts on this computer's default profile (§chat.profiles/default).
+  Nothing checks that you asked. Choosing a mode, add-ons or helpers alone (`subagent_profile`) isn't
+  limited so. A project's coding
+  sessions still turn some profiles away (§app.project-overseer/coding-mode).
 - `sova_create_session` takes one `profile`: the session starts on it, both parts, as a pick on the
-  empty screen does. A profile with a When a Chat Starts part needs "The Overseer may start it" and,
-  from a project, your approval, as before (§chat.profiles/trust); one with only a Models part needs
-  neither, and starts the session as naming its helpers with `subagent_profile` does (below). `sova_set_session` takes `profile` too, and switches that chat's Models part, all at once
+  empty screen does. One from a project that grants session powers needs your approval first
+  (§chat.profiles/trust); one with only a Models part starts the session as naming its helpers with
+  `subagent_profile` does (below). `sova_set_session` takes `profile` too, and switches that chat's Models part, all at once
   (§chat.profiles/switch); its When a Chat Starts part never changes. Neither ever moves this
   computer's default, and each result says what the session now runs.
 - `sova_create_session` and `sova_set_session` take `subagent_profile` too (a library or built-in
@@ -566,9 +572,9 @@ switches automatically, and there is no near-limit hint.
   naming the profiles there are (§chat.subagent-profiles/off). On `sova_set_session` it switches only
   the helpers, and leaves the chat's own model as it is: a chat on a whole profile keeps its name,
   and one on helpers alone is then named by the helpers it runs (§chat.profiles/switch). On
-  `sova_create_session` naming only it, the chat's own model, effort and mode follow this computer's
-  default profile, its tool changes and grants only as for a start naming no profile
-  (§app.overseer/tools), and the named helpers win over the default's helpers. An id this host
+  `sova_create_session` naming only it, the rest of the start is this computer's default profile, as
+  for a start naming no profile (§app.overseer/tools), and the named helpers win over the default's
+  helpers. An id this host
   can't resolve is refused before anything changes; with `host`, the peer's own list is asked first,
   and a peer that doesn't know the id (or can't answer) refuses the create before anything is made
   there.

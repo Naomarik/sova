@@ -563,7 +563,8 @@ Each tile holds the page as it is written (§chat.design-mode/streaming) and:
 - its label, style and layout on one line ("A  Bold & Vibrant · Bento", the style alone with no
   layout; §chat.design-mode/labels) and its status: **Starting** (until its model's first
   reply), **Queued** while it waits for its provider and isn't Ready, at any point in its turn
-  (§chat.design-mode/design-sessions), **Writing**, **Fixing** with its reason
+  (§chat.design-mode/design-sessions), **Thinking**, with how long after its first minute, before its
+  page is on the tile (§chat.design-mode/skills), **Writing**, **Fixing** with its reason
   (§chat.design-mode/failed-designs), **Ready** (**Working** while its session is at
   work again, a wait for its provider included), **Stopped** (**Not started** for one set aside
   before it began; §chat.design-mode/stop-remove) or **Failed**;
@@ -772,6 +773,12 @@ bound it, and only these:
   provider (§chat.design-mode/design-sessions), before its first reply or between later steps, never
   counts toward the 10 minutes: they start afresh, whole, when the wait ends, whatever quiet came
   before it. So waiting never fails a design or ends a change, however long it is.
+  **Thinking is not quiet.** While a designer's model thinks, its 10 minutes keep starting afresh, for
+  a Claude model too, whose thinking is hidden but which Claude Code keeps reporting
+  (§app.claude-code-provider/hidden-thinking). As the user decided, Sova sets no limit of its own on
+  how long a designer may think: a think that never ends stops at the model's own output limit
+  (§chat.design-mode/failed-designs). A designer that thinks and then sends nothing is stopped
+  10 minutes after its last sign.
 - **The safety stop on size**, about 1,000,000 characters (§chat.design-mode/streaming).
 
 ## §chat.design-mode/prototype-frame — How a page is sealed
@@ -938,6 +945,13 @@ What happens depends on whether the model can do anything about it.
   stopped, never failed.
 - **A reason the model can't act on** (an unsupported model, a login, the provider down) goes straight
   to Failed, with the reason and Retry, and is never sent back.
+- **A session that went quiet** (nothing at all from it for 10 minutes, no sign of thinking either;
+  §chat.design-mode/no-step-limit) is stopped and, with no version yet, goes straight to Failed
+  with "Its session went quiet and stopped responding." and Retry. As the user decided, Sova never
+  tries it again by itself. On a Claude model two 10-minute limits watch the same silence, this one
+  and the provider's own (§app.claude-code-provider/concurrent-requests): the design says the same
+  whichever runs out first, and so does a change that ends that way with no new version, whatever its
+  half-built draft holds.
 - **Nobody else pays for it.** The Creative Director spends no turn on any of this: it gets quiet notes that
   start no turn. The main chat is not woken.
 
@@ -992,25 +1006,30 @@ checked as a landing: once the draft ends with `</html>`, `design_stream`'s answ
 checks would object to, as advice, and that spends no try. Real breakage goes back to the session as a precise list, on the same 2 tries as
 §chat.design-mode/failed-designs. Style issues never do: no page is sent back for how it looks.
 
-## §chat.design-mode/gallery — The Gallery tab
+## §chat.design-mode/gallery — The Lookbook in the Gallery tab
 
-The session pane's Explain tab is now **Gallery** (§app.subagents-pane/tabs). It holds **Prototypes**
-on top, then **Page Assets**, then **Explanations**: the same list of this session's /explain pages
-the tab showed before.
+The session pane's **Gallery** tab (§app.subagents-pane/gallery-tab) opens with a **Lookbook** section
+in a chat that has a Lookbook, and only there: **Prototypes**, then **Page Assets**. In any other chat
+neither is drawn.
 
 Prototypes shows every design in the chat, from every run, with the same tiles, statuses, live
 pages and More menu as the Lookbook card, and has **Open Creative Director** at its head. It grows to
 fit, with no scroll box of its own, and removed designs sit in the same folded **Removed · n**
 section as on the card, with Open, Chat and Restore (§chat.design-mode/stop-remove). This is where design sessions
-live, since they are not on the Agents tab. With none it reads "0 prototypes yet. They show up here
-once you press Start on the brief.", or in a chat with vis off "0 designs in this chat. Turn on
-vis and ask for a Lookbook to make some." The tab keeps its name, Gallery.
+live, since they are not on the Agents tab. Neither part has an empty message: before the first
+design Prototypes is its head alone, and Page Assets is drawn once there is an image. In this tab every
+design, removed ones included, and every page asset also has **Show in Chat** (§chat.timeline/jumping),
+which lands on its run's Lookbook card in the chat, at that run's newest card. An image's run is the one
+whose page capture last brought it in, or, for an image of yours, the newest run it was attached to; an
+image with no recorded run lands on the newest run's card. An item whose run has no card left in the
+conversation says so, as any jump does. When the conversation still has successful Lookbook calls but
+none says which run it was for, as from a computer on an older Sova, Lookbook items have no Show in
+Chat.
 
-**Page Assets · {n}** shows every image the chat holds, captured or yours
+**Page Assets · {n}** shows every image kept for the chat's Lookbook, captured or yours
 (§chat.design-mode/asset-storage), to look through: one opens its details over the section without
-moving it, and **Download** gives the original.
-
-The Explanations page (`#/explanations`, §app.insights/explanations-page) is unchanged.
+moving it, and **Download** gives the original. The pictures in the conversation itself are the tab's
+Images section.
 
 ## §chat.design-mode/chat-with — Every design and the Creative Director have their own chat
 
@@ -1318,8 +1337,13 @@ when you name them, with no new control on Setup.
   material a run carries is not read this way: Sova puts it into the designers' first message, whole
   (§chat.design-mode/brief-start). Before its
   page is on the tile, the tile says **Reading the design skill** while the designer looks something
-  up and **Thinking about the page** while it thinks, whichever came last. Once a page is on the
-  tile, it stays on show while the designer looks something up.
+  up and **Thinking about the page** while it thinks, whichever came last. As the user decided, its
+  status then reads **Thinking** with how long it has been thinking ("Thinking · 7 min"), so you can
+  judge whether to wait or stop it; a Claude designer, whose thinking is hidden, reads the same as any
+  other (§app.claude-code-provider/hidden-thinking). It reads plain **Thinking** for the first minute,
+  then the whole minutes of the think under way, so each new think starts the count over; the head of
+  the design opened full size reads the same. Only a design with no page yet shows minutes. Once a
+  page is on the tile, it stays on show while the designer looks something up.
 - **The main chat may change them until Start.** As the user decided, when you ask, the main chat
   adds or takes off a run's skills with `lookbook {op:"edit"}`, found the same way, from the moment
   the Setup card is up until Start on the brief (§chat.design-mode/setup-card). After Start Creative
@@ -1800,6 +1824,9 @@ words, and from the pictures it is shown or looks at itself when its model can r
   cost, apart from the design cards.
 - **When one fails.** Its images go to another helper. An image that can't be described stays on the
   grid with the reason.
+- **When one goes quiet.** A helper that sends nothing for 3 minutes counts as failed. Thinking is not
+  quiet: while its model thinks, the 3 minutes keep starting afresh, for a Claude model's hidden
+  thinking too (§app.claude-code-provider/hidden-thinking).
 
 ## §chat.design-mode/brief-images — The images on the brief
 

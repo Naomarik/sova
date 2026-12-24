@@ -8,40 +8,40 @@
   },
   "§app.project-overseer/coding-mode": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "cc9167d0c95604d06224b3059452ad455aed41961fa9fe1df5d5922ba3dd26ab",
-    "wordsSha256": "eefa8f1ec3005b4ee2ac421ca9289ff33874f142aefeb0694f285aee103d1cf4",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "70609858f3dab5b8dc88d6995ab3f40a44a630ee26e1802fb580dac2f07f4a42",
+    "wordsSha256": "958c7cc7708d63285e99d4afdcd804215fa937c8cddde07b865fdcdd4e781de4",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
       },
       {
         "path": "server/build-loadout.ts",
         "state": "present",
-        "sha256": "b64ce64d36d5a932411b9612808a0369f3677bbb7b73c24fad5f16f598b75a48"
+        "sha256": "f4712e76f49ba03498e0dbd723059647ad1cfddd1c9516c686d9fbe5827f82ef"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
       },
       {
         "path": "server/coding-default-profile.ts",
         "state": "present",
-        "sha256": "64c50614ec67a74f57d7e0324616d489c7a90bae0be084cc08660310ea11f7da"
+        "sha256": "94e8a75673d6825e3eadb67c0e1c4a189d1ff3852e59c5063be2c33c8edcbc19"
       },
       {
         "path": "server/coding-mode-default.test.ts",
         "state": "present",
-        "sha256": "968505d6d436c8d7c41073070950c6bb139d82b41772e3140a7398f14f2afec5"
+        "sha256": "1ba635ebf5b578adc7a49ebe400f74e9fdbc72452d6e0801a9fd58e62ac579d8"
       },
       {
         "path": "server/default-profile-accounts.test.ts",
         "state": "present",
-        "sha256": "c1b59e581e6ff4bd7fde4a4592b7465d4b3dfc6f9d744ac6934109541e0b6d9c"
+        "sha256": "0f123201851f0aa86abaa033369bf4c4e9eed305138bd6f92e9e8cf0cbf952f0"
       },
       {
         "path": "server/mode-state.ts",
@@ -51,12 +51,12 @@
       {
         "path": "server/overseer-org-tools.test.ts",
         "state": "present",
-        "sha256": "964dbf44d96d4b6ec1080e3c7f0a8ddecf0848e65925aa4aab125d7a006237be"
+        "sha256": "348d4f5b7648656350da44935495f467ad451c7421f1d58781f5f7d47e1f03f8"
       },
       {
         "path": "server/overseer-org-tools.ts",
         "state": "present",
-        "sha256": "9d3d2232ccf68655591c3f166362fe0ad964c68271e5b5d0de04b800c3c89387"
+        "sha256": "31e43836d2ee79f8bce1d97af6ffb4e4af03b9e531acba78a3f06ae69249aa5c"
       },
       {
         "path": "server/overseer-org-view.ts",
@@ -66,17 +66,17 @@
       {
         "path": "server/overseer-prompt.md",
         "state": "present",
-        "sha256": "674ec14c00387c1f35eb47bfa669467e23767cd25dfc39827f67654c8c202826"
+        "sha256": "2b0a7b82cceaf9ab6ad297cda227ef0d228b2a203c8cc9e29d3cfcd5693812de"
       },
       {
         "path": "server/overseer-runtime.test.ts",
         "state": "present",
-        "sha256": "a041a93fe031e098b815efe379b5ba665bb9ce7c0d47d24d2dec5e1c7828dcd5"
+        "sha256": "b3bc68a2013563355d7a36e4ac6584c05abea4af47d01d4cede05be3782d99be"
       },
       {
         "path": "server/overseer-tools.ts",
         "state": "present",
-        "sha256": "2b4da6f946eccdc7eb251f091ebd553fdf8f64ef3c490086af2f8876325c298a"
+        "sha256": "0bab0004ffd4d56e34ab202f2455127ec0305b8f6c4eebb141cd8cbbe22a91d4"
       },
       {
         "path": "server/project-coding-mode.test.ts",
@@ -86,37 +86,37 @@
       {
         "path": "server/project-coding-mode.ts",
         "state": "present",
-        "sha256": "b790420173c80a742e0daedd41feb7c849d40172fffd2ce82fec9aba52c849f5"
+        "sha256": "9e380507d5dfd85d2b970d6fb5c68daf517f1e173d0b20a7cdef705d7d70c3d7"
       },
       {
         "path": "server/project-coding-runtime.test.ts",
         "state": "present",
-        "sha256": "2752b57955953b67d14b2de545a74cf0435f694cd209e10592a5e66671373eb7"
+        "sha256": "3e0f9c6276c35633bbc2bcc3e5ff27729abe5c013b7ba8688f9984af4d93234a"
       },
       {
         "path": "server/project-overseer-prompt.md",
         "state": "present",
-        "sha256": "fccb2bb91ade77a04e00348e9ee2a93f70872ec91edba2b9879c3fce1d2e9b00"
+        "sha256": "4541770e7cfb8ca0c4a014fb2413a5874b91c6aa3a13c9e385be0f1c26f8f1d8"
       },
       {
         "path": "server/project-overseer-routes.ts",
         "state": "present",
-        "sha256": "0c72b859a04fe44b22b58f97e83457a5723d4214c94ac62bc2791d6fd3a50de1"
+        "sha256": "05a46c9eeafbdcebcfaad703bd9e8b868771bf0f1fa32b81a0953372605ebccf"
       },
       {
         "path": "server/project-overseer-store.ts",
         "state": "present",
-        "sha256": "ce4725de5233ecb4c68a754186d3ee0ff56f52c761812a3c10fbcc88127c09ae"
+        "sha256": "f3fd0f5350ef5a76e79c2e0d6e3b68f71363a4911ab2d98cf80383852aff3d42"
       },
       {
         "path": "server/project-overseer-tools.test.ts",
         "state": "present",
-        "sha256": "a43b32abeb431a150bdca51db34b7c50f0b8e564b59d582b665ec8a1cfd40ddc"
+        "sha256": "0f9d02ff04712d2bb651e0d7e45927ef2abf262534cd03b8bd547dc8d1abb1af"
       },
       {
         "path": "server/project-overseer-tools.ts",
         "state": "present",
-        "sha256": "01c182b161e883d0078f5fec0ee0d2075edfae39934712c3d3ccc44404ee9120"
+        "sha256": "3cff9cf88432efb9d3a717e862f44e372eb49e75580d2acba14523f1df74dbcf"
       },
       {
         "path": "server/project-overseer.test.ts",
@@ -126,7 +126,7 @@
       {
         "path": "server/project-overseer.ts",
         "state": "present",
-        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+        "sha256": "44025725b48fdd94da2a5fa0fc8e613a0fb7dd453af4348b718ac89151c8837a"
       },
       {
         "path": "shared/project-overseer-coding-line.test.ts",
@@ -136,17 +136,17 @@
       {
         "path": "shared/project-overseer.ts",
         "state": "present",
-        "sha256": "55f0b498083be4dd2b2ab7673867307c390de96d46376d432e92fff12b4c8030"
+        "sha256": "b33a2f75937df6128d51706d6c41328aa6540782491e993d2f2ec362a5cf3a15"
       },
       {
         "path": "src/components/ProjectOverseerPanel.tsx",
         "state": "present",
-        "sha256": "65e1c6b534e632fffd93a956471c1108bcb822c35cf7168e0fac28cabdeced5c"
+        "sha256": "b3482851cb73f73435b0f39515c0b28aaa081064f38f91beceb2e2f469808da5"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+        "sha256": "21e1bb50f2d31ed69e290a0cfbeb3169caf453f4ab14793bf20a1a8592e23a74"
       },
       {
         "path": "src/lib/coding-worktrees.test.ts",
@@ -156,10 +156,15 @@
       {
         "path": "src/lib/coding-worktrees.ts",
         "state": "present",
-        "sha256": "0e3586bd340f6a4f03976bca543fcbbdfdd190e35762b591d84e06d8798ff3a2"
+        "sha256": "4c64f40040ac9bd1d96e744a49c9f3285399c8358cd90df1651d99c66559319b"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/proj.cljc",
+        "state": "present",
+        "sha256": "37df5ed1be9726d6b8eb1c7db172c0605db152b8f87be0d8f39877021b5c2f77"
       }
     ],
-    "note": "Read and compared at f1b62996c. Read hostDefaultMode and withProfileModes; the modes do not depend on the default's model. Run by me at f1b62996c, passing: coding-mode-default.test.ts (1, every way the default's modes are saved), project-coding-mode.test.ts (11). By the team in a browser on cc9d1389d: the project starts. Refusals, sova_send and the alignment rules were not checked again. Not verified: macOS, real logins, linked computers."
+    "note": "Read the diff of the start refusals and the coding-mode text against this promise; typecheck, build and the unit suite pass at 3a3c8c544; an independent diff review found nothing blocking."
   },
   "§app.project-overseer/coding-worktrees": {
     "by": "the user (Land)",
@@ -653,15 +658,15 @@
   },
   "§app.project-overseer/settings": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
     "recordSha": "0fb4740cb688ac43fa71701b988f856b85918ca0dbd1555c3738aff81d4d21de",
-    "wordsSha256": "c97398e27f53648d4e266841ccbe6da4aef7d9217889bad9b988add3a2298106",
+    "wordsSha256": "5bfba7120d60128a45b21a88e5cddd418921f688703e5c6895a1312ae360e1c8",
     "files": [
       {
         "path": "server/agent-loadouts.snapshot.json",
         "state": "present",
-        "sha256": "50399a6ac9c193068c920bb055b756bac8297f52e4c2f1577134a44282718b28"
+        "sha256": "6e895808793869f472391cff446253eb560b71e2b14c9bda0a342b289ab10d07"
       },
       {
         "path": "server/approvals.test.ts",
@@ -681,7 +686,7 @@
       {
         "path": "server/harness/pi/golden/special-model-view.json",
         "state": "present",
-        "sha256": "8dfb71e076ab90affbcdc874ae6bb1facfe69d955e910807d8a1dcd47e579d07"
+        "sha256": "866b7436fc724257d7e81d58a9669160c41e787755d6a748fa5c7329a6ea8ee2"
       },
       {
         "path": "server/merge-queue/queue-held-card.test.ts",
@@ -701,7 +706,7 @@
       {
         "path": "server/project-overseer-prompt.md",
         "state": "present",
-        "sha256": "fccb2bb91ade77a04e00348e9ee2a93f70872ec91edba2b9879c3fce1d2e9b00"
+        "sha256": "4541770e7cfb8ca0c4a014fb2413a5874b91c6aa3a13c9e385be0f1c26f8f1d8"
       },
       {
         "path": "server/project-overseer-routes.ts",
@@ -716,12 +721,12 @@
       {
         "path": "server/project-overseer-tools.ts",
         "state": "present",
-        "sha256": "01c182b161e883d0078f5fec0ee0d2075edfae39934712c3d3ccc44404ee9120"
+        "sha256": "3cff9cf88432efb9d3a717e862f44e372eb49e75580d2acba14523f1df74dbcf"
       },
       {
         "path": "server/project-overseer.ts",
         "state": "present",
-        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+        "sha256": "44025725b48fdd94da2a5fa0fc8e613a0fb7dd453af4348b718ac89151c8837a"
       },
       {
         "path": "server/project-services/copy-limit.ts",
@@ -751,12 +756,12 @@
       {
         "path": "server/project-settings.test.ts",
         "state": "present",
-        "sha256": "bac598e54146d6aac61b077c97ac9d2dcc8f0a4b5a33a7de5441256da7adfaf5"
+        "sha256": "dfb8323fabe8d43b6392a13cd5f38ae886bbcf2f7ec60f5e47af833515bbba47"
       },
       {
         "path": "server/project-settings.ts",
         "state": "present",
-        "sha256": "e29090a9b4719ffcb6b38f875031d473d79b3affe8e316df1734fb0dc4ca2d0c"
+        "sha256": "7504f21ce86413ce7c88ae953def02200b0bffb552da0b2a5e3d3c0f4fb1a979"
       },
       {
         "path": "server/projects/routes.ts",
@@ -786,7 +791,7 @@
       {
         "path": "shared/settings-reference.ts",
         "state": "present",
-        "sha256": "fc8b7bb1ae01da3b0b104a8476fec9c68a555917ebba5cc17e5c5caf024a4d7e"
+        "sha256": "2a948cc38d39d8d703a7c095ce4235c80afaa65cac00fa12e6c6bb0042e1eeaa"
       },
       {
         "path": "shared/settings/references-files.test.helper.ts",
@@ -846,7 +851,7 @@
       {
         "path": "shared/settings/references/project/entries/profile.json",
         "state": "present",
-        "sha256": "893bf2c8e30102477f233527c7f3546ef523a69f3fe92eac9409c0340a10c3e4"
+        "sha256": "43a32fb12324364555e8f431586fe32d44f0608b31e65a08a2108e6ccf3b3dc0"
       },
       {
         "path": "shared/settings/references/project/entries/project.json",
@@ -909,6 +914,196 @@
         "sha256": "269fb2cebdcc58415a4549ca6611b099a8d4239f1f153aea6266f5576c7e89a4"
       }
     ],
-    "note": "Settings cards in a chat (Frame and foundation team prose: the card loads on demand, its failure and newer-Sova boxes); code list updated (NewerSovaBox.tsx) and checked at 1c6450662."
+    "note": "Read at 3a3c8c544: fileGrant grants only session powers and skips an approved profile (server/project-settings.ts); the reference entry marks the key retired. By tests: project-settings.test.ts. Only the grant list was reviewed. By reading only: a card already waiting whose text names the old setting is refused at Apply. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
+  },
+  "§app.project-overseer/tools": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T08:19:13.238Z",
+    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "recordSha": "33ea89f1df2125010fe23bf0b760bc1a6226b8bfca753a8e76e1c9125e27e9e1",
+    "wordsSha256": "5601a0760b9a3411c0aa53779c4602aaed2447934bc3c6bf1a83ba7a29f0b882",
+    "files": [
+      {
+        "path": "server/agent-loadouts.snapshot.json",
+        "state": "present",
+        "sha256": "6e895808793869f472391cff446253eb560b71e2b14c9bda0a342b289ab10d07"
+      },
+      {
+        "path": "server/agent-loadouts.test.ts",
+        "state": "present",
+        "sha256": "08a14bb73d80aefce882b126745edff42e3eccc59fddf71419eb0a043173f82d"
+      },
+      {
+        "path": "server/baton-loadout.ts",
+        "state": "present",
+        "sha256": "d518e25b83c67446e4bce69f5588e2b35f994a41e16447fb4d9cccac041796c2"
+      },
+      {
+        "path": "server/baton.ts",
+        "state": "present",
+        "sha256": "082748c1429678812d688b8b7411d1c811c8d422e1c73d5502bfc3d8528832ce"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
+      },
+      {
+        "path": "server/coding-default-profile.ts",
+        "state": "present",
+        "sha256": "94e8a75673d6825e3eadb67c0e1c4a189d1ff3852e59c5063be2c33c8edcbc19"
+      },
+      {
+        "path": "server/org-history-preview.test.ts",
+        "state": "present",
+        "sha256": "13b82af144bb2c5a55e5f960ae459c097e355814a112809225967fdf8ad5e3c5"
+      },
+      {
+        "path": "server/org-history-tools.ts",
+        "state": "present",
+        "sha256": "9246a97e677ddeeada7efd3e24e5581c9544be39d9f0e4094297fad9c8130418"
+      },
+      {
+        "path": "server/orgs.ts",
+        "state": "present",
+        "sha256": "075c4ab450f4e4c8847b4d46aabf5a4ee5a2c9121070cac572fb6eec854dc413"
+      },
+      {
+        "path": "server/outreach-test-fixtures.ts",
+        "state": "present",
+        "sha256": "a20bc16b7fbb13f7208f688f2ab9072e387e0207574b3477974956fd977ac554"
+      },
+      {
+        "path": "server/outreach.integration.test.ts",
+        "state": "present",
+        "sha256": "5d2b37b1fb593e4cecc36f9ec7b3d9744dd665b3393ea473016e4510ebfc96b0"
+      },
+      {
+        "path": "server/outreach.test.ts",
+        "state": "present",
+        "sha256": "ed4aba16ba2b450f4cc3ca927240943cb0a22bbbba233827e39a02afbbbd3c91"
+      },
+      {
+        "path": "server/outreach/log.ts",
+        "state": "present",
+        "sha256": "08a178df09d1767e23c36b46798c7e9a2ca5d12159dd969f27cac194b0d494c5"
+      },
+      {
+        "path": "server/outreach/sender-test-fixtures.ts",
+        "state": "present",
+        "sha256": "5d4ff855aad139af96343d598af3abe8af4b6c69000dfe508d481186abbf9cfe"
+      },
+      {
+        "path": "server/outreach/unit.ts",
+        "state": "present",
+        "sha256": "6c5a6976afb07d4cf90bac8e5d14f9ed60455248ea63a10f828daec16be55681"
+      },
+      {
+        "path": "server/overseer-copies.test.ts",
+        "state": "present",
+        "sha256": "653700a5fd533c20f4ffa7f5f39435545fbfa05659b090d976fc7adb0ab6ad60"
+      },
+      {
+        "path": "server/overseer-org-part.test.ts",
+        "state": "present",
+        "sha256": "9d7122c26e0f7321926bdfe01c7e00bed72f29550035af7594ea20791c76980d"
+      },
+      {
+        "path": "server/overseer-org-part.ts",
+        "state": "present",
+        "sha256": "964b00eeadfc741c5ca18e91ff026b607ad0a31ea3ccc9f558d66ff779f6e70d"
+      },
+      {
+        "path": "server/overseer-profiles.ts",
+        "state": "present",
+        "sha256": "d9e1f319ee11bb9eafd7e26df9bfbfabfa202535e488a5b187d6961c233f1792"
+      },
+      {
+        "path": "server/overseer-whatsapp-part.ts",
+        "state": "present",
+        "sha256": "bddbbee63ea374b87b2709dc785b07613025ec2a631197abaa3ec1419cce7ad0"
+      },
+      {
+        "path": "server/overseer-whatsapp.ts",
+        "state": "present",
+        "sha256": "e9a9f2b35dae46f7c4b041c5aa489f66e5f86a46c552bf2836e6171ddb7c40fa"
+      },
+      {
+        "path": "server/project-coding-mode.ts",
+        "state": "present",
+        "sha256": "9e380507d5dfd85d2b970d6fb5c68daf517f1e173d0b20a7cdef705d7d70c3d7"
+      },
+      {
+        "path": "server/project-coding-runtime.test.ts",
+        "state": "present",
+        "sha256": "3e0f9c6276c35633bbc2bcc3e5ff27729abe5c013b7ba8688f9984af4d93234a"
+      },
+      {
+        "path": "server/project-overseer-prompt.md",
+        "state": "present",
+        "sha256": "4541770e7cfb8ca0c4a014fb2413a5874b91c6aa3a13c9e385be0f1c26f8f1d8"
+      },
+      {
+        "path": "server/project-overseer-tools-statecharts.integration.test.ts",
+        "state": "present",
+        "sha256": "155e7c2ec7945de2afd42c0ea1d692320aee93b25c76126b84976f57cd7e4b19"
+      },
+      {
+        "path": "server/project-overseer-tools-statecharts.test.ts",
+        "state": "present",
+        "sha256": "c7a8c7de283a519844b3e78b017d1a5df792b75bb7dd7297f0ae83ad4ce58107"
+      },
+      {
+        "path": "server/project-overseer-tools.test.ts",
+        "state": "present",
+        "sha256": "0f9d02ff04712d2bb651e0d7e45927ef2abf262534cd03b8bd547dc8d1abb1af"
+      },
+      {
+        "path": "server/project-overseer-tools.ts",
+        "state": "present",
+        "sha256": "3cff9cf88432efb9d3a717e862f44e372eb49e75580d2acba14523f1df74dbcf"
+      },
+      {
+        "path": "server/project-overseer.test.ts",
+        "state": "present",
+        "sha256": "18c2112e743f398a56f902db2227b764b5d68065bb83eb7c3d019376b0093d10"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "44025725b48fdd94da2a5fa0fc8e613a0fb7dd453af4348b718ac89151c8837a"
+      },
+      {
+        "path": "server/project-services/engine.ts",
+        "state": "present",
+        "sha256": "4934bdab5ac715c734ccdf5a26772163970b67666059247f58760369c7e82731"
+      },
+      {
+        "path": "server/project-services/tools.ts",
+        "state": "present",
+        "sha256": "4b71c87eda8839e3fe6b231b3d5662a85319092127930b69af839d5603ccb2cd"
+      },
+      {
+        "path": "server/projects/contributions.ts",
+        "state": "present",
+        "sha256": "ae8855848c5931fc0749717284d88f0452282fc47d0e35f5ae3e80170c9a6f63"
+      },
+      {
+        "path": "server/spec-tool-fake.ts",
+        "state": "present",
+        "sha256": "031e3e547f8599017174e676d88bfe62a55d8adaa984fac6c3ba6b2c0dad06ab"
+      },
+      {
+        "path": "server/vendor/statecharts.js",
+        "state": "present",
+        "sha256": "9a7973c7242f7d70a531dd22962d647006a5a0cd56d7e857cd800fc5becb8ca0"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/proj.cljc",
+        "state": "present",
+        "sha256": "37df5ed1be9726d6b8eb1c7db172c0605db152b8f87be0d8f39877021b5c2f77"
+      }
+    ],
+    "note": "Read at 3a3c8c544: the refusals of a named start in codingStartRefusal (server/coding-default-profile.ts) and codingMode in server/project-overseer.ts. By tests: project-overseer-tools.test.ts. Only the sentence on refused profiles was reviewed. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
   }
 }

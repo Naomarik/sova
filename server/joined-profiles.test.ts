@@ -25,7 +25,7 @@ const lib = (id: string, name: string, model = "openai-codex/gpt-6.1-sol"): Suba
   specWriter: null,
 });
 const session = (id: string, label: string, extra: Partial<ListedProfile> = {}, source: ListedProfile["source"] = "user"): ListedProfile => ({
-  id, label, icon: "wrench", description: "", remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: false,
+  id, label, icon: "wrench", description: "", remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS,
   source, key: source === "project" ? `project:/p#${id}` : `${source}:${id}`, ...extra,
 });
 const off = { ...DEFAULT_PROFILE, source: "sova" as const, key: OFF_KEY };

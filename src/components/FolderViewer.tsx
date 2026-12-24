@@ -60,7 +60,7 @@ export function FolderViewer(props: {
   return (
     <section class="folder-viewer" aria-labelledby={domId("title")}>
       <div class="folder-viewer-head">
-        <div class="folder-viewer-titles">
+        <div>
           <h4 class="folder-viewer-title" id={domId("title")}>
             {props.title}
           </h4>
@@ -81,7 +81,7 @@ export function FolderViewer(props: {
               {(l) => {
                 const g = () => groupOf(l.group);
                 return (
-                  <div class="folder-viewer-group" data-group={l.group}>
+                  <div data-group={l.group}>
                     <Show when={props.groups.length > 1 || g()?.caption}>
                       <p class="folder-viewer-group-label">{g()?.label}</p>
                       <Show when={g()?.caption}>{(c) => <p class="folder-viewer-group-caption text-mono">{c()}</p>}</Show>

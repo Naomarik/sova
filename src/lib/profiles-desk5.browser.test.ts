@@ -182,6 +182,30 @@ test("B6: opening Profiles reads each of the 6 routes once (no /api/settings, on
   }
 });
 
+test("Use Default Model takes both team roles back to the chat's own model, and Choose Models gives them the computer's team models", async () => {
+  const world = listingFixture();
+  // The shared fixture's team answer has no models in it: this computer's are the profile's own, on another model.
+  const role = (model: string) => ({ primary: { backend: "pi", model, effort: "low" }, fallback: null, role: "r", instructions: "" });
+  const defaults = { coordinator: role("zai/glm-5.3"), monitor: { ...role("zai/glm-5.3"), contextPct: 80, everyMinutes: 5, usage: { enabled: false, pausePct: 90, resumeMarginMinutes: 30 } }, handover: { retireTimeoutMinutes: 10 } };
+  const { root, dispose } = mount(world, { onRequest: (path) => (path === "/api/settings/team" ? new Response(JSON.stringify({ defaults }), { headers: { "content-type": "application/json" } }) : null) });
+  const teams = () => viewMod.draftOfForm(draftMod.profilesForm).library.mine!.teams;
+  try {
+    await until("Profiles read the team models", () => doc.getElementById("profile-editor-tab-start") !== null && stateMod.profilesTeamDefaultsNow() !== undefined);
+    mouseClick(doc, findAll(root, (n) => n.kind === "el" && n.tag === "button" && n.props?.["data-local"] === "Open Row" && textOf(n).trim() === "Coordinator")[0]!);
+    await until("the Coordinator's row is open", () => buttonText(root, "Use Default Model") !== undefined);
+    mouseClick(doc, buttonText(root, "Use Default Model")!);
+    await until("both roles use the chat's own model", () => teams() === null && buttonText(root, "Choose Models") !== undefined);
+    await until("focus goes on to Choose Models", () => doc.activeElement !== null && doc.activeElement === buttonText(root, "Choose Models"));
+    mouseClick(doc, buttonText(root, "Choose Models")!);
+    await until("both roles have a model again", () => teams() !== null);
+    await until("focus goes on to the Coordinator's row", () => doc.activeElement !== null && textOf(doc.activeElement).trim() === "Coordinator");
+    assert.deepEqual([teams()!.coordinator.primary, teams()!.monitor.primary], [defaults.coordinator.primary, defaults.monitor.primary]);
+    assert.equal(buttonText(root, "Choose Models"), undefined, "the button goes once they are chosen");
+  } finally {
+    dispose();
+  }
+});
+
 test("B1: switching profile, New Profile and Duplicate rebind the editor's controls; typing saves the right profile; New focuses the real name input", async () => {
   const world = listingFixture();
   const { root, dispose } = mount(world);

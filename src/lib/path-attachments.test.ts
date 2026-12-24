@@ -5,13 +5,23 @@ import { describe, test } from "node:test";
 import type { TmpAttachment } from "../../shared/protocol";
 import { findTmpImagePaths } from "../../shared/tmp-paths";
 import { renderMarkdown } from "./markdown";
-import { chipHtml, shortName, stripPastedPaths } from "./path-attachments";
+import { noteHost } from "./mesh";
+import { chipHtml, shortName, stripPastedPaths, transcriptImageUrl } from "./path-attachments";
 
 const uuid = "a58752a9-8229-46d3-a816-07ef24919b10";
 const path = `/tmp/pi-clipboard-${uuid}.png`;
 const gone: TmpAttachment = { path, name: path.slice(5), mimeType: "image/png", available: false };
 const here: TmpAttachment = { ...gone, size: 233224, available: true };
 const chips = (html: string) => html.match(/<button type="button" class="path-chip[^"]*"/g)?.length ?? 0;
+
+test("a row's picture is asked of the computer the chat is on", () => {
+  const session = "/chats/a b/x.jsonl";
+  const url = "/api/transcript/image?path=%2Fchats%2Fa+b%2Fx.jsonl&row=e1%3A0&i=2";
+  assert.equal(transcriptImageUrl(session, "e1:0", 2), url);
+  noteHost(session, "laptop");
+  assert.equal(transcriptImageUrl(session, "e1:0", 2), `/peer/laptop${url}`);
+  noteHost(session, null);
+});
 
 describe("chip markup", () => {
   test("short name keeps the prefix and 4 uuid characters", () => {

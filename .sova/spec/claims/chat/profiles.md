@@ -4,9 +4,9 @@
 A profile is one named setup for a chat, in two parts:
 
 - **When a Chat Starts**: the mode and add-on modes a chat starts in, which of the default tools it
-  loses, which session powers it gains, One at a time, the limits on its sends, a first message, and
-  whether the Overseer may start it. This part is fixed once the chat's first message is sent, and the
-  chat keeps its own copy (§chat.profiles/enforcement).
+  loses, which session powers it gains, One at a time, the limits on its sends and a first message.
+  This part is fixed once the chat's first message is sent, and the chat keeps its own copy
+  (§chat.profiles/enforcement).
 - **Models**: the chat's own model and effort, and its helpers' models: Delegate's four work kinds,
   which team members also run on by their kind, the team coordinator and monitor, the spec writer and the reviewer, with the
   alignment settings (§chat/subagent-profiles). A chat can switch this part at any time
@@ -16,7 +16,8 @@ There is one list of profiles (§chat.profiles/joined), one Settings tab that ed
 (§app.settings-dialog/profiles), and one default per computer that decides what a new chat starts
 with (§chat.profiles/default). Profiles are Sova's, yours, and each project's own
 (§chat.profiles/projects). A profile is picked on the new chat's empty screen (or started from the
-list or by the Overseer). The UI says "profile"; "abilities" is the baton's word
+list or by an Overseer, which can start a chat on any profile it can list,
+§chat.subagent-profiles/overseer). The UI says "profile"; "abilities" is the baton's word
 (§app.baton/abilities) and is not used here.
 
 ## §chat.profiles/model — Capabilities, sources and the session's copy
@@ -35,10 +36,14 @@ list or by the Overseer). The UI says "profile"; "abilities" is the baton's word
   (`sessions.message`), **See all Sova sessions** (`sessions.all`). Messaging and See all each turn
   reading on; turning reading off turns both off.
 - **A profile** is `{id, label, icon, description, remove[], grant[], singleton, limits, mode?,
-  minorModes?, model?, thinking?, subagents?, firstMessage?, overseerMayStart}`. `singleton` is
+  minorModes?, model?, thinking?, subagents?, firstMessage?}`. `singleton` is
   labelled **One at a time** in the UI (§chat.profiles/singleton). `limits` are
   §chat.profiles/limits's five numbers. A `playbook` key, which older Sova wrote, still parses and
-  is ignored (§chat.profiles/playbook).
+  is ignored (§chat.profiles/playbook). So does `overseerMayStart`, the retired setting "The Overseer
+  may start it": on or off, it limits nothing here, a profile's file and a session's copy that carry
+  it still load and sync, no new profile gets it, and a save leaves it as it is in a profile that has
+  it. A device on an older Sova still obeys it for its own Overseer, and reads a profile without it
+  as off.
   `model` is the main thread's model ref (`provider/id`); `thinking` its effort, one of pi's levels
   (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); `subagents` links the profile's
   helpers, by the id of a profile in the helper library (§chat.subagent-profiles/file) or of a
@@ -572,21 +577,24 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
 ## §chat.profiles/trust — Approving what a project's profile may do
 
 - **What needs approval.** A project profile that grants a session power (Read other sessions,
-  Message other sessions, See all Sova sessions), or that the Overseer may start, needs your
-  approval before its first pick or start. It needs it again whenever those powers widen: a new
-  grant, or Overseer starts turned on. A project profile that only removes capabilities needs none,
+  Message other sessions, See all Sova sessions) needs your approval before its first pick or start.
+  It needs it again whenever those powers widen: a new grant. A project profile that grants none
+  needs none, whatever else it sets, the retired `overseerMayStart` included (§chat.profiles/model),
   and Default, Built in and Yours never do. Sova can't tell who wrote a file, so this includes
   profiles you or your agent wrote.
 - **Approvals** are `<state root>/profile-trust.json`
-  `{version: 1, approved: {<identity>: {grant: [...], overseerMayStart, at}}}`, outside every repo.
+  `{version: 1, approved: {<identity>: {grant: [...], at}}}`, outside every repo. An approval given
+  while the profile's file still had `overseerMayStart` stays valid, whether it was on or off then and
+  whether the file keeps, changes or loses it: only the grants are compared.
   A damaged approvals file is kept aside, never saved over (§app.server-runtime/state-files):
   every project profile needs approval again, and the old approvals stay in the kept copy. One saved
   by a newer Sova, or unreadable now, is left as it is, nothing reads as approved meanwhile, and
   approving is refused (409) with the reason. An approval entry Sova can't read is skipped, and
   written back as it was with the next approval.
   Approving records the powers the file has at that moment. `POST /api/profiles/approve {cwd, id,
-  grant, overseerMayStart}` is refused when those aren't the powers the file has now (it changed
-  since you looked), so what you approve is what you saw, and from anything but your own page
+  grant}` is refused when those aren't the powers the file has now (it changed
+  since you looked), so what you approve is what you saw (an `overseerMayStart` that a page opened
+  before the update still sends is ignored), and from anything but your own page
   (§app.access/your-click), so no chat or script approves one. **Apply and Approve** on a project overseer's
   Settings change card (§app.project-overseer/settings) records the same approval, of the powers the card
   showed, for each profile the card grants; the overseer itself never approves one.
@@ -741,8 +749,11 @@ modes, the new-session model and effort, and the default subagent profile.
   A default with a session half (a chosen one, or a built-in one nobody chose,
   §chat.profiles/derived-default) is picked whole when the chat is made, its model included; one with
   helpers alone writes nothing, and the chat follows its helpers. So does every chat Sova starts with no profile named: New Session, a
-  project's coding sessions (§app.project-overseer/coding-mode), a start on a target (by the same
+  start on a target (by the same
   rule as one in a folder) and an Overseer's start that names none, or names only `subagent_profile`, whose helpers then win over the default's.
+  An Overseer's start takes the default as whole as your own new chat does, its tool changes and
+  session powers included (§app.overseer/tools). A project's coding sessions start on it too, but take
+  only its modes, add-ons and models (§app.project-overseer/coding-mode).
   A new scratch session starts on it too, and then, before any first message, in normal with align
   and spec off, whatever the default sets (§app.session-list/scratch); the rest of the default
   (vis, model, effort, helpers) holds.

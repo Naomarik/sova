@@ -5,7 +5,8 @@
     "requires": [
       "§chat.composer/anatomy",
       "§app.overseer/attention-digest",
-      "§chat.alignment/session-mark"
+      "§chat.alignment/session-mark",
+      "§app.access/other-roads"
     ],
     "agreed": {
       "by": "Omar (user)",
@@ -24,7 +25,11 @@
       "src/components/ChatView.tsx",
       "server/attention.ts",
       "server/extension-views-changed.integration.test.ts",
-      "server/align-state.ts"
+      "server/align-state.ts",
+      "server/card-answered-by.test.ts",
+      "server/mesh/click-proof.ts",
+      "server/page-only.ts",
+      "src/lib/card-controls.browser.test.ts"
     ]
   },
   "§chat.transcript-cards/building": {
@@ -410,7 +415,8 @@
       "server/transcript-cards.test.ts",
       "src/components/CardView.tsx",
       "src/components/Composer.tsx",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/lib/offered-text.ts"
     ]
   },
   "§chat/transcript-cards": {

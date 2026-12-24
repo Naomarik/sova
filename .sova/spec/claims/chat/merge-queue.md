@@ -722,7 +722,8 @@ disagree.
 - **What goes on it.** Every send-back (§app.merge-queue/send-back), what still blocks a finished
   branch before or after Land (§chat.worktrees/ready-to-land; before Land, what holds a branch its
   chat marked done, once per head commit when the chat goes idle, §chat.worktrees/blocks-landing),
-  the reminder for a branch the chat tells the user to land but hasn't marked, a merge thread's other approach after
+  what an extension
+  found failing on a branch its chat marked done, once per commit (§app.extensions/ready-ask), the reminder for a branch the chat tells the user to land but hasn't marked, a merge thread's other approach after
   a "Can't" (§app.merge-queue/needs-user), and the held note of a decision once the user answers it
   (§chat.merge-queue/decision). Landed, Drafts changed and a refused typed "land it" stay hidden
   lines (§chat.merge-queue/chat-turns).

@@ -193,25 +193,25 @@
   },
   "§design.copy-deck/composer-flyout": {
     "by": "the user (Land)",
-    "at": "2026-12-20T09:42:23.552Z",
-    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "97f676f073cf8eeb73e46ea26e53a35419d0a4889d590e752a27118514c0a45a",
-    "wordsSha256": "b4cb6427ab03d7e60f170eabef4f27be0afedb1b64142c1b35c075c6113dc1ff",
+    "wordsSha256": "7843424d506e2e10f18edf9b65303a3260013b0ed9399dde187dc0ec3b25b818",
     "files": [
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc",
-        "oid": "5de53b21106eeeb1503c6fd0f3c89f0bc98f8438"
+        "sha256": "6cfcd0187c216163a6a713bdca863c2c9e42b78ec3f9bc48a3deba56726090b8",
+        "oid": "85d9ad4d6413afac294ad66c4af03a40c0e28677"
       },
       {
         "path": "src/lib/plus-menu.ts",
         "state": "present",
-        "sha256": "0edb4a40a6dea190f85fecfaa0d1b57288251863f5ce74cc4bfb6e42c614ee84",
-        "oid": "4ab20db9a9eed5807da5a0e4016f6a3da341570c"
+        "sha256": "3159c98f849e64d4b3cb62927129bcddef5ffd46e589eb12ba26e401645d23db",
+        "oid": "c6c3de20bd0fa0fdc26d76145e2ccc2c41caae78"
       }
     ],
-    "note": "PLUS_COPY in lib/plus-menu.ts: trigger 'More Actions', menu aria-label 'More actions', rows Attach images, Playbooks, Hide tool calls, Hide thinking (fixed words, checkbox state), reasons from the composer or CHAT_REASON.noPlaybooks; test asserts labels equal the palette's ACTION_COPY."
+    "note": "Compared the changed rows with the words in the code. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§design.copy-deck/gallery-tab": {
     "by": "the user (Land)",
@@ -437,10 +437,10 @@
   },
   "§design.copy-deck/merge-queue": {
     "by": "the user (Land)",
-    "at": "2026-12-22T17:46:34.729Z",
-    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "80596fc73441cb9a97342e5b79f3622072d57177b2c2de3ac9603fa97e51fbe9",
-    "wordsSha256": "0421c82deb5a96f011a3b5f870c62b94c25862b564490f7a6235613104dd3c23",
+    "wordsSha256": "13af9eb6199c2e694784d00fba59ef694b8797db2c21454583f4dcae0d41600d",
     "files": [
       {
         "path": "server/merge-queue/attribute.ts",
@@ -499,8 +499,8 @@
       {
         "path": "server/merge-queue/wake.ts",
         "state": "present",
-        "sha256": "858f3ce903b967bba93043048b07aa3b39f3bcd80ac7ccf2229f4298c9fe197c",
-        "oid": "57a6c8a8db172a2f452995d608819bf9d49889f8"
+        "sha256": "3498469de16a3baac9e8c6bdf337387d30e7fc01aaef5744c34acfe91ce93818",
+        "oid": "42fa50bdde2843e88fb29f34435192aa0bb5e631"
       },
       {
         "path": "shared/merge-queue-settings.ts",
@@ -565,8 +565,8 @@
       {
         "path": "src/components/MergeQueueTab.tsx",
         "state": "present",
-        "sha256": "112e1ed3bbf1fb76cd35bc02657e206ec7397dc1ef7f2f1dddb20c81069bf4fa",
-        "oid": "837ab8a1eeb38a9e105539eafa181116dc6e95c4"
+        "sha256": "46b565678713fde54c29765aed30e348992ae98400f0987efc2165f0e7df4229",
+        "oid": "4947afc064b5cb6945575a38d6174ff7bf9e5f1f"
       },
       {
         "path": "src/components/MergeReviewCard.tsx",
@@ -601,8 +601,8 @@
       {
         "path": "src/components/WorktreesModal.tsx",
         "state": "present",
-        "sha256": "fd4a3d163c38d3f0f7f2c5a3f03b1bc5d09a9f5fd6bf357174284a4267b61b98",
-        "oid": "9f51ce4db654d80dda138685d8e60a235a8d59ab"
+        "sha256": "073e9c1bd6462bc002f52d401a206164118baa7215df5e55c95a464b5ada9dc9",
+        "oid": "b07772a34622797ae0c9746afa080aecebbad52e"
       },
       {
         "path": "src/lib/branch-place.ts",
@@ -679,26 +679,63 @@
       {
         "path": "src/lib/ready-mark.ts",
         "state": "present",
-        "sha256": "4c47c04b3a10f02b70b2e002579eb489ac5d7272be39f83c795ba9a56159e115",
-        "oid": "910d08de776396a89a09a38e3a648bd5969df864"
+        "sha256": "8ed50afc7d41f146635ae15c82c7f1badfe5cbfa53cda8f948e6791fc8adc769",
+        "oid": "bec2d5ba08983a2b80e49e6979de53a8e0c9d2d3"
       },
       {
         "path": "src/lib/worktrees.ts",
         "state": "present",
-        "sha256": "018cabfc16d59d12f3797b2f54f9ac9a81021814c23b984da1f11860cbda5862",
-        "oid": "71ec1bc293afa0e172ba18dd6993f6276ee28508"
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd",
+        "oid": "9737039dbdc6bc56da8a00f70d213a316c7bc5ea"
       }
     ],
-    "note": "Compared the column names, their options and In effect in MergeQueueFieldEditors.tsx; the rest of the section not re-verified."
+    "note": "Compared the changed rows with the words in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§design.copy-deck/mode-menu": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "efd25766893204adfb24de297054e35ca8f7305054b1c1d029f96614eb4da180",
-    "wordsSha256": "a492f5c7e72089da6b5972655d8b739203bf4fba575427e8e8cfe5e8d0bdb84d",
-    "files": [],
-    "note": "Read and compared at f1b62996c. Compared the changed rows with the strings in ModeMenu.tsx, mode-menu.ts and profile-switch.ts. Run by me at f1b62996c, passing: mode-menu.test.ts (23), profile-switch.test.ts (16). Unchanged rows were not compared."
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "0ae01a6bf9d4febe67e6853ae70fd4ad87ff6fefc0674f84f8e0fca1d2943309",
+    "wordsSha256": "58711b5009b2f2bec51dc5034ff60de8dc30db76ae38029a420ddc00f64f8cbf",
+    "files": [
+      {
+        "path": "server/harness/pi/modes-project-tools-worker.ts",
+        "state": "present",
+        "sha256": "e694c23d58d6d95fd3cd86a80cc8075a7d217b229adb89a2189191379614125e",
+        "oid": "716fb05a0b949782f52c75b4fa83ef5ebf28d0f0"
+      },
+      {
+        "path": "server/mode-commands.ts",
+        "state": "present",
+        "sha256": "7cab6832b51ac8a09e6d632b612cab937f7f2d0b14fa1c98045e84adf2251563",
+        "oid": "79e32b6b9b07ea02e6e5ddbc6e4d39113e2e2ea0"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7",
+        "oid": "6fa578c8a2b9beeeba8b953956c7da818ad11d99"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2",
+        "oid": "a778ac38f7678b76accfd612adf14673d995a217"
+      },
+      {
+        "path": "shared/project-modes.ts",
+        "state": "present",
+        "sha256": "b264f1bc48387e47ea69bb3e5200ec19dc757d1020200bec99bf2a436ef7cd67",
+        "oid": "e1ddcbdb6db5336ebbc568f086362e8202fba301"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b",
+        "oid": "e977c54d6534dcc0d7e4238772a5b4870ffb84cc"
+      }
+    ],
+    "note": "Compared the changed rows with the words in the code. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§design.copy-deck/model-menu": {
     "by": "the user (Land)",
@@ -945,39 +982,46 @@
   },
   "§design.copy-deck/settings-extensions": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "09edcb4234450e396b3c734d7ed876042c8cb4d6c3cf543dfa02b94633dabb63",
-    "wordsSha256": "8387fcebe9601b58134864e32f3a413c32f250e2659f890fbaaaee5c591d9aad",
+    "wordsSha256": "cbfffc9aaf8b2e209473c9b5383ab2e4d0a046111ce181a6de822ad40de7ed99",
     "files": [],
-    "note": "At 6f80e51e4, compared with the code by reading. Only a pointer to the new development mode part was added."
+    "note": "Compared the changed rows with the words in the code. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. An independent reviewer looked at how a program starts; what was fixed then was checked again, except the last three fixes to the code, which only the main chat read. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§design.copy-deck/settings-extensions-dev": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "190449e9f5a835b8718113a57dfd39660a7594326df26ed8208bcb5153228e0e",
-    "wordsSha256": "13d3b5e4e1b7a8f30ba965f8f9de9c2627f255e6a911cabe463fce7d2f08c09b",
-    "files": [],
-    "note": "At 6f80e51e4, compared with the code by reading. Every sentence compared with the strings in the loader, store, tool, link trust, door and extensions-settings.ts."
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "5bacfedd757d198d2f8089177793e0bf822a9dc9dfe8572269a5743c02ada6ee",
+    "wordsSha256": "6fbd668caa1e577e83504ff08ab9e29aa399c026c1a102767f79cc0e79926a80",
+    "files": [
+      {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605",
+        "oid": "99482c2b6a7992f70f2e015199601a81be70ce19"
+      }
+    ],
+    "note": "Compared the changed rows with the words in the code. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§design.copy-deck/settings-extensions-page": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "99f494cefd96eee17c11f955810299096b19e96553cd090cbbe2d4ddf95c2478",
-    "wordsSha256": "0d849c70054dc0cf8d78b442209b536fdf5a9e8ba8de92819f2e5ddbbea34c5b",
+    "wordsSha256": "69e8830a9776009ad70e8255e02874f695a065998b2fdd4d2bebaaa38a8e24e1",
     "files": [],
-    "note": "At 6f80e51e4, compared with the code by reading. The added sentences compared with ExtensionView.tsx."
+    "note": "Compared the changed rows with the words in the code. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§design.copy-deck/settings-extensions-review": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "6f5f34920c194b76aedde7d6c11b05233d8c4da0fc4bfb88ac55dc27325e700d",
-    "wordsSha256": "396cc5680a792f371941cac9ead8ec3d57406d6d81eab97671f4712c2ed0ac66",
+    "wordsSha256": "231d52cdfb7b854528b9cd63b756d9e64888c1c2ef2cea868a4b9053641aa1df",
     "files": [],
-    "note": "At 6f80e51e4, compared with the code by reading. The tick, its line and that Choose Folder has none compared with ExtensionsSettings.tsx and its render test."
+    "note": "Compared the changed rows with the words in the code. A unit test has the line for the tab beside the chat and the sentence on a mode you had approved. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§design.copy-deck/settings-overseer": {
     "by": "the user (Land)",
@@ -1233,10 +1277,10 @@
   },
   "§design.copy-deck/your-click": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "98988a24b821ebdd373d1f294f720438d2ab89d1187f4c9426a1f4c5629d5bf3",
-    "wordsSha256": "f9d3cbab36a64df33236891135e496390def51c4de4d290ab10990b3cc965998",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "aa69e75122f1ef39fc2d2183c71fbc8689804938fc9f7f57783ebd78b269a165",
+    "wordsSha256": "f7150e2b584ff825c6e507e662c95ca0c09aae74046a83129aa64ba6a7829876",
     "files": [
       {
         "path": "server/design/asset-routes.ts",
@@ -1263,6 +1307,12 @@
         "oid": "68153b621a7d8f60685ac60b96411d5401a2f6d7"
       },
       {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605",
+        "oid": "99482c2b6a7992f70f2e015199601a81be70ce19"
+      },
+      {
         "path": "server/link-open-routes.ts",
         "state": "present",
         "sha256": "cbcf034afcc3a55c9dbdce33ed99b7d1378a8e2724d5281d9f2809a666a17899",
@@ -1271,8 +1321,8 @@
       {
         "path": "server/page-only.ts",
         "state": "present",
-        "sha256": "dddbff8726249edc68658feb007a051a675b550c11f6a7350e35c130bdeb37ac",
-        "oid": "6ca114116c0c387c33f529fe58236610cf374a26"
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5",
+        "oid": "49c14c74ea119b00beb4c18528bac544b4773b45"
       },
       {
         "path": "server/preview-links-routes.ts",
@@ -1299,6 +1349,6 @@
         "oid": "4bd8470738dd928df9f04ceca91ebc6703e1e3d9"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. The added refusal is the devMode door's text, asserted in extension-dev.test.ts. The table still lacks the chats-folder and reachLink refusals, a gap from before."
+    "note": "Compared the changed rows with the words in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

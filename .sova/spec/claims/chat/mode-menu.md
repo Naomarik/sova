@@ -21,8 +21,8 @@ and `memory`, §chat/memory). A Lookbook is part of vis, not a minor mode of its
 Every chat with modes offers all of them, in that order, except that only Sova's own mode menu
 turns `memory` on (§chat.memory/where). A chat in a project's checkout also offers that project's
 own minor modes, from its `.sova/minor-modes/` folder (§chat.mode-menu/project-modes), and your
-personal modes, from your own folder, in every project (§chat.mode-menu/personal-modes); none is ever on
-until someone turns it on in that chat. Sova runs them all itself, in every chat, whatever the pi
+personal modes, from your own folder, in every project (§chat.mode-menu/personal-modes), and the modes your
+extensions bring (§chat.mode-menu/extension-modes); none is ever on until someone turns it on in that chat. Sova runs them all itself, in every chat, whatever the pi
 folder holds (§chat.mode-menu/sova-runs-modes).
 A pi terminal has no modes (§chat.mode-menu/terminal). What Delegate routes where is the Models
 part of this chat's profile (§chat/subagent-profiles), edited in Settings → Profiles
@@ -202,7 +202,9 @@ popover (§chat.subagent-profiles/menu), with the profile in effect checked and 
   and **Cancel**; it switches nothing. The trigger names the project modes that are on after the built-in
   ones ("delegate · spec · deploy-notes"). The rows are read from the checkout each time the menu
   opens and after each switch; a menu already open doesn't follow a change to the files until it is
-  opened again. Under the description a row says its state in words,
+  opened again. Until those answers come it shows the rows it had. An answer changes only what differs: every other row keeps its place, its focus and a
+  question open in the menu, and one a newer answer or a switch overtook is dropped. When the row that has the focus goes, the row now in its
+  place takes it. Under the description a row says its state in words,
   never by tint alone (copy in §design.copy-deck/mode-menu): broken (off, `aria-disabled`, can't be
   turned on), removed from the project (on; turning it off removes the row), changed since turned
   on, its files broken now while it is on, asks before turning on (it has tools, commands or hooks not approved), or
@@ -223,6 +225,9 @@ popover (§chat.subagent-profiles/menu), with the profile in effect checked and 
   one of this project's modes is listed only here, its state line adding "Replaces this project's
   {id}."; the project's own row is gone. A chat with no personal modes, and one that offers no
   project modes, has no such group.
+- **An extension's modes.** The modes an extension brings (§chat.mode-menu/extension-modes) come after your own,
+  before Profile, one group per extension labelled with its title, with the same rows, states, approval panel and
+  Approve Hooks chevron; each asks before it first turns on, one with only instructions too. With none, there is no such group.
 - **The foot** says what new chats start with. **`Update {name}`** saves this chat's setup into its
   profile whenever that would change something, and **Reset to Defaults**, beside it, returns a built-in
   profile you changed to what Sova ships (a scratch session has no Update {name}, and its foot says what
@@ -253,7 +258,7 @@ popover (§chat.subagent-profiles/menu), with the profile in effect checked and 
 - **strict** is shown read-only in the foot, for this chat. Change it by typing
   `/mode strict on|off` in the chat (§chat.mode-menu/typed-commands); that is per session too.
 - **Keyboard.** Roving `tabindex`, with real focus on the rows, so the standard focus ring shows.
-  - On open, focus goes to the checked major mode.
+  - On open, focus goes to the checked major mode once the rows are read, unless you moved it into the menu before.
   - `↑` / `↓` move and wrap. `Home` / `End` jump.
   - `Enter` or `Space` chooses or toggles.
   - `Esc` closes (native) and focus returns to the trigger.
@@ -311,9 +316,9 @@ with; **Reset to Defaults** beside it takes back a built-in profile you changed
   - in Create: Create's own sentence, with what Update {name} saves (§design.copy-deck/mode-menu);
   - what new chats start with not known (not read yet, or an older server): "A switch here is this chat's
     own." alone, then "New chats start from the default profile." only where a default is known;
-  - nothing a profile can hold differs, but memory, a project mode or one of your own modes is on: why
-    there is no button, "Memory is chosen in each chat." ("Project modes are …", "Your modes are …";
-    several in one sentence), then "New chats start from {default}.";
+  - nothing a profile can hold differs, but memory, a project's, your own or an extension's mode is on: why
+    there is no button, "Memory is chosen in each chat." ("Project modes", "Your modes", "Extensions' modes are …";
+    several: one sentence), then "New chats start from {default}.";
   - this chat's profile isn't this computer's default (a known default and a known profile that
     differ): it names the default and points to where it is chosen, "New chats start from
     {default}. Choose the default in Settings → Profiles.";
@@ -349,7 +354,7 @@ profile to what Sova ships now, so undoing a save never needs Settings.
   included. In the foot, in the buttons' place: "{name} goes back to what Sova ships now, models and
   modes included. Your version is deleted." with **Reset {name}** and **Cancel**. The question takes
   the focus. Cancel resets nothing and gives the focus back to Reset to Defaults; after Reset {name},
-  done or refused, it is on the Profile row.
+  done or refused, it is on the Profile row, unless you moved it to another place in the menu meanwhile.
 - **What it does.** Confirmed, it resets the profile at once, as Settings' own reset does with Save
   Changes (§chat.subagent-profiles/edited-builtin). This chat keeps its mode, model and effort; its
   helpers follow from its next turn.
@@ -362,7 +367,8 @@ profile to what Sova ships now, so undoing a save never needs Settings.
   next switch, save or open of the menu. The Yours chip and Reset go, and Update {name} is offered
   again where this chat differs.
 - **While it runs** the button reads `Resetting…`. A refused reset shows its error banner in the open
-  menu, "Couldn't reset {name}." with the reason, and the chip and the foot show what is there then. A
+  menu, "Couldn't reset {name}." with the reason, and the next press counts at once; the chip and the foot
+  show what is there as soon as that is read. A
   reset that left something undone says what in a warn banner, "{name} was reset.", as a save does
   ("{name} was saved.").
 - **On the empty screen** the profile cards are read again at once after a save or a reset
@@ -436,7 +442,10 @@ The chat then:
   is a 409 carrying the mode's fresh row (`needsApproval`), and nothing switches; an unknown or
   broken id is a 409 too. An `approve` entry from anything but the user's own page or the Overseer is refused
   (403, §app.access/your-click), and nothing switches. Turning one off is always allowed, a removed one included, and modes
-  that stay on are never checked again. The approval is recorded before the chat's `/mode
+  that stay on are never checked again. `shown: [{id, dir}]`, optional, names the row the menu showed and that row's folder: another
+  mode that has taken the id since is a 409, and nothing switches. Only the version that was checked is turned on: one that
+  changes, or gives its id to another, before the switch ends isn't, and the answer is a 409 with the reason while the rest of the
+  switch stands. The approval is recorded before the chat's `/mode
   project:<id> on` runs. `GET /api/mode?path=<session>` returns that chat's mode with its project
   rows read now; the chat's `mode` message carries the same rows, an on mode's from the copy it
   runs, never from the files. A remote chat, the Overseer and Sova's special sessions have none.
@@ -591,7 +600,7 @@ does not (aligning is a conversation with the user, which a worker doesn't have)
 (its visuals are for the user, and a worker's replies are read by its parent session), nor does `memory`
 (it is the chat's own memory of its conversation; a worker starts fresh from its brief, and its report
 enters the parent's memory like any other message). So no worker has a Lookbook, and a Lookbook's
-design sessions and Creative Director take nothing of the chat's modes (§chat.design-mode/turning-on). A project mode declares it in its own file
+design sessions and Creative Director take nothing of the chat's modes (§chat.design-mode/turning-on). A project mode, a personal one or one an extension brings declares it in its own file
 (§chat.mode-menu/project-modes), `no` unless it says `yes`; one that reaches workers comes after
 spec's block, from the parent's saved copy of it, with its tools when the worker can run commands
 (a remote worker gets the block, never the tools), and the worker never reads the project's folder. A worker gets at most 8 modes, built-in and project together.
@@ -615,7 +624,8 @@ spec's block, from the parent's saved copy of it, with its tools when the worker
   extension its `.agent` links (§chat.mode-menu/sova-runs-modes).
 - **A snapshot, taken at spawn.** The worker gets the modes the parent has when it starts; a
   later switch in the chat doesn't reach a running worker (§chat.mode-menu/how-a-switch-reaches-the-chat:
-  there is no reload). A resumed worker takes the parent's **current** worker modes, exactly as at
+  there is no reload). A mode an extension brings is the exception: turning the extension off, or changing it,
+  reaches the tools of a running worker at once (§chat.mode-menu/extension-mode-updates). A resumed worker takes the parent's **current** worker modes, exactly as at
   spawn (§app.worker-restore/resume), not the ones it first started with.
 - **The card says so.** What a worker was given is recorded with it (its live record and its
   durable record) and shown on its view head (§app.subagents-pane/transcript-view) as
@@ -720,7 +730,8 @@ files configure it: Sova's settings, `mode.json`, profiles and automations never
   id is a built-in minor mode's (`align`, `spec`, `vis`, `memory`, or any added
   later). A broken mode can't be turned on. A name clash never replaces the built-in: the two live
   in separate namespaces, so a built-in added later never takes over a project's mode either.
-  A personal mode of the same id does replace it (§chat.mode-menu/personal-modes). One
+  A personal mode of the same id does replace it (§chat.mode-menu/personal-modes), and a project mode
+  replaces an extension's (§chat.mode-menu/extension-modes). One
   broken folder never hides the others.
 - **Never on by themselves.** A project mode is on only when someone turned it on in that chat:
   the user, from the chat's mode menu or a typed `/mode` (§chat.mode-menu/typed-commands), the Overseer
@@ -729,6 +740,9 @@ files configure it: Sova's settings, `mode.json`, profiles and automations never
   Overseer's turn-on (§app.access/your-click). A mode file has no way to say "on by default". Make Default, like the old default
   Save as default, never stores one and `mode.json` never holds one. A profile, an automation, a project's coding session
   (§app.project-overseer/coding-mode) can't name one. Settings shows none.
+- **What is turned on is what was offered.** A turn-on reads the modes afresh. When another mode has taken its id since the
+  menu showed it, nothing is switched. When the mode changes, or its id passes to another, as it is being turned on, it alone
+  isn't turned on. Either way the menu says why.
 - **The chat keeps the version it turned on.** Turning a mode on saves a copy of its `MODE.md`
   (description, `workers`, instructions and its tool, command and hook declarations) and, for a mode with tools,
   commands or hooks, the
@@ -758,9 +772,10 @@ files configure it: Sova's settings, `mode.json`, profiles and automations never
   when the turn is stopped, and gives the model its exit code, its output and its errors, each
   cut at 256 KB with the cut marked. A `./` file that is a symlink leading out of the mode's folder,
   or any argument holding a `/` that isn't a `./` folder path, is refused at the call and runs
-  nothing. While the chat's sandbox is On
-  (§chat.sandbox/states), a project tool call runs nothing either: it is refused, telling the model
-  to ask the user to turn the sandbox off, since the sandbox confines only the chat's own tools. Sova loads no code from the project into the chat itself: a tool is a program it runs.
+  nothing. In a confined chat or worker the command runs inside that sandbox (§chat.sandbox/mode-tools). Sova loads no code from the project into the chat itself: a tool is a program it runs.
+  What Sova says of a mode names a file, folder, link, argument or program in quotes, since whoever made it chose its name: on one line, at most 80
+  characters with the quotes, a longer one without its middle, a quote inside it single, and with no control, text-direction or
+  invisible character.
 - **Approval.** A mode with tools, commands or hooks needs the user's approval before it is first
   turned on, and again whenever what it runs or its folder changes: the declared tools, commands and
   hooks, or any file in the mode's
@@ -801,10 +816,13 @@ files configure it: Sova's settings, `mode.json`, profiles and automations never
   that copy when the worker can run commands (it has `bash`). A worker that can't, and a worker on
   a remote target, gets the block without the tools; a worker on its worktree's own agent dir gets
   neither from the parent (§chat.worktrees/worktree-config). In a worker the tools refuse
-  exactly as in the chat: its files changed since its approval, or the worker's sandbox On. A
+  as in the chat when its files changed since its approval, and run under the worker's own confinement. A
   worker never reads the folder, and never turns a project mode on itself: it is refused with "a
   worker gets its project modes from the session that started it". A chat hands its workers at most 8 modes, built-in and project
   together.
+
+A mode an extension brings has this format and these rules, but for where it is kept, its approval and what an
+update does to a chat that has it on (§chat.mode-menu/extension-modes, §chat.mode-menu/extension-mode-updates).
 
 Not covered: a pi terminal has no project modes (§chat.mode-menu/terminal).
 
@@ -926,6 +944,132 @@ every chat that offers project modes offers them too, in every project.
 - **Always offered.** Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes), so no setting
   hides personal modes: wherever project modes are offered, yours are too. A personal mode's row says
   it was removed only when its folder is gone.
+
+## §chat.mode-menu/extension-modes — Modes an extension brings
+
+An extension can bring minor modes with it (ext-contract-v1.30): `modes` in its description names up to 8 folders
+inside the extension, each a mode in exactly a project mode's format and rules
+(§chat.mode-menu/project-modes): `MODE.md`'s fence and body, tools, commands
+(§chat.mode-menu/project-mode-commands) and hooks (§chat.mode-menu/project-mode-hooks). The mode's id is that
+folder's name.
+
+- **Where it is offered.** In every chat that offers project modes, in every project, while the extension is
+  active (§app.extensions/loader): in the menu, under the extension's title (§chat.mode-menu/menu), and typed as
+  `/mode project:<id>`. A mode is off until someone turns it on in that chat, by the ways and refusals of a
+  project mode; no extension's key turns one on, its own included (§app.extensions/not-you). Nothing in the
+  extension can turn it on by default. Turning one on uses what is offered at that moment
+  (§chat.mode-menu/project-modes), so an extension added since the chat opened counts, and is refused while the extension reads Changed; one that is on then can still be turned off.
+- **Two approvals, once each.** You approve the extension when you add it; the review names each mode, "Brings the
+  mode {id}: it runs {n} tools, {m} commands and {k} hooks", with the command line of each, and its row in Settings →
+  Extensions says "Brings the mode {id}." or "Brings the modes {ids}." The first time you turn on
+  any mode an extension brings, it asks once more, in the mode menu's own panel: one with only instructions too, unlike a
+  project's, whose panel then says that it gives the model instructions and runs nothing. No mode of an extension is
+  on in a chat without that approval. It holds in every project and every chat, so the panel ends "If other chats had {id} on,
+  this approval turns it on again there." (§chat.mode-menu/extension-mode-removed). It is kept under the extension's name, never its folder.
+- **One id, one mode.** An id is one entry in a chat. Yours wins over a project's, and a project's over an
+  extension's; between two extensions, the first on the list has it. The mode that isn't offered says so in
+  the review and in the menu: "Another mode named {id} is used instead." A built-in mode's id stays reserved: such a
+  folder is left out, as is a broken one, one over a project mode's size limit (whether it runs anything or not) and one with a link that leads
+  outside the extension's approved code (§app.extensions/whole-folder-approval), with the reason in the review.
+- **Its folder holds code, never data.** Every file in it is part of what the mode's approval covers: its instructions,
+  unlike a project mode's, and logs and libraries too. So a file written there, by the mode itself included, stops the mode until you approve again. What the extension or
+  its mode writes belongs in the extension's data folder (§app.extensions/program).
+- **Where its programs run.** Its `Folder:` line and `SOVA_MODE_DIR` name its folder as it is now;
+  `SOVA_PROJECT_ROOT` is the checkout of the chat, or of the worker, that called.
+- **Workers.** One with `workers: yes` reaches the chat's workers as a project mode does
+  (§chat.mode-menu/workers), and a worker on its worktree's own agent dir gets none, as before.
+- **Where there is none.** A chat that offers no project modes (a remote chat, the Overseer, Sova's special
+  sessions) offers none of these either, and no profile, automation or default can name one.
+
+## §chat.mode-menu/extension-mode-owner — A chat remembers the extension its mode came from
+
+A chat that turns on an extension's mode remembers the extension's id, never its folder or path. So the chat goes
+on with the mode wherever the extension lives.
+
+- **Moving it.** Once you point the extension at another folder and approve it (**Choose Folder**,
+  §app.extensions/loader), open chats, reopened chats and helpers run the mode from the new folder, with no switch
+  off and on and no second approval of the mode.
+- **Worked out at each call.** Every call of the mode's tools, commands and hooks looks up the extension by its id
+  and runs only when it is active and its code as it stands is approved. A saved copy in a chat is never enough to run
+  anything.
+- **Another extension never inherits it.** A chat's mode belongs to that one id. A project's mode, yours, or another
+  extension's of the same name never takes its place in a chat that has it on.
+- **Project and personal modes are unchanged:** they keep the rules of §chat.mode-menu/project-modes and
+  §chat.mode-menu/personal-modes, folder and fingerprint included.
+
+## §chat.mode-menu/extension-mode-updates — When an extension with a mode changes, goes off or comes back
+
+What happens to an extension happens to its modes, in every chat that has one on: open, reopened, and the helpers
+they started. A mode applies in a chat or a helper only while its extension is on and your present approvals hold the very
+version that chat or helper has.
+
+- **It changed, not approved yet.** Once the extension reads Changed (§app.extensions/loader), its modes' tools,
+  commands and hooks run nothing, everywhere. A tool's call is refused, telling the model that the extension changed, which
+  file did (§app.extensions/whole-folder-approval), and that it waits for your approval in Settings → Extensions. Every file's size and times are compared
+  again just before a tool's, command's or hook's program starts, so an edit made while the call was being checked runs nothing. The mode stays on, with the instructions you approved, and
+  its row says why its tools are paused.
+- **You approve the update.** That one approval covers its modes too. Each mode you had approved stays approved at its
+  new version, one that had only instructions and now has tools included: the review names what it runs now. An approval that couldn't be written approves
+  no mode either: each stays as it was. A mode
+  never approved gains nothing from an update, whatever it now brings: nothing of it runs, and it still asks when you
+  turn it on. The review says of each you had approved: "You approved it before, so approving this covers it too: it is on
+  again in every chat that had it on." Hooks that waited for you
+  (§chat.mode-menu/project-mode-hooks) still wait. Every open chat with the mode on moves to the new instructions,
+  tools, commands and hooks by itself, for its next turn, with a hidden note telling the model what changed. Nobody
+  turns the mode off and on. An update approved during a reply waits for that chat's next turn: until then a tool it changed
+  refuses there, and one in the same form runs the updated program.
+- **In development mode** (§app.extensions/dev-mode) the edit Sova accepts by itself does what your approval of an update does:
+  a mode you had approved moves on in every chat and helper as above, one you never approved still asks, and hooks that waited for you still
+  wait. A tool, command or hook called right after an edit waits up to 8 s for Sova to accept it, then runs the edited program.
+  Only past that is it refused, saying the extension was edited a moment ago and to try again. When Sova has already found that it can't take the edit,
+  the call is refused at once, with the reason the row gives. **Stop** ends a tool's wait at once. The old code never runs meanwhile.
+- **A helper already at work** keeps the tools it started with. A call runs the updated program while the extension
+  still offers that tool in the same form: the same name, description and parameters. Otherwise it runs nothing and
+  says to start a new helper. Its instructions stay those it started with.
+- **Only the last 8 approved versions of a mode are kept,** each edit to it accepted in development mode being one. A helper whose own version is older has nothing of the mode any more, and
+  needs a new helper; a chat's moves to the approved version at its next turn, and while the extension reads Changed has nothing of it
+  until you approve.
+- **Turned off, or removed.** Its modes stop at once. In a chat the next call of its tools runs nothing. A reply already being
+  written keeps the mode's instructions until it ends; from the next turn the model has neither tools nor instructions, with a note that the mode is off; the menu no longer lists it. An open chat's mode button drops the name within the page's 15 s look at its extensions; a
+  linked computer's chat does once you open its menu or send a message there. A chat reopened meanwhile, and a helper started or resumed meanwhile, gets nothing of it. A helper already
+  running has its tools refused at once, and at its next step is told that the extension is off, so the mode no longer applies, and to stop following it. The words come
+  with its next tool result, or in a hidden note with the next message it is sent. It is told the same way to follow the mode again,
+  but only once the mode applies again and the very version it was given is approved; otherwise its tools stay refused, and
+  the approved version needs a new helper. The words it has already read stay in its conversation: Sova can tell it to drop them, not
+  take them back.
+- **Turned on again.** Off is withheld, not forgotten: each chat that had the mode on has it on again from its next
+  turn, at the version now approved, and its mode button says so as it follows the extensions; a sleeping chat's says it once the
+  chat wakes. If you turned on another mode of the same id there while the extension was off, that
+  one has taken its place in that chat for good.
+- **Removed, then added again.** Its modes wait for your approval (§chat.mode-menu/extension-mode-removed).
+- **The mode went away.** An approved update that no longer has the mode leaves a chat's row saying so, with nothing running,
+  until it is turned off there. A helper already running is told that the extension no longer has the mode, never that
+  the extension is off.
+- **Folder Not Found** and **Needs a Newer Sova** are off, for a mode.
+
+## §chat.mode-menu/extension-mode-removed — After an extension with a mode is removed and added again
+
+**Remove** forgets that you approved the extension's modes. So nothing of a mode from before a Remove comes back by itself, in
+any chat or helper, whatever is added later under the same id: the same extension, another version, one that is edited
+afterwards, or one that lacks the mode or has it broken.
+
+- **It waits.** Each chat that had the mode on still remembers it, but its mode button doesn't name it, and the model has neither its
+  instructions nor its tools. Its row in the menu is off and reads "Waits for your approval: it runs {n} tools. Approving it
+  turns it on again in every chat that had it on." (only instructions: "it gives the model instructions"). While the new
+  extension reads Changed, the row says that instead. When the new extension lacks the mode or has it broken, there is no row.
+- **One approval, every chat.** Approve it in any chat's menu and it is on again, from the next turn, in every chat that had it on, at
+  the version you approved. The Overseer's turn-on approves it too (§app.overseer/tools). It is said where the approval is asked, in
+  the menu's panel and in the refusal another caller gets: "If other chats had {id} on, this approval turns it on again
+  there." Other open chats' mode buttons say so at once, a sleeping chat's once it wakes.
+- **Approving an update** of the new extension brings the mode back only if you had approved the mode since the Remove.
+- **During a reply.** The reply being written keeps the instructions it began with, but a tool of the removed version runs
+  nothing, even when the new one has it in the same form. It runs again only if you approve that very version.
+- **A helper already at work** stops for good unless you approve the very version it was given. One that made no step while the
+  extension was gone is told why the mode no longer applies: it isn't approved, or the extension no longer has it.
+- **Dropping it.** Switching other modes in a chat leaves the waiting one waiting. `/mode {id} off` drops it from that chat
+  (§chat.mode-menu/typed-commands). **Approve Hooks** approves nothing for it.
+- **On the page.** An open chat's button follows the page's 15 s look at its extensions. After a Remove and an Add between two looks it can
+  go on naming the mode until you send a message there or open its menu; nothing of the mode runs meanwhile.
 
 ## §chat.mode-menu/memory-panel — The memory row and its Memory type panel
 
@@ -1073,10 +1217,12 @@ exactly what the menu's same switch does, with its refusals (§chat.mode-menu/ho
   on|off`** does the same for align. `/mode memory on` is refused with "memory is turned on from a
   Sova chat's mode menu" (§chat.memory/where); `/mode memory off` works.
 - **`/mode project:<id> on|off`** (or without `on|off`, to toggle) does the same for a project mode or
-  one of your personal modes (§chat.mode-menu/personal-modes); the bare id works too when no built-in
-  mode has that name. A broken one is refused with its problem. One with tools, commands or hooks
-  turns on only when that exact version is already approved; otherwise it is refused, pointing at
-  the mode menu: typing never approves.
+  one of your personal modes (§chat.mode-menu/personal-modes) or one an extension brings
+  (§chat.mode-menu/extension-modes); the bare id works too when no built-in
+  mode has that name. A broken one is refused with its problem. One with tools, commands or hooks,
+  and any mode an extension brings, turns on only when that exact version is already approved; otherwise it is refused, pointing at
+  the mode menu: typing never approves. The bare name of an extension's mode this chat had on, while the extension is off or the mode waits
+  for your approval (§chat.mode-menu/extension-mode-removed), answers as `on` does and never turns it off; `off` drops it.
 - **`/mode strict on|off`** (§chat.mode-menu/strict) and **`/mode subagents <id|name>`**, which pins
   this chat's helpers to a profile this computer lists (a library profile, named as screens show it,
   or a built-in one, §chat.subagent-profiles/builtins) by id or name, as the Overseer's
@@ -1116,7 +1262,7 @@ in its own chats (§chat.mode-menu/sova-runs-modes) and keeps no promise for it 
 ## §chat.mode-menu/sova-runs-modes — Sova runs every chat's modes
 
 Sova runs every chat's modes itself: the major modes (Delegate, Create, strict), the built-in minor
-modes, project modes and personal modes, from one list, and what of them reaches the chat's
+modes, project modes, personal modes and the modes extensions bring, from one list, and what of them reaches the chat's
 workers. There is no switch for it and no other way: Sova ships no pi mode extension, and an older
 Sova's copy of it never loads in a Sova chat or its workers.
 

@@ -1,4 +1,134 @@
 {
+  "§app.extensions/approved-start": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/program",
+      "§app.extensions/loader",
+      "§app.extensions/dev-mode",
+      "§design.copy-deck/settings-extensions"
+    ],
+    "code": [
+      "server/extension-loader.ts",
+      "server/extension-program.ts",
+      "server/extension-routes.ts",
+      "server/extension-gate.ts",
+      "server/extension-fingerprint.ts",
+      "docs/customization.md",
+      "server/extension-approved-start.integration.test.ts"
+    ]
+  },
+  "§app.extensions/asker": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/serving",
+      "§app.extensions/backend-key",
+      "§app.access/callers",
+      "§app.access/your-click",
+      "§chat.transcript-cards/answering"
+    ],
+    "code": [
+      "server/extension-asker.ts",
+      "server/extensions.ts",
+      "server/extension-sender.ts",
+      "server/session-senders.ts",
+      "server/page-only.ts",
+      "server/app.ts",
+      "server/ws.ts",
+      "shared/extension-contract.ts",
+      "docs/customization.md",
+      "server/extension-asker.test.ts",
+      "server/extension-asker.integration.test.ts",
+      "server/extension-pass-chat.integration.test.ts",
+      "server/chat-router-up.test.helper.ts"
+    ]
+  },
+  "§app.extensions/author-check": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/folder",
+      "§app.extensions/program",
+      "§app.extensions/offers",
+      "§app.extensions/loader",
+      "§app.extensions/author-check-start"
+    ],
+    "code": [
+      "scripts/extension-check.mjs",
+      "scripts/extension-check/read.mjs",
+      "scripts/extension-check/run.mjs",
+      "scripts/extension-check/copies.mjs",
+      "scripts/extension-check.test.ts",
+      "scripts/extension-check.integration.test.ts",
+      "scripts/extension-check.test.helper.ts",
+      "server/extension-folder.ts",
+      "server/extension-program-word.ts",
+      "docs/customization.md",
+      "scripts/extension-check/main.mjs",
+      "shared/commands-ext.ts",
+      "shared/commands-ext.test.ts",
+      "scripts/extension-check/places.mjs"
+    ]
+  },
+  "§app.extensions/author-check-start": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/author-check"
+    ],
+    "code": [
+      "scripts/extension-check/places.mjs",
+      "scripts/extension-check/copies.mjs",
+      "scripts/extension-check/main.mjs",
+      "scripts/extension-check/run.mjs",
+      "scripts/extension-check.test.ts",
+      "scripts/extension-check.integration.test.ts",
+      "scripts/extension-check.test.helper.ts",
+      "docs/customization.md"
+    ]
+  },
+  "§app.extensions/author-guide": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/folder",
+      "§app.extensions/program",
+      "§app.extensions/loader",
+      "§app.extensions/author-check",
+      "§app.extensions/records-on-update",
+      "§app.extensions/edit-ask",
+      "§app.extensions/check-chats",
+      "§chat.transcript-cards/answering",
+      "§app.extensions/ready-ask",
+      "§app.extensions/session-tab",
+      "§app.extensions/author-check-start",
+      "§app.extensions/offers",
+      "§chat.transcript-cards/updating-cards"
+    ],
+    "code": [
+      "docs/customization.md"
+    ],
+    "decisions": [
+      {
+        "id": "dec_f9a5cf4a-4836-4baa-af0f-242f5016ee8b",
+        "ask": "When an extension has something to tell you, should a card in the chat tell you, or only its tab?",
+        "at": "2026-12-23T21:38:29.639Z",
+        "recordedBy": "agent",
+        "basis": "stated",
+        "recordedByModel": "claude-opus-5-6",
+        "reason": "The aim is to make Sova extendable.",
+        "recommendation": "A card and the tab",
+        "rationale": "It is what you described: the buttons as a card in the chat. One card that updates and closes itself doesn't pile up while the agent works.",
+        "statement": "Each extension decides for itself: a card in the chat, its tab, or both."
+      }
+    ]
+  },
   "§app.extensions/backend-key": {
     "kind": "behavior",
     "requires": [
@@ -101,6 +231,106 @@
       "server/usage-export.test.ts"
     ]
   },
+  "§app.extensions/check-chat-end": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/check-chats",
+      "§app.events/names"
+    ],
+    "code": [
+      "server/check-chats.ts",
+      "server/check-chats-routes.ts",
+      "shared/check-chats.ts",
+      "server/events.ts",
+      "docs/customization.md",
+      "server/check-chats.test.ts",
+      "server/check-chats.integration.test.ts",
+      "server/events.test.ts",
+      "server/session-scan.ts",
+      "server/sessions-index.ts"
+    ]
+  },
+  "§app.extensions/check-chats": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/backend-key",
+      "§app.extensions/not-you",
+      "§app.extensions/name-badge",
+      "§app.session-list/ordinary-surfaces",
+      "§app.insights/usage-ledger",
+      "§chat/profiles",
+      "§app.events/names",
+      "§app.extensions/check-chat-end",
+      "§app.transport/start",
+      "§app.extensions/edit-refused",
+      "§app.extensions/plus-menu"
+    ],
+    "code": [
+      "server/check-chats.ts",
+      "server/check-chats-routes.ts",
+      "server/check-chat-loadout.ts",
+      "server/sealed-start.ts",
+      "shared/check-chats.ts",
+      "shared/quiet-chats.ts",
+      "server/chat-manager.ts",
+      "server/harness/pi/open.ts",
+      "pi-config/extensions/subagents/worker-host.ts",
+      "server/session-prompt.ts",
+      "server/sessions-index.ts",
+      "server/events.ts",
+      "server/app.ts",
+      "server/index.ts",
+      "shared/protocol.ts",
+      "shared/profiles.ts",
+      "shared/extension-contract.ts",
+      "server/commands-inventory/scan.ts",
+      "src/components/SessionView.tsx",
+      "src/components/ChatView.tsx",
+      "src/design/base.css",
+      "docs/customization.md",
+      "server/check-chats.test.ts",
+      "server/check-chats.integration.test.ts",
+      "server/quiet-chats-sites.test.ts",
+      "server/events.test.ts",
+      "server/check-chat-helpers.test.ts",
+      "server/chat-workers.ts",
+      "server/chat-host.ts",
+      "server/harness/pi/own-code.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "server/auto-resume.ts",
+      "server/schedule-routes.ts",
+      "src/lib/palette.ts",
+      "server/chat-workers.test.ts",
+      "server/auto-resume.test.ts",
+      "server/session-scan.ts",
+      "server/session-fork-routes.ts",
+      "server/session-fork-routes.test.ts",
+      "server/session-offers.ts",
+      "server/session-offers.test.ts",
+      "server/harness/pi/mcp.integration.test.ts",
+      "server/edit-ask-with-ext-modes.integration.test.ts",
+      "server/extension-cards.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_63b42099-bdb3-4cd9-84ff-e8d29eaeff5a",
+        "ask": "When one extension blocks an edit made by another extension's background check, should you be able to let that edit through?",
+        "chosenOption": "Offer it",
+        "recommendation": "Offer it",
+        "rationale": "It works the same in every chat, and only your own press can ever let an edit through.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T11:16:00.077Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Offer it"
+      }
+    ]
+  },
   "§app.extensions/design-css": {
     "kind": "behavior",
     "requires": [
@@ -112,7 +342,10 @@
       "server/index.ts",
       "server/app.ts",
       "public/sw.js",
-      "vite.config.ts"
+      "vite.config.ts",
+      "scripts/drawing-module.ts",
+      "server/spa-assets.test.ts",
+      "server/drawing-module-browser.integration.test.ts"
     ]
   },
   "§app.extensions/dev-mode": {
@@ -122,7 +355,10 @@
       "§app.extensions/loader",
       "§app.extensions/program",
       "§app.extensions/folder",
-      "§app.access/your-click"
+      "§app.access/your-click",
+      "§chat.mode-menu/extension-mode-updates",
+      "§app.extensions/whole-folder-approval",
+      "§app.extensions/approved-start"
     ],
     "code": [
       "server/extension-dev.ts",
@@ -140,7 +376,9 @@
       "server/settings-proof/read-point-extension-dev.test.ts",
       "server/settings-proof/read-points.test.helper.ts",
       "server/settings-owners/stores/extension-dev.test.helper.ts",
-      "server/settings-readers/readers/extension-dev.test.helper.ts"
+      "server/settings-readers/readers/extension-dev.test.helper.ts",
+      "server/modes/extension-modes-dev.integration.test.ts",
+      "server/extension-approved-start.integration.test.ts"
     ],
     "evidence": "reviewed"
   },
@@ -151,7 +389,9 @@
     "requires": [
       "§app.extensions/dev-mode",
       "§app.extensions/page",
-      "§design.copy-deck/settings-extensions-page"
+      "§design.copy-deck/settings-extensions-page",
+      "§app.extensions/session-tab",
+      "§app.extensions/dev-tool"
     ],
     "code": [
       "src/components/ExtensionView.tsx",
@@ -169,7 +409,12 @@
       "src/lib/ext-follow.browser.test.ts",
       "src/lib/extension-reloads.browser.test.ts",
       "server/extension-dev.test.ts",
-      "docs/customization.md"
+      "docs/customization.md",
+      "src/lib/session-ext-tab.ts",
+      "src/components/SessionExtTab.tsx",
+      "src/lib/session-ext-tab.browser.test.ts",
+      "server/extension-dev-tab-browser.integration.test.ts",
+      "src/components/SessionPane.tsx"
     ]
   },
   "§app.extensions/dev-tool": {
@@ -202,6 +447,175 @@
     ],
     "evidence": "reviewed"
   },
+  "§app.extensions/drawings": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/design-css",
+      "§app.extensions/page",
+      "§chat/markdown",
+      "§chat.markdown/visuals"
+    ],
+    "code": [
+      "src/drawing/drawing.tsx",
+      "src/drawing/drawing.css",
+      "src/drawing/left-out.ts",
+      "scripts/drawing-module.ts",
+      "vite.config.ts",
+      "server/app.ts",
+      "src/components/Markdown.tsx",
+      "src/components/PageRegions.tsx",
+      "src/components/LinkContextMenu.css",
+      "src/lib/markdown.ts",
+      "src/lib/link-open.ts",
+      "docs/customization.md",
+      "src/drawing/left-out.test.ts",
+      "server/drawing-module-browser.integration.test.ts",
+      "server/spa-assets.test.ts",
+      "src/lib/outside-sova.ts",
+      "src/components/LinkContextMenu.tsx",
+      "src/lib/link-menu.ts",
+      "src/vis/kinds/chart/memory.ts",
+      "src/vis/kinds/frame/height.ts",
+      "src/lib/link-menu.test.ts",
+      "src/vis/kinds/chart/memory.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_77045af1-7b30-4613-a6a3-94c2160c4cf6",
+        "ask": "In an extension's own tab, may guided tours and lookbooks appear as plain text for now, while all other drawings appear as pictures?",
+        "chosenOption": "Fine for now",
+        "recommendation": "Fine for now",
+        "rationale": "An extension like the ones planned needs flowcharts and timelines, not tours or lookbooks, and adding them later breaks nothing.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "stated",
+        "reason": "Tours, lookbooks and drawing types added by a project or another extension are out of scope; an extension that wants its own drawing types provides them itself, and Sova's other drawings are enough.",
+        "recordedBy": "agent",
+        "at": "2026-12-23T09:56:53.662Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Fine for now"
+      }
+    ]
+  },
+  "§app.extensions/edit-ask": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/folder",
+      "§app.extensions/loader",
+      "§app.extensions/program",
+      "§app.extensions/edit-refused",
+      "§app.extensions/read-again",
+      "§chat.mode-menu/extension-modes",
+      "§chat.mode-menu/extension-mode-updates"
+    ],
+    "decisions": [
+      {
+        "id": "dec_a4eb33da-976d-4cfc-aae7-6e77300f25b4",
+        "ask": "Should this chat also let an extension stop an agent's edit before it is made?",
+        "chosenOption": "Add it now",
+        "recommendation": "Leave it out for now",
+        "rationale": "Flagging early gives you most of the benefit without slowing every edit. The landing check still stops the branch however a file was changed, and this can be added later.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-22T23:06:44.695Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Add it now"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-22T23:25Z",
+      "source": "pi-session:01a29ec4-2c6a-767f-92ca-915807b95cf1#4ce4d58d"
+    },
+    "code": [
+      "server/edit-ask.ts",
+      "server/edit-ask-live.ts",
+      "server/edit-ask-paths.ts",
+      "server/edit-ask-port.ts",
+      "shared/edit-asks.ts",
+      "shared/extension-asks.ts",
+      "server/harness/pi/edit-ask.ts",
+      "server/chat-manager.ts",
+      "server/chat-host.ts",
+      "server/chat-runtime/host.ts",
+      "server/chat-handle-remote.ts",
+      "shared/chat-runtime-wire.ts",
+      "server/extension-loader.ts",
+      "server/index.ts",
+      "src/lib/extensions-settings.ts",
+      "src/components/ExtensionsSettings.tsx",
+      "src/components/EditMarks.tsx",
+      "shared/extension-contract.ts",
+      "docs/customization.md",
+      "server/edit-ask.test.ts",
+      "server/edit-ask.integration.test.ts",
+      "server/harness/pi/edit-ask.test.ts",
+      "server/extension-asks.test.ts",
+      "shared/chat-runtime.ts",
+      "server/chat-runtime/mirror.ts",
+      "server/modes/engine.ts",
+      "server/edit-ask.integration.fixture.ts",
+      "server/edit-ask-with-ext-modes.integration.test.ts",
+      "server/modes/extension-modes.ts",
+      "server/modes/registry.ts",
+      "server/modes/extension-modes.integration.test.ts"
+    ]
+  },
+  "§app.extensions/edit-refused": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/edit-ask",
+      "§app.access/your-click",
+      "§app.settings-dialog/extensions",
+      "§chat.transcript/transcript-items"
+    ],
+    "code": [
+      "server/edit-ask.ts",
+      "server/edit-marks.ts",
+      "server/extension-edits.ts",
+      "server/extension-routes.ts",
+      "server/page-only.ts",
+      "server/mesh/access.ts",
+      "server/harness/pi/edit-ask.ts",
+      "server/index.ts",
+      "shared/edit-asks.ts",
+      "src/components/EditMarks.tsx",
+      "src/components/ToolCard.tsx",
+      "src/components/Thread.tsx",
+      "src/components/BuiltinKinds.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/WatchView.tsx",
+      "src/components/SubagentPane.tsx",
+      "src/lib/edit-marks.ts",
+      "src/lib/helper-refusal-row.ts",
+      "src/lib/transcript-kinds.ts",
+      "src/App.tsx",
+      "src/design/base.css",
+      "src/lib/extensions-parts.ts",
+      "shared/settings/extensions.ts",
+      "server/edit-ask.test.ts",
+      "server/edit-ask.integration.test.ts",
+      "server/harness/pi/edit-ask.test.ts",
+      "src/lib/edit-marks.browser.test.ts",
+      "server/chat-host.ts",
+      "server/edit-ask-live.ts",
+      "server/edit-allow-browser.integration.test.ts",
+      "server/edit-ask-browser.test.helper.ts",
+      "server/extension-loader.ts",
+      "server/chat-homes/records.ts",
+      "server/extension-update-browser.integration.test.ts",
+      "server/settings-owners/stores/extension-edits.test.helper.ts",
+      "server/settings-proof/read-point-extension-edits.test.ts",
+      "server/settings-readers/readers/extension-edits.test.helper.ts",
+      "server/extension-loader.test.ts"
+    ]
+  },
   "§app.extensions/folder": {
     "kind": "behavior",
     "authority": "accepted",
@@ -219,7 +633,12 @@
       "server/extension-views.ts",
       "server/extension-loader.test.ts",
       "docs/customization.md",
-      "pi-config/extensions/mode/create/extensions.md"
+      "pi-config/extensions/mode/create/extensions.md",
+      "server/modes/extension-modes.ts",
+      "shared/extension-asks.ts",
+      "server/extension-asks.test.ts",
+      "server/extension-folder.ts",
+      "shared/commands-ext.ts"
     ],
     "agreed": {
       "by": "user",
@@ -230,7 +649,9 @@
   "§app.extensions/list": {
     "kind": "behavior",
     "requires": [
-      "§app.extensions/manifest"
+      "§app.extensions/manifest",
+      "§app.extensions/session-tab",
+      "§app.extensions/dev-page"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -242,6 +663,10 @@
       "shared/protocol.ts",
       "src/lib/api.ts",
       "server/extension-loader.test.ts",
+      "server/extension-gate.ts",
+      "server/extension-loader.ts",
+      "server/extension-update-browser.integration.test.ts",
+      "server/edit-ask-browser.test.helper.ts",
       "server/extension-dev.ts"
     ],
     "agreed": {
@@ -383,7 +808,8 @@
       "§app.extensions/backend-key",
       "§app.access/your-click",
       "§app.mcp/approval",
-      "§chat.transcript-cards/trust"
+      "§chat.transcript-cards/trust",
+      "§app.extensions/approved-start"
     ],
     "code": [
       "server/extension-loader.ts",
@@ -411,8 +837,15 @@
       "server/extension-link-trust.test.ts",
       "server/extension-program.ts",
       "server/extension-program-named.integration.test.ts",
+      "server/extension-mode-approvals.ts",
+      "server/modes/extension-modes.ts",
+      "server/extension-loader-refusal.ts",
+      "server/modes/extension-modes.integration.test.ts",
       "server/extension-dev.ts",
-      "server/extension-dev.test.ts"
+      "server/extension-dev.test.ts",
+      "server/extension-approved-start.integration.test.ts",
+      "pi-config/extensions/mode/project-tools-approval.ts",
+      "server/modes/extension-modes-dev.integration.test.ts"
     ],
     "agreed": {
       "by": "the user",
@@ -523,7 +956,9 @@
       "server/extension-doors.test.ts",
       "server/extension-openings.integration.test.ts",
       "server/owner-request-chat.test.ts",
-      "server/merge-queue-ui.integration.test.ts"
+      "server/merge-queue-ui.integration.test.ts",
+      "server/check-chats.ts",
+      "server/check-chats.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -562,7 +997,9 @@
       "server/new-session-tab-browser.integration.test.ts",
       "shared/mesh-id.ts",
       "src/lib/start-session.test.ts",
-      "examples/extensions/new-session-tab/README.md"
+      "examples/extensions/new-session-tab/README.md",
+      "src/lib/ext-ask.ts",
+      "src/lib/ext-tab-id.ts"
     ],
     "agreed": {
       "by": "user",
@@ -599,13 +1036,33 @@
       "server/extension-cards.test.ts",
       "server/extension-openings.integration.test.ts",
       "server/extension-routes.ts",
-      "server/extension-link-trust.test.ts"
+      "server/extension-link-trust.test.ts",
+      "shared/quiet-chats.ts",
+      "server/check-chats.integration.test.ts"
     ],
     "agreed": {
       "by": "omar",
       "at": "2026-11-27T19:29Z",
       "source": "pi-session:01a21e43-3887-76d0-807e-b8d7c390416a#0e50851f"
     }
+  },
+  "§app.extensions/offered-text": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.transcript-cards/view-api",
+      "§chat.worktrees/land-own-word"
+    ],
+    "code": [
+      "src/lib/offered-text.ts",
+      "pi-config/extensions/worktrees/land-word.ts",
+      "src/lib/card-view-host.ts",
+      "docs/customization.md",
+      "src/lib/card-view-host.test.ts",
+      "pi-config/extensions/worktrees/landing.test.ts",
+      "server/pick-line-landing.test.ts"
+    ]
   },
   "§app.extensions/offers": {
     "kind": "behavior",
@@ -692,7 +1149,8 @@
     "requires": [
       "§app.extensions/name-badge",
       "§app.extensions/trust",
-      "§app.extensions/serving"
+      "§app.extensions/serving",
+      "§design.copy-deck/your-click"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -702,12 +1160,63 @@
       "docs/customization.md",
       "server/extension-sender.ts",
       "server/extension-doors.ts",
-      "server/extension-openings.integration.test.ts"
+      "server/extension-openings.integration.test.ts",
+      "server/page-only.ts",
+      "server/create-mode-chat.test.ts"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-11-06T21:52Z",
       "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#c412bec1"
+    }
+  },
+  "§app.extensions/plus-menu": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/offers",
+      "§app.extensions/session-menu",
+      "§app.commands/extension-commands",
+      "§chat.composer/composer-flyout",
+      "§app.merge-queue/chats",
+      "§app.extensions/check-chats"
+    ],
+    "code": [
+      "src/lib/plus-menu.ts",
+      "src/lib/menu-place.ts",
+      "src/components/ComposerMenu.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/ExtensionsSettings.tsx",
+      "src/lib/extensions-settings.ts",
+      "server/extension-description.ts",
+      "shared/extension-loader.ts",
+      "shared/extension-offers.ts",
+      "docs/customization.md",
+      "src/lib/plus-menu.test.ts",
+      "src/lib/menu-place.test.ts",
+      "server/extension-offers-menu.test.ts",
+      "server/message-box-extensions-browser.integration.test.ts",
+      "server/extension-update-browser.integration.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_c9be13ef-7743-4101-b7c9-f75fc08a3ed0",
+        "ask": "May an extension still add its own entries to the menu behind the + button beside the message box?",
+        "at": "2026-12-23T21:38:29.639Z",
+        "recordedBy": "agent",
+        "basis": "accepted-recommendation",
+        "recordedByModel": "claude-opus-5-6",
+        "recommendation": "Keep them",
+        "rationale": "They are invisible until you ask for them, so they don't clutter the box you want clean.",
+        "chosenOption": "Keep them",
+        "statement": "Keep them"
+      }
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-12-23T22:05Z",
+      "source": "pi-session:01a2a1f9-a389-72f0-bf7b-fb2e39281836#c6c2d46a"
     }
   },
   "§app.extensions/program": {
@@ -718,7 +1227,8 @@
       "§app.extensions/loader",
       "§app.extensions/backend-key",
       "§app.extensions/list",
-      "§app.project-services/supervisor"
+      "§app.project-services/supervisor",
+      "§app.extensions/approved-start"
     ],
     "code": [
       "server/extension-program.ts",
@@ -731,8 +1241,11 @@
       "server/extension-loader.ts",
       "server/extension-program.test.ts",
       "server/extension-program-named.integration.test.ts",
+      "server/extension-keys.ts",
+      "server/extension-program-word.ts",
       "server/extension-fingerprint.ts",
-      "server/extension-dev-program.integration.test.ts"
+      "server/extension-dev-program.integration.test.ts",
+      "server/extension-approved-start.integration.test.ts"
     ],
     "agreed": {
       "by": "the user",
@@ -764,6 +1277,32 @@
         "recordedByModel": "claude-opus-5-6",
         "statement": "On the AI's reload or your Reload button"
       }
+    ]
+  },
+  "§app.extensions/read-again": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/backend-key",
+      "§app.extensions/offers",
+      "§app.extensions/session-tab"
+    ],
+    "code": [
+      "server/extension-read-again.ts",
+      "shared/extension-read-again.ts",
+      "src/lib/read-again.ts",
+      "src/lib/session-feed.ts",
+      "server/index.ts",
+      "server/app.ts",
+      "shared/protocol.ts",
+      "server/commands-inventory/scan.ts",
+      "docs/customization.md",
+      "server/extension-read-again.test.ts",
+      "src/lib/read-again.test.ts",
+      "src/lib/session-ext-tab.ts",
+      "src/lib/session-ext-tab.browser.test.ts",
+      "server/session-tab-browser.integration.test.ts"
     ]
   },
   "§app.extensions/reads-chats": {
@@ -801,6 +1340,96 @@
       "server/extension-reads-chats.test.ts",
       "docs/customization.md",
       "server/extension-dev-program.integration.test.ts"
+    ]
+  },
+  "§app.extensions/ready-ask": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/folder",
+      "§app.extensions/loader",
+      "§app.extensions/not-you",
+      "§chat.worktrees/ready-to-land",
+      "§chat.worktrees/check-caution",
+      "§chat.composer/land-confirm",
+      "§chat.merge-queue/requests",
+      "§app.extensions/read-again",
+      "§app.extensions/session-tab",
+      "§app.extensions/edit-ask"
+    ],
+    "code": [
+      "server/ready-ask.ts",
+      "server/ready-ask-live.ts",
+      "shared/ready-asks.ts",
+      "server/ready-to-land.ts",
+      "server/merge-readiness.ts",
+      "server/branch-marks.ts",
+      "server/merge-queue/card-note.ts",
+      "server/extension-loader.ts",
+      "server/index.ts",
+      "shared/extension-asks.ts",
+      "shared/extension-contract.ts",
+      "shared/protocol.ts",
+      "src/components/BranchCautions.tsx",
+      "src/components/WorktreesModal.tsx",
+      "src/components/MergeQueueTab.tsx",
+      "src/components/SessionList.tsx",
+      "src/lib/ready-mark.ts",
+      "src/lib/project-sessions.ts",
+      "src/lib/worktrees.ts",
+      "src/lib/extensions-settings.ts",
+      "src/app.css",
+      "docs/customization.md",
+      "server/ready-ask.test.ts",
+      "server/ready-ask.marks.test.ts",
+      "server/ready-ask.integration.test.ts",
+      "server/ready-ask-browser.integration.test.ts",
+      "src/lib/ready-mark.test.ts",
+      "src/components/LandAll.tsx",
+      "src/lib/land-all.ts",
+      "src/lib/open-extension-tab.ts",
+      "src/components/session-list.css",
+      "server/transcript-cards-note.ts",
+      "server/ready-ask-turn.test.ts",
+      "server/chat-manager.ts",
+      "src/lib/session-ext-tab.ts",
+      "src/lib/session-ext-tab-open.test.ts"
+    ]
+  },
+  "§app.extensions/records-on-update": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/program",
+      "§app.extensions/loader"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-22T23:22Z",
+      "source": "pi-session:01a29ec4-2c6a-767f-92ca-915807b95cf1#4ce4d58d"
+    },
+    "decisions": [
+      {
+        "id": "dec_e2a35a0c-0832-4cc7-b627-06d7e7055eda",
+        "ask": "When you approve an update to an extension that keeps its own records, who should save a copy of them first?",
+        "chosenOption": "The extension does it",
+        "recommendation": "The extension does it",
+        "rationale": "It knows when its records really change form, so it copies only then, and it can copy a busy database safely. Sova would have to copy everything at every approval. It can still be added to Sova later.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-22T23:06:44.695Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "The extension does it"
+      }
+    ],
+    "code": [
+      "server/extension-loader.ts",
+      "server/extension-program.ts",
+      "server/extension-keys.ts",
+      "server/extension-loader.test.ts"
     ]
   },
   "§app.extensions/row-chips": {
@@ -910,7 +1539,9 @@
       "server/extensions.test.ts",
       "server/extensions.integration.test.ts",
       "server/extension-keys.ts",
-      "server/extension-loader.integration.test.ts"
+      "server/extension-loader.integration.test.ts",
+      "server/extension-asker.ts",
+      "server/extension-asker.integration.test.ts"
     ],
     "agreed": {
       "by": "Omar (user)",
@@ -947,6 +1578,52 @@
       "at": "2026-11-18T22:28Z",
       "source": "pi-session:ef5674c8-a3ed-4137-8353-bc5db57a35a1#44aed81b"
     }
+  },
+  "§app.extensions/session-tab": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/offers",
+      "§app.extensions/serving",
+      "§app.extensions/page",
+      "§app.extensions/trust",
+      "§app.extensions/new-session-tab",
+      "§app.subagents-pane/tabs",
+      "§app.extensions/read-again",
+      "§app.extensions/dev-page"
+    ],
+    "code": [
+      "src/lib/session-ext-tab.ts",
+      "src/lib/ext-ask.ts",
+      "src/lib/ext-tab-id.ts",
+      "src/lib/open-extension-tab.ts",
+      "src/lib/pane-tabs.ts",
+      "src/lib/ns-ext-tab.ts",
+      "src/components/SessionExtTab.tsx",
+      "src/components/SessionPane.tsx",
+      "src/components/ExtensionView.tsx",
+      "src/App.tsx",
+      "src/extensions.css",
+      "src/lib/extensions-settings.ts",
+      "shared/extension-offers.ts",
+      "shared/protocol.ts",
+      "docs/customization.md",
+      "src/lib/session-ext-tab.browser.test.ts",
+      "src/lib/session-ext-tab-rule.test.ts",
+      "src/lib/pane-tabs.test.ts",
+      "server/session-tab-browser.integration.test.ts",
+      "shared/extension-contract.ts",
+      "src/lib/read-again.ts",
+      "src/lib/session-feed.ts",
+      "server/extension-update-browser.integration.test.ts",
+      "server/extensions.ts",
+      "server/extension-gate.ts",
+      "server/edit-ask-browser.test.helper.ts",
+      "src/components/BranchCautions.tsx",
+      "src/lib/session-ext-tab-open.test.ts",
+      "server/extension-dev-tab-browser.integration.test.ts"
+    ]
   },
   "§app.extensions/shown-labels": {
     "kind": "behavior",
@@ -995,6 +1672,35 @@
       "source": "pi-session:01a284b5-1bdc-7612-ad75-7ad65fc5b09d#2ae280f9"
     }
   },
+  "§app.extensions/tool-address": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/serving",
+      "§app.extensions/asker",
+      "§chat.mode-menu/project-modes",
+      "§chat.mode-menu/extension-modes"
+    ],
+    "code": [
+      "server/extension-pass.ts",
+      "server/extension-pass-port.ts",
+      "server/modes/tool-launch.ts",
+      "pi-config/extensions/mode/project-tools.ts",
+      "server/auth.ts",
+      "server/chat-handle.ts",
+      "server/chat-host.ts",
+      "server/chat-runtime/host.ts",
+      "shared/chat-runtime-wire.ts",
+      "server/extension-asker.ts",
+      "server/command-audit.ts",
+      "docs/customization.md",
+      "server/extension-pass.test.ts",
+      "server/extension-asker.integration.test.ts",
+      "server/modes/tool-launch.integration.test.ts",
+      "server/extension-pass-chat.integration.test.ts"
+    ]
+  },
   "§app.extensions/trust": {
     "kind": "behavior",
     "requires": [
@@ -1005,7 +1711,10 @@
     "code": [
       "src/components/ExtensionView.tsx",
       "server/extension-keys.ts",
-      "docs/customization.md"
+      "docs/customization.md",
+      "src/components/SessionExtTab.tsx",
+      "src/lib/session-ext-tab-rule.test.ts",
+      "AGENTS.md"
     ],
     "agreed": {
       "by": "Omar (user)",
@@ -1045,6 +1754,36 @@
       "src/lib/card-controls.ts",
       "src/components/TranscriptCard.tsx",
       "server/extension-views-changed.integration.test.ts"
+    ]
+  },
+  "§app.extensions/whole-folder-approval": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/loader",
+      "§app.extensions/program",
+      "§chat.mode-menu/extension-modes",
+      "§app.extensions/dev-mode",
+      "§app.extensions/approved-start"
+    ],
+    "code": [
+      "server/extension-fingerprint.ts",
+      "server/extension-loader.ts",
+      "server/modes/extension-modes.ts",
+      "docs/customization.md",
+      "server/modes/extension-modes.integration.test.ts",
+      "server/extension-gate.ts",
+      "server/extension-routes.ts",
+      "pi-config/extensions/mode/project-discovery.ts",
+      "src/lib/extensions-screen.ts",
+      "server/extension-loader.integration.test.ts",
+      "src/lib/extensions-screen.test.ts",
+      "pi-config/extensions/mode/project-format.ts",
+      "src/lib/extensions-states.test.helper.ts",
+      "server/extension-folder.ts",
+      "server/modes/extension-modes-dev.integration.test.ts",
+      "server/extension-dev.ts"
     ]
   },
   "§app/extensions": {

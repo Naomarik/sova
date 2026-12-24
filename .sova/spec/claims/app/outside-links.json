@@ -44,14 +44,14 @@
       "src/lib/link-menu.ts",
       "src/components/Markdown.tsx",
       "src/components/ContextMenu.tsx",
-      "src/app.css",
       "src/lib/link-reach.ts",
       "src/lib/link-networks.ts",
       "src/lib/link-reach.test.ts",
       "src/lib/api.ts",
       "shared/link-reach.ts",
       "src/components/ProjectServicesTab.tsx",
-      "src/components/ProjectsView.tsx"
+      "src/components/ProjectsView.tsx",
+      "src/components/LinkContextMenu.css"
     ]
   },
   "§app.outside-links/opening": {

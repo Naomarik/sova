@@ -1,4 +1,244 @@
 {
+  "§chat.worktrees/check-caution": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "d6f0fb34db89b5d56cf3ee17cd58ffa718009f4049d188ab7f6907349cb5fb17",
+    "wordsSha256": "cbfa18ee8c48239158ac12bedaed1274dde159c5e4537051e18b7adde0a1a995",
+    "files": [
+      {
+        "path": "server/merge-queue/queue-standing.test.ts",
+        "state": "present",
+        "sha256": "5a835acd5e464d238ca1277cf11647ad83cae97bd59ba348de7587a1bc3728ee"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/served.test.ts",
+        "state": "present",
+        "sha256": "91ebc821ce530ae095726e6cd500cc122ecceac8a2c722f32e15349c6e63ef4a"
+      },
+      {
+        "path": "server/merge-queue/served.ts",
+        "state": "present",
+        "sha256": "ef48431d3f42f72a155d593cd140b6a3c4e3f40806f1b7c1090bf215eeb3ae9f"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+      },
+      {
+        "path": "server/ready-to-land.mark.test.ts",
+        "state": "present",
+        "sha256": "e4ebb12b8705b3f3bdb992bc9798ce8b54f14325113a364853d726e527410421"
+      },
+      {
+        "path": "server/ready-to-land.ts",
+        "state": "present",
+        "sha256": "b4d91f44c190cc04ca21b09f62ced1388b16e1f6e3eb9e57b761dceb3be70e33"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "shared/ready-asks.ts",
+        "state": "present",
+        "sha256": "80104e3681491702d4908ddf9717b28dd985983244fde8a6c102e7aff0846d13"
+      },
+      {
+        "path": "src/components/BranchCautions.tsx",
+        "state": "present",
+        "sha256": "97c60c171b25dfff99f537005df64713c03ac3ebc21451e599b93f03be6534f1"
+      },
+      {
+        "path": "src/components/MergeQueueTab.tsx",
+        "state": "present",
+        "sha256": "46b565678713fde54c29765aed30e348992ae98400f0987efc2165f0e7df4229"
+      },
+      {
+        "path": "src/components/SessionList.tsx",
+        "state": "present",
+        "sha256": "fe67dab1f086b58e22ef993694cf551cc595bf1b28e9fed0155c7cb86a79a941"
+      },
+      {
+        "path": "src/components/WorktreesModal.tsx",
+        "state": "present",
+        "sha256": "073e9c1bd6462bc002f52d401a206164118baa7215df5e55c95a464b5ada9dc9"
+      },
+      {
+        "path": "src/lib/project-sessions.test.ts",
+        "state": "present",
+        "sha256": "e644609daaa62aee9fd860427805fb912fec417011edaff30e36ee3608cc3867"
+      },
+      {
+        "path": "src/lib/project-sessions.ts",
+        "state": "present",
+        "sha256": "d4af82aca46fd51884dc21249b9ae7ca74ed5b76e9875c50f2b631cd9ebe1a77"
+      },
+      {
+        "path": "src/lib/ready-mark.test.ts",
+        "state": "present",
+        "sha256": "72b30c62f265d42b892b95762768458a392d153fd7bca973ea31c1e675d2d972"
+      },
+      {
+        "path": "src/lib/ready-mark.ts",
+        "state": "present",
+        "sha256": "8ed50afc7d41f146635ae15c82c7f1badfe5cbfa53cda8f948e6791fc8adc769"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
+      }
+    ],
+    "note": "Compared the changed words with the code. Unit tests cover the caution; that Land All's question repeats it was read in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.worktrees/land-own-word": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "209c71f872e3e8bfec545eee4efc94cbd86293c0a1770ea051d50927bb59bc66",
+    "wordsSha256": "e71cc31d25717bd2c1e7d71d3ee3f5f32232d0bd829deafa15b23e09dc0b1146",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/index.test.ts",
+        "state": "present",
+        "sha256": "9ef3aea7ef235c6de02e8586ec8f40513e58427426fbddaa182b3666a4349533"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/index.ts",
+        "state": "present",
+        "sha256": "d6096cd6a71c5e3521cf1e272e6e766d76b6e694e249deb0145a1775c0ac59a6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/land-word.ts",
+        "state": "present",
+        "sha256": "fd5165e2c1ffac3259540451719dc7dce6aa57f9b074794758f8b9a2794fee70"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.test.ts",
+        "state": "present",
+        "sha256": "25cfbe99be83934c601d40697ce9c80f97b3baa8c466096e5eda3c3e45f59c31"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.ts",
+        "state": "present",
+        "sha256": "f9e0a940724771c3f68bf0108adee51f419f33f1c958867d7f07fe58fa2ee624"
+      },
+      {
+        "path": "server/held-note-landing.test.ts",
+        "state": "present",
+        "sha256": "2de122d2e6c31cbbe377e0803af43f4846fe921ac6fa2ec452728ca8505f44d7"
+      },
+      {
+        "path": "server/merge-queue/typed-word.test.helper.ts",
+        "state": "present",
+        "sha256": "f25ef2a7db579834d5a6c42abd0755817ec76517d8cbc0790ab2aa6e67d992f7"
+      },
+      {
+        "path": "server/merge-queue/typed-word.test.ts",
+        "state": "present",
+        "sha256": "984bf7783bafa5eee994ce420ea8140770935d36fded14d88deb987610acb93a"
+      },
+      {
+        "path": "server/merge-queue/typed-word.ts",
+        "state": "present",
+        "sha256": "c4ab0d9a10bd6cca66b32188e09e7befa8f825455ca5923aa827c28b345ee085"
+      },
+      {
+        "path": "server/overseer-markers.test.ts",
+        "state": "present",
+        "sha256": "3ac3531c405da6c2300ea13650e5d79de34289bb3da9ece9dbbb7722694803ea"
+      },
+      {
+        "path": "server/pick-line-landing.test.ts",
+        "state": "present",
+        "sha256": "d0d408ac8bbb91c841992d4f493aa9d6d4dc7cce83dfe185e75372aa23bc9e19"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover that a line from a pick is no go-ahead and no waiver, with the lines Sova really writes. Not tried: a real landing. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.worktrees/land-set": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "a34367218d72abcf72d8406782681a650236d80bcf24404427bcf2b65de6a7a0",
+    "wordsSha256": "da545cb45d0d46f8500d7cda49ea37865bae332a5f38e0f133213b80c1f1cbf7",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/index.test.ts",
+        "state": "present",
+        "sha256": "9ef3aea7ef235c6de02e8586ec8f40513e58427426fbddaa182b3666a4349533"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/index.ts",
+        "state": "present",
+        "sha256": "d6096cd6a71c5e3521cf1e272e6e766d76b6e694e249deb0145a1775c0ac59a6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/land-word.ts",
+        "state": "present",
+        "sha256": "fd5165e2c1ffac3259540451719dc7dce6aa57f9b074794758f8b9a2794fee70"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.integration.test.ts",
+        "state": "present",
+        "sha256": "836314ba5763f16281c0373c96035c3c80209c628ea8f233acbc9816a4ae0835"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.test.ts",
+        "state": "present",
+        "sha256": "25cfbe99be83934c601d40697ce9c80f97b3baa8c466096e5eda3c3e45f59c31"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.ts",
+        "state": "present",
+        "sha256": "f9e0a940724771c3f68bf0108adee51f419f33f1c958867d7f07fe58fa2ee624"
+      },
+      {
+        "path": "server/merge-queue/ingest-typed.test.ts",
+        "state": "present",
+        "sha256": "4397fe68cf896f35c0e04ecc021e6ab577f901970bd8a284aa0d5ca516261d43"
+      },
+      {
+        "path": "server/merge-queue/ingest.ts",
+        "state": "present",
+        "sha256": "5acdf9d90c597df622dbc724d8d4873129db5b029fd8ec9f2f12cba7f4bb3451"
+      },
+      {
+        "path": "server/merge-queue/typed-check.ts",
+        "state": "present",
+        "sha256": "b016b6d433a2195a6674ec648865b43c4e8516a9f3a285dc19a0fe6b789068d7"
+      },
+      {
+        "path": "server/merge-queue/typed-word.test.helper.ts",
+        "state": "present",
+        "sha256": "f25ef2a7db579834d5a6c42abd0755817ec76517d8cbc0790ab2aa6e67d992f7"
+      },
+      {
+        "path": "server/merge-queue/typed-word.test.ts",
+        "state": "present",
+        "sha256": "984bf7783bafa5eee994ce420ea8140770935d36fded14d88deb987610acb93a"
+      },
+      {
+        "path": "server/merge-queue/typed-word.ts",
+        "state": "present",
+        "sha256": "c4ab0d9a10bd6cca66b32188e09e7befa8f825455ca5923aa827c28b345ee085"
+      }
+    ],
+    "note": "Only the list of code files changed. The reading of your go-ahead to land moved to a file of its own; the landing tests cover it. The text was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§chat.worktrees/readiness": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",
@@ -223,6 +463,321 @@
       }
     ],
     "note": "Restart-pending wording follows the same rule as the merge thread: tests, test helpers and the test-only typing fixture never ask for a restart; checked against server/restart-paths.ts and server/restart-paths.test.ts at 1c6450662."
+  },
+  "§chat.worktrees/ready-to-land": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "031dd6f82410f88edd3103c835f41e15d25fa7dfcb15bd7e5f0473198437eede",
+    "wordsSha256": "39551cdfe3f8b9cac88ee5925e222a34af138f62513d8751ca6a3e65c7e4383f",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/mark.ts",
+        "state": "present",
+        "sha256": "06e14cc9aae21d38152e3be1b8fef27a2cbb71ffacc9b6ee1a04cda90aa69faa"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/docs-preview.ts",
+        "state": "present",
+        "sha256": "7cfc91d0b7715c49a30317d9d23c72629f0a4d6111e152274dd8e375e541dab4"
+      },
+      {
+        "path": "server/merge-queue/queue-newest-blocked.test.ts",
+        "state": "present",
+        "sha256": "019cae4a7a44987ce1848ace5b4d0402963ffcbf9aed4d83a3394526e2cfae3a"
+      },
+      {
+        "path": "server/merge-queue/queue.test.ts",
+        "state": "present",
+        "sha256": "945e5470e5dca8e890a2bb5857ede9c260955ad40860fe07a148f115bcd55c6d"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/scenarios-approval.integration.test.ts",
+        "state": "present",
+        "sha256": "d1102121a5516cef84fd4bf61f9a63dbdc3804dab8271cee3319e93d45d9250e"
+      },
+      {
+        "path": "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
+        "state": "present",
+        "sha256": "b31642da4214982ec17bc9df5f14a237afaf5c554a33dec5f7a38393ee092ed3"
+      },
+      {
+        "path": "server/merge-queue/served.test.ts",
+        "state": "present",
+        "sha256": "91ebc821ce530ae095726e6cd500cc122ecceac8a2c722f32e15349c6e63ef4a"
+      },
+      {
+        "path": "server/merge-queue/served.ts",
+        "state": "present",
+        "sha256": "ef48431d3f42f72a155d593cd140b6a3c4e3f40806f1b7c1090bf215eeb3ae9f"
+      },
+      {
+        "path": "server/merge-queue/testing/harness.ts",
+        "state": "present",
+        "sha256": "0684e851d6e003ff2a8afd5d0d265d271b876dceed492422b71a4443bf71ed55"
+      },
+      {
+        "path": "server/merge-queue/wake.ts",
+        "state": "present",
+        "sha256": "3498469de16a3baac9e8c6bdf337387d30e7fc01aaef5744c34acfe91ce93818"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.test.ts",
+        "state": "present",
+        "sha256": "c4cf2fcbb5d267472d6bcf2e4dce958f33ca5de4b5151d561e71d7e0e5d49c3d"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+      },
+      {
+        "path": "server/ready-ask.marks.test.ts",
+        "state": "present",
+        "sha256": "f53134e0c5e10ab04f158a58b4f1dee40a67d63107e2e0f8daec2d13715c4441"
+      },
+      {
+        "path": "server/ready-to-land.landing.test.ts",
+        "state": "present",
+        "sha256": "d5c592c570fbb7ade67f623d73b54977cb1c8ce927e3671ad424cf1278c8a34f"
+      },
+      {
+        "path": "server/ready-to-land.mark.test.ts",
+        "state": "present",
+        "sha256": "e4ebb12b8705b3f3bdb992bc9798ce8b54f14325113a364853d726e527410421"
+      },
+      {
+        "path": "server/ready-to-land.ts",
+        "state": "present",
+        "sha256": "b4d91f44c190cc04ca21b09f62ced1388b16e1f6e3eb9e57b761dceb3be70e33"
+      },
+      {
+        "path": "server/session-branches.test.ts",
+        "state": "present",
+        "sha256": "08ba6a5a8f45852372f39089bb6f4639e1dc748778d1b79311830fcefb41e23c"
+      },
+      {
+        "path": "server/spec-drafts-state.ts",
+        "state": "present",
+        "sha256": "7973872d192b5967d11126a35967b66ce96cd93c8a113e8e8cf4325b456a1270"
+      },
+      {
+        "path": "server/worktree-mark.integration.test.ts",
+        "state": "present",
+        "sha256": "1e983ed851a36770b0c54cd9cdcc0dc972a4ec2c130a214bef783c9c43bc080a"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "8af3dee6362b3b7e109efb801a18de19f3464ea77d0808178da8ca3436e36074"
+      },
+      {
+        "path": "shared/commands/sessions.ts",
+        "state": "present",
+        "sha256": "49f04976c488f654280da81da6c5d06c87aed2923dda6fed0c50d9c113ac08c5"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/lib/merge-queue.ts",
+        "state": "present",
+        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+      },
+      {
+        "path": "src/lib/ready-mark.test.ts",
+        "state": "present",
+        "sha256": "72b30c62f265d42b892b95762768458a392d153fd7bca973ea31c1e675d2d972"
+      },
+      {
+        "path": "src/lib/ready-mark.ts",
+        "state": "present",
+        "sha256": "8ed50afc7d41f146635ae15c82c7f1badfe5cbfa53cda8f948e6791fc8adc769"
+      },
+      {
+        "path": "src/lib/worktrees.test.ts",
+        "state": "present",
+        "sha256": "255251afa1dfc1c2a148b07bfbf0ac37708a7f05febef19a25b82297c0ae69a8"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover that no answer, late, failed or missing, keeps a branch from Ready to land. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.worktrees/tool": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "6b4e4666be8d1d6ac0cf907387ec1efc15d811cb931bf05c16860664703c5f38",
+    "wordsSha256": "80fd83277772fd3fc68bcedc8abf9727768b1a6f7ea54ee0b5fd2cb68bff29dd",
+    "files": [
+      {
+        "path": "pi-config/README.md",
+        "state": "present",
+        "sha256": "9d3d48ebd054581dbf4c674c562dd2717934e3fd1c5434fc4c9b466222ec4934"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/README.md",
+        "state": "present",
+        "sha256": "ca26ac1a874b2c89bcbc7aeb613010f40461637cffe288ba185c4bc808696675"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/git.test.ts",
+        "state": "present",
+        "sha256": "d48461b4a00b79e05cfa26d274f6107d3f34ff8040800b81079a72b4e74e4387"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/git.ts",
+        "state": "present",
+        "sha256": "6a8cf02b4e07b9bc02e69d00f4f84f1f3983d9339bcb1850429d5632b15b1b62"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/index.test.ts",
+        "state": "present",
+        "sha256": "9ef3aea7ef235c6de02e8586ec8f40513e58427426fbddaa182b3666a4349533"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/index.ts",
+        "state": "present",
+        "sha256": "d6096cd6a71c5e3521cf1e272e6e766d76b6e694e249deb0145a1775c0ac59a6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/land-word.ts",
+        "state": "present",
+        "sha256": "fd5165e2c1ffac3259540451719dc7dce6aa57f9b074794758f8b9a2794fee70"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.integration.test.ts",
+        "state": "present",
+        "sha256": "836314ba5763f16281c0373c96035c3c80209c628ea8f233acbc9816a4ae0835"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.test.ts",
+        "state": "present",
+        "sha256": "25cfbe99be83934c601d40697ce9c80f97b3baa8c466096e5eda3c3e45f59c31"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.ts",
+        "state": "present",
+        "sha256": "f9e0a940724771c3f68bf0108adee51f419f33f1c958867d7f07fe58fa2ee624"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/mark.test.ts",
+        "state": "present",
+        "sha256": "69b72c5db042e7666c3ed5fa39dce24a1cef0e410c10a953815bf351b12635df"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/mark.ts",
+        "state": "present",
+        "sha256": "06e14cc9aae21d38152e3be1b8fef27a2cbb71ffacc9b6ee1a04cda90aa69faa"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/own-drafts.test.ts",
+        "state": "present",
+        "sha256": "24cb7605b7ac44bd15513101757eed701b2ca52936b56129900d3dc5cf6d8a63"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/own-drafts.ts",
+        "state": "present",
+        "sha256": "a3ab34b4b5611fb115124c773f6f427ce008da43160b714052a12f44a7abbb92"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/served.test.ts",
+        "state": "present",
+        "sha256": "246081e7d46ba860cda3b7085d74ea01107bfc9811ab01cb326d5c2b0ffc38ff"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/served.ts",
+        "state": "present",
+        "sha256": "c9175066c2bf903ac3488ea1656d05b258b29632a69f8ab8080a1255382790f7"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/set-aside.test.ts",
+        "state": "present",
+        "sha256": "86bc693e1bc1767b341e1c1b224fac515188dbf84a621540e5f8485e1962921d"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/set-aside.ts",
+        "state": "present",
+        "sha256": "8803780b626daa1c9aae44f08ce0c3089bf89cbc49f4f381a0c1f179ae57cdcb"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/setup-rule.ts",
+        "state": "present",
+        "sha256": "5030a20285a4313b53a311cc6c91e33acd6e44e9b3efa9247722baca71809ed3"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
+        "state": "present",
+        "sha256": "1890802658ce62458caf29e150a63be4e1fc89650391d6b857cf2f8d79d01239"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec-landing.test.ts",
+        "state": "present",
+        "sha256": "6cfdb1892d3b5690115c18c561e54d8b6b7d979aa6ed8e3913ba5e94368131fb"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec.ts",
+        "state": "present",
+        "sha256": "4e00fcc5cca472d98655ae85cb51e01704243ade181f8873fb32e6bc68891291"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/tests/run.mjs",
+        "state": "present",
+        "sha256": "2dd5d176feeb3acc29e6451fb30f19db8f7b99aa865d967b066930a8520278da"
+      },
+      {
+        "path": "server/merge-queue/served.ts",
+        "state": "present",
+        "sha256": "ef48431d3f42f72a155d593cd140b6a3c4e3f40806f1b7c1090bf215eeb3ae9f"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+      },
+      {
+        "path": "server/ready-to-land.mark.test.ts",
+        "state": "present",
+        "sha256": "e4ebb12b8705b3f3bdb992bc9798ce8b54f14325113a364853d726e527410421"
+      },
+      {
+        "path": "server/ready-to-land.ts",
+        "state": "present",
+        "sha256": "b4d91f44c190cc04ca21b09f62ced1388b16e1f6e3eb9e57b761dceb3be70e33"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      }
+    ],
+    "note": "Only the list of code files changed. The reading of your go-ahead to land moved to a file of its own; the landing tests cover it. The text was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.worktrees/worktree-config": {
     "by": "the user (Land)",

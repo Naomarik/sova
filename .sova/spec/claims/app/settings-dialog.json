@@ -149,7 +149,9 @@
       "§app.extensions/program",
       "§app.updates/restart",
       "§design.copy-deck/settings-extensions",
-      "§app.extensions/dev-mode"
+      "§app.extensions/dev-mode",
+      "§app.extensions/whole-folder-approval",
+      "§app.extensions/approved-start"
     ],
     "code": [
       "src/components/ExtensionsSettings.tsx",
@@ -170,15 +172,17 @@
       "src/lib/extensions-screen.ts",
       "src/lib/settings/pages/extensions.ts",
       "server/forms-mcp-browser.integration.test.ts",
+      "server/extension-edits.ts",
+      "src/lib/settings-forms/extensions.ts",
       "server/extension-dev.ts",
       "src/components/form/button-row.tsx",
-      "src/lib/settings-forms/extensions.ts",
       "src/lib/extensions-screen.test.ts",
       "src/lib/extensions-live.browser.test.ts",
       "src/lib/extensions-r1.test.helper.tsx",
       "src/lib/extensions-states.test.helper.ts",
       "src/lib/settings-kit-extensions.test.ts",
-      "src/lib/settings-kit-extensions-card.test.ts"
+      "src/lib/settings-kit-extensions-card.test.ts",
+      "server/settings-proof/read-point-extensions.test.ts"
     ],
     "agreed": {
       "by": "the user",

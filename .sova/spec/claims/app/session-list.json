@@ -1046,7 +1046,9 @@
       "src/lib/needs-you.test.ts",
       "server/sessions-index.ts",
       "server/scratch-delete.test.ts",
-      "src/lib/new-session.ts"
+      "src/lib/new-session.ts",
+      "shared/quiet-chats.ts",
+      "server/quiet-chats-sites.test.ts"
     ],
     "agreed": {
       "by": "user",

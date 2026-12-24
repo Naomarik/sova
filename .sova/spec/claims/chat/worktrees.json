@@ -47,7 +47,9 @@
       "server/merge-queue/queue-standing.test.ts",
       "src/lib/ready-mark.test.ts",
       "src/lib/project-sessions.test.ts",
-      "server/merge-queue/served.test.ts"
+      "server/merge-queue/served.test.ts",
+      "src/components/BranchCautions.tsx",
+      "shared/ready-asks.ts"
     ],
     "requires": [
       "§chat.worktrees/ready-to-land",
@@ -311,7 +313,9 @@
       "server/held-note-landing.test.ts",
       "server/merge-queue/typed-word.ts",
       "server/merge-queue/typed-word.test.ts",
-      "server/merge-queue/typed-word.test.helper.ts"
+      "server/merge-queue/typed-word.test.helper.ts",
+      "pi-config/extensions/worktrees/land-word.ts",
+      "server/pick-line-landing.test.ts"
     ],
     "requires": [
       "§chat.worktrees/tool",
@@ -352,7 +356,8 @@
       "server/merge-queue/typed-word.test.helper.ts",
       "server/merge-queue/typed-check.ts",
       "server/merge-queue/ingest.ts",
-      "server/merge-queue/ingest-typed.test.ts"
+      "server/merge-queue/ingest-typed.test.ts",
+      "pi-config/extensions/worktrees/land-word.ts"
     ],
     "evidence": "verified"
   },
@@ -851,7 +856,8 @@
       "server/worktree-mark.integration.test.ts",
       "src/lib/merge-queue.ts",
       "server/merge-queue/served.ts",
-      "server/merge-queue/served.test.ts"
+      "server/merge-queue/served.test.ts",
+      "server/ready-ask.marks.test.ts"
     ],
     "requires": [
       "§chat.worktrees/readiness",
@@ -980,7 +986,8 @@
       "pi-config/extensions/worktrees/set-aside.ts",
       "pi-config/extensions/worktrees/set-aside.test.ts",
       "shared/merge-queue.ts",
-      "pi-config/extensions/worktrees/landing.integration.test.ts"
+      "pi-config/extensions/worktrees/landing.integration.test.ts",
+      "pi-config/extensions/worktrees/land-word.ts"
     ],
     "agreed": {
       "by": "user",

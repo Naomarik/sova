@@ -338,7 +338,12 @@
       "§app.extensions/dev-mode",
       "§app.extensions/dev-tool",
       "§app.extensions/folder",
-      "§app.extensions/dev-page"
+      "§app.extensions/dev-page",
+      "§chat.mode-menu/extension-modes",
+      "§app.extensions/edit-ask",
+      "§app.extensions/check-chats",
+      "§app.extensions/drawings",
+      "§app.extensions/ready-ask"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -374,7 +379,11 @@
       "server/create-settings-run.ts",
       "server/create-settings-cards.test.ts",
       "server/modes/golden/cases/c06-create.json",
-      "server/modes/golden/cases/c13-create-align-spec.json"
+      "server/modes/golden/cases/c13-create-align-spec.json",
+      "pi-config/extensions/mode/create/guide.ts",
+      "pi-config/extensions/mode/create/safety.md",
+      "src/lib/mode-menu.ts",
+      "src/lib/mode-menu.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

@@ -1,0 +1,622 @@
+{
+  "§chat.markdown/visuals": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "673a431b390527e732bc3c607eb0f82bc1e68d11f173e951a0255f3006ef06c2",
+    "wordsSha256": "5b491ae11d4baacdcb6874c655ad0e899e4af18c5b9e2d7ef3081c1af32cea38",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/minor.ts",
+        "state": "present",
+        "sha256": "8cab677603dcadc28269e9f59deb8547610b58695190484d8e2657103563d190"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis-guide-tool.ts",
+        "state": "present",
+        "sha256": "57827747379f4bf1f8f3d8765c3145222857b09605782d96429ce476449c6f4f"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/chart.md",
+        "state": "present",
+        "sha256": "8c1ddf9c1e8f781456a10076ee30481b16d09fe9f38f3eb624e7bb9ce91a3931"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/code.md",
+        "state": "present",
+        "sha256": "dddf4537f70b09ef57a5710ccd4ee4f8cf8eeafb477d65f47e3c7a3d08582acf"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/flow.md",
+        "state": "present",
+        "sha256": "6337d451f8f1c9aaeece8272c1af2fb0db8e28074c66ea668d6e15c277f9a2d5"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/html-svg.md",
+        "state": "present",
+        "sha256": "d5c88f0d541dd5d20164bc4507a6b201c5d4b2b6e59e57c3ac3123c0196453aa"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/layers.md",
+        "state": "present",
+        "sha256": "f13b56d9e57321f1324dd67122e1496545aeb5cc5847423af0c5079d0ad2928b"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/matrix.md",
+        "state": "present",
+        "sha256": "a3aab192d76b8a3e8db68f60ddb5a5915b31910ac818c29cbb7b29253fe66888"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/overview.md",
+        "state": "present",
+        "sha256": "7aef1efdc613210e37859c0c346691af5b85765b3c07f3f87b970ad19d2621e3"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/sequence.md",
+        "state": "present",
+        "sha256": "c682e1e8bbc7b2baa6509744f7da5c05ca0ae09532ca05abc400589a8825dfb6"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/shared.md",
+        "state": "present",
+        "sha256": "e26d356b235533751b5c876439d492d490ca77f61e6c9de2609d0159b5a10a82"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/state.md",
+        "state": "present",
+        "sha256": "7b02c9538b5c7ca92b33202c187c0d713000ea2cb1870c51c9895febd1f65c8e"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/steps.md",
+        "state": "present",
+        "sha256": "d7b935863c9f5867d45d0027b3de193412f15cda62d526ade63b9e40a502bb05"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/timeline.md",
+        "state": "present",
+        "sha256": "6e0d538daae620540861d0868d767c009e623186001c229f24fc64ecf6794b8c"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/tour.md",
+        "state": "present",
+        "sha256": "83f154e34664ba165ad6c19a904d61db935f132078ce5dc9ef7625d170cd744f"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/tree.md",
+        "state": "present",
+        "sha256": "456d954bc1c594ca5b77c8bd879ff45d4dc2b0031650cbbc2a2b7614e961ada1"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/wireframe.md",
+        "state": "present",
+        "sha256": "b5c226182b3531381f7b639a1c1ab348cd1d7b9180b3cfe6ed15f073dd37f307"
+      },
+      {
+        "path": "server/session-share-designs.ts",
+        "state": "present",
+        "sha256": "90a9521c952f34d7921ad6e16199c17cc2adc7e85ca4488bf0abb88442a44be6"
+      },
+      {
+        "path": "server/vis-check.test.ts",
+        "state": "present",
+        "sha256": "1978126e51719ecf388a15ab24e3717c5467e05eb2fe94bc9e2bdad5c43a7e9d"
+      },
+      {
+        "path": "server/vis-check.ts",
+        "state": "present",
+        "sha256": "11c1191092a9d2b0b377cd2b07c88232fb64597f3c3340c8de4676f6794f44bf"
+      },
+      {
+        "path": "server/vis-tools-sync.test.ts",
+        "state": "present",
+        "sha256": "8e0199c862a9db7ca084d3862c479b202f1e81988ccf2972d9a95344e2ff5425"
+      },
+      {
+        "path": "shared/vis-frame-host.ts",
+        "state": "present",
+        "sha256": "ff01895b051974aa5995a58f18c88f7d2d0652d1c565247010e3bb1c8a16cda6"
+      },
+      {
+        "path": "src/components/Markdown.tsx",
+        "state": "present",
+        "sha256": "e10c73d6b3c97901f425481cae017da3676e00118bcd9d45521767686badda92"
+      },
+      {
+        "path": "src/lib/fences.ts",
+        "state": "present",
+        "sha256": "73613816211ec2e20f0cf8d1b4265259fa9c8371038b02060a866ce47af076d9"
+      },
+      {
+        "path": "src/lib/markdown.ts",
+        "state": "present",
+        "sha256": "36ef7a3570919666897ec8183703f05691bbcdfac051d08b008392495587f3c6"
+      },
+      {
+        "path": "src/share/vis.tsx",
+        "state": "present",
+        "sha256": "2160ff5d816f0683f43b3e93a0a109a38ffc2b3da3772ba79ea536bac9548d26"
+      },
+      {
+        "path": "src/vis/Figure.tsx",
+        "state": "present",
+        "sha256": "41592bd1a4fda9f178d654990c5e92a3724443c778154853b16b8a235766afba"
+      },
+      {
+        "path": "src/vis/StubView.tsx",
+        "state": "present",
+        "sha256": "79813ecf0a9f2cf247609116bf257768142ea36d8f8740cc255d00a7458c46a0"
+      },
+      {
+        "path": "src/vis/Visual.tsx",
+        "state": "present",
+        "sha256": "8fd8f2bc5d0bc184947ee25f9f27b59798d121fc67494fa2125353715ad90130"
+      },
+      {
+        "path": "src/vis/copy-plan.test.ts",
+        "state": "present",
+        "sha256": "02892a9191ef017a5c233ed2ec89367d91412e350d372a72a4036541ed036f31"
+      },
+      {
+        "path": "src/vis/copy-plan.ts",
+        "state": "present",
+        "sha256": "1faaaff5267e58b9c43867eea4d3165da7b4939171f236413aed76dcb25dff11"
+      },
+      {
+        "path": "src/vis/copy.ts",
+        "state": "present",
+        "sha256": "a02310e7d1190ac53289e4d47ba464ccb3bab9313838708b482ea76f78ab5272"
+      },
+      {
+        "path": "src/vis/core/core.test.ts",
+        "state": "present",
+        "sha256": "fb367fed5f995aa31a8d80fada39fe4404e4358f960379130aca86c65c749361"
+      },
+      {
+        "path": "src/vis/core/emphasis.test.ts",
+        "state": "present",
+        "sha256": "5d494650f63bc71726bb6f4d5e1a9523c1c9a7b0b9e067f30150941ce8db8bcf"
+      },
+      {
+        "path": "src/vis/core/emphasis.ts",
+        "state": "present",
+        "sha256": "22b0f18a13d4e1958003069b49743ed9f2273e0ac6f9978c06de0d07790131d6"
+      },
+      {
+        "path": "src/vis/core/grammar.ts",
+        "state": "present",
+        "sha256": "e8fd2274d7408896b0c67eee620eef32d4f4a8a30dd91a46f3bf4ba0175ba1e5"
+      },
+      {
+        "path": "src/vis/core/scale.ts",
+        "state": "present",
+        "sha256": "1a5a5398ab55cdc470d066ab882ba99a9a6216ad2c0cd57a29acd24c616fe337"
+      },
+      {
+        "path": "src/vis/core/text.ts",
+        "state": "present",
+        "sha256": "069a2b773b144061cb559eb889a9e93884e5fd818910479aa3672f6d65b81f73"
+      },
+      {
+        "path": "src/vis/emphasis.tsx",
+        "state": "present",
+        "sha256": "7177ca13c9b73a23e85aef95540ab1980c6e0bb01d87791f32f4bf6df8134f62"
+      },
+      {
+        "path": "src/vis/golden.json",
+        "state": "present",
+        "sha256": "651bfc62b5a824f084fc2467968348c0a087dbca3efe9cd930007f8467e70754"
+      },
+      {
+        "path": "src/vis/golden.test.ts",
+        "state": "present",
+        "sha256": "35f5dd31169daed41023f331f58c16cb400d0412e5a11a8599e3a9d8b66c5f0d"
+      },
+      {
+        "path": "src/vis/guide.test.ts",
+        "state": "present",
+        "sha256": "d3329846824ca10fc662d07370a417f42f902c53fe5b570cb49403a0ef825ff8"
+      },
+      {
+        "path": "src/vis/hydrate.tsx",
+        "state": "present",
+        "sha256": "418bf0f2da6d8461c3afb417922d282c754efb08327cca1c0b50d2cceb15c8b7"
+      },
+      {
+        "path": "src/vis/icons.ts",
+        "state": "present",
+        "sha256": "e30c5b8dd2aa2a1d66abedc6776f97540325d1ea5cec90760139f517cf90a238"
+      },
+      {
+        "path": "src/vis/kinds/chart/ChartControls.tsx",
+        "state": "present",
+        "sha256": "e9f066eb8c0b3d5524507dff81d2d0df5f4c0a9c810b6715610c93178463f350"
+      },
+      {
+        "path": "src/vis/kinds/chart/View.tsx",
+        "state": "present",
+        "sha256": "24374b2601c947066f5ee47b2c39f2329547462151b0b44a83c3b612a9de2ec8"
+      },
+      {
+        "path": "src/vis/kinds/chart/chart.css",
+        "state": "present",
+        "sha256": "93b8acc51ac06ea0b9dec6a18d535d9a1da3b617a143d27dce28e6c2926af8ed"
+      },
+      {
+        "path": "src/vis/kinds/chart/layout.test.ts",
+        "state": "present",
+        "sha256": "527e661ad09cdf6bf694d0a2db5f1dd9c50deb44df8e302f85f6150984a26884"
+      },
+      {
+        "path": "src/vis/kinds/chart/layout.ts",
+        "state": "present",
+        "sha256": "b5703ae9bcef7da298db40724dae4e918a41683bc5a02c5643602a5fa3626f5c"
+      },
+      {
+        "path": "src/vis/kinds/chart/parse.test.ts",
+        "state": "present",
+        "sha256": "ac261e99660bdb02e456c4fe33b10ca778b6bda16d0b20d13c3ee5a5741a1d34"
+      },
+      {
+        "path": "src/vis/kinds/chart/parse.ts",
+        "state": "present",
+        "sha256": "ec91df9f3011bbb61b7cf3a567a8be255b5e6eb7c2131ca0d799094040e37403"
+      },
+      {
+        "path": "src/vis/kinds/chart/scale.test.ts",
+        "state": "present",
+        "sha256": "58af25b2ce8210880c415c13c58533b906fa7f9f3f24f6e345e951f50103709a"
+      },
+      {
+        "path": "src/vis/kinds/chart/scale.ts",
+        "state": "present",
+        "sha256": "fcbdaa15f35b1ab4e4eb95a0cf7a943f44e08f724cb13439c7d9c02b83817775"
+      },
+      {
+        "path": "src/vis/kinds/code/View.tsx",
+        "state": "present",
+        "sha256": "3a0b40066a71c90b0d8f53fda084ce512b4279e7b0a0f61e153f0665ff824fba"
+      },
+      {
+        "path": "src/vis/kinds/code/code.css",
+        "state": "present",
+        "sha256": "cd4aee2319feea28e65c3cca90fec9921123370c784bf522a14a7fe5a205208e"
+      },
+      {
+        "path": "src/vis/kinds/code/layout.test.ts",
+        "state": "present",
+        "sha256": "5033ab699b2a3244bd2a30258512f9ef19e66d3c51eae85c47fbaacbea42b13a"
+      },
+      {
+        "path": "src/vis/kinds/code/layout.ts",
+        "state": "present",
+        "sha256": "bc2aaebfb7b6b9d3ad2191e7840f13082334ca2411f7b5506508da70dfe48d51"
+      },
+      {
+        "path": "src/vis/kinds/code/lines.test.ts",
+        "state": "present",
+        "sha256": "600d90f468262f6c56786001c06cd177a62bbca8479108eba7d539de0dcd968b"
+      },
+      {
+        "path": "src/vis/kinds/code/lines.ts",
+        "state": "present",
+        "sha256": "eae8583cc286d615aa0666d09e904bc498049e51e06b60bd81d6234f4bebfb41"
+      },
+      {
+        "path": "src/vis/kinds/code/parse.test.ts",
+        "state": "present",
+        "sha256": "e7467f9145cf09f8ff50911d20586137adbabaca0c8626acc7d7c6be00416e48"
+      },
+      {
+        "path": "src/vis/kinds/code/parse.ts",
+        "state": "present",
+        "sha256": "fb7c681e2cc3824635bda381514d626369623863586d68ebca798e5827829ff7"
+      },
+      {
+        "path": "src/vis/kinds/flow/View.tsx",
+        "state": "present",
+        "sha256": "b1715d367c901be660c8f6e8e836463fac4848f02b2d312c897421d75e7c7ca1"
+      },
+      {
+        "path": "src/vis/kinds/flow/flow.css",
+        "state": "present",
+        "sha256": "e0a08c78c1d548f11c20c2227f0df695c1a4fb0bb18b5bb921d176649d25ade0"
+      },
+      {
+        "path": "src/vis/kinds/flow/layout.test.ts",
+        "state": "present",
+        "sha256": "7c78fcc8eac1887cd52c48d57d593aab62f2d485d38d58eca624e928cec89f32"
+      },
+      {
+        "path": "src/vis/kinds/flow/layout.ts",
+        "state": "present",
+        "sha256": "95cd6822b9bcef09027789d26ab0b889487b60b3ad39a973246a1ec87642afd7"
+      },
+      {
+        "path": "src/vis/kinds/flow/parse.test.ts",
+        "state": "present",
+        "sha256": "9ccb3f287a18616a0ec998659b7db4e60ba55d2119c4f49da5ec3bb8805e7a72"
+      },
+      {
+        "path": "src/vis/kinds/flow/parse.ts",
+        "state": "present",
+        "sha256": "3f207661b5c2b2210ef6122ecf7a8046cd2edd977e562d6fe40ac95a00c682f3"
+      },
+      {
+        "path": "src/vis/kinds/flow/width.ts",
+        "state": "present",
+        "sha256": "7ff5b330f8da5e97ebf6c23b29d5bb238935ea8680f7750e97716dc914edf7ae"
+      },
+      {
+        "path": "src/vis/kinds/frame/View.tsx",
+        "state": "present",
+        "sha256": "bb02fcf8e987d0a4f4cb2d89808e0a7ed990aba041afeb310543951758ffc330"
+      },
+      {
+        "path": "src/vis/kinds/frame/examples/binary-search.html",
+        "state": "present",
+        "sha256": "a0230484947d67d95009748a321e71d4f918e283c0f15ec74462b1bc6d187fa2"
+      },
+      {
+        "path": "src/vis/kinds/frame/examples/hash-table.html",
+        "state": "present",
+        "sha256": "4430e2ac629b4bddc7c1ec98d325cb9c38ea596cdf40770fb825985e20ac186e"
+      },
+      {
+        "path": "src/vis/kinds/frame/examples/unit-circle.svg",
+        "state": "present",
+        "sha256": "12845bd7f94c7dba955c1b7ad8a6cb9b051bbfd3a21b3aecd9566dfd6740a18c"
+      },
+      {
+        "path": "src/vis/kinds/frame/frame.css",
+        "state": "present",
+        "sha256": "5ee5ee78a8205ed45bd0296d928989738c110f31147f4de7f831961c39ee212a"
+      },
+      {
+        "path": "src/vis/kinds/frame/height.test.ts",
+        "state": "present",
+        "sha256": "309a2baa4a92d2572b4d14128968b5ccab839fb0077685b6e8548f6c869bb451"
+      },
+      {
+        "path": "src/vis/kinds/frame/height.ts",
+        "state": "present",
+        "sha256": "bb5e02bacee6ba99616af89b1f7664d37011319ba311f3b41596fd0bc744e04f"
+      },
+      {
+        "path": "src/vis/kinds/frame/parse.test.ts",
+        "state": "present",
+        "sha256": "1ad2cd9d7c1efd52c1ee1fc0701924082b88645043d516570d6bcf49ebd004b5"
+      },
+      {
+        "path": "src/vis/kinds/frame/parse.ts",
+        "state": "present",
+        "sha256": "1fb5026222f8e028a7c1b97142e106445d334d6aa150f169919af90b002e2c46"
+      },
+      {
+        "path": "src/vis/kinds/frame/srcdoc.ts",
+        "state": "present",
+        "sha256": "916e887ab48171e21d9f6ad9003fd4ed9c3ba1668de369f8b228a469c52aaa58"
+      },
+      {
+        "path": "src/vis/kinds/layers/View.tsx",
+        "state": "present",
+        "sha256": "8328446266b419f8a6ff60955030b51b91d9d628e13fd726dad6894bab8a2e7c"
+      },
+      {
+        "path": "src/vis/kinds/layers/height.test.ts",
+        "state": "present",
+        "sha256": "4ec7b31d26b259e2a072972b5ef506e209c9730e13a93207bdc43eb6fb4dca6f"
+      },
+      {
+        "path": "src/vis/kinds/layers/height.ts",
+        "state": "present",
+        "sha256": "5e1581b071d90c4c5c48504d60e841208c397dbc1256ceeda6ec75beee87d8db"
+      },
+      {
+        "path": "src/vis/kinds/layers/layers.css",
+        "state": "present",
+        "sha256": "a7fa6328f1a48d15dc996a37065b70dca17f4528f44d6bb18155de1a8ab38658"
+      },
+      {
+        "path": "src/vis/kinds/layers/parse.test.ts",
+        "state": "present",
+        "sha256": "5449fd15f183a2a5cb1066095009a26c665677fb46b6915834d96f5798c997b5"
+      },
+      {
+        "path": "src/vis/kinds/layers/parse.ts",
+        "state": "present",
+        "sha256": "db1241f6e7e477a02175bdd954e6d256d64e0e878494d73bfaa10a8addfa1b50"
+      },
+      {
+        "path": "src/vis/kinds/matrix/View.tsx",
+        "state": "present",
+        "sha256": "78047c5bdd158219a8db535957ea82f9c53c23044cd1a69bf3bac6b8fed94fef"
+      },
+      {
+        "path": "src/vis/kinds/matrix/height.test.ts",
+        "state": "present",
+        "sha256": "280962fac11183952da3c539348c97ea5c53d790ade1c632390afd6de3a84b86"
+      },
+      {
+        "path": "src/vis/kinds/matrix/height.ts",
+        "state": "present",
+        "sha256": "a6c365031be0dddf03e044e5c2ad793e962eb3e1351772ba70f9189ca531b9e5"
+      },
+      {
+        "path": "src/vis/kinds/matrix/matrix.css",
+        "state": "present",
+        "sha256": "2baa3bd8f9575cc829ef497778abc3bad218226881398510e43e4cd63164dc92"
+      },
+      {
+        "path": "src/vis/kinds/matrix/parse.test.ts",
+        "state": "present",
+        "sha256": "5a7d99b4dd3bd4ce2f7e25c1d204ce18e5ba9be8fd0e15954b6e5df601580869"
+      },
+      {
+        "path": "src/vis/kinds/matrix/parse.ts",
+        "state": "present",
+        "sha256": "c7f745eb32c0eacd11a4fa0d9d2c2357626938ca1e19596977a2ad4218b087cf"
+      },
+      {
+        "path": "src/vis/kinds/sequence/View.tsx",
+        "state": "present",
+        "sha256": "e5a169f08c8ac4cc7c4e1412846f76b7b01c245530eb7e60acdf4aee33579d5b"
+      },
+      {
+        "path": "src/vis/kinds/sequence/layout.test.ts",
+        "state": "present",
+        "sha256": "6c50dbcf24af80c5c2a5e9c004b59c61d937f8ada206100d3cb4ee79ba3a4d01"
+      },
+      {
+        "path": "src/vis/kinds/sequence/layout.ts",
+        "state": "present",
+        "sha256": "888621933db2efe069cf72046c54e5b2a873b2fc0c38f19e7dfa1861f94980e6"
+      },
+      {
+        "path": "src/vis/kinds/sequence/parse.test.ts",
+        "state": "present",
+        "sha256": "acf35a4dbefe4bac616222cf36d2d0d65095e0d3830be1c3e9ebbf023ea61192"
+      },
+      {
+        "path": "src/vis/kinds/sequence/parse.ts",
+        "state": "present",
+        "sha256": "8e466d460f86070d8886c646405ee880ef76f8f06b1b4a4f90332355f4f938ee"
+      },
+      {
+        "path": "src/vis/kinds/sequence/sequence.css",
+        "state": "present",
+        "sha256": "1987fd0f6c21dfddc492f169ac6fd279a8d2488fa199052f29e457560523657f"
+      },
+      {
+        "path": "src/vis/kinds/timeline/View.tsx",
+        "state": "present",
+        "sha256": "156a7c0c3fd4287310611aa320db85cb88e2730f23d3c943c8c68ecd40c0cb02"
+      },
+      {
+        "path": "src/vis/kinds/timeline/height.test.ts",
+        "state": "present",
+        "sha256": "eefd743c8c8e923ce79643f8db2b817d5bae73a29dd6daf21898c39ecc3d694f"
+      },
+      {
+        "path": "src/vis/kinds/timeline/height.ts",
+        "state": "present",
+        "sha256": "995fd56dbc8c84b93d3883331ad941c3725670e2c3025c0caf80548300440b21"
+      },
+      {
+        "path": "src/vis/kinds/timeline/parse.test.ts",
+        "state": "present",
+        "sha256": "d3b9aef06e05302d9319fc369ffb1dbba2cd01fa18a3a50a261fe88627c602da"
+      },
+      {
+        "path": "src/vis/kinds/timeline/parse.ts",
+        "state": "present",
+        "sha256": "b09cc8adf8b586e8cd424355530c04697d5af7a0bd44a44e5d51ea4efe0ffd71"
+      },
+      {
+        "path": "src/vis/kinds/timeline/timeline.css",
+        "state": "present",
+        "sha256": "66b21e846adda39277ff6b8a9af2b2f8cb1f2b3a34ef7f2fd557b2ad7034e6c1"
+      },
+      {
+        "path": "src/vis/kinds/tree/View.tsx",
+        "state": "present",
+        "sha256": "96f928a76ac2d1d7a39775be41ba101cf430ea123595e394fff86295b622979d"
+      },
+      {
+        "path": "src/vis/kinds/tree/height.test.ts",
+        "state": "present",
+        "sha256": "6f8e784ad8161e460c544053da8931edb7214ab9f6e6567fa323c4d508308857"
+      },
+      {
+        "path": "src/vis/kinds/tree/height.ts",
+        "state": "present",
+        "sha256": "bb0ea2ecf7353561588357b8ce8c6741b2d7eab7e20b5f4bcd7673a09fe7d995"
+      },
+      {
+        "path": "src/vis/kinds/tree/measure.ts",
+        "state": "present",
+        "sha256": "4930bd2f05934cbd2379c68202550c005ed46d37a8afb79dc41b0bfe2d2b110d"
+      },
+      {
+        "path": "src/vis/kinds/tree/parse.test.ts",
+        "state": "present",
+        "sha256": "d6b6bc26c9369928f2652b1d1d9f6f6b16596ae401c82ea8b24848c4c04098b0"
+      },
+      {
+        "path": "src/vis/kinds/tree/parse.ts",
+        "state": "present",
+        "sha256": "75577236f0da32fda3d24f5c0c2307da37738f2a43969cfb381276fc1c576a8e"
+      },
+      {
+        "path": "src/vis/kinds/tree/tree.css",
+        "state": "present",
+        "sha256": "51c191c75d194a94d4d63cf680fbada416b5902637c8b84dc564e9075170b20b"
+      },
+      {
+        "path": "src/vis/markdown.test.ts",
+        "state": "present",
+        "sha256": "6809facc63348abc72dbe80c1488edae0263d618e85ff0e84b9605e888cc336a"
+      },
+      {
+        "path": "src/vis/multimark.test.ts",
+        "state": "present",
+        "sha256": "5433551ba3b800dee6cba625f266bb2aec75d61fb3a231e0ccf0fde172db9a25"
+      },
+      {
+        "path": "src/vis/parse.test.ts",
+        "state": "present",
+        "sha256": "fb39037503b1e153dcfc0be87d4beeaa4742b34a976dc07863f699780161b7da"
+      },
+      {
+        "path": "src/vis/parse.ts",
+        "state": "present",
+        "sha256": "d9645ffb5bf9811b482165e738145b9e4fb2556ac405dcf56f606f414bb4f982"
+      },
+      {
+        "path": "src/vis/registry.ts",
+        "state": "present",
+        "sha256": "eb6634eb13031ee8ed686818f8de02491969d0b0fd09c7f50ddf4e0cf2c9259e"
+      },
+      {
+        "path": "src/vis/share-markdown.test.ts",
+        "state": "present",
+        "sha256": "1c8101d5750d679fef5c62b006806ead54a596519b95bf9b6f5e4416e086c2f4"
+      },
+      {
+        "path": "src/vis/share-views.ts",
+        "state": "present",
+        "sha256": "b78aa12f5ba2a0c522470097bbf60d68ed90b7b59dc70043911ef4f274576436"
+      },
+      {
+        "path": "src/vis/snapshot.ts",
+        "state": "present",
+        "sha256": "0de8b982d570223ce934771acabe22562a82c3c8d0ee8dd21bc643550693c735"
+      },
+      {
+        "path": "src/vis/stepper.tsx",
+        "state": "present",
+        "sha256": "18c4945e50749389d1321fc624c9af7468391c55ecd8737a547b1d5484b81deb"
+      },
+      {
+        "path": "src/vis/svg.tsx",
+        "state": "present",
+        "sha256": "6e2056bdf7d6c1d2baf86190d576f1695ecb81bb933d4913cc1c9a46616fbdc2"
+      },
+      {
+        "path": "src/vis/types.ts",
+        "state": "present",
+        "sha256": "ee919c53f814b71c6484528fe07b5caaeb1b5eca2ec081b5f010bade2555e802"
+      },
+      {
+        "path": "src/vis/views.ts",
+        "state": "present",
+        "sha256": "a59ef419a647be42603271179347d93a41b05ff6acc6c80ef4020cb76d0025ee"
+      },
+      {
+        "path": "src/vis/vis.css",
+        "state": "present",
+        "sha256": "f6e0bc3c396e01dbdadb37e63baca0f188bb8b1085fcf7db6ae46f8008311789"
+      }
+    ],
+    "note": "Compared the changed words with the code. Browser tests compare every kind on an extension's page with the same one in a chat. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  }
+}

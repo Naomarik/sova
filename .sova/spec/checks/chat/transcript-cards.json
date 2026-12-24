@@ -1,4 +1,134 @@
 {
+  "§chat.transcript-cards/answering": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "0add7416347714d6e706f573452b28fd9158dc2174943b15e7c432fea92eb01c",
+    "wordsSha256": "195482175bea9e0f2c8ee0696e0a5c43b8e1e16b72635c604f577c5f9fadecc7",
+    "files": [
+      {
+        "path": "server/align-state.ts",
+        "state": "present",
+        "sha256": "4735231eb0dee58167b5b5b6443f9dbda93d4f669c4968940be47cb4cb61d2d7"
+      },
+      {
+        "path": "server/attention.ts",
+        "state": "present",
+        "sha256": "a95fa38e6ed0876df39d0f70f38cba07a49665f46ffa684bce5fb905b5d3ab4f"
+      },
+      {
+        "path": "server/card-answered-by.test.ts",
+        "state": "present",
+        "sha256": "0666363f3d7e5c8b2265bb947468aea318fd55a42bce2bdfb52f79a3cb851a55"
+      },
+      {
+        "path": "server/extension-views-changed.integration.test.ts",
+        "state": "present",
+        "sha256": "5347ab19a3774b6e92d740aa72a386fc454edf8dc1c55c0aed063b8b369fe529"
+      },
+      {
+        "path": "server/mesh/click-proof.ts",
+        "state": "present",
+        "sha256": "8d5a22330949728c1662b1adc95c4fe4e6ffc141b3cbcb79e49b83f26c8ca1e4"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
+      },
+      {
+        "path": "server/transcript-cards-note.ts",
+        "state": "present",
+        "sha256": "b20daab83a1b8a4801af9fc7346050e23342ef2e21f7629d60a9e477d6765af3"
+      },
+      {
+        "path": "server/transcript-cards-routes.ts",
+        "state": "present",
+        "sha256": "50268414a68c688686157f32842ab454c872f16e5436b3f07ce363af09a53663"
+      },
+      {
+        "path": "server/transcript-cards.test.ts",
+        "state": "present",
+        "sha256": "7588b6485cfefe616b4128d0adf13e6dff59c7db962816c9b7ba765821f010ba"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/TranscriptCard.tsx",
+        "state": "present",
+        "sha256": "557401142db674c2461978ea139e815e40c81eb0cd81317318ff07fe4dbb26c2"
+      },
+      {
+        "path": "src/lib/card-controls.browser.test.ts",
+        "state": "present",
+        "sha256": "508082f5d12de75540dae728da8d531d7873a8848421bc1f50eee69a11ca8883"
+      },
+      {
+        "path": "src/lib/card-controls.ts",
+        "state": "present",
+        "sha256": "5d684c4792780cb418320b5f529b81c176e302e72bc7ac30e5ab033ee614a150"
+      },
+      {
+        "path": "src/lib/card-picks.ts",
+        "state": "present",
+        "sha256": "6b434d008f9ca3b5fa58665cb525229dc84e9f969678bd7c6c4da42749734308"
+      }
+    ],
+    "note": "Compared the changed words with the code. Unit tests cover your own page, a chat, an extension, a script, the Overseer, and a proof that is forged, used or can't be checked. Known limit: a press from a linked computer on an older Sova is saved as a script's. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.transcript-cards/raise-command": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "418c13ee31f3318d6fec3dbbd17119eb1bc9f6e46ae4ec7b5d794d40ddb5be77",
+    "wordsSha256": "6bddcda51c35f1d7a81b8d8a759c41b7840d4e2633676b0087709dd2612fa2cb",
+    "files": [
+      {
+        "path": "server/extension-cards.test.ts",
+        "state": "present",
+        "sha256": "26c91d8d5246bda57d2bae5c37fa30f41302d87a790a59b664f2fc964320856e"
+      },
+      {
+        "path": "server/transcript-cards-routes.ts",
+        "state": "present",
+        "sha256": "50268414a68c688686157f32842ab454c872f16e5436b3f07ce363af09a53663"
+      },
+      {
+        "path": "server/transcript-cards.test.ts",
+        "state": "present",
+        "sha256": "7588b6485cfefe616b4128d0adf13e6dff59c7db962816c9b7ba765821f010ba"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "8af3dee6362b3b7e109efb801a18de19f3464ea77d0808178da8ca3436e36074"
+      },
+      {
+        "path": "shared/commands/sessions.ts",
+        "state": "present",
+        "sha256": "49f04976c488f654280da81da6c5d06c87aed2923dda6fed0c50d9c113ac08c5"
+      },
+      {
+        "path": "shared/transcript-cards.ts",
+        "state": "present",
+        "sha256": "e968656e55dca663c74ebcfb9d888e07f80fa56d6dca000a4d4fad119ab73851"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover that an answered card takes new data and a finished one takes none. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§chat.transcript-cards/redraw": {
     "by": "the user (Land)",
     "at": "2026-12-23T13:24:31.685Z",
@@ -43,5 +173,124 @@
       }
     ],
     "note": "At 6f80e51e4, compared with the code by reading. codeStillApproved accepts the edit, so the saved view is built. The redraw in the mode was seen by the build in a browser, not by me."
+  },
+  "§chat.transcript-cards/updating-cards": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "2f6d5aaa4799eca6ad1a771c1c8b07b7ac1afda28061204a7846b3368b1d2194",
+    "wordsSha256": "8a6b7344734078af68ed4502e6ebdd486b720b552449ced9b3584a9a83a1a00a",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/extension-cards.test.ts",
+        "state": "present",
+        "sha256": "26c91d8d5246bda57d2bae5c37fa30f41302d87a790a59b664f2fc964320856e"
+      },
+      {
+        "path": "server/extension-openings.integration.test.ts",
+        "state": "present",
+        "sha256": "3af5f9d2b3ac94cfcb544e876bba82866ba707d88085f31f794fed5384b6357a"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
+      }
+    ],
+    "note": "Compared the changed words with the code. The code did this before the branch; the text now says it. Tests cover that an answered card changes and keeps its answer. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.transcript-cards/view-api": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "da13917b486bb647f901d4306c8074b3ca3dc332487c8052397636cec317826b",
+    "wordsSha256": "07f1fab9deb29f8f3134cf863089f8ed71a5eed69a89c8d94b74884358867cab",
+    "files": [
+      {
+        "path": "scripts/card-toolkit-types.mjs",
+        "state": "present",
+        "sha256": "6845172e8d45d7cbd2438156af1585c08a190342d709949a9c9e3f7af8c9487f"
+      },
+      {
+        "path": "server/transcript-cards-routes.ts",
+        "state": "present",
+        "sha256": "50268414a68c688686157f32842ab454c872f16e5436b3f07ce363af09a53663"
+      },
+      {
+        "path": "server/transcript-cards.test.ts",
+        "state": "present",
+        "sha256": "7588b6485cfefe616b4128d0adf13e6dff59c7db962816c9b7ba765821f010ba"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
+      },
+      {
+        "path": "shared/card-toolkit-types.test.ts",
+        "state": "present",
+        "sha256": "1f3a2e551a91a32d3c901361532056464a382204ad0578d94d8c2f1257d15169"
+      },
+      {
+        "path": "shared/card-toolkit-types.ts",
+        "state": "present",
+        "sha256": "6830e4606b38bc64ebc4037ef25103229444c1611d03329c8de7df1acf74a0f1"
+      },
+      {
+        "path": "src/card-toolkit/commands.gen.ts",
+        "state": "present",
+        "sha256": "0214c7c1d2ea680206f6380aed3da2ac5e91a67fb049735d4f5a3d49a86f3f90"
+      },
+      {
+        "path": "src/card-toolkit/index.ts",
+        "state": "present",
+        "sha256": "f2ab8254b1f38fcdae47b4c96d909d587e05e5c44f441e02148c1ff32892e978"
+      },
+      {
+        "path": "src/components/CardView.tsx",
+        "state": "present",
+        "sha256": "b4b9c1e2a104db5a95e44011c81706bfc7786db8fd9a64318b9312dac3d243bd"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
+      },
+      {
+        "path": "src/lib/card-view-host.test.ts",
+        "state": "present",
+        "sha256": "6552717ba4697548b87d6e0a1507b81de880795b5044190bc6fcd980ed03f410"
+      },
+      {
+        "path": "src/lib/card-view-host.ts",
+        "state": "present",
+        "sha256": "ef34722771faa243afda929f09b65be76d70fc5f729c011ac24ec080a3ef3582"
+      },
+      {
+        "path": "src/lib/offered-text.ts",
+        "state": "present",
+        "sha256": "4ecb57998feae0aeeed51bdb7e6c6a0e84ddca810eddf1351c00c6bdf6389011"
+      }
+    ],
+    "note": "Compared the changed words with the code. Unit tests have a view put in text that isn't allowed and hear why. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat/transcript-cards": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "d558a6a894ba5a66ff6ff60dd162240d6f26bbd6da513103c181a094076044b7",
+    "wordsSha256": "b87a0a46a363977e68ad969492c16ef8605759f6343b7edf4c29b7be14b4ce9b",
+    "files": [],
+    "note": "Compared the changed words with the code. What the message box gets from cards was read in the code. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

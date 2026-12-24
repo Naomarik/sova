@@ -17,8 +17,9 @@ raising cards (the `card` tool and the catalogue commands), redraw on save, how 
 views, the toolkit version, project and extension drawing kinds, and Sova's own cards on the
 toolkit. Not here: an extension's manifest keys for cards and drawings (§app.extensions/views),
 what each of Sova's own cards shows and does (its own claim: §chat.alignment/card,
-§chat.offers/card and the others), the composer (§chat/composer: the message box gets nothing
-from this feature but staged text and picks), and the reply place under a message
+§chat.offers/card and the others), the composer (§chat/composer: from this feature
+the message box gets staged text, picks, and an extension's open card in what waits on you,
+§chat.composer/waiting-badge; the + menu rows an extension adds are §app.extensions/plus-menu), and the reply place under a message
 (§app.commands/reply-place, unchanged).
 
 ## §chat.transcript-cards/toolkit — One toolkit for every card type
@@ -222,7 +223,7 @@ that card only. Its types ship with the toolkit (`import { card, mount } from "s
 - **Stage text into the draft**: put text at the end of the chat's draft in the composer, where
   the user sees and edits it before sending, with the cursor after it and scrolled into view.
   It never sends. Refused in a view that can't act on
-  the session.
+  the session, and when the text isn't one that may be offered there (§app.extensions/offered-text): the view is told why.
 - **Record an answer on its own card** (§chat.transcript-cards/answering), never on another card:
   one line of 1 to 200 characters, with an optional JSON value of at most 16 KB. An at-once card
   records it now; a gathering card stages it as a pick.
@@ -268,8 +269,7 @@ that card only. Its types ship with the toolkit (`import { card, mount } from "s
 A type that takes an answer declares how:
 
 - **At once** (`at-once`), like an offer card's button: a pick (a lettered option, a button, a checklist tick
-  that completes it, or a view's own answer) is recorded at once, with who answered (you, or the
-  caller that answered through the catalogue) and when, and the card reads "You chose **b**: {label}"
+  that completes it, or a view's own answer) is recorded at once, with who answered (below) and when, and the card reads "You chose **b**: {label}"
   (or "{who} chose…"; a checklist "You answered **3 of 4 done**") with the time on hover, and the
   outcome of any send or run after it. The first answer claims the card; a second at the same
   moment does nothing, and an answered card takes no other answer.
@@ -288,6 +288,13 @@ A type that takes an answer declares how:
   answers no alignment question and doesn't end the chat's wait on them
   (§chat.alignment/session-mark), and neither does a message its button sends or a message holding only
   gathered card answers. What the user types is their own message, as ever.
+- **Who answered.** "You" is only for an answer from your own Sova page, on this computer or, proven, on a linked
+  one. Anyone else is described by what they are: `the chat "{title}"`, `the extension "{id}"`, `another chat` or
+  `a script`. So a name someone chose never stands there by itself, and never reads as you.
+- **From a linked computer's page** your click carries a proof (§app.access/other-roads). One that can't be confirmed
+  answers nothing: the card stays open, and the page says it couldn't confirm your click. A picked answer's
+  message has gone out by then; its card is still open, to answer again. The computer the page is on must run a Sova that sends
+  the proof: from an older one, the answer reads `a script`.
 - **The agent learns at its next turn.** An answer given at once reaches the agent as one hidden
   note at the start of its next turn, naming the card, the answer and who gave it, with the outcome
   of any command it ran; a gathered answer is in the message itself.
@@ -319,7 +326,7 @@ Scripts, a project mode's hooks (§chat.mode-menu/project-mode-hooks) and extens
 with catalogue commands (§app.commands/catalogue), at any time:
 
 - `session.card.post` raises a card of a type in the target session's snapshot, with its data, or
-  with `card` gives an open card a new revision of its data (an anchored card redraws in place,
+  with `card` gives one that is open or answered a new revision of its data (an anchored card redraws in place,
   keeping its answer and picks) or marks it done. A card that takes no answer is open until it is marked
   done (§chat.transcript-cards/updating-cards). A `follow` type's card is raised with its `key`,
   and the same key raises its next revision where it is raised (§chat.transcript-cards/placement).
@@ -341,13 +348,16 @@ with catalogue commands (§app.commands/catalogue), at any time:
 
 ## §chat.transcript-cards/updating-cards — A card that updates
 
-A card whose type takes no answer starts open, so whoever raised it from outside can change it where it
-stands: a build goes from "running" to "passed" on one card.
+Whoever raised a card from outside can change it where it stands, one that takes an answer too: a build goes from
+"running" to "passed" on one card.
 
 - **Until it is done.** `session.card.post` with `card` gives it new data in place, as often as needed,
   and `done: true` ends it. After that it takes no more (§chat.transcript-cards/raise-command). One never
   marked done simply stays as it is.
-- **Nobody waits on it.** It is no Needs you item, draws no "Waiting for an answer" line, takes no picks
+- **An answered card still takes new data,** and keeps its answer. So a change that lands just after the user answered would
+  leave them seeming to have answered the new words. What the change returns says the card's state: when it is no longer open, the
+  author's guide tells the raiser to put the old data back and take the answer as given to that.
+- **Nobody waits on one that takes no answer.** It starts open, is no Needs you item, draws no "Waiting for an answer" line, takes no picks
   and leaves the composer alone. `session.card.get` and a view read its state as `open` until it is done.
 - **Every such card.** A project's and an extension's alike. One stored as done before this stays done.
 - **The raising rules hold.** An update is a raise: an archived chat refuses it, and an open alignment

@@ -28,7 +28,8 @@ the chat never runs on two devices at once.
     once it leaves the queue.";
   - a special chat, refused as Fork refuses it: the Overseer, a project overseer, a hand-off or
     organization session, a helper's own chat, a chat open in a terminal, a chat whose tools run on a
-    remote target, a transport's own agent;
+    remote target, a transport's own agent, an extension's check chat
+    (§app.extensions/check-chats): "An extension's check chat can't be transported.";
   - a chat with no home (from before homes): "This chat is from before chat homes, so it can't be
     transported.";
   - a destination that reads Update needed (§mesh.compatibility/update-needed), is offline, or

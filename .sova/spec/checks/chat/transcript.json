@@ -39,6 +39,46 @@
     ],
     "note": "typecheck, build, pnpm test 18662 pass; compass icon swap a6ce7af67; no browser check of the new icon"
   },
+  "§chat.transcript/compressed-transfer": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "ce734b4f5aa08030d2f8fe91cd2a13cab6dfa95ab10d015cc81bd6ce11660f51",
+    "wordsSha256": "f7a60f4d1a1045ef37324c3000f2c47390bb1980bb6ff0c18f05fb038fa0ab39",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/compression.integration.test.ts",
+        "state": "present",
+        "sha256": "10f99bcfccf96db936bb1e8ac02aa320922246da650517d84aee840120acd117"
+      },
+      {
+        "path": "server/compression.test.ts",
+        "state": "present",
+        "sha256": "e9b29e55d775a1166db0b7c0cf9049df7249b831eefbe836ed322873e0e74e68"
+      },
+      {
+        "path": "server/compression.ts",
+        "state": "present",
+        "sha256": "6e7072a788a5e38f3d4be6a6ac379e66750d19f8737bd684e58d1a2fc9f6072b"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
+      }
+    ],
+    "note": "Compared the changed words with the code. The files for drawings go through the same rule as the rest; read in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§chat.transcript/gallery-open-file": {
     "by": "the user (Land)",
     "at": "2026-12-23T21:40:17.583Z",
@@ -824,6 +864,196 @@
     ],
     "note": "Read the code at c14ff498d. Compared only the jump lines this draft changes; the fixes don't touch how a jump builds or fetches its target. Ran 16 unit files fresh at c14ff498d: 207 pass, 0 fail. Saw the browser test of the tab (12 cases) pass at 8a3dbc265, before the four fixes; its three cases added since were read, not seen run. The rest was not re-checked."
   },
+  "§chat.transcript/send-while-starting": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "5ef723be248c06b73e4fad62ed01d383772ad66e96e0b7a85cdb221ca402f51e",
+    "wordsSha256": "f6d60a59b800a54e7ee99a9b17541873e1a8f5f6c6cc379e4836aeafdc0fa667",
+    "files": [
+      {
+        "path": "scripts/chat-runtime-trial/lib.mjs",
+        "state": "present",
+        "sha256": "ff216798ce0696b978378b2ac33947938c801fb941740700d1d4b7c6cb462a71"
+      },
+      {
+        "path": "scripts/chat-runtime-trial/run.mjs",
+        "state": "present",
+        "sha256": "0b0e453932fced9b1359683b054851642c5734f5c0bbc2313e6d9e139649e665"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/chat-actions.test.ts",
+        "state": "present",
+        "sha256": "91909f79d44ed9bb36607b6d10509f971409a5bfecd78c68b984cb0ab70c40ee"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "34eeb62a7ecb5dfc15c113fa9e327050c75ec7e4b255985913b09d42dcf2a2e0"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/chat-runtime/trial-send-while-starting.integration.test.ts",
+        "state": "present",
+        "sha256": "637c032a48adf86fd6393037cc2085b10316572d19515ea9c39d7c8d1973d1f6"
+      },
+      {
+        "path": "server/drafts.ts",
+        "state": "present",
+        "sha256": "edc961a3a2d6b0f9324c37091767e4694245a64b1be8e70965cd5890c5b884f1"
+      },
+      {
+        "path": "server/first-connect-send.integration.test.ts",
+        "state": "present",
+        "sha256": "3755edf7b3d6e63d8075983f993c6aee544f6b8546030ad5e2c038e89f34d342"
+      },
+      {
+        "path": "server/first-message-recheck.test.ts",
+        "state": "present",
+        "sha256": "003888fabd0e42b5bab66f610e6c4af1a7cd83fb78e3b2943c026bfb73aeb0f2"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
+      },
+      {
+        "path": "server/message-box-browser.test.helper.ts",
+        "state": "present",
+        "sha256": "b9bcd4aa379768d2fdb42aa421628ef65120a2313be3519c8b8d989a1184ea79"
+      },
+      {
+        "path": "server/send-while-starting-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "8f76b4094cfe8ccedaeb002ee7d8ead3f7a8dcc82f7bc04dc103868b9d5480a5"
+      },
+      {
+        "path": "server/session-setup.ts",
+        "state": "present",
+        "sha256": "280f6cb687bdaedb0040f71277185c9caeae9594c148be1fe041b613c520e508"
+      },
+      {
+        "path": "server/ws-open-retry.test.ts",
+        "state": "present",
+        "sha256": "71504e7851e570be0a27d3496780a5f7fb7bd72bd4f8f1ab99068a1749f3ac33"
+      },
+      {
+        "path": "server/ws.test.ts",
+        "state": "present",
+        "sha256": "2c77e9f3c47a928e8a11251aa078ba4dced69ef2e8979bed40795fa70d1221a3"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
+      },
+      {
+        "path": "shared/chat-frame.ts",
+        "state": "present",
+        "sha256": "a46b225ca5025cb0dfcbf07c8026d9f37834d9de9a3ff6f0fb6d2247562b9310"
+      },
+      {
+        "path": "shared/held-sends.test.ts",
+        "state": "present",
+        "sha256": "65f0c4109372f084ac7a94015e5560465b97ab681db450efe4e565c804319d19"
+      },
+      {
+        "path": "shared/held-sends.ts",
+        "state": "present",
+        "sha256": "3ff18c07cfdbc756444aacd91c76f3b8a5183f041872e9346b2bf6afb624635c"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
+      },
+      {
+        "path": "src/lib/chat-courier.ts",
+        "state": "present",
+        "sha256": "f7fa75138e56a0012034c4b0e1882c45aa0d05a03623268a1dd161c222569c51"
+      },
+      {
+        "path": "src/lib/chat-outbox.test.ts",
+        "state": "present",
+        "sha256": "f2f074898e983d6cead2dfc5d818b8dcfc32aa6b1dc26e2c4252c9c07e923b22"
+      },
+      {
+        "path": "src/lib/chat-outbox.ts",
+        "state": "present",
+        "sha256": "0665644d8f341fd328433d94032acb70260ef2bca8db65941a4d69e7fffcf104"
+      },
+      {
+        "path": "src/lib/chat-wait.test.ts",
+        "state": "present",
+        "sha256": "6299ec426e90a3f7cbf3a746baec6f38057b05c2387654e3f084898031963027"
+      },
+      {
+        "path": "src/lib/chat-wait.ts",
+        "state": "present",
+        "sha256": "fd1d8b9897113c9a77846cbc1604f406052d0f3ab44347baded0e3e9ab01cae2"
+      },
+      {
+        "path": "src/lib/command-wait.test.ts",
+        "state": "present",
+        "sha256": "e68662eb43b1bc7ea8859572afc978b2f0781a8523b03061c37a2f69210edfd6"
+      },
+      {
+        "path": "src/lib/command-wait.ts",
+        "state": "present",
+        "sha256": "0a700f2a5349eec9c80ff3e61fce64b3487dce549685284cf464ef23470e1b97"
+      },
+      {
+        "path": "src/lib/first-connect-send.browser.test.ts",
+        "state": "present",
+        "sha256": "ed0a5ac4956b2e5e5a140c9af490c2cd2846df5f88bfe13f39c28869b5127176"
+      },
+      {
+        "path": "src/lib/frame-size.ts",
+        "state": "present",
+        "sha256": "4eb48b462f682b13e98fc9b559c3a175ebcbe2792efed82bd8809f5e4b79b1b7"
+      },
+      {
+        "path": "src/lib/socket.ts",
+        "state": "present",
+        "sha256": "0bf023a4d85941e34c98c79935c4bb30d03f64bd9ae93cb0c75d043797483786"
+      },
+      {
+        "path": "src/lib/ui-state.ts",
+        "state": "present",
+        "sha256": "9103d0aea617f3833e042cd6eae7d409906c66f7a7b8a2893e6f902bb705fe90"
+      },
+      {
+        "path": "src/lib/unacked-sends.test.ts",
+        "state": "present",
+        "sha256": "63489f8cdac4cfa4839517ca9869e90fc25a7fb5425718bb62f23461e1d58466"
+      },
+      {
+        "path": "src/lib/unacked-sends.ts",
+        "state": "present",
+        "sha256": "fc9db28e8f5ceae076debccc8f3b8b641798a677d7a0570a310c9b85eb67b4ec"
+      }
+    ],
+    "note": "Compared the changed words with the code. Browser tests cover the message that comes back and its Stop. Two older slips stay: with two messages on their way and one refused, Stop goes while the other still sends; and an error before the chat is ready takes Stop from a reply under way until it reconnects. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§chat.transcript/slim-rows": {
     "by": "the user (Land)",
     "at": "2026-12-17T13:29:14.379Z",
@@ -936,10 +1166,10 @@
   },
   "§chat.transcript/transcript-items": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
-    "recordSha": "e9d6aa28bb7ba0426be6e7f167b64382638a2781d84ea9dbcee6873dc0b45250",
-    "wordsSha256": "a90f35602a3e706ec839bea8d000e18548182d85affd172b42f8ee50b1befce1",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "7a548c58d7f26802aad9e30c793b909de9f8b1944248c124a4845b20f95e22f4",
+    "wordsSha256": "e18c971b1e9676fc0398c7c354303ed5da5b9b33556603e618ee7f2d77d67c0c",
     "files": [
       {
         "path": "pi-config/extensions/explain/store.ts",
@@ -969,7 +1199,7 @@
       {
         "path": "server/transcript-rows.ts",
         "state": "present",
-        "sha256": "3da3c041f293369bbc6ab1322d8cd44bd90fe3329267e6cb9799249091ccc5e3"
+        "sha256": "4fa63dc6d18466c7883c811918ab1de31a10bd65298366f79f22d6610099ed6d"
       },
       {
         "path": "server/transcript-shell.test.ts",
@@ -997,6 +1227,11 @@
         "sha256": "6ee68e8dee0651442f36a56616fa9c20e1cefc797a3816394679284f9e054789"
       },
       {
+        "path": "src/components/EditMarks.tsx",
+        "state": "present",
+        "sha256": "c3e5c3306751702deac1e89b7d480bfa229913a17e188b2b352a3c62c1654ceb"
+      },
+      {
         "path": "src/components/ExplainCard.tsx",
         "state": "present",
         "sha256": "268d94ec633433e50dfbe73408399c2143b9528cd8ace7511fb1f4a3f5c44adc"
@@ -1009,12 +1244,17 @@
       {
         "path": "src/components/Thread.tsx",
         "state": "present",
-        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+        "sha256": "88339006cff230542e0b53f30b8d6ce73fc989c2f0864cd69d79052a11575b5a"
+      },
+      {
+        "path": "src/components/ToolCard.tsx",
+        "state": "present",
+        "sha256": "daddc2f5db6c041aee310b108c639d85008f3977dcf90648e50071948552ebfc"
       },
       {
         "path": "src/components/TranscriptKind.tsx",
         "state": "present",
-        "sha256": "8b7303429e840c0e215ca12b0f78a6232a0d1016198ea7c6ce5bfda26e5d6edc"
+        "sha256": "4122be0ea418d8ab8cb41af3075c2fe3cdaf1fc5b860c343cbd15365329e565c"
       },
       {
         "path": "src/components/WakeCard.tsx",
@@ -1024,7 +1264,17 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/edit-marks.ts",
+        "state": "present",
+        "sha256": "a7d43c1da48e4bf83c6f2827d43f9b3470b0b1897645f99d81eb93f87826c6b0"
+      },
+      {
+        "path": "src/lib/helper-refusal-row.ts",
+        "state": "present",
+        "sha256": "484b09ab389ed4e2b1a74896a15ac82a882481c3039b017d30a870281d79f5fd"
       },
       {
         "path": "src/lib/hidden-rows.test.ts",
@@ -1044,7 +1294,7 @@
       {
         "path": "src/lib/transcript-kinds.ts",
         "state": "present",
-        "sha256": "d1b0ff188ef021c2d81eeed21e46bf7ab61b597076fa40c7d9d46280c7ed7f92"
+        "sha256": "c8d29f98434c64783376e26df9fad57e5d268de0a3c7214d3059454135f271d6"
       },
       {
         "path": "src/lib/wake-card.test.ts",
@@ -1057,7 +1307,7 @@
         "sha256": "65ae1fa166e256c0630ccc0efdb152ecab0ed53f03e864f5ae8ecd670d54dedb"
       }
     ],
-    "note": "Read modelLabel and the author line in Thread.tsx; model-names.test.ts asserts the version asked for although the base model is recorded as answering. At 9640a7a75 names.test.ts asserts the model-change row's name. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+    "note": "Compared the changed words with the code. Browser tests see the refused row, its reason and Allow Once. The other rows were not checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.transcript/work-chain": {
     "by": "the user (Land)",

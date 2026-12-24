@@ -40,7 +40,8 @@ except `sova token`, which exists to be read by its owner.
 
 The main listener answers a request when it presents the token as either this install's cookie
 or an `x-sova-token: <token>` header, or an installed extension's own key in that header
-(§app.extensions/backend-key; never as a cookie, and `403` on `/api/auth/*`), and refuses it
+(§app.extensions/backend-key; never as a cookie, and `403` on `/api/auth/*`), or, on that one extension's `/ext/<id>/api/…`
+alone and never for a socket, the pass a mode's tool holds for one call (§app.extensions/tool-address), and refuses it
 otherwise with `401`. The cookie is named
 per install, `sova_token_<8 hex>`, so two Sovas on one host name (the live one beside a hermetic
 one: cookies ignore ports) never overwrite each other's; it is `HttpOnly`, `SameSite=Strict`,
@@ -219,7 +220,8 @@ Every caller keeps working with no new step for the person:
 - **Extension UIs** served at `/ext` are the same origin as the app and ride the same cookie.
 - **Extension backends** never see it: a request proxied to one loses every `sova_token_*`
   cookie, `x-sova-token`, a chat's key in `x-sova-caller`, the Overseer's sender mark
-  `x-sova-overseer` and its card header `x-sova-overseer-card`, and an `Authorization` that carries
+  `x-sova-overseer` and its card header `x-sova-overseer-card`, a card's own marks `x-sova-card-sender` and
+  `x-sova-card-run`, any `x-sova-asker` it came with (§app.extensions/asker), and an `Authorization` that carries
   the token, while its other cookies and headers (an extension's own `Authorization` included,
   unless it carries an extension's key) pass through. A backend that calls this server back sends
   its own key (§app.extensions/backend-key), and every such call is recorded as its extension's;
@@ -262,7 +264,7 @@ Every caller keeps working with no new step for the person:
 
 ## §app.access/your-click — What only your own click passes
 
-Twenty-seven approvals are listed here. All but one pass only on what Sova takes for the person's own click
+Twenty-eight approvals are listed here. All but one pass only on what Sova takes for the person's own click
 in its page on this machine; the other, choosing where links open, is a narrower door that a
 script holding the operator token passes too (**Where links open**, below). Both hold but for what
 the Overseer keeps, a schedule and a session share on another computer (§app.access/other-roads). Each one lets
@@ -292,6 +294,7 @@ every chat.
 | Starting a setup chat for public links | `POST /api/public-links/setup-chat` | **Set Up With a Chat** in an option's setup help in Settings → Public links (§mesh.tunnel/setup-chat) |
 | Choosing where links open (a narrower door) | `PUT /api/public-links`, `DELETE /api/public-links/candidate`, and `POST /api/public-links/verify` while a new address waits for its Verify | The **Where links open** list and its fields in Settings → Public links, and **Verify Address** and **Cancel** on its Waiting for verification banner (§mesh.public/setting, §mesh.public/where-links-open) |
 | Adding or changing an extension | `POST /api/extensions/inspect`, `/install`, `/:id/approve`, `/:id/folder`, `/:id/on`, `/:id/off`, `/:id/program`, `DELETE /api/extensions/:id` | Settings → Extensions |
+| Letting an edit through that an extension refused, and an extension's say over edits | `POST /api/extensions/edit-refusals/:id/allow`; `POST /api/extensions/:id/edits`, on or off | **Allow Once** on the refused edit in the chat; **Let {name} refuse edits** on its row in Settings → Extensions (§app.extensions/edit-refused) |
 | Letting an extension link computers without asking | `POST /api/extensions/:id/link-trust`, on or off | **Let {name} link computers without asking** on its row (§mesh.lan/proposal-trust) |
 | Turning an extension's development mode on or off | `POST /api/extensions/:id/dev`, or with `/install`, `/:id/approve` | **Development mode** on its row or review (§app.extensions/dev-mode) |
 | A design run's brief | `POST /api/design/runs/:run/brief/start`, and `/brief/edit`, `/brief/answers`, `/brief/conflict`, `/brief/link`, `/brief/image` and `/brief/not-this-screen` | **Start**, **Edit**, **Go With Recommendations** or **Send Answers**, **Keep My Prompt** or **Rewrite It**, a link's use, an image's Use tick, and **Not This Screen**, on the Lookbook's brief (§chat.design-mode/brief-start, §chat.design-mode/brief-layers, §chat.design-mode/brief-questions, §chat.design-mode/link-modes, §chat.design-mode/brief-images) |
@@ -401,13 +404,13 @@ roads, and the written exceptions.
   still turn a Project Overseer power On (§app.overseer/org-project-overseers).
 - **Another computer.** A schedule on another of your computers can be approved from this page, a chat
   that computer holds can be shared from it (a new share, a person or Anyone added, a relink, Update,
-  Extend and an edit of the share, §app.session-share/link), and an
+  Extend and an edit of the share, §app.session-share/link), a card there answered (§chat.transcript-cards/answering), and an
   Apply of that computer's own Sova pressed here, with proof of your click carried across the link between the computers. This computer mints the proof
   only for its own page's click, one time, for that computer and that exact request. It lasts 60 seconds,
   kept in memory, and the first check spends it: the other computer asks over the peer link
   (`POST /api/peer/click-proof`, need `hello`). Any caller on another computer whose proof fails or is
   missing gets the door's own refusal, a schedule's and a share's saying to try again: a fresh click gets a
-  fresh proof. Turning a share's link off needs no proof. A preview link is this computer's own page's alone:
+  fresh proof. A card's answer is refused so only when its proof fails; with none it is a script's, not yours. Turning a share's link off needs no proof. A preview link is this computer's own page's alone:
   another computer's request to make or extend one answers 404.
   Anything else that belongs to another of your computers is approved on that computer's own page: a
   click here reaches it as a mesh peer, and is refused like one. The refusal says so.

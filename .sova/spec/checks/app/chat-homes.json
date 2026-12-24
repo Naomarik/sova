@@ -139,6 +139,186 @@
     ],
     "note": "Compared the panel, its read-only reason and Change… in GeneralSettings.tsx; code list drops the stylesheet the branch deleted. The move itself is untouched and was not re-verified."
   },
+  "§app.chat-homes/layout": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "299085f51c858b883987b0c5e11dbbafcc3715701b8924d441408887758f8d94",
+    "wordsSha256": "76362de23db85d0758e837cac6e47c484961313973ce7d5b4d8eaf0016e1eddc",
+    "files": [
+      {
+        "path": "pi-config/extensions/sandbox/shared-folder.ts",
+        "state": "present",
+        "sha256": "312de9f1b437fb19201badf2dad17a8bab5d73efbfeb200497476bccf14032a7"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+      },
+      {
+        "path": "server/align-triage.ts",
+        "state": "present",
+        "sha256": "d5d528e27dd8a053a6f729e23d43cb475ab71a6289ab829bd63e7045183f6468"
+      },
+      {
+        "path": "server/archived-sessions.ts",
+        "state": "present",
+        "sha256": "4e977836044c7aa88f23cb95426b89248d4b3589f9416978ec7b1257f712c494"
+      },
+      {
+        "path": "server/attachments.ts",
+        "state": "present",
+        "sha256": "d253f7b496b06fce6c15ac4712c31ea801961527e863c0e9dd47b94e33154017"
+      },
+      {
+        "path": "server/background-jobs.ts",
+        "state": "present",
+        "sha256": "e7b70529b427b96c37df0bf1a7b0a2372c4c5fc80d406234af2c03df1385c92f"
+      },
+      {
+        "path": "server/chat-homes/records.test.ts",
+        "state": "present",
+        "sha256": "bf2e657f4c5f55ac3ced5677f188c9fc65b64839d3b41d177a0d38d4fe5cd143"
+      },
+      {
+        "path": "server/chat-homes/records.ts",
+        "state": "present",
+        "sha256": "8eee75639653187ab89fe8f568f27b7cc490553ce6b67193f753b522d436fdf5"
+      },
+      {
+        "path": "server/chat-homes/root.ts",
+        "state": "present",
+        "sha256": "22f4212789ce9389bf10981cf151dba24a1d696f3eef41b629f8b74c14d6392d"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "f4420863ee330dfcf007e346e9d066d261c11a2c2746107a495d160e29e460a2"
+      },
+      {
+        "path": "server/design/own-images.ts",
+        "state": "present",
+        "sha256": "76977bc23c344ca3f25d06f2e7ca1960df5e688c969da8b950e4afa4129d1e1c"
+      },
+      {
+        "path": "server/edit-marks.ts",
+        "state": "present",
+        "sha256": "363e24662cf510c46c159b459fd247df3a63a3661450f23df398d8fd4dbfabb4"
+      },
+      {
+        "path": "server/memory/store.ts",
+        "state": "present",
+        "sha256": "29a256447759e3f4c519ec6679efa09aa377aaea4531edb5380abc09124d94a7"
+      },
+      {
+        "path": "server/merge-followup.ts",
+        "state": "present",
+        "sha256": "fc42bd8f27c407832ddd350ae11346a02b5c80306b8be50aa7b30a847b62949f"
+      },
+      {
+        "path": "server/scratch-sessions.ts",
+        "state": "present",
+        "sha256": "c7e439d6dc5d264107834a3a03f5edccdac44755dee7574b6efa6ff7b8297ebb"
+      },
+      {
+        "path": "server/seen.ts",
+        "state": "present",
+        "sha256": "4002f074f0df095e681ea95220bd7f6134b26ffab59997a1c7724c553156390a"
+      },
+      {
+        "path": "server/session-groups.ts",
+        "state": "present",
+        "sha256": "1c3db2be2664b45908be0b9213fea819113ab9b831a03ae8fc7140f929244b52"
+      },
+      {
+        "path": "server/session-names.ts",
+        "state": "present",
+        "sha256": "996ea51722408c6c18c7dd6e2917f669046941ada208f0a8043ad3afc0addbf3"
+      },
+      {
+        "path": "server/session-offers.ts",
+        "state": "present",
+        "sha256": "d2ae7a2f8ad0f6413cc99b8fe8c5e83e9f3ab4ea1da3a7bc1a779e241f420987"
+      },
+      {
+        "path": "server/session-tags.ts",
+        "state": "present",
+        "sha256": "46d23c5b243ec27d6346e86e876b3ba9308e10541708366412d4432ed9925239"
+      },
+      {
+        "path": "server/session-titles.ts",
+        "state": "present",
+        "sha256": "6b66f9eb1d321156f2ed8321e01be9b15a87c66f238e2aa21f04a8462cc3f75b"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
+      },
+      {
+        "path": "server/signals-store.ts",
+        "state": "present",
+        "sha256": "7cda8f93c71125cf624cea6ea2a476fdea54fd7771714d1772aa716e1aa172de"
+      },
+      {
+        "path": "server/sova-chat-names.ts",
+        "state": "present",
+        "sha256": "a607edc285577a10246e552ae37b37ef7688feba77b5e1fe3b294d2f020f1da0"
+      },
+      {
+        "path": "server/state-file.ts",
+        "state": "present",
+        "sha256": "d0d86b50bb1cc48ad923a0b380fc95e654220da91e14b8ce1c2f80952c58149b"
+      },
+      {
+        "path": "server/state-stores.test.ts",
+        "state": "present",
+        "sha256": "ac0cbb923350d66a80e9a1cf7a5054a29b94085e470c43ff78179eeb7399d49e"
+      },
+      {
+        "path": "server/team-inbox.ts",
+        "state": "present",
+        "sha256": "54ccd61fca517338c5f6f9aebcfc48b9ec912817a445f416db086724d900518f"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
+      },
+      {
+        "path": "server/turn-outcomes.ts",
+        "state": "present",
+        "sha256": "4ad1497a6ccb43331941b7a213657778cbd63972e4f9b73917bea8d1f1f22ce4"
+      },
+      {
+        "path": "server/wake-keeper-live.ts",
+        "state": "present",
+        "sha256": "c35bc3857c37d54ee95aac89472354271b4507546ac0fd7a3b5e13c38b911475"
+      },
+      {
+        "path": "server/wake-keeper.ts",
+        "state": "present",
+        "sha256": "970cd742f7ff2b982ce1b9b028e9cca8e0eda72033e69c18c406345bfb7309fe"
+      },
+      {
+        "path": "server/web-sessions.ts",
+        "state": "present",
+        "sha256": "15e97ddef527d6e9b6e60d18e7e734e2585d8524c5a5335b9f3d4f2e23e8160d"
+      },
+      {
+        "path": "server/worker-checks.ts",
+        "state": "present",
+        "sha256": "0af960c639b47e287cb73e4955579ec6930633f94b2a083f5476c965aca286fd"
+      },
+      {
+        "path": "shared/tmp-paths.ts",
+        "state": "present",
+        "sha256": "591435a315446b5c8cdba0a20e99dfc4766f17ca1ad5cdfbae996be6ebbb447a"
+      }
+    ],
+    "note": "Compared the changed words with the code. The folder for refused and unchecked edits was read in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§app.chat-homes/lifetime": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",

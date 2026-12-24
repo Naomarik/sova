@@ -200,8 +200,9 @@ the Usage tab stays one tap away in the strip.
 The pane is Session detail: a head, the remote controls row (§app.shell/remote-session-chips), a
 tab strip, and one tab's panel, which scrolls on its own. The tabs, in this order: **Session ·
 Timeline · Agents · Usage · Time Spent · Context · Spec · Gallery** (`.tabs.session-tabs`, `role="tablist"`, one
-`role="tabpanel"`; roving `tabindex`, Left/Right wrapping, Home/End). Every tab is always in the
-strip, empty or not, so the strip never shifts under the reader.
+`role="tabpanel"`; roving `tabindex`, Left/Right wrapping, Home/End). These eight are always in the strip,
+empty or not. The tabs extensions add for this session come after them (§app.extensions/session-tab), each
+joining at the end, so the strip never shifts under the reader.
 
 - **Which tab opens.** Every door names its own tab (the head's Session details button, the
   remote chip, and the Session details button and ⋯ item of an Agents board or project Sessions
@@ -209,7 +210,7 @@ strip, empty or not, so the strip never shifts under the reader.
   §chat.timeline/opening-it; the head's token chip: Usage). The pane keeps the chosen tab per
   session path, in memory only. With none kept, it opens on Agents when a worker is working at
   open, else on Session, settled once at open so the tab never moves when the last worker
-  finishes. Usage, Time Spent, Context and Spec are never the default. A kept tab the strip
+  finishes. Usage, Time Spent, Context, Spec and an extension's tab are never the default. A kept tab the strip
   doesn't have opens as if none were kept; one kept on the tab's old name, Explain, opens on Gallery, and one kept on Sharing opens as if none were kept.
 - **The strip never wraps** (§app.subagents-pane/tab-strip).
 - **Session** is what the session is, in this order: Path (with Copy Session Path and Copy Resume

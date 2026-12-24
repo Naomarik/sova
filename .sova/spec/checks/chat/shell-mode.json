@@ -1,0 +1,187 @@
+{
+  "§chat.shell-mode/card": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "47262de77337c56aeff528e79744b94b216362657e1c9a5a88c18f8f72829626",
+    "wordsSha256": "ef4cf407a04603226b6363e2045f2924a898a374ad7f094da4d6b4a88dbb7520",
+    "files": [
+      {
+        "path": "package.json",
+        "state": "present",
+        "sha256": "83a1645bdf616aa719b209ae59b6dbe4b93d309d2fb79d95e5ff91bd3355b841"
+      },
+      {
+        "path": "scripts/e2e/shell-bar.mjs",
+        "state": "present",
+        "sha256": "dabf922dc3ba5f8be4954bf359e6822485d5fb57fd6d1256f1241e689010f09b"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/all-types/rows-each.json",
+        "state": "present",
+        "sha256": "fc1e3be0e9679bc40ac0a5d8ccabb3901201019b83eb2e2244eb74cb2e31a54d"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/all-types/rows.json",
+        "state": "present",
+        "sha256": "53ac3471660fe41adb14f38f1241e79a606fb8b5b4a1575f93bcbd3f5a132afc"
+      },
+      {
+        "path": "server/harness/pi/reader.ts",
+        "state": "present",
+        "sha256": "d0718ce37d41fbc4da903db9aa09aa3428801b99d596d27b515267a286846e67"
+      },
+      {
+        "path": "server/harness/pi/shell.test.ts",
+        "state": "present",
+        "sha256": "9215d3966f6daa1e0bf39916dc44f570c3c7be9bc4ca77c915704cb4ccd3d9ab"
+      },
+      {
+        "path": "server/harness/pi/shell.ts",
+        "state": "present",
+        "sha256": "cf3b3269de8c0b56fd9714b39af0dbdca6fb9318790a295fed98e0e6a020663b"
+      },
+      {
+        "path": "server/message-box-short-window-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "72ca68907e1d12d77cf62307e3d215453327ab3152ae2a03b75d441314712e9e"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
+      },
+      {
+        "path": "server/sessions-shell-only.test.ts",
+        "state": "present",
+        "sha256": "46b78eea37833a29b341398a18be8d712d895546d7cb99cfbb8dfafaaecb3b2a"
+      },
+      {
+        "path": "server/shell-output.test.ts",
+        "state": "present",
+        "sha256": "96003a35fe7cdb913e41d837b1dc531c981dae06db3b7e59a77e3a682965af0a"
+      },
+      {
+        "path": "server/shell-output.ts",
+        "state": "present",
+        "sha256": "2da49e417b6bd244b6ed3645c38533263ca758dc4cc3f197ef811d9f05d6bd7a"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "ba45e5424708538bf83344cbaa547b79765e18dfdd4ec3c4b07e57d59e6f9499"
+      },
+      {
+        "path": "server/wire-rows.ts",
+        "state": "present",
+        "sha256": "b991ec0fc184351c8fb9fb7f14d852d4ffc3a17423fb8e74f7300216c046525a"
+      },
+      {
+        "path": "shared/commands/sessions.ts",
+        "state": "present",
+        "sha256": "49f04976c488f654280da81da6c5d06c87aed2923dda6fed0c50d9c113ac08c5"
+      },
+      {
+        "path": "shared/harness-history.ts",
+        "state": "present",
+        "sha256": "cec72b433b891ebda66d0b04cf452a22c6b81003106f4f7e0423b0c02d5ef1cd"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/ShellCard.tsx",
+        "state": "present",
+        "sha256": "7a7901d062c601e0cac7d0aed7b355e0fd4ff5724dd50c79ac56775b57621013"
+      },
+      {
+        "path": "src/components/ShellDock.tsx",
+        "state": "present",
+        "sha256": "146fcf4876d074c1f9251e9c06eb1705ea63014b90038fddd6dca95808de57e2"
+      },
+      {
+        "path": "src/components/ShellOutputWindow.tsx",
+        "state": "present",
+        "sha256": "39fa04a1116c655ebfecb69bc287da5ab71af68f3b14d98f8b072028710afd8f"
+      },
+      {
+        "path": "src/components/TranscriptKind.tsx",
+        "state": "present",
+        "sha256": "4122be0ea418d8ab8cb41af3075c2fe3cdaf1fc5b860c343cbd15365329e565c"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      },
+      {
+        "path": "src/lib/shell-bar.browser.test.ts",
+        "state": "present",
+        "sha256": "52a541629e6e91b7af69da4376b6a115c5b46c891ff1ad16e3be40bfb9d8761b"
+      },
+      {
+        "path": "src/lib/shell-bar.ts",
+        "state": "present",
+        "sha256": "7335ac2b44c7dda7696f62135fe4595d944f968c01e7aa70f81c6f2022393a07"
+      },
+      {
+        "path": "src/lib/shell-box.browser.test.ts",
+        "state": "present",
+        "sha256": "d9cf5f69aeeebbc28a5f2bb9830e2aa2377339106ac0819ccbd6046e8bdc3c61"
+      },
+      {
+        "path": "src/lib/shell-output.test.ts",
+        "state": "present",
+        "sha256": "5294580aac16bea3e48bc33044692a25b479ea35488a20553aebcce887a294ee"
+      },
+      {
+        "path": "src/lib/shell-output.ts",
+        "state": "present",
+        "sha256": "01104dc8597249aaf7b8d7661c2b18ae286587263f60091684de4932919c5c0e"
+      },
+      {
+        "path": "src/lib/shell-runs.test.ts",
+        "state": "present",
+        "sha256": "1387ee6110ed007778f0103fe81702173bf149db32731ed5a97cca1f181047fd"
+      },
+      {
+        "path": "src/lib/shell-runs.ts",
+        "state": "present",
+        "sha256": "e102aebac3e2824c2688378f1247231894a60d8539f44e7d32927efb0a31d4f6"
+      },
+      {
+        "path": "src/lib/transcript-kinds.ts",
+        "state": "present",
+        "sha256": "c8d29f98434c64783376e26df9fad57e5d268de0a3c7214d3059454135f271d6"
+      },
+      {
+        "path": "src/shell-mode.css",
+        "state": "present",
+        "sha256": "44ff7c90f9ad692ac95a7f9c525e61d2890f09c7459027d6a2ec1170890fdc9f"
+      }
+    ],
+    "note": "Compared the changed words with the code. A browser test opens the list over a long draft in two short windows: the bar, Stop All, the draft, Send and the foot stay. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  }
+}

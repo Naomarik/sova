@@ -1,25 +1,25 @@
 {
   "§app.access/callers": {
     "by": "the user (Land)",
-    "at": "2026-12-16T13:07:46.999Z",
-    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
-    "recordSha": "fe16acacb8c86d1e6f5e50ff30abb382842ba34f6da2c97a3c8f97818c988891",
-    "wordsSha256": "f2368cea318ab49a125d281bd79c605b35bc341a77dc0ef551be8f47d6030a0a",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "9211d7bf7754bb8295869c882296b999af92c3b622b3e4b2c14b781a5757e6aa",
+    "wordsSha256": "ef6ed131182346e9705696ab27acaf8f9709c2e6be6b6b083d2d8b3ab193913a",
     "files": [
       {
         "path": "README.md",
         "state": "present",
-        "sha256": "e53264ebbaedec97b3306db4d2a1cca89de7bc635179109a9dd454a186e64062"
+        "sha256": "759dd0ed3f7a9e13eacb62c7b5e088478f830746e95ca4bbcb7150f81a380865"
       },
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "0717e9d116122dd74bb3fc76373f3c09b89afc7553f1e85ceafdcd161a39547b"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
       },
       {
         "path": "docs/getting-started.md",
         "state": "present",
-        "sha256": "2d1c4719874b985be9ead085e817bbe1ee9b0aa0484203ad21c87d6a2d4ac894"
+        "sha256": "7dc147cc44ef192b0b9508331448492f690cf3e34f72e13bf36cc14e457df2fb"
       },
       {
         "path": "docs/public-links.md",
@@ -44,7 +44,7 @@
       {
         "path": "scripts/install.sh",
         "state": "present",
-        "sha256": "5827d98075a29811b5f44148944e3c45477c85a81d83ac934f0f584973914b82"
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
       },
       {
         "path": "scripts/sova-project.mjs",
@@ -64,32 +64,37 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "5d1e7c05bb6087ee740e7f4aa7b4e07de8762f441c00b6597aaa07cc61816834"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/extension-asker.integration.test.ts",
+        "state": "present",
+        "sha256": "79ad3d5f7a8d56048dbee8104ddea9b53f652d2c321fb7b676d2a1acce42b6f8"
       },
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "dc68b2a780aac7b526a39bd3e1264dc1e9edfb4a23f4ec16a6d5c79035548629"
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
       },
       {
         "path": "vite.config.ts",
         "state": "present",
-        "sha256": "b770b99991179aea7a2fc4b889b472ae19685a7b3311193a15f1b84f12daef7c"
+        "sha256": "6ab3ab688c6774a4ad023735b570f18d11e8d42de158566a48f7423a5e2b6365"
       }
     ],
-    "note": "Changed clause: once reservations are set up, a session or copy made with a chat's key belongs to whoever started that chat. Read starterFor in session-senders.ts and callerOf in caller-keys.ts. Tests: login-reservations.test.ts 'a session made by a session…'; caller-auth.test.ts and chat-host-caller-key.test.ts for the key itself. The rest of the promise was not re-verified. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
+    "note": "Compared the changed words with the code. An integration test sends the marks Sova uses inside itself and finds that they never reach an extension's program. Not tried: a public share. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.access/gate": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "3933acfae2e6195c9f1bb23ffae11519e18f2de873c2104679a3bd9dc1984364",
-    "wordsSha256": "cace702b7fa13ac92000832cb9758f6df40863c1d94d5539b7f9e49bf802ebcc",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "25748a1611401188f0eb07166e643def7908e3cbfd64c74a57e2a8d492479959",
+    "wordsSha256": "b8b392a777abcf76c267943e80d125a7af4e09c2cc8815c6e7a10a2df6114c58",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/auth-gate.integration.test.ts",
@@ -114,7 +119,7 @@
       {
         "path": "server/auth.ts",
         "state": "present",
-        "sha256": "48944fd46e10fbd69dc5a6ed4daa969365fc8c8c1bbd668e400e3366d1e7d802"
+        "sha256": "af26707608705ce835fd34b86af33d210164bafe6b17a8895d1c08f600d32cfd"
       },
       {
         "path": "server/caller-keys.ts",
@@ -134,17 +139,27 @@
       {
         "path": "server/extension-keys.ts",
         "state": "present",
-        "sha256": "3bbfb54097723b680a22084ee1841d3f9f49f4c8cf051fde7405f3bd3c1b801b"
+        "sha256": "b9e1a5f39fd64d76bffa5d81db7e2acf81124539f367ee60539e017ca2fef22c"
+      },
+      {
+        "path": "server/extension-pass.test.ts",
+        "state": "present",
+        "sha256": "7917ad6a0b47c00c4a0d19c1ef66dfed417b7657d00d7e464e67d07e6605e301"
+      },
+      {
+        "path": "server/extension-pass.ts",
+        "state": "present",
+        "sha256": "3cd37b50ccd485260132a0981edf0ab314621509cc40ae3b0d1edb6e723d8521"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/mesh/proxy.ts",
         "state": "present",
-        "sha256": "ede2fd8ced230f33265d5badeaef4a858a00a612613bf11d5d6fc05144002b32"
+        "sha256": "e204b0b112f1f85a158677120f12561b398ea1ae674c2b30b176cd3df18e9b82"
       },
       {
         "path": "server/networks/listeners.ts",
@@ -169,27 +184,192 @@
       {
         "path": "server/ws.ts",
         "state": "present",
-        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-public-links.md."
+    "note": "Compared the changed words with the code. Unit tests cover that a mode tool's pass opens only its own extension's address. Not tried: a public share. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.access/other-roads": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "2717189c4880921744eacd0eca8a87bc0504145ac697b3c96e154bf1b71614ad",
+    "wordsSha256": "d1ba14df683657ef56c1efa93ac61119b04f6ffddb8c7a56e3eda064be66e6be",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/card-answered-by.test.ts",
+        "state": "present",
+        "sha256": "0666363f3d7e5c8b2265bb947468aea318fd55a42bce2bdfb52f79a3cb851a55"
+      },
+      {
+        "path": "server/chat-actions.ts",
+        "state": "present",
+        "sha256": "955a0e593089501fd8ed3b53c667a62fc7c61a449501d68ee3711888551696d1"
+      },
+      {
+        "path": "server/chat-body-limit.test.ts",
+        "state": "present",
+        "sha256": "e4d5d8c53e2bbeb880df848fc3b923a8b2e82219ae62e804a3ac6988ad35c3a3"
+      },
+      {
+        "path": "server/chat-body-limit.ts",
+        "state": "present",
+        "sha256": "e783c76d5fdc09cbae88cf30286bdf60ed834c42ed04db2b42d6bc34f6c4cc99"
+      },
+      {
+        "path": "server/chat-handle-remote.ts",
+        "state": "present",
+        "sha256": "3e0c7ee96bacededfc2e50c62ee71a324c7515711d74d71b23e8d09e23fdbcd7"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "aed9a5bba31301f637dfa4c2c34b456d14f1797fc99d04820d586ee50f90e91a"
+      },
+      {
+        "path": "server/chat-runtime/methods.ts",
+        "state": "present",
+        "sha256": "f41d0100f9b30f7ad49f85e1e1ec173bb289a6d34e806c202b59cb6b180c32ab"
+      },
+      {
+        "path": "server/mesh/access.test.ts",
+        "state": "present",
+        "sha256": "8707f838eebe3d71a37d7342b0690a725d5ff2fd2f84763b59ed99de5020d349"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
+      },
+      {
+        "path": "server/mesh/click-proof.ts",
+        "state": "present",
+        "sha256": "8d5a22330949728c1662b1adc95c4fe4e6ffc141b3cbcb79e49b83f26c8ca1e4"
+      },
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "1991caf1a0f462daa41c959cdf858d2c9cb4c8f6e60249fcc1464b0df7d60faf"
+      },
+      {
+        "path": "server/mesh/proxy.ts",
+        "state": "present",
+        "sha256": "e204b0b112f1f85a158677120f12561b398ea1ae674c2b30b176cd3df18e9b82"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "a1732327ea503b76360c5923a8113c621201a72bcb6fd81faa92c68d481a80bf"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
+      },
+      {
+        "path": "server/project-services/routes.ts",
+        "state": "present",
+        "sha256": "0a934cd7910cff75ceb73aeb9579b3f265151bca5f92c4bcf1efcbefb0ba0f3b"
+      },
+      {
+        "path": "server/project-services/self-host.ts",
+        "state": "present",
+        "sha256": "1a97186adb48b944ce7162d06255dda982c0a6ff1a5a3940bf3d7b6072197a27"
+      },
+      {
+        "path": "server/queue.ts",
+        "state": "present",
+        "sha256": "a80ae3d7d069e6167d819b78b85c0075c90cbdd6533f8748105b4c7d74d46213"
+      },
+      {
+        "path": "server/sandbox-state.ts",
+        "state": "present",
+        "sha256": "5ba7ec9f074eda5f4ed5d2fba46c29dc29f893238e0fc8dc119c9c93d9692906"
+      },
+      {
+        "path": "server/session-shares-routes.ts",
+        "state": "present",
+        "sha256": "e69d17c1227ce17d43e63d951d61e30268d51b949b47d13fadc11b90ed3f7e43"
+      },
+      {
+        "path": "server/transcript-cards-routes.ts",
+        "state": "present",
+        "sha256": "50268414a68c688686157f32842ab454c872f16e5436b3f07ce363af09a53663"
+      },
+      {
+        "path": "server/updates/restart-route.test.ts",
+        "state": "present",
+        "sha256": "3532bc3f3c66af2c88bc5a7ad6058c2e7789ff4f8a6c72ff7374d281dd9cd9c4"
+      },
+      {
+        "path": "server/updates/routes.ts",
+        "state": "present",
+        "sha256": "9c250a84e585bfdd39039b060214f9442f7a0ad09f2fbf2446514129c4e21ef3"
+      },
+      {
+        "path": "server/ws-message-limit.integration.test.ts",
+        "state": "present",
+        "sha256": "192eca6922c589da873d224944823f004d1a2982fc32482ce519302b6195cb50"
+      },
+      {
+        "path": "server/ws.test.ts",
+        "state": "present",
+        "sha256": "2c77e9f3c47a928e8a11251aa078ba4dced69ef2e8979bed40795fa70d1221a3"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
+      },
+      {
+        "path": "server/your-click-sandbox.test.ts",
+        "state": "present",
+        "sha256": "4cde551d76db1557cf3b2a77ad0075a22f5449ee93f22c6aaa282a1290058b12"
+      },
+      {
+        "path": "server/your-click.test.ts",
+        "state": "present",
+        "sha256": "c747df2987332d7b26e60ee97b109b450f84a6622ad560ccb061854fafd2cd42"
+      },
+      {
+        "path": "shared/chat-frame.test.ts",
+        "state": "present",
+        "sha256": "9965d86b339ee999ea111a06d8db16b8c7c932065f5583557067dc8d5340b2a7"
+      },
+      {
+        "path": "shared/chat-frame.ts",
+        "state": "present",
+        "sha256": "a46b225ca5025cb0dfcbf07c8026d9f37834d9de9a3ff6f0fb6d2247562b9310"
+      }
+    ],
+    "note": "Compared the changed words with the code. Unit tests cover an answer with a good proof, a bad one and none. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.access/your-click": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "9a08db09a349c7ebfbcc830b3dd2b00e73c0aa7761ad1acd678f6050a1f8effc",
-    "wordsSha256": "5fbd82f77a4f9b03e142f9bcc21b9e1c69f0f8703c1372ce93b5ed630ad99679",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "c832dee5addd9ecc992dd4cf60b7a23e07c46afc6faee76bfac29a879afd135c",
+    "wordsSha256": "aa0c4ce36bd9c2e51b73b91e1cad616c8852cc8522800c82853cd726e20bd66e",
     "files": [
       {
         "path": "AGENTS.md",
         "state": "present",
-        "sha256": "553fad59a2c7389c2eb980d9e978ffbaa4e8b2df303bea2b7382b3617f096652"
+        "sha256": "965404d627d8601699c227e36ef6631f8098cbac87a27be7d4948933aa6879f0"
       },
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "cee5adbea4848695f165a9a4297715ddb366cad622d216e50a1007bf9325591a"
+        "sha256": "2868eecdc967801cfc976c0f19856d880d3a1ced8e6af0706be419f4210d8ac8"
       },
       {
         "path": "scripts/chat-runtime-trial/run.mjs",
@@ -209,12 +389,12 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/auth.ts",
         "state": "present",
-        "sha256": "48944fd46e10fbd69dc5a6ed4daa969365fc8c8c1bbd668e400e3366d1e7d802"
+        "sha256": "af26707608705ce835fd34b86af33d210164bafe6b17a8895d1c08f600d32cfd"
       },
       {
         "path": "server/chat-actions.test.ts",
@@ -229,7 +409,7 @@
       {
         "path": "server/chat-handle-remote.ts",
         "state": "present",
-        "sha256": "8a19e23a4838dba0a806deb03b6ec2eabfed81f60c528fd16523ba77380f7fcd"
+        "sha256": "3e0c7ee96bacededfc2e50c62ee71a324c7515711d74d71b23e8d09e23fdbcd7"
       },
       {
         "path": "server/chat-homes/move-folder.integration.test.ts",
@@ -244,17 +424,17 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "d267282206db89fff2ceda9e7921e9d83bf54a964512e7fdc54fd4532fee52df"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
       },
       {
         "path": "server/chat-runtime/host.ts",
         "state": "present",
-        "sha256": "957c60b18e9e6e99069f218d175871d3efae2691f91e7bf1369a04d73793551a"
+        "sha256": "aed9a5bba31301f637dfa4c2c34b456d14f1797fc99d04820d586ee50f90e91a"
       },
       {
         "path": "server/chat-runtime/methods.ts",
         "state": "present",
-        "sha256": "3f6192063675d346d5aa4b908e23a9d5fc795942013d6c509025a6f4efe0a428"
+        "sha256": "f41d0100f9b30f7ad49f85e1e1ec173bb289a6d34e806c202b59cb6b180c32ab"
       },
       {
         "path": "server/chat-runtime/trial-your-click.integration.test.ts",
@@ -264,12 +444,12 @@
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "a91022012f849f12398358b24a2f5021720cd3cfb078727260fc121e10e17e4f"
+        "sha256": "b8b422d64247206b5b718d36c62fff5d6125ac9014188ce504ba74b46eb1d589"
       },
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "b746056ccfad456b94e07f67b0633c963787e5011daf7cabc90a287234fcb6b4"
+        "sha256": "162b27e410881925fa4dc144ae8a05424ff04a5549381c70d6b56bcc006b0d83"
       },
       {
         "path": "server/design/asset-routes.ts",
@@ -292,6 +472,11 @@
         "sha256": "46b952c219e54af990ed32d63ad55d852b4e5da1b7d1c657bd5523850fbc4f94"
       },
       {
+        "path": "server/edit-ask.integration.test.ts",
+        "state": "present",
+        "sha256": "54bcb6f230ca619ec3fa33fc6230a1e209976b01f509bd25734cbce69bfa74d7"
+      },
+      {
         "path": "server/extension-doors.test.ts",
         "state": "present",
         "sha256": "406f5214b51cfb0985022ba9b8f9700614b8752b7b8f572f9821266c34621724"
@@ -304,7 +489,7 @@
       {
         "path": "server/extension-routes.ts",
         "state": "present",
-        "sha256": "b620d4fc8e1d52c2e66da07f6bcd49a3e185c6afeb633fc414d7280d665983d2"
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
       },
       {
         "path": "server/merge-queue/routes-add-set.test.ts",
@@ -324,27 +509,27 @@
       {
         "path": "server/mesh/access.test.ts",
         "state": "present",
-        "sha256": "48d1b21ef7287b7959b4de3f1224b8632dffb4b549589fc74a4a9ef8c0975749"
+        "sha256": "8707f838eebe3d71a37d7342b0690a725d5ff2fd2f84763b59ed99de5020d349"
       },
       {
         "path": "server/mesh/access.ts",
         "state": "present",
-        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
       },
       {
         "path": "server/mesh/click-proof.ts",
         "state": "present",
-        "sha256": "528fdcd5cd43ba0c05918350b818a4621a1fdcae1d9bc14dd9cb1db36e110b59"
+        "sha256": "8d5a22330949728c1662b1adc95c4fe4e6ffc141b3cbcb79e49b83f26c8ca1e4"
       },
       {
         "path": "server/mesh/index.ts",
         "state": "present",
-        "sha256": "2358b8a008fed774cf8449ecd7eccb4280a368b7670b2b2907b31ada92772aff"
+        "sha256": "1991caf1a0f462daa41c959cdf858d2c9cb4c8f6e60249fcc1464b0df7d60faf"
       },
       {
         "path": "server/mesh/proxy.ts",
         "state": "present",
-        "sha256": "ede2fd8ced230f33265d5badeaef4a858a00a612613bf11d5d6fc05144002b32"
+        "sha256": "e204b0b112f1f85a158677120f12561b398ea1ae674c2b30b176cd3df18e9b82"
       },
       {
         "path": "server/mode-commands-routes.test.ts",
@@ -364,12 +549,12 @@
       {
         "path": "server/overseer-tools.ts",
         "state": "present",
-        "sha256": "0bab0004ffd4d56e34ab202f2455127ec0305b8f6c4eebb141cd8cbbe22a91d4"
+        "sha256": "a1732327ea503b76360c5923a8113c621201a72bcb6fd81faa92c68d481a80bf"
       },
       {
         "path": "server/page-only.ts",
         "state": "present",
-        "sha256": "dddbff8726249edc68658feb007a051a675b550c11f6a7350e35c130bdeb37ac"
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
       },
       {
         "path": "server/playbook-runs/routes.ts",
@@ -444,7 +629,7 @@
       {
         "path": "server/schedule-routes.ts",
         "state": "present",
-        "sha256": "391d8becb293edc4968b50c337787fe760aaeca2a91e737bc0b2e5fa10d72ec3"
+        "sha256": "49923fa61b82cba80dd79de1830767f369ad384b449051e284e27bfbaeead1d2"
       },
       {
         "path": "server/session-offers-routes.ts",
@@ -454,7 +639,7 @@
       {
         "path": "server/session-profile-routes.ts",
         "state": "present",
-        "sha256": "594a232233b1c5213d0816dccdd268d09566d05041069eac34190c23e66f6332"
+        "sha256": "a297d4c82a7aba3d9f36d5814ced9e0fa450d1d6ba6613878aa3ca451fbdd930"
       },
       {
         "path": "server/session-shares-routes.ts",
@@ -499,12 +684,12 @@
       {
         "path": "server/transcript-cards-routes.ts",
         "state": "present",
-        "sha256": "ca5eba07643486c32585850705cd1e58d471013d4d84718e6322432a038f4b80"
+        "sha256": "50268414a68c688686157f32842ab454c872f16e5436b3f07ce363af09a53663"
       },
       {
         "path": "server/transcript-cards.ts",
         "state": "present",
-        "sha256": "660ebb4262dfe84929022d722f6e21fa6dcc9b3f464c57abd518f8a944c96dc1"
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
       },
       {
         "path": "server/trusted-networks.integration.test.ts",
@@ -529,7 +714,7 @@
       {
         "path": "server/ws.ts",
         "state": "present",
-        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
       },
       {
         "path": "server/your-click-sandbox.test.ts",
@@ -544,7 +729,7 @@
       {
         "path": "shared/chat-runtime.ts",
         "state": "present",
-        "sha256": "814ccde3ca26ddb0e1b8bec70a6fe40e5a62736507ea6de1c43ed5fa74489bf2"
+        "sha256": "003b6bae1b8dd89918c19b838dacd271be4b2f712b589e98206435701cea2b5c"
       },
       {
         "path": "shared/powers.ts",
@@ -552,6 +737,6 @@
         "sha256": "8473327318fab66620ed1f2f5bbc4ab39dc81c5026f2c66c43a8f7aad6527681"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. The new row matches POST /api/extensions/:id/dev, install and approve and the devMode door; the refusal test for each caller passed. The count is now the table's 27 rows: it said 25 over 26 before this change. The other rows were not re-verified."
+    "note": "Compared the changed words with the code. An integration test tries Allow Once as a chat, a script and an extension, and each is refused. Not tried: a press from a linked computer. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

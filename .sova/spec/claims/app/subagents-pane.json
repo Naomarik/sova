@@ -534,6 +534,9 @@
       "src/lib/pane-tabs.test.ts",
       "server/context-tab-sheet.integration.test.ts",
       "server/session-spec-tab-browser.integration.test.ts",
+      "src/lib/session-ext-tab.ts",
+      "src/lib/ext-tab-id.ts",
+      "server/session-tab-browser.integration.test.ts",
       "src/components/SessionGallery.tsx"
     ],
     "agreed": {

@@ -632,7 +632,9 @@
       "server/session-setup.ts",
       "shared/chat-frame.ts",
       "server/ws.test.ts",
-      "src/lib/frame-size.ts"
+      "src/lib/frame-size.ts",
+      "server/send-while-starting-browser.integration.test.ts",
+      "server/message-box-browser.test.helper.ts"
     ],
     "evidence": "verified",
     "agreed": {
@@ -941,7 +943,11 @@
       "server/watch.ts",
       "server/harness/pi/reader.ts",
       "server/transcript-shell.test.ts",
-      "server/playbook-runs/align-first.ts"
+      "server/playbook-runs/align-first.ts",
+      "src/components/ToolCard.tsx",
+      "src/components/EditMarks.tsx",
+      "src/lib/edit-marks.ts",
+      "src/lib/helper-refusal-row.ts"
     ],
     "agreed": {
       "by": "claude-opus-5-5",

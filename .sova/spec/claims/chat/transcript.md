@@ -190,6 +190,7 @@ at the tool-call's position. A result with no matching call gets its own card wi
   | No result yet and the session is streaming | `.chip.chip-accent.chip-live` "Running" |
   | Result is OK | `.chip.chip-success` "Done" |
   | Result is an error (`isError` in `raw`) | `.chip.chip-error` "Failed" |
+  | An extension refused the edit before it was made | `.chip.chip-warn` "Refused", and under the row "Refused by {extension title}", its reason and, while that extension can still refuse edits, **Allow Once** (§app.extensions/edit-refused) |
   | No result and the session is not streaming | `.chip` "No result" (neutral) |
 
 - **Errors.** Label the output section "Error" instead of "Output" and add
@@ -1024,7 +1025,8 @@ what it did before.
   when the browser offers it, and compress each message of 1 KB or more on its own (no context
   carried between messages, either way); smaller ones, the streaming deltas, go as they are. A
   client that doesn't offer it gets uncompressed frames.
-- **REST.** Every `/api/` response of a compressible type (JSON, text) is gzip- or
+- **REST.** Every `/api/` response of a compressible type (JSON, text), and every design file under `/design/`
+  (§app.extensions/design-css), is gzip- or
   deflate-encoded when the request's `Accept-Encoding` allows it, and says so with
   `Content-Encoding` and `Vary: Accept-Encoding`; without it, the response is unencoded. Images,
   event streams, partial content and anything already encoded pass as they are.
@@ -1364,7 +1366,8 @@ waits through a drop (§chat.composer/disabled-states).
   tab still on it puts each waiting message's text back into
   the composer, its row leaves the thread, and "This chat didn't start." shows
   (§chat.transcript/states). A connection that closes for good before it ever opened hands its
-  waiting messages back to the composer the same way. Nothing sends it again on its own: sending
+  waiting messages back to the composer the same way, and so does one that ends before the chat's `hello`. Stop goes with those rows, unless a
+  reply is under way or another message is still on its way. Nothing sends it again on its own: sending
   again is the person's.
 - **A slash command shows once the chat has listed its commands.** A message starting with `/`
   sent before the chat has listed its commands (they come just after its `hello`) goes to the

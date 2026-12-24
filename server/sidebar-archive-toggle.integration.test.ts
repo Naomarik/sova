@@ -77,6 +77,11 @@ async function open({ store = { rows: sessions }, peer, host, width = 1280, wait
   await ctx.addInitScript((h) => {
     sessionStorage.setItem("sova:launched", "1");
     if (h) localStorage.setItem("sova:host-filter", h);
+    // Every empty-list title the page showed, a passing one too.
+    const said: string[] = ((window as unknown as { emptySaid: string[] }).emptySaid = []);
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll(".sidebar-list .empty-title")) if (el.textContent && said.at(-1) !== el.textContent) said.push(el.textContent);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
   }, host ?? null);
   const page = await ctx.newPage();
   const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -253,22 +258,32 @@ test("with no session at all the list says 0 sessions, with no Folders and no Ar
   }
 });
 
-test("the host filter counts archived sessions not read yet: this computer's are its own, a peer's list has none", async () => {
-  const here = await open({ store: { rows: archivedOnly() }, peer: [row("far-0", "/w/far", 5)], host: ":self" });
+test("filtered to this computer, archived sessions not read yet pass: no word of an empty list", async () => {
+  const page = await open({ store: { rows: archivedOnly() }, peer: [row("far-0", "/w/far", 5)], host: ":self" });
   try {
-    await here.waitForTimeout(SETTLE_MS);
-    assert.deepEqual(await emptyTitles(here), [], "this computer: 3 archived sessions pass the filter");
-    assert.equal(await countOf(here, "archive"), "· 3");
-    assert.equal((await here.locator("#session-count").textContent())?.trim(), "3 of 4 sessions");
+    await page.waitForTimeout(SETTLE_MS);
+    assert.deepEqual(await emptyTitles(page), [], "3 archived sessions pass the filter");
+    assert.equal(await countOf(page, "archive"), "· 3");
+    assert.equal((await page.locator("#session-count").textContent())?.trim(), "3 of 4 sessions");
   } finally {
-    await here.context().close();
+    await page.context().close();
   }
-  const far = await open({ store: { rows: archivedOnly() }, peer: [], host: "far", waitFor: ".sidebar-list .empty-title" });
+});
+
+test("filtered to a peer with no sessions, archived sessions not read yet here are left out by the filter, never 0 sessions on disk", async () => {
+  const page = await open({ store: { rows: archivedOnly() }, peer: [], host: "far", waitFor: ".sidebar-list .empty-title" });
   try {
-    await waitForAsync(async () => (await emptyTitles(far)).join("|") === "0 of 3 sessions match this filter.");
-    assert.equal(await far.locator(".sidebar-archive").count(), 0, "the peer has none archived");
+    const left = ["0 of 3 sessions match this filter."];
+    await waitForAsync(async () => (await emptyTitles(page)).join("|") === left[0]);
+    await refreshList(page);
+    await page.waitForTimeout(SETTLE_MS);
+    assert.deepEqual(await emptyTitles(page), left, "after a refresh");
+    assert.equal(await page.locator(".sidebar-archive").count(), 0, "the peer has none archived");
+    assert.equal((await page.locator("#session-count").textContent())?.trim(), "0 of 3 sessions");
+    const said = await page.evaluate(() => (window as unknown as { emptySaid: string[] }).emptySaid);
+    assert.deepEqual(said.filter((t) => t.startsWith("0 sessions")), [], "not for a moment either");
   } finally {
-    await far.context().close();
+    await page.context().close();
   }
 });
 

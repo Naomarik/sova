@@ -4,6 +4,38 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.25.0 — 2026-12-24
+
+Extensions reach into the chat itself (a tab beside it, + menu rows, cards that wait on you, modes,
+a say before an agent's edit) and get a development mode; the Lookbook's chats get a real composer
+and a Gallery that follows a run; Overseers may start any profile; GLM-5.4 joins the Z.ai models.
+14 commits on the main line since v0.24.0 (7 merged branches). The highlights:
+
+- **Extensions in the chat.** An extension can now have its own tab in the session pane, rows in
+  the message box's **+** menu, cards that wait for your answer (counted in Needs you), modes with
+  tools that call its program under one approval, a refusal before an agent's edit (shown in the
+  chat, with **Allow Once**), quiet check chats kept out of your lists, and a word on a finished
+  branch shown beside Ready to land and in Land's confirm, never holding it. Authors get the guide in
+  `docs/customization.md` and `node scripts/extension-check.mjs` to check one before sharing it.
+- **Development mode for extensions.** A per-extension switch in Settings → Extensions (or
+  **Turn on development mode** in its review): approve once, and edits to its folder go live with no
+  trip to Settings. Open pages refresh at their place on each reload, a **Development** chip shows
+  it is on, and chats working on the extension get a reload tool. Anything that can write the folder
+  then changes what runs as you: turn it on only for a folder you trust, and off when done.
+- **Lookbook.** Its chat boxes work like the main composer: they grow as you type, send at once,
+  keep a waiting list with **Remove**, and take the mic and attached images. A designer that is
+  thinking counts as active, so it is no longer stopped at 10 minutes (its tile shows Thinking).
+  The **Gallery** follows a run as it goes, lists pages a chat fetched, keeps one tile per picture,
+  and has **Show in Chat** for designs and page assets.
+- **Overseers start any profile.** The profile setting "The Overseer may start it" is gone; any
+  profile asked for can be started, and a project overseer's session powers still need your turn.
+  Saved values are read and ignored.
+- **GLM-5.4** is in the Z.ai models, first in the Lookbook picker's Z.ai list.
+
+**Going back to v0.24.0:** your settings, chats and logins keep their format. v0.24.0 has no
+development mode (edits to an extension's folder need your approval again), refuses an extension
+whose `needsContract` names the new places, and honours the old "The Overseer may start it" values again.
+
 ## v0.24.0 — 2026-12-22
 
 Settings tidied screen by screen: one layout for every form, questions that never confirm on a stray Enter, failed panels that say so, and rows that keep their buttons beside their words on a phone.

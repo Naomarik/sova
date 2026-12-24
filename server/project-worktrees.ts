@@ -157,6 +157,27 @@ async function mergedInto(git: Git, cwd: string, w: WorktreeRecord): Promise<boo
   return (await probeMerge(git, { path: cwd, branch: w.branch, base: w.base, baseBranch: w.target }, w.target))?.merged === true;
 }
 
+/** Branch reflog lines that move a branch without making a commit on it: cutting it, resetting or renaming it,
+    a fast-forward onto someone else's commits, a rebase's last step. Any other line (a commit, a real merge, a
+    cherry-pick, a line with no message) is work done on the branch. */
+const NOT_OWN = [/^branch: (Created from|Reset to|Renamed|Copied)/, /^reset: /, /: Fast-forward$/, /^rebase[^:]*\(finish\)/];
+
+/** Lines of a branch's reflog, newest first; [] when it has none (no reflog kept, or git can't read it). */
+export function ownWork(lines: readonly string[]): boolean {
+  return lines.some((l) => !NOT_OWN.some((re) => re.test(l.trim())));
+}
+
+/**
+ * Whether the branch was ever given a commit of its own, from its reflog: a branch that only moved forward onto
+ * its target (a session merging master into an empty branch) is inside master but did nothing, and must not count
+ * as merged. No readable reflog counts as none (§app.project-overseer/coding-worktrees).
+ */
+async function hasOwnCommits(git: Git, cwd: string, branch: string): Promise<boolean> {
+  // Each line marked, so an entry with no message (an update-ref without one) still counts.
+  const r = await git(["reflog", "show", "--format=>%gs", `refs/heads/${branch}`, "--"], cwd);
+  return r.code === 0 && ownWork(r.stdout.split("\n").filter((l) => l.startsWith(">")).map((l) => l.slice(1)));
+}
+
 /** The worktree's uncommitted files (tracked changes and untracked files). Also archive's worktree cleanup's check (server/archive-worktrees.ts). */
 export async function uncommitted(git: Git, dir: string): Promise<string[]> {
   // Read-only, like server/worktrees.ts: a page read never refreshes the index (index.lock) of a
@@ -224,9 +245,11 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
     const n = await git(["rev-list", "--count", range], cwd);
     return n.code === 0 ? Number(n.stdout.trim()) || 0 : 0;
   };
-  const ahead = await count(`${w.base}..refs/heads/${w.branch}`);
-  const unmerged = branch ? await count(`refs/heads/${w.target}..refs/heads/${w.branch}`) : 0;
-  const merged = await mergedInto(git, cwd, w);
+  // A branch with no commit of its own is neither ahead nor merged, however far it moved onto its target.
+  const own = branch && (await hasOwnCommits(git, cwd, w.branch));
+  const ahead = own ? await count(`${w.base}..refs/heads/${w.branch}`) : 0;
+  const unmerged = own ? await count(`refs/heads/${w.target}..refs/heads/${w.branch}`) : 0;
+  const merged = own && (await mergedInto(git, cwd, w));
   const value = { branch, ahead, unmerged, merged, ...(sha ? { head: sha } : {}) };
   // A ref that moved during the read leaves nothing behind: the next read asks Git again.
   if (token && refsToken(stampAt(cwd), w) === token) {

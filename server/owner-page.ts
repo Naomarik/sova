@@ -197,12 +197,13 @@ async function builtCounts(ctx: Ctx, project: OrgProject): Promise<{ finished: n
     let hit = worktreeCache.get(key);
     if (!hit || ctx.now - hit.at > WORKTREE_TTL_MS) {
       hit = { at: ctx.now, reading: await readWorktree(r.worktree, project.root) };
-      worktreeCache.set(key, hit);
+      // A read git failed at isn't kept here: the reading keeps what may be kept of it.
+      if (!hit.reading.error) worktreeCache.set(key, hit);
     }
     // Git decides, as on the project page (a branch merged once may have new commits); the recorded
-    // merge, or removal with its branch, only when the branch is gone or git can't be read.
+    // merge, or removal with its branch, only when the branch is gone.
     const w = hit.reading;
-    if (w.branch && !w.error ? w.merged : w.merged || landedAsRecorded(r)) finished++;
+    if (w.branch ? w.merged : w.merged || landedAsRecorded(r)) finished++;
     else if (!r.removed) inProgress++;
   }
   return { finished, inProgress, lastAt: latest(times) };

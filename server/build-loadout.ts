@@ -119,7 +119,7 @@ export function buildSessionPath(sessionId: string): string | null {
   return p && existsSync(p) ? p : null;
 }
 
-/** What the record says of a build whose branch is gone, or that git can't read: a recorded merge, or a branch Remove
+/** What the record says of a build whose branch is gone (never of one git can't read, which may hold new commits): a recorded merge, or a branch Remove
     Worktree deleted as wholly in its target. Not one git last read with no commits of its own (the statechart's branch
     state, kept as it was once the branch is gone): that one was removed, and nothing of it landed. */
 export const landedAsRecorded = (r: Pick<StatechartBuildRow, "merged" | "branchDeleted" | "configuration">): boolean =>
@@ -828,11 +828,12 @@ export function probeHeld(data: Record<string, unknown> | null, payload: Record<
 /** Git's facts about a build's worktree and branch (the page's read) to its statechart, only when they would change
     its reading: an unchanged probe adds no history row (§app.project-overseer/coding-worktrees). */
 export async function probeBuild(projectId: string, sid: string, row: BuildRow, w: WorktreeReading): Promise<void> {
-  // A reading git couldn't finish says nothing of the branch, unless it did say merged: what was last heard stands.
-  if (w.error && !w.merged) return;
   const tree = row.removed ? "removed" : w.state === "missing" ? "missing" : "open";
-  const branch = !w.branch ? undefined : w.merged ? "merged" : row.merged && w.unmerged > 0 ? "new-since-merge" : w.ahead > 0 ? "unmerged" : "no-commits";
-  const payload: Record<string, unknown> = { tree, ahead: w.ahead, dirty: w.dirty, branchGone: !w.branch, ...(branch ? { branch } : {}), ...(w.error ? { error: w.error } : {}) };
+  // Uncounted, git's ancestry still says whether it holds work its target lacks. Where that is unknown too, what was last
+  // heard of the branch stands: never "no commits". The folder is no question to git.
+  const holds = !!w.lacks;
+  const branch = !w.branch || w.unread ? undefined : w.merged ? "merged" : row.merged && (w.unmerged > 0 || holds) ? "new-since-merge" : w.ahead > 0 || holds ? "unmerged" : w.uncounted ? undefined : "no-commits";
+  const payload: Record<string, unknown> = { tree, ...(w.uncounted ? {} : { ahead: w.ahead }), ...(w.error && !w.dirty ? {} : { dirty: w.dirty }), ...(w.unread ? {} : { branchGone: !w.branch }), ...(branch ? { branch } : {}), ...(w.error ? { error: w.error } : {}) };
   const host = projectHost(projectId);
   if (probeHeld(host.data(sid), payload)) return;
   await host.act(sid, "git/probe", payload, SYSTEM);

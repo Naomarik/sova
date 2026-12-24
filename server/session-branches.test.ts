@@ -635,15 +635,22 @@ test("a tree's merged answer: one read for every session on it, never kept past 
     await r.computeBranches({ id: SID }, facts);
     assert.equal(asked.length, 3, "a failed read's answer can't stand forever");
 
+    // A git that was killed said nothing: with nothing moved, the next read asks again.
+    refs = "r3";
+    r.configureReadiness({ mergedInto: async (t) => { asked.push(t.path); if (asked.length === 4) throw new Error("killed"); return merged; } });
+    assert.equal((await r.computeBranches({ id: SID }, facts))![0]!.row.mergedInto, undefined);
+    assert.deepEqual((await r.computeBranches({ id: SID }, facts))![0]!.row.mergedInto, merged);
+    assert.equal(asked.length, 5);
+
     // A folder with no `.git` left, a reftable repo: nothing pins it, and a row re-read every 20 s doesn't ask each time.
     r.configureReadiness({ refsStamp: () => null });
     await r.computeBranches({ id: SID }, facts);
-    assert.equal(asked.length, 4);
+    assert.equal(asked.length, 6);
     await r.computeBranches({ id: SID }, facts);
-    assert.equal(asked.length, 4);
+    assert.equal(asked.length, 6);
     clock += r.MERGED_UNPINNED_MS;
     await r.computeBranches({ id: SID }, facts);
-    assert.equal(asked.length, 5, "the clock bounds it");
+    assert.equal(asked.length, 7, "the clock bounds it");
   } finally {
     r.resetReadiness();
   }

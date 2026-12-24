@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { GitRun } from "./own-drafts.ts";
+import { type GitRun, NO_ANSWER } from "./own-drafts.ts";
 
 export interface FollowedQuestion {
 	/** A folder of the repository: the worktree, or any other checkout once its folder is gone. */
@@ -63,15 +63,21 @@ export function movesSince(text: string, base: string, tip: string): string[] | 
 	return passed && at === tip ? [...onto] : null;
 }
 
+/** A git that gave no answer proves nothing and disproves nothing: the caller must not keep a word made of it. */
+const answered = <R extends { code: number }>(r: R): R => {
+	if (r.code === NO_ANSWER) throw new Error("git gave no answer about the branch's history");
+	return r;
+};
+
 /** The branch's reflog; "" when it has none (never kept, expired whole, a reftable repository). */
 async function reflogOf(git: GitRun, q: FollowedQuestion): Promise<string> {
+	let file = q.commonDir ? join(q.commonDir, "logs", "refs", "heads", q.branch) : "";
+	if (!file) {
+		const p = answered(await git(["rev-parse", "--git-path", `logs/refs/heads/${q.branch}`], q.cwd));
+		if (p.code !== 0 || !p.stdout.trim()) return "";
+		file = resolve(q.cwd, p.stdout.trim());
+	}
 	try {
-		let file = q.commonDir ? join(q.commonDir, "logs", "refs", "heads", q.branch) : "";
-		if (!file) {
-			const p = await git(["rev-parse", "--git-path", `logs/refs/heads/${q.branch}`], q.cwd);
-			if (p.code !== 0 || !p.stdout.trim()) return "";
-			file = resolve(q.cwd, p.stdout.trim());
-		}
 		// The file itself: `git reflog show` gives no old value, and a gap (lines expired in the middle) hides there.
 		return readFileSync(file, "utf8");
 	} catch {
@@ -84,7 +90,8 @@ async function reflogOf(git: GitRun, q: FollowedQuestion): Promise<string> {
  * `targets`, by name, or that target's upstream (`origin/<target>`, or the remote branch the repository is configured with). A branch
  * still at its start is one too. No proof is false, and git's ancestry then stands: a reflog that is missing, expired or
  * gapped never hides work, not even for a tip still at `base`, which may be recorded on top of work that landed before. Asked
- * of a branch whose tip is in its target; it says nothing of commits the target lacks.
+ * of a branch whose tip is in its target; it says nothing of commits the target lacks. Throws
+ * when git was killed.
  */
 export async function onlyFollowed(git: GitRun, q: FollowedQuestion): Promise<boolean> {
 	const text = await reflogOf(git, q);
@@ -95,7 +102,7 @@ export async function onlyFollowed(git: GitRun, q: FollowedQuestion): Promise<bo
 	if (!rest.length) return true;
 	if (!targets.length) return false;
 	// Only a move onto something else asks git: the target may track a branch of another name.
-	const up = await git(["for-each-ref", "--format=%(upstream)", ...targets.map((t) => `refs/heads/${t}`)], q.cwd);
+	const up = answered(await git(["for-each-ref", "--format=%(upstream)", ...targets.map((t) => `refs/heads/${t}`)], q.cwd));
 	// A remote's branch only: a target set to track another local branch follows that branch's work, not its own upstream.
 	const upstreams = up.code === 0 ? up.stdout.split("\n").filter((u) => u.startsWith("refs/remotes/")).map(short) : [];
 	return rest.every((m) => upstreams.includes(m));

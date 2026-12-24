@@ -676,7 +676,7 @@ describe("builds: who started each coding session, its branch and whether it is 
     assert.equal(buildState(build({ ahead: 2 })), "2 commits, not merged into master");
     assert.equal(buildState(build({ ahead: 1 })), "1 commit, not merged into master");
     assert.equal(buildState(build({ ahead: 0 })), "no commits yet");
-    assert.equal(buildState(build({ ahead: 0, error: "git failed" })), "its commits not counted, git could not be read: git failed");
+    assert.equal(buildState(build({ ahead: 0, uncounted: true, error: "git failed" })), "its commits not counted, git could not be read: git failed");
     assert.equal(buildState(build({ merged: false, newSinceMerge: 3, mergedAt: "x" })), "3 new commits since its last merge, not merged into master");
     assert.equal(buildState(build({ state: "root", branch: null, inRoot: "it isn't a Git repository." })), "in the project root (it isn't a Git repository)");
     assert.equal(buildState(build({ merged: true, state: "removed" })), "merged into master, worktree removed");

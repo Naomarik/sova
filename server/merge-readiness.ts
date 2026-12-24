@@ -1115,7 +1115,7 @@ async function isEmptyBranch(t: TrackedWorktree, st: Pick<TreeStatus, "head" | "
   if (st.head === t.base) return true;
   const commonDir = st.merged === "ancestor" ? commonDirOfTree(t.path) : undefined;
   if (!commonDir) return false;
-  return onlyFollowed(gitRunOf(deps.git), { cwd: t.path, commonDir, branch: st.branch ?? t.branch, base: t.base, tip: st.head, targets: [t.baseBranch, st.base] });
+  return onlyFollowed(gitRunOf(deps.git), { cwd: t.path, commonDir, branch: st.branch ?? t.branch, base: t.base, tip: st.head, targets: [t.baseBranch, st.base] }).catch(() => false);
 }
 
 async function treeFacts(t: TrackedWorktree, dirs: readonly string[]): Promise<TreeFacts> {
@@ -1502,6 +1502,8 @@ function mergedByStamp(t: TrackedWorktree): Promise<SessionBranchRow["mergedInto
   const hit = mergedSeen.get(key);
   if (hit && hit.stamp === (stamp ?? "") && deps.now() - hit.at < (stamp === null ? MERGED_UNPINNED_MS : MERGED_BACKSTOP_MS)) return hit.v;
   const v = ask(t);
+  // A git that was killed said nothing: the next look asks again.
+  v.catch(() => mergedSeen.get(key)?.v === v && mergedSeen.delete(key));
   mergedSeen.delete(key);
   mergedSeen.set(key, { stamp: stamp ?? "", at: deps.now(), v });
   if (mergedSeen.size > 5000) mergedSeen.delete(mergedSeen.keys().next().value!);

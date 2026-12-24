@@ -30,6 +30,7 @@ import { readFile, stat } from "node:fs/promises";
 import { builtinModules } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
+import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
 import { readWorkerManifests, WORKER_MANIFEST_ENTRY_TYPE } from "../pi-config/extensions/subagents/worker-transcript.ts";
 import type { SessionWorktrees, WorktreeStatus, WorktreesInsight } from "../shared/protocol";
 import { headerOf } from "./harness/pi/reader";
@@ -86,7 +87,7 @@ export const execGit: GitRunner = (args, opts) =>
   });
 
 /** A runner in the shape the worktrees extension's own modules take. */
-export const gitRunOf = (git: GitRunner) => (args: string[], cwd: string): Promise<{ code: number; stdout: string }> => git(args, { cwd }).then((r) => ({ code: r.code ?? 1, stdout: r.stdout }));
+export const gitRunOf = (git: GitRunner) => (args: string[], cwd: string): Promise<{ code: number; stdout: string }> => git(args, { cwd }).then((r) => ({ code: r.code ?? NO_ANSWER, stdout: r.stdout }));
 
 /** The first line of git's complaint, for `error`. */
 /** How many paths `git status --porcelain` lists, and the first three (a rename's new name). */

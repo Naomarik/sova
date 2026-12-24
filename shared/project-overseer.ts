@@ -434,8 +434,8 @@ export interface CodingWorktree extends CodingSession {
   /** open: its folder is here, not merged; merged: its branch is in target (by Merge Branch or by hand);
       removed: Remove Worktree ran; missing: its folder is gone otherwise; root: it runs in the project root. */
   state: "open" | "merged" | "removed" | "missing" | "root";
-  /** Its work is in target, read from git (merged by Merge Branch or by hand); when the branch is gone
-      or git can't be read, the recorded merge or removal with its branch (only a merged one is). */
+  /** Its work is in target, read from git (merged by Merge Branch or by hand); when the branch is
+      gone, the recorded merge or removal with its branch (only a merged one is). */
   merged: boolean;
   /** Its branch's tip moved past its base and is in target, whoever made the commits: the rule by which Remove Worktree
       deletes the branch, not what the row says. Set and not `merged`: the branch only took target in. Absent: not so,
@@ -447,6 +447,8 @@ export interface CodingWorktree extends CodingSession {
   newSinceMerge?: number;
   /** Commits on the branch beyond base. */
   ahead: number;
+  /** Git couldn't count them: `ahead` 0 is no count. Additive. */
+  uncounted?: true;
   /** The branch's head commit as this read saw it (Land pins it). Absent when the branch is gone. */
   head?: string;
   /** Uncommitted changes in the worktree. */

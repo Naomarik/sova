@@ -27,10 +27,12 @@ and each merge becomes a card.
   commit; else a refusal kind `detached | on-base-branch | no-history | no-base`) and
   `REVIEW_LIMITS` (git timeout, file cap, patch and untracked caps). `server/git-diff.ts` and
   show-changes' `git.ts` both import them (§chat.changes/endpoint, §chat.changes/show-changes-tool).
+- `git.ts` `runGit`: a git killed, timed out or never started answers `NO_ANSWER` (-1, own-drafts.ts), never 1, which is
+  git's own "no" to several questions. `probeMerge`, `branchInTarget` and `defaultTarget` throw on it; keep nothing made of it.
 - `followed.ts` (builtins only, git through a passed runner): `onlyFollowed`, the one proof that a branch holds no commit
   of its own though its head moved past its base: its whole reflog, every move onto its target by name or that target's
-  upstream. `probeMerge` uses it (`merged` is what a label or a merge record reads, `inTarget` what deleting a branch
-  rests on), and so does every reading of the server that says merged: `server/project-worktrees.ts`,
+  upstream. `probeMerge` uses it (`merged` is what a label or a merge record reads, `inTarget` git's ancestry alone;
+  deleting a branch asks `branchInTarget`, which never reads the proof), and so does every reading of the server that says merged: `server/project-worktrees.ts`,
   `merge-readiness.ts`, `removed-worktrees.ts`, `worktree-retire.ts` (the ledger's `noCommits`, worked
   out once a removal is decided; `worktree-cleanup.ts` never asks it). Labels only: no removal and no branch deletion may rest on it. A kept answer resting on it stamps the
   branch's reflog and the repository's `config` too: a reflog expires with no ref moving.

@@ -297,7 +297,7 @@ async function readGoneState(t: Pick<TrackedWorktree, "path" | "branch" | "base"
     if (lineage.code !== 0) continue; // not this branch's history: another repository's same name
     const inMain = await git(["merge-base", "--is-ancestor", sha, main], { cwd });
     // A branch that only took its target in did no work, here as while its folder was there (followed.ts).
-    if (inMain.code === 0) value = (await onlyFollowed(gitRunOf(git), { cwd, ...(commonDir ? { commonDir } : {}), branch: t.branch, base: t.base, tip: sha, targets: [t.baseBranch, mainName] })) ? "empty" : "merged";
+    if (inMain.code === 0) value = (await onlyFollowed(gitRunOf(git), { cwd, ...(commonDir ? { commonDir } : {}), branch: t.branch, base: t.base, tip: sha, targets: [t.baseBranch, mainName] }).catch(() => false)) ? "empty" : "merged";
     else if (inMain.code === 1) {
       // The one answer (§chat.worktrees/nothing-left): a gone folder's branch reads as a live one's would.
       const answer = await codeLeft({ git, cwd, head: sha, target: { name: mainName, oid: main }, landings: commonDir ? landingRecordsAt(commonDir, t.branch) : undefined, trial: commonDir ? () => trialNoOp(git, { top: cwd, gitDir: commonDir, commonDir, target: main, head: sha }) : undefined });

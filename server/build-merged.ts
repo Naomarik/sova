@@ -6,7 +6,7 @@ import { idlePeriod, noteTimerWork } from "./idle-readout";
 /**
  * Whether a project's coding session (a build) is merged, for the session list's `org.finished`
  * (§app.organizations/org-sessions): the project page's own answer — git's while the branch exists
- * and can be read, else the recorded merge or the branch's removal — read in the background, so a
+ * (one it can't read is not merged: it may hold new commits), else the recorded merge or the branch's removal — read in the background, so a
  * listing never waits on git. Git is asked only when the branch's or its target's ref files moved
  * since the last answer (a stat of Git's own ref files, worktrees.ts gitRefsStamp), so an unmoved branch
  * costs a few stats and no Git run; refs that can't be stamped (a reftable store), and a read that
@@ -62,7 +62,7 @@ function readNow(loc: Located, root: string, token: string | null, now: number):
   const rec = landedAsRecorded(loc);
   void reader(loc, root)
     .then(
-      (r) => settle(id, r.branch && !r.error ? r.merged : r.merged || rec, now, token, rec, !!r.error),
+      (r) => settle(id, r.branch ? r.merged : r.merged || rec, now, token, rec, !!r.error),
       () => settle(id, rec, now, token, rec, true),
     )
     .finally(() => reading.delete(id));

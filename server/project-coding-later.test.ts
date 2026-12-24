@@ -334,6 +334,49 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     assert.equal(landedAsRecorded(readBuild(project.id, unread.sessionId)!), true, "work no page read before its removal still reads landed");
   });
 
+  test("merged once, then given a new commit: whatever git fails at, and with its target gone, no place calls it finished", async () => {
+    const made = (await (await post(project.id, { worktree: "later" })).json()) as { path: string; sessionId: string };
+    const tree = toolCreate(client, "again");
+    await writeTreesElsewhere(made.path, [{ ...tree, baseBranch: "master", status: "active", session: made.sessionId, how: "created", at: 1 }]);
+    await po.projectWorktrees(project.id);
+    commit(tree.path, "one.txt", "1\n");
+    await po.mergeCodingWorktree(project.id, made.sessionId);
+    let clock = Date.now() + 10 * 86_400_000;
+    const finished = async () => (await ownerHome(org.id, (clock += 3_600_000))).projects.find((p) => p.name === "Portal")!.finished;
+    const merged = await finished();
+    // Git fails or is killed at the calls named, wherever they are made: a program of its name, first on PATH.
+    const bin = join(tmp, "bin");
+    mkdirSync(bin);
+    const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
+    const fault = (how: string, what: string) => writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in ${what ? `*"${what}"*) ${how};;` : ""} esac\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    const path = process.env.PATH;
+    fault("", "");
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      let n = 0;
+      for (const [how, what] of [["", ""], ["exit 128", "rev-list --count"], ["kill -9 $$", "rev-list --count"], ["kill -9 $$", "merge-base --is-ancestor"], ["kill -9 $$", "rev-parse --verify"], ["exit 128", "status --porcelain"], ["", "no target"]] as const) {
+        const why = `${how} ${what}`;
+        // Each look follows a new commit, so none is answered from one kept before.
+        commit(tree.path, `new${n}.txt`, `${n++}\n`);
+        if (what === "no target") git(client, "branch", "-m", "master", "trunk");
+        else fault(how, what);
+        const row = (await po.projectWorktrees(project.id)).sessions.find((x) => x.sessionId === made.sessionId)!;
+        assert.deepEqual([row.merged, row.state, offersMerge(row)], [false, "open", true], why);
+        resetBuildMerged();
+        const read = new Promise<void>((ok) => setBuildReader(async (r, root) => readWorktreeRefs(r.worktree, root).finally(() => setImmediate(ok))));
+        buildMerged(readBuild(project.id, made.sessionId)!, client);
+        await read;
+        assert.equal(buildMerged(readBuild(project.id, made.sessionId)!, client), false, `not Done: ${why}`);
+        assert.equal(await finished(), merged - 1, `the owner page: ${why}`);
+        assert.ok(readBuild(project.id, made.sessionId)!.configuration.includes(what === "no target" ? "unmerged" : "new-since-merge"), `the record: ${why}`);
+      }
+    } finally {
+      process.env.PATH = path;
+      git(client, "branch", "-m", "trunk", "master");
+      resetBuildMerged();
+    }
+  });
+
   test("with the project's merge queue set up, Merge Branch is Land: the branch is queued at its head, nothing merged in the root; not set up, it merges", async () => {
     const { MergeQueues } = await import("./merge-queue/queue");
     const { setMergeQueuesForTest } = await import("./merge-queue/wire");

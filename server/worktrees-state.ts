@@ -5,7 +5,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionWorktreeInfo, WorkerStatus, WorktreeMergeInfo } from "../shared/protocol";
-import { probeMerge, runGit } from "../pi-config/extensions/worktrees/git.ts";
+import { GitNoAnswer, probeMerge, runGit } from "../pi-config/extensions/worktrees/git.ts";
 import {
   canonical,
   isWithin,
@@ -48,7 +48,8 @@ const mergeCache = new Map<string, { at: number; value: SessionWorktreeInfo["mer
 
 /** Whether git finds an active tree's branch already merged (SessionWorktreeInfo.mergedInto), cached MERGE_TTL_MS: the
     Session tab's rows and the session list's branches (merge-readiness.ts) ask the one cache. `fresh` asks git past
-    the cache: a caller that keeps the answer until the refs move must not keep one read before they moved. */
+    the cache: a caller that keeps the answer until the refs move must not keep one read before they moved, nor one a killed
+    git never gave (it throws). */
 export async function mergedInto(t: TrackedWorktree, now = Date.now(), fresh = false): Promise<SessionWorktreeInfo["mergedInto"] | undefined> {
   const landsOn = queueTargetOfTree(t.path);
   const key = `${t.path}\0${t.branch}\0${t.base}\0${t.baseBranch ?? ""}\0${landsOn ?? ""}`;
@@ -59,7 +60,12 @@ export async function mergedInto(t: TrackedWorktree, now = Date.now(), fresh = f
     const p = await probeMerge(runGit, t);
     // Where the queue lands on another branch, being in master or main says nothing about landing (§chat.worktrees/merged-state).
     if (p?.merged && !(landsOn && p.target !== landsOn && (p.target === "master" || p.target === "main"))) value = { target: p.target, sha: p.targetSha };
-  } catch {
+  } catch (err) {
+    // Killed or timed out: nothing to keep. A caller that would keep it is told (fresh).
+    if (err instanceof GitNoAnswer) {
+      if (fresh) throw err;
+      return undefined;
+    }
     value = null;
   }
   mergeCache.set(key, { at: now, value });

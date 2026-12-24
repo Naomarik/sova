@@ -4,9 +4,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { gitRefsStamp } from "./worktrees";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { PromoteCommit } from "../shared/decisions";
-import { type Git, probeMerge, runGit } from "../pi-config/extensions/worktrees/git.ts";
+import { onlyFollowed } from "../pi-config/extensions/worktrees/followed.ts";
+import { branchInTarget, type Git, probeMerge, runGit } from "../pi-config/extensions/worktrees/git.ts";
+import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
 import { canonical } from "../pi-config/extensions/worktrees/state.ts";
 import { NO_BACKGROUND_CLEANUP } from "./git-no-background";
+import { idlePeriod } from "./idle-readout";
 import { leftovers, leftoversDigest, leftoversReason, unreadableLeftovers, type Leftovers } from "./worktree-leftovers";
 
 /**
@@ -153,9 +156,10 @@ async function branchSha(git: Git, cwd: string, branch: string): Promise<string 
 }
 
 /** The branch against its target, by the worktrees extension's own probe, run in `cwd`: `merged` is what the page says,
-    `inTarget` what deleting the branch rests on (git.ts MergeProbe). */
-async function probeTarget(git: Git, cwd: string, w: WorktreeRecord): Promise<{ merged: boolean; inTarget: boolean }> {
-  return (await probeMerge(git, { path: cwd, branch: w.branch, base: w.base, baseBranch: w.target }, w.target)) ?? { merged: false, inTarget: false };
+    `inTarget` what deleting the branch goes by (git.ts branchInTarget). "no target": the branch is there and its target
+    isn't. Throws when git couldn't say. */
+async function probeTarget(git: Git, cwd: string, w: WorktreeRecord): Promise<{ merged: boolean; inTarget: boolean } | "no target"> {
+  return (await probeMerge(git, { path: cwd, branch: w.branch, base: w.base, baseBranch: w.target }, w.target)) ?? "no target";
 }
 
 /** The worktree's uncommitted files (tracked changes and untracked files). Also archive's worktree cleanup's check (server/archive-worktrees.ts). */
@@ -181,23 +185,33 @@ export interface WorktreeReading {
   /** open | merged | missing (removed is the record's, not git's). */
   state: "open" | "merged" | "missing";
   merged: boolean;
-  /** What Remove Worktree deletes the branch by (probeTarget). */
+  /** What Remove Worktree deletes the branch by (git.ts branchInTarget). */
   inTarget?: true;
   /** The branch still exists in the repository. */
   branch: boolean;
-  /** 0 with `error`: not counted. */
+  /** 0 with `uncounted`: not a count. */
   ahead: number;
   /** Commits on the branch that `target` lacks. */
   unmerged: number;
   dirty: boolean;
   worktree: string | null;
+  /** Git couldn't count its commits: `ahead` says nothing. `merged`, `branch` and the rest are still git's own answers. */
+  uncounted?: true;
+  /** With `uncounted`: git says the target lacks commits it holds, however many. */
+  lacks?: true;
+  /** Git couldn't say whether it is merged, or there at all: `merged` false is no answer, nor is `branch` (false where
+      the repository itself can't be read, so that the record decides). */
+  unread?: true;
+  /** What git said when it failed at any part of this. */
   error?: string;
 }
 
-type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged" | "inTarget" | "head" | "error">;
+type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged" | "inTarget" | "head" | "uncounted" | "lacks" | "unread" | "error">;
 /** The refs part of each worktree's last reading, kept while the ref files it was read from stand:
     the project page re-reads every coding session's worktree on each poll. Dirty is read every time. */
-const refReadings = new Map<string, { token: string; value: RefsPart }>();
+const refReadings = new Map<string, { token: string; value: RefsPart; until?: number }>();
+/** How long a reading git failed at stands with nothing moved, before git is asked again. */
+export const FAILED_READING_MS = idlePeriod(5 * 60_000);
 const REF_READINGS_MAX = 512;
 /** Counters for the idle read-out: refs parts read from Git, and answered from a reading whose ref files stand. */
 export const refReadingStats = { git: 0, kept: 0 };
@@ -218,35 +232,69 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
   // Only the real runner reads real refs; an injected one is asked every time.
   const token = git === runGit ? refsToken(stampAt(cwd), w) : null;
   const hit = token ? refReadings.get(w.path) : undefined;
-  if (hit && hit.token === token) {
+  if (hit && hit.token === token && (hit.until === undefined || Date.now() < hit.until)) {
     refReadingStats.kept++;
     return hit.value;
   }
   refReadingStats.git++;
-  const ref = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${w.branch}^{commit}`], cwd);
-  // 1: no such branch. Anything past it is git failing, which says nothing of the branch.
-  if (ref.code > 1) throw new WorktreeRefusal(firstLine(ref.stderr || ref.stdout));
-  const sha = ref.code === 0 ? ref.stdout.trim() || null : null;
-  const branch = sha !== null;
-  let error: string | undefined;
-  const count = async (range: string) => {
-    const n = await git(["rev-list", "--count", range], cwd);
-    if (n.code === 0) return Number(n.stdout.trim()) || 0;
-    // A count git couldn't give is no count: the reading says so, or its 0 would read as a branch with no commits. What
-    // git did say (merged, inTarget) stands.
-    error ??= firstLine(n.stderr || n.stdout);
-    return 0;
+  // A killed or timed-out git said nothing: whatever is made of this reading, the next read asks again.
+  let cut = false;
+  const ask: Git = async (args, at, env) => {
+    const r = await git(args, at, env);
+    cut ||= r.code === NO_ANSWER;
+    return r;
   };
-  // Git counts what the target lacks, always. Only a branch wholly in its target can be one that just followed it: that
-  // one is neither ahead nor merged, however far it moved.
-  const unmerged = branch ? await count(`refs/heads/${w.target}..refs/heads/${w.branch}`) : 0;
-  const { merged, inTarget } = branch ? await probeTarget(git, cwd, w) : { merged: false, inTarget: false };
-  const ahead = !branch || (inTarget && !merged) ? 0 : await count(`${w.base}..refs/heads/${w.branch}`);
-  const value: RefsPart = { branch, ahead, unmerged, merged, ...(inTarget ? { inTarget: true as const } : {}), ...(sha ? { head: sha } : {}), ...(error ? { error } : {}) };
-  // A ref that moved during the read, or a count that failed, leaves nothing behind: the next read asks Git again.
-  if (token && !error && refsToken(stampAt(cwd), w) === token) {
+  let error: string | undefined;
+  const failed = (why: string) => void (error ??= why);
+  /** null: git couldn't count, and the reading says so: a 0 would read as a branch with no commits. */
+  const count = async (range: string): Promise<number | null> => {
+    const n = await ask(["rev-list", "--count", range], cwd);
+    if (n.code === 0) return Number(n.stdout.trim()) || 0;
+    failed(firstLine(n.stderr || n.stdout));
+    return null;
+  };
+  const value: RefsPart = { branch: true, ahead: 0, unmerged: 0, merged: false };
+  const ref = await ask(["rev-parse", "--verify", "--quiet", `refs/heads/${w.branch}^{commit}`], cwd);
+  const sha = ref.code === 0 ? ref.stdout.trim() : "";
+  if (sha) {
+    value.head = sha;
+    const probe = await probeTarget(ask, cwd, w).catch((err: Error) => (failed(err.message), null));
+    if (!probe) value.unread = value.uncounted = true;
+    else if (probe === "no target") {
+      // Deleted or renamed: that is an answer, and nothing can be merged into it. Its name still tells a branch that only
+      // took it in from one with commits.
+      const empty = sha !== w.base && (await onlyFollowed(ask, { cwd, branch: w.branch, base: w.base, tip: sha, targets: [w.target] }).catch((err: Error) => (failed(err.message), false)));
+      const own = empty ? 0 : await count(`${w.base}..refs/heads/${w.branch}`);
+      value.ahead = own ?? 0;
+      if (own === null) value.uncounted = true;
+    } else {
+      value.merged = probe.merged;
+      if (probe.inTarget) value.inTarget = true;
+      // Git counts what the target lacks, always. Only a branch wholly in its target can be one that just followed it:
+      // that one is neither ahead nor merged, however far it moved.
+      value.unmerged = (await count(`refs/heads/${w.target}..refs/heads/${w.branch}`)) ?? 0;
+      const own = probe.inTarget && !probe.merged ? 0 : await count(`${w.base}..refs/heads/${w.branch}`);
+      // Its base can't be counted from (rewritten and cleaned away): what the target lacks is its own at least.
+      value.ahead = own ?? value.unmerged;
+      if (own === null && !value.unmerged) {
+        value.uncounted = true;
+        if (!probe.inTarget && sha !== w.base) value.lacks = true;
+      }
+    }
+  } else if (ref.code === 1) value.branch = false; // no such branch; any other code is git failing, which says nothing of it
+  else {
+    failed(firstLine(ref.stderr || ref.stdout));
+    value.unread = value.uncounted = true;
+    // Git answered, and can't even look a branch up: no repository it can read. Only the record can say anything then. A
+    // killed git leaves the branch there: the record mustn't cover new commits it never got to see.
+    if (ref.code !== NO_ANSWER) value.branch = false;
+  }
+  if (error !== undefined) value.error = error;
+  // A ref that moved during the read leaves nothing behind: the next read asks Git again. An ordinary failure is kept like
+  // an answer, while what it rests on stands: git would only say it again. Not for good, in case it was a passing one.
+  if (token && !cut && refsToken(stampAt(cwd), w) === token) {
     refReadings.delete(w.path);
-    refReadings.set(w.path, { token, value });
+    refReadings.set(w.path, { token, value, ...(error !== undefined ? { until: Date.now() + FAILED_READING_MS } : {}) });
     if (refReadings.size > REF_READINGS_MAX) refReadings.delete(refReadings.keys().next().value!);
   }
   return value;
@@ -265,8 +313,8 @@ export async function readWorktreeRefs(w: WorktreeRecord, root: string, git: Git
   try {
     if (!existsSync(cwd)) return { merged: false, branch: false };
     // A failed count is no failure here: it is no part of this answer.
-    const { merged, branch } = await readRefsPart(w, cwd, git);
-    return { merged, branch };
+    const { merged, branch, unread, error } = await readRefsPart(w, cwd, git);
+    return { merged, branch, ...(unread && error ? { error } : {}) };
   } catch (err) {
     return { merged: false, branch: true, error: err instanceof Error ? err.message : String(err) };
   }
@@ -278,11 +326,13 @@ export async function readWorktree(w: WorktreeRecord, root: string, git: Git = r
   const cwd = here ? w.path : root;
   try {
     if (!existsSync(cwd)) return { state: "missing", merged: false, branch: false, ahead: 0, unmerged: 0, dirty: false, worktree: null };
-    const { branch, ahead, unmerged, merged, inTarget, head, error } = await readRefsPart(w, cwd, git);
-    const dirty = here ? (await uncommitted(git, w.path)).length > 0 : false;
-    return { state: !here ? "missing" : merged ? "merged" : "open", merged, ...(inTarget ? { inTarget } : {}), branch, ahead, unmerged, dirty, worktree: here ? w.path : null, ...(head ? { head } : {}), ...(error ? { error } : {}) };
+    const refs = await readRefsPart(w, cwd, git);
+    // What the refs say stands when only the folder couldn't be read.
+    let error = refs.error;
+    const dirty = here ? await uncommitted(git, w.path).then((f) => f.length > 0, (err: Error) => ((error ??= err.message), false)) : false;
+    return { state: !here ? "missing" : refs.merged ? "merged" : "open", ...refs, dirty, worktree: here ? w.path : null, ...(error !== undefined ? { error } : {}) };
   } catch (err) {
-    return { state: here ? "open" : "missing", merged: false, branch: true, ahead: 0, unmerged: 0, dirty: false, worktree: here ? w.path : null, error: err instanceof Error ? err.message : String(err) };
+    return { state: here ? "open" : "missing", merged: false, branch: true, ahead: 0, unmerged: 0, dirty: false, worktree: here ? w.path : null, unread: true, uncounted: true, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -394,7 +444,8 @@ export async function removeWorktree(w: WorktreeRecord, root: string, git: Git =
       for (const n of hold!.content!.nested)
         if (n.kind === "worktree" && n.of && existsSync(n.of)) await git(["worktree", "remove", "--", join(w.path, n.path)], n.of).catch(() => null);
   } else await removedOr(w, root, git, false);
-  if (!(await probeTarget(git, root, w)).inTarget) return { branchDeleted: false };
+  // The folder is gone by now: a git that can't say leaves the branch, as one that says no.
+  if (!(await branchInTarget(git, root, w, w.target).catch(() => false))) return { branchDeleted: false };
   const tip = await branchSha(git, root, w.branch);
   if (!tip) return { branchDeleted: false };
   const del = await retireBranch(git, root, { branch: w.branch, tip, onMain: false });

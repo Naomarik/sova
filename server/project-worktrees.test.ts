@@ -8,10 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { LOCAL_ONLY_IGNORE } from "./project-worktrees";
-import { gitRootStats, readWorktreeRefs, refReadingStats } from "./project-worktrees";
+import { FAILED_READING_MS, gitRootStats, readWorktreeRefs, refReadingStats, type WorktreeReading } from "./project-worktrees";
 import type { Git } from "../pi-config/extensions/worktrees/git.ts";
 import { recordedBranchState } from "../src/lib/project-sessions";
 import { runGit } from "../pi-config/extensions/worktrees/git.ts";
+import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
 import { commitSpec, cutWorktree, DETACHED, gitRootOf, mergeBack, NO_COMMITS, NOT_GIT, readWorktree, removeWorktree, specSnapshot, worktreeSlug, type GitRoot } from "./project-worktrees";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "sova-pwt-")));
@@ -76,28 +77,131 @@ describe("a coding session's worktree", () => {
     await assert.rejects(cutWorktree(await rootOf(root), root, "Fix it", undefined, "abc123"), /already exists/);
   });
 
-  test("a git call that fails never makes work read as no commits: whichever one, before it lands and after", async () => {
+  const wordOf = (r: WorktreeReading) => recordedBranchState({ branch: "b", state: r.state, merged: r.merged, target: "master", dirty: r.dirty, ahead: r.ahead, uncounted: r.uncounted }, null).word;
+  /** A repository with a worktree on it, its branch shaped as named. */
+  const shaped = async (shape: "untouched" | "took master in" | "a commit, unlanded" | "landed") => {
     const root = repo();
-    const cut = await cutWorktree(await rootOf(root), root, "Faults", undefined, "f0f0f0");
-    commitIn(cut.worktree.path, "mine.txt", "mine\n");
-    for (const landed of [false, true]) {
-      if (landed) git(root, "merge", "-q", "--ff-only", cut.worktree.branch);
+    const { worktree } = await cutWorktree(await rootOf(root), root, "Faults");
+    if (shape === "a commit, unlanded" || shape === "landed") commitIn(worktree.path, "mine.txt", "mine\n");
+    if (shape === "landed") git(root, "merge", "-q", "--ff-only", worktree.branch);
+    if (shape === "took master in") {
+      commitIn(root, "others.txt", "o\n");
+      git(worktree.path, "merge", "-q", "master");
+    }
+    return { root, w: worktree };
+  };
+  const WORDS = { untouched: "No commits yet", "took master in": "No commits yet", "a commit, unlanded": "1 commit ahead", landed: "Already in master" } as const;
+
+  test("a git call that fails, or is killed, never says anything of the branch that isn't so: whichever one", async () => {
+    for (const shape of ["took master in", "a commit, unlanded", "landed"] as const) {
+      const { root, w } = await shaped(shape);
       let calls = 0;
-      const whole = await readWorktree(cut.worktree, root, async (a, c, e) => (calls++, runGit(a, c, e)));
-      assert.deepEqual([whole.merged, whole.ahead, whole.error], [landed, 1, undefined]);
-      let failed = 0;
-      for (let k = 0; k < calls; k++) {
-        let i = 0;
-        let what = "";
-        const failing: Git = async (a, c, e) => (i++ === k ? ((what = a.join(" ")), { code: 128, stdout: "", stderr: "fatal: no" }) : runGit(a, c, e));
-        const r = await readWorktree(cut.worktree, root, failing);
-        const word = recordedBranchState({ branch: "b", state: r.state, merged: r.merged, target: "master", dirty: r.dirty, ahead: r.ahead, error: r.error }, null).word;
-        assert.notEqual(word, "No commits yet", `${landed ? "landed" : "open"}, ${what}: ${JSON.stringify(r)}`);
-        if (r.error) failed++;
-        // A failed count takes nothing from what git did say.
-        if (what.startsWith("rev-list")) assert.deepEqual([r.merged, !!r.error, (await readWorktreeRefs(cut.worktree, root, async (a, c, e) => (a[0] === "rev-list" ? { code: 128, stdout: "", stderr: "fatal" } : runGit(a, c, e)))).merged], [landed, true, landed], what);
-      }
-      assert.ok(failed >= 3, "the control: the counts and the status say they failed");
+      const whole = await readWorktree(w, root, async (a, c, e) => (calls++, runGit(a, c, e)));
+      assert.deepEqual([wordOf(whole), whole.error], [WORDS[shape], undefined]);
+      for (const code of [128, NO_ANSWER])
+        for (let k = 0; k < calls; k++) {
+          let i = 0;
+          let what = "";
+          const failing: Git = async (a, c, e) => (i++ === k ? ((what = a.join(" ")), { code, stdout: "", stderr: "fatal: no" }) : runGit(a, c, e));
+          const r = await readWorktree(w, root, failing);
+          const why = `${shape}, ${code}, ${what}: ${JSON.stringify(r)}`;
+          assert.ok(r.error || code === 128, `it says it failed: ${why}`);
+          // An empty branch whose history can't be read is told by ancestry (merged), as with no history at all.
+          const may: string[] = [WORDS[shape], "Git can't read its branch", ...(shape === "took master in" && what.includes("--git-path") ? ["Already in master"] : [])];
+          assert.ok(may.includes(wordOf(r)), why);
+          i = 0;
+          const refs = await readWorktreeRefs(w, root, failing);
+          assert.ok(refs.error || (refs.branch && refs.merged === whole.merged) || may.length === 3, `the session list's: ${why} ${JSON.stringify(refs)}`);
+        }
+    }
+  });
+
+  /** The real git behind a shell that kills it where `kill` says, as the machine or the time limit would. */
+  function killable() {
+    const at = mkdtempSync(join(tmp, "bin-"));
+    const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
+    writeFileSync(join(at, "kill"), "");
+    writeFileSync(join(at, "git"), `#!/bin/sh\nif [ -s '${at}/kill' ]; then case "$*" in *"$(cat '${at}/kill')"*) kill -9 $$;; esac; fi\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    const path = process.env.PATH;
+    process.env.PATH = `${at}:${path}`;
+    return { kill: (what: string) => writeFileSync(join(at, "kill"), what), done: () => void (process.env.PATH = path) };
+  }
+
+  test("a killed git is never kept: the next look, with nothing moved, asks again and is right", async () => {
+    const g = killable();
+    try {
+      for (const shape of ["took master in", "a commit, unlanded", "landed"] as const)
+        for (const what of ["rev-parse --verify", "merge-base --is-ancestor", "rev-list --count", "--git-path"]) {
+          const { root, w } = await shaped(shape);
+          g.kill(what);
+          const cut = await readWorktree(w, root);
+          g.kill("");
+          // Its history is asked only of a branch that is in its target.
+          assert.equal(!!cut.error, !(shape === "a commit, unlanded" && what === "--git-path"), `${shape}, ${what}: ${JSON.stringify(cut)}`);
+          assert.ok([WORDS[shape], "Git can't read its branch"].includes(wordOf(cut)), `${shape}, ${what}: ${JSON.stringify(cut)}`);
+          assert.equal(wordOf(await readWorktree(w, root)), WORDS[shape], `${shape}, after ${what}`);
+          assert.equal((await readWorktreeRefs(w, root)).merged, shape === "landed");
+        }
+    } finally {
+      g.done();
+    }
+  });
+
+  test("Remove Worktree's branch goes by ancestry alone: a git killed anywhere else changes nothing, one killed there keeps it", async () => {
+    const g = killable();
+    try {
+      for (const shape of ["took master in", "landed"] as const)
+        for (const [what, deleted] of [["--git-path", true], ["for-each-ref", true], ["rev-list", true], ["merge-base --is-ancestor", false]] as const) {
+          const { root, w } = await shaped(shape);
+          g.kill(what);
+          const r = await removeWorktree(w, root);
+          g.kill("");
+          assert.deepEqual([r.branchDeleted, existsSync(w.path)], [deleted, false], `${shape}, ${what}`);
+        }
+    } finally {
+      g.done();
+    }
+  });
+
+  test("a target deleted or renamed is an answer: the branch keeps its word, git isn't asked again, and the target's return is seen", async () => {
+    for (const shape of ["untouched", "took master in", "a commit, unlanded", "landed"] as const) {
+      const { root, w } = await shaped(shape);
+      const before = await readWorktree(w, root);
+      git(root, "branch", "-m", "master", "trunk");
+      const runs = refReadingStats.git;
+      const gone = await readWorktree(w, root);
+      assert.deepEqual([gone.error, gone.merged, gone.inTarget, gone.unmerged], [undefined, false, undefined, 0], shape);
+      // With no target there is none it can be in: a landed one says what it holds, as any branch with a commit.
+      assert.equal(wordOf(gone), shape === "landed" ? "1 commit ahead" : WORDS[shape], shape);
+      for (let i = 0; i < 3; i++) await readWorktree(w, root), await readWorktreeRefs(w, root);
+      assert.equal(refReadingStats.git, runs + 1, `${shape}: read once, then kept`);
+      git(root, "branch", "-m", "trunk", "master");
+      assert.deepEqual(await readWorktree(w, root), before, `${shape}: back`);
+    }
+  });
+
+  test("git failing the same way each time is asked once, not at every look; again when a ref moves, and after a while", async () => {
+    const { root, w } = await shaped("a commit, unlanded");
+    // A base git no longer has: it was rewritten and cleaned away.
+    const lost = { ...w, base: "d".repeat(40) };
+    const real = Date.now;
+    try {
+      let now = real();
+      Date.now = () => now;
+      const first = await readWorktree(lost, root);
+      assert.ok(first.error);
+      assert.equal(first.ahead, 1, "what its target lacks is its own at least: never no commits");
+      const runs = refReadingStats.git;
+      for (let i = 0; i < 3; i++) assert.deepEqual(await readWorktree(lost, root), first);
+      assert.equal(refReadingStats.git, runs);
+      commitIn(w.path, "more.txt", "m\n");
+      assert.equal((await readWorktree(lost, root)).ahead, 2);
+      assert.equal(refReadingStats.git, runs + 1);
+      now += FAILED_READING_MS;
+      await readWorktree(lost, root);
+      assert.equal(refReadingStats.git, runs + 2);
+    } finally {
+      Date.now = real;
     }
   });
 

@@ -50,6 +50,10 @@ export interface WorkerSpec {
 	    `sova-loadout` entry data: the mode it decided in and its lists; opaque here). Stamped by Sova's
 	    worker host from the parent chat, never taken from the request; absent = `offSkills` alone. */
 	loadout?: unknown;
+	/** Its parent is an extension's check chat (Sova's server/check-chat-loadout.ts): the capabilities the parent does
+	    without, which this worker does without too, with nothing of its folder loaded. Stamped by Sova's worker host
+	    from the parent chat, never taken from the request; absent = an ordinary parent. */
+	check?: { remove: string[] };
 }
 
 /** How its session file comes to be, before the chat opens it. */
@@ -98,6 +102,9 @@ export interface WorkerHostAnnouncement {
 }
 
 export interface WorkerHost {
+	/** Why this parent can't start a worker asked for so, or null: agent_spawn's and the team tools' own fields, asked of
+	    every spec before anything of it is resolved. Absent: this parent may ask for anything. */
+	refuses?(spec: Readonly<Record<string, unknown>>): string | null;
 	start(req: WorkerStart): Promise<WorkerRef>;
 	/** `images`: pictures sent with the text, as a start's are (a Lookbook's Creative Director seeing a pasted screenshot). */
 	send(chatId: string, input: { text: string; delivery: "prompt" | "steer" | "followUp"; key: string; images?: WorkerStart["images"] }): Promise<{ queued: boolean }>;

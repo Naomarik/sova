@@ -1,5 +1,7 @@
 import { alignMenuRows, isOpenDoc, liveCount, openCount, questionStateOf, type AlignEntry } from "./align";
 import type { AlignDocInfo, ContextInfo } from "../../shared/protocol";
+import type { CardInfo } from "../../shared/transcript-cards";
+import { cardHeading } from "./card-heading";
 import { contextStep, formatPercent, formatTokens } from "./context";
 
 /**
@@ -168,3 +170,24 @@ export function newestFirst<T extends { at?: string }>(cards: readonly T[]): T[]
 
 /** The dialog's title: "Waiting on you · 3"; no count when nothing waits. */
 export const waitingTitle = (items: number): string => (items > 0 ? `Waiting on you · ${items}` : "Waiting on you");
+
+/** An extension's card in this chat that waits for your answer, as the dialog lists it. */
+export interface WaitingExtensionCard {
+  id: string;
+  title: string;
+  /** The extension's title. */
+  from: string;
+  at: string;
+}
+
+/**
+ * The extensions' cards that wait for an answer: open, answerable, and a Needs You item (§chat.transcript-cards/answering),
+ * so not one whose extension isn't active (`down`: off, gone, blocked) or, for a view, reads Changed.
+ */
+export function waitingExtensionCards(cards: readonly CardInfo[], of: { owner(type: string): { id: string; title: string } | undefined; down(type: string): boolean; changed(extension: string): boolean }): WaitingExtensionCard[] {
+  return cards.flatMap((c) => {
+    const ext = of.owner(c.type);
+    if (!ext || c.state !== "open" || c.answerMode === "none" || of.down(c.type) || (c.draws === "view" && of.changed(ext.id))) return [];
+    return [{ id: c.id, title: cardHeading(c), from: ext.title, at: c.at }];
+  });
+}

@@ -15,6 +15,7 @@ const policies = {
   "top of the list": (await import("./list-top-page")).listTopPolicy,
   "New Session": (await import("./ns-ext-tab")).nsTabPolicy,
   labels: (await import("./label-show-page")).labelShowPolicy,
+  "session pane": (await import("./session-ext-tab")).sessionTabPolicy,
 };
 
 const ext = (id: string, rev?: number): ExtensionInfo => ({ id, title: id, status: "ok", ...(rev === undefined ? {} : { dev: { rev } }) });

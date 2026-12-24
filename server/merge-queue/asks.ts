@@ -10,6 +10,7 @@
  * Harness-neutral: sessions, the wake and the notification are injected (the live ones are Sova's own helpers).
  */
 import type { MergeEntry, MergeThreadAsk } from "../../shared/merge-queue";
+import { isQuietChat } from "../../shared/quiet-chats";
 import type { SessionSummary } from "../../shared/protocol";
 import { newAskId, type MergeThread } from "./thread";
 
@@ -34,7 +35,7 @@ export function askTarget(entry: Pick<MergeEntry, "session"> | undefined, sessio
   if (!entry?.session) return null;
   let s = sessions.find((x) => x.id === entry.session || x.path === entry.session);
   for (let hops = 0; s?.workerSession; hops++) s = hops < MAX_HOPS && s.workerOf ? sessions.find((x) => x.path === s!.workerOf!.path) : undefined;
-  if (!s || s.archived || s.live || s.queueChat || s.overseer || s.baton) return null;
+  if (!s || s.archived || s.live || isQuietChat(s) || s.overseer || s.baton) return null;
   return s;
 }
 

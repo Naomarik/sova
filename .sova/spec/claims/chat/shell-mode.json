@@ -47,7 +47,8 @@
     "kind": "behavior",
     "requires": [
       "§chat.transcript/transcript-items",
-      "§app.session-share/never"
+      "§app.session-share/never",
+      "§chat.composer/behavior"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -84,7 +85,9 @@
       "scripts/e2e/shell-bar.mjs",
       "package.json",
       "server/harness/pi/golden/expected/synthetic/all-types/rows.json",
-      "server/harness/pi/golden/expected/synthetic/all-types/rows-each.json"
+      "server/harness/pi/golden/expected/synthetic/all-types/rows-each.json",
+      "src/design/base.css",
+      "server/message-box-short-window-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

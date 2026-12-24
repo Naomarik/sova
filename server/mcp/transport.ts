@@ -90,7 +90,11 @@ export class StdioServer extends Events {
     }
     const child = spawn(launch.argv[0]!, launch.argv.slice(1), { cwd: launch.cwd ?? this.cwd, env: launch.env, stdio, detached: process.platform !== "win32" });
     this.child = child;
-    for (const f of fds) (child.stdio[f.fd] as NodeJS.WritableStream | undefined)?.end(f.data);
+    for (const f of fds) {
+      const stream = child.stdio[f.fd] as NodeJS.WritableStream | undefined;
+      stream?.on("error", () => {}); // a runner that dies before reading it: its own failure is reported
+      stream?.end(f.data);
+    }
     await new Promise<void>((resolve, reject) => {
       child.once("spawn", resolve);
       child.once("error", reject);

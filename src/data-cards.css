@@ -45,7 +45,7 @@
    answer and any trust ask under it, as an offer card shows them. */
 .transcript-card { display: flex; flex-direction: column; gap: var(--space-2); max-width: var(--measure); min-width: 0; }
 .transcript-card > p { margin: 0; }
-.transcript-card-from { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.transcript-card-from { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
 .transcript-card-answer { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--color-ink-2); overflow-wrap: anywhere; }
 .transcript-card-answer > .icon { flex: none; margin-top: 3px; color: var(--status-success); }
 .transcript-card-answer strong { color: var(--color-ink); font-weight: var(--fw-semibold); }

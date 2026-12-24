@@ -78,6 +78,17 @@ export function ownCode(path: string, o: OwnCode): string | null {
   return null;
 }
 
+/** Which of Sova's own extensions `path` is, through any link: its place under `pi-config/extensions/` and that file in this
+    process's copy. Only a path in this copy, the checkout it was made from or another copy counts, never another folder
+    that looks like Sova's (a branch of Sova itself). Null: none of them. */
+export function ownExtension(path: string, env: NodeJS.ProcessEnv = process.env, own = OWN_ROOT): { rel: string; path: string } | null {
+  if (/^[a-z]+:/.test(path)) return null;
+  const copies = env.SOVA_CHAT_COPIES_ROOT?.trim();
+  const at = ownCode(path, { own: real(own), live: real(env.SOVA_CHAT_LIVE_ROOT?.trim() || own), ...(copies ? { codeRoot: real(copies) } : {}) });
+  const dir = join(real(own), "pi-config", "extensions");
+  return at && at !== dir && under(at, dir) ? { rel: posixOf(relative(dir, at)), path: at } : null;
+}
+
 const sovaTrees = new Map<string, boolean>();
 /** Whether `root` is a Sova tree (an install, a checkout, a generation): its package.json is named `sova`
     and it has `pi-config/install.sh`. */

@@ -203,5 +203,50 @@
       }
     ],
     "note": "At 5cc7262ac: pnpm test 23426 pass 0 fail, test:int --changed 2358/0, typecheck and build pass; claude-code, mode, subagents and topic-outline extension suites and the ab-cycle and context-audit playbook tests pass. The default follows the catalog's current Opus (latestClaude), now claude-opus-5-6, and Opus 5.5 where the installed Claude Code lacks 5.6; the Overseer, onboard, delegate, team-defaults and alignment reviewer tests that read it pass."
+  },
+  "§app.transport/start": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "3c5b321c771eb141bc5d6a988016cecebb6b44bf90c7c05f118bc88248250cbc",
+    "wordsSha256": "5779e1dfc8597e428a107af80b8d3f5ced0da858efcb8093f8db6b2b13ea8d07",
+    "files": [
+      {
+        "path": "server/mesh/click-proof.ts",
+        "state": "present",
+        "sha256": "8d5a22330949728c1662b1adc95c4fe4e6ffc141b3cbcb79e49b83f26c8ca1e4"
+      },
+      {
+        "path": "server/transport/routes.ts",
+        "state": "present",
+        "sha256": "4ab8d72b1ef6c74f0e834a8a777fde5c7bd0703fce3545ed44babe8bedd1344d"
+      },
+      {
+        "path": "server/transport/source.test.ts",
+        "state": "present",
+        "sha256": "f22641889d3a37ef4f86a19a74481aa8437abd9d9faec0aec157b6ed3527bda7"
+      },
+      {
+        "path": "server/transport/source.ts",
+        "state": "present",
+        "sha256": "4ab4b547b5bc7f4adb4e57140ce0bdfe9cdb668b7dd0ab57dc38e7fc7f3b5776"
+      },
+      {
+        "path": "server/transport/store.ts",
+        "state": "present",
+        "sha256": "1971d33bcdf42d30d14bf5e613c6d2c233d3be1c5de5adc90d7b7e33d559012b"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "f0c31ad71048e15639ef1545563bcdd84ecca42947a7d3b7295028ef99aa083c"
+      },
+      {
+        "path": "src/lib/session-context-menu.ts",
+        "state": "present",
+        "sha256": "453a804df796f6d86a7303fc44829ba81c04bbcd44b7b70970c39c42afff997e"
+      }
+    ],
+    "note": "Compared the changed words with the code. A unit test covers the refusal and its words. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

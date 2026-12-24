@@ -1,0 +1,132 @@
+{
+  "§app.events/idle": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "f921a8e673e06ed59f19e0de653f9c506900bb15297dc31d9c868989ccbb95e8",
+    "wordsSha256": "ac5f37c17685c1cf1263086b7183d2eaa296a423384f09889645a5ec569e2ae9",
+    "files": [
+      {
+        "path": "scripts/perf-events.mjs",
+        "state": "present",
+        "sha256": "60a4fb99280b1af2e868d887aa4f718a0f9001fe3f71acce9fc66df7884c304a"
+      },
+      {
+        "path": "server/check-chats.integration.test.ts",
+        "state": "present",
+        "sha256": "dda2168b6e4bba4582c157b397881bc30ba1d314857c306af23f1d5ff8b62547"
+      },
+      {
+        "path": "server/events-ws.ts",
+        "state": "present",
+        "sha256": "7cb1abfd3ab8f1191461308c9c3747d1fcdedd817f60109ccb7e62305d6da07d"
+      },
+      {
+        "path": "server/events.test.ts",
+        "state": "present",
+        "sha256": "5875934d1eb83e1ea23ab56302e32f68d482df55ee7cd8dc9564cdf1145eccdc"
+      },
+      {
+        "path": "server/events.ts",
+        "state": "present",
+        "sha256": "815616e4a84ffa0a8636cd83a7678a1250edda3caf386ea6f38d68dcfb4c5b49"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/ready-ask.marks.test.ts",
+        "state": "present",
+        "sha256": "f53134e0c5e10ab04f158a58b4f1dee40a67d63107e2e0f8daec2d13715c4441"
+      },
+      {
+        "path": "shared/events.ts",
+        "state": "present",
+        "sha256": "b7a1ccfed6420bf2e9f892cb629c26efbdc5e3f408a15bd830a3bd99144c67fa"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover who hears that a check ended and that a branch was marked done. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.events/names": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "3b7000503abfe6e05c92d7341317c16fba06d0d2f08d23d36ac1c96d3f46fdfe",
+    "wordsSha256": "403a66b0bb200660a1456b242b0c2ca192f7c2d1f8201b77619b6ba8b7598bb6",
+    "files": [
+      {
+        "path": "server/attention-memo.ts",
+        "state": "present",
+        "sha256": "2f29b3501be59ffbb567c3e1c759a5aaca2e24a395682b2afeab1e28523510ac"
+      },
+      {
+        "path": "server/branch-marks.ts",
+        "state": "present",
+        "sha256": "37bb1b89ff289879a82d624f5ad2f9aeca7d2766c3977f5eabeb2275bc04e5fb"
+      },
+      {
+        "path": "server/chat-home-events.ts",
+        "state": "present",
+        "sha256": "735e4aaf56588ae321c800101b01e491569e0153eecc2429b3c38ba890bf611c"
+      },
+      {
+        "path": "server/check-chats.integration.test.ts",
+        "state": "present",
+        "sha256": "dda2168b6e4bba4582c157b397881bc30ba1d314857c306af23f1d5ff8b62547"
+      },
+      {
+        "path": "server/check-chats.ts",
+        "state": "present",
+        "sha256": "2f13299d91d9c7020f16e4c59cd0b9c9d865de95572000690bf58c5a08cfa829"
+      },
+      {
+        "path": "server/events-ws.ts",
+        "state": "present",
+        "sha256": "7cb1abfd3ab8f1191461308c9c3747d1fcdedd817f60109ccb7e62305d6da07d"
+      },
+      {
+        "path": "server/events.integration.test.ts",
+        "state": "present",
+        "sha256": "3fc03dea96d7009c2a08cd42637216b20fbd2b991686cc5e086c6c111e33ef29"
+      },
+      {
+        "path": "server/events.test.ts",
+        "state": "present",
+        "sha256": "5875934d1eb83e1ea23ab56302e32f68d482df55ee7cd8dc9564cdf1145eccdc"
+      },
+      {
+        "path": "server/events.ts",
+        "state": "present",
+        "sha256": "815616e4a84ffa0a8636cd83a7678a1250edda3caf386ea6f38d68dcfb4c5b49"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+      },
+      {
+        "path": "server/ready-ask.integration.test.ts",
+        "state": "present",
+        "sha256": "18fb4543cf664072341eb6b001170e0aed6eb81f13c8f434fa08d4655e77ae6f"
+      },
+      {
+        "path": "server/ready-ask.marks.test.ts",
+        "state": "present",
+        "sha256": "f53134e0c5e10ab04f158a58b4f1dee40a67d63107e2e0f8daec2d13715c4441"
+      },
+      {
+        "path": "shared/events.ts",
+        "state": "present",
+        "sha256": "b7a1ccfed6420bf2e9f892cb629c26efbdc5e3f408a15bd830a3bd99144c67fa"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover both new events; the end of a check goes only to a listener with that extension's key. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  }
+}

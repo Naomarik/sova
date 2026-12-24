@@ -232,7 +232,8 @@ export function renderDevResult(verb: "status" | "reload", id: string, r: Extens
   else if (reload && !unusable && !r.waiting) said.push("Nothing restarted: no program code or command changed since the last start.");
   if (r.state === "starting") said.push("Its program hasn't answered yet: read status again in a few seconds.");
   if (r.waiting) said.push(`Its program's edits haven't run yet${reload ? "" : ": they wait for a reload"}.`);
-  if (unusable) said.push(`Its description can't be used (the reason is below), so the last good one stays in use${reload ? " and this reload restarted nothing. Fix it, then reload again" : ""}.`);
+  if (unusable && r.state === "changed") said.push(`Sova can't take what its folder holds now (the reason is below), so its page, its cards' views and its modes are off${reload ? " and this reload restarted nothing" : ""}. Fix it, and it goes on by itself.`);
+  else if (unusable) said.push(`Its description can't be used (the reason is below), so the last good one stays in use${reload ? " and this reload restarted nothing. Fix it, then reload again" : ""}.`);
   else if (r.description?.leftOut?.length) said.push(`${r.description.leftOut.length} part${r.description.leftOut.length === 1 ? "" : "s"} of its description ${r.description.leftOut.length === 1 ? "was" : "were"} left out (below).`);
   const pages = `${r.pages} open page${r.pages === 1 ? "" : "s"}`;
   // An unusable description's reload never looks at the pages, so it says nothing of one being open.

@@ -49,6 +49,7 @@ import {
   type TailContext,
   tailContextIn,
   type TailEnding,
+  replyWrittenIn,
   tailEndingIn,
   tailModelIn,
   type TailWindow,
@@ -82,6 +83,7 @@ import { removeSessionTours } from "./tours/lifecycle";
 import { removeDesignFiles } from "./design/store";
 import { byActivity } from "../src/lib/summary-diff";
 import { queueChatRole } from "../shared/merge-queue";
+import { checkChatOf, isQuietChat } from "../shared/quiet-chats";
 import { opTrack } from "./stall-recorder";
 import { type JobCounts, runningJobCount, runningJobCounts } from "./background-jobs";
 import { stateRoot } from "./state-root";
@@ -296,6 +298,12 @@ function queueChatField(profile: SessionSummary["profile"]): Pick<SessionSummary
   return role ? { queueChat: { role } } : {};
 }
 
+/** SessionSummary.checkChat, the same way: an extension's check chat (§app.extensions/check-chats). */
+function checkChatField(profile: SessionSummary["profile"]): Pick<SessionSummary, "checkChat"> {
+  const of = checkChatOf(profile);
+  return of ? { checkChat: { extension: of.extension, title: profile!.label } } : {};
+}
+
 type BaseSummary = Omit<SessionSummary, "live" | "workers" | "origin" | "archived" | "busy">;
 
 /** SessionSummary.chat, only while this server holds the chat: an in-memory read, like `busy`. */
@@ -457,6 +465,12 @@ export async function readTailReply(path: string, size: number): Promise<LastRep
 export async function readTailEnding(path: string, size: number): Promise<{ reply: LastReply | null; ending: TailEnding }> {
   const win = await readTailWindowOf(path, size);
   return win ? tailEndingIn(win, keptLabels()) : { reply: null, ending: {} };
+}
+
+/** When the file's last finished reply ended (session-scan.ts replyWrittenIn). */
+export async function readReplyWritten(path: string, size: number): Promise<ReturnType<typeof replyWrittenIn>> {
+  const win = await readTailWindowOf(path, size);
+  return win ? replyWrittenIn(win, keptLabels()) : {};
 }
 
 /** The head of a session file (session-scan.ts HeadParser): header, first model, first user message. */
@@ -694,6 +708,7 @@ async function readSummary(path: string, st: { mtimeMs: number; size: number; bi
       ...(align.open ? { alignOpen: align.open } : {}),
       ...(profileField(head.profile) ? { profile: profileField(head.profile) } : {}),
       ...queueChatField(profileField(head.profile)),
+      ...checkChatField(profileField(head.profile)),
     };
     const entry: CacheEntry = {
       mtimeMs: st.mtimeMs,
@@ -717,6 +732,10 @@ async function readSummary(path: string, st: { mtimeMs: number; size: number; bi
 }
 
 /** The file's merge-queue mark, from its base summary: the file is read only when the cache can't answer. */
+export async function isQuietAt(path: string): Promise<boolean> {
+  const s = await summarize(path);
+  return !!s && isQuietChat(s);
+}
 export async function queueChatOf(path: string): Promise<SessionSummary["queueChat"]> {
   return (await summarize(path))?.queueChat;
 }
@@ -2805,6 +2824,8 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
       if (req.mode === "paths") refusals.push({ path, reason: "That is one of the merge queue's own chats: clear it from the Merge Queue tab's Queue chats." });
       continue;
     }
+    // An extension's check chat goes only when you delete it by its path, and is never compressed: its extension reads it.
+    if ((req.mode !== "paths" || compress) && (await summarize(path))?.checkChat) continue;
     // Compressing also waits for a chat open in a window anywhere (§app.session-list/archive-compression "What never is").
     // The Archive click and the background pass compress a chat shown in a window too: it shows read-only.
     if (live.has(path) || (compress && !req.at && isViewing(idOf(path)))) {
@@ -3022,7 +3043,7 @@ export async function listCwds(): Promise<string[]> {
     every attached org's workspace (`workspaces`) and the org's own conversations there (baton
     sessions, the project overseer); a project's coding sessions still offer the project's folder. */
 export function recentCwds(
-  list: readonly Pick<SessionSummary, "cwd" | "overseer" | "org" | "scratch">[],
+  list: readonly (Pick<SessionSummary, "cwd" | "overseer" | "org" | "scratch"> & Partial<Pick<SessionSummary, "queueChat" | "checkChat">>)[],
   overseerCwd: string,
   exists: (p: string) => boolean = isDir,
   workspaces: readonly string[] = [],
@@ -3030,8 +3051,9 @@ export function recentCwds(
   const seen = new Set<string>();
   const hidden = new Set([overseerCwd, ...workspaces]);
   for (const s of list) {
-    // A scratch session's folder is Sova's own, never a folder to start in.
-    if (!s.cwd || seen.has(s.cwd) || s.overseer || s.scratch || hidden.has(s.cwd) || (s.org && s.org.kind !== "coding")) continue;
+    // A scratch session's folder is Sova's own, never a folder to start in; a merge queue chat's or a check chat's is
+    // where Sova or an extension put it, never one you used.
+    if (!s.cwd || seen.has(s.cwd) || isQuietChat(s) || s.overseer || s.scratch || hidden.has(s.cwd) || (s.org && s.org.kind !== "coding")) continue;
     if (exists(s.cwd)) seen.add(s.cwd);
   }
   return [...seen];

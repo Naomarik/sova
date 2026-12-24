@@ -34,34 +34,50 @@ export interface ExtCommandEntry extends CommandEntry {
 const plain = (v: unknown, max: number): v is string =>
   typeof v === "string" && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v);
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Why a declared command is left out, or null when it is valid: the one rule, in words for its author. */
+export function extCommandProblem(raw: unknown): string | null {
+  if (!isObject(raw)) return "it must be an object";
+  if (typeof raw.name !== "string" || !EXT_COMMAND_NAME_RE.test(raw.name)) return "its name must be 1 to 48 lower-case letters, digits and dashes, starting with a letter or digit";
+  if (!plain(raw.label, LABEL_MAX)) return `its label must be one line of at most ${LABEL_MAX} characters`;
+  if (raw.summary !== undefined && !plain(raw.summary, SUMMARY_MAX)) return `its summary must be one line of at most ${SUMMARY_MAX} characters`;
+  if (raw.params === undefined) return null;
+  if (!isObject(raw.params)) return "its params must be an object, a definition for each name";
+  const entries = Object.entries(raw.params);
+  if (entries.length > PARAMS_MAX) return `it may have at most ${PARAMS_MAX} parameters`;
+  for (const [i, [name, d]] of entries.entries()) {
+    if (RESERVED_PARAMS.has(name)) return `its parameter can't be named ${name}: ${[...RESERVED_PARAMS].join(", ").replace(/, (\w+)$/, " and $1")} are the command line's own`;
+    if (!PARAM_NAME_RE.test(name)) return `its parameter ${i + 1} must be named with 1 to 32 lower-case letters, digits and dashes, starting with a letter`;
+    if (!isObject(d) || typeof d.type !== "string" || !TYPES[d.type]) return `its parameter ${name} needs a type: ${Object.keys(TYPES).join(", ")}`;
+    if (d.description !== undefined && !plain(d.description, SUMMARY_MAX)) return `its parameter ${name}'s description must be one line of at most ${SUMMARY_MAX} characters`;
+    if (d.required !== undefined && typeof d.required !== "boolean") return `its parameter ${name}'s required must be true or false`;
+  }
+  return null;
+}
+
+/** The commands extCommandsFrom leaves out among those it reads, by their place in the list, and why. */
+export function extCommandsLeftOut(commands: unknown): { at: number; why: string }[] {
+  if (!Array.isArray(commands)) return [];
+  const names = new Set<string>();
+  return commands.slice(0, COMMANDS_MAX).flatMap((c: unknown, at) => {
+    const why = extCommandProblem(c) ?? (names.has((c as { name: string }).name) ? "an earlier one has its name" : null);
+    if (why === null) names.add((c as { name: string }).name);
+    return why === null ? [] : [{ at, why }];
+  });
+}
+
 /** One declared command → an entry, or null when it isn't valid (it is left out alone). */
 export function extCommand(extId: string, raw: unknown): ExtCommandEntry | null {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
-  const r = raw as Record<string, unknown>;
-  if (typeof r.name !== "string" || !EXT_COMMAND_NAME_RE.test(r.name)) return null;
-  if (!plain(r.label, LABEL_MAX)) return null;
-  if (r.summary !== undefined && !plain(r.summary, SUMMARY_MAX)) return null;
+  if (extCommandProblem(raw) !== null) return null;
+  const r = raw as { name: string; label: string; summary?: string; params?: Record<string, { type: string; description?: string; required?: boolean }> };
   const params: Record<string, CommandParam> = {};
-  if (r.params !== undefined) {
-    if (typeof r.params !== "object" || r.params === null || Array.isArray(r.params)) return null;
-    const entries = Object.entries(r.params as Record<string, unknown>);
-    if (entries.length > PARAMS_MAX) return null;
-    for (const [name, def] of entries) {
-      if (!PARAM_NAME_RE.test(name) || RESERVED_PARAMS.has(name)) return null;
-      if (typeof def !== "object" || def === null || Array.isArray(def)) return null;
-      const d = def as Record<string, unknown>;
-      const type = typeof d.type === "string" ? TYPES[d.type] : undefined;
-      if (!type) return null;
-      if (d.description !== undefined && !plain(d.description, SUMMARY_MAX)) return null;
-      if (d.required !== undefined && typeof d.required !== "boolean") return null;
-      params[name] = { type, description: typeof d.description === "string" ? d.description : "", in: "body", ...(d.required === true ? { required: true } : {}) };
-    }
-  }
+  for (const [name, d] of Object.entries(r.params ?? {})) params[name] = { type: TYPES[d.type]!, description: d.description ?? "", in: "body", ...(d.required === true ? { required: true } : {}) };
   return {
     id: `ext.${extId}.${r.name}`,
     extension: extId,
-    label: (r.label as string).trim(),
-    summary: typeof r.summary === "string" ? r.summary.trim() : "",
+    label: r.label.trim(),
+    summary: r.summary?.trim() ?? "",
     effect: "changes",
     params,
     route: { method: "POST", path: `/ext/${extId}/api/commands/${r.name}` },

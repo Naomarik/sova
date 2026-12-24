@@ -3,7 +3,7 @@
  * Each place on Sova's screens listens here and asks that extension again; its misses and mute start over.
  *
  * News comes two ways: every window reads each such extension's `rev` with the extension list it polls anyway, and the
- * extension's own page waits on GET /api/extensions/:id/rev (followReloads). Whichever is first tells; the other is
+ * extension's own page, or its tab in the session pane, waits on GET /api/extensions/:id/rev (followReloads). Whichever is first tells; the other is
  * then no news. With nothing in Development mode neither happens.
  */
 import { untrack } from "solid-js";

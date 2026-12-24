@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
-import { checkExtCard, CARD_TYPES_MAX, type CardDecl } from "../shared/transcript-cards";
-import { checkExtDrawing, EXT_DRAWINGS_MAX, GUIDE_MAX_BYTES, PROJECT_OWNER, type DrawingDecl } from "../shared/drawing-kinds";
+import { checkExtCard, CARD_TYPES_MAX, type CardDecl } from "../shared/transcript-cards.ts";
+import { checkExtDrawing, EXT_DRAWINGS_MAX, GUIDE_MAX_BYTES, PROJECT_OWNER, type DrawingDecl } from "../shared/drawing-kinds.ts";
 import type { ExtensionDrawingOffer, ExtensionOffers } from "../shared/protocol";
 
 /**

@@ -192,7 +192,8 @@ it ends, as a card in the transcript, where it stays.
   - **The list.** `Show All` opens the list of running commands above the bar, oldest first: each
     row has the command, how long it has run (a clock, `0:09`, `12:30`, `1:02:05`, ticking each
     second), its latest line, `Not shared with the model` for `!!`, `Show Output`, which opens its
-    live output, and `Stop Command`, which stops that command only. `Stop All` stops each running
+    live output, and `Stop Command`, which stops that command only. In a short window an open list gives way before the draft and scrolls, the bar
+    always whole (§chat.composer/behavior). `Stop All` stops each running
     command that isn't already stopping, one stop each. The list shuts once nothing runs. Nothing on
     the bar or the list starts a command. While a stop is on its way, its button reads "Stopping…"
     and can't be pressed again, on the bar, the list and in the window. When a row goes, focus it

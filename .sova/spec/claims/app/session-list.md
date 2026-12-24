@@ -2183,7 +2183,7 @@ the top region doesn't keep every one of them forever.
 ## §app.session-list/ordinary-surfaces — Ordinary surfaces and the sessions they leave out
 
 Most of the pane is **ordinary surfaces**: they list the operator's own sessions, and every one of
-them reads the same predicate, so no surface can drift from the others. Three kinds of session are
+them reads the same predicate, so no surface can drift from the others. Four kinds of session are
 **special** and never appear on any of them:
 
 - **Overseer files** (`SessionSummary.overseer`, §app.overseer/identity-and-clear) — reached only through
@@ -2196,6 +2196,8 @@ them reads the same predicate, so no surface can drift from the others. Three ki
   reached only from the project's Merge Queue tab, a run, and the branch's own Worktrees row. Like an
   Overseer file they are in no region, no search and no group, nor in the Organizations region, the
   Overseer page or the Agents board.
+- **Check chats** (§app.extensions/check-chats) — reached only from the extension that started them, by a link.
+  Like the queue's own chats they are in no region, no search, no group and not on the Agents board.
 
 Worker sessions are left out of every region too (they are reached through their owner's row), and
 for the same reason: something other than the operator runs them.
@@ -2226,13 +2228,13 @@ lists it instead. The Groups region never holds one.
 - the **recent folders** offered for a new session (`GET /api/cwds`, the New Session dialog's Recent
   folders, `sova_list_folders`): never the Overseer's folder
   (`<stateRoot>/overseer/`), never an attached org's workspace dir, and never a folder only an org's
-  own conversations (a hand-off, a project overseer) ran in. A project root is still offered once an
+  own conversations (a hand-off, a project overseer), the merge queue's own chats or a check chat (§app.extensions/check-chats) ran in. A project root is still offered once an
   ordinary or coding session has run there: the operator codes there. Never a scratch session's
   own folder (§app.session-list/scratch), and the dialog's prefill never takes one either.
 
 The rule is one predicate on the client, `isOrdinarySession` in `src/lib/regions.ts` (Recent widens it with `isOperatorBuild`, and the groups read their own rule, `canJoinGroup`: every
 main thread with no `org`; neither changes it): a main thread
-(not a worker, not an Overseer file, not one of the queue's own chats) with no `org` that no registered project owns. A project owns
+(not a worker, not an Overseer file, not one of the queue's own chats, not a check chat) with no `org` that no registered project owns. A project owns
 its overseer's conversations and its builds (`project.kind` `overseer` or `coding`), which its own
 region lists (§app.projects/list), until the operator archives a standalone project's build: then it
 is ordinary again and lives in the Archive (and its cleanup) like any archived session, never in the
@@ -3666,7 +3668,7 @@ still finds what was said in it (§app.session-list/archive-index).
   because it was started in a terminal, never archived in Sova, is never indexed or compressed.
   Nothing turns compressing off (§app.chat-homes/switch). Organization
   sessions, the Overseer's files and the merge queue's own chats are never compressed, as Clean
-  Up never deletes them (§app.session-list/cleanup-org-guard).
+  Up never deletes them (§app.session-list/cleanup-org-guard). Nor is an extension's check chat ever compressed (§app.extensions/check-chats).
 - **In the list.** A compressed chat keeps its row in the Archive. It keeps its date section,
   folder, title, model and tags, taken from its row as it was when compressed. Its file is never
   read for the row. Its time leads its facts line as on any row, and that line reads "Compressed" (line 3, or line 2 while the row has no summary, §app.session-list/content-rules). The sidebar search still finds it

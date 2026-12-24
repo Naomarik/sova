@@ -1,0 +1,72 @@
+{
+  "§app.outside-links/menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "831a905c200266573e1352d9bc8a2972a056f2f4687d22acf380c479c1bd93ab",
+    "wordsSha256": "02fa901f50608593281dba9a366916bd90f793ee4d16d10735e72ee69d6ae12f",
+    "files": [
+      {
+        "path": "shared/link-reach.ts",
+        "state": "present",
+        "sha256": "1e30ed3f984290c40ded12268628a9eaa4c7b847f29985c4424a5e4145b071b6"
+      },
+      {
+        "path": "src/components/ContextMenu.tsx",
+        "state": "present",
+        "sha256": "e17829f1ba5700f88d53abfdfc01fa9ce16967670b3d185d2fb7e5934e5eb874"
+      },
+      {
+        "path": "src/components/LinkContextMenu.css",
+        "state": "present",
+        "sha256": "198b9e450c913b6af5c813f34930f65c453f2ebbd8bd9eaed571f9debe98fe55"
+      },
+      {
+        "path": "src/components/LinkContextMenu.tsx",
+        "state": "present",
+        "sha256": "ac8f40c4dfc6d6706ec204b776890269fada08042d1532b18534623807339c37"
+      },
+      {
+        "path": "src/components/Markdown.tsx",
+        "state": "present",
+        "sha256": "e10c73d6b3c97901f425481cae017da3676e00118bcd9d45521767686badda92"
+      },
+      {
+        "path": "src/components/ProjectServicesTab.tsx",
+        "state": "present",
+        "sha256": "ef062c2430436597abff32b0e949cf15746eb8fbbdf5610a47ecf4ed88139de2"
+      },
+      {
+        "path": "src/components/ProjectsView.tsx",
+        "state": "present",
+        "sha256": "55a421639b70d64523e3b705df170927db9641ad7bd580e069c651c9467ebfb5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      },
+      {
+        "path": "src/lib/link-menu.ts",
+        "state": "present",
+        "sha256": "4c3f5a851ad041f0fbbb40e7f05416d7ce69c5c9a796a5e3825c276e9e77e613"
+      },
+      {
+        "path": "src/lib/link-networks.ts",
+        "state": "present",
+        "sha256": "e0ccaa4a04d964fa156960dad61038e141587673686dc894a0cb17c3a4cad16b"
+      },
+      {
+        "path": "src/lib/link-reach.test.ts",
+        "state": "present",
+        "sha256": "9db1936ef7cb88ac3898211e717bd341e1c30eaf36f430818d85ad2cb6e7f33d"
+      },
+      {
+        "path": "src/lib/link-reach.ts",
+        "state": "present",
+        "sha256": "9534722bf5e12b7e2070bdee7ddfa6d7bbdc590aa2bfb40ff5483017014525c4"
+      }
+    ],
+    "note": "Only the list of code files changed. The menu's styles moved to a file that extensions' pages share; read, and the menu in Sova's own page is the same. The text was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  }
+}

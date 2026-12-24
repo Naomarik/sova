@@ -8,6 +8,7 @@
 // a server-hosted call in flight reports "outcome unknown" to the next server, and a call made with
 // no server waits for one. It closes on a drain (idle, reload, archive), on SIGTERM, or when the chat
 // closes itself, and says why (`exit`) before it goes.
+import { setExtensionPassPort } from "../extension-pass-port";
 import { randomUUID } from "node:crypto";
 import { type ChatCall, type ChatLifecycleEvent, type ChatMethod, type ChatMethods, type ChatRunEvent, type ChatStateMirror, type ServerToolCall, type ServerToolDecl, type ServerToolOutcome, unsentRefusal } from "../../shared/chat-runtime";
 import {
@@ -64,6 +65,7 @@ import {
   type ServerToolLocal,
   titleOf,
 } from "../chat-manager";
+import { modesOn, setEditsAsked } from "../edit-ask-port";
 import { listGeneration } from "../list-generation";
 import { decodeWorkers } from "../insights";
 import { readOwnLiveRecords, workerCountsOf } from "../live";
@@ -72,7 +74,7 @@ import { type PowersHost, type PowersSendResult, setPowersHost } from "../sessio
 import { InflightRecorder } from "./inflight";
 import type { ControlFrame, HelloFrame, Link } from "./link";
 import { type CallCtx, failureReply, runMethod } from "./methods";
-import { mirrorOf } from "./mirror";
+import { LiveMirror, mirrorOf } from "./mirror";
 import { snapshot as llmSnapshot } from "../../pi-config/extensions/llm-inflight/tracker.ts";
 import { WAKES_WRITTEN_KEY } from "../../pi-config/extensions/subagents/wake-store.ts";
 import { DesignLive } from "./design-live";
@@ -145,7 +147,7 @@ export const REPLY_TEXT_EVERY_MS = 100;
 const SPECIAL_PROTO = 2;
 
 /** The asks that read as nothing without a server (ASK_POLICY "nothing"). */
-type NothingAsk = "project.note" | "playbook.bundleFor" | "playbook.reprime" | "playbook.cardNote" | "links" | "singleton" | "reply.timings" | "offers.note" | "cards.note" | "mcp.list" | "mcp.tell";
+type NothingAsk = "project.note" | "playbook.bundleFor" | "playbook.reprime" | "playbook.cardNote" | "links" | "singleton" | "reply.timings" | "offers.note" | "cards.note" | "mcp.list" | "mcp.tell" | "edit.ask" | "edit.report" | "edit.note" | "extension.pass" | "extension.passDone";
 const NOTHING: { [M in NothingAsk]: ChatAsks[M]["result"] } = {
   "project.note": null,
   "playbook.bundleFor": null,
@@ -158,6 +160,11 @@ const NOTHING: { [M in NothingAsk]: ChatAsks[M]["result"] } = {
   "mcp.list": null,
   "mcp.tell": null,
   "cards.note": null,
+  "edit.ask": null,
+  "edit.report": null,
+  "edit.note": null,
+  "extension.pass": null,
+  "extension.passDone": null,
 };
 
 /** A call-back whose call is no longer pending (the link dropped, the call settled). */
@@ -466,6 +473,8 @@ export class ChatRuntimeHost {
     else if (f.kind === "links-changed") notifyLinksChanged(f.sessionIds);
     else if (f.kind === "build") this.setServerBuild(f.build);
     else if (f.kind === "settings") this.settings = f.settings;
+    else if (f.kind === "edits-asked") setEditsAsked(f.on === true);
+    else if (f.kind === "extension-modes") this.chat?.extensionModesApproved();
     else if (f.kind === "special") setSpecialComposerClosed(this.o.path, f.composerClosed);
     else if (f.kind === "code") {
       this.codeSaid = f.state === "reloading" || f.state === "failed" ? { state: f.state, ...(f.detail ? { detail: f.detail } : {}) } : null;
@@ -555,10 +564,19 @@ export class ChatRuntimeHost {
       playbookCardNote: (sessionId) => this.ask("playbook.cardNote", { sessionId }),
       mcpList: (ask) => this.ask("mcp.list", ask) as never,
       mcpTell: (parent, note) => void this.ask("mcp.tell", { parent, note }).catch(() => {}),
-      cardNote: (sessionId, since) => this.ask("cards.note", { sessionId, since }),
+      editAsk: {
+        ask: (a) => this.ask("edit.ask", this.chat ? { ...a, modesOn: modesOn(new LiveMirror(this.chat).mode) } : a),
+        report: (reports) => this.ask("edit.report", { reports }),
+        note: (sessionId, had) => this.ask("edit.note", { sessionId, had }),
+      },
+      cardNote: (sessionId, since, holds) => this.ask("cards.note", { sessionId, since, holds }),
       // The server sends the folder's decisions in each open (setFolderRule): an ask during the build would wait on the open itself.
       // A build with no rule from an open (another path made in this process) fails closed: nothing decided, in the setting's mode.
       folderRule: async () => fallbackRule(),
+    });
+    setExtensionPassPort({
+      pass: (ext, callMs) => this.ask("extension.pass", { ext, callMs }),
+      done: (pass) => void this.ask("extension.passDone", { pass }).catch(() => {}),
     });
     setSingletonCheck((key, path) => this.ask("singleton", { key, path }));
     setLinksSource((sessionId, path) => this.ask("links", { sessionId, path }) as never);

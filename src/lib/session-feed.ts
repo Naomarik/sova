@@ -18,6 +18,8 @@ import { createReconnectingSocket } from "./socket";
 import { loadPublicLinks } from "./public-links";
 import { onLabelsAsk, withLabels } from "./labels-ask";
 import { clearMeshProposals, noteMeshProposals } from "./mesh-proposals";
+import { noteReadAgain, noteReadAgainGap } from "./read-again";
+import { editMarksResync, noteEditMarks } from "./edit-marks";
 
 const [overlay, setOverlay] = createSignal<MarksOverlay>(EMPTY_OVERLAY);
 /** What the feed has said, for `overlaid` (src/lib/signals.ts). Empty while the socket is down. */
@@ -112,6 +114,10 @@ export function openSessionFeed(refreshList: () => void, onReconnect?: () => voi
         else nudges.nudge();
         // A group change while the socket was down was never pushed.
         void loadSessionGroups();
+        // Nor was an extension's request to be read again.
+        noteReadAgainGap();
+        // Nor were an open chat's refused edits.
+        editMarksResync();
       }
       for (const l of listeners) l.resync();
       // The learned Claude list, at the app's start and after a socket gap (a change meanwhile was never pushed).
@@ -153,6 +159,10 @@ export function openSessionFeed(refreshList: () => void, onReconnect?: () => voi
       else if (msg.type === "public_links_changed") void loadPublicLinks();
       // An extension's mesh proposals that wait for the person: Sova's own dialog shows them (§mesh.lan/proposals).
       else if (msg.type === "mesh_proposals") noteMeshProposals(msg);
+      // An extension's answer for one of its places changed (§app.extensions/read-again): that place asks it again.
+      else if (msg.type === "extension_read_again") noteReadAgain(msg);
+      // An edit was refused, allowed or went unchecked (§app.extensions/edit-refused): a view of that chat reads them again.
+      else if (msg.type === "edit_marks_changed") noteEditMarks(msg);
     },
   });
   createEffect(() => setOpen(socket.status() === "open"));

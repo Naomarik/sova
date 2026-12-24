@@ -365,7 +365,9 @@
       "src/lib/merge-queue-card.test.ts",
       "src/lib/branch-place.ts",
       "server/ready-to-land.ts",
-      "server/ready-to-land.mark.test.ts"
+      "server/ready-to-land.mark.test.ts",
+      "server/ready-ask.ts",
+      "server/ready-ask.marks.test.ts"
     ]
   },
   "§chat.merge-queue/review-card": {

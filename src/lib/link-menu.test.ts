@@ -29,3 +29,7 @@ test("rows: Open Link, Open in Sova's Profile only in the app window, Copy Link,
       assert.deepEqual(linkMenuRows({ href: HREF, text }, appWindow).map((r) => r.id), want, JSON.stringify({ appWindow, text }));
     }
 });
+
+test("on an extension's page Open Link says a new tab", () => {
+  assert.deepEqual(linkMenuRows({ href: HREF, text: HREF }, false, true).map((r) => [r.id, r.description]), [["open", "In a new tab"], ["copy", undefined]]);
+});

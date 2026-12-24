@@ -183,7 +183,8 @@ host's sender secret never leaves it. The peer's own routes and refusals apply.
   own project modes to have on (§chat.mode-menu/project-modes: from the checkout the session runs
   in; `minor_modes` names built-in modes only). The Overseer turning a project mode on counts as the
   user's approval of its tools and commands: nothing waits, and the approval is recorded as the
-  Overseer's. It never approves the mode's hooks, which stay inactive until the user approves them
+  Overseer's. For a mode an extension brings it holds in every chat, so the tool's text says so and its answer adds "If other
+  chats had {id} on, this approval turns it on again there." (§chat.mode-menu/extension-mode-removed). It never approves the mode's hooks, which stay inactive until the user approves them
   (§chat.mode-menu/project-mode-hooks). `mode` can't be `create`, which only a chat picks for itself
   (§chat.create-mode/per-chat-only). `project_modes` is the
   whole set to have on (`[]` turns them all off); `sova_create_session` refuses it with `host`
@@ -1428,7 +1429,7 @@ time. Both kinds of approval come only from the user's click on a card option th
   such a chat gets one message: "This chat's process stopped unexpectedly and cut off your last
   turn. Continue where you left off." marked as sent by the Overseer (§app.overseer/sent-marker)
   and counted as Overseer-started for the running-at-once cap (§app.overseer/caps). Never the
-  Overseer, a project overseer, a baton session, an archived session, a session open in a terminal,
+  Overseer, a project overseer, a baton session, an extension's check chat (§app.extensions/check-chats), an archived session, a session open in a terminal,
   or a session that is gone. Past the cap it is not resumed.
 - **Once.** A run the resume itself started that is cut off again is never resumed a second time.
 - **Told once.** Under Brief Me (§app.overseer/proactivity) the Overseer gets one brief saying a chat

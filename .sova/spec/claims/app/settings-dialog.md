@@ -1238,7 +1238,7 @@ waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-e
 | **Folder Not Found** | Its folder is gone. The program is stopped. | Choose Folder, Remove |
 | **Needs a Newer Sova** | It needs newer rules than this Sova. Nothing runs. | Restart Sova or Open Updates, Remove |
 | **Waiting for You** | Not approved. Nothing runs. | Review, Remove |
-| **Changed** | Its code changed since you approved it. The program goes on with the old code; its page and views are off. | Review, View Log, Remove |
+| **Changed** | Its code changed since you approved it. A program goes on; the row says whether with the old code or maybe the changed one, or that a file changed while the old program stopped, so the new one wasn't started (§app.extensions/approved-start). Its page and views are off, and modes it brings are paused (§app.extensions/whole-folder-approval). | the switch, Review, View Log, Remove |
 | **Off** | Turned off. | the switch, Remove |
 | **Stopped** | On, and its program exited or stopped answering; the row says which. | the switch, Start, View Log, Remove |
 | **Starting** | On, and its program hasn't answered yet. | the switch, View Log, Remove |
@@ -1251,7 +1251,8 @@ waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-e
   the exact program, and that it runs as you with no sandbox; that its page runs on Sova's own address and
   can do what you can, including adding other extensions; that its key opens nearly all of Sova, with its
   calls recorded under its name; its cards, commands and what it offers the Overseer; the places on Sova's
-  screens it adds to, one line each (e.g. "Adds a tab to New Session"); whether it
+  screens it adds to, one line each (e.g. "Adds a tab to New Session"); any other part it declares, in the words of
+  that part's own claim; whether it
   reads your chats (§app.extensions/reads-chats); which rules it needs; and what was left out and why. A part it doesn't have is left out of the review. Nothing runs
   before **Install and Turn On**, or **Approve** for one already on the list. Cancel changes nothing.
 - **Once on.** The row goes to Starting and Running with no restart (§app.extensions/loader), what it adds to
@@ -1268,14 +1269,18 @@ waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-e
   allows (§mesh.lan/proposal-trust). It applies at once, as every switch here does.
 - **Development mode** (§app.extensions/dev-mode). A row that is on has a **Development mode** switch, off at
   first, with a line under it saying what it means: edits to this folder go live without your review, new
-  requests included, and anything that can write the folder can change what runs as you. The review has the same
+  requests and modes you approved included, and anything that can write the folder can change what runs as you. The review has the same
   as a tick, unticked, at Install and Turn On and at Approve, for an extension that is turned off too, but not
   from Choose Folder, which ends the mode.
   Only your click sets either, and it stays on until you switch it off: no timer, quiet period or restart
   ends it. While it is on, the row keeps the switch in every state but Not Usable, has a Development chip, says when the last
-  edit was, and never reads Changed for an edit. It also says when program edits wait for a reload, and why a
+  edit was, and never reads Changed for an edit but one that no approval can cover, in an extension that
+  brings a mode (§app.extensions/whole-folder-approval). It also says when program edits wait for a reload, and why a
   description can't be used. **Let {name} link computers without asking** is then off, disabled, with why
   under it.
+- **Refusing edits.** A row that is on, a Changed one too, of an extension that asks to be asked about edits, has a switch **Let {name}
+  refuse edits**, on once you approved it, with one line under it: "It can stop an agent's edit before it is made."
+  Off, Sova stops asking it about edits and the rest of the extension goes on (§app.extensions/edit-refused).
 - **Other computers.** Peers' extensions are in a group of their own as Not Installed Here, with the computer's
   name and no actions (§mesh.sync/categories). Installing one means doing it on this computer from a
   folder here.

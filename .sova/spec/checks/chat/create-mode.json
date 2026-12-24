@@ -296,17 +296,112 @@
   },
   "§chat.create-mode/sova-extensions": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "9f4ea65a02f9d0f0bdacd2c158c4ad6cf676da0cb05f4ff76b61042abd85f3d2",
-    "wordsSha256": "473fdab65e43d3ed08985492f32e554c3c289446803cca450cebea845a00e5ba",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "f0692eb12445040f98a0adf7e71ec44c73163eded4c5c3a1263ba9a2d81d0123",
+    "wordsSha256": "d1499e3ca5fb4dd56885f60ba25ddd8b14da3aef3e4702ac16280a0299783942",
     "files": [
       {
         "path": "pi-config/extensions/mode/create/extensions.md",
         "state": "present",
-        "sha256": "5cf4178dd2fba147fcca18edc8a766d1fc189aaa0897848f15997e59f2211149"
+        "sha256": "6cbd190a9f18703b90a35f7ce4d13941bb667c25025f36527f8b787e520b6f54"
       }
     ],
-    "note": "At 155a52140, compared with the Create guide's words and its example: view in the hash with sova:route, half-typed text in sessionStorage, backend/server.mjs run from the extension's folder. guide.test.ts and the test that the named script ships passed. Test results are the runner's record of a pass on identical code, not a fresh run by me. I did not run the example or watch a real model follow the guide."
+    "note": "Compared the changed words with Create's own guide: each part it names has a section there. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.create-mode/where-offered": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "fa5dd3bf71671dcd729ff7512fbc9152b2410495f3b762402cc81340fac3d8d8",
+    "wordsSha256": "a91fe4cebb153211658b478f0ace7014515709ced7cf91b0d183704d6d3207ac",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/create/guide.test.ts",
+        "state": "present",
+        "sha256": "50548cd5dfea8ceca55621529fd6d9aaa4be7cb489bcdcf4729d33e4d66bca86"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/guide.ts",
+        "state": "present",
+        "sha256": "c2f82ea64bbbe505613f3acaa224db446910b49bc9c6deda34f4e1dc201f5f5a"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/landing.md",
+        "state": "present",
+        "sha256": "f15a83b61056a130403e367a30855727521267d3dc4fee8b433051da48fa5b71"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/overview.md",
+        "state": "present",
+        "sha256": "e63578c09fa8c5c12d599fbb9b7b72f917f5f12de0816978d5fe0f1abc1beca3"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/project.md",
+        "state": "present",
+        "sha256": "be04a78e0c0d3db8d6976508261b4b013f23dfcef9cf60cc4ee3e5f947b6d6eb"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/releases.md",
+        "state": "present",
+        "sha256": "bf2bf27b1d073d08bc7856327b3a1fb5a26d956abe3918eca409519797ba34d4"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/safety.md",
+        "state": "present",
+        "sha256": "7a45b713d4813cbf6502530e7e3605b48d8410e12577c7572127d9480007ecb8"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/shared.md",
+        "state": "present",
+        "sha256": "e552e8325d29dd88ecee14cde26f0562a14e328733859ba9f8028c43b07fa77d"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/create-settings-cards.test.ts",
+        "state": "present",
+        "sha256": "3ee3328700ca85a6b238fb6970b1ffab62bebf4b56cfa013fddb360e4d4a4404"
+      },
+      {
+        "path": "server/create-settings-run.ts",
+        "state": "present",
+        "sha256": "714a9d57ead28e9cb0cd436db14acd5dd771b7096ae40f1a4396b4c5440121ed"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "1001c396c6b2d301354835f18744c7689be0d0c81465dd829c0e8fe3ec10a6de"
+      },
+      {
+        "path": "server/modes/golden/cases/c06-create.json",
+        "state": "present",
+        "sha256": "eca67f7ff7161a495fe115defb1e84f280a6012a756536cc10ef1931c3294f8f"
+      },
+      {
+        "path": "server/modes/golden/cases/c13-create-align-spec.json",
+        "state": "present",
+        "sha256": "c08ed2b8f95d50dff1d6f03728ba1771f94dc613a0bfb0af5aeaf303a51174f9"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
+      },
+      {
+        "path": "src/lib/mode-menu.test.ts",
+        "state": "present",
+        "sha256": "789d8e9a8a1d55abeecb2b557b4af97188a2745d384617a210c2c4d4b51c5623"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b"
+      }
+    ],
+    "note": "Compared the changed words with the code. A sandboxed Create chat starts its project tools as any chat does. Not tried: such a tool in a Create chat. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

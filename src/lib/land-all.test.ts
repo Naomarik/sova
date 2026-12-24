@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { WorktreeReadiness } from "../../shared/protocol";
-import { landAllBody, landAllDone, landAllLabel, landAllPlan, landAllWords, moveItem, readyOrder, readyToLand, worktreeOrder, type LandAllInput } from "./land-all";
+import { landAllBody, landAllDone, landAllLabel, landAllPlan, landAllSaid, landAllWords, moveItem, readyOrder, readyToLand, worktreeOrder, type LandAllInput } from "./land-all";
 
 const sha = (c: string) => c.repeat(40);
 const reading = (branch: string, x: Partial<WorktreeReadiness> = {}): WorktreeReadiness => ({ path: `/w/${branch}`, branch, state: "ready", ...x }) as WorktreeReadiness;
@@ -41,6 +41,20 @@ describe("the box's order before anything is pressed", () => {
 });
 
 describe("the plan", () => {
+  test("a branch with something said against it is named with those lines, Sova's own too, a passed one never; as the rows say now, at the commit shown", () => {
+    const from = { id: "guard", title: "Guard" };
+    const own = { state: "caution" as const, text: "Chat's last test run failed at aaaaaaa." };
+    const said = (w: LandAllInput, ...cautions: WorktreeReadiness["cautions"] & object): LandAllInput => ({ ...w, readiness: { ...w.readiness!, cautions } });
+    const fail = { from, state: "fail" as const, text: "broken" };
+    const pass = { from, state: "pass" as const, text: "fine" };
+    const [a, b, c] = [ready("feat/a", 1), ready("feat/b", 2), ready("feat/c", 3)];
+    const opened = landAllPlan([said(a, own, fail), said(b, pass), c]).items;
+    assert.deepEqual(opened.map((i) => i.branch), ["feat/a", "feat/b", "feat/c"], "it still lands them all");
+    assert.deepEqual(landAllSaid(opened, opened), [{ branch: "feat/a", cautions: [own, fail] }]);
+    const now = landAllPlan([said(a, pass), said(b, fail), said(ready("feat/c", 3, "d"), fail)]).items;
+    assert.deepEqual(landAllSaid(opened, now), [{ branch: "feat/b", cautions: [fail] }], "another commit's lines aren't this one's");
+    assert.deepEqual(landAllBody(opened), { checkouts: opened.map((i) => i.path), commits: opened.map((i) => i.commit) }, "nothing of it is sent");
+  });
   test("each item carries its folder and the commit the box showed; the ones left out say why; in line and settled say nothing", () => {
     const rows = [
       ready("feat/a", 100),

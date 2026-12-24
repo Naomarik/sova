@@ -50,9 +50,9 @@ import type { AlignEagerness, AlignStyle } from "../../pi-config/extensions/mode
 import { alignInForce, alignValues } from "../align-settings";
 import { applyModeSection, buildAlignEagernessNote, buildAlignStyleNote, buildModeNote, buildProjectModeNote, buildSpecWriterPrompt, composePrompt, composeWorkerPrompt, DEFAULT_ROUTES, withReplyShape, workerProjectModes } from "../../pi-config/extensions/mode/prompt.ts";
 import { discoverProjectModes, readProjectMode } from "../../pi-config/extensions/mode/project-discovery.ts";
-import { PROJECT_MODE_PREFIX, PROJECT_MODES_DIR, projectModeArg, projectToolName, type ProjectModeListing, type ProjectModeProblem, type ProjectModeRef, type ProjectModeSnapshot } from "../../pi-config/extensions/mode/project-format.ts";
+import { PROJECT_MODE_PREFIX, PROJECT_MODES_DIR, projectModeArg, projectToolName, type ProjectModeListing, type ProjectModeProblem, type ProjectModeRef, type ProjectModeSnapshot, type ProjectModeTool } from "../../pi-config/extensions/mode/project-format.ts";
 import { isApproved } from "../../pi-config/extensions/mode/project-tools-approval.ts";
-import { projectToolDefinitions, withdrawnDefinition } from "../../pi-config/extensions/mode/project-tools.ts";
+import { projectToolDefinitions, withdrawnDefinition, type OwnedCopy, type OwnedToolRun } from "../../pi-config/extensions/mode/project-tools.ts";
 import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT } from "../../pi-config/extensions/sandbox/state.ts";
 import { agentSlotReason, backendsOf, routeAll, routeNotice, routeWriter, slotNotice, usable, type ChoiceStatus, type Discovery, type ProfileRoute, type SlotRoute } from "../../pi-config/extensions/mode/routing.ts";
 import { SPEC_WRITER_LABEL, specBackends, specKey } from "../../pi-config/extensions/mode/spec.ts";
@@ -81,7 +81,9 @@ import {
   type ModeNoteDetails,
 } from "../../pi-config/extensions/mode/state.ts";
 import { FIREWORKS_PROVIDER, namedModel, providerWord } from "../../shared/fireworks";
+import type { OwnerState } from "./extension-modes";
 import type { HiddenNote, ModeCtx, ModePort } from "./port";
+import { ToolLaunch } from "./tool-launch";
 
 /** remote/workers.ts: a session on a target announces itself; asking makes it announce again. */
 const REMOTE_SESSION_EVENT = "remote:session";
@@ -153,9 +155,17 @@ export interface ModeSource {
   /** A fresh read of `id` for a turn-on, from the folder `listing` has it in (or would). */
   read(listing: ProjectModeListing, id: string): ProjectModeSnapshot | ProjectModeProblem;
   /** Whether `copy`'s tools are approved where it came from. */
-  approved(listing: ProjectModeListing, copy: Pick<ProjectModeSnapshot, "id" | "toolsHash" | "dir">): boolean;
+  approved(listing: ProjectModeListing, copy: Pick<ProjectModeSnapshot, "id" | "toolsHash" | "dir" | "owner">): boolean;
   /** The project root a copy's programs are told when it isn't the checkout its folder sits in (a personal mode); undefined: the default. */
-  projectRoot?(copy: Pick<ProjectModeSnapshot, "dir">, cwd: string): string | undefined;
+  projectRoot?(copy: Pick<ProjectModeSnapshot, "dir" | "owner">, cwd: string): string | undefined;
+  /** Where a copy that names an owner stands now (§chat.mode-menu/extension-mode-owner). A source without it runs none. */
+  owner?(copy: OwnedCopy): OwnerState;
+  /** One call of such a copy's tool: what to run now, or the refusal. */
+  /** Whether the user's approvals still hold such a copy, cheaply: a reply under way asks it often. */
+  held?(copy: OwnedCopy): boolean;
+  ownedCall?(copy: OwnedCopy, tool: ProjectModeTool, toolName: string, signal?: AbortSignal): Promise<OwnedToolRun>;
+  /** An owner's title, for the notes about its modes. */
+  ownerTitle?(ext: string): string;
 }
 
 /** Today's source: the checkout's `.sova/minor-modes/` alone (index.ts). */
@@ -200,9 +210,15 @@ export class ModeEngine {
   private toldProjects: ProjectModeRef[] = [];
   private projectGuides: string[] = [];
   private snapshots = new Map<string, ProjectModeSnapshot>();
+  /** The ids on in this chat that apply nothing now, and why: where their extension and the user's approvals stand (syncOwned). */
+  private withheld: ReadonlyMap<string, OwnerState["state"]> = new Map();
+  /** Their approved versions as syncOwned last read them: what a worker started mid-run gets, though this chat moves only between runs. */
+  private ownedNow: ReadonlyMap<string, ProjectModeSnapshot> = new Map();
   private listing: ProjectModeListing = { root: null, name: "", modes: [], problems: [] };
   private sessionCwd = process.cwd();
-  private sandboxOn = false;
+  private sessionId = "";
+  /** This chat's confinement, as its sandbox says it, and how a mode's tool runs inside it. */
+  private readonly toolLaunch = new ToolLaunch({ cwd: () => this.sessionCwd, id: () => this.sessionId });
   private readonly registeredTools = new Map<string, string>();
   private running = false;
   private pick: string | undefined;
@@ -290,9 +306,7 @@ export class ModeEngine {
       if (typeof target === "string" && target !== "") this.remoteTarget = target;
     });
     port.emit(REMOTE_DISCOVER_EVENT, { version: 1 });
-    port.on(SANDBOX_STATE_EVENT, (data) => {
-      if ((data as { version?: unknown } | undefined)?.version === 1) this.sandboxOn = (data as { on?: unknown }).on === true;
-    });
+    port.on(SANDBOX_STATE_EVENT, (data) => this.toolLaunch.heard(data));
     port.emit(SANDBOX_DISCOVER_EVENT, { version: 1 });
   }
 
@@ -364,7 +378,14 @@ export class ModeEngine {
 
   private publishWorkerModes(): void {
     const minors = workerMinorModes(this.active.minorModes);
-    const copies = this.workerRole ? [] : this.activeSnapshots();
+    // Asked as a worker starts: one started or resumed now gets an extension's mode as it stands now, or nothing of it.
+    if (!this.workerRole) this.syncOwned();
+    const copies = this.workerRole
+      ? []
+      : projectModesOf(this.active).flatMap((ref) => {
+          const copy = this.ownedNow.get(ref.id) ?? (this.withheld.has(ref.id) ? undefined : this.snapshots.get(ref.sha));
+          return copy ? [copy] : [];
+        });
     const projects = workerProjectModes(minors.length, copies);
     const prompt = composeWorkerPrompt(this.active, copies);
     // The plan the chat hands its workers (§chat.alignment/worker-handoff): read from the Experimental switch's
@@ -402,13 +423,73 @@ export class ModeEngine {
     return this.head ?? this.active.minorModes;
   }
   private headProjects(): ProjectModeRef[] {
-    return this.projectHead ?? projectModesOf(this.active);
+    return this.projectHead ?? this.liveProjects();
+  }
+  /** The project modes that apply now: those on, less the ones withheld with their extension. */
+  private liveProjects(): ProjectModeRef[] {
+    return projectModesOf(this.active).filter((ref) => !this.withheld.has(ref.id));
+  }
+
+  /**
+   * Bring the modes extensions bring in step with their extensions (§chat.mode-menu/extension-mode-updates): one that
+   * doesn't apply (OwnerState says when) is withheld: it stays in the chat's on set, so it comes back with it. One
+   * whose approved version is another than this chat's copy moves to it, between runs, with no switch off and on; until
+   * then a copy the approvals no longer hold is withheld too. A changed, unapproved extension moves nothing: the
+   * approved instructions stay and its tools refuse at the call.
+   */
+  private syncOwned(): void {
+    const refs = projectModesOf(this.active);
+    if (!refs.some((ref) => this.snapshots.get(ref.sha)?.owner)) {
+      this.withheld = new Map();
+      this.ownedNow = new Map();
+      return;
+    }
+    const withheld = new Map<string, OwnerState["state"]>();
+    const now = new Map<string, ProjectModeSnapshot>();
+    const moved: string[] = [];
+    for (const ref of refs) {
+      const copy = this.snapshots.get(ref.sha);
+      if (!copy?.owner) continue;
+      let at: OwnerState | undefined;
+      try {
+        at = this.source.owner?.(copy);
+      } catch {
+        at = undefined; // It can't be read: nothing of it applies.
+      }
+      if (at?.state === "changed") continue;
+      // Lifted below for the two that apply: `on` at once, `replaced` once this chat has moved.
+      if (at?.state !== "on") withheld.set(ref.id, at?.state ?? "off");
+      if (at === undefined || !("copy" in at)) continue;
+      now.set(ref.id, at.copy);
+      if (at.copy.sha !== ref.sha && !this.running) {
+        try {
+          if (!this.snapshots.has(at.copy.sha)) this.port.recordProjectCopy(at.copy);
+        } catch {
+          continue; // Its copy couldn't be saved: a held one stays, whose tools ask the owner anyway; another stays withheld.
+        }
+        this.snapshots.set(at.copy.sha, at.copy);
+        this.active = { ...this.active, projectModes: projectModesOf(this.active).map((r) => (r.id === ref.id ? { id: ref.id, sha: at.copy.sha } : r)) };
+        withheld.delete(ref.id);
+        moved.push(ref.id);
+      }
+    }
+    this.withheld = withheld;
+    this.ownedNow = now;
+    if (moved.length === 0) return;
+    this.publishActive();
+    for (const id of moved) this.appendSwitch({ project: id, on: true });
   }
   private copiesOf(refs: readonly ProjectModeRef[]): ProjectModeSnapshot[] {
     return refs.map((ref) => this.snapshots.get(ref.sha)).filter((copy): copy is ProjectModeSnapshot => copy !== undefined);
   }
   private activeSnapshots(): ProjectModeSnapshot[] {
-    return this.copiesOf(projectModesOf(this.active));
+    return this.copiesOf(this.liveProjects());
+  }
+
+  /** The project modes (and those of any other source) whose words and tools apply in this chat now, by id; `ext`: the extension that brings it. */
+  projectsInForce(): { id: string; ext?: string }[] {
+    // Asked during a reply, whose modes were settled as it began: an extension removed since is in force no more.
+    return this.activeSnapshots().filter((copy) => !copy.owner || this.source.held?.(copy) === true).map((copy) => ({ id: copy.id, ...(copy.owner ? { ext: copy.owner.ext } : {}) }));
   }
 
   /** The `mode` section now (index.ts modeBlock): a worker's modes, or a main chat's blocks then the reply shape, which it
@@ -434,7 +515,7 @@ export class ModeEngine {
     this.head = [...this.active.minorModes];
     this.told = [...this.head];
     this.guides = [];
-    this.projectHead = projectModesOf(this.active);
+    this.projectHead = this.liveProjects();
     this.toldProjects = [...this.projectHead];
     this.projectGuides = [];
     this.toldWriter = this.head.includes("spec") ? this.writerInstruction() : undefined;
@@ -474,7 +555,7 @@ export class ModeEngine {
     const eagernessNote = !worker && hasMinor(this.active, "align") && !alignGuide && wasEagerness !== eagerness ? buildAlignEagernessNote(eagerness) : undefined;
     const projectNote = worker
       ? undefined
-      : buildProjectModeNote(this.toldProjects, projectModesOf(this.active), { head: this.projectHead ?? [], guides: this.projectGuides }, this.snapshots);
+      : buildProjectModeNote(this.toldProjects, this.liveProjects(), { head: this.projectHead ?? [], guides: this.projectGuides }, this.snapshots, (ext) => this.source.ownerTitle?.(ext) ?? ext);
     if (!note && !routeNote && !styleNote && !eagernessNote && !projectNote) return undefined;
     if (this.active.minorModes.includes("spec")) this.toldWriter = instruction;
     const toldAlignStyle = alignGuide || styleNote !== undefined;
@@ -483,7 +564,7 @@ export class ModeEngine {
     if (toldAlignEagerness) this.toldEagerness = eagerness;
     this.told = [...this.active.minorModes];
     this.guides = normalizeMinorModes([...this.guides, ...(note?.guides ?? [])]);
-    this.toldProjects = projectModesOf(this.active);
+    this.toldProjects = this.liveProjects();
     this.projectGuides = [...new Set([...this.projectGuides, ...(projectNote?.guides ?? [])])];
     const details: ModeNoteDetails = {
       v: 1,
@@ -681,23 +762,32 @@ export class ModeEngine {
     }
   }
 
-  /** Turn a project (or personal) mode on or off (index.ts setProject). */
-  setProject(id: string, on: boolean, ctx: ModeCtx): void {
+  /**
+   * Turn a project (or personal, or an extension's) mode on or off (index.ts setProject). `offered`: the version (sha) the
+   * switch was checked and approved for; another one is never turned on in its place. Answers why it wasn't turned on.
+   */
+  setProject(id: string, on: boolean, ctx: ModeCtx, offered?: string): string | undefined {
     this.enter(ctx);
+    this.syncOwned();
     const current = projectModesOf(this.active).find((ref) => ref.id === id);
-    if ((current !== undefined) === on) return;
+    // One withheld with its extension isn't on: another mode of its id may be turned on in its place.
+    if ((current !== undefined && !(on && this.withheld.has(id))) === on) return;
     if (on) {
-      const refuse = (why: string): void => {
+      const refuse = (why: string): string => {
         ctx.notify(`Minor mode ${id} not turned on: ${why}`, "warning");
+        return `"${id}" wasn't turned on: ${why}.`;
       };
       if (this.workerRole) return refuse("a worker gets its project modes from the session that started it");
+      // Read now, as the menu's is: what is offered may have changed since this chat opened.
+      this.listing = this.source.listing(this.sessionCwd);
       // A chat without a checkout has only the listing's other folders (personal modes): any other id has nowhere to come from.
       if (this.listing.root === null && !this.listing.modes.some((m) => m.id === id) && !this.listing.problems.some((p) => p.id === id)) return refuse("this chat has no local checkout");
       const read = this.source.read(this.listing, id);
       const known = this.listing.modes.some((m) => m.id === id) || this.listing.problems.some((p) => p.id === id);
       this.listing = withListed(this.listing, read);
       if ("kind" in read) return refuse(read.kind === "no-entry" && !known ? `no project mode ${id} in ${this.listing.name}` : `${read.path}: ${read.error}`);
-      if (read.toolsHash !== "" && !this.source.approved(this.listing, read)) return refuse(`${id} runs the project's own tools: approve it from a Sova chat's mode menu first`);
+      if (offered !== undefined && read.sha !== offered) return refuse("the mode offered here changed as you turned it on. Open the menu again and check it");
+      if (read.toolsHash !== "" && !this.source.approved(this.listing, read)) return refuse(read.owner ? `${id} needs approval: approve it from a Sova chat's mode menu first` : `${id} runs the project's own tools: approve it from a Sova chat's mode menu first`);
       if (!this.snapshots.has(read.sha)) {
         try {
           this.port.recordProjectCopy(read);
@@ -707,6 +797,7 @@ export class ModeEngine {
         this.snapshots.set(read.sha, read);
       }
       this.active = withProjectMode(this.active, id, { id, sha: read.sha });
+      this.syncOwned();
     } else {
       this.active = withProjectMode(this.active, id, undefined);
     }
@@ -828,10 +919,15 @@ export class ModeEngine {
       return this.setMinor(minor, on, ctx);
     }
     const projectToggle = /^(\S+)(?:\s+(on|off))?$/.exec(arg);
+    if (projectToggle && !this.workerRole) this.listing = this.source.listing(this.sessionCwd);
     const projectId = projectToggle ? projectModeArg(projectToggle[1]!) : undefined;
     if (projectToggle && projectId !== undefined && (projectToggle[1]!.startsWith(PROJECT_MODE_PREFIX) || this.projectIds().includes(projectId))) {
-      const isOn = projectModesOf(this.active).some((ref) => ref.id === projectId);
-      return this.setProject(projectId, projectToggle[2] === undefined ? !isOn : projectToggle[2] === "on", ctx);
+      this.syncOwned();
+      const held = this.withheld.get(projectId);
+      // One that waits (its extension off, or your approval gone) isn't on: a bare name asks to turn it on, never off for good.
+      const isOn = projectModesOf(this.active).some((ref) => ref.id === projectId) && (held === undefined || held === "gone" || held === "replaced");
+      this.setProject(projectId, projectToggle[2] === undefined ? !isOn : projectToggle[2] === "on", ctx);
+      return;
     }
     ctx.notify(`Unknown argument "${arg}". ${this.modeUsage()}`, "warning");
   }
@@ -880,8 +976,10 @@ export class ModeEngine {
         const definition = projectToolDefinitions(copy, {
           ...(projectRoot !== undefined ? { projectRoot } : {}),
           cwd: () => this.sessionCwd,
-          sandboxOn: () => this.sandboxOn,
-          isOn: (id) => projectModesOf(this.active).some((ref) => ref.id === id && ref.sha === copy.sha),
+          ...this.toolLaunch.options,
+          // An owned copy may have moved to another version since: the same owner's mode is the same mode, and the owner judges the call.
+          isOn: (id) => projectModesOf(this.active).some((ref) => ref.id === id && (ref.sha === copy.sha || (copy.owner !== undefined && this.snapshots.get(ref.sha)?.owner?.ext === copy.owner.ext))),
+          ...(this.source.ownedCall ? { owned: (of, tool, toolName, signal) => this.source.ownedCall!(of, tool, toolName, signal) } : {}),
         }).find((d) => d.name === name);
         try {
           if (definition) this.port.registerTool(definition);
@@ -978,7 +1076,7 @@ export class ModeEngine {
     next = runnable.length > 0 ? { ...next, projectModes: runnable } : withProjectMode(next, "", undefined);
     this.active = next;
     this.publishActive();
-    this.publishWorkerModes();
+    this.publishWorkerModes(); // Withholds what an extension that is off brought, before the head and the tools are built.
     let restoredHead: ReturnType<ModeCtx["branch"]["head"]> = { head: undefined, told: undefined, guides: [] };
     try {
       if (!this.workerRole) restoredHead = ctx.branch.head();
@@ -1037,6 +1135,7 @@ export class ModeEngine {
     this.alignVisuals = this.workerRole ? false : visualsFlag === "on" ? true : visualsFlag === "off" ? false : this.alignNow().visuals;
     this.syncAlignForm();
     this.sessionCwd = ctx.cwd();
+    this.sessionId = ctx.sessionId() ?? "";
     this.listing = this.workerRole ? { root: null, name: "", modes: [], problems: [] } : this.source.listing(ctx.cwd());
     this.restoreActiveState(reason, ctx);
     this.restoreAlign(ctx);
@@ -1066,6 +1165,7 @@ export class ModeEngine {
       this.recomputeRoutes();
       if (this.probeWanted() && this.routingStale()) void this.refreshRouting(ctx, this.probedKey !== undefined && key !== this.probedKey);
     }
+    this.syncOwned();
     this.fixHead();
     this.syncVisGuideTool();
     this.syncProjectTools();
@@ -1087,6 +1187,7 @@ export class ModeEngine {
     if (!this.running) {
       this.refreshPick(ctx);
       this.recomputeRoutes();
+      this.syncOwned();
       this.running = true;
       this.hoistedNotes.clear();
       this.hoistedProcedure.clear();
@@ -1139,6 +1240,7 @@ export class ModeEngine {
     this.runUserAsked = false;
     this.runMarked = false;
     this.nudged = false;
+    this.syncOwned();
     this.syncVisGuideTool();
     this.syncProjectTools();
   }

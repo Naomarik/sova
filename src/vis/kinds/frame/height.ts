@@ -3,8 +3,10 @@
  * its document has run, so the shell reserves a guess: the height this same source reported before
  * (this tab, any visit: an in-memory map mirrored to sessionStorage), else, for an svg, its
  * viewBox's aspect at the width it will have, else a default. Pure: no Solid, DOM or CSS; the
- * storage is feature-tested, so node tests run it with the map alone.
+ * storage is feature-tested, so node tests run it with the map alone, as an extension's page does
+ * (lib/outside-sova.ts).
  */
+import { drawingStorage } from "../../../lib/outside-sova";
 import type { FrameSpec } from "./parse";
 import { MAX_FRAME_HEIGHT } from "./srcdoc";
 
@@ -28,19 +30,11 @@ export function frameHash(spec: Pick<FrameSpec, "kind" | "source">): string {
 const mem = new Map<string, Map<number, number>>();
 let loaded = false;
 
-function storage(): Storage | null {
-  try {
-    return typeof sessionStorage === "undefined" ? null : sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
 function load() {
   if (loaded) return;
   loaded = true;
   try {
-    const raw = storage()?.getItem(STORE_KEY);
+    const raw = drawingStorage()?.getItem(STORE_KEY);
     const data = raw ? (JSON.parse(raw) as Record<string, Record<string, number>>) : {};
     for (const [hash, byWidth] of Object.entries(data)) mem.set(hash, new Map(Object.entries(byWidth).map(([w, h]) => [Number(w), h])));
   } catch {
@@ -49,7 +43,7 @@ function load() {
 }
 
 function save() {
-  const s = storage();
+  const s = drawingStorage();
   if (!s) return;
   const out: Record<string, Record<string, number>> = {};
   for (const [hash, byWidth] of mem) out[hash] = Object.fromEntries(byWidth);

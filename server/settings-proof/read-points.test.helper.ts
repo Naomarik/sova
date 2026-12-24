@@ -30,6 +30,7 @@ import { jevKeyInForce } from "../decide-secret";
 import { outreachInForce } from "../outreach/settings";
 import { devModeInForce } from "../extension-dev";
 import { linkTrustInForce } from "../extension-link-trust";
+import { editsInForce } from "../extension-edits";
 import { extensionsInForce } from "../extensions";
 import { mcpListInForce } from "../mcp/config";
 import { modelPolicyInForce } from "../model-policy";
@@ -100,6 +101,8 @@ export const READ_POINTS: ReadPoints = {
   extensions: { by: "server/extensions.ts#extensionsInForce", read: () => extensionsInForce() },
   // Link trust: the trusts record as written (a missing or malformed file trusts none).
   "extension-link-trust": { by: "server/extension-link-trust.ts#linkTrustInForce", read: () => linkTrustInForce() },
+  // The extensions not let refuse edits: the off record as written (a missing or malformed file switches none off).
+  "extension-edits": { by: "server/extension-edits.ts#editsInForce", read: () => editsInForce() },
   // Development mode: the record as written (a missing or malformed file has none in it).
   "extension-dev": { by: "server/extension-dev.ts#devModeInForce", read: () => devModeInForce() },
   // This computer's MCP server list: the mcpServers record of the agent dir's mcp.json.

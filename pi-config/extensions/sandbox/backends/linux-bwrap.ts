@@ -360,7 +360,10 @@ export class LinuxBwrapBackend implements Backend {
 			`if [ "$2" = proxy ]; then grep -q ':${RELAY_PORT.toString(16).toUpperCase().padStart(4, "0")} 00000000:0000 0A' /proc/net/tcp || { echo "probe: the proxy relay is not listening" >&2; exit 74; }; fi`,
 			`exit 0`,
 		].join("\n");
-		const res = await this.confine({ argv: ["/bin/sh", "-c", script, "sova-sandbox-probe", target], cwd: policy.workspaceRoot, policy });
+		// The checks need a PATH and nothing else of the policy's environment, which would ride on bwrap's command line.
+		const env: Record<string, string> = {};
+		for (const k of ["PATH", "HOME"]) if (policy.env[k] !== undefined) env[k] = policy.env[k]!;
+		const res = await this.confine({ argv: ["/bin/sh", "-c", script, "sova-sandbox-probe", target], cwd: policy.workspaceRoot, policy: { ...policy, env } });
 		if (!res.ok) return { ok: false, reason: res.reason };
 		const c = res.confined;
 		c.argv.push(c.network);

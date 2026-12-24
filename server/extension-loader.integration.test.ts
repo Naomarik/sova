@@ -179,9 +179,15 @@ async function theWholeLife(r: ReturnType<typeof rig>) {
     await r.stateIs("standin", "running");
     const on = await r.env("standin");
 
+    const startNote = () => JSON.parse(readFileSync(join(r.agent, "sova", "extension-programs", "started", "standin.json"), "utf8")) as { untouched?: true };
+    await until("its files looked at after its start", startNote, (note) => note.untouched === true);
+
     // Changed: its page stops within a pass, the old program goes on, and a crash doesn't bring new code back.
-    writeFileSync(join(folder, "backend", "server.mjs"), `${PROGRAM}\n// edited\n`);
+    writeFileSync(join(folder, "backend", "server.mjs"), `${PROGRAM}\n// It takes a while to stop, answering meanwhile.\nprocess.on("SIGTERM", () => setTimeout(() => process.exit(0), 1500));\n`);
     await r.stateIs("standin", "changed");
+    const line = async () => ((await r.json("GET", "/api/extensions/installed")) as { rows: { id: string; line?: string }[] }).rows.find((x) => x.id === "standin")!.line;
+    const OWN = "A file it writes itself belongs in the data folder Sova gives it (SOVA_EXTENSION_DATA_DIR).";
+    assert.equal(await line(), `Changed since you approved it. What changed: "backend/server.mjs". Its program is still running the old code and its page is off. ${OWN}`);
     assert.equal((await r.call("GET", "/ext/standin/")).status, 404);
     assert.equal(await (await r.call("GET", "/ext/standin/")).text(), "This extension changed and is waiting for your approval.");
     assert.equal((await r.env("standin")).pid, on.pid, "the running program keeps running");
@@ -191,12 +197,35 @@ async function theWholeLife(r: ReturnType<typeof rig>) {
     await until("its program ended", () => r.pidAlive(on.pid), (a) => !a);
     await new Promise((d) => setTimeout(d, 4_000)); // a pass or two would have started it again
     assert.equal(((await r.call("GET", "/ext/standin/api/env")).status), 502, "it stays down until approved");
+    assert.equal(await line(), `Changed since you approved it. What changed: "backend/server.mjs". Its page is off and its program won't start until you approve it. ${OWN}`);
     const review = await r.json("POST", "/api/extensions/inspect", { id: "standin" });
     assert.equal((await r.json("POST", "/api/extensions/standin/approve", { version: "stale" })).code, "changed");
     const approving = await r.json("POST", "/api/extensions/standin/approve", { version: review.review.version });
     assert.equal(approving.ok, true, JSON.stringify(approving));
     await r.stateIs("standin", "running");
-    const approved = await r.env("standin");
+    let approved = await r.env("standin");
+
+    // An update approved while the old program runs, and goes on answering for a while: the list a page polls never says the new version answers before it does.
+    const listed = async () => ((await r.json("GET", "/api/extensions")) as unknown as { id: string; status: string; version?: string }[]).find((e) => e.id === "standin")!;
+    const was = await until("it answers", listed, (e) => e?.status === "ok");
+    writeFileSync(join(folder, "backend", "server.mjs"), `${PROGRAM}\n// edited again\n`);
+    const next = await r.json("POST", "/api/extensions/inspect", { id: "standin" });
+    let over = false;
+    const early: unknown[] = [];
+    const watching = (async () => {
+      while (!over) {
+        const e = await listed();
+        if (e.version !== was.version && e.status === "ok" && (await r.env("standin")).pid === approved.pid) early.push(e);
+      }
+    })();
+    assert.equal((await r.json("POST", "/api/extensions/standin/approve", { version: next.review.version })).ok, true);
+    await until("the new version answers", listed, (e) => e?.status === "ok" && e.version !== was.version);
+    over = true;
+    await watching;
+    assert.deepEqual(early, []);
+    const second = await r.env("standin");
+    assert.notEqual(second.pid, approved.pid);
+    approved = second;
 
     // Added outside this screen: waiting, nothing live.
     const doc = JSON.parse(readFileSync(r.list, "utf8"));

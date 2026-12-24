@@ -1,4 +1,139 @@
 {
+  "§chat.merge-queue/requests": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "a45229464ca990ec257f81875533be80bd580d3f8b97c202583a00d707d3bcae",
+    "wordsSha256": "ee42e6a83caadfcde6c4e1038f8707693e6605dee3de221952faa7fc2c445b6e",
+    "files": [
+      {
+        "path": "server/attention-signals.ts",
+        "state": "present",
+        "sha256": "b1fb5b4dc8730c124a3b92ab8677360ddb16310be5ae4e7026551fe1b580a1cf"
+      },
+      {
+        "path": "server/merge-queue-requests.integration.test.ts",
+        "state": "present",
+        "sha256": "ac993ab58f39be12aff93032d347979b07c5210f9e84ff4900857a362d3c5c86"
+      },
+      {
+        "path": "server/merge-queue/cards.ts",
+        "state": "present",
+        "sha256": "383a18ba8d7c65770248d3893d1ee0c4f63799163dc408d1d067097c632b54b0"
+      },
+      {
+        "path": "server/merge-queue/channel.ts",
+        "state": "present",
+        "sha256": "f50163e81926cc866279b32c2c1683b4ca23a857ea539cd981050ca42dd5ecb8"
+      },
+      {
+        "path": "server/merge-queue/queue-review.test.ts",
+        "state": "present",
+        "sha256": "e0aed5d9aff6fe9a8ef18094d032d8251e1e8115eefc83e2799141680ac71d37"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/requests-channel.test.ts",
+        "state": "present",
+        "sha256": "7def93b84376b15b319775dcb6b8c83b224e4c02a939aba74d75b03f27d2b97a"
+      },
+      {
+        "path": "server/merge-queue/review-record.ts",
+        "state": "present",
+        "sha256": "91f0f2777e84899b4a36594a570e8bd71f6a307de11a229030b2667118d798a8"
+      },
+      {
+        "path": "server/merge-queue/rulings.ts",
+        "state": "present",
+        "sha256": "cd539cf95c623a7d8396d78b62510b4dbc79032922dccd183ab3783e0b9a8790"
+      },
+      {
+        "path": "server/merge-queue/wake.test.ts",
+        "state": "present",
+        "sha256": "25a0fd4fb28e731cc99863356f157575f9c8617c6b679e6a660ad3aff36b805f"
+      },
+      {
+        "path": "server/merge-queue/wake.ts",
+        "state": "present",
+        "sha256": "3498469de16a3baac9e8c6bdf337387d30e7fc01aaef5744c34acfe91ce93818"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+      },
+      {
+        "path": "server/ready-ask.marks.test.ts",
+        "state": "present",
+        "sha256": "f53134e0c5e10ab04f158a58b4f1dee40a67d63107e2e0f8daec2d13715c4441"
+      },
+      {
+        "path": "server/ready-ask.ts",
+        "state": "present",
+        "sha256": "ef38372e9a5509df12e73b38e56d1e4c31bec3d6533ef710dd5cd8a414f216ca"
+      },
+      {
+        "path": "server/ready-to-land.mark.test.ts",
+        "state": "present",
+        "sha256": "e4ebb12b8705b3f3bdb992bc9798ce8b54f14325113a364853d726e527410421"
+      },
+      {
+        "path": "server/ready-to-land.ts",
+        "state": "present",
+        "sha256": "b4d91f44c190cc04ca21b09f62ced1388b16e1f6e3eb9e57b761dceb3be70e33"
+      },
+      {
+        "path": "server/topic-delivery.ts",
+        "state": "present",
+        "sha256": "96a8c9142018d12f4c9b01e6199f4012ab28390c2a6048cfa9935fcf71256478"
+      },
+      {
+        "path": "server/topic-store.ts",
+        "state": "present",
+        "sha256": "4c3964271473289053851fc4619d1cb2b393e6f2c6ce8ec978eccd7d455209ac"
+      },
+      {
+        "path": "server/topics.ts",
+        "state": "present",
+        "sha256": "b098885d751b170523cadfde8967c582a9de6556a8ea93efce97df0188da4b4d"
+      },
+      {
+        "path": "shared/topic-message.ts",
+        "state": "present",
+        "sha256": "a6b773dc0c737f4f03d56954bf12f9b2444b19b5caec7d6cb5ae3e8eb81c2a8b"
+      },
+      {
+        "path": "src/components/TopicCard.tsx",
+        "state": "present",
+        "sha256": "403782f384b2994ae0a6d5404c7bcbe6b1db72d0e8a6bbd18415d807db7af2cf"
+      },
+      {
+        "path": "src/lib/branch-place.ts",
+        "state": "present",
+        "sha256": "bef140b475897038da6e589c72454a804005d906f2f6a1457a3b1fee9384c490"
+      },
+      {
+        "path": "src/lib/merge-queue-card.test.ts",
+        "state": "present",
+        "sha256": "2ede2d79d133cba088079dab46fd3ae58bfaeae773fcb1a15e3af9c03b92840d"
+      },
+      {
+        "path": "src/lib/merge-queue-card.ts",
+        "state": "present",
+        "sha256": "79e55b09e286aa5f49fa208b77662cbc7cf0e6302c13ab6c21e8d0033d1c91d9"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover the request for a branch an extension finds failing, once per commit. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§chat.merge-queue/sova-restart": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",

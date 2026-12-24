@@ -70,6 +70,7 @@ describe("the Overseer's own folder and notes", () => {
     const { recentCwds } = await import("./sessions-index");
     const list = [{ cwd: "/a" }, { cwd: "/ov", overseer: true as const }, { cwd: "/ov" }, { cwd: "/b" }, { cwd: "/a" }, { cwd: "/gone" }];
     assert.deepEqual(recentCwds(list, "/ov", (p) => p !== "/gone"), ["/a", "/b"]);
+    assert.deepEqual(recentCwds([{ cwd: "/judged", checkChat: { extension: "x", title: "X" } }, { cwd: "/repo", queueChat: { role: "reviewer" } }, { cwd: "/a" }], "/ov", () => true), ["/a"], "nor a folder only Sova or an extension put a chat in");
   });
 
   test("PUT /api/overseer/notes with a base the file no longer holds is refused, and the file keeps the Overseer's note", async () => {

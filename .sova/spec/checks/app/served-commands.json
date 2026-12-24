@@ -1,30 +1,30 @@
 {
   "§app.served-commands/route": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "442649e4e61fb499997a028430794b70f842eeab4e5496670ed6ab2d8227a703",
-    "wordsSha256": "1e1fd486d0c68fd4581f34d492d359e3ddfecd1b199da76719f98356245a8c94",
+    "wordsSha256": "929b312b7c9b9cf1d9e495afc305dc4dca0353bd0fef003852f5f41e042db06c",
     "files": [
       {
         "path": "agents/server/commands/overview.md",
         "state": "present",
-        "sha256": "e7da611a35107f6dcf3c2b0878592e0b9cd66e0db65c4830a721404646ffbb60"
+        "sha256": "47811d49050ac67da9425d72752ea2172fbf496bc6e1f09ae4e699fd28c3a647"
       },
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "8fa5b1810a85599fea63247de3fa3747fcec37b834074ae6b1f2f4132bd24819"
+        "sha256": "2868eecdc967801cfc976c0f19856d880d3a1ced8e6af0706be419f4210d8ac8"
       },
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "4bcd02225731775d63a88a891f46533332e887226fbf9305656c68fd80e3c180"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/commands-inventory.test.ts",
@@ -34,7 +34,7 @@
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "8d9d46d5f4bd24f79d70b658fa3131047deb322934e99a1f8d8275bf68f51c59"
+        "sha256": "b8b422d64247206b5b718d36c62fff5d6125ac9014188ce504ba74b46eb1d589"
       },
       {
         "path": "server/commands-inventory/fixtures/frames.ts.txt",
@@ -59,12 +59,12 @@
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "89eebb2677b20aa08245a0f629b30f8ee4d9d1b3306e82ce878466b345e07924"
+        "sha256": "162b27e410881925fa4dc144ae8a05424ff04a5549381c70d6b56bcc006b0d83"
       },
       {
         "path": "server/commands-routes.test.ts",
         "state": "present",
-        "sha256": "d4fc607db3899af73110983bd7c195f797c3d6aa19eef3fa24fd1db70c9e5a4c"
+        "sha256": "bddb6cf831f7c13421b90aa009e659bc9678c884619f820a41f69f0259c6e997"
       },
       {
         "path": "server/commands-routes.ts",
@@ -79,24 +79,24 @@
       {
         "path": "server/extension-openings.integration.test.ts",
         "state": "present",
-        "sha256": "6742e0aab9109817969cae0ee66f0044387fc4f00b21f351bfd67c2a991a80db"
+        "sha256": "3af5f9d2b3ac94cfcb544e876bba82866ba707d88085f31f794fed5384b6357a"
       },
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "671ae59445d79f8f5a57c8f18afdff208cc222d096088e7c35921626361092b6"
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
       },
       {
         "path": "server/mesh/access.ts",
         "state": "present",
-        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
       },
       {
         "path": "shared/extension-contract.ts",
         "state": "present",
-        "sha256": "5b3a443edb886f37cd1294cb7b465f7a8d4c530eb8a7473e4fa51d84eedea226"
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
       }
     ],
-    "note": "Read server/commands-routes.ts (serves EXTENSION_CONTRACT) and shared/extension-contract.ts (26) at e5fc393d9; route test asserts 26; core-builder ran pnpm test (all unit files pass), extension-openings integration (34 pass), typecheck and build green."
+    "note": "Compared the changed words with the code. A test reads the number from the running route. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

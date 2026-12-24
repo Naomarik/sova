@@ -1647,7 +1647,8 @@
       "server/default-start.ts",
       "server/share/tunnel/account-token.test.ts",
       "server/sessions-index.ts",
-      "server/scratch-delete.test.ts"
+      "server/scratch-delete.test.ts",
+      "shared/project-modes.ts"
     ],
     "requires": [
       "§app.overseer/caps",
@@ -1655,7 +1656,8 @@
       "§mesh.links/by-id",
       "§mesh.peers/listener",
       "§app.access/your-click",
-      "§chat.create-mode/per-chat-only"
+      "§chat.create-mode/per-chat-only",
+      "§chat.mode-menu/extension-mode-removed"
     ],
     "agreed": {
       "by": "user",

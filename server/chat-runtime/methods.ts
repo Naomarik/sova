@@ -13,7 +13,8 @@ import { mergeMode } from "../mode-state";
 /** A typed refusal for an error the chat threw, or null for any other error. */
 export function refusalOf(err: unknown): ChatRefusal | null {
   if (err instanceof BusyError) return { kind: "busy", code: err.code, message: err.message };
-  if (err instanceof RefusedError) return { kind: "refused", mode: err instanceof ModeRefusedError, message: err.message };
+  if (err instanceof ModeRefusedError) return { kind: "refused", mode: true, message: err.message, ...(err.approvedNow ? { approvedNow: err.approvedNow } : {}) };
+  if (err instanceof RefusedError) return { kind: "refused", mode: false, message: err.message };
   if (err instanceof ConfigError) return { kind: "config", cwd: err.cwd, message: err.message };
   return null;
 }
@@ -160,7 +161,7 @@ export const METHODS: Impl = {
     return chat.harness.state.append(kind, data);
   },
   appendNote: (chat, { noteType, text, details }) => chat.appendNote(noteType, text, details),
-  noteIntoRun: (chat, { noteType, text }) => chat.noteIntoRun(noteType, text),
+  noteIntoRun: (chat, { noteType, text, begun }) => chat.noteIntoRun(noteType, text, begun),
   writeProfile: (chat, { data }) => (chat.writeProfile(data), null),
   writeLoadout: (chat, { data }) => (chat.writeLoadout(data), null),
   allowInLoadout: (chat, { kind, path }) => chat.allowInLoadout(kind, path),

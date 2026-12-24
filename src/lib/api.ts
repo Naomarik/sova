@@ -30,6 +30,7 @@ import type {
   AttentionDigest,
   ChatModeResult,
   ProjectModeApproval,
+  ProjectModeShown,
   MemoryOpen,
   MemoryOutline,
   MemorySaveResult,
@@ -759,7 +760,7 @@ export const getChatMode = (path: string) => request<ChatModeResult>(`/api/mode?
  * without its hash is refused with 409, whose body (ProjectModeApprovalNeeded) is on the ApiError.
  */
 export const postMode = (
-  patch: { mode?: string; minorModes?: string[]; memory?: { type: MemoryType }; projectModes?: string[]; approve?: ProjectModeApproval[]; approveHooks?: ProjectModeApproval[] },
+  patch: { mode?: string; minorModes?: string[]; memory?: { type: MemoryType }; projectModes?: string[]; approve?: ProjectModeApproval[]; shown?: ProjectModeShown[]; approveHooks?: ProjectModeApproval[] },
   path?: string,
 ) =>
   request<ModeInfo | ChatModeResult>(`/api/mode${path ? `?path=${encodeURIComponent(path)}` : ""}`, {
@@ -2062,6 +2063,10 @@ export const approveProjectOfferRuns = (projectId: string, fingerprint: string) 
 
 // ---- transcript cards: a session's cards, answering one, trusting a project's cards (§chat/transcript-cards) ----
 
+/** The edits extensions refused or didn't check in a chat (§app.extensions/edit-refused), and its helpers' refused ones. */
+export const getSessionEdits = (path: string) => request<import("../../shared/edit-asks").SessionEdits>(`/api/session-edits?path=${encodeURIComponent(path)}`, { cache: "no-store" });
+/** Allow Once on a refused edit. */
+export const allowRefusedEdit = (path: string, id: string) => request<{ ok: true }>(`/api/extensions/edit-refusals/${encodeURIComponent(id)}/allow`, { method: "POST", body: JSON.stringify({ path }) });
 export const getSessionCards = (path: string) => request<SessionCardsAnswer>(`/api/session-cards?path=${encodeURIComponent(path)}`, { cache: "no-store" });
 /** A press on a card, at once; `sent`: a gathered pick recorded once its message went out. A refusal that needs trust carries `needsTrust` in its body. */
 export const answerSessionCard = (path: string, card: string, answer: CardAnswerValue, sent = false) =>

@@ -126,6 +126,36 @@
       "§chat.sandbox/what-on-enforces"
     ]
   },
+  "§chat.sandbox/mode-tools": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.sandbox/states",
+      "§chat.sandbox/what-on-enforces",
+      "§chat.sandbox/fail-closed",
+      "§chat.sandbox/workers",
+      "§chat.worktrees/workers",
+      "§chat.mode-menu/project-modes",
+      "§app.extensions/tool-address",
+      "§chat.mode-menu/extension-modes"
+    ],
+    "code": [
+      "server/modes/tool-launch.ts",
+      "pi-config/extensions/mode/project-tools.ts",
+      "server/modes/engine.ts",
+      "server/harness/pi/modes-project-tools-worker.ts",
+      "pi-config/extensions/sandbox/session-policy.ts",
+      "pi-config/extensions/sandbox/backends/linux-bwrap.ts",
+      "server/mode-commands.ts",
+      "docs/customization.md",
+      "site/src/content/docs/modes/project-modes.md",
+      "pi-config/extensions/mode/project-tools.test.ts",
+      "server/modes/engine-project-tools.integration.test.ts",
+      "server/modes/tool-launch.integration.test.ts",
+      "server/modes/engine-sandbox.integration.test.ts"
+    ]
+  },
   "§chat.sandbox/off-is-today": {
     "kind": "behavior",
     "requires": [],
@@ -362,7 +392,10 @@
       "pi-config/extensions/sandbox/launch.ts",
       "pi-config/extensions/sandbox/tests/index.unit.test.ts",
       "pi-config/extensions/sandbox/shared-folder.ts",
-      "pi-config/extensions/sandbox/tests/shared-folder.unit.test.ts"
+      "pi-config/extensions/sandbox/tests/shared-folder.unit.test.ts",
+      "server/modes/tool-launch.ts",
+      "server/harness/pi/modes-project-tools-worker.ts",
+      "server/modes/tool-launch.integration.test.ts"
     ],
     "agreed": {
       "by": "user",

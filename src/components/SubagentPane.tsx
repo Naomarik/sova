@@ -22,6 +22,7 @@ import type { PaneInsight } from "./SessionPane";
 import { createSessionSpend } from "./SessionUsage";
 import { LinkedAgentMeta, LinkedAgentRow, LinkStateChip, LinkThreadView } from "./LinkedAgents";
 import { HistoryItems, ToolSourceContext, TranscriptSkeleton } from "./Thread";
+import { holdEditMarks } from "../lib/edit-marks";
 import { Banner, Chip, Icon } from "./ui";
 import { TeamInbox } from "./TeamInbox";
 import { inboxTabLabel, openChip, openChipTitle } from "../lib/team-inbox";
@@ -933,6 +934,8 @@ export function WorkerTranscript(props: {
   awaitingBrief?: boolean;
 }) {
   const [items, setItems] = createSignal<TranscriptItem[] | null>(null);
+  // Its refused edits, with their Allow Once (§app.extensions/edit-refused).
+  if (props.source.kind === "pi") holdEditMarks(props.source.path);
   const shown = createMemo(() => {
     const list = items();
     return list && props.rows ? props.rows(list) : list;

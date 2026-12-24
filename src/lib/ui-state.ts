@@ -430,3 +430,8 @@ export function rememberSend(path: string, id: string): void {
 
 /** Whether this tab sent that message — the gate on handing its text back. */
 export const sentHere = (path: string, id: string): boolean => !!id && readSends(path).includes(id);
+
+const [helperAsked, setHelperAsked] = createSignal<{ path: string; worker: string } | null>(null, { equals: false });
+/** A helper to show in its chat's Agents tab, as asked last (App opens the pane on it). */
+export { helperAsked };
+export const openHelper = (h: { path: string; worker: string }): void => void setHelperAsked(h);

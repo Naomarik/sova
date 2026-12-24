@@ -25,6 +25,7 @@
    "<inline:sova-shell-guard>",
    "<inline:sova-deeper-context>",
    "<inline:sova-background-jobs>",
+   "<inline:sova-edit-ask>",
    "<inline:sova-mcp>",
    "<inline:sova-worker-host>",
    "<inline:sova-vis-check>",

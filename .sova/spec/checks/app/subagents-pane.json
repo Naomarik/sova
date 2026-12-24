@@ -576,10 +576,10 @@
   },
   "§app.subagents-pane/tabs": {
     "by": "the user (Land)",
-    "at": "2026-12-23T21:40:17.583Z",
-    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
-    "recordSha": "86daf252bbd9c4708adbfe5bb61cda1c1fe9aa35f887e93218f0f6afc2a865b7",
-    "wordsSha256": "91981f9f99591f0ef0d3d9733dee159dcb04f194eb7da9fe088c285146b9d983",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "0f6628d69904ecb42a92e1d30f9acb2121727459640d1ff15f50835d34b4dd4b",
+    "wordsSha256": "ad986eb8986274a35f16c8bfae744b6a0287fad58b501a4e0dabfe0e55057869",
     "files": [
       {
         "path": "server/context-tab-sheet.integration.test.ts",
@@ -590,6 +590,11 @@
         "path": "server/session-spec-tab-browser.integration.test.ts",
         "state": "present",
         "sha256": "b07a4c261fbc2c3938bbe8a6cb0730e0e75194bd6f66a1477ab59ff17c0f48d1"
+      },
+      {
+        "path": "server/session-tab-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "06790376eaddc7107c4b6c5f66ebcd49421222a5a4dfe0164ca6afecf4ef277e"
       },
       {
         "path": "server/skills.test.ts",
@@ -614,7 +619,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "fa07d3824d8e9b10179332ff9dafe2af7a09f0cf84e1b38b89d7b4705aa55c8d"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       },
       {
         "path": "shared/usage/wire.ts",
@@ -624,12 +629,12 @@
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "8f38255801c1528647f0d9dc7196527ee47fbf13b9c8b9ef1fbc1e27faed8d99"
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "2a133a0225dc091accad9c803c18a86d3845e47815a36c9b1800f47e8b294ddd"
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
       },
       {
         "path": "src/components/AgentsView.tsx",
@@ -664,7 +669,7 @@
       {
         "path": "src/components/SessionPane.tsx",
         "state": "present",
-        "sha256": "fa611f214da80b1927910cc12b8608ddfb44be3b2c4a4c33c5bdf5dd9096e7df"
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793"
       },
       {
         "path": "src/components/SessionUsage.tsx",
@@ -674,12 +679,12 @@
       {
         "path": "src/components/SessionView.tsx",
         "state": "present",
-        "sha256": "580ec81883d5506910799989a93ccf46de78d847d11d49ba14b852d56cc9f44e"
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
       },
       {
         "path": "src/components/SubagentPane.tsx",
         "state": "present",
-        "sha256": "ab2b9c37a7aee61d2188e4748f29bc843bed0775bc62f17da5ae04757769d36e"
+        "sha256": "86febaae8af6e4ec7efa1f4f40637bfcfeb7bd2638d32ea33f1fbfe91d854e6b"
       },
       {
         "path": "src/components/TimeSpent.tsx",
@@ -694,17 +699,22 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "9b4aa7f2af3c147c8aa47d2cc915732cf59efc343b521fe54225601df778de7a"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "f89b24a044a029a0cd0a13628269491b8cf687d73d4f15f84da5dbf4d6750992"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       },
       {
         "path": "src/lib/cost-history.ts",
         "state": "present",
         "sha256": "9376350d6d56adc496f79fd4d2684b73b6d482df7e42c9c092343e965460bf83"
+      },
+      {
+        "path": "src/lib/ext-tab-id.ts",
+        "state": "present",
+        "sha256": "5643677d14a289524e6604dcfcd5043ba43f371fc6a86386bc3ceb963c4e6ced"
       },
       {
         "path": "src/lib/pane-shares.browser.test.ts",
@@ -719,12 +729,17 @@
       {
         "path": "src/lib/pane-tabs.test.ts",
         "state": "present",
-        "sha256": "a0086ef0166a6cd897627e096f5ffdaf21d145813e437fe3214764c068e57cf7"
+        "sha256": "05f7fb592842459c67a93a17668f990a759c24444b8fa63a60bc9d38f6973313"
       },
       {
         "path": "src/lib/pane-tabs.ts",
         "state": "present",
-        "sha256": "b285e0d88304aadfecc1342b23d51921438b0c4f0ac59528e390a7d00695ace6"
+        "sha256": "15b9f979652bae81b5527cabd5c555f1a233876661056bd61fbb8ac587ca55dd"
+      },
+      {
+        "path": "src/lib/session-ext-tab.ts",
+        "state": "present",
+        "sha256": "5ca86b0ee93c462b7cacc3231fd35a95460931b0f56ea17ef61779300387e70c"
       },
       {
         "path": "src/lib/session-shares.ts",
@@ -742,7 +757,7 @@
         "sha256": "06338e69077237e9551e12d08487f5995d2d5e7a066b30068213403e7f4b6594"
       }
     ],
-    "note": "Read the code at c14ff498d. Compared only the Gallery's line, the one line this draft changes; it matches. The rest was not re-checked."
+    "note": "Compared the changed words with the code. Unit tests cover the order, the kept tab and what shows when it is gone; a browser test covers that the shortcuts stay with Sova's eight. Not tried: several panes side by side, a screen reader. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.subagents-pane/worker-rows": {
     "by": "the user (Land)",

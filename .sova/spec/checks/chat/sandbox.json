@@ -99,6 +99,81 @@
     ],
     "note": "At 6f80e51e4, compared with the code by reading. The integration test of a chat with its sandbox On that reloads an edited program passed. The other limits are unchanged and were not re-verified."
   },
+  "§chat.sandbox/mode-tools": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "5cc8d5bc7fdd0c8c3fe684c3fa78b16f76ab24e7202012d41174ad2e0d1ebbf6",
+    "wordsSha256": "35788b577909a23cff85bbd56ccbec8199a91893be5d94edab1fb87d47e91432",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.test.ts",
+        "state": "present",
+        "sha256": "d4236e8d9c999c68fb20b0b2dbf17f1c2c1d48371b3b6800c4ab5c7b07aeccf2"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.ts",
+        "state": "present",
+        "sha256": "19bd7eaa690e54d58fe9403e6e84ab76d9ec4c5c10afc65cd109e99b6d692873"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backends/linux-bwrap.ts",
+        "state": "present",
+        "sha256": "49212de2510c31f06b1c1b8c504d7602bdfbf0fdfda568461da30a5cdf1abcf5"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/session-policy.ts",
+        "state": "present",
+        "sha256": "ec7ac218fe143046d8e2245f7518806f86b4d5d21e590a11e175389731484f92"
+      },
+      {
+        "path": "server/harness/pi/modes-project-tools-worker.ts",
+        "state": "present",
+        "sha256": "e694c23d58d6d95fd3cd86a80cc8075a7d217b229adb89a2189191379614125e"
+      },
+      {
+        "path": "server/mode-commands.ts",
+        "state": "present",
+        "sha256": "7cab6832b51ac8a09e6d632b612cab937f7f2d0b14fa1c98045e84adf2251563"
+      },
+      {
+        "path": "server/modes/engine-project-tools.integration.test.ts",
+        "state": "present",
+        "sha256": "b7f9e4016a315b52474ff482326a9676dd0451889f191ecc6cde64aaa33bb816"
+      },
+      {
+        "path": "server/modes/engine-sandbox.integration.test.ts",
+        "state": "present",
+        "sha256": "40675bbcca8dedd4f273e03ab87857288990885ebaae5b9915647fd0269d320d"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/tool-launch.integration.test.ts",
+        "state": "present",
+        "sha256": "d093dbbef5cc5c7623d1fd6748566435e1aaec24fdf3dc399aa6b35f77f159e8"
+      },
+      {
+        "path": "server/modes/tool-launch.ts",
+        "state": "present",
+        "sha256": "117fd66052f8dede1a2054134195b85a929cbdd37dc3ec493f5804897ae5e96d"
+      },
+      {
+        "path": "site/src/content/docs/modes/project-modes.md",
+        "state": "present",
+        "sha256": "f6394abc82848d10e89c918787dc072ac002ab3ec1b786e86ef5be1ce284ec19"
+      }
+    ],
+    "note": "Compared the whole text with the code. Tests of the confinement, with real chat processes too, fail without it. Not tried: a sandbox that is only partly enforced, a team member, a helper of a helper. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§chat.sandbox/policy-file": {
     "by": "the user (Land)",
     "at": "2026-12-17T21:49:45.586Z",
@@ -213,5 +288,150 @@
       }
     ],
     "note": "server/sandbox-seed.ts and its call in server/index.ts at 5cd508670: each missing template file per platform, written whole, never replacing, failure logged. Not run by me."
+  },
+  "§chat.sandbox/workers": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "20bbd7fdcce2a0cda3119880babaafc63ea439c013404243b6a72c77c55e4ece",
+    "wordsSha256": "3fe3b001bbb2195b71e522fb0d34a331ac9dea6a395d0bed5db4dd16015be703",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/transport.ts",
+        "state": "present",
+        "sha256": "d221562f1122921b36bbaf99d9501579aa8e43b2b058a0c3154fa957348acf84"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/README.md",
+        "state": "present",
+        "sha256": "276fc8327e10a57c2c2c3cc9694e7df0023f52ed405a190de226471fac3b19d7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backends/linux-bwrap.ts",
+        "state": "present",
+        "sha256": "49212de2510c31f06b1c1b8c504d7602bdfbf0fdfda568461da30a5cdf1abcf5"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/index.ts",
+        "state": "present",
+        "sha256": "a3b271e80bfbaa10b229dc03518d24d694c531800887b338abd39fd8b9e7f92f"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/launch.ts",
+        "state": "present",
+        "sha256": "13dd13d80290f96e2ef9071ee5bcee9ecb26eee2e412499654e78b665def25a1"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/policy.ts",
+        "state": "present",
+        "sha256": "5bd824cfab5b497c0590645392870a46f402bd7c2efc2ee86d596fbd2b4491a8"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/shared-folder.ts",
+        "state": "present",
+        "sha256": "312de9f1b437fb19201badf2dad17a8bab5d73efbfeb200497476bccf14032a7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/state.ts",
+        "state": "present",
+        "sha256": "35b415679d09eed767f856904b7160c3849213011f72aefb8f921121dcb53d51"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/index.unit.test.ts",
+        "state": "present",
+        "sha256": "85f157762b3742a5ae08e6e8255c20db7d973d8f77f760ad4d2759cf4db246b7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/policy.unit.test.ts",
+        "state": "present",
+        "sha256": "8e71dd38924c97d8637ef4ae2f147df674a72ae06391adc99899c55e4de397d5"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/shared-folder.unit.test.ts",
+        "state": "present",
+        "sha256": "0efcd408fc0ccde712fe43c161487699b868b063677a70dc63ae72e7e3ca7f33"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tools.ts",
+        "state": "present",
+        "sha256": "388ed8f1410c4615a6e39aea65da2a86c783a4986f48682442eb4da1eeb6d411"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+      },
+      {
+        "path": "server/harness/pi/modes-project-tools-worker.ts",
+        "state": "present",
+        "sha256": "e694c23d58d6d95fd3cd86a80cc8075a7d217b229adb89a2189191379614125e"
+      },
+      {
+        "path": "server/modes/tool-launch.integration.test.ts",
+        "state": "present",
+        "sha256": "d093dbbef5cc5c7623d1fd6748566435e1aaec24fdf3dc399aa6b35f77f159e8"
+      },
+      {
+        "path": "server/modes/tool-launch.ts",
+        "state": "present",
+        "sha256": "117fd66052f8dede1a2054134195b85a929cbdd37dc3ec493f5804897ae5e96d"
+      }
+    ],
+    "note": "Compared the changed words with the code. An integration test covers a helper's mode tools under the helper's own limits. Not tried: a sandbox that is only partly enforced, a team member, a helper of a helper. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat/sandbox": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "698a1fe04d343bae2fa8e3cd6cb0b040a209ec9fa34500abbe46604d5bf483f8",
+    "wordsSha256": "46526777fd35159eda8eeb969c19a02bd175ee4ae75edf976df3713bf4f9e1e9",
+    "files": [
+      {
+        "path": "pi-config/extensions/sandbox/README.md",
+        "state": "present",
+        "sha256": "276fc8327e10a57c2c2c3cc9694e7df0023f52ed405a190de226471fac3b19d7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backend.ts",
+        "state": "present",
+        "sha256": "1ea730ffe078e38da4a240dd937212d444d5ec3b7e4d39198e6075add4370a3b"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/index.ts",
+        "state": "present",
+        "sha256": "a3b271e80bfbaa10b229dc03518d24d694c531800887b338abd39fd8b9e7f92f"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/policy.ts",
+        "state": "present",
+        "sha256": "5bd824cfab5b497c0590645392870a46f402bd7c2efc2ee86d596fbd2b4491a8"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/state.ts",
+        "state": "present",
+        "sha256": "35b415679d09eed767f856904b7160c3849213011f72aefb8f921121dcb53d51"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tools.ts",
+        "state": "present",
+        "sha256": "388ed8f1410c4615a6e39aea65da2a86c783a4986f48682442eb4da1eeb6d411"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "f651de0b03478fe17d1603d8cbe493d6fabb5da2f5533eaa6a00089212d53319"
+      },
+      {
+        "path": "server/harness/pi/session.ts",
+        "state": "present",
+        "sha256": "637f5cd078f5308d24a36785a8d8e51b3d76478a0a8ed135d28b87a3897d65c3"
+      },
+      {
+        "path": "server/harness/pi/shell.ts",
+        "state": "present",
+        "sha256": "cf3b3269de8c0b56fd9714b39af0dbdca6fb9318790a295fed98e0e6a020663b"
+      }
+    ],
+    "note": "Compared the changed words with the code. The new sentence points to the promise on a mode's tools, whose own note says what was checked. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { APPROVAL_FOOT, approvalLead, CHOOSE_DEFAULT_NOTE, type FootFacts, barePrograms, bareProgramsNote, commandLine, createLimits, filterProfiles, FOOT_NOTE, footNote, nextProjectModes, projectGroupLabel, SCRATCH_FOOT_NOTE, projectRowState, isDefaultMode, modeSummary, noProfileMatch, perChatLine, savableMode, SWITCH_NOTE } from "./mode-menu";
+import { APPROVAL_FOOT, approvalFootFor, approvalLead, approvalLeadFor, minorGroups, CHOOSE_DEFAULT_NOTE, type FootFacts, barePrograms, bareProgramsNote, commandLine, createLimits, filterProfiles, FOOT_NOTE, footNote, nextProjectModes, projectGroupLabel, SCRATCH_FOOT_NOTE, projectRowState, isDefaultMode, modeSummary, noProfileMatch, perChatLine, savableMode, SWITCH_NOTE } from "./mode-menu";
 
 const def = (mode: string, minorModes: string[], strict = false) => ({ mode, minorModes, strict });
 
@@ -256,7 +256,7 @@ test("the menu hands its scratch fact to both the Update offer and the foot; the
 
 test("what a chat that can do less can't do in Create: nothing when it can do everything", () => {
   assert.equal(createLimits({ sandboxOn: false, remote: false }), null);
-  assert.match(createLimits({ sandboxOn: true, remote: false })!, /write files on this computer, reach Sova's commands, or run project tools/);
+  assert.match(createLimits({ sandboxOn: true, remote: false })!, /write files on this computer or reach Sova's commands/);
   assert.match(createLimits({ sandboxOn: false, remote: true })!, /project modes or cards/);
   const both = createLimits({ sandboxOn: true, remote: true })!;
   assert.ok(both.includes("sandbox On") && both.includes("remote machine"), "both reasons");
@@ -267,4 +267,37 @@ test("the menu's profile pick goes through menuPick, told whether the first mess
   const choose = source.slice(source.indexOf("const chooseProfile ="), source.indexOf("const saveCurrent ="));
   assert.match(choose, /await menuPick\(r, !!props\.control\.beforeFirstMessage\?\.\(\), \{/);
   assert.doesNotMatch(choose.replace(/switchTo: \(id\) => switchProfile\(/, ""), /switchProfile\(/, "no switch around menuPick");
+});
+
+test("an extension's mode: its extension names the group, the state line and the approval", () => {
+  const extension = { id: "kit", title: "The Kit" };
+  const words = { tools: [], extension };
+  const runs = { tools: [{ name: "say", description: "", command: ["sh", "./say.sh"] }], extension };
+  assert.equal(projectRowState({ ...words, needsApproval: true }, false).note, "Asks before turning on: it gives the model instructions.");
+  assert.equal(projectRowState({ ...runs, needsApproval: true }, false).note, "Asks before turning on: it runs 1 tool.");
+  const again = "Approving it turns it on again in every chat that had it on.";
+  assert.equal(projectRowState({ ...words, needsApproval: true, wasOn: true }, false).note, `Waits for your approval: it gives the model instructions. ${again}`);
+  assert.equal(projectRowState({ ...runs, needsApproval: true, wasOn: true }, false).note, `Waits for your approval: it runs 1 tool. ${again}`);
+  for (const on of [true, false]) {
+    const changed = projectRowState({ ...runs, paused: "changed" }, on);
+    assert.deepEqual([changed.kind, changed.note, changed.canToggle], ["paused", "The Kit changed. Its tools are paused until you approve it in Settings → Extensions.", on]);
+  }
+  assert.deepEqual(projectRowState({ ...runs, paused: "gone" }, true), { kind: "paused", note: "The Kit no longer has this mode. Turn it off to remove it.", canToggle: true });
+  assert.equal(approvalLeadFor("look", "shop", words), "look comes from the extension The Kit. Turning it on gives the model its instructions in this chat. It runs nothing.");
+  assert.match(approvalLeadFor("look", "shop", runs), /^look comes from the extension The Kit\. Turning it on lets the model run this tool/);
+  const foot = "Approval covers this mode's whole folder, its instructions too. Approving an update of The Kit covers it too.";
+  assert.equal(approvalFootFor({ id: "look", ...runs }), `${foot} If other chats had look on, this approval turns it on again there.`);
+  assert.equal(approvalFootFor({ id: "look", ...runs }, true), foot, "its hooks alone: it is on already");
+});
+
+test("the menu's groups: this project's, yours, then one per extension by its title, each by id", () => {
+  const minors = [
+    { id: "z", extension: { id: "b", title: "Alpha" } },
+    { id: "b" },
+    { id: "a", extension: { id: "a", title: "Zeta" } },
+    { id: "y", personal: true as const },
+    { id: "a", extension: { id: "b", title: "Alpha" } },
+    { id: "a" },
+  ];
+  assert.deepEqual(minorGroups(minors).map((g) => [g.label, g.rows.map((r) => r.id)]), [["project", ["a", "b"]], ["personal", ["y"]], [{ extension: "Alpha" }, ["a", "z"]], [{ extension: "Zeta" }, ["a"]]]);
 });

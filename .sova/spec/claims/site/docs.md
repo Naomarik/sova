@@ -266,8 +266,9 @@ program it runs, declaring a command (run from a checkout with `node scripts/sov
 mode.<id>.<name>`, never the installed `sova`, §app.commands/cli) and a hook (what runs after a
 reply, its event and environment, its bounds), approval and when it is asked again, that only your own click in the mode menu or the Overseer's turn-on approves a tool, who
 approves hooks, the copy a chat keeps once a mode is on, what
-workers get, the menu's states, turning one on from a terminal, what makes a folder broken, and
-one worked example of a mode with a tool, a command and a hook.
+workers get, the menu's states, turning one on from a terminal, what makes a folder broken,
+the modes an extension brings (where they are listed, their approval, what an update, turning the extension off or removing it does, and
+which mode wins an id, §chat.mode-menu/extension-modes), and one worked example of a mode with a tool, a command and a hook.
 
 ## §site.docs/worktrees-and-changes — Worktrees and changes (`/docs/worktrees-and-changes/`)
 

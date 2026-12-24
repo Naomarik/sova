@@ -22,7 +22,7 @@ export function installedInfo(rows: ExtensionRow[], over: Partial<ExtensionsInst
 }
 
 /** A row that can be switched: on, approved while the current code is what was approved. */
-const onRow = (state: ExtensionRowState, over: Partial<ExtensionRow> = {}): ExtensionRow => rowOf(state, { on: true, linkTrust: false, ...over });
+const onRow = (state: ExtensionRowState, over: Partial<ExtensionRow> = {}): ExtensionRow => rowOf(state, { on: true, linkTrust: false, edits: true, ...over });
 
 /** The review panel's sample: every part it can show, so each capability's mark and words are drawn. */
 export const SAMPLE_REVIEW: ExtensionReview = {
@@ -42,6 +42,11 @@ export const SAMPLE_REVIEW: ExtensionReview = {
     screens: ["reply", "new-session"],
     readsChats: true,
     records: ["senders"],
+    modes: [
+      { id: "look", description: "Look first", tools: [{ name: "say", command: ["node", "./say.mjs"] }], commands: [], hooks: [{ name: "turn.ended", command: ["sh", "./note.sh"] }] },
+      { id: "words", description: "Plain words", tools: [], commands: [], hooks: [], shadowed: true },
+    ],
+    moments: ["edit", "ready"],
   },
   needs: "1.20",
   has: "1.22",
@@ -53,12 +58,12 @@ export const SAMPLE_REVIEW: ExtensionReview = {
 export const EXTENSIONS_SNAPSHOTS = {
   empty: installedInfo([]),
   through: installedInfo([rowOf("running", { on: true, linkTrust: false })], { through: "laptop" }),
-  "when-it-applies": installedInfo([onRow("running", { hasCards: true })]),
+  "when-it-applies": installedInfo([onRow("running", { hasCards: true, modes: ["look", "words"] })]),
   "not-usable": installedInfo([rowOf("not-usable", { key: "broken", id: "broken", title: "Broken", folder: undefined, line: "This can't be used: no title." })]),
   "folder-not-found": installedInfo([rowOf("folder-not-found", { key: "gone", id: "gone", title: "Gone", line: "This folder is gone: /home/me/extensions/gone. Its program is stopped." })]),
   "needs-newer": installedInfo([rowOf("needs-newer", { key: "old", id: "old", title: "Old", line: "This needs a newer Sova. Nothing is running." })]),
   waiting: installedInfo([rowOf("waiting", { key: "wait", id: "wait", title: "Waiting One", line: "Added or edited outside this screen. Nothing runs until you approve it." })]),
-  changed: installedInfo([rowOf("changed", { key: "chg", id: "chg", title: "Changed One", hasProgram: true, line: "Changed since you approved it. It is still running the old code, and its page is off." })]),
+  changed: installedInfo([rowOf("changed", { key: "chg", id: "chg", title: "Changed One", hasProgram: true, line: "Changed since you approved it. What changed: \"lib/run.sh\" and 2 more files. Its program is still running the old code, its page is off and its mode is paused. A file it writes itself belongs in the data folder Sova gives it (SOVA_EXTENSION_DATA_DIR)." })]),
   off: installedInfo([rowOf("off", { on: false })]),
   stopped: installedInfo([onRow("stopped", { hasProgram: true, line: "Its program exited." })]),
   starting: installedInfo([onRow("starting", { hasProgram: true })]),

@@ -60,13 +60,15 @@ import { stateView } from "./harness/state-view";
 import { LiveTail } from "./chat-runtime/live-tail";
 import { takeWriterLock, type WriterLock, WriterLockHeld } from "./chat-runtime/writer-lock";
 import { sovaNamedKind } from "../shared/fixed-names";
+import { CHECK_CHAT_REFUSAL, checkChatOf } from "../shared/quiet-chats";
+import { checkChatExtensions, checkConfined, checkHelperExtensions, checkHelperSpec, checkSpawnRefusal, checkToolAllowed, checkToolGate, NOTHING_LOADS, nothingLoaded, removals } from "./check-chat-loadout";
 import { agentLaunchFlags } from "./transport/agent-scope";
 import { extensionFlagValues, getModelRuntime, openPiSession, type OpenFlags, type OpenRead, type PiBuild, type PiModelRuntime, reapplyClaudeModels, warmClaudeCodeProvider as warmPiProvider } from "./harness/pi/open";
 import type { PiExtensionAPI, PiLoaderOptions, PiToolDefinition } from "./harness/pi/extension-types";
 import { PiChatHost } from "./harness/pi/host";
 import { contextOfBranch } from "./harness/pi/usage";
 import { extensionEntries } from "./harness/pi/state";
-import { workerModePaths } from "./harness/pi/own-code";
+import { modesEntries, ownExtension, workerModePaths } from "./harness/pi/own-code";
 import { modesBridgeExtension, type ModesHandle } from "./harness/pi/modes";
 import { isAlreadyProcessing } from "./harness/pi/session";
 import { isCompactionInProgress } from "./harness/pi/history-ops";
@@ -90,6 +92,8 @@ import { shellModelExtension } from "./harness/pi/shell";
 import { deeperContextExtension } from "./harness/pi/deeper-context";
 import { inProjectHere, skillDescentAllowed } from "./skill-descent";
 import { backgroundJobsExtension } from "./harness/pi/background-jobs";
+import { editAskExtension } from "./harness/pi/edit-ask";
+import type { EditAskPort } from "./edit-ask-port";
 import { mcpExtension } from "./harness/pi/mcp";
 import { askedList } from "./mcp/folder";
 import { NO_MCP, normalizeChatList, type McpChatList } from "./mcp/list";
@@ -116,9 +120,11 @@ function overseerMemoryNow(file: string | undefined): OverseerMemoryInForce {
   return overseerMemoryOf(parseOverseerMemory(raw));
 }
 import { withWebMinors, withWebMode } from "./memory/permit";
-import { approvalNeededText, checkProjectSwitch, listingFor, projectModesInfo } from "./project-mode-menu";
+import { approvalNeededText, checkProjectSwitch, listingFor, projectModesInfo, withheldOn } from "./project-mode-menu";
 import { isApproved, isApprovedByUser, recordApproval } from "./project-mode-approvals";
-import { approvalRootOfDir } from "./modes/personal";
+import { approvalRootOfCopy } from "./modes/personal";
+import { ownerState } from "./modes/extension-modes";
+import { EXTENSION_KEY_PREFIX } from "../pi-config/extensions/mode/project-tools-approval.ts";
 import { ModeActions, notHereFor, type ModeCommandOutcome } from "./mode-commands";
 import { projectModesOf, restoreProjectSnapshots } from "../pi-config/extensions/mode/state.ts";
 import type { ProjectModeRef } from "../shared/project-modes";
@@ -135,11 +141,13 @@ import { lookalikesHidden, LOOKALIKE_WEB_TOOLS, webOffered } from "./web/offered
 import { withSandboxNote } from "./sandbox-note";
 import { JOB_CARDS_ENV } from "./background-jobs";
 /** wake-nudge.ts of this code copy: a worker with no wake_nudge of its own still delivers its jobs' end cards (cards only). */
+/** This copy's own extensions, whatever the agent dir links to. */
+const OWN_EXTENSIONS = fileURLToPath(new URL("../pi-config/extensions/", import.meta.url));
 const JOB_CARDS_EXTENSION = fileURLToPath(new URL("../pi-config/extensions/wake-nudge.ts", import.meta.url));
 import { TOUR_TOOLS } from "../shared/tour";
 import { DESIGN_TOOLS } from "./design/tools";
 import { tourTools } from "./tours/tools";
-import { excludedTools, GRANT_TOOLS, keyOf, KNOWN_REMOVABLE_TOOLS, parseMine, searchToolsFor, singletonRaceText, type ProfileEntryData, type SessionSentData } from "../shared/profiles";
+import { excludedTools, GRANT_TOOLS, keyOf, KNOWN_REMOVABLE_TOOLS, parseMine, searchToolsFor, singletonRaceText, type ProfileEntryData, type Removable, type SessionSentData } from "../shared/profiles";
 import { entryOverrides, leavesOut, loadoutOnBranch, loadoutOverrides, loadoutStamp, normalizeLoadout, pristineLoadout, sameLoadout, type LoadoutEntryData, type LoadoutState } from "./session-loadout";
 import type { FolderRule } from "../shared/folder-rule";
 import { RunState, SessionLimits, sessionPowersExtension } from "./session-powers";
@@ -155,8 +163,8 @@ installVisOwnKindsHook();
 /** The offer note in this process (a chat the server hosts itself: tests). */
 const offerNoteHere = async (sessionId: string): Promise<string | null> => (await import("./session-offers")).offerNoteFor(sessionId);
 const playbookCardNoteHere = async (sessionId: string): Promise<string | null> => (await import("./playbook-runs/note")).playbookCardNote(sessionId);
-const cardNoteHere = async (sessionId: string, since: string | null): Promise<string | null> =>
-  (await import("./merge-queue/card-note")).withMergeCardNote((await import("./transcript-cards")).cardNoteFor(sessionId, since), sessionId, since);
+const cardNoteHere = async (sessionId: string, since: string | null, holds: string[]): Promise<string | null> =>
+  (await import("./merge-queue/card-note")).withMergeCardNote((await import("./transcript-cards")).cardNoteFor(sessionId, since), sessionId, since, holds);
 import { noteUsageSession, registerUsageSession, resolveUsageAttribution } from "../pi-config/extensions/llm-inflight/attribution.ts";
 import { webInForce } from "./web-settings";
 import { visToolsWanted } from "../pi-config/extensions/mode/minor.ts";
@@ -238,7 +246,9 @@ export interface ChatHosts {
   /** A worker's server failed under its confinement: the chat that started it hears (§app.mcp/sandbox). */
   mcpTell?: (parent: string, note: McpNote) => void;
   /** The transcript cards' note of answers given at once since `since` (§chat.transcript-cards/answering). */
-  cardNote?: (sessionId: string, since: string | null) => Promise<string | null>;
+  cardNote?: (sessionId: string, since: string | null, holds: string[]) => Promise<string | null>;
+  /** Asking extensions before an edit (§app.extensions/edit-ask). */
+  editAsk?: EditAskPort;
   /** The context file and skill decisions a new chat in `cwd` starts with (the approval list lives in the server's engines). */
   folderRule?: (cwd: string) => Promise<FolderRule>;
 }
@@ -308,11 +318,12 @@ function sessionFlags(cwd: string, outline = true, linkTools: "member" | "legacy
  * The launch flags a chat's runtime is built with (its build's `flags`): sessionFlags, then what its kind adds. A special
  * loadout (the Overseer's own chat) keeps the long tool forms; the merge thread its sandbox (MERGE_THREAD_FLAGS); a
  * Transport agent's chat its scope (`agent`, read last, as agentLaunchFlags answers); Sova's machine-facing chats no reply
- * shape; those and the special loadouts no built-in helper profile. The one builder of a chat's launch flags, and its
+ * shape; those and the special loadouts no built-in helper profile; an extension's check chat that kept the shell or the
+ * edit tools (`check`: what it does without) its sandbox On. The one builder of a chat's launch flags, and its
  * hand-off record's.
  */
-export function launchFlagsOf(i: { cwd: string; outline: boolean; linkTools: "member" | "legacy"; launch?: AlignLaunchData; special: boolean; named: ReturnType<typeof sovaNamedKind>; agent: () => Partial<OpenFlags> | null }): OpenFlags {
-  return { ...sessionFlags(i.cwd, i.outline, i.linkTools, i.launch), ...(i.special ? { slimTools: false } : {}), ...(i.named === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(i.agent() ?? {}), ...(i.named ? { replyShapeOff: true } : {}), ...(i.special || i.named ? { noHelperProfile: true } : {}) };
+export function launchFlagsOf(i: { cwd: string; outline: boolean; linkTools: "member" | "legacy"; launch?: AlignLaunchData; special: boolean; named: ReturnType<typeof sovaNamedKind>; check?: readonly Removable[] | null; agent: () => Partial<OpenFlags> | null }): OpenFlags {
+  return { ...sessionFlags(i.cwd, i.outline, i.linkTools, i.launch), ...(i.special ? { slimTools: false } : {}), ...(i.named === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(i.agent() ?? {}), ...(i.named || i.check ? { replyShapeOff: true } : {}), ...(i.special || i.named || i.check ? { noHelperProfile: true } : {}), ...(i.check ? { link: undefined } : {}), ...(i.check && checkConfined(i.check) ? { sandboxOn: true } : {}) };
 }
 
 /** The extension flags a runtime is handed: none for a loadout that loads no extension (a flag
@@ -343,18 +354,31 @@ export function alignLaunchOf(state: Pick<SessionState, "branch" | "file">): Ali
 /** The extensions every ordinary session loads beyond pi-config's: resource monitoring, inherited
     fork-cache affinity and the macOS kill guard (server/shell-guard.ts). None changes prompt sections or tool declarations by loading. A caller that passes its own list for an ordinary session
     starts from this one; the special loadouts keep exactly their own (none has bash). */
-export const defaultExtensionFactories = (inProject: boolean) => [
+export const defaultExtensionFactories = (inProject: boolean, subfolders = true) => [
   { name: "sova-resource-monitor", factory: monitorExtension },
   { name: "sova-fork-cache", factory: forkCacheExtension },
   SHELL_GUARD_FACTORY,
   // Subfolder AGENTS.md / CLAUDE.md files, attached to the read/edit/write result that first reaches them, where the
-  // chat looks below its folder (server/skill-descent.ts: `inProject`, its folder is a project's).
-  deeperContextExtension({ inProject }),
+  // chat looks below its folder (server/skill-descent.ts: `inProject`, its folder is a project's); none for a check chat.
+  ...(subfolders ? [deeperContextExtension({ inProject })] : []),
   // What a bash call leaves running is kept as a background job (§app.background-jobs/keeping).
   backgroundJobsExtension(),
+  // An edit an extension covers is asked about before it is made (§app.extensions/edit-ask).
+  editAsk(),
 ];
 /** The default extensions of a chat in no project (the provider's warm-up has no chat). */
 export const DEFAULT_EXTENSION_FACTORIES = defaultExtensionFactories(false);
+
+/** Asking extensions before an edit, for a chat in the server's own process. */
+const editAskHere: EditAskPort = {
+  ask: async (a) => (await import("./edit-ask-live")).editAsks().ask(a),
+  report: async (r) => (await (await import("./edit-ask-live")).editAsks().report(r), true),
+  note: async (id, had) => (await import("./edit-ask-live")).editAsks().note(id, had),
+};
+/** The hook every chat, worker and team member with an edit tool loads. */
+function editAsk() {
+  return editAskExtension(() => chatHosts.editAsk ?? editAskHere);
+}
 
 const mcpListHere: NonNullable<ChatHosts["mcpList"]> = async (ask) => (await import("./mcp/chat")).chatListFor(ask);
 /** The folder decisions the server sent with a chat process's open, by path (its builds use these). */
@@ -458,7 +482,8 @@ export class ArchivedError extends RefusedError {
 }
 
 export class ModeRefusedError extends RefusedError {
-  constructor(message = "The Overseer is always in normal mode.") {
+  /** `approvedNow`: the modes an extension brings that the switch approved before it was refused (ChatModeResult's). */
+  constructor(message = "The Overseer is always in normal mode.", public approvedNow?: string[]) {
     super(message);
   }
 }
@@ -888,7 +913,7 @@ export function setWorkerHostSource(source: ((parent: { sessionId: string; path:
  * on each discover), bound to the session it runs: the subagents extension and the hidden chats start
  * every worker through it.
  */
-function workerHostExtension() {
+function workerHostExtension(check: readonly Removable[] | null = null) {
   return (pi: PiExtensionAPI): void => {
     let announcement: WorkerHostAnnouncement | null = null;
     const announce = () => {
@@ -900,7 +925,7 @@ function workerHostExtension() {
       const host = c.key && workerHostSource ? workerHostSource({ sessionId: c.sessionId, path: c.key }) : null;
       // Its workers take this chat's skills as fixed at its first message, read at each start.
       // `modes: "sova"` always: Sova runs every chat's modes (a subagents extension on older code keys on it).
-      announcement = host ? { version: 1, host: skillsStamped(modesStamped(host), () => loadoutOnBranch(c.branch())), modes: "sova" as const } : null;
+      announcement = host ? { version: 1, host: checkStamped(skillsStamped(modesStamped(host), () => loadoutOnBranch(c.branch())), check), modes: "sova" as const } : null;
       announce();
     });
   };
@@ -935,6 +960,30 @@ export function skillsStamped(host: WorkerHost, entry: () => LoadoutEntryData | 
       const d = entry();
       const off = [...new Set((d?.offSkills ?? []).filter((n) => !n.startsWith("/")))];
       return host.start({ ...req, spec: { ...spec, ...(off.length ? { offSkills: off } : {}), ...(leavesOut(d) ? { loadout: d } : {}) } });
+    },
+  };
+}
+
+/**
+ * A check chat's worker host (§app.extensions/check-chats): what the chat does without rides each start, and what would
+ * bring the folder's code or words in, or start a helper outside the chat's limits, is refused (check-chat-loadout.ts).
+ * Sova's word, never the request's: a `check` a caller put on the spec is replaced, or dropped for any other chat.
+ */
+export function checkStamped(host: WorkerHost, check: readonly Removable[] | null): WorkerHost {
+  if (!check)
+    return {
+      ...host,
+      start: (req) => {
+        const { check: _given, ...spec } = req.spec;
+        return host.start({ ...req, spec });
+      },
+    };
+  return {
+    ...host,
+    refuses: checkSpawnRefusal,
+    start: async (req) => {
+      checkHelperExtensions(req.spec.extensions, ownExtension);
+      return host.start({ ...req, spec: checkHelperSpec(req.spec, check) });
     },
   };
 }
@@ -985,10 +1034,10 @@ const isLookbookKind = (kind: WorkerSpec["kind"]): boolean => kind === "design" 
  * instance note, as an ordinary chat does (§app.project-services/callers), served when the server declared it, else
  * in this process; and the spec look-up, a team's monitor excepted (§app.spec-lookup/spec-tool): it does no project work.
  */
-export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtins?: string[] | null } & Partial<Pick<WorkerSpec, "mcp" | "parent" | "env" | "flags" | "extensions">>, path: string, inProject = false) {
+export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtins?: string[] | null } & Partial<Pick<WorkerSpec, "mcp" | "parent" | "env" | "flags" | "extensions" | "check">>, path: string, inProject = false) {
   // Subfolder instruction files load for every kind whose loadout has a file tool (server/deeper-context.ts).
   // A subfolder's skills too, for one that can also read a skill's file (§chat.subfolder-skills/offering).
-  const files = !w.builtins || w.builtins.some((t) => LOADING_TOOLS.has(t)) ? [deeperContextExtension({ skills: !w.builtins || w.builtins.includes("read") || w.builtins.includes("bash"), inProject })] : [];
+  const files = !w.check && (!w.builtins || w.builtins.some((t) => LOADING_TOOLS.has(t))) ? [deeperContextExtension({ skills: !w.builtins || w.builtins.includes("read") || w.builtins.includes("bash"), inProject })] : [];
   // A design session or coordinator has only the tools the server serves it: every one it was declared.
   if (isLookbookKind(w.kind) && servedDecls) return [SHELL_GUARD_FACTORY, servedToolsExtension(`sova-${w.kind}`, servedSpecs(path, () => true))];
   // A hidden chat keeps no job: nothing would deliver its card or stop it. A fork whose policy allows the web
@@ -999,18 +1048,22 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
   return [
     SHELL_GUARD_FACTORY,
     ...files,
+    // Whatever its confinement: the question is asked by the worker's process, never by a confined command.
+    editAsk(),
     ...(!w.builtins || w.builtins.includes("bash") ? [backgroundJobsExtension()] : []),
-    ...(mcp?.servers.length
+    ...(mcp?.servers.length && !w.check
       ? [mcpExtension({ list: async () => mcp, label: () => w.parent?.workerId ?? "A worker", tellParent: (note) => (chatHosts.mcpTell ?? mcpTellHere)(w.parent?.path ?? "", note) })]
       : []),
-    projectVerbsLoad(path, w.flags ?? null, w.env ?? null),
+    ...(w.check ? [] : [projectVerbsLoad(path, w.flags ?? null, w.env ?? null)]),
     // background_job: a job under the worker's own confinement, run by the server (§app.background-jobs/request).
     ...(servedDecls && (!w.builtins || w.builtins.includes("bash")) ? [servedToolsExtension("sova-background-job", servedSpecs(path, (n) => n === BACKGROUND_JOB_TOOL))] : []),
     // Search and Read, when the server served them (a worker of a chat that has them, server/web/offered.ts).
     ...servedWebLoad(path),
     // Spec lookup and session review, last of all. By its duty, never by its built-ins:
     // any other worker with no file tools keeps it.
-    ...(decodeMemberContext(w.env?.[MEMBER_ENV])?.duty === "monitor" ? [] : [specToolExtension(w.flags ?? null, w.extensions?.some(path => path.endsWith("/mode/spec-worker.ts")))]),
+    ...(decodeMemberContext(w.env?.[MEMBER_ENV])?.duty === "monitor" || w.check ? [] : [specToolExtension(w.flags ?? null, w.extensions?.some(path => path.endsWith("/mode/spec-worker.ts")))]),
+    // Last, so it sees every tool the others put on.
+    ...(w.check ? [checkToolGate(removals(w.check.remove))] : []),
   ];
 }
 
@@ -1020,22 +1073,31 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
  * prompt; its model and thinking as a fresh session takes them. Nothing of an ordinary chat but the kill guard and, for a worker or team member, project_verbs.
  */
 export function workerBuild(w: WorkerSpec, path: string, inProject = false): PiBuild {
-  const own = workerLoadout(w);
+  // A check chat's helper (checkStamped): nothing of the folder loads, whatever list its parent handed on.
+  const check = w.check ? removals(w.check.remove) : null;
+  const own = check ? NOTHING_LOADS : workerLoadout(w);
   return {
+    ...(check ? { folderUntrusted: true as const } : {}),
     loader: {
       noExtensions: true,
       // A Lookbook's sessions load nothing by themselves: no skills (so no skills section in the prompt) and no context
       // files. The skills a run uses are named, and Sova lists them in its messages.
       ...(isLookbookKind(w.kind) ? { noSkills: true as const, noContextFiles: true as const } : {}),
       // The mode files it lists, whichever tree they lie in, are Sova's, each in its own slot (own-code.ts).
-      additionalExtensionPaths: [...workerModePaths(w.extensions), ...(process.env[JOB_CARDS_ENV] === "only" ? [JOB_CARDS_EXTENSION] : [])],
+      // A check chat's helper loads Sova's own alone, however its record came to name another: its open fails.
+      additionalExtensionPaths: [...(check ? checkHelperExtensions(w.extensions, ownExtension) : workerModePaths(w.extensions)), ...(process.env[JOB_CARDS_ENV] === "only" ? [JOB_CARDS_EXTENSION] : [])],
       extensionFactories: workerExtensionFactories(w, path, inProject),
       ...(w.appendSystemPrompt ? { appendSystemPrompt: [w.appendSystemPrompt] } : {}),
       // Its parent chat's fixed list, context files and skills, stamped at its start (skillsStamped).
       ...(own ? entryOverrides(own) : {}),
+      // Its own prompt (its duty, its task's form) stays; the folder's and the user's go.
+      ...(check ? { ...nothingLoaded(), ...(w.appendSystemPrompt ? { appendSystemPromptOverride: () => [w.appendSystemPrompt!] } : {}) } : {}),
     },
     flags: () => ({ extra: w.flags }),
-    exclude: () => (w.builtins === null ? [] : WORKER_BUILTIN_TOOLS.filter((t) => !w.builtins!.includes(t))),
+    exclude: (present) => [
+      ...(w.builtins === null ? [] : WORKER_BUILTIN_TOOLS.filter((t) => !w.builtins!.includes(t))),
+      ...(check ? [...excludedTools(check, present), ...present.filter((t) => !checkToolAllowed(t, check))] : []),
+    ],
     // Its listed built-ins on: excluding the rest only filters pi's default set (read, bash, edit, write), so a
     // listed grep, find or ls would otherwise never be active.
     built: (session) => {
@@ -1389,6 +1451,10 @@ class ChatSession {
   private get modesHandle(): ModesHandle | null {
     return this.modesApply && !this.disposed ? this.modesSource() : null;
   }
+  /** The modes on that aren't Sova's own and apply now: as the engine that builds the prompt and the tools has it. */
+  projectModesInForce(): { id: string; ext?: string }[] {
+    return this.modesHandle?.engine.projectsInForce() ?? [];
+  }
   /** Whether Sova's engine runs this chat's modes. */
   private hasModeOwner(): boolean {
     return this.modesHandle !== null;
@@ -1479,6 +1545,9 @@ class ChatSession {
    */
   private starting: Promise<unknown> | null = null;
   private startWaiters: (() => void)[] = [];
+  /** The run in progress is past its turn-start hooks, whoever started it: pi counts a run as going while they still
+      run, and `starting` covers only the turns this chat handed over itself. */
+  private runBegan = false;
 
   private noteStarting(turn: Promise<unknown>): void {
     this.starting = turn;
@@ -2280,6 +2349,8 @@ class ChatSession {
       } catch (err) {
         console.error("[chat] reply timing failed", err);
       }
+      if (event.type === "run.start") this.runBegan = this.harness.isRunning(); // a queue's wake is no such run, and never settles
+      else if (event.type === "run.settled") this.runBegan = false;
       // A turn starting or settling, and a tool call ending (the Overseer's tools write stores in
       // process), start the next session listing afresh (§app.session-list/listing-reuse). A call
       // another tool made (nested) doesn't: its caller's end does, once.
@@ -2349,6 +2420,7 @@ class ChatSession {
         emitChatEvent(this.path, "started");
         // After the fact: schedules a mode's turn.started hooks (if any) and returns.
         this.modeActions.turnStarted();
+        this.tellOwnedModes();
         // The runs in flight, for resuming what a restart cuts off (§app.overseer/auto-resume).
         runRecorder.started(this.path);
       }
@@ -2396,6 +2468,7 @@ class ChatSession {
       if (event.type === "run.settled") {
         emitChatEvent(this.path, "settled");
         this.modeActions.turnSettled();
+        this.tellOwnedModes();
       }
       // A profile switch held for this reply applies now, checked again (§chat.profiles/switch).
       if (event.type === "run.settled") this.settleHeldSwitch();
@@ -2638,6 +2711,37 @@ class ChatSession {
     return active ? projectModesOf(active) : [];
   }
 
+  /** Those on that the menu lists: all but the ones whose extension is off (§chat.mode-menu/extension-mode-updates). */
+  private projectOnShown(): ProjectModeRef[] {
+    const on = this.projectOn();
+    if (on.length === 0) return on;
+    const off = withheldOn(on, restoreProjectSnapshots(this.extensionBranch()));
+    return on.filter((r) => !off.has(r.id));
+  }
+
+  /** What an extension's modes on here were last seen doing, as a run starts and ends: a change is told to the pages. */
+  private ownedShown: string | undefined;
+  private tellOwnedModes(): void {
+    try {
+      const copies = restoreProjectSnapshots(this.extensionBranch());
+      const owned = this.projectOn().map((r) => copies.get(r.sha)).filter((c) => c?.owner);
+      const now = owned.map((c) => `${c!.id}@${c!.sha}:${ownerState(c!).state}`).join(",");
+      const was = this.ownedShown;
+      this.ownedShown = now;
+      if (was !== now && !(was === undefined && now === "")) this.broadcast(this.modeMessage());
+    } catch (err) {
+      console.error("[chat] an extension's modes couldn't be read", err);
+    }
+  }
+
+  /** A mode an extension brings was approved in some chat, which holds in every one (§chat.mode-menu/extension-mode-updates):
+      a chat that has one on tells its pages what is on now. The chat itself moves to the approved version at its next turn. */
+  extensionModesApproved(): void {
+    if (this.disposed) return;
+    const copies = restoreProjectSnapshots(this.extensionBranch());
+    if (this.projectOn().some((r) => copies.get(r.sha)?.owner)) this.broadcast(this.modeMessage());
+  }
+
   /** This chat's mode commands and hooks: read accessors only, so nothing there can send or queue. */
   private get modeActions(): ModeActions {
     return (this.modeActionsRef ??= new ModeActions({
@@ -2729,11 +2833,15 @@ class ChatSession {
     const record: { id: string; hash: string; root: string }[] = [];
     for (const a of approvals) {
       const ref = on.find((r) => r.id === a.id);
-      const version = (ref && copies.get(ref.sha)) || listing.modes.find((m) => m.id === a.id);
+      const kept = ref && copies.get(ref.sha);
+      // An extension's mode is approved at the version its extension offers now, which this chat moves to.
+      const at = kept?.owner ? ownerState(kept) : undefined;
+      // One whose approval is gone gets none through its hooks: the version you removed would be approved again.
+      const version = at ? ("copy" in at ? at.copy : at.state === "changed" ? kept : undefined) : kept || listing.modes.find((m) => m.id === a.id);
       if (!version?.hooks?.length) throw new ModeRefusedError(`Project mode "${a.id}" has no hooks to approve here.`);
       if (version.toolsHash !== a.hash) stale.push(a.id);
       // Kept where its runs look (mode-commands): your folder for a personal mode, else its checkout.
-      else record.push({ ...a, root: approvalRootOfDir(version.dir) });
+      else record.push({ ...a, root: approvalRootOfCopy(version) });
     }
     if (stale.length > 0) {
       const info = this.modeResult();
@@ -2746,32 +2854,53 @@ class ChatSession {
   }
 
   async switchMode(patch: ModePatch): Promise<ChatModeResult & Partial<ProjectModeApprovalNeeded>> {
+    const approvedNow: string[] = [];
+    try {
+      const result = await this.switchModeNow(patch, approvedNow);
+      return { ...result, ...(approvedNow.length > 0 ? { approvedNow } : {}) };
+    } catch (err) {
+      // An approval holds in every chat from the moment it is stored, whatever refuses the switch after it.
+      if (err instanceof ModeRefusedError && approvedNow.length > 0) err.approvedNow = approvedNow;
+      throw err;
+    }
+  }
+
+  /** `approvedNow` gets each mode an extension brings as its approval is stored. */
+  private async switchModeNow(patch: ModePatch, approvedNow: string[]): Promise<ChatModeResult & Partial<ProjectModeApprovalNeeded>> {
     if (this.overseer) throw new ModeRefusedError();
     const refused = this.specialRefuses("mode");
     if (refused) throw new ModeRefusedError(refused);
     // Project modes (§chat.mode-menu/project-modes): every turn-on checked, and its approval stored, before
     // anything switches; one needing the user's approval switches nothing.
+    let offered: ReadonlyMap<string, string> | undefined;
     if (patch.projectModes !== undefined) {
       const listing = this.projectListing();
-      const check = checkProjectSwitch(listing, this.projectOn().map((r) => r.id), patch.projectModes, patch.approve ?? [], patch.approvedBy === "overseer", isApproved);
+      const check = checkProjectSwitch(listing, this.projectOnShown().map((r) => r.id), patch.projectModes, patch.approve ?? [], patch.approvedBy === "overseer", isApproved, patch.shown);
       if ("error" in check) throw new ModeRefusedError(check.error);
       if ("needsApproval" in check) {
         return { ...this.modeResult(), error: approvalNeededText(check), needsApproval: check.needsApproval };
       }
       // Only the operator's own page records `user`, and only when the route says so: anything else is a caller's
       // (fail closed). Hooks run on `user` alone.
-      for (const a of check.record) recordApproval(a.root, a.id, a.hash, patch.approvedBy ?? "caller");
+      for (const a of check.record) {
+        recordApproval(a.root, a.id, a.hash, patch.approvedBy ?? "caller");
+        if (a.root.startsWith(EXTENSION_KEY_PREFIX)) approvedNow.push(a.id);
+      }
+      offered = check.offered;
     }
     // Memory runs in an ordinary chat's runtime (§chat.memory/where): a special loadout has no engine.
     if (!this.memoryOffered() && (patch.memory || (patch.minorModes?.includes("memory") && !this.modeState.minorModes.includes("memory"))))
       throw new ModeRefusedError("Memory can't be turned on in this chat.");
     if (patch.memory) this.writeMemoryChoice(patch.memory);
     const wasOn = this.modeState.minorModes.includes("memory");
-    if (patch.mode !== undefined || patch.minorModes !== undefined || patch.projectModes !== undefined) await this.applyMode(mergeMode(this.modeState, patch), patch.projectModes);
+    const notOn: string[] = [];
+    if (patch.mode !== undefined || patch.minorModes !== undefined || patch.projectModes !== undefined) await this.applyMode(mergeMode(this.modeState, patch), patch.projectModes, { offered, refused: notOn });
     else this.broadcast(this.modeMessage());
     const isOn = this.modeState.minorModes.includes("memory");
     if (isOn && !wasOn) this.memory.turnedOn();
     else if (isOn !== wasOn) this.memory.changed();
+    // The rest of the switch is in, and the pages have it; the one that asked is told why this one isn't.
+    if (notOn.length > 0) throw new ModeRefusedError(notOn.join(" "));
     return this.modeResult();
   }
 
@@ -3175,7 +3304,7 @@ class ChatSession {
    * Returns the plan that ran ("command" = the engine took it, "skip" = a foreign writer got it, "unsupported" =
    * no modes in this chat: no engine handle), so callers can decide what else to do.
    */
-  async applyMode(state: ModeState, projectModes?: readonly string[]): Promise<"skip" | "unsupported" | "command"> {
+  async applyMode(state: ModeState, projectModes?: readonly string[], turningOn: { offered?: ReadonlyMap<string, string>; refused: string[] } = { refused: [] }): Promise<"skip" | "unsupported" | "command"> {
     if (this.disposed) return "skip"; // a disposed runtime took nothing
     const streaming = this.harness.isRunning();
     let live = false;
@@ -3197,7 +3326,11 @@ class ChatSession {
       const ctx = this.harness.commandContext();
       const handle = this.modesHandle!;
       const minor = async (m: (typeof MINOR_MODES)[number], on: boolean) => handle.setMinor(m, on, ctx);
-      const project = async (id: string, on: boolean) => handle.setProject(id, on, ctx);
+      // Only the version the switch was checked for is turned on; why one wasn't is the caller's to say.
+      const project = async (id: string, on: boolean) => {
+        const refused = handle.setProject(id, on, ctx, turningOn.offered?.get(id));
+        if (refused) turningOn.refused.push(refused);
+      };
       const major = (mode: ModeState["mode"]) => handle.setMode(mode, ctx);
       this.flushDeferredAppends(); // open-time entries go before the extension's mode marker
       try {
@@ -3215,7 +3348,8 @@ class ChatSession {
         // new one on in the order asked. A turn-on the extension refuses leaves it off; the menu reads the
         // on set back from the branch (projectOn), never from what was asked.
         if (projectModes !== undefined) {
-          const was = this.projectOn().map((r) => r.id);
+          // One withheld with its extension isn't in the page's set, and no switch there turns it off.
+          const was = this.projectOnShown().map((r) => r.id);
           for (const id of was) if (!projectModes.includes(id)) await project(id, false);
           for (const id of projectModes) if (!was.includes(id)) await project(id, true);
         }
@@ -3420,9 +3554,11 @@ class ChatSession {
   /**
    * A hidden note for the run in progress, which a message queued behind it joins with no turn-start hook of its own: the
    * run's next step reads the note first. False when no run is in progress (the next turn's own note hook tells the chat) or
-   * this runtime may not write.
+   * this runtime may not write. `begun`: false too while the turn's own note may still be being made, for a note that would
+   * give the same.
    */
-  async noteIntoRun(customType: string, text: string): Promise<boolean> {
+  async noteIntoRun(customType: string, text: string, begun = false): Promise<boolean> {
+    if (begun && !this.runBegan) return false;
     if (this.disposed || this.foreignWrite || this.hasForeignWrites() || this.isCompacting() || !(this.harness.isRunning() || this.starting)) return false;
     try {
       assertNotLive(this.path);
@@ -4182,6 +4318,11 @@ class ChatSession {
       client.send({ type: "error", code: "reloaded", message: "Session runtime was closed; reconnect" });
       return;
     }
+    // An extension's check chat takes its one message from its start alone: a Stop is all a socket may send it.
+    if (msg.type !== "abort" && checkChatOf(this.profileState?.data?.profile)) {
+      fail(new RefusedError(CHECK_CHAT_REFUSAL));
+      return;
+    }
     // One at a time (§chat.profiles/singleton): the first message of a session whose profile is
     // live in another one is refused, the draft kept, before anything is written.
     const single = this.profileState?.data?.profile;
@@ -4784,7 +4925,8 @@ class ChatSession {
       parse: (value: unknown) => T,
       opts: { signal?: AbortSignal; timeout?: number } | undefined,
     ): Promise<T> => {
-      if (opts?.signal?.aborted || (this.clients.size === 0 && this.helloHeld.size === 0)) return Promise.resolve(fallback);
+      // A check chat asks nobody (§app.extensions/check-chats), whoever is looking.
+      if (opts?.signal?.aborted || (this.clients.size === 0 && this.helloHeld.size === 0) || checkChatOf(this.profileState?.data?.profile)) return Promise.resolve(fallback);
       const id = randomUUID();
       return new Promise<T>((resolve) => {
         let timer: NodeJS.Timeout | undefined;
@@ -5325,6 +5467,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     const data = special ? null : (read.state.branch().latest(PROFILE)?.data ?? null);
     const snap = data?.profile ?? null;
     profile.data = data;
+    // An extension's check chat (§app.extensions/check-chats): what it does without, fixed in its own profile.
+    const check = snap && checkChatOf(snap) ? removals(snap.remove) : null;
     // The session's own context files and skills (§chat.transcript/setup-card-toggles), also read at
     // every build: a flip disposes the runtime like a pick does. Special loadouts keep their own.
     // Before its first message a chat's skills are its project's defaults with its own flips
@@ -5333,10 +5477,10 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     const entry = special ? null : (read.state.branch().latest(LOADOUT)?.data ?? null);
     const started = read.branch().some((h) => h.kind === "user");
     loadout.rule = special || started ? null : (presetFolderRule.get(path) ?? (await folderRuleFor(cwd)));
-    loadout.data = special ? null : started ? entry : pristineLoadout(entry, loadout.rule);
+    loadout.data = special ? null : check ? NOTHING_LOADS : started ? entry : pristineLoadout(entry, loadout.rule);
     loadout.baseContext = undefined;
     loadout.baseSkills = undefined;
-    const overrides = special ? undefined : loadoutOverrides(loadout);
+    const overrides = special ? undefined : check ? nothingLoaded() : loadoutOverrides(loadout);
     profile.run = undefined;
     profile.limits = undefined;
     if (snap?.grant.length) {
@@ -5347,11 +5491,11 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       snap?.grant.length && profile.run && profile.limits
         ? [sessionPowersExtension({ sessionId: read.id, cwd, title: () => titleOf(read.branch()), profile: snap, run: profile.run, limits: profile.limits, path: () => path })]
         : [];
-    const outline = special ? false : !isFanoutMember(read);
+    const outline = special || check ? false : !isFanoutMember(read);
     // The offer tool, served (its declaration came with the open) or, in this process, from the snapshot.
-    const offerSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, (n) => n === OFFER_TOOL) : await (await import("./session-offers-tool")).sessionOfferTools(read.id, path, cwd);
+    const offerSpecs: ToolSpec[] = special || check ? [] : servedDecls ? servedSpecs(path, (n) => n === OFFER_TOOL) : await (await import("./session-offers-tool")).sessionOfferTools(read.id, path, cwd);
     // The card tool, the same way, when the snapshot has a type the agent may raise (§chat.transcript-cards/card-tool).
-    const cardSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, (n) => n === CARD_TOOL) : await (await import("./transcript-cards-tool")).sessionCardTools(read.id, path, cwd);
+    const cardSpecs: ToolSpec[] = special || check ? [] : servedDecls ? servedSpecs(path, (n) => n === CARD_TOOL) : await (await import("./transcript-cards-tool")).sessionCardTools(read.id, path, cwd);
     // Search and Read, served (declared with the open when it is offered them) or, in this process, when its
     // transcript allows (server/web/offered.ts: a new chat, or one that started with them).
     const webSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, isWebTool) : (await webOffered(path)) ? webTools({ path, sessionId: read.id }) : [];
@@ -5361,6 +5505,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     // A link member's tools are fixed by its creation marker, read at every build (§mesh.links/tools).
     const linkTools = isLinkMember(read) ? "member" : "legacy";
     return {
+      ...(check ? { folderUntrusted: true as const } : {}),
       loader: built
         ? // A special chat that loads extensions (the Overseer, whose subagents start its explorers) has
           // the worker host an ordinary chat has (§app.chat-processes/workers); one that loads none of
@@ -5377,16 +5522,18 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               ],
             }
         : {
+            // A check chat loads Sova's own extensions by a closed list, never what the agent dir or its settings name.
+            ...(check ? { noExtensions: true, additionalExtensionPaths: checkChatExtensions(OWN_EXTENSIONS, modesEntries().entry) } : {}),
             extensionFactories: [
-              ...defaultExtensionFactories(inProject),
-              // Its MCP servers (§app/mcp); a profile may remove them (§chat.profiles/capabilities).
+              ...defaultExtensionFactories(inProject, !check),
+              // Its MCP servers (§app/mcp); a profile may remove them (§chat.profiles/capabilities), as every check chat's does.
               mcpExtension({
                 label: () => titleOf(read.branch()),
                 list: async (cwd, sandboxOn) =>
-                  snap?.remove.includes("mcp") ? NO_MCP : askedList({ path, cwd, sandboxOn, offMcp: loadout.data?.offMcp ?? [], onMcp: loadout.data?.onMcp ?? [] }, chatHosts.mcpList ?? mcpListHere),
+                  check || snap?.remove.includes("mcp") ? NO_MCP : askedList({ path, cwd, sandboxOn, offMcp: loadout.data?.offMcp ?? [], onMcp: loadout.data?.onMcp ?? [] }, chatHosts.mcpList ?? mcpListHere),
               }),
               // Its workers' and hidden chats' host (§app.chat-processes/workers).
-              { name: "sova-worker-host", factory: workerHostExtension() },
+              { name: "sova-worker-host", factory: workerHostExtension(check) },
               // Sova's mode engine's handle, for this chat.
               modesBridgeExtension((handle) => (modes.handle = handle)),
               visCheckExtension(() => (visHost.chat && !visHost.chat.disposed ? visHost.chat.visCheckHost() : null)),
@@ -5414,12 +5561,13 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               ...(offerSpecs.length ? [servedToolsExtension("sova-session-offers", offerSpecs, (ctx) => (chatHosts.offerNote ?? offerNoteHere)(ctx.sessionId), OFFER_NOTE_MESSAGE)] : []),
               // card: this project's transcript cards (§chat/transcript-cards). Every ordinary chat hears an
               // answer given at once at its next turn, even with no tool: a script may raise a card in it.
-              servedToolsExtension("sova-transcript-cards", cardSpecs, cardNoteRender((id, since) => (chatHosts.cardNote ?? cardNoteHere)(id, since)), CARD_NOTE_MESSAGE),
+              servedToolsExtension("sova-transcript-cards", cardSpecs, cardNoteRender((id, since, holds) => (chatHosts.cardNote ?? cardNoteHere)(id, since, holds)), CARD_NOTE_MESSAGE),
               // Search and Read (server/web/tools.ts); a profile without Web removes them by name.
               ...(webSpecs.length ? [servedToolsExtension("sova-web", webSpecs)] : []),
               ...powers,
               // Spec lookup and session review: stable declarations whatever the chat's modes.
               specToolExtension(),
+              ...(check ? [checkToolGate(check)] : []),
             ],
             ...overrides,
           },
@@ -5429,12 +5577,13 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       // Those and the special loadouts (the Overseer's own chat): no built-in helper profile while no default is chosen.
       // A Transport agent's chat (§app.transport/agent): its sandbox On from its first tool call, confined to its scope.
       // A special loadout (the Overseer's own chat) keeps the long tool forms: no slim tools flag.
-      flags: () => launchFlagsOf({ cwd, outline, linkTools, launch: launch.data ?? undefined, special: !!special, named: sovaNamedKind(snap), agent: () => agentLaunchFlags(stateRoot(), read.id, path) }),
+      flags: () => launchFlagsOf({ cwd, outline, linkTools, launch: launch.data ?? undefined, special: !!special, named: sovaNamedKind(snap), check, agent: () => agentLaunchFlags(stateRoot(), read.id, path) }),
       // Removals: the SDK's excludeTools, a filter on the registry itself, so no extension's
       // setActiveTools or re-registration brings a removed tool back.
       // The look-alikes join them, never the profile's own list (what the profile card says it removed).
       exclude: (present) => {
         profile.excluded = snap?.remove.length ? excludedTools(snap.remove, present) : [];
+        if (check) profile.excluded = [...new Set([...profile.excluded, ...present.filter((t) => !checkToolAllowed(t, check))])];
         return withLookalikes(profile.excluded, lookalikes);
       },
       ...(built ? { tools: built.allow, ...(built.customTools.length ? { customTools: built.customTools } : {}) } : {}),

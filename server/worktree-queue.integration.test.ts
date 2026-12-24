@@ -3,7 +3,8 @@
 // queue serves (§chat.worktrees/land-own-word, §app.merge-queue/served): `merge` into the target is refused and `land`
 // records a go-ahead, master unmoved; and the server's queue takes a go-ahead only when the chat's conversation shows
 // the user typed it (a record written by hand for another commit is never queued, and the chat's agent is told). Only the model is scripted: it calls the tool, and the tool's answers are read back
-// from what it is sent next. The served file is written by this test, as the server's writer would for a listed project.
+// from what it is sent next. The server itself writes the served file, for a project each test lists: it rewrites the
+// file every few seconds, so one written by hand would not last.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -12,6 +13,7 @@ import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { recordGoAhead } from "../pi-config/extensions/worktrees/landing.ts";
+import { projectKey } from "./merge-queue/store";
 import { startHermeticServer } from "./testing/hermetic-server";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -65,7 +67,10 @@ test("in a served repo, a chat's `worktree merge` is refused and `land` records 
     };
     git("init", "-q", "-b", "master");
     writeFileSync(join(work, "a.txt"), "a\n");
-    git("add", "a.txt");
+    // Set up for the queue (checks declared), so a listed project is served.
+    mkdirSync(join(work, ".sova"), { recursive: true });
+    writeFileSync(join(work, ".sova", "project.json"), JSON.stringify({ version: 1, merge: { checks: "none" } }));
+    git("add", "a.txt", ".sova/project.json");
     git("commit", "-q", "-m", "first");
     const master = git("rev-parse", "master");
 
@@ -74,7 +79,6 @@ test("in a served repo, a chat's `worktree merge` is refused and `land` records 
     writeFileSync(settingsFile, JSON.stringify({ ...settings, extensions: [join(ROOT, "pi-config", "extensions", "worktrees")] }, null, 2));
     const modelsFile = join(server.agentDir, "models.json");
     writeFileSync(modelsFile, readFileSync(modelsFile, "utf8").replaceAll(`127.0.0.1:${server.mockPort}`, `127.0.0.1:${model.port}`));
-    // The server's writer first, then this repo as served.
     const servedFile = join(server.agentDir, "sova", "merge-served.json");
     const end = Date.now() + 30_000;
     const until = async (what: string, ok: () => boolean) => {
@@ -83,10 +87,12 @@ test("in a served repo, a chat's `worktree merge` is refused and `land` records 
         await new Promise((r) => setTimeout(r, 50));
       }
     };
-    await until("the server's served file", () => existsSync(servedFile));
-    writeFileSync(servedFile, JSON.stringify({ v: 1, at: new Date().toISOString(), roots: [{ root: work, target: "master" }] }));
-
     const headers = { "content-type": "application/json", "x-sova-token": server.token };
+    const listed = await fetch(`${server.base}/api/projects`, { method: "POST", headers, body: JSON.stringify({ root: work, name: "probe" }) });
+    assert.equal(listed.status, 201, await listed.text());
+    const serves = () => existsSync(servedFile) && readFileSync(servedFile, "utf8").includes(JSON.stringify(work));
+    await until("the server serving the repo", serves);
+
     const res = await fetch(`${server.base}/api/sessions`, { method: "POST", headers, body: JSON.stringify({ cwd: work }) });
     const { path } = (await res.json()) as { path: string };
     const ws = new WebSocket(`${server.base.replace("http", "ws")}/ws/chat?path=${encodeURIComponent(path)}&tail=rest&wire=2`, { headers: { "x-sova-token": server.token } } as never);
@@ -106,7 +112,11 @@ test("in a served repo, a chat's `worktree merge` is refused and `land` records 
     assert.equal(git("rev-parse", "master"), master, "nothing went around the queue");
 
     // The chat reads the file its server named, so a repo no longer served merges plainly: not a fail-closed "served".
-    writeFileSync(servedFile, JSON.stringify({ v: 1, at: new Date().toISOString(), roots: [] }));
+    // The queue's switch is turned off in its own file: the route takes only the user's click.
+    const queueDir = join(server.agentDir, "sova", "merge-queue", projectKey(work));
+    mkdirSync(queueDir, { recursive: true });
+    writeFileSync(join(queueDir, "switch.json"), JSON.stringify({ v: 1, on: false, at: new Date().toISOString() }));
+    await until("the server no longer serving the repo", () => !serves());
     ws.send(JSON.stringify({ type: "prompt", text: "land it", clientId: "three" }));
     await until("the plain land's answer", () => model.results.length >= 4);
     assert.doesNotMatch(model.results[3]!, /Queued/);

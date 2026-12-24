@@ -19,8 +19,9 @@ import { retireChat, type RetireDeps, type RetireOutcome } from "./retire";
 import { createChat, type AppRequest, type Result } from "./thread";
 import { reviewerTitle as sharedReviewerTitle } from "../../shared/fixed-names";
 import { REVIEWER_PROFILE } from "./review-kit";
+import { confinedBy, confineLive, sealAndSend } from "../sealed-start";
 
-export { REVIEWER_PROFILE };
+export { confinedBy, REVIEWER_PROFILE };
 
 export interface ReviewerDeps {
   /** `root`: the project's main checkout (whose review model it starts on). Resolves the model it started on too. */
@@ -63,17 +64,11 @@ export function reviewerStarter(deps: ReviewerDeps): StartReviewer {
       // Started with no message, so nothing runs before its sandbox is on; never with a shell it can't confine.
       const c = await deps.create(o.copy, "", reviewerTitle(o), o.root, { profile, ...model });
       if (!c.ok) throw new Error(`couldn't start the reviewer: ${c.error}`);
-      const sealed = deps.confine ? await deps.confine(c.path).catch((err: unknown) => ({ ok: false as const, why: err instanceof Error ? err.message : String(err) })) : { ok: false as const, why: "nothing here can turn its sandbox on" };
-      if (sealed.ok) {
-        const sent = deps.prompt ? await deps.prompt(c.path, o.text) : { ok: false as const, error: "nothing here can send it its message" };
-        if (!sent.ok) {
-          void retireChat(c.path, retireDeps(deps));
-          throw new Error(`couldn't start the reviewer: ${sent.error}`);
-        }
-        r = c;
-      } else {
-        void retireChat(c.path, retireDeps(deps));
-        limited = `it runs read-only: its sandbox couldn't be turned on (${sealed.why}), and a reviewer never has a shell it can't confine`;
+      const begun = await sealAndSend(c.path, o.text, { ...(deps.confine ? { confine: deps.confine } : {}), ...(deps.prompt ? { prompt: deps.prompt } : {}), retire: (p) => void retireChat(p, retireDeps(deps)) });
+      if (begun.ok) r = c;
+      else if (begun.at === "send") throw new Error(`couldn't start the reviewer: ${begun.why}`);
+      else {
+        limited = `it runs read-only: its sandbox couldn't be turned on (${begun.why}), and a reviewer never has a shell it can't confine`;
         r = await deps.create(o.copy, o.readOnlyText ?? o.text, reviewerTitle(o), o.root, { profile: REVIEWER_PROFILE, ...model });
       }
     }
@@ -137,32 +132,6 @@ export async function startMergeReviewer(request: AppRequest): Promise<void> {
       .catch((err) => console.warn(`[merge-reviewer] sweep failed: ${err instanceof Error ? err.message : String(err)}`));
   }, SWEEP_DELAY_MS);
   (t as { unref?: () => void }).unref?.();
-}
-
-/** What a reviewer chat's sandbox state means for a shell or a fix: only full enforcement confines it (an unattended
- *  chat never runs on a partial one, as the sandbox's own unattended paths refuse it); null while it is still coming on. */
-export function confinedBy(info: { on: boolean; enforcement: string; status: string; starting?: true } | null): { ok: true; status: string } | { ok: false; why: string } | null {
-  if (info?.on && info.enforcement === "full") return { ok: true, status: info.status };
-  if (!info || info.starting) return null;
-  if (info.on === false) return { ok: false, why: info.status || "it stayed off" };
-  if (info.enforcement === "partial") return { ok: false, why: `its enforcement is only partial${info.status ? ` (${info.status})` : ""}` };
-  if (info.enforcement === "unavailable") return { ok: false, why: info.status || "nothing enforces it here" };
-  return null;
-}
-
-/** Turn a reviewer chat's own sandbox on (raising it needs no click) and wait for it to be enforced in full; anything
- *  else is why not. */
-async function confineLive(path: string): Promise<{ ok: true; status: string } | { ok: false; why: string }> {
-  const { acquireChatHandle } = await import("../chat-handle");
-  const chat = await acquireChatHandle(path);
-  const applied = await chat.applySandbox("on");
-  if (applied.outcome === "unsupported") return { ok: false, why: "this runtime has no sandbox" };
-  for (let i = 0; i < 40; i++) {
-    const v = confinedBy(await chat.sandboxInfo());
-    if (v) return v;
-    await new Promise((res) => setTimeout(res, 250));
-  }
-  return { ok: false, why: "it didn't come on within 10 s" };
 }
 
 /**

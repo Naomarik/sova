@@ -81,15 +81,15 @@
   },
   "§chat.composer/behavior": {
     "by": "the user (Land)",
-    "at": "2026-12-20T09:42:23.552Z",
-    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
-    "recordSha": "9f47c2f9b8e93122cfbe604b1e2ed4b04d0c25f34a7151eee4995eb341fb61a3",
-    "wordsSha256": "27b68da20365941ba7afb6cbfcf3fb25daa0cb04685deb7b727a2e2deb694cb1",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "004bf321ded9b307fb434c5072b1ad39111ad0100cc33a8e6d4162e1de8fd67a",
+    "wordsSha256": "79d87695327f4590fb189152feac34d7dad20e23542c96d6154775408ee63ba8",
     "files": [
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "96ea0ce6c36934bf2410d7f10a160de1c21decd95bc3c395c1fba9a2dd71d18e"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
       },
       {
         "path": "server/chat-queue-clients.test.ts",
@@ -102,19 +102,39 @@
         "sha256": "e6ec7e9aa7268b188fcc0bae93760550c786d254b9d896266ab9905d741e0657"
       },
       {
+        "path": "server/message-box-browser.test.helper.ts",
+        "state": "present",
+        "sha256": "b9bcd4aa379768d2fdb42aa421628ef65120a2313be3519c8b8d989a1184ea79"
+      },
+      {
+        "path": "server/message-box-extensions-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "1ac1a40721e0696da51e0f89cb56aab6d8cfeadf1c3d74dddd121e5869331196"
+      },
+      {
+        "path": "server/message-box-short-window-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "72ca68907e1d12d77cf62307e3d215453327ab3152ae2a03b75d441314712e9e"
+      },
+      {
+        "path": "src/components/CardView.tsx",
+        "state": "present",
+        "sha256": "b4b9c1e2a104db5a95e44011c81706bfc7786db8fd9a64318b9312dac3d243bd"
+      },
+      {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
+        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
+        "sha256": "6cfcd0187c216163a6a713bdca863c2c9e42b78ec3f9bc48a3deba56726090b8"
       },
       {
         "path": "src/components/EffortRing.tsx",
@@ -124,12 +144,12 @@
       {
         "path": "src/components/ModelMenu.tsx",
         "state": "present",
-        "sha256": "cce41f73098eff523f1c4ba20db3901bfbd188871b282c6dbddf3fa0a34f437e"
+        "sha256": "e917487ed8d7a6151599cbd40ed7b69b993c3485827d33e6881b492950134967"
       },
       {
         "path": "src/components/VoiceInput.tsx",
         "state": "present",
-        "sha256": "cadee2a79370eb703101b90c90495ae67e7d873992e11c3dc5e09fcd2223d9ac"
+        "sha256": "e60afca5810479ce55de00b835a6f05784f7cb545d1b3d6fd70be653a81ceaec"
       },
       {
         "path": "src/components/fold-fit.ts",
@@ -139,7 +159,12 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/card-controls.ts",
+        "state": "present",
+        "sha256": "5d684c4792780cb418320b5f529b81c176e302e72bc7ac30e5ab033ee614a150"
       },
       {
         "path": "src/lib/compact.test.ts",
@@ -164,12 +189,12 @@
       {
         "path": "src/lib/input-mode.test.ts",
         "state": "present",
-        "sha256": "437afaea850207b01d696985d8bcc17472e16e6feca7d0b683a5ed25a4fede9c"
+        "sha256": "2ff100e42670aeb15626346e254601ef4b20b8e7549f41f393d79933031b1de0"
       },
       {
         "path": "src/lib/input-mode.ts",
         "state": "present",
-        "sha256": "65fc6a9f9ddcdd692153072331a11ef9247e44a8dfbd3881c307ad3979fcdd3f"
+        "sha256": "687b5c8c1d971851d6f1dcd624e03409877aecc018a2435abca148b32dc08093"
       },
       {
         "path": "src/lib/placeholder-fit.test.ts",
@@ -205,31 +230,36 @@
         "path": "src/lib/shell-mode.ts",
         "state": "present",
         "sha256": "1668b21147897e71846e6a701ae9548cb4d5b7e3045b055809a359e9c2cc8df2"
+      },
+      {
+        "path": "src/waiting.css",
+        "state": "present",
+        "sha256": "051995f082208e18a206014dbc5fa52c7e82b22415ec27366203a3c6b3538094"
       }
     ],
-    "note": "The model indicator still anchors and toggles its own panel; the + now opens its own plus panel (ComposerMenu.tsx plusOpen only counts the plus panel anchored to the trigger), so the sentence contrasting the two holds."
+    "note": "Compared the changed words with the code. Browser tests cover the short window at three sizes and just above the limit, a held Enter, and the half second after a card's view puts text in the box. Known limits: at phone width, from 561 to about 730 px high, a long draft with 2 to 4 pictures can still push the foot off; in a very short window the opened list of running commands together with four of Sova's own notices can too. Not tried: typing with an input method, voice, and Safari, where an open keyboard may not make the window shorter. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.composer/composer-flyout": {
     "by": "the user (Land)",
-    "at": "2026-12-20T09:42:23.552Z",
-    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
-    "recordSha": "bf74449a6e425b44d1d917391baae3178fbad8cc98663d34b905a24e2d5d3023",
-    "wordsSha256": "3f70bc63e67ee522a07214f066c543487f196e54ab9b438b8c006cc6e7d94795",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "c54d3f5bb2ab7117c0f713b0a175a2c56f8673cc3bc20147c2e04458d029904e",
+    "wordsSha256": "226d32f4c6909414c251ebe4f6366960491730874201ef373c78d853d8f02c98",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "96ea0ce6c36934bf2410d7f10a160de1c21decd95bc3c395c1fba9a2dd71d18e"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/sandbox-state.ts",
@@ -239,12 +269,12 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       },
       {
         "path": "src/commands/keys.ts",
         "state": "present",
-        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+        "sha256": "fcde1b7fe695aae0fbc0681b799936b8f9b4898486db9cb858f1eed72f1d94bf"
       },
       {
         "path": "src/commands/palette-open.ts",
@@ -254,17 +284,17 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
+        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
+        "sha256": "6cfcd0187c216163a6a713bdca863c2c9e42b78ec3f9bc48a3deba56726090b8"
       },
       {
         "path": "src/components/EffortRing.tsx",
@@ -279,12 +309,12 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "3af5f9ef636e9acf0682431e7a58cac77c270a15fde10fe62d29fa432a2c78f4"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       },
       {
         "path": "src/lib/effort.test.ts",
@@ -295,6 +325,11 @@
         "path": "src/lib/effort.ts",
         "state": "present",
         "sha256": "9b5b59b6ca985ce10219b4f60de1d303427aa3ec982cc3a1fdc253d90702f5ac"
+      },
+      {
+        "path": "src/lib/menu-place.ts",
+        "state": "present",
+        "sha256": "46d9c07626055ae8dc5c1076c835c9623c46cb34191b81f9998377f0396eaef9"
       },
       {
         "path": "src/lib/model-panel.test.ts",
@@ -309,12 +344,12 @@
       {
         "path": "src/lib/plus-menu.test.ts",
         "state": "present",
-        "sha256": "3f3fba336acfd03a3ec037a5808419582207c7577e92e9cd0b4e149333c1e09d"
+        "sha256": "6e015a65698ed48d8b8d745b3c4cb77d03255c112a180041718b17aeb4b02d46"
       },
       {
         "path": "src/lib/plus-menu.ts",
         "state": "present",
-        "sha256": "0edb4a40a6dea190f85fecfaa0d1b57288251863f5ce74cc4bfb6e42c614ee84"
+        "sha256": "3159c98f849e64d4b3cb62927129bcddef5ffd46e589eb12ba26e401645d23db"
       },
       {
         "path": "src/lib/sandbox.test.ts",
@@ -327,7 +362,7 @@
         "sha256": "b923755066df9b46901510d21da220f3125663d83bac60e1bc6ee79b8c919ec5"
       }
     ],
-    "note": "Read commit 9314ac7b8: ComposerMenu.tsx adds the 'plus' panel (FlyoutPanel), opened by the + via openMenu('plus') anchored to the trigger; rows from lib/plus-menu.ts plusRows: Attach images, Playbooks, popover-sep, Hide tool calls and Hide thinking as menuitemcheckbox checked from hideTools/hideThinking, toggled via toggleToolCalls/toggleThinking without closing. Attach calls onAttach (picker.click) before close and focuses the trigger; Playbooks closes then opens the dialog. Off rows are aria-disabled with the reason as .popover-item-desc and aria-describedby. Trigger: aria-label and title 'More Actions', aria-haspopup=menu, aria-controls, aria-expanded only for its own panel. plus-menu.test.ts checks order, roles and that labels and reasons equal the palette's actionBlocked over every fact combination. Browser check at 1440 and 390 px and pnpm test reported passing by the build worker, not rerun here."
+    "note": "Compared the changed words with the code. A browser test opens the menu with extensions' rows after Sova's own, under their titles. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.composer/disabled-states": {
     "by": "the user (Land)",
@@ -413,6 +448,156 @@
       }
     ],
     "note": "src/components/ChatView.tsx and src/lib/account-setup.ts at 5cd508670: send block words and Open Accounts. Not clicked through by me."
+  },
+  "§chat.composer/land-confirm": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "c384ace09d23b235f45c5bccc8d8e726c900b8df6eb6d52fb0e6a50790a96bed",
+    "wordsSha256": "d00a7e0009c8fea7d6005c0c73911241ffec2b39b3dc2b634e70f70e150efec6",
+    "files": [
+      {
+        "path": "server/merge-queue-strict-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "90c10e15bfdcf1e66aee3ff03cb670803791f827c6aac0fe21dd44b5865ed55e"
+      },
+      {
+        "path": "server/merge-queue-ui.test.helper.ts",
+        "state": "present",
+        "sha256": "d1c9ced754a1e355b350cb721736f5ac7b57fb6b2d7df33b3261e0e0b12a0b72"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+      },
+      {
+        "path": "server/ready-ask-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "1f4a732bcc1e53486662d49e6aa7073887708e0acafb0cfd57b21a07b0e8d5b2"
+      },
+      {
+        "path": "server/spec-freshness.test.ts",
+        "state": "present",
+        "sha256": "192bd5d0820c2c7318f6149930c639fd523b6c5ac319e70cacf772c67d190b6a"
+      },
+      {
+        "path": "server/spec-freshness.ts",
+        "state": "present",
+        "sha256": "773430154d04a5418f9a9cf409ece828344a694b007d166b2acebc461b056a13"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "shared/ready-asks.ts",
+        "state": "present",
+        "sha256": "80104e3681491702d4908ddf9717b28dd985983244fde8a6c102e7aff0846d13"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
+      },
+      {
+        "path": "src/components/AgentsView.tsx",
+        "state": "present",
+        "sha256": "28bbdb0bf827efdb011f908b603c52e4aea40e10a74f5a17d198dd7392e282a0"
+      },
+      {
+        "path": "src/components/BranchCautions.tsx",
+        "state": "present",
+        "sha256": "97c60c171b25dfff99f537005df64713c03ac3ebc21451e599b93f03be6534f1"
+      },
+      {
+        "path": "src/components/LandAll.tsx",
+        "state": "present",
+        "sha256": "d75867a0d41d0f36a82bacbe1180e17d0d097427e602fd97287627c6419f2fe2"
+      },
+      {
+        "path": "src/components/MergeQueueTab.tsx",
+        "state": "present",
+        "sha256": "46b565678713fde54c29765aed30e348992ae98400f0987efc2165f0e7df4229"
+      },
+      {
+        "path": "src/components/ProjectSessionsTab.tsx",
+        "state": "present",
+        "sha256": "b9358635d102822a382a17356425186a6e01a4ddb73914cef69b8ba0c93fc6c1"
+      },
+      {
+        "path": "src/components/SessionList.tsx",
+        "state": "present",
+        "sha256": "fe67dab1f086b58e22ef993694cf551cc595bf1b28e9fed0155c7cb86a79a941"
+      },
+      {
+        "path": "src/components/WorktreesModal.tsx",
+        "state": "present",
+        "sha256": "073e9c1bd6462bc002f52d401a206164118baa7215df5e55c95a464b5ada9dc9"
+      },
+      {
+        "path": "src/lib/land-all.test.ts",
+        "state": "present",
+        "sha256": "879b0da2d7ecde55bf2164a1353a31c669e5440800e11812f46c477bca9b03fd"
+      },
+      {
+        "path": "src/lib/land-all.ts",
+        "state": "present",
+        "sha256": "011beaf9b4a270e3d89de4c36a3f48ef69db510aea97c7493c0d569d45a3af08"
+      },
+      {
+        "path": "src/lib/land-confirm.test.ts",
+        "state": "present",
+        "sha256": "9c1e80486099adc383911e134fbd93cace11e0e3aba19a2278797a4ff3c1b93f"
+      },
+      {
+        "path": "src/lib/land-order.test.ts",
+        "state": "present",
+        "sha256": "ff7ef1eef45f4399ba60121f3304f3c57f01ed4b55649c2c7a1c6ffc56d8c5d4"
+      },
+      {
+        "path": "src/lib/land-order.ts",
+        "state": "present",
+        "sha256": "488e77ef18b9a5a91c787ed6e290df8336f322612a1c1b424b61549fa08ea345"
+      },
+      {
+        "path": "src/lib/merge-queue-client.ts",
+        "state": "present",
+        "sha256": "282ab2b4be0836edb64280bea919de9b183d01159f4c8838d319808d4181164d"
+      },
+      {
+        "path": "src/lib/merge-queue-requests.test.ts",
+        "state": "present",
+        "sha256": "be85784c6410db281a38a46a9b40b4ad5871175037c43cfc0e8ca4b2ca2b1aaf"
+      },
+      {
+        "path": "src/lib/merge-queue-requests.ts",
+        "state": "present",
+        "sha256": "e5523f8165c48efc057dc8f5d0e03b20b643cf05160c38ac7a234d49d24f6774"
+      },
+      {
+        "path": "src/lib/merge-queue.ts",
+        "state": "present",
+        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover the lines in Land's question and Land All's, and that a passed one isn't repeated. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.composer/sandbox-shield": {
     "by": "the user (Land)",
@@ -568,6 +753,391 @@
       }
     ],
     "note": "Read at e4780a75c: compose.type is the one row that can't be changed (keys.ts:250); plain keys bound by the person fire outside text fields and never type; j, k and g are unbound by default (session.next-quick etc. unbound); Option characters outside a field run their Alt chord (optionTypes in src/lib/key-bindings.ts)."
+  },
+  "§chat.composer/waiting-badge": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "89aa488b28be6bdbeb3370996202de9a6307b5e1cdbabe878b4cb2d121727117",
+    "wordsSha256": "c7b248fdc4a0445eb0eeff19b8511e18ca1655ce8aba2164f20eb613d9687eae",
+    "files": [
+      {
+        "path": "server/message-box-extensions-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "1ac1a40721e0696da51e0f89cb56aab6d8cfeadf1c3d74dddd121e5869331196"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
+      },
+      {
+        "path": "src/components/WaitingBadge.tsx",
+        "state": "present",
+        "sha256": "add664a80539d54e9808aa4147324f669500c6c4942ccf108f4c2283d849f06e"
+      },
+      {
+        "path": "src/components/WaitingGlyph.tsx",
+        "state": "present",
+        "sha256": "94e34b6a4948c4082c7fac508ca7c1be35821fc2ef1dc1a1f22c92091dec83ea"
+      },
+      {
+        "path": "src/lib/card-controls.ts",
+        "state": "present",
+        "sha256": "5d684c4792780cb418320b5f529b81c176e302e72bc7ac30e5ab033ee614a150"
+      },
+      {
+        "path": "src/lib/context.ts",
+        "state": "present",
+        "sha256": "c058c3c37d062cecdb3e29d80f6b3a596e9e8a9b68772244a50fc28e17c173b6"
+      },
+      {
+        "path": "src/lib/waiting.test.ts",
+        "state": "present",
+        "sha256": "aa3bd8aac9b892b82d76a35ac1001502a41234dd4b4bd651d43a2f04576eb238"
+      },
+      {
+        "path": "src/lib/waiting.ts",
+        "state": "present",
+        "sha256": "dad91a8ca2912d169d3ce8f0ae05ba0461f64a2061adc6ef4a75fcab32e50fe3"
+      },
+      {
+        "path": "src/waiting-glyph.css",
+        "state": "present",
+        "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
+      },
+      {
+        "path": "src/waiting.css",
+        "state": "present",
+        "sha256": "051995f082208e18a206014dbc5fa52c7e82b22415ec27366203a3c6b3538094"
+      }
+    ],
+    "note": "Compared the changed words with the code. A browser test raises an extension's card and finds it in the count. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.composer/waiting-dialog": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "d2ebe0699229eea48a5910c88a44b5bc8ac55f671ff310d73959493995e6a3cb",
+    "wordsSha256": "2dbd8c5469074a529ad59607d6fd7d71dfb7728bc66e3345bc8a8b899531d2ab",
+    "files": [
+      {
+        "path": "server/message-box-extensions-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "1ac1a40721e0696da51e0f89cb56aab6d8cfeadf1c3d74dddd121e5869331196"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/OfferCard.tsx",
+        "state": "present",
+        "sha256": "10c5021e25250f050c0fbc6f4988d66516402a9ad1dbe25c25457bf831124d2f"
+      },
+      {
+        "path": "src/components/WaitingDialog.tsx",
+        "state": "present",
+        "sha256": "a176eff5a2c7df336834524d1ad0dc2fc24c6bd5528d4c6d70d87acc30babd0b"
+      },
+      {
+        "path": "src/lib/card-heading.ts",
+        "state": "present",
+        "sha256": "72314434b46ef8508b74af171bec0bc3f5c71db8054047339d6c5f2bffac3549"
+      },
+      {
+        "path": "src/lib/offer-rows-card.test.ts",
+        "state": "present",
+        "sha256": "3c0ac240572e9d76cbc0058baa7310874f50fc4563d42d21c90d7d9ebf7d2cfb"
+      },
+      {
+        "path": "src/lib/waiting.test.ts",
+        "state": "present",
+        "sha256": "aa3bd8aac9b892b82d76a35ac1001502a41234dd4b4bd651d43a2f04576eb238"
+      },
+      {
+        "path": "src/lib/waiting.ts",
+        "state": "present",
+        "sha256": "dad91a8ca2912d169d3ce8f0ae05ba0461f64a2061adc6ef4a75fcab32e50fe3"
+      },
+      {
+        "path": "src/waiting.css",
+        "state": "present",
+        "sha256": "051995f082208e18a206014dbc5fa52c7e82b22415ec27366203a3c6b3538094"
+      }
+    ],
+    "note": "Compared the changed words with the code. A browser test finds an extension's card there, with its name and only Show in Chat. Not tried: a screen reader. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.composer/worktrees-control": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "64e6fe4769eca051e3b5c88622545785e12594d6589699f1b2bf2a596ea3b18b",
+    "wordsSha256": "77081cd0962bc26a80f9e81d2c48f24551fc848c300f6057db31fdc157fc799e",
+    "files": [
+      {
+        "path": "public/icons/check-double.svg",
+        "state": "present",
+        "sha256": "b9a92aa1394988b26607fb480d15f5faa7532ffe41e021ba301a4fb59ffe33bc"
+      },
+      {
+        "path": "server/docs-preview.ts",
+        "state": "present",
+        "sha256": "7cfc91d0b7715c49a30317d9d23c72629f0a4d6111e152274dd8e375e541dab4"
+      },
+      {
+        "path": "server/landed-branch-agreement.integration.test.ts",
+        "state": "present",
+        "sha256": "ece9f920de6cc91c5345052c4ab87d0b48e57b524585f8b66b0d54f1eeb9089a"
+      },
+      {
+        "path": "server/merge-queue-strict-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "90c10e15bfdcf1e66aee3ff03cb670803791f827c6aac0fe21dd44b5865ed55e"
+      },
+      {
+        "path": "server/merge-queue-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "8a92da93805eaf840ff18dc8e1e96528806de06ac0cb9536e7a645f3115626e7"
+      },
+      {
+        "path": "server/merge-queue-ui.test.helper.ts",
+        "state": "present",
+        "sha256": "d1c9ced754a1e355b350cb721736f5ac7b57fb6b2d7df33b3261e0e0b12a0b72"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/verbs.test.ts",
+        "state": "present",
+        "sha256": "7ac1d4b987d190bdba9e7f78dc78daa7b14fbb26bfae29f71be92a15e64e03b0"
+      },
+      {
+        "path": "server/merge-queue/view.ts",
+        "state": "present",
+        "sha256": "50524567f9245f21a75faba3c920347dba82f253722539023c569947b0d4e455"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/ready-ask-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "1f4a732bcc1e53486662d49e6aa7073887708e0acafb0cfd57b21a07b0e8d5b2"
+      },
+      {
+        "path": "server/spec-drafts-state.ts",
+        "state": "present",
+        "sha256": "7973872d192b5967d11126a35967b66ce96cd93c8a113e8e8cf4325b456a1270"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "shared/ready-asks.ts",
+        "state": "present",
+        "sha256": "80104e3681491702d4908ddf9717b28dd985983244fde8a6c102e7aff0846d13"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
+      },
+      {
+        "path": "src/components/BranchCautions.tsx",
+        "state": "present",
+        "sha256": "97c60c171b25dfff99f537005df64713c03ac3ebc21451e599b93f03be6534f1"
+      },
+      {
+        "path": "src/components/BranchPlaceLine.tsx",
+        "state": "present",
+        "sha256": "44616d7c80ae9992e23d002b6eeefe7002974002b85c43bd47eac4f642d98dfa"
+      },
+      {
+        "path": "src/components/BranchSummary.tsx",
+        "state": "present",
+        "sha256": "25b88493d7c9732aafaef1d2b727a5fd4e8720078a7bd3e422e7964ffe641f09"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
+      },
+      {
+        "path": "src/components/LandAll.tsx",
+        "state": "present",
+        "sha256": "d75867a0d41d0f36a82bacbe1180e17d0d097427e602fd97287627c6419f2fe2"
+      },
+      {
+        "path": "src/components/ReviewChanges.tsx",
+        "state": "present",
+        "sha256": "6881098178cd68478e850057340320b3f3e8d17add965ad3ca5a3d8c7f5da4b9"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
+      },
+      {
+        "path": "src/components/WorktreesControl.tsx",
+        "state": "present",
+        "sha256": "de8697468d5576a3e3bce78c8f642cc896c678117e0cd2c7845683a8c3952e63"
+      },
+      {
+        "path": "src/components/WorktreesModal.tsx",
+        "state": "present",
+        "sha256": "073e9c1bd6462bc002f52d401a206164118baa7215df5e55c95a464b5ada9dc9"
+      },
+      {
+        "path": "src/lib/branch-place.test.ts",
+        "state": "present",
+        "sha256": "90be1392e016e1a9e397ccb926aff0e9c1873a9863d69d117a98e0942c9e6a3e"
+      },
+      {
+        "path": "src/lib/branch-place.ts",
+        "state": "present",
+        "sha256": "bef140b475897038da6e589c72454a804005d906f2f6a1457a3b1fee9384c490"
+      },
+      {
+        "path": "src/lib/branch-status.test.ts",
+        "state": "present",
+        "sha256": "8a4c211b9b6a5f1f5146c012312a2998b7be5549e88991b160a290997bbe4a9c"
+      },
+      {
+        "path": "src/lib/branch-status.ts",
+        "state": "present",
+        "sha256": "1be908a94bf6800ba9136dbc0c915e31c1c8063943773b716780121d64812b8f"
+      },
+      {
+        "path": "src/lib/land-all.test.ts",
+        "state": "present",
+        "sha256": "879b0da2d7ecde55bf2164a1353a31c669e5440800e11812f46c477bca9b03fd"
+      },
+      {
+        "path": "src/lib/land-all.ts",
+        "state": "present",
+        "sha256": "011beaf9b4a270e3d89de4c36a3f48ef69db510aea97c7493c0d569d45a3af08"
+      },
+      {
+        "path": "src/lib/land-order.test.ts",
+        "state": "present",
+        "sha256": "ff7ef1eef45f4399ba60121f3304f3c57f01ed4b55649c2c7a1c6ffc56d8c5d4"
+      },
+      {
+        "path": "src/lib/land-order.ts",
+        "state": "present",
+        "sha256": "488e77ef18b9a5a91c787ed6e290df8336f322612a1c1b424b61549fa08ea345"
+      },
+      {
+        "path": "src/lib/merge-answers.ts",
+        "state": "present",
+        "sha256": "7176346da9d2a291933a30a09cf1b0789914e8744c12236461eb62d8450221c0"
+      },
+      {
+        "path": "src/lib/merge-queue-client.ts",
+        "state": "present",
+        "sha256": "282ab2b4be0836edb64280bea919de9b183d01159f4c8838d319808d4181164d"
+      },
+      {
+        "path": "src/lib/merge-queue-sent-back.test.ts",
+        "state": "present",
+        "sha256": "753126ace548e0d62db982c38d3ab775431118a9ef536eb35904ea76b05ddeed"
+      },
+      {
+        "path": "src/lib/merge-queue-types.ts",
+        "state": "present",
+        "sha256": "1978a76a93d0c6b0e3fa467a1429c3b945a5088d51cc3a03be6a193ddbc80436"
+      },
+      {
+        "path": "src/lib/merge-queue.test.ts",
+        "state": "present",
+        "sha256": "b9c2bb42e722446622e5aeb95f6bb7dd8d3119bc4a0c9c77d941737ddbe57a20"
+      },
+      {
+        "path": "src/lib/merge-queue.ts",
+        "state": "present",
+        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+      },
+      {
+        "path": "src/lib/merge-standing.test.ts",
+        "state": "present",
+        "sha256": "5a686c0c968055e3bb5cac95e2681a03f98281bdb9b9ff5a4072e4549613d03d"
+      },
+      {
+        "path": "src/lib/merge-standing.ts",
+        "state": "present",
+        "sha256": "a0fd315e18b03b239e85708a82093948e1d4827b1657e0e2b1ebb7f132921b3a"
+      },
+      {
+        "path": "src/lib/ready-mark-row.test.ts",
+        "state": "present",
+        "sha256": "6c022a41771b80981e4ed48eb88bf14c2bc4a5b072aa4c3134febd5a8b0d6a98"
+      },
+      {
+        "path": "src/lib/ready-mark.test.ts",
+        "state": "present",
+        "sha256": "72b30c62f265d42b892b95762768458a392d153fd7bca973ea31c1e675d2d972"
+      },
+      {
+        "path": "src/lib/ready-mark.ts",
+        "state": "present",
+        "sha256": "8ed50afc7d41f146635ae15c82c7f1badfe5cbfa53cda8f948e6791fc8adc769"
+      },
+      {
+        "path": "src/lib/run-status.test.ts",
+        "state": "present",
+        "sha256": "37d4cb5e5ba2bab7757063ab18cf4404f8fc845daf0ad9f43a736eb1172e64c5"
+      },
+      {
+        "path": "src/lib/run-status.ts",
+        "state": "present",
+        "sha256": "163a20524b4fd4dde032350cc247aaeb93fc9cde80b687638c5caef47de1efb1"
+      },
+      {
+        "path": "src/lib/worktrees-control.test.ts",
+        "state": "present",
+        "sha256": "f5a198506273f32d0d781d1b802a8fb54eb1940c67ef0674ae35696934976598"
+      },
+      {
+        "path": "src/lib/worktrees-served.test.ts",
+        "state": "present",
+        "sha256": "4a36f8c8482a13ad5504fd3658dcf7dc198fdc0554143fb644f6742edf5183a3"
+      },
+      {
+        "path": "src/lib/worktrees.test.ts",
+        "state": "present",
+        "sha256": "255251afa1dfc1c2a148b07bfbf0ac37708a7f05febef19a25b82297c0ae69a8"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
+      }
+    ],
+    "note": "Compared the changed words with the code. A browser test covers the lines on the row. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat/composer": {
     "by": "the user (Land)",

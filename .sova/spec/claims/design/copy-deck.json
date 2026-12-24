@@ -356,6 +356,14 @@
     "evidence": "reviewed",
     "about": [
       "§chat/mode-menu"
+    ],
+    "code": [
+      "shared/project-modes.ts",
+      "server/harness/pi/modes-project-tools-worker.ts",
+      "server/modes/extension-modes.ts",
+      "server/project-mode-menu.ts",
+      "server/mode-commands.ts",
+      "src/lib/mode-menu.ts"
     ]
   },
   "§design.copy-deck/model-menu": {
@@ -700,6 +708,9 @@
     "authority": "accepted",
     "about": [
       "§app.extensions/dev-mode"
+    ],
+    "code": [
+      "server/extension-routes.ts"
     ]
   },
   "§design.copy-deck/settings-extensions-page": {
@@ -942,7 +953,8 @@
       "server/session-shares-routes.ts",
       "server/preview-links-routes.ts",
       "server/your-click.test.ts",
-      "server/link-open-routes.ts"
+      "server/link-open-routes.ts",
+      "server/extension-routes.ts"
     ]
   },
   "§design/copy-deck": {

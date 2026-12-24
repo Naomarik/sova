@@ -18,12 +18,15 @@
  * the project's way of landing is. The other `by` values are older records, read so a file holding them
  * stays valid; an older file's `notYet` and `docsEntries` lists are ignored. Every writer holds the file's lock (withLandingLock).
  *
- * Node builtins only (the extension runs in every chat). Writes re-read the file, merge and replace it
- * atomically; a damaged file reads as no records.
+ * Node builtins only (the extension runs in every chat); the words themselves are read in land-word.ts, which
+ * imports nothing. Writes re-read the file, merge and replace it atomically; a damaged file reads as no records.
  */
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { LAND_ORDERS, type LandOrder, REQUEST_VIAS, type RequestVia, type TypedGoAhead } from "./land-word.ts";
+
+export { LAND_ORDERS, type LandOrder, REQUEST_VIAS, type RequestVia, saysLanding, typedGoAhead, type TypedGoAhead } from "./land-word.ts";
 
 export const LANDING_FILE_NAME = "landing.json";
 /** Records kept per list, newest last. */
@@ -32,11 +35,6 @@ export const LANDING_KEPT = 200;
  *  values are older records' (kept readable). */
 export type GoAheadBy = "land-it" | "owner-chat" | "chat-reorder" | "captain-chat" | "overseer-card" | "page";
 export const GO_AHEAD_BY: readonly GoAheadBy[] = ["land-it", "owner-chat", "chat-reorder", "captain-chat", "overseer-card", "page"];
-
-/** How a landing takes its place in the merge queue's line: "strict" holds everything approved after it while it is
- *  out of the line (a set in order: each holds the next); "any" (or absent) lets others pass, as a plain Land does. */
-export type LandOrder = "strict" | "any";
-export const LAND_ORDERS: readonly LandOrder[] = ["strict", "any"];
 
 /** One branch of a go-ahead or a reorder, at its commit. */
 export interface SetBranch {
@@ -72,10 +70,6 @@ export interface GoAhead {
 	/** A reorder's id, the same as its tool result's (`details.reorder.id`). */
 	id?: string;
 }
-
-/** The request the user's words asked for. */
-export type RequestVia = "github-pr" | "gitlab-mr";
-export const REQUEST_VIAS: readonly RequestVia[] = ["github-pr", "gitlab-mr"];
 
 export interface DraftsSeen {
 	hash: string;
@@ -248,81 +242,6 @@ export function newestUserMessage(branch: readonly unknown[]): { text: string; s
 	return { text: "" };
 }
 
-/** Sova's own messages and other sessions' arrive as user messages too: none of them is the user's typed word (the
- *  merge queue's wakes start "[merge-queue]", an Overseer's brief "[overseer-brief]", a chat queue's notes "[topic "
- *  whatever the queue's name or kind, the merge queue's requests among them). By the tag's start, never its sentence. */
-const NOT_TYPED = /^\s*(?:sova:|\[from session |\[schedule |\[topic\s|\[merge-queue\b|\[overseer-brief\]|go ahead: land )/i;
-/** Before the verb: words that make it a question, a condition or a refusal rather than the word to land now. */
-const NOT_NOW = /\b(?:don'?t|dont|do not|never|not|no|should|shall|why|what|how|whether|when|once|after|before|until|if|wait|hold)\b/;
-
-/**
- * The user's go-ahead in their own words (§chat.worktrees/tool, `land`): the first line asks to land or merge
- * ("land it", "ok, merge it", "go ahead and land feat/x"), the verb within its first 40 characters and nothing
- * before it that asks, waits or refuses, and "not yet", "don't" or "do not" nowhere in that line. "without
- * specs" anywhere in the message lands it without its specs; "skip review" / "without review" / "no review" lands it
- * without the merge queue's review step. Asking for a request is a go-ahead too ("open a PR", "create an MR", "open a
- * merge request", "land it as a PR"): `via` names it (a pull request on GitHub, a merge request on GitLab), the same
- * rules applying to its verb. → {withoutSpecs, withoutReview, via?} | null (not a go-ahead).
- */
-export function typedGoAhead(message: string): TypedGoAhead | null {
-	if (typeof message !== "string") return null;
-	const text = ownPart(message);
-	if (NOT_TYPED.test(text) || !text.trim()) return null;
-	const line = (text.trim().split("\n")[0] ?? "").toLowerCase();
-	const open = OPEN_REQUEST.exec(line);
-	const verb = /\b(?:land|merge)\b/.exec(line);
-	const at = open && (!verb || open.index <= verb.index) ? open.index : verb?.index;
-	if (at === undefined || at > 40 || NOT_NOW.test(line.slice(0, at))) return null;
-	if (/\bnot yet\b|\bdon'?t\b|\bdo not\b/.test(line)) return null;
-	const asked = (open && open.index === at ? open[1] : undefined) ?? (verb ? AS_REQUEST.exec(line.slice(verb.index))?.[1] : undefined);
-	const via: RequestVia | undefined = asked ? (/^(?:pr|pull request)$/.test(asked) ? "github-pr" : "gitlab-mr") : undefined;
-	const order = orderWords(line);
-	const then = thenWords(line.slice(at));
-	const several = SEVERAL.test(line.slice(at));
-	return { withoutSpecs: /\bwithout (?:its |the |any )?specs?\b/i.test(text), withoutReview: /\b(?:skip(?:ping)? (?:the |its )?review|without (?:the |its |a |any )?review|no review)\b/i.test(text), ...(via ? { via } : {}), ...(order ? { order } : {}), ...(then ? { then } : {}), ...(several ? { several: true as const } : {}) };
-}
-
-/** The user's go-ahead (`typedGoAhead`): its flags, and what it says of the order. */
-export interface TypedGoAhead {
-	withoutSpecs: boolean;
-	withoutReview: boolean;
-	via?: RequestVia;
-	/** "in order", "in strict order", "one after another": strict; "any order", "let others pass": any. */
-	order?: LandOrder;
-	/** "land a then b (then c)": the names in the order said (raw words; `userOrder` matches them to branches). */
-	then?: string[];
-	/** "land all", "land both", "land them": the user spoke of several branches (the chat still judges which). */
-	several?: true;
-}
-
-const ANY_ORDER = /\b(?:in )?any order\b|\bwhatever order\b|\bno particular order\b|\blet (?:the )?others pass\b/;
-/** Strict words, said of the landing itself: "strict order" anywhere; "in (that) order", "in sequence", "one after
- *  another" only in the clause of the verb (no comma or stop between), and never "looks / is / all good ... in order". */
-const STRICT_ORDER = /\bstrict(?:ly)? (?:in )?order\b|\b(?:land|merge)\b[^,.;:!?]*?(?:\bin (?:the same |that |this |the right |the given )?order\b(?!\s+to\b)|\bin sequence\b|\bone (?:after|by) (?:another|the other|one)\b)/;
-const NOT_ORDER = /\b(?:looks?|is|are|seems?|was|were|all good and)\s+in order\b/;
-/** What the first line says of the order, "any order" read before "in order". */
-function orderWords(line: string): LandOrder | undefined {
-	return ANY_ORDER.test(line) ? "any" : STRICT_ORDER.test(line) && !NOT_ORDER.test(line) ? "strict" : undefined;
-}
-
-const SEVERAL = /\b(?:all|both|them|these|those|everything|every branch|each)\b/;
-const NAME = String.raw`([a-z0-9_][\w./-]*)`;
-const THEN_FIRST = new RegExp(`${NAME}(?:\\s+first)?\\s*,?\\s+(?:and\\s+)?then\\s+(?:land\\s+|merge\\s+)?${NAME}`, "g");
-const THEN_MORE = new RegExp(`^(?:\\s+last)?\\s*,?\\s+(?:and\\s+)?then\\s+(?:land\\s+|merge\\s+)?${NAME}`);
-/** "a then b", "a first, then b, then c": the names in that order (2 or more), else undefined. */
-function thenWords(line: string): string[] | undefined {
-	THEN_FIRST.lastIndex = 0;
-	const m = THEN_FIRST.exec(line);
-	if (!m) return undefined;
-	const names = [m[1]!.replace(/[.,]+$/, ""), m[2]!.replace(/[.,]+$/, "")];
-	let rest = line.slice(m.index + m[0].length);
-	for (let n = THEN_MORE.exec(rest); n; n = THEN_MORE.exec(rest)) {
-		names.push(n[1]!.replace(/[.,]+$/, ""));
-		rest = rest.slice(n[0].length);
-	}
-	return names;
-}
-
 /** Whether the user's word `name` names `branch`: the branch itself, or its last part ("a" names feat/a). */
 export function namesBranch(name: string, branch: string): boolean {
 	const n = name.toLowerCase();
@@ -408,21 +327,3 @@ export function ordinal(n: number): string {
 	const t = n % 100;
 	return `${n}${t >= 11 && t <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"}`;
 }
-
-/** A held note's start (Sova's merge queue): a block that begins with this line, after a blank one. */
-const HELD_NOTE = /^\[merge-queue held note (?:rq|ak)_/;
-/**
- * The user's own words of a message: all of it, except when the user's answer carries a note the merge queue held for
- * it, which rides as the message's last block (a blank line, then its "[merge-queue held note …]" line). Nothing from
- * the first such block on is theirs, whatever it says ("land it", "without specs", "skip review").
- */
-function ownPart(message: string): string {
-	const lines = message.split(/\r\n|\r|\n/);
-	for (let i = 1; i < lines.length; i++) if (lines[i - 1]!.trim() === "" && HELD_NOTE.test(lines[i]!)) return lines.slice(0, i - 1).join("\n");
-	return message;
-}
-
-/** "open a PR", "create a new merge request", "raise an MR", "put up a pull request": the verb asks for a request. */
-const OPEN_REQUEST = /\b(?:open|create|make|raise|submit|file|put up)\s+(?:up\s+)?(?:(?:a|an)\s+)?(?:new\s+)?(pr|pull request|mr|merge request)\b/;
-/** "land it as a PR", "merge it as an MR". */
-const AS_REQUEST = /\bas\s+(?:a|an)\s+(pr|pull request|mr|merge request)\b/;

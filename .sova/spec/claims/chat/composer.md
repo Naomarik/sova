@@ -160,7 +160,13 @@ button in flow and drops the rest.
 How the textarea grows, which keys send, what Send, Steer and Stop do, where focus goes, how drafts
 are kept, and what the foot and its model indicator show.
 
-- **Auto-grow.** The textarea grows from 1 line (44px) up to `--composer-max` (40vh), then
+- **In a short window,** at most 560px high at any width (a phone on its side, or one whose open keyboard makes the window
+  shorter), what has no room gives way and scrolls in place, in this order: the opened list of running commands
+  (§chat.shell-mode/card); the draft, down to three lines, with the caret's line kept in sight; the
+  attachments. So under any of these Send and the foot stay on screen, but for the
+  opened list of commands in a window as low as 320px. The lines above the box (held notes, staged answers, notices) never
+  shrink: several at once can still push the foot off. In a taller window none of this applies.
+- **Auto-grow.** The textarea grows from 1 line (44px) up to `--composer-max` (40vh), or less in a short window (above), then
   scrolls. `field-sizing: content` handles it in Chromium. As a fallback, on input set
   `style.height = "auto"` and then `style.height = scrollHeight + "px"`.
 - **Keys.**
@@ -170,8 +176,11 @@ are kept, and what the foot and its model indicator show.
     no user-agent sniffing, no viewport width and no setting: a tap means an on-screen keyboard,
     whose Enter key is for lines, and the Send button is right there.
   - `Enter` sends, except in touch mode, where it inserts a newline and Send sends.
-  - `Ctrl+Enter` / `⌘+Enter` always sends, on every device. `Shift+Enter` always inserts a
+  - `Ctrl+Enter` / `⌘+Enter` sends in touch mode too, on every device. `Shift+Enter` always inserts a
     newline.
+  - Neither of them sends, or runs in shell mode, while the key is held down and repeating. Nor for 500 ms after a
+    card's view put text in the box (§chat.transcript-cards/view-api), and not before an `Enter` that was down then has
+    come up. A choice on one of Sova's own cards holds nothing: `Enter` right after it sends.
   - Ignore `Enter` while `event.isComposing` (IME).
   - `enterkeyhint` is "enter" in touch mode and "send" otherwise.
   - **The key hint is in the placeholder** exactly when `Enter` sends (touch mode off): "Enter
@@ -500,10 +509,11 @@ Commands) and took the model trigger and the session's own facts out of the head
 composer is where the session is acted on, and the head is for reading.
 
 **The `plus` button opens a short menu right above itself**, the flyout's **plus** panel, in any
-chat (a watched one included) and at every width, a bottom sheet on a phone. It holds the four
+chat (a watched one included) and at every width, a bottom sheet on a phone. It holds the four of Sova's own
 things you do to a chat that have no button of their own, and they act on the chat the button
 belongs to, even in a workspace whose focused pane is another: **Attach images** first, then
-**Playbooks**, a divider, then **Hide tool calls** and **Hide thinking**. Everything else you can
+**Playbooks**, a divider, then **Hide tool calls** and **Hide thinking**. After them come the rows
+extensions add, each extension's under its own title (§app.extensions/plus-menu). Everything else you can
 run lives in the command palette, which only `Ctrl/⌘+K` opens (§app.command-palette/opening) and
 which still lists these four among its actions (§app.command-palette/rows); undoing the last turn
 is the Timeline's Rewind (§chat.timeline/rewind). The button is the menu's trigger:
@@ -855,8 +865,8 @@ wait for the socket's own word.
 ## §chat.composer/waiting-badge — What's waiting on you, inside the message box
 
 One small badge inside the message box, at its left edge and centred on the last text line, says
-what in this chat waits for your answer: its open alignments (§chat/alignment) and its open option
-cards; its arc says how full the chat's context window is. With one line it is centred on that line, beside the text; as the message grows to more
+what in this chat waits for your answer: its open alignments (§chat/alignment), its open option
+cards, and the cards of an extension that wait for your answer; its arc says how full the chat's context window is. With one line it is centred on that line, beside the text; as the message grows to more
 lines it stays on the bottom one, next to Send, and never rides up with the first. It replaces
 the alignment chip and the Overseer's open-cards chip that used to sit in the
 run-status row, and it adds no row: the run-status row keeps only its other parts, and the box
@@ -897,7 +907,8 @@ wrapped message reads as one column beside it, at the 390px phone width too.
   reads over the ring, counts the open option cards: I, II, III, IV, then V+
   for 5 or more; it is left out at 0. An option card is any open offer card of the session
   (§chat.offers/card), whatever offer the project declared, and in the Overseer's chat any of its
-  open cards (§app.overseer/confirm). It never depends on which offer a card is: there are no
+  open cards (§app.overseer/confirm). An extension's card that is open and takes an answer counts with them
+  while it is a Needs You item (§chat.transcript-cards/answering), so one whose extension is off doesn't. It never depends on which offer a card is: there are no
   per-offer icons.
 - **Only option cards.** With option cards and no open alignment it shows the track, the context
   arc and the numeral: no number, no dots.
@@ -933,7 +944,7 @@ counts its items, with a close button (x), over a backdrop. Escape, a click on t
 the close button close it, and focus goes back to the badge. Below 768px it is the design
 system's bottom sheet, and it fits a 390×844 screen, its list scrolling inside it.
 
-It holds two groups, each a list of bordered cards, and leaves out a group with nothing in it:
+It holds three groups, each a list of bordered cards, and leaves out a group with nothing in it:
 
 - **Option cards.** Each open option card shows its title, its note under it, and its buttons,
   which act exactly as the card in the chat does (§chat.offers/card, §chat.offers/buttons): the
@@ -944,13 +955,16 @@ It holds two groups, each a list of bordered cards, and leaves out a group with 
   confirm; a press answers that row of the card in the chat. A press answers the card in the chat; it never makes a second card. Each also
   has **Show in Chat**, which closes the dialog and jumps to the card. In the Overseer's chat its
   open cards are listed instead, by id and title, with Show in Chat only.
+- **Extension cards.** Each extension's card in this chat that waits for your answer shows its title and "From
+  {extension title}", with **Show in Chat** only, which closes the dialog and jumps to the card. The dialog never
+  answers one. They stand after the option cards, newest first.
 - **Alignments.** Each open alignment shows its title, a meter "{decided}/{total}" of its live
   questions decided, the topic of its next open question ("Next: {topic}"; "All decided" when
   none is open), and only **Show in Chat**, which closes the dialog and jumps to the alignment's
   newest card (§chat.alignment/chip). The dialog never answers an alignment and never draws a
   second copy of its card.
 
-Option cards come first, newest first; alignments in the order the chip's menu listed them, those
+Option cards come first, newest first, then extension cards; alignments last, in the order the chip's menu listed them, those
 with an open question first, each group the last touched first. While the dialog is open its
 counts and cards follow the chat; once nothing is left in it, it says "Nothing is waiting on you
 in this chat." with the close button. Opened from a badge that shows only the context arc (nothing
@@ -1067,7 +1081,7 @@ them. A row shows:
   the merge queue runs the project's tests, a failing check run of the chat's is never that line: it
   is a **caution**, one line under the facts, on a Ready to land row too, its word in the warning
   tone, "Caution: Chat's last test run failed at {sha7}: 1 failing file.", naming the run by the
-  kind it is filed under. A conflict is never the reason: an unmarked
+  kind it is filed under. What extensions say of the marked commit comes in lines after it (§app.extensions/ready-ask). A conflict is never the reason: an unmarked
   branch that conflicts reads Conflicts with {target} ("{n} files") with "Not ready: its chat hasn't
   marked it done". The chat's other work, when there is some, is one quiet muted note under them,
   never the state or the Not ready line, its parts joined with a serial comma and no full stop: "Its
@@ -1234,21 +1248,21 @@ nothing approved after it starts until it lands or you remove it.". Its toast sa
 Commits approves the branch, at the commit the row showed, in that order. On a setup branch whose head has no
 passing dry run, the line under "Land {branch}?" reads "A dry run of {sha} runs first: {why}. Once it
 passes, it lands by itself." in place of the line above, with the same buttons
-(§app.project-setup/land-gate). When the row shows a caution for its chat's own failing check run
-(§chat.worktrees/ready-to-land), the confirmation repeats that line under its own, "Caution: Chat's last test run failed at {sha7}: 1
-failing file.", its first word in the warning tone; it changes neither the buttons nor what Land does. Not Yet, or Escape, puts the row's
+(§app.project-setup/land-gate). When the row shows a caution for its chat's own check run
+(§chat.worktrees/ready-to-land), the confirmation repeats it, "Caution: Chat's last test run failed at {sha7}: 1
+failing file.", its first word in the warning tone, then extensions' lines but a passed one
+(§app.extensions/ready-ask); they change nothing. Not Yet, or Escape, puts the row's
 actions back and queues nothing. When the branch's changed files carry promises, the confirmation
 ends with one line more: "9 of the promises its files carry were checked before this branch; 4 have
 no kept check." It counts those whose kept check is older than the branch's own change to their
 files, and, as its own number, those with no check at all (§tools.spec/kept-check,
 §tools.spec/freshness); a 0 leaves its clause out, and a branch mapping no promise shows no line. It
-is a caution, nothing more: it never holds the branch from Ready to land, never refuses, delays or
-reorders a Land, and adds no question, step or confirmation; the buttons and what Land does are as
-without it. A decision's Land (Out of tries, a fix that needs your OK, Drafts
+is a caution, nothing more: it never holds the branch from Ready to land, never refuses,
+delays or reorders a Land, and adds no question, step or confirmation. A decision's Land (Out of tries, a fix that needs your OK, Drafts
 changed) in the Worktrees modal opens the same confirmation first, its order line saying the order
 it keeps ("It keeps its place, in strict order: nothing approved after it starts until it lands or
 you remove it.", or "It keeps its place in line."); on the queue card and the Merge
-Queue tab's Needs you it acts at once, as before. The ▾ menu stays as it was, a narrow tab distinct
+Queue tab's Needs you it acts at once, as before. The ▾ menu is a narrow tab distinct
 from Land: its items act without this confirmation (Land Without Its Specs… keeps its own question,
 and Discard Branch… its own confirm, §app.merge-queue/discard-branch), but for Land in Strict
 Order, which opens it.
@@ -1263,7 +1277,7 @@ branches in the order they would land, each with its place, "1st", "2nd", …, a
 move is said aloud ("feat/b now lands 1st of 3."), and focus stays on the arrow pressed. Then one
 line naming the order: "Any order: they start in this order, and if one needs a fix, the ones after
 it go first." from Land All, "In order: each one holds the ones after it until it lands or you
-remove it." from Land All in Order. Then, when there are any, "Left out, not ready:" and each row of
+remove it." from Land All in Order. Then each branch whose own Land would repeat lines, with them. Then, when there are any, "Left out, not ready:" and each row of
 real work not ready, "{branch} · {its state word} · {the one thing that keeps it}" ("feat/c ·
 Uncommitted · 3 files not committed"; "feat/d · Not marked done"); rows in line, landed, merged,
 removed or stale are neither listed nor left out. **Not Yet** on the left and **Land {n} Branches**

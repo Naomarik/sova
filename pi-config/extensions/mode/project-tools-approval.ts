@@ -61,8 +61,12 @@ export function approvalsFile(env: NodeJS.ProcessEnv = process.env, agentDir: st
 	return join(env.SOVA_CHAT_STATE_ROOT || join(agentDir, "sova"), APPROVALS_FILE_NAME);
 }
 
-/** The key of a checkout: its real path, so a symlinked path approves the same checkout. */
+/** What starts the key of modes an extension brings (`ext:<extension id>`): a name, never a path. */
+export const EXTENSION_KEY_PREFIX = "ext:";
+
+/** The key of a checkout: its real path, so a symlinked path approves the same checkout. An extension's key is itself. */
 export function projectKey(root: string): string {
+	if (root.startsWith(EXTENSION_KEY_PREFIX)) return root;
 	try {
 		return realpathSync(resolve(root));
 	} catch {
@@ -104,6 +108,15 @@ export function isApproved(root: string, modeId: string, hash: string, file: str
 	return readApprovals(file).approvals[projectKey(root)]?.[modeId]?.some((r) => r.hash === hash) ?? false;
 }
 
+/** Drop every approval kept under `root` (an extension removed). True when there was one. */
+export function forgetApprovals(root: string, file: string = approvalsFile()): boolean {
+	const data = readApprovals(file);
+	if (!(projectKey(root) in data.approvals)) return false;
+	delete data.approvals[projectKey(root)];
+	store(data, file, new Date());
+	return true;
+}
+
 /**
  * Whether the USER (never the Overseer) approved this exact set of a checkout's mode: what a mode's hooks need
  * (§chat.mode-menu/project-mode-hooks). Always for a mode that runs nothing ("").
@@ -118,16 +131,38 @@ export function isApprovedByUser(root: string, modeId: string, hash: string, fil
  * front with the new time, and with the new `by`, except that the Overseer (or any other caller) recording a hash the user
  * already approved keeps it the user's (hooks run only on the user's approval; today's Overseer turn-on records only a
  * hash not yet approved, so this changes nothing it does). Nothing to record for a mode with no tools. Throws on a malformed
- * hash or a failed write: an approval that wasn't stored must not let the mode go on.
+ * hash or a failed write: an approval that wasn't stored must not let the mode go on. Returns the record it wrote.
  */
-export function recordApproval(root: string, modeId: string, hash: string, by: ApprovalBy, file: string = approvalsFile(), now: Date = new Date()): void {
-	if (hash === "") return;
+export function recordApproval(root: string, modeId: string, hash: string, by: ApprovalBy, file: string = approvalsFile(), now: Date = new Date()): ApprovalRecord | undefined {
+	if (hash === "") return undefined;
 	if (!HASH.test(hash)) throw new Error(`not a tools hash: ${JSON.stringify(hash)}`);
 	const data = readApprovals(file);
 	const modes = (data.approvals[projectKey(root)] ??= {});
 	const had = (modes[modeId] ?? []).find((r) => r.hash === hash);
 	const rest = (modes[modeId] ?? []).filter((r) => r.hash !== hash);
-	modes[modeId] = [{ hash, by: had?.by === "user" ? "user" : by, at: now.toISOString() }, ...rest].slice(0, APPROVALS_KEPT);
+	const mine: ApprovalRecord = { hash, by: had?.by === "user" ? "user" : by, at: now.toISOString() };
+	modes[modeId] = [mine, ...rest].slice(0, APPROVALS_KEPT);
+	store(data, file, now);
+	return mine;
+}
+
+/** Put the approvals under `root` back as `was` once `ours` were recorded, or all were dropped. One somebody else recorded meanwhile stays. */
+export function putBackApprovals(root: string, was: Readonly<Record<string, readonly ApprovalRecord[]>>, ours: readonly ApprovalRecord[], file: string = approvalsFile()): void {
+	const data = readApprovals(file);
+	const now = data.approvals[projectKey(root)] ?? {};
+	const same = (a: ApprovalRecord) => (b: ApprovalRecord) => a.hash === b.hash && a.by === b.by && a.at === b.at;
+	const back: Record<string, ApprovalRecord[]> = {};
+	for (const id of new Set([...Object.keys(was), ...Object.keys(now)])) {
+		const before = was[id] ?? [];
+		const theirs = (now[id] ?? []).filter((r) => !before.some(same(r)) && !ours.some(same(r)));
+		const list = [...theirs, ...before.filter((r) => !theirs.some((t) => t.hash === r.hash))].slice(0, APPROVALS_KEPT);
+		if (list.length) back[id] = list;
+	}
+	data.approvals[projectKey(root)] = back;
+	store(data, file, new Date());
+}
+
+function store(data: ApprovalsData, file: string, now: Date): void {
 	mkdirSync(dirname(file), { recursive: true });
 	const tmp = `${file}.${process.pid}.${now.getTime()}.${Math.random().toString(36).slice(2)}.tmp`;
 	writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });

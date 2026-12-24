@@ -3,7 +3,7 @@
 // idle session reads as idle; the live-record cases drop a presence file with an alive foreign
 // pid (1) into the temp live dir and remove it after.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -371,4 +371,15 @@ describe("create route: an Overseer's start on this computer's default", () => {
     assert.ok(picked.status < 300, `the pick took (${picked.status}: ${await picked.text()})`);
     assert.equal(defaultNotAppliedOf(path), undefined);
   });
+});
+
+test("fork route: an extension's check chat is refused: its copy would be one too, in no list", async () => {
+  const { checkSnapshot } = await import("./check-chats");
+  const [head, ...rest] = conversation("src-check");
+  const path = source([head!, line({ type: "custom", id: "p1", parentId: null, timestamp: ts(0), customType: "sova-profile", data: { v: 1, profile: checkSnapshot({ id: "boxes", title: "Boxes" }, { remove: [] }), by: "start" } }), ...rest]);
+  const before = readdirSync(sessionsDir).length;
+  const r = await post({ path, entryId: "a1" });
+  assert.equal(r.status, 400);
+  assert.equal(((await r.json()) as { error: string }).error, "That is an extension's check chat: nothing is sent to it.");
+  assert.equal(readdirSync(sessionsDir).length, before);
 });

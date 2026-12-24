@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch, untrack } from "solid-js";
+import { type Accessor, createEffect, createMemo, createSignal, For, type JSX, lazy, on, onCleanup, onMount, Show, Suspense, untrack, useContext } from "solid-js";
 import type { LightTranscript, SessionInsight, SessionSummary, TranscriptItem, WorkerInfo } from "../../shared/protocol";
 import { fetchTranscriptLight } from "../lib/api";
 import { lightAsk, mergeLight, type LightHeld } from "../lib/light-rows";
@@ -9,10 +9,16 @@ import { capTitle, workerLabel, workerTeam } from "../lib/workers";
 import { latestOnly } from "../lib/latest-only";
 import type { RewindControl } from "../lib/inputs";
 import { paneShares } from "../lib/pane-shares";
+import { extTabId, isExtTabId, type ExtTabId } from "../lib/ext-tab-id";
+import { hostOf } from "../lib/mesh";
+import { extensionTabOpening, extensionTabTaken } from "../lib/open-extension-tab";
+import { type BuiltInTabId, keptTab, openingTab, type PaneTab, TABS, type TabId, tabName } from "../lib/pane-tabs";
+import { ExtensionsContext } from "../lib/reply-place";
+import { createSessionExtTabs } from "../lib/session-ext-tab";
 import { followSavedRows, savedRows } from "../lib/saved-rows";
-import { openingTab, TABS, type TabId } from "../lib/pane-tabs";
 import { RemotePaneStatus } from "./RemoteStatus";
 import { ContextTab } from "./ContextTab";
+import { SessionExtTabFrame } from "./SessionExtTab";
 import { SessionDetails, SharingSection } from "./SessionDetails";
 import { MemoryOutlineSection } from "./MemoryOutline";
 import { SessionTimeline } from "./SessionTimeline";
@@ -40,15 +46,28 @@ export interface PaneInsight {
 
 export type { TabId };
 
+const sameIds = (a: readonly TabId[], b: readonly TabId[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+/** A tab's element id (`ext:notes` → `session-tab-ext-notes`). */
+const elementId = (id: TabId): string => `session-tab-${id.replace(":", "-")}`;
+
+/** A tab of the strip with what it draws: Sova's own and an extension's are the same thing to the pane. */
+interface PaneEntry extends PaneTab {
+  /** Its panel; `shown` false only for one that is kept. */
+  draw(shown: Accessor<boolean>): JSX.Element;
+  /** Once chosen, its panel stays while the pane is open, hidden behind the others; else it is drawn anew each time. */
+  keep?: true;
+}
+
 /**
  * The session detail pane: a head, a tab strip, and one tab's panel. Session is what the session
  * is (SessionDetails), with its share links as its last section; Timeline is the session's one time
  * axis; Agents is the subagents pane it grew out of; Usage is what the session has spent
  * (SessionUsage); Time Spent is where your time and the agent's went (TimeSpent); Context is what
  * fills its window now (ContextTab); Spec is how this session used the spec (SessionSpec); Gallery
- * is what this chat showed or made, by kind (SessionGallery). The tab is kept per session path; with
+ * is what this chat showed or made, by kind (SessionGallery). After these eight come the tabs extensions
+ * add for this session (lib/session-ext-tab), entries of the same list. The tab is kept per session path; with
  * none kept, it opens on Agents while a worker is working, else on Session — never on Usage, which
- * its tab and the head's token chip open, nor on Time Spent, Context or Spec. Read-only throughout,
+ * its tab and the head's token chip open, nor on Time Spent, Context, Spec or an extension's. Read-only throughout,
  * except the Timeline's rewind, which goes through the chat.
  */
 export function SessionPane(props: {
@@ -122,15 +141,160 @@ export function SessionPane(props: {
   const total = () => headChipSpend(spend.data(), sid());
   // Settled once, on open: a default that followed the working count would move the tab under
   // the reader when the last worker finished.
-  const fallback: TabId = untrack(working) > 0 ? "agents" : "session";
-  const tab = (): TabId => openingTab(activeTab(props.path), fallback);
+  const fallback: BuiltInTabId = untrack(working) > 0 ? "agents" : "session";
 
-  // The Gallery follows a run as it goes: while it is on screen, a reply or a tool finishing in the chat reads the
-  // rows after the last one held. The other tabs wait for the run to settle (insight.changed), as they always have.
+  /** What each of Sova's own tabs draws. */
+  const panels: Record<BuiltInTabId, () => JSX.Element> = {
+    session: () => (
+      <SessionTab
+        path={props.path}
+        insight={props.insight}
+        summary={props.summary}
+        items={items()}
+        now={props.now}
+        onArchiveChanged={props.onArchiveChanged}
+        onGroupsChanged={props.onGroupsChanged}
+        onClose={props.onClose}
+        sharing={sharing}
+      />
+    ),
+    timeline: () => (
+      <SessionTimeline
+        path={props.path}
+        items={items()}
+        outline={props.insight.data?.outline ?? null}
+        outlines={props.insight.data?.outlines}
+        rewinds={props.insight.data?.rewinds}
+        workers={props.insight.data?.workerHistory}
+        rewound={props.rewound}
+        summary={props.summary}
+        rewind={props.rewind}
+        inputsOnly={props.inputsOnly ?? false}
+        onInputsOnly={(on) => props.onInputsOnly?.(on)}
+        pending={props.insight.pending}
+        now={props.now}
+        onReload={loadItems}
+        onClose={props.onClose}
+      />
+    ),
+    time: () => (
+      <div class="session-panel-scroll" tabindex="0">
+        <TimeSpentTab path={props.path} />
+      </div>
+    ),
+    agents: () => (
+      <SubagentPane
+        path={props.path}
+        chatWorkers={props.chatWorkers}
+        insight={props.insight}
+        selected={props.selected}
+        onSelect={props.onSelect}
+        view={agentsView()}
+        onView={setAgentsView}
+        overseer={!!props.summary?.overseer}
+        spend={spend.data()}
+      />
+    ),
+    usage: () => (
+      <SessionUsageTab spend={spend} workers={workers()} />
+    ),
+    context: () => (
+      <ContextTab path={props.path} workers={workers()} teams={props.insight.data?.teams} changed={props.insight.changed} skills={props.insight.data?.skills} workerSkills={props.insight.data?.workerSkills} />
+    ),
+    spec: () => (
+      <Suspense fallback={null}>
+        <SessionSpec
+          path={props.path}
+          now={props.now}
+          changed={props.insight.changed}
+          rewound={props.rewound?.path === props.path ? props.rewound.changed : undefined}
+          workers={workers()}
+        />
+      </Suspense>
+    ),
+    gallery: () => (
+      <Suspense fallback={null}>
+        <SessionGallery
+          path={props.path}
+          items={items()}
+          failed={itemsFailed()}
+          explanations={props.insight.data?.explanations ?? []}
+          pending={props.insight.pending}
+          summary={props.summary}
+          workers={workers().length > 0}
+          now={props.now}
+          onClose={props.onClose}
+        />
+      </Suspense>
+    ),
+  };
+  const builtIns: readonly PaneEntry[] = TABS.map((t) => ({ ...t, draw: panels[t.id] }));
+
+  /** The browser's tab is in sight. */
   const [pageSeen, setPageSeen] = createSignal(!document.hidden);
   const hearPage = () => setPageSeen(!document.hidden);
   document.addEventListener("visibilitychange", hearPage);
   onCleanup(() => document.removeEventListener("visibilitychange", hearPage));
+
+  /** The tabs extensions add for this session, each as it answers: the pane never waits for one. */
+  const extensions = useContext(ExtensionsContext);
+  const extTabs = createSessionExtTabs({ session: sid, local: () => !hostOf(props.path), extensions });
+  /** The strip, one list: Sova's eight, then the extensions'. */
+  const strip = createMemo((): readonly PaneEntry[] => [
+    ...builtIns,
+    ...extTabs.tabs().map((t): PaneEntry => ({
+      id: t.id,
+      label: t.label,
+      from: t.title,
+      keep: true,
+      draw: (shown) => {
+        // The newest answer's name; the last one while the tab is on its way out.
+        const now = createMemo((was: typeof t) => extTabs.tabs().find((x) => x.id === t.id) ?? was, t);
+        return <SessionExtTabFrame tab={now()} path={props.path} session={sid()} summary={props.summary} shown={shown()} dev={!!extensions()?.find((e) => e.id === t.extension)?.dev} seen={pageSeen()} />;
+      },
+    })),
+  ]);
+  const entryOf = (id: TabId) => strip().find((t) => t.id === id);
+  const nameOf = (id: TabId) => {
+    const t = entryOf(id);
+    return t && tabName(t);
+  };
+  const ids = createMemo(() => strip().map((t) => t.id), [], { equals: sameIds });
+  const tab = createMemo((): TabId => openingTab(activeTab(props.path), fallback, strip()));
+  /** The panels in the page: the shown tab's, and each kept one chosen since the pane opened, while the strip has it. */
+  const drawn = createMemo<TabId[]>((before) => strip().filter((t) => t.id === tab() || (t.keep && before.includes(t.id))).map((t) => t.id), [], { equals: sameIds });
+
+  /** The pane was showing this extension's tab. */
+  let wasOn: ExtTabId | null = null;
+  /** The last opening this pane asked the extension about, so it asks once for each. */
+  let askedFor = untrack(extensionTabOpening);
+  // A choice of an extension's tab stands while its answer may still come. Once there is no such tab, it is dropped: a
+  // pane that was showing it goes to Session, one that never had it opens as if none were kept.
+  createEffect(() => {
+    const kept = keptTab(activeTab(props.path));
+    if (kept === null || !isExtTabId(kept)) {
+      wasOn = null;
+      return;
+    }
+    if (extTabs.tabs().some((t) => t.id === kept)) {
+      wasOn = kept;
+      return;
+    }
+    if (extTabs.pending(kept)) return;
+    const opening = extensionTabOpening();
+    if (opening?.path === props.path) {
+      // Asked for by a button beside the chat: the extension may have one to give by now.
+      const again = opening !== askedFor && extTabId(opening.extension) === kept;
+      askedFor = opening;
+      if (again && extTabs.ask(opening.extension)) return;
+      extensionTabTaken();
+    }
+    setActiveTab(props.path, wasOn === kept ? "session" : fallback);
+    wasOn = null;
+  });
+
+  // The Gallery follows a run as it goes: while it is on screen, a reply or a tool finishing in the chat reads the
+  // rows after the last one held. The other tabs wait for the run to settle (insight.changed), as they always have.
   const saves = followSavedRows({ saved: () => savedRows(props.path), watched: () => tab() === "gallery" && pageSeen(), read: () => itemReads.trigger() });
 
   /** The Agents tab's half in a narrow pane (list or one worker), kept across tab switches for
@@ -140,10 +304,20 @@ export function SessionPane(props: {
   createEffect(() => props.onTab?.(tab()));
   onCleanup(() => props.onTab?.(null));
 
-  const tabEls: HTMLButtonElement[] = [];
+  /** Each tab's button, by its id: the strip grows as extensions answer. */
+  const tabEls = new Map<TabId, HTMLButtonElement>();
   // The strip scrolls sideways in a narrow pane: keep the tab showing, on open and on every change,
   // so a tab a door opened (Gallery, Usage) is never off the end of the strip.
-  createEffect(() => tabEls[TABS.findIndex((t) => t.id === tab())]?.scrollIntoView({ inline: "nearest", block: "nearest" }));
+  createEffect(() => tabEls.get(tab())?.scrollIntoView({ inline: "nearest", block: "nearest" }));
+  // An extension's tab comes and goes on its own: focus that stood on the tab before it, or in a panel that went with
+  // it, follows to the tab showing now. Focus anywhere else stays.
+  createEffect(
+    on(tab, (now, before) => {
+      if (before === undefined || !(isExtTabId(now) || isExtTabId(before))) return;
+      const at = document.activeElement;
+      if (!at || at === document.body || at === tabEls.get(before)) tabEls.get(now)?.focus();
+    }),
+  );
   let aside!: HTMLElement;
   onMount(() =>
     queueMicrotask(() => {
@@ -154,7 +328,7 @@ export function SessionPane(props: {
               .map((q) => aside.querySelector<HTMLElement>(q))
               .find((el) => el?.checkVisibility())
           : null;
-      (row ?? tabEls[TABS.findIndex((t) => t.id === tab())])?.focus();
+      (row ?? tabEls.get(tab()))?.focus();
     }),
   );
 
@@ -165,12 +339,12 @@ export function SessionPane(props: {
   };
   /** Left/Right move focus along the strip (wrapping), Home/End jump; Enter or Space selects. */
   const onTabKey = (e: KeyboardEvent, i: number) => {
-    const last = TABS.length - 1;
+    const last = ids().length - 1;
     const next =
       e.key === "ArrowRight" ? (i === last ? 0 : i + 1) : e.key === "ArrowLeft" ? (i === 0 ? last : i - 1) : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
     if (next < 0) return;
     e.preventDefault();
-    tabEls[next]?.focus();
+    tabEls.get(ids()[next]!)?.focus();
   };
 
   trackSessionPane(props.path, () => aside);
@@ -205,111 +379,36 @@ export function SessionPane(props: {
       {/* Named apart from the landmark: both saying "Session detail" made a reader announce the
           same name twice, nesting into itself. */}
       <div class="tabs session-tabs" role="tablist" aria-label="Session detail tabs">
-        <For each={TABS}>
-          {(t, i) => (
+        <For each={ids()}>
+          {(id, i) => (
             <button
               type="button"
               role="tab"
-              class={tab() === t.id ? "tab tab-active" : "tab"}
-              id={`session-tab-${t.id}`}
-              aria-selected={tab() === t.id ? "true" : "false"}
-              aria-controls={tab() === t.id ? "session-tabpanel" : undefined}
-              tabindex={tab() === t.id ? 0 : -1}
-              ref={(el) => (tabEls[i()] = el)}
-              title={i() < 8 ? withKey(t.label, `details.tab${i() + 1}` as DetailsTabKeyId) : t.label}
-              onClick={() => setActiveTab(props.path, t.id)}
+              class={tab() === id ? "tab tab-active" : "tab"}
+              id={elementId(id)}
+              aria-selected={tab() === id ? "true" : "false"}
+              aria-controls={tab() === id ? "session-tabpanel" : undefined}
+              aria-label={i() < TABS.length ? undefined : nameOf(id)}
+              tabindex={tab() === id ? 0 : -1}
+              ref={(el) => {
+                tabEls.set(id, el);
+                onCleanup(() => {
+                  tabEls.delete(id);
+                  // Its tab went while it held focus, chosen or not: to the tab showing, so the keys stay the pane's.
+                  if (document.activeElement === el) queueMicrotask(() => aside.isConnected && document.activeElement === document.body && tabEls.get(tab())?.focus());
+                });
+              }}
+              title={i() < TABS.length ? withKey(TABS[i()]!.label, `details.tab${i() + 1}` as DetailsTabKeyId) : nameOf(id)}
+              onClick={() => setActiveTab(props.path, id)}
               onKeyDown={(e) => onTabKey(e, i())}
             >
-              {t.label}
+              {entryOf(id)?.label}
             </button>
           )}
         </For>
       </div>
-      <div class="session-panel" role="tabpanel" id="session-tabpanel" aria-labelledby={`session-tab-${tab()}`}>
-        <Switch>
-          <Match when={tab() === "session"}>
-            <SessionTab
-              path={props.path}
-              insight={props.insight}
-              summary={props.summary}
-              items={items()}
-              now={props.now}
-              onArchiveChanged={props.onArchiveChanged}
-              onGroupsChanged={props.onGroupsChanged}
-              onClose={props.onClose}
-              sharing={sharing}
-            />
-          </Match>
-          <Match when={tab() === "timeline"}>
-            <SessionTimeline
-              path={props.path}
-              items={items()}
-              outline={props.insight.data?.outline ?? null}
-              outlines={props.insight.data?.outlines}
-              rewinds={props.insight.data?.rewinds}
-              workers={props.insight.data?.workerHistory}
-              rewound={props.rewound}
-              summary={props.summary}
-              rewind={props.rewind}
-              inputsOnly={props.inputsOnly ?? false}
-              onInputsOnly={(on) => props.onInputsOnly?.(on)}
-              pending={props.insight.pending}
-              now={props.now}
-              onReload={loadItems}
-              onClose={props.onClose}
-            />
-          </Match>
-          <Match when={tab() === "time"}>
-            <div class="session-panel-scroll" tabindex="0">
-              <TimeSpentTab path={props.path} />
-            </div>
-          </Match>
-          <Match when={tab() === "agents"}>
-            <SubagentPane
-              path={props.path}
-              chatWorkers={props.chatWorkers}
-              insight={props.insight}
-              selected={props.selected}
-              onSelect={props.onSelect}
-              view={agentsView()}
-              onView={setAgentsView}
-              overseer={!!props.summary?.overseer}
-              spend={spend.data()}
-            />
-          </Match>
-          <Match when={tab() === "usage"}>
-            <SessionUsageTab spend={spend} workers={workers()} />
-          </Match>
-          <Match when={tab() === "context"}>
-            <ContextTab path={props.path} workers={workers()} teams={props.insight.data?.teams} changed={props.insight.changed} skills={props.insight.data?.skills} workerSkills={props.insight.data?.workerSkills} />
-          </Match>
-          <Match when={tab() === "spec"}>
-            <Suspense fallback={null}>
-              <SessionSpec
-                path={props.path}
-                now={props.now}
-                changed={props.insight.changed}
-                rewound={props.rewound?.path === props.path ? props.rewound.changed : undefined}
-                workers={workers()}
-              />
-            </Suspense>
-          </Match>
-          <Match when={tab() === "gallery"}>
-            <Suspense fallback={null}>
-              <SessionGallery
-                path={props.path}
-                items={items()}
-                failed={itemsFailed()}
-                explanations={props.insight.data?.explanations ?? []}
-                pending={props.insight.pending}
-                summary={props.summary}
-                workers={workers().length > 0}
-                now={props.now}
-                onClose={props.onClose}
-              />
-            </Suspense>
-          </Match>
-        </Switch>
+      <div class="session-panel" role="tabpanel" id="session-tabpanel" aria-labelledby={elementId(tab())}>
+        <For each={drawn()}>{(id) => entryOf(id)!.draw(() => tab() === id)}</For>
       </div>
     </aside>
   );

@@ -1,10 +1,590 @@
 {
+  "§chat.mode-menu/extension-mode-owner": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "849fb091aaa23a206cccd6da39382389bf84c508f41bd41161ecc31167755f55",
+    "wordsSha256": "585636111c13321114863bd4efc7002f2fe5484da6b2726f9854aa8a76e6cafe",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/project-format.ts",
+        "state": "present",
+        "sha256": "850581303a8b8bf9b4945e12201f1a9286fac2df5e08be7a02a87a7791a7b86d"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.test.ts",
+        "state": "present",
+        "sha256": "d4236e8d9c999c68fb20b0b2dbf17f1c2c1d48371b3b6800c4ab5c7b07aeccf2"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.ts",
+        "state": "present",
+        "sha256": "19bd7eaa690e54d58fe9403e6e84ab76d9ec4c5c10afc65cd109e99b6d692873"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-mode-approvals.ts",
+        "state": "present",
+        "sha256": "7059c0f9606877eb32fc3c8882b8db0565d7f5d90cc991df5c3329eb86018403"
+      },
+      {
+        "path": "server/mode-commands.ts",
+        "state": "present",
+        "sha256": "7cab6832b51ac8a09e6d632b612cab937f7f2d0b14fa1c98045e84adf2251563"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/extension-modes-chat.integration.test.ts",
+        "state": "present",
+        "sha256": "e83028dc76e7cff2faae872f92bb3e32ea8f318dcbb270e3a47c1057348bf09d"
+      },
+      {
+        "path": "server/modes/extension-modes-in-force.integration.test.ts",
+        "state": "present",
+        "sha256": "7c52cd3315fbf7467f79909654a1d97e734a80cdb015b7e59b0bb86302e09d6c"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "server/modes/personal.ts",
+        "state": "present",
+        "sha256": "ac0d6496eceafdf7a5c73eee9004fa6924d43374a86186bbb20ac5efce440ef5"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2"
+      }
+    ],
+    "note": "Compared the whole text with the code. Integration tests move the extension with an open chat, a reopened one and a running helper, and check that a project's mode of the same id never takes its place. Only read in the code: what an older Sova does with such a chat. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.mode-menu/extension-mode-removed": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "5741e95a4c525020bb8d223209be99c2bc57db0ad6fd5da0cc5226f241373865",
+    "wordsSha256": "fdcec0f34e3aad0bd2c0bdea649eb8ed751cd75dfd7fd40f66b87549de769e63",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/chat-handle-remote.ts",
+        "state": "present",
+        "sha256": "3e0c7ee96bacededfc2e50c62ee71a324c7515711d74d71b23e8d09e23fdbcd7"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "05b7cf3b6d58e660d7364bfae092abe8fbad27537e210793ff149fa85d59fa4d"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "aed9a5bba31301f637dfa4c2c34b456d14f1797fc99d04820d586ee50f90e91a"
+      },
+      {
+        "path": "server/chat-runtime/methods.ts",
+        "state": "present",
+        "sha256": "f41d0100f9b30f7ad49f85e1e1ec173bb289a6d34e806c202b59cb6b180c32ab"
+      },
+      {
+        "path": "server/edit-ask-with-ext-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "85f6cd46ec27c5e946e79f9694cfd4f073c768124bdbb0be0e37aa618228d841"
+      },
+      {
+        "path": "server/extension-loader.test.ts",
+        "state": "present",
+        "sha256": "d33145f91d90faf968f50920a6a0a1206d61a9cb5cec81244f1c8256b89732be"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-mode-approvals.ts",
+        "state": "present",
+        "sha256": "7059c0f9606877eb32fc3c8882b8db0565d7f5d90cc991df5c3329eb86018403"
+      },
+      {
+        "path": "server/harness/pi/modes-project-tools-worker.ts",
+        "state": "present",
+        "sha256": "e694c23d58d6d95fd3cd86a80cc8075a7d217b229adb89a2189191379614125e"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/extension-modes-chat.integration.test.ts",
+        "state": "present",
+        "sha256": "e83028dc76e7cff2faae872f92bb3e32ea8f318dcbb270e3a47c1057348bf09d"
+      },
+      {
+        "path": "server/modes/extension-modes-in-force.integration.test.ts",
+        "state": "present",
+        "sha256": "7c52cd3315fbf7467f79909654a1d97e734a80cdb015b7e59b0bb86302e09d6c"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "server/modes/registry.ts",
+        "state": "present",
+        "sha256": "3e58235dd28818e30dbd827cf8bcfe0c746b53fcecb457f91a78f51a793805bb"
+      },
+      {
+        "path": "server/overseer-tools.test.ts",
+        "state": "present",
+        "sha256": "65febb0834319b99ad9782f02b0a6d41ee9b175f5544cb0eb27b9c6f760a25b5"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "a1732327ea503b76360c5923a8113c621201a72bcb6fd81faa92c68d481a80bf"
+      },
+      {
+        "path": "server/project-mode-menu.test.ts",
+        "state": "present",
+        "sha256": "15dc7ba1fef4021368b8249528a3c60ecee67e4e83781669a51bef85bdfca7a4"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2"
+      },
+      {
+        "path": "server/project-modes-chat.test.ts",
+        "state": "present",
+        "sha256": "56f6e917696ac5dc6de6fbaffbe07f5642b5e50d7609be89a38409e9b3ec4d2a"
+      },
+      {
+        "path": "shared/chat-runtime-wire.ts",
+        "state": "present",
+        "sha256": "fa226d50d2a73b0dccfdfb0cb7e36bbfc93a3da47677923822cd228ec7be87f6"
+      },
+      {
+        "path": "shared/chat-runtime.ts",
+        "state": "present",
+        "sha256": "003b6bae1b8dd89918c19b838dacd271be4b2f712b589e98206435701cea2b5c"
+      },
+      {
+        "path": "shared/project-modes.ts",
+        "state": "present",
+        "sha256": "b264f1bc48387e47ea69bb3e5200ec19dc757d1020200bec99bf2a436ef7cd67"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
+      },
+      {
+        "path": "src/lib/follow-extension-modes.browser.test.ts",
+        "state": "present",
+        "sha256": "dd9a976139d250ad0248ecb6f2ac12cea957cba4b4db54fbdff4a0ca0f75462d"
+      },
+      {
+        "path": "src/lib/follow-extension-modes.ts",
+        "state": "present",
+        "sha256": "bb6e01d6ee22ddbd4d2495cd716bbf601e75eaa4d813ec1b9ef9d960442f6c31"
+      },
+      {
+        "path": "src/lib/mode-menu.test.ts",
+        "state": "present",
+        "sha256": "789d8e9a8a1d55abeecb2b557b4af97188a2745d384617a210c2c4d4b51c5623"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b"
+      }
+    ],
+    "note": "Compared the whole text with the code. An integration test runs 22 things that can happen to the extension, each in an open, a reopened and a forked chat. Others cover one approval bringing the mode back in two chats, and a Remove during a reply. A new one covers that the page of another open chat hears of that approval at once. Only read in the code: a sleeping chat's button. Not tried: a chat moved to another computer, two processes writing approvals at once. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.mode-menu/extension-mode-updates": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "6f0be6d1207f0321b57df42ae9d4e64a3db9e24251ebdd12c037d4c37365c16d",
+    "wordsSha256": "6354e0f380c44e9ad0408f207a8683a68ef921ec78e45b102ffcb877424c62b7",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/project-tools-approval.ts",
+        "state": "present",
+        "sha256": "a20711a5767a6c869cd297e4755953d45aa84652e259194cf85e8776a651a7a3"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.test.ts",
+        "state": "present",
+        "sha256": "d4236e8d9c999c68fb20b0b2dbf17f1c2c1d48371b3b6800c4ab5c7b07aeccf2"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.ts",
+        "state": "present",
+        "sha256": "19bd7eaa690e54d58fe9403e6e84ab76d9ec4c5c10afc65cd109e99b6d692873"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "641a6f5705fc3b6b17b7873b8be72de18cdef5679bf37090f5c917035416faed"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/edit-ask-with-ext-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "85f6cd46ec27c5e946e79f9694cfd4f073c768124bdbb0be0e37aa618228d841"
+      },
+      {
+        "path": "server/extension-dev.ts",
+        "state": "present",
+        "sha256": "b8cfd3e6116b8f77d9eaf807f50fa75d8b52e73180acd6af9d271f5a85eaef0a"
+      },
+      {
+        "path": "server/extension-fingerprint.ts",
+        "state": "present",
+        "sha256": "d8e11de6d8c6942ebac601dc2056fc67c1cd564df5901d11f7791d4d56b500ac"
+      },
+      {
+        "path": "server/extension-gate.ts",
+        "state": "present",
+        "sha256": "30eed58eca2ef12385b0c9b5f6283ac5fb7d4bf8cc73efb557e3b9d6059599f6"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-mode-approvals.ts",
+        "state": "present",
+        "sha256": "7059c0f9606877eb32fc3c8882b8db0565d7f5d90cc991df5c3329eb86018403"
+      },
+      {
+        "path": "server/extension-update-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f90bbdc2afe81d936f966e2a1cc5d8d5a9664288e63bb3d71b88a15066538ac9"
+      },
+      {
+        "path": "server/harness/pi/modes-project-tools-worker.ts",
+        "state": "present",
+        "sha256": "e694c23d58d6d95fd3cd86a80cc8075a7d217b229adb89a2189191379614125e"
+      },
+      {
+        "path": "server/mode-commands.ts",
+        "state": "present",
+        "sha256": "7cab6832b51ac8a09e6d632b612cab937f7f2d0b14fa1c98045e84adf2251563"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/extension-modes-chat.integration.test.ts",
+        "state": "present",
+        "sha256": "e83028dc76e7cff2faae872f92bb3e32ea8f318dcbb270e3a47c1057348bf09d"
+      },
+      {
+        "path": "server/modes/extension-modes-dev.integration.test.ts",
+        "state": "present",
+        "sha256": "8d092abde3bffa10e13867aea161033925348b618a3df5abe1edd3e5177967a0"
+      },
+      {
+        "path": "server/modes/extension-modes-in-force.integration.test.ts",
+        "state": "present",
+        "sha256": "7c52cd3315fbf7467f79909654a1d97e734a80cdb015b7e59b0bb86302e09d6c"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "server/modes/registry.ts",
+        "state": "present",
+        "sha256": "3e58235dd28818e30dbd827cf8bcfe0c746b53fcecb457f91a78f51a793805bb"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2"
+      },
+      {
+        "path": "shared/extension-loader.ts",
+        "state": "present",
+        "sha256": "36957dd176815f48e299ce67db66b11cdc44c90659f4c50bc9a6da5734749306"
+      },
+      {
+        "path": "shared/project-modes.ts",
+        "state": "present",
+        "sha256": "b264f1bc48387e47ea69bb3e5200ec19dc757d1020200bec99bf2a436ef7cd67"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "53eb0bed16c7dd810654661d5952fa8384657db208f6f7c5027321211cf8b0a9"
+      },
+      {
+        "path": "src/lib/follow-extension-modes.browser.test.ts",
+        "state": "present",
+        "sha256": "dd9a976139d250ad0248ecb6f2ac12cea957cba4b4db54fbdff4a0ca0f75462d"
+      },
+      {
+        "path": "src/lib/follow-extension-modes.ts",
+        "state": "present",
+        "sha256": "bb6e01d6ee22ddbd4d2495cd716bbf601e75eaa4d813ec1b9ef9d960442f6c31"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b"
+      }
+    ],
+    "note": "Compared the whole text with the code. Integration tests cover an update with and without the same form of a tool, off and on, an update without the mode, and development mode. A new browser test covers that the mode button drops the name when the extension goes off and shows it again when it is back. Not tried: a chat moved to another computer, two processes writing approvals at once, a slow disk. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.mode-menu/extension-modes": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "ce0490f58ae676b74232283292983eb763de98c89e2bfd68f6a3c7129b40a058",
+    "wordsSha256": "dcb196eb93960e7254b25cb85b195c17723b7f6fba1fc08b6d141ece2e876923",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-format.ts",
+        "state": "present",
+        "sha256": "850581303a8b8bf9b4945e12201f1a9286fac2df5e08be7a02a87a7791a7b86d"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools-approval.ts",
+        "state": "present",
+        "sha256": "a20711a5767a6c869cd297e4755953d45aa84652e259194cf85e8776a651a7a3"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/edit-ask-with-ext-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "85f6cd46ec27c5e946e79f9694cfd4f073c768124bdbb0be0e37aa618228d841"
+      },
+      {
+        "path": "server/extension-description.ts",
+        "state": "present",
+        "sha256": "57cdd21d005ba50164518df29c1fe36a3f281c14d7b75fd435e3f36a4c44b73f"
+      },
+      {
+        "path": "server/extension-fingerprint.ts",
+        "state": "present",
+        "sha256": "d8e11de6d8c6942ebac601dc2056fc67c1cd564df5901d11f7791d4d56b500ac"
+      },
+      {
+        "path": "server/extension-folder.ts",
+        "state": "present",
+        "sha256": "6bf585b863e483f720b9fc2554bb2ddc10159acfe1eacaf38498b37d159b7290"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-mode-approvals.ts",
+        "state": "present",
+        "sha256": "7059c0f9606877eb32fc3c8882b8db0565d7f5d90cc991df5c3329eb86018403"
+      },
+      {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
+      },
+      {
+        "path": "server/extension-update-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f90bbdc2afe81d936f966e2a1cc5d8d5a9664288e63bb3d71b88a15066538ac9"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "1001c396c6b2d301354835f18744c7689be0d0c81465dd829c0e8fe3ec10a6de"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/extension-modes-chat.integration.test.ts",
+        "state": "present",
+        "sha256": "e83028dc76e7cff2faae872f92bb3e32ea8f318dcbb270e3a47c1057348bf09d"
+      },
+      {
+        "path": "server/modes/extension-modes-in-force.integration.test.ts",
+        "state": "present",
+        "sha256": "7c52cd3315fbf7467f79909654a1d97e734a80cdb015b7e59b0bb86302e09d6c"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "server/modes/personal.ts",
+        "state": "present",
+        "sha256": "ac0d6496eceafdf7a5c73eee9004fa6924d43374a86186bbb20ac5efce440ef5"
+      },
+      {
+        "path": "server/modes/registry.ts",
+        "state": "present",
+        "sha256": "3e58235dd28818e30dbd827cf8bcfe0c746b53fcecb457f91a78f51a793805bb"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
+      },
+      {
+        "path": "shared/extension-loader.ts",
+        "state": "present",
+        "sha256": "36957dd176815f48e299ce67db66b11cdc44c90659f4c50bc9a6da5734749306"
+      },
+      {
+        "path": "shared/project-modes.ts",
+        "state": "present",
+        "sha256": "b264f1bc48387e47ea69bb3e5200ec19dc757d1020200bec99bf2a436ef7cd67"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "site/src/content/docs/modes/project-modes.md",
+        "state": "present",
+        "sha256": "f6394abc82848d10e89c918787dc072ac002ab3ec1b786e86ef5be1ce284ec19"
+      },
+      {
+        "path": "src/components/ExtensionsSettings.tsx",
+        "state": "present",
+        "sha256": "2700882658dc8e9f3aee9799f2ac9097ccbd49ead3b5d28f5dec602083b64eb3"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
+      },
+      {
+        "path": "src/lib/extensions-settings.test.ts",
+        "state": "present",
+        "sha256": "564e967a519c72040becca1aa5c1f5905373bb37522102d90b5089e08f839cfa"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "53eb0bed16c7dd810654661d5952fa8384657db208f6f7c5027321211cf8b0a9"
+      },
+      {
+        "path": "src/lib/mode-menu.test.ts",
+        "state": "present",
+        "sha256": "789d8e9a8a1d55abeecb2b557b4af97188a2745d384617a210c2c4d4b51c5623"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b"
+      }
+    ],
+    "note": "Compared the whole text with the code. Integration tests cover one approval for every project, a mode with only instructions asking too, which mode has an id, and an extension added while a chat is open. A new browser test approves a mode in the menu and sees its name on the button. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§chat.mode-menu/how-a-switch-reaches-the-chat": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "ec74a774224b7c540668ee3ada5b35be677cb81fbbec5accbbcef2fac4955444",
-    "wordsSha256": "696abad86d6b99f5dcbfae34f518236f8789dc45078397046db4578e70bdaf94",
+    "wordsSha256": "e975f4b93e55c90d55f3411ad94cd4cd0a4372ceb43432907b992c1994f50be3",
     "files": [
       {
         "path": "pi-config/extensions/mode/state.ts",
@@ -14,12 +594,12 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
       },
       {
         "path": "server/chat-mode-sync.test.ts",
@@ -29,37 +609,37 @@
       {
         "path": "server/create-mode-chat.test.ts",
         "state": "present",
-        "sha256": "5ab3ba8d8ba5a50303ac60abd5dba6aaa5d516676e9e5ee98be9a7aab308f9d2"
+        "sha256": "d2ae4f3d1c6359d607e75e515e0aa4fc4fa72c99f4bdc0493168bb946ee67237"
       },
       {
         "path": "server/harness/pi/modes.ts",
         "state": "present",
-        "sha256": "887801e4303f083e50f6a7055a7ea2339c9b75d3c6d4cf3057e62b15987fe207"
+        "sha256": "f6cf888c42b677a0858ce0d962d71d3b30582c01babe61637223221bc8d8b489"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "df3b3ecb6da5c4197d6874d662582ec192b024b437f104c6e01d1381d41342b1"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/mode-state.ts",
         "state": "present",
-        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+        "sha256": "1001c396c6b2d301354835f18744c7689be0d0c81465dd829c0e8fe3ec10a6de"
       },
       {
         "path": "server/modes/engine.ts",
         "state": "present",
-        "sha256": "30c54c66c197ae8187e22d30f5f6865fe01f826e355aa3a8fff760f5b6a875dd"
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
       },
       {
         "path": "server/profile-editor-routes.ts",
         "state": "present",
-        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+        "sha256": "90713557bfa375d1b6316dffa373fe892704b44cebe9afa7565cbb307a08e1fb"
       },
       {
         "path": "server/project-mode-menu.ts",
         "state": "present",
-        "sha256": "ddef2f186f4c3f38f03460678aa5746d3dff0766aebc9397335c6dd4226055cc"
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2"
       },
       {
         "path": "server/quiet-close-actions.test.ts",
@@ -74,22 +654,22 @@
       {
         "path": "src/components/ModeMenu.tsx",
         "state": "present",
-        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
       },
       {
         "path": "src/components/Thread.tsx",
         "state": "present",
-        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+        "sha256": "88339006cff230542e0b53f30b8d6ce73fc989c2f0864cd69d79052a11575b5a"
       }
     ],
-    "note": "Read and compared at f1b62996c. Only the last paragraph changed: chatModeOf in mode-state.ts and restoreActiveState in modes/engine.ts both start from loadState. Run by me at f1b62996c, passing: mode-state.test.ts (36), chat-mode-sync.test.ts (1), automation-modes.test.ts (10), which compares the engine with the server after a reopen. The rest was not checked again. Not verified: macOS, real logins, linked computers."
+    "note": "Compared the changed words with the code. Integration tests cover a mode that changed, or was swapped, since the menu showed it. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.mode-menu/menu": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "34e5515c703168a0e1475b04705bd3c93d06e158c3333f98aa6830358512cc83",
-    "wordsSha256": "320afaccef9052d82b252f4e06eb6fd40a1d43d736277f6ad722af9f5e3f5d41",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "caaec09eea9701a647cc891eeb10928ff983f5ef7ed1b0af3ca8ad2f359a9468",
+    "wordsSha256": "153c43d2b895fb53d60cc9a56741002da5842dae532dfd75006f0666168f7deb",
     "files": [
       {
         "path": "public/icons/mode-create.svg",
@@ -99,17 +679,37 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/mode-menu-browser.test.helper.ts",
+        "state": "present",
+        "sha256": "5238a69557fa18b6aeec8c03078fa368fbdca4dd719b2facd70a3f6ed60f02c6"
+      },
+      {
+        "path": "server/mode-menu-late-answer-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "75c6b5f21d88a3dae1e90df65b78cec8dffc88d40e03095ecfcb3471aabfd675"
+      },
+      {
+        "path": "server/modes/extension-modes-chat.integration.test.ts",
+        "state": "present",
+        "sha256": "e83028dc76e7cff2faae872f92bb3e32ea8f318dcbb270e3a47c1057348bf09d"
       },
       {
         "path": "server/profile-menu-browser.integration.test.ts",
         "state": "present",
-        "sha256": "d5473e54905a9f5d94b8a79b8f7511c53cdac71b523a43f69ef9c7e7dfcfbffc"
+        "sha256": "b9ce76b35039c3863e36416f9fd8ae37d00fb291c9c7d92c4b51acbe65628dc6"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "ce9c2b9b1785e7972c075d034d99ab55959606dce1c970edcd0d175e74886693"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/ModeGlyph.tsx",
@@ -119,12 +719,22 @@
       {
         "path": "src/components/ModeMenu.tsx",
         "state": "present",
-        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/keep-same.test.ts",
+        "state": "present",
+        "sha256": "4c1f75e4d99142bfd16f7e2be5496bbd5410cd76480f9c3ee678e07f4ee5d54c"
+      },
+      {
+        "path": "src/lib/keep-same.ts",
+        "state": "present",
+        "sha256": "16f2b6093d918d31a52021fcc6e28d0a2bb2549d8c453b3edd7bc0a972270c33"
       },
       {
         "path": "src/lib/mode-glyphs.ts",
@@ -139,12 +749,12 @@
       {
         "path": "src/lib/mode-menu.test.ts",
         "state": "present",
-        "sha256": "29fc703d430d778e3c1dd776f8366f215851ff1bc3b40c0a20413e86d5b2fceb"
+        "sha256": "789d8e9a8a1d55abeecb2b557b4af97188a2745d384617a210c2c4d4b51c5623"
       },
       {
         "path": "src/lib/mode-menu.ts",
         "state": "present",
-        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b"
       },
       {
         "path": "src/lib/profile-switch.ts",
@@ -152,64 +762,284 @@
         "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
       }
     ],
-    "note": "Read and compared at f1b62996c. Read the changed parts: the Yours chip on the Profile row, the foot and its two buttons. Run by me at f1b62996c, passing: profile-menu-browser.integration.test.ts (4), mode-menu.test.ts (23). By the team in a browser with faked logins on cc9d1389d: press Update, Saved, five starts, Reset, five starts, for Claude Max, OpenAI and Ollama Cloud logins (Claude Pro new user on e7140ba23). Tab through both foot buttons was read only. The parts this branch did not change were not checked again. Not verified: macOS, real logins, linked computers."
+    "note": "Compared the changed words with the code. Browser tests cover an extension's group, the question that stays open while the menu reads again, and a late answer. Not tried: a screen reader. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.mode-menu/project-modes": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "ae749cd8060008bf53b417cc78612d8e66c5af8dc1baab667e0f3a60c74d17be",
+    "wordsSha256": "4b1a08e31ac417b8ab76fcf25e72a80e5014cfe9ae194ddfe5505d0da4d04ea7",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "92d26cb695e79870bd0c3dc4553bd93ef4731956ed1ab38609ce1329cf7b437a"
+      },
+      {
+        "path": "pi-config/extensions/mode/events.ts",
+        "state": "present",
+        "sha256": "a5f7eb8b78b12d99674fbf720825dc89901fec32708034dee15b24d5335e3a49"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-discovery.ts",
+        "state": "present",
+        "sha256": "63b7d226f28be1ce87da73f30f6088d105c5ff81442423326ff43843705e9e31"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-format.ts",
+        "state": "present",
+        "sha256": "850581303a8b8bf9b4945e12201f1a9286fac2df5e08be7a02a87a7791a7b86d"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-modes.test.ts",
+        "state": "present",
+        "sha256": "1009eeaccb6efd87da30c9ce9a9aa1d4f6f190cdbda5d21d30ffe92b66d825f1"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools-approval.ts",
+        "state": "present",
+        "sha256": "a20711a5767a6c869cd297e4755953d45aa84652e259194cf85e8776a651a7a3"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.test.ts",
+        "state": "present",
+        "sha256": "d4236e8d9c999c68fb20b0b2dbf17f1c2c1d48371b3b6800c4ab5c7b07aeccf2"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.ts",
+        "state": "present",
+        "sha256": "19bd7eaa690e54d58fe9403e6e84ab76d9ec4c5c10afc65cd109e99b6d692873"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "641a6f5705fc3b6b17b7873b8be72de18cdef5679bf37090f5c917035416faed"
+      },
+      {
+        "path": "pi-config/extensions/mode/state.ts",
+        "state": "present",
+        "sha256": "8dbbc328cb32d5cf98af5991f40dc220bfdd42be1034860abe8b07f55ece0072"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "427244f75bef47169ad9b91a13ee7b060b34d760f9149f1174de6f260ec46333"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/mode-commands.ts",
+        "state": "present",
+        "sha256": "7cab6832b51ac8a09e6d632b612cab937f7f2d0b14fa1c98045e84adf2251563"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "1001c396c6b2d301354835f18744c7689be0d0c81465dd829c0e8fe3ec10a6de"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "06a47f47418fbfdcc0a286c277d2a8c7d7017e865e8b19758784a83ca5e402c7"
+      },
+      {
+        "path": "server/modes/engine-project-tools.integration.test.ts",
+        "state": "present",
+        "sha256": "b7f9e4016a315b52474ff482326a9676dd0451889f191ecc6cde64aaa33bb816"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "server/modes/registry.ts",
+        "state": "present",
+        "sha256": "3e58235dd28818e30dbd827cf8bcfe0c746b53fcecb457f91a78f51a793805bb"
+      },
+      {
+        "path": "server/modes/tool-launch.integration.test.ts",
+        "state": "present",
+        "sha256": "d093dbbef5cc5c7623d1fd6748566435e1aaec24fdf3dc399aa6b35f77f159e8"
+      },
+      {
+        "path": "server/modes/tool-launch.ts",
+        "state": "present",
+        "sha256": "117fd66052f8dede1a2054134195b85a929cbdd37dc3ec493f5804897ae5e96d"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "a1732327ea503b76360c5923a8113c621201a72bcb6fd81faa92c68d481a80bf"
+      },
+      {
+        "path": "server/project-mode-approvals.test.ts",
+        "state": "present",
+        "sha256": "e86d4977e470b79fe3f3c5c59482262ece5ba0abe1f60b80834e148b64a1e600"
+      },
+      {
+        "path": "server/project-mode-approvals.ts",
+        "state": "present",
+        "sha256": "e45bf190c1310b7b5605a527155589cdb8f1161fabec4913d5785a6dacae81f8"
+      },
+      {
+        "path": "server/project-mode-menu.test.ts",
+        "state": "present",
+        "sha256": "15dc7ba1fef4021368b8249528a3c60ecee67e4e83781669a51bef85bdfca7a4"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2"
+      },
+      {
+        "path": "server/project-modes-chat.test.ts",
+        "state": "present",
+        "sha256": "56f6e917696ac5dc6de6fbaffbe07f5642b5e50d7609be89a38409e9b3ec4d2a"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "ba45e5424708538bf83344cbaa547b79765e18dfdd4ec3c4b07e57d59e6f9499"
+      },
+      {
+        "path": "shared/chat-runtime.ts",
+        "state": "present",
+        "sha256": "003b6bae1b8dd89918c19b838dacd271be4b2f712b589e98206435701cea2b5c"
+      },
+      {
+        "path": "shared/project-modes.ts",
+        "state": "present",
+        "sha256": "b264f1bc48387e47ea69bb3e5200ec19dc757d1020200bec99bf2a436ef7cd67"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
+      },
+      {
+        "path": "src/lib/mode-menu-actions.test.ts",
+        "state": "present",
+        "sha256": "6fbbc0f0c2b24705050141b589607fec9b80f12183169c867d30ac1b5487f146"
+      },
+      {
+        "path": "src/lib/mode-menu.test.ts",
+        "state": "present",
+        "sha256": "789d8e9a8a1d55abeecb2b557b4af97188a2745d384617a210c2c4d4b51c5623"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b"
+      },
+      {
+        "path": "src/lib/session-tools.test.ts",
+        "state": "present",
+        "sha256": "dfd2ef6395d4731eeff94a32b07b2700831764445466f2998c5b5d15e03e113f"
+      },
+      {
+        "path": "src/lib/session-tools.ts",
+        "state": "present",
+        "sha256": "fd00a7055435d122312b1c68e6ffcb44ae50b83f2e8f71e6743664523a5921e8"
+      }
+    ],
+    "note": "Compared the changed words with the code. Integration tests cover a mode replaced or changed since the menu showed it, and tools that run inside the chat's or helper's sandbox. Not tried: a sandbox that is only partly enforced, a team member. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.mode-menu/reset-to-defaults": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "fdac6f63ac74419a968b3d1a1fcd48291527f070b661fb874edb5b5378a1e43e",
-    "wordsSha256": "f20496a3985f509e66446d0425f81e660096ddc2cdc84f9862f7f9ace0ea23ba",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "a8ed144ecd75241c908728cf3d60ea2a4418f59bc935c0f4549b80b49612e84c",
+    "wordsSha256": "7af0a8dfdd64ea2c36f01b45099c70cf250568bb48bd609b74b84973b699668a",
     "files": [
       {
         "path": "server/default-profile.ts",
         "state": "present",
-        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+        "sha256": "7e0a045e35b5648bbe659f3532757ca26c7078413755e446ce0a001be2fd9f78"
+      },
+      {
+        "path": "server/mode-menu-browser.test.helper.ts",
+        "state": "present",
+        "sha256": "5238a69557fa18b6aeec8c03078fa368fbdca4dd719b2facd70a3f6ed60f02c6"
+      },
+      {
+        "path": "server/mode-menu-late-answer-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "75c6b5f21d88a3dae1e90df65b78cec8dffc88d40e03095ecfcb3471aabfd675"
       },
       {
         "path": "server/profile-editor-routes.ts",
         "state": "present",
-        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+        "sha256": "90713557bfa375d1b6316dffa373fe892704b44cebe9afa7565cbb307a08e1fb"
       },
       {
         "path": "server/profile-editor.ts",
         "state": "present",
-        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+        "sha256": "4d1410a1d53e29ee81cb00f165abb4d6ba7524f09712f584ed5e4670acd4697e"
       },
       {
         "path": "server/profile-menu-browser.integration.test.ts",
         "state": "present",
-        "sha256": "d5473e54905a9f5d94b8a79b8f7511c53cdac71b523a43f69ef9c7e7dfcfbffc"
+        "sha256": "b9ce76b35039c3863e36416f9fd8ae37d00fb291c9c7d92c4b51acbe65628dc6"
       },
       {
         "path": "server/profile-reset-modes.test.ts",
         "state": "present",
-        "sha256": "6098389d9dda0fb26a89ac38449829fd518bbd2e64fa28280c29d789321edd28"
+        "sha256": "42320552c6e2940b50947cb6d684adf8b5863b8366ce47537d9683edceb6a028"
       },
       {
         "path": "src/components/ModeMenu.tsx",
         "state": "present",
-        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      },
+      {
+        "path": "src/lib/keep-same.test.ts",
+        "state": "present",
+        "sha256": "4c1f75e4d99142bfd16f7e2be5496bbd5410cd76480f9c3ee678e07f4ee5d54c"
+      },
+      {
+        "path": "src/lib/keep-same.ts",
+        "state": "present",
+        "sha256": "16f2b6093d918d31a52021fcc6e28d0a2bb2549d8c453b3edd7bc0a972270c33"
       },
       {
         "path": "src/lib/mode-menu.test.ts",
         "state": "present",
-        "sha256": "29fc703d430d778e3c1dd776f8366f215851ff1bc3b40c0a20413e86d5b2fceb"
+        "sha256": "789d8e9a8a1d55abeecb2b557b4af97188a2745d384617a210c2c4d4b51c5623"
       },
       {
         "path": "src/lib/mode-menu.ts",
         "state": "present",
-        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b"
       },
       {
         "path": "src/lib/profile-switch.test.ts",
@@ -222,84 +1052,84 @@
         "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
       }
     ],
-    "note": "Read and compared at f1b62996c. Read ModeMenu.tsx (question, focus, batch after the answer, refusal), footNote, resetOffered, resetAsk and the server's resetToBuiltin. Run by me at f1b62996c, passing: profile-menu-browser.integration.test.ts (4, Chromium: press, Saved, new chat, Reset, new chat; a refused save and reset), mode-menu.test.ts (23), profile-switch.test.ts (16), profile-reset-modes.test.ts (16). By the team in a browser with faked logins on cc9d1389d: press Update, Saved, five starts, Reset, five starts, for Claude Max, OpenAI and Ollama Cloud logins (Claude Pro new user on e7140ba23). By the team on 4c59b0096: scratch sessions and a server warning. That a linked computer's chat has no Reset was read and unit tested only. Not verified: macOS, real logins, linked computers."
+    "note": "Compared the changed words with the code. A browser test holds the late answer back and checks where the focus stays. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.mode-menu/save-for-new-chats": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "ed457089348f22f4eb1897a51a9dab49500e0e884893ffb3e5de367a886b0f94",
-    "wordsSha256": "dcdbdbb3e490c557a0eb0b36f97349ed7edef2fc2926608266c4a39885d97cfc",
+    "wordsSha256": "38689eb0efb946697d0f061c81cce2c286ce52d25ad9f49b6119e5dade1dff99",
     "files": [
       {
         "path": "server/default-profile.ts",
         "state": "present",
-        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+        "sha256": "7e0a045e35b5648bbe659f3532757ca26c7078413755e446ce0a001be2fd9f78"
       },
       {
         "path": "server/default-start-builtin-update.test.ts",
         "state": "present",
-        "sha256": "00301bcac60a0278323b7c213ce287acf986d43df60a6bc1da51836f32911e6a"
+        "sha256": "ca28a19c9a5731b2ea026b9e71f99f6aa46257941522206a88554a65cba41452"
       },
       {
         "path": "server/profile-editor-routes.test.ts",
         "state": "present",
-        "sha256": "f6e28aee150ca67a0218b48f8ccfa397a6b1908796350a634eb079238cbf60d3"
+        "sha256": "09ac9c7d9589acb52186d72f32a0ec294391dc638aec6d82cea7c2cfd4c786ec"
       },
       {
         "path": "server/profile-editor-routes.ts",
         "state": "present",
-        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+        "sha256": "90713557bfa375d1b6316dffa373fe892704b44cebe9afa7565cbb307a08e1fb"
       },
       {
         "path": "server/profile-editor.test.ts",
         "state": "present",
-        "sha256": "77e847691f186cccd13ec7f0d3fa5c734f2518b78e2b5756bebca32bbced09b3"
+        "sha256": "624d57800103e309a678f3a42dafb4ea27a5650acc475ba96d8e27c63bdf82a9"
       },
       {
         "path": "server/profile-editor.ts",
         "state": "present",
-        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+        "sha256": "4d1410a1d53e29ee81cb00f165abb4d6ba7524f09712f584ed5e4670acd4697e"
       },
       {
         "path": "server/profile-menu-browser.integration.test.ts",
         "state": "present",
-        "sha256": "d5473e54905a9f5d94b8a79b8f7511c53cdac71b523a43f69ef9c7e7dfcfbffc"
+        "sha256": "b9ce76b35039c3863e36416f9fd8ae37d00fb291c9c7d92c4b51acbe65628dc6"
       },
       {
         "path": "server/session-profile-routes.ts",
         "state": "present",
-        "sha256": "6d563cb441d17a625687a7bc6f8b26a9e86c6db26ce6bdec37194ee9d7d3860c"
+        "sha256": "a297d4c82a7aba3d9f36d5814ced9e0fa450d1d6ba6613878aa3ca451fbdd930"
       },
       {
         "path": "shared/profiles.ts",
         "state": "present",
-        "sha256": "e402919e28ed9daff09ffe9d8f724b426ab45fb0ea355396df1e4160df127b95"
+        "sha256": "17c7110db921864eb76467498cb2fe4c863d408a1057530403382a59c79bbcf7"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "ce9c2b9b1785e7972c075d034d99ab55959606dce1c970edcd0d175e74886693"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/ModeMenu.tsx",
         "state": "present",
-        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       },
       {
         "path": "src/lib/mode-menu.test.ts",
         "state": "present",
-        "sha256": "29fc703d430d778e3c1dd776f8366f215851ff1bc3b40c0a20413e86d5b2fceb"
+        "sha256": "789d8e9a8a1d55abeecb2b557b4af97188a2745d384617a210c2c4d4b51c5623"
       },
       {
         "path": "src/lib/mode-menu.ts",
         "state": "present",
-        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+        "sha256": "91f5c80ad425f904b14ec46c34bb1ac3afcf2859de4be1f78d3b831133eb0a6b"
       },
       {
         "path": "src/lib/profile-switch.test.ts",
@@ -312,7 +1142,492 @@
         "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
       }
     ],
-    "note": "Read and compared at f1b62996c. Read footNote line by line against the order of the foot lines, updateOffered, startsModel and updateProfile (Saved for 2000 ms, then focus to the Profile row). Run by me at f1b62996c, passing: mode-menu.test.ts (23), profile-switch.test.ts (16), profile-menu-browser.integration.test.ts (4), default-start-builtin-update.test.ts (1), coding-mode-default.test.ts (1). By the team in a browser with faked logins on cc9d1389d: press Update, Saved, five starts, Reset, five starts, for Claude Max, OpenAI and Ollama Cloud logins (Claude Pro new user on e7140ba23). The lines with no default profile: by the team on cc9d1389d. Not verified: macOS, real logins, linked computers. An older server was unit tested only."
+    "note": "Compared the changed words with the code. The words that name extensions' modes among those chosen in each chat were read in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.mode-menu/sova-runs-modes": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "10bfbf98a4ba512f900a133297a227f3ebecb032ceb9065d51ab0b611e2ec413",
+    "wordsSha256": "de1ffb8961ae05dd37cc80959a181b096b5e7590f93506ed0cd0fedc4774fe65",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "406b6a10b62e3531b8f7102d6f7283b8e37765e8dd3a1638d3459a8f32bf5b85"
+      },
+      {
+        "path": "pi-config/extensions/subagents/fork/background.ts",
+        "state": "present",
+        "sha256": "c6b9263a8b851d13920012adf894e22ae89c868960edf43fa7b467e0cf1b1e39"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "427244f75bef47169ad9b91a13ee7b060b34d760f9149f1174de6f260ec46333"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-host.ts",
+        "state": "present",
+        "sha256": "465dffd881d0505d6ee00616a44912b2c9dfa5eef2507aea98b1700e3d22fd6c"
+      },
+      {
+        "path": "scripts/chat-runtime-trial/run.mjs",
+        "state": "present",
+        "sha256": "0b0e453932fced9b1359683b054851642c5734f5c0bbc2313e6d9e139649e665"
+      },
+      {
+        "path": "scripts/hermetic-agent-dir.mjs",
+        "state": "present",
+        "sha256": "b32b7e54c5d5e5970385f2c241923adc64c817bdd9364b99e333099c3d92d1e9"
+      },
+      {
+        "path": "scripts/test-env.mjs",
+        "state": "present",
+        "sha256": "f0232c28da56aec2bf8837815ed58372362dfbf4f8a4c73658fe69827f8828d4"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/build-loadout.ts",
+        "state": "present",
+        "sha256": "f4712e76f49ba03498e0dbd723059647ad1cfddd1c9516c686d9fbe5827f82ef"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "05b7cf3b6d58e660d7364bfae092abe8fbad27537e210793ff149fa85d59fa4d"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "34eeb62a7ecb5dfc15c113fa9e327050c75ec7e4b255985913b09d42dcf2a2e0"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/chat-runtime/mirror.ts",
+        "state": "present",
+        "sha256": "c1f29cc68fd83b6b9a35987a71fb7163ccde57a47ced687d9edda0bf3ae9d985"
+      },
+      {
+        "path": "server/chat-runtime/warm-modes.test.ts",
+        "state": "present",
+        "sha256": "d81450627de7cb09428ef642eafab67cf6636a0c85788f7f446f8c59f9621b87"
+      },
+      {
+        "path": "server/harness/pi/QUIRKS.md",
+        "state": "present",
+        "sha256": "c59519ffdb521a1270f0a9641a8063b827fa2b8aaf530f5a6e716921b83ae2a5"
+      },
+      {
+        "path": "server/harness/pi/commands.ts",
+        "state": "present",
+        "sha256": "2fe513102a0365cb64cb6177674a63948a60e4318eaea0e7b4178a873f119ed2"
+      },
+      {
+        "path": "server/harness/pi/contract.test.ts",
+        "state": "present",
+        "sha256": "f5387dad400f0c8e0c3977ea4e68455b265a353ef6ac6b0cde03f023f073a9cd"
+      },
+      {
+        "path": "server/harness/pi/golden/session/S14-model-thinking.trace",
+        "state": "present",
+        "sha256": "491686bb8b39cc94d857255428054a400dd4a1ec89806d2dc54c429eb10f8188"
+      },
+      {
+        "path": "server/harness/pi/golden/session/S5-rewind.trace",
+        "state": "present",
+        "sha256": "8aad32727bb04c476af8a06b3b4dd959c9d2c3073a5f04c515be78d41fbdc086"
+      },
+      {
+        "path": "server/harness/pi/golden/session/S6-regenerate.trace",
+        "state": "present",
+        "sha256": "e88e225e72ea81be12b83005cb49bce3fadda74a329adf170f1b575705a44d0e"
+      },
+      {
+        "path": "server/harness/pi/golden/session/S7-compact-manual.jsonl",
+        "state": "present",
+        "sha256": "30aac361edcc4a067ffd99740137f2c40ea479b7f94124910f76a6619e0c114b"
+      },
+      {
+        "path": "server/harness/pi/golden/session/S7-compact-manual.trace",
+        "state": "present",
+        "sha256": "c0230ef6e4fc4aea8f7543307c33a5873b5a1b64e37d2860b6fe0347508fb5e2"
+      },
+      {
+        "path": "server/harness/pi/golden/session/S8-compact-auto.jsonl",
+        "state": "present",
+        "sha256": "4f2d17621c070ddae499689fb0d1858b0d1ab618642fc43f4efb278224fc1197"
+      },
+      {
+        "path": "server/harness/pi/golden/session/S8-compact-auto.trace",
+        "state": "present",
+        "sha256": "1cfec03c7dc98e4941076ffc7c2737846fcfc7ff3fc4cbecb807d3382023e256"
+      },
+      {
+        "path": "server/harness/pi/modes-entry.ts",
+        "state": "present",
+        "sha256": "c361d22c23fd81435a8f6281fd014efb16de1889c93a7bf82c6f50525f5318c3"
+      },
+      {
+        "path": "server/harness/pi/modes-project-tools-worker.ts",
+        "state": "present",
+        "sha256": "e694c23d58d6d95fd3cd86a80cc8075a7d217b229adb89a2189191379614125e"
+      },
+      {
+        "path": "server/harness/pi/modes-spec-worker.ts",
+        "state": "present",
+        "sha256": "1c421d7a97394db2fe5d60eb0cd17b439d110dc4e4a54d321aeb8fea4cfd68ab"
+      },
+      {
+        "path": "server/harness/pi/modes.ts",
+        "state": "present",
+        "sha256": "f6cf888c42b677a0858ce0d962d71d3b30582c01babe61637223221bc8d8b489"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "f651de0b03478fe17d1603d8cbe493d6fabb5da2f5533eaa6a00089212d53319"
+      },
+      {
+        "path": "server/harness/pi/own-code-modes.test.ts",
+        "state": "present",
+        "sha256": "f9373849171f6f91da3b7971e189d58f5d661210e842c8b58b3394a04557a168"
+      },
+      {
+        "path": "server/harness/pi/own-code.test.ts",
+        "state": "present",
+        "sha256": "0445c722474a5489ce2fd0425dfab97a65f3c8df46efdc67ad72d41ae7aa2458"
+      },
+      {
+        "path": "server/harness/pi/own-code.ts",
+        "state": "present",
+        "sha256": "f08c38655df4e58dbeadc5f44f0f785c808e7df28ed307cd866e50604b5bba11"
+      },
+      {
+        "path": "server/harness/pi/own-extensions.test.ts",
+        "state": "present",
+        "sha256": "90a17fa97f24dc2d1317866e18caccef28a16de29abd1b5ee8369d8295796289"
+      },
+      {
+        "path": "server/harness/pi/quirks.ts",
+        "state": "present",
+        "sha256": "c24b39b717901cfad7fffe8e7d00494eb160aa879c03fe43256d96517a6dbff9"
+      },
+      {
+        "path": "server/harness/pi/session.test.ts",
+        "state": "present",
+        "sha256": "257cc95ce9efa50244a3f7fb437efecde9c96622dd57ae3047cc0ae49c0c5a94"
+      },
+      {
+        "path": "server/harness/pi/session.ts",
+        "state": "present",
+        "sha256": "637f5cd078f5308d24a36785a8d8e51b3d76478a0a8ed135d28b87a3897d65c3"
+      },
+      {
+        "path": "server/modes/engine-rules.test.ts",
+        "state": "present",
+        "sha256": "e48fbf5d33f76524742a5a6e12c0aec136a733d41625c732495eedaabe0b8ae5"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "server/modes/golden/README.md",
+        "state": "present",
+        "sha256": "a14e16c9e629d313b7641ed37c614ba0705c7b01618feb1dd89521e0aaa308c6"
+      },
+      {
+        "path": "server/modes/golden/cases/c01-plain.json",
+        "state": "present",
+        "sha256": "2f5228d18dadb1a231b8b6b1008cc56242d9124daba292289abc3f8183e5ed5a"
+      },
+      {
+        "path": "server/modes/golden/cases/c02-strict-typed.json",
+        "state": "present",
+        "sha256": "3d4d9915fa1982d5a30789282877e13248b5e3660fd03a3807cf7c10bd635a06"
+      },
+      {
+        "path": "server/modes/golden/cases/c03-strict-entry.json",
+        "state": "present",
+        "sha256": "6675413d1eef8425b2aa2261ece06cfd0f3eec7a81b2ba12166092178d5acce3"
+      },
+      {
+        "path": "server/modes/golden/cases/c04-delegate.json",
+        "state": "present",
+        "sha256": "2f65701de8ba63f0abed5b7a42165d13752c8ff949912c1b35b2f2954675c724"
+      },
+      {
+        "path": "server/modes/golden/cases/c05-delegate-strict.json",
+        "state": "present",
+        "sha256": "2b3bf530a7a7bc2b626ac701e244b406bca6ff014e0503ef52e01605db93d2da"
+      },
+      {
+        "path": "server/modes/golden/cases/c06-create.json",
+        "state": "present",
+        "sha256": "eca67f7ff7161a495fe115defb1e84f280a6012a756536cc10ef1931c3294f8f"
+      },
+      {
+        "path": "server/modes/golden/cases/c07-align.json",
+        "state": "present",
+        "sha256": "e66062487c0db7999b9a2c259a7dbee80720bee946adaf21193c9a5ba5be351b"
+      },
+      {
+        "path": "server/modes/golden/cases/c08-spec.json",
+        "state": "present",
+        "sha256": "c50567ed27c89ff9e7493442c764a26206f3d1f6890d51be2b369bcfb44d9f8c"
+      },
+      {
+        "path": "server/modes/golden/cases/c09-vis.json",
+        "state": "present",
+        "sha256": "1a5f5bfca2eeb4e31dc4b157e63d647c751878b367ab3cf228568f85bb58757a"
+      },
+      {
+        "path": "server/modes/golden/cases/c10-memory.json",
+        "state": "present",
+        "sha256": "04340829ac21ab000fd3643cb64ccda3e8bf3d9ab51aac960f3581ec86f6e13b"
+      },
+      {
+        "path": "server/modes/golden/cases/c11-all-minors.json",
+        "state": "present",
+        "sha256": "baa2fa770de45639cbe3ef92b17275ab3afa841ca66dc50631282b6b21b0b36d"
+      },
+      {
+        "path": "server/modes/golden/cases/c12-delegate-all.json",
+        "state": "present",
+        "sha256": "0ba6e29f6f73d8f159e7cdac871b8d1b85784cf85f3435140557694d9227f5f8"
+      },
+      {
+        "path": "server/modes/golden/cases/c13-create-align-spec.json",
+        "state": "present",
+        "sha256": "c08ed2b8f95d50dff1d6f03728ba1771f94dc613a0bfb0af5aeaf303a51174f9"
+      },
+      {
+        "path": "server/modes/golden/cases/c14-toggles.json",
+        "state": "present",
+        "sha256": "15118c2da5c192ac451bd1fe74164556f38f62de73b5bd4612c54df709a0ab51"
+      },
+      {
+        "path": "server/modes/golden/cases/c15-align-flow.json",
+        "state": "present",
+        "sha256": "40b936537b8fe86b619c52cfa3a670b825c27b0e1e5fbe62781a2fd92c2ce698"
+      },
+      {
+        "path": "server/modes/golden/cases/c16-reopen.json",
+        "state": "present",
+        "sha256": "35ba6b25b2b7dee94e058ccb43b7081bee360f3d0b433e51ca42fd7a5ec1857d"
+      },
+      {
+        "path": "server/modes/golden/cases/c17-style-careful.json",
+        "state": "present",
+        "sha256": "273c7a763a4ff50ce5bad066f3e32fe091472d166a0f098c395f19d4582cb0ee"
+      },
+      {
+        "path": "server/modes/golden/cases/c18-extension-turn.json",
+        "state": "present",
+        "sha256": "b20c77db74b91fabd12f553128e8432e4befcfe7372cdad5ee9e3458e7a73ffe"
+      },
+      {
+        "path": "server/modes/golden/cases/c19-project-mode.json",
+        "state": "present",
+        "sha256": "89ecca7b71997804d5333e6a7fad8627bfb9f5603bd9368f65c128a3605670d7"
+      },
+      {
+        "path": "server/modes/golden/cases/c20-project-tools.json",
+        "state": "present",
+        "sha256": "4b6aa86e58dab4d5c42590b018b644fd841e1413854037a704940ff74ac31168"
+      },
+      {
+        "path": "server/modes/golden/cases/c21-spec-census.json",
+        "state": "present",
+        "sha256": "618694275fa423d46f1cd2ac88d728427e6ebec3c46483beb737c422aa524d21"
+      },
+      {
+        "path": "server/modes/golden/cases/c22-compaction.json",
+        "state": "present",
+        "sha256": "d71dc28d55587c3f6e955dfa4ed6f010e56a7bddf8b5571c537de8a19e00c4e2"
+      },
+      {
+        "path": "server/modes/golden/cases/c23-spec-reads-one-source.json",
+        "state": "present",
+        "sha256": "ea353ee8f61dc504e7516f5f8afac769c8bc7716d6b2eba1593a3b646af76ee2"
+      },
+      {
+        "path": "server/modes/golden/cases/w01-spec-worker.json",
+        "state": "present",
+        "sha256": "4ad2feb787404ee25ccffa5976e6eb9e651db52ceb570e91ea91a6f31a2dd96b"
+      },
+      {
+        "path": "server/modes/golden/cases/w02-no-spec-worker.json",
+        "state": "present",
+        "sha256": "9c25adb1f19b47faf98d1f3e72e5e7044be1c8710f1d6a256c263df76467de3a"
+      },
+      {
+        "path": "server/modes/golden/cases/w03-readonly-spec-worker.json",
+        "state": "present",
+        "sha256": "72b067235138f65251cfd3d94b9583a5649e287ad5547a18892773ad1c84b12d"
+      },
+      {
+        "path": "server/modes/golden/cases/w04-project-worker.json",
+        "state": "present",
+        "sha256": "bae6f6b9b6b4c72baec3a7400388fc4b9feae8cf7c29b6b8809d7031199f13aa"
+      },
+      {
+        "path": "server/modes/golden/cases/w05-delegate-align-worker.json",
+        "state": "present",
+        "sha256": "98c768d856ef5146f54e2ae2cf380585e87f50353f6bf130069ddfa290997e2b"
+      },
+      {
+        "path": "server/modes/golden/cases/w06-claude-worker.json",
+        "state": "present",
+        "sha256": "6418d07d244f3ac6b54447b5f2788c1075d82c7d81bba7e4bbd9d413e60b969e"
+      },
+      {
+        "path": "server/modes/golden/cases/w07-tree-config-bare.json",
+        "state": "present",
+        "sha256": "e2d06f791e1db1dd1c2b831fb3b6445e4a89ee310086d98f765873832d32e524"
+      },
+      {
+        "path": "server/modes/golden/cases/w08-tree-config-mode.json",
+        "state": "present",
+        "sha256": "77e91af394efaec4870c27d60f764037a5db5207d4d125561e8a77fc5f96dbe1"
+      },
+      {
+        "path": "server/modes/golden/cases/w09-tree-config-parent-spec-off.json",
+        "state": "present",
+        "sha256": "b6f01c80efe128f745e75ff06c50ae4fac5e8d7bcd9ef896eb92fdac1efcd62e"
+      },
+      {
+        "path": "server/modes/modes-sova.golden.integration.test.ts",
+        "state": "present",
+        "sha256": "d2d5090ccf188106160f2d511d240634f2d019a460378c5a048beb7828cd72af"
+      },
+      {
+        "path": "server/modes/modes-sova.golden.test.ts",
+        "state": "present",
+        "sha256": "64e901b6fb383ac487ffe06df6ae825ec395cb39f408559a12690abaac9209ce"
+      },
+      {
+        "path": "server/modes/port.ts",
+        "state": "present",
+        "sha256": "f821ee3ed0dc48a785def1b2cbf676d050ba215b17231bb736c7e606aaa32cc4"
+      },
+      {
+        "path": "server/modes/registry.ts",
+        "state": "present",
+        "sha256": "3e58235dd28818e30dbd827cf8bcfe0c746b53fcecb457f91a78f51a793805bb"
+      },
+      {
+        "path": "server/modes/tests/cases.fixture.ts",
+        "state": "present",
+        "sha256": "01832bd19e7562d9f0ba6bc2aa1fa1cf26acb65d63ed42bd51e66340c74606df"
+      },
+      {
+        "path": "server/modes/tests/engine-host.fixture.ts",
+        "state": "present",
+        "sha256": "a2e75da4add96800f805a2f8922ac86421b8fd9b1edc5470c9d8453e18fd1be0"
+      },
+      {
+        "path": "server/modes/tests/harness.fixture.ts",
+        "state": "present",
+        "sha256": "708a28abd4bc0789954fdf2132e1f52de54f672bbe3d84a5815028a6a39e281d"
+      },
+      {
+        "path": "server/modes/tests/show.fixture.ts",
+        "state": "present",
+        "sha256": "bc6298f18fde6eef8331692a35a858f7ccdfa223ddd8c06df12f25f28e053b62"
+      },
+      {
+        "path": "server/modes/tests/store.fixture.ts",
+        "state": "present",
+        "sha256": "31fdf2f72227f2216cfb63ccf1042344bce2f91982280c6182328bb9897f3789"
+      },
+      {
+        "path": "server/modes/tool-source-word.test.ts",
+        "state": "present",
+        "sha256": "53abc7df33fdada42492e99e5ef8151236af9abfacc12859bc1b484f84178123"
+      },
+      {
+        "path": "server/modes/worker-slots.golden.test.ts",
+        "state": "present",
+        "sha256": "85349d480371f2b29c7bf193782ca68eb02d82c2531f09fc988087ccbff7a1ec"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "7afc3eb3bcaf3f00de50175f24ca887c9fc7f284bf928694d6c5d18edd205dd2"
+      },
+      {
+        "path": "server/sova-modes-owner.test.ts",
+        "state": "present",
+        "sha256": "50d8b6de8aa7cac6baa50c540e082998aefbe60d73c2aa0146d544466911fc2a"
+      },
+      {
+        "path": "server/sova-modes-workers.test.ts",
+        "state": "present",
+        "sha256": "315f33fc1efb30883884c2ec8285b511ae14b5165a178bc913fea3dbe60b94fd"
+      },
+      {
+        "path": "server/testing/in-process-chats.ts",
+        "state": "present",
+        "sha256": "881341a13f22375c25ea15459fb1dddb77485ec740c18607cb6c8ec9093c689f"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "a51dea799e2bc51fbd1ce39b5ddc6f8ee49b33b05aae51c6ec63aa336f78f16a"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
+      },
+      {
+        "path": "shared/chat-runtime.ts",
+        "state": "present",
+        "sha256": "003b6bae1b8dd89918c19b838dacd271be4b2f712b589e98206435701cea2b5c"
+      },
+      {
+        "path": "shared/harness-session.ts",
+        "state": "present",
+        "sha256": "2db822584ac8bcfd55c36b7baddf370596bc6035fa2a8da4e8269238701d49e5"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "9a9fe86829c170768f86b27a5d02d87f8383d9bae4ecb7eb6fd2340b4cad807b"
+      }
+    ],
+    "note": "Compared the changed words with the code. Integration tests run an extension's mode with Sova's own engine. The terminal was only read in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§chat.mode-menu/starting-modes": {
     "by": "the user (Land)",
@@ -408,12 +1723,237 @@
     "files": [],
     "note": "Read and compared at f1b62996c. Read base.css: .mode-menu-foot-done (--color-ink, icon --status-success) and .mode-menu-reset > p (--color-ink). No pixels measured by me."
   },
+  "§chat.mode-menu/typed-commands": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "02b80ea1c1e805a6c389e6d3425684346da00ea89142cf219e36daf59cd11528",
+    "wordsSha256": "caa3a49d1915977a3bf23b04bd7a294a8563f93d21af46aa29463cbc1fbe37f3",
+    "files": [
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/harness/pi/golden/session/S15-mode-command.trace",
+        "state": "present",
+        "sha256": "59502c5362b0a300d00dac6ec5a7156efabc87e5d70449acbb83c9b313369487"
+      },
+      {
+        "path": "server/harness/pi/modes.ts",
+        "state": "present",
+        "sha256": "f6cf888c42b677a0858ce0d962d71d3b30582c01babe61637223221bc8d8b489"
+      },
+      {
+        "path": "server/mode-commands-routes.test.ts",
+        "state": "present",
+        "sha256": "49900a7954f48e10f9e07d1f904e57887f80561cc546f06f0b616e28a400e1f4"
+      },
+      {
+        "path": "server/modes/engine-rules.test.ts",
+        "state": "present",
+        "sha256": "e48fbf5d33f76524742a5a6e12c0aec136a733d41625c732495eedaabe0b8ae5"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/registry.ts",
+        "state": "present",
+        "sha256": "3e58235dd28818e30dbd827cf8bcfe0c746b53fcecb457f91a78f51a793805bb"
+      },
+      {
+        "path": "server/sova-modes-owner.test.ts",
+        "state": "present",
+        "sha256": "50d8b6de8aa7cac6baa50c540e082998aefbe60d73c2aa0146d544466911fc2a"
+      }
+    ],
+    "note": "Compared the changed words with the code. An integration test types a mode's bare name while its extension is off and after it was removed and added. Only read in the code: that off drops a waiting mode, and the terminal. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§chat.mode-menu/workers": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "58e3e9b69d411bec9891cfaf0f7a2567e33efea427a8208d800a3b6b3f90da4e",
+    "wordsSha256": "65f2d3ac77f0c377cf1d29505db30ecf7a63fe6f3be2ca6dc082517ce32d101a",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "92d26cb695e79870bd0c3dc4553bd93ef4731956ed1ab38609ce1329cf7b437a"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
+      },
+      {
+        "path": "pi-config/extensions/mode/events.ts",
+        "state": "present",
+        "sha256": "a5f7eb8b78b12d99674fbf720825dc89901fec32708034dee15b24d5335e3a49"
+      },
+      {
+        "path": "pi-config/extensions/mode/minor.ts",
+        "state": "present",
+        "sha256": "8cab677603dcadc28269e9f59deb8547610b58695190484d8e2657103563d190"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "406b6a10b62e3531b8f7102d6f7283b8e37765e8dd3a1638d3459a8f32bf5b85"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "641a6f5705fc3b6b17b7873b8be72de18cdef5679bf37090f5c917035416faed"
+      },
+      {
+        "path": "pi-config/extensions/sessions/index.ts",
+        "state": "present",
+        "sha256": "40b727fd703dc3ebc252636585676993491e90ac746eda0a6ae36c022ac1c69d"
+      },
+      {
+        "path": "pi-config/extensions/sessions/public/SCHEMA.md",
+        "state": "present",
+        "sha256": "6ebe4bac25c11d85bbcdae6196d6902af81ac55f88ac3c03cea04fc4180c530e"
+      },
+      {
+        "path": "pi-config/extensions/sessions/schema.ts",
+        "state": "present",
+        "sha256": "47516a25b00dc44110829b80e413686ddab0a09091f621ff3c29b572fc8350e2"
+      },
+      {
+        "path": "pi-config/extensions/sessions/test.mjs",
+        "state": "present",
+        "sha256": "e2bc0e8ca5115100e83df76855ab266e40c7b118621aac94a50b0d96dff83834"
+      },
+      {
+        "path": "pi-config/extensions/sessions/workers.ts",
+        "state": "present",
+        "sha256": "b82b19b4119ae43f900a356e16bc7c99a42b164d296d7f8a890cadb13b3737eb"
+      },
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "d1c5207fd3fd16f57250beeae677368afbe9f97b749c3a1af9dfe3cc75f5db90"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "427244f75bef47169ad9b91a13ee7b060b34d760f9149f1174de6f260ec46333"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/registry.ts",
+        "state": "present",
+        "sha256": "498435b79e16ac9e8d4a1d737a8a78840e07442168618544037639d3e8e8b06e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/restore.test.ts",
+        "state": "present",
+        "sha256": "9ef784357b28c6d4d8d857c94ae0212a90216b9a2cdfa9b2415b208be26379bb"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-mark.ts",
+        "state": "present",
+        "sha256": "6e4d7b89cf70bfcc1ad9e1ac68ae1ea6712af46764dbf8566a4f706d8cf9c117"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-transcript.test.ts",
+        "state": "present",
+        "sha256": "2b68a3647c176c918b0e0332c912bde247725db87a491aacb69437894e3d815c"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-transcript.ts",
+        "state": "present",
+        "sha256": "24e0b3b43695b3c37e7a23978e7bccf12bc248a65778d609fc9005b471e348db"
+      },
+      {
+        "path": "server/harness/pi/modes-project-tools-worker.ts",
+        "state": "present",
+        "sha256": "e694c23d58d6d95fd3cd86a80cc8075a7d217b229adb89a2189191379614125e"
+      },
+      {
+        "path": "server/harness/pi/modes.ts",
+        "state": "present",
+        "sha256": "f6cf888c42b677a0858ce0d962d71d3b30582c01babe61637223221bc8d8b489"
+      },
+      {
+        "path": "server/insights-restored.test.ts",
+        "state": "present",
+        "sha256": "6c400a48197be37b83fe8755678459f65c8063cc93ddc7b9e3228e7c8ac2b711"
+      },
+      {
+        "path": "server/insights-workers.test.ts",
+        "state": "present",
+        "sha256": "d692f9638eb19c16a905012df5b4b8ac5bfc22e508648a1a07f0aec357da32b0"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "82a222ff8b131ea7136b271c15195c388d09f16c044395113e8f4fcacc8311df"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "06a47f47418fbfdcc0a286c277d2a8c7d7017e865e8b19758784a83ca5e402c7"
+      },
+      {
+        "path": "server/modes/engine-project-tools.integration.test.ts",
+        "state": "present",
+        "sha256": "b7f9e4016a315b52474ff482326a9676dd0451889f191ecc6cde64aaa33bb816"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/team-member-tools.test.ts",
+        "state": "present",
+        "sha256": "e6b3348555fe2227336907edc2ed27d2b79221f31797fbaaf76aef521a436196"
+      },
+      {
+        "path": "server/worker-restore.ts",
+        "state": "present",
+        "sha256": "822f1b475fdaee4cb01e9d7587b9e028d049ef9681b85089bb9089e8395b2a44"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "86febaae8af6e4ec7efa1f4f40637bfcfeb7bd2638d32ea33f1fbfe91d854e6b"
+      }
+    ],
+    "note": "Compared the changed words with the code. Integration tests change and turn off an extension under a running helper. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§chat/mode-menu": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "568589a1b70c96545ccedc24ad142091832e3d9a8e604a9641704ce0e6fa1713",
-    "wordsSha256": "cca21564fef4ebbf6f0f25f50b7a3924cc51b524f3897e6e7ae82634c9507862",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "600ba219b5ebec92b8f92076fda5ec325e32645381280d36586b813de97b7361",
+    "wordsSha256": "8ed0799e2cf35d7b9a770ae605b6ef6e822778747f5ffbbfde30d565fbe9603f",
     "files": [
       {
         "path": "pi-config/extensions/mode/minor.ts",
@@ -423,7 +1963,7 @@
       {
         "path": "pi-config/extensions/mode/project-format.ts",
         "state": "present",
-        "sha256": "0cde892cbc5a087d68d1d8068ce3f5f1ee898318b147b391a90f74f72ed01047"
+        "sha256": "850581303a8b8bf9b4945e12201f1a9286fac2df5e08be7a02a87a7791a7b86d"
       },
       {
         "path": "pi-config/extensions/mode/state.ts",
@@ -433,12 +1973,12 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
       },
       {
         "path": "server/default-start.ts",
         "state": "present",
-        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+        "sha256": "cfd5485b2dc6fef43fd284bd77804efc8a689d1990152770b7070ea16dc4edb7"
       },
       {
         "path": "server/mode-state.test.ts",
@@ -448,12 +1988,22 @@
       {
         "path": "server/mode-state.ts",
         "state": "present",
-        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+        "sha256": "1001c396c6b2d301354835f18744c7689be0d0c81465dd829c0e8fe3ec10a6de"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "server/modes/registry.ts",
+        "state": "present",
+        "sha256": "3e58235dd28818e30dbd827cf8bcfe0c746b53fcecb457f91a78f51a793805bb"
       },
       {
         "path": "server/project-overseer.ts",
         "state": "present",
-        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+        "sha256": "44025725b48fdd94da2a5fa0fc8e613a0fb7dd453af4348b718ac89151c8837a"
       },
       {
         "path": "server/scratch-routes.test.ts",
@@ -463,14 +2013,14 @@
       {
         "path": "server/transcript.ts",
         "state": "present",
-        "sha256": "087e24c079382a2def8816a19a21ed78bd302d2f5586597ec92b1d759c2402dd"
+        "sha256": "ba45e5424708538bf83344cbaa547b79765e18dfdd4ec3c4b07e57d59e6f9499"
       },
       {
         "path": "src/components/ToolCard.tsx",
         "state": "present",
-        "sha256": "d2560ebd2b510d45efe5a14e6825cf51c241f9fa451f60222d72b598ea7ce2af"
+        "sha256": "daddc2f5db6c041aee310b108c639d85008f3977dcf90648e50071948552ebfc"
       }
     ],
-    "note": "Read and compared at 26f726e88. Read loadState, writeMode (saveModeFields), GET /api/mode (readMode), saveMine and resetToBuiltin, which are what the changed sentences describe; 2a671cfca touches none of them. Run by me at 26f726e88, passing: mode-state.test.ts (36), profile-reset-modes.test.ts (16). On f1b62996c: profile-editor.test.ts (34), whose code has not changed since. The rest of the surface was not checked again. Not verified: macOS, real logins, linked computers."
+    "note": "Compared the changed words with the code. The new sentence points to the promise on extensions' modes, whose own note says what was checked. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

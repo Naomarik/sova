@@ -26,6 +26,17 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
     parse: (raw) => (raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : undefined),
     samples: [{ notes: { approval: "v1", at: "2026-12-01T00:00:00Z" } }, []],
   },
+  "extensions.edits": {
+    store: "extension-edits",
+    pick: (s) => s.off,
+    // By hand: a version 1 file's off record when it is an object (not an array); anything else switches none off ({}).
+    expect: (doc) => {
+      const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+      return obj(doc) && doc.version === 1 && obj(doc.off) ? doc.off : {};
+    },
+    parse: (raw) => (raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : undefined),
+    samples: [{ notes: { at: "2026-12-01T00:00:00Z" } }, []],
+  },
   "extensions.dev-mode": {
     store: "extension-dev",
     pick: (s) => s.dev,

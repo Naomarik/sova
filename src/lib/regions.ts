@@ -1,4 +1,5 @@
 import type { SessionSummary } from "../../shared/protocol";
+import { isQuietChat } from "../../shared/quiet-chats";
 import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
 
 /**
@@ -25,8 +26,8 @@ export const isTopSession = (s: Pick<SessionSummary, "live" | "origin" | "archiv
  * project's Merge Queue tab lists those, and a link still opens them. A server that predates
  * `workerSession`, `overseer` or `queueChat` sends none: a main thread.
  */
-export const isMainThread = (s: Pick<SessionSummary, "workerSession" | "overseer"> & Partial<Pick<SessionSummary, "queueChat">>): boolean =>
-  s.workerSession !== true && s.overseer !== true && !s.queueChat;
+export const isMainThread = (s: Pick<SessionSummary, "workerSession" | "overseer"> & Partial<Pick<SessionSummary, "queueChat" | "checkChat">>): boolean =>
+  s.workerSession !== true && s.overseer !== true && !isQuietChat(s);
 
 /**
  * Whether a session belongs to an organization (`SessionSummary.org`, §app.session-list/organizations):
@@ -94,8 +95,8 @@ export const groupRefusal = (s: Pick<SessionSummary, "org"> & Partial<Pick<Sessi
  * the pane, so Folders leaves it out. `here`: the row is this computer's; a mesh peer's row carries the peer's own
  * `project` and always stays in Folders. A remote target's session never carries a folder project (the server's rule).
  */
-export const listedWithLocalProject = (s: Pick<SessionSummary, "org" | "project" | "folderOrg"> & Partial<Pick<SessionSummary, "queueChat" | "scratch">> & { archived?: boolean }, here: boolean): boolean =>
-  here && !s.queueChat && !isScratch(s) && !s.org && s.project?.kind === "folder" && s.project.archived !== true && s.folderOrg?.projectArchived !== true && s.archived !== true;
+export const listedWithLocalProject = (s: Pick<SessionSummary, "org" | "project" | "folderOrg"> & Partial<Pick<SessionSummary, "queueChat" | "checkChat" | "scratch">> & { archived?: boolean }, here: boolean): boolean =>
+  here && !isQuietChat(s) && !isScratch(s) && !s.org && s.project?.kind === "folder" && s.project.archived !== true && s.folderOrg?.projectArchived !== true && s.archived !== true;
 
 /** Folders, the top region (§app.session-list/regions-top-and-archive): an ordinary session that is live or a web session
     not archived, unless a project of this computer lists it. A scratch session is Scratch's, never Folders'. */

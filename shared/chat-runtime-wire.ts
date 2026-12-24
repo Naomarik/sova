@@ -266,8 +266,19 @@ export interface ChatAsks {
   "mcp.list": { args: { path: string; cwd: string; sandboxOn: boolean; offMcp: string[]; onMcp: string[] }; result: unknown | null };
   /** A worker's server failed under its confinement: its note for the chat that started it (§app.mcp/sandbox). */
   "mcp.tell": { args: { parent: string; note: unknown }; result: null };
-  /** The transcript cards' note of answers given at once since `since` (§chat.transcript-cards/answering), server/transcript-cards.ts. */
-  "cards.note": { args: { sessionId: string; since: string | null }; result: string | null };
+  /** The transcript cards' note of answers given at once since `since` (§chat.transcript-cards/answering), server/transcript-cards.ts.
+      `holds`: the ids of the notes queued into a turn its transcript has (server/transcript-cards-note.ts); absent from older chat code. */
+  "cards.note": { args: { sessionId: string; since: string | null; holds?: string[] }; result: string | null };
+  /** Before an edit, while an extension asks to be asked (§app.extensions/edit-ask), server/edit-ask.ts. */
+  "edit.ask": { args: import("./edit-asks").EditAsk; result: import("./edit-asks").EditVerdict | null };
+  /** How edits ended that used an Allow Once or weren't waited for, and edits made with no answer; true once taken. */
+  "edit.report": { args: { reports: import("./edit-asks").EditReport[] }; result: true | null };
+  /** What the user allowed since the note `had`, for the agent (§app.extensions/edit-refused). */
+  "edit.note": { args: { sessionId: string; had: string | null }; result: import("./edit-asks").EditNote | null };
+  /** One call of an extension mode's tool: its address and pass for its extension's program (server/extension-pass.ts,
+      §app.extensions/tool-address). Whose it is comes from the link, never from here. Null: off, or no program. */
+  "extension.pass": { args: { ext: string; callMs: number }; result: { url: string; pass: string } | null };
+  "extension.passDone": { args: { pass: string }; result: null };
   // proto 2, policy "wait":
   "special.runStart": { args: { leafId: string | null; images: boolean }; result: RunStartAnswer };
   "special.compact": { args: { leafId: string | null }; result: RunStartAnswer["message"] | null };
@@ -299,6 +310,11 @@ export const ASK_POLICY: Record<ChatAskMethod, "nothing" | "wait"> = {
   "mcp.list": "nothing",
   "mcp.tell": "nothing",
   "cards.note": "nothing",
+  "edit.ask": "nothing",
+  "edit.report": "nothing",
+  "edit.note": "nothing",
+  "extension.pass": "nothing",
+  "extension.passDone": "nothing",
   "special.runStart": "wait",
   "special.compact": "wait",
   "special.agentEnd": "wait",
@@ -326,6 +342,10 @@ export type ChatPushWire =
   | { t: "push"; kind: "link-live"; ids: string[] }
   | { t: "push"; kind: "links-changed"; sessionIds: string[] }
   | { t: "push"; kind: "build"; build: string }
+  /** Whether any extension is to be asked before an edit (§app.extensions/edit-ask): at a link and at each change. */
+  | { t: "push"; kind: "edits-asked"; on: boolean }
+  /** A mode an extension brings was approved in some chat, which holds in every one: its pages hear what is on in it now. */
+  | { t: "push"; kind: "extension-modes" }
   | { t: "push"; kind: "settings"; settings: ChatRuntimeSettings }
   /** The rollout's word on this chat's code: a replacement is starting, or failed to (`detail`). */
   | { t: "push"; kind: "code"; state: ChatCodeState["state"]; detail?: string }

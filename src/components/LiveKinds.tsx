@@ -192,6 +192,7 @@ function LiveToolRow(props: LiveKindViewProps<LiveCallBlock>) {
             fallback={
               <ToolCard
                 name={b.name}
+                call={{ path: rows.limitPath(), id: b.id }}
                 mcp={b.mcp ?? tool()?.mcp}
                 summary={tourEarlier()}
                 args={b.args ?? tool()?.args}

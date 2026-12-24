@@ -207,6 +207,9 @@ is. A branch with nothing left retires by itself once nothing is using it
   the user's own words before it are read for "land it", "without its specs", "skip review" and
   the order ("in strict order", "in order", "any order", "land A then B");
   a "land it" only the note contains records nothing.
+- A line Sova writes from a pick on a transcript card or in an alignment (it starts `cd_N: `, `al_N: my answers: ` or
+  `al_N: take your recommendation on `) is never the user's word: a message that starts with one is no go-ahead,
+  whatever the rest of it says, and no "without its specs" or "skip review" is read from such a line.
 - It never looks past that message to an older one: only the newest user message counts.
 - The merge queue applies the same rule again (§app.merge-queue/typed-check): it counts the go-ahead
   this action recorded only when the chat's saved conversation shows the action's answer for that
@@ -983,7 +986,12 @@ A worktree a session tracks in a repository the merge queue serves (§app.merge-
 - and its spec drafts fit (else it reads **Landing specs**, below).
 
 **The chat's own check runs** hold a marked branch only where the merge queue doesn't run the
-project's tests; where it does, they are a caution (§chat.worktrees/check-caution). **A marked branch
+project's tests; where it does, they are a caution (§chat.worktrees/check-caution).
+
+**What an extension says of it** (§app.extensions/ready-ask) shows beside the word, for the marked commit only. It is no
+part of this reading: it never keeps a branch from Ready to land or Done, and the mark's answer never waits for it.
+
+**A marked branch
 something real holds** reads Marked done · can't land yet, never In progress or Not marked done, and
 Sova tells its chat what holds it (§chat.worktrees/marked-held).
 
@@ -1016,7 +1024,8 @@ that names what holds it. The reminder is never an approval and changes nothing 
 **Queue on or off: the same mark, two outcomes.** Where the merge queue serves the repository a
 marked branch whose facts hold reads **Ready to land**, with Land. Where it doesn't (not a registered
 project, not set up, or its queue switched off, §app.merge-queue/served) the same mark reads **Done**,
-with no Land, and Sova sends its chat none of the reminders or requests above: the user asks the chat
+with no Land, and Sova sends its chat none of the reminders or requests above (what an extension
+found failing reaches it as a hidden note, §app.extensions/ready-ask): the user asks the chat
 to merge it. An unmarked branch there reads Not marked done, or its readiness, with no Land; a marked
 one that something holds reads Marked done · can't land yet, with no Land. Switching a
 project's queue off or on changes what its existing marks show at once, with nothing marked again
@@ -1065,7 +1074,7 @@ failures of any kind: the queue's own checks judge the branch after Land
 failed (§chat.worktrees/newest-commit), its row shows it as a **caution**, one line under the word in
 the warning tone, "Caution: Chat's last test run failed at {sha7}: 1 failing file." (also at the end
 of the Session tab chip's hover), naming the run by the kind it is filed under; the mark's answer says the same and tells the chat to take the mark back if it is
-still true (§chat.worktrees/tool), and Land's confirm repeats it (§chat.composer/land-confirm). After
+still true (§chat.worktrees/tool), and Land's confirm and Land All's repeat it (§chat.composer/land-confirm). After
 Land the queue never waits on that reading either (§app.merge-queue/approve,
 §app.merge-queue/standing-approval). Where the queue serves the repository but its merge checks
 include no test check, and where it doesn't serve it (a marked branch reads Done there), the chat's

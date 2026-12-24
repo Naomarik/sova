@@ -311,15 +311,15 @@
   },
   "§app.session-list/archive-compression": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "aa04cd17fd8add78ef185b764eb746659809537e2db4ce044b7be094b7d0fa61",
-    "wordsSha256": "f19af34b316ac84de6e109aa55d0261859a64921964ee876900bee94405e49d9",
+    "wordsSha256": "47d36b5306ea773cdfc0da44922987f1535c2a8eb2aadf05da414f40446db19e",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/archive-compress/at-archive.test.ts",
@@ -354,7 +354,7 @@
       {
         "path": "server/archive-compress/guard.ts",
         "state": "present",
-        "sha256": "033848ab9b3f14fff5f014121bccabdb6a94c32491443ce3bd510a98bb22ba7f"
+        "sha256": "b01437ddadee43ea1d25019da43a0e2b1930c49b654b3bb873b02fcd9b911a04"
       },
       {
         "path": "server/archive-compress/start.ts",
@@ -379,22 +379,22 @@
       {
         "path": "server/chat-handle.ts",
         "state": "present",
-        "sha256": "4e7167029782ec0f06f4f4b7ddee0a7b03b8f09216282393ce471647afa180e1"
+        "sha256": "05b7cf3b6d58e660d7364bfae092abe8fbad27537e210793ff149fa85d59fa4d"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/session-prompt.ts",
         "state": "present",
-        "sha256": "7c7a8e60f91fcf7bec6d38ae2344e497c497ab151a194686738c26d2cd923bf7"
+        "sha256": "a996c2e9938dc9cc15f3a881144cf40292c794b5aa8e8833427186a48174329a"
       },
       {
         "path": "server/sessions-index.ts",
         "state": "present",
-        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
       },
       {
         "path": "server/write-guard.ts",
@@ -404,12 +404,12 @@
       {
         "path": "server/ws.ts",
         "state": "present",
-        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       },
       {
         "path": "src/components/ArchiveCleanup.tsx",
@@ -419,12 +419,12 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/GeneralSettings.tsx",
         "state": "present",
-        "sha256": "1aaea79c4062afa1773f4798008a77e1f01c9be79c6788c5af47bad236c03d9a"
+        "sha256": "ea007936b87235116f61e991d40a4080bef2a72bbf14667a5b4f22d603def382"
       },
       {
         "path": "src/components/GroupView.tsx",
@@ -439,7 +439,7 @@
       {
         "path": "src/components/SessionView.tsx",
         "state": "present",
-        "sha256": "580ec81883d5506910799989a93ccf46de78d847d11d49ba14b852d56cc9f44e"
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
       },
       {
         "path": "src/components/Sidebar.tsx",
@@ -449,7 +449,7 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "f57557b8d95bc9f09c9603334efb072659ecc1023f28ad4fa5a3fb50bd52f044"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       },
       {
         "path": "src/lib/drag-archive.ts",
@@ -489,10 +489,10 @@
       {
         "path": "src/lib/summary-diff.ts",
         "state": "present",
-        "sha256": "1a39b566222df7f17ec0ade0baad8e4ca992d0161da823beeef4c0cf18d00098"
+        "sha256": "fa62e2193cdee77de56d54849dafc30130c15345acc1dac947ef05a3c3093ccc"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-general.md."
+    "note": "Compared the changed words with the code. That cleaning up passes check chats over was read in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.session-list/archive-index": {
     "by": "the user (Land)",
@@ -1808,6 +1808,106 @@
       }
     ],
     "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (1 listed and \"2 more outside this filter\", the folded door's name), src/lib/list-top-words.test.ts, needs-you.test.ts, server/needs-you-rows-ui.integration.test.ts. Read only: the region standing with no row."
+  },
+  "§app.session-list/ordinary-surfaces": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "6bf6eca9ebbb27a0664e398252ca7ae180abe7cacdcb28a3e735fae10b357e85",
+    "wordsSha256": "2e9e9dff44d7c0ba25cc82bb225db1d97dd0d86fc9723f539a17e86b767b1a50",
+    "files": [
+      {
+        "path": "server/quiet-chats-sites.test.ts",
+        "state": "present",
+        "sha256": "d1897745adf23d2e7eca4707d5bb1cc303f5e02b358d727e7259ed6dcbe9dfb8"
+      },
+      {
+        "path": "server/scratch-delete.test.ts",
+        "state": "present",
+        "sha256": "158b835f38fee9eed839a15fbc8770320b9f1e1ef8091305e5a6a9622c30f35c"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
+      },
+      {
+        "path": "server/worker-sessions.ts",
+        "state": "present",
+        "sha256": "e60bb293547933d16ee70b30e57a1d0af4f82c00b9b014bf2db8e1e734cb2250"
+      },
+      {
+        "path": "shared/quiet-chats.ts",
+        "state": "present",
+        "sha256": "7ed8fe29bf5783e48144ce176a8d542dd6af778a4d04c80b1c7506e9b0ab3c22"
+      },
+      {
+        "path": "src/components/Groups.tsx",
+        "state": "present",
+        "sha256": "18a0c8fe8a668ce8050a4e0b7ee323fb0b18d79472c8e0be4135066fa187dc27"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "7496d9d2e72754e4af7fd6bdd094c091b932aa8dcca8d3a90f945161bc4fdac6"
+      },
+      {
+        "path": "src/lib/home-sessions.test.ts",
+        "state": "present",
+        "sha256": "26ea6b50025ae2e99d75a6fa2cb802268658ac778d205a59e575922272dcdddb"
+      },
+      {
+        "path": "src/lib/home-sessions.ts",
+        "state": "present",
+        "sha256": "fd203e8932c67bf6909e21bd227ff46c9f30cbaf6a339db53aa04f86a1b97c8f"
+      },
+      {
+        "path": "src/lib/needs-you.test.ts",
+        "state": "present",
+        "sha256": "95443d02f026d13b1e471a2d04ee0989ac97c3de4a28c0c1e0e58609749b1604"
+      },
+      {
+        "path": "src/lib/needs-you.ts",
+        "state": "present",
+        "sha256": "84c757da8bcd07c8fc177dc112713078024d63971cc6a99baa240d609f90ee7e"
+      },
+      {
+        "path": "src/lib/new-session.ts",
+        "state": "present",
+        "sha256": "06c3831988db02336390dbd9b7ad58a6c219b0ff025b5dec2268bfd7b5a4444b"
+      },
+      {
+        "path": "src/lib/project-region.ts",
+        "state": "present",
+        "sha256": "f9886dd047fa1715d843f6e6b6f8d8b8d00563b1f07304c698030973d98bc180"
+      },
+      {
+        "path": "src/lib/queue-chats.test.ts",
+        "state": "present",
+        "sha256": "5cb084ad7a85e086ba3ff5beabccd4509bc8b4edd9290ee1c887097aabb7d5ec"
+      },
+      {
+        "path": "src/lib/recent.test.ts",
+        "state": "present",
+        "sha256": "c333bb49510fd6a788e1ed5fe7e7e16723ac00971d5f10b4877d099eaa5a27d2"
+      },
+      {
+        "path": "src/lib/recent.ts",
+        "state": "present",
+        "sha256": "9ac43b36c3d0733de4cb7d201582a51588525a7de17d5cda70f0a909cc40e939"
+      },
+      {
+        "path": "src/lib/regions.test.ts",
+        "state": "present",
+        "sha256": "c882658db51bc185f4972e1276454c6450fe43a24fb5bca9b9e0a94a4fa4b236"
+      },
+      {
+        "path": "src/lib/regions.ts",
+        "state": "present",
+        "sha256": "840813431addc7863471bd40b50b5f368d56b73f87c2a03b30b0c7705baa02d0"
+      }
+    ],
+    "note": "Compared the changed words with the code. One test now decides for all these lists, and a unit test guards the places that ask it. The other kinds of chat were not checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.session-list/organizations": {
     "by": "the user (Land)",

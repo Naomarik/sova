@@ -179,7 +179,7 @@ export function BranchPopover(props: {
             >
               {(w) => (
                 <ul class="list wt-queue-list branch-pop-list">
-                  <WorktreeQueueRow worktree={w()} onChanged={changed} review={{ sessionPath: props.sessionPath, cwd: props.cwd }} onAnswerInChat={() => close(false)} />
+                  <WorktreeQueueRow worktree={w()} onChanged={changed} review={{ sessionPath: props.sessionPath, cwd: props.cwd }} onAnswerInChat={() => close(false)} onDetailsOpened={() => close(false)} />
                 </ul>
               )}
             </Show>

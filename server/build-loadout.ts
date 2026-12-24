@@ -591,10 +591,12 @@ export function registerBuildEffects(host: OrgHostApi, engine: string): void {
     if (read.error) read = await readWorktree(row.worktree, root, undefined, { again: true });
     await probeBuild(projectId, e.sessionId, row, read).catch((err) => console.warn(`[build] ${sessionId}: not probed before its removal: ${err instanceof Error ? err.message : String(err)}`));
     const out = await removeWorktree(row.worktree, root);
+    // Work that landed, when the read before couldn't say so: the deletion proved it.
+    if (out.held === "landed" && !read.merged) await probeBuild(projectId, e.sessionId, row, { ...read, state: "merged", merged: true, branch: true, inTarget: true, unread: undefined, uncounted: true }).catch(() => {});
     // Whether it did nothing, which frees its gap (rules/item.cljc build-came-to-nothing?): git's word once the folder is
-    // gone and nothing more can be committed there. A deleted branch was wholly in its target, as read just before.
-    const last = out.branchDeleted ? read : await readWorktree(row.worktree, root, undefined, { again: true });
-    return { branchDeleted: out.branchDeleted, empty: holdsNothing(last, row.worktree.base) };
+    // gone and nothing more can be committed there. A deleted branch's is what its deletion and its history proved.
+    const empty = out.branchDeleted ? out.held === "nothing" : holdsNothing(await readWorktree(row.worktree, root, undefined, { again: true }), row.worktree.base);
+    return { branchDeleted: out.branchDeleted, empty };
   });
 
   // After a restart no turn runs: every build whose statechart still says one hears it ended, cold ones included (a

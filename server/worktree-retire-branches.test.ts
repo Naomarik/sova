@@ -199,7 +199,7 @@ describe("a branch that only took its target in", () => {
     for (const [shape, deleted] of [["untouched", false], ["took", true], ["landed", true], ["open", false]] as const) {
       const b = shape === "open" ? { ...w.fx.branch("open", { "open.txt": "o\n" }), base: "" } : shaped(w, shape, shape);
       const base = b.base || git(w.fx.project, ["rev-list", "--max-parents=0", w.fx.target]);
-      assert.deepEqual(await removeWorktree({ path: b.checkout, branch: b.branch, base, target: w.fx.target }, w.fx.project), { branchDeleted: deleted }, shape);
+      assert.equal((await removeWorktree({ path: b.checkout, branch: b.branch, base, target: w.fx.target }, w.fx.project)).branchDeleted, deleted, shape);
       assert.equal(existsSync(b.checkout), false, shape);
       assert.equal(branchAt(w, b.branch), deleted ? "" : b.commit, shape);
     }

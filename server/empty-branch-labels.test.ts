@@ -259,7 +259,7 @@ describe("its folder gone", () => {
     const w = world();
     w.targetMoves();
     git(w.wt, "merge", "-q", "master");
-    assert.deepEqual(await removeWorktree(w.record, w.root), { branchDeleted: true });
+    assert.deepEqual(await removeWorktree(w.record, w.root), { branchDeleted: true, held: "nothing" });
     assert.equal(existsSync(w.wt), false);
     // Work the target lacks stays.
     const open = world();

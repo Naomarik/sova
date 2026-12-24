@@ -174,6 +174,24 @@ describe("no other build frees its gap", () => {
       assert.equal(g.refusal(), what === "it did nothing" ? null : MERGE_OR_REMOVE);
     });
 
+  // Killed: the count and the history, which only the label asks. Its deletion asks if it is there and in its target.
+  test("the label's read killed, the branch deleted all the same: its deletion and its history say what it held", async () => {
+    for (const [what, shape] of [...Object.entries(NOTHING).slice(1), ["its own work landed", (g: Gap) => (work(g), git(g.root, "merge", "-q", g.worktree.branch))] as const]) {
+      const g = await gap();
+      shape(g);
+      kill("*rev-list*|*--git-path*");
+      try {
+        await g.remove();
+      } finally {
+        kill("");
+      }
+      assert.equal(git(g.root, "branch", "--list", g.worktree.branch), "", `${what}: the branch went, as it would have`);
+      const landed = what === "its own work landed";
+      assert.deepEqual([g.data().gitEmpty, g.data().branchState], [!landed, landed ? "merged" : "no-commits"], what);
+      assert.deepEqual([g.phase(), g.refusal()], [landed ? "merged" : "awaiting-build", null], what);
+    }
+  });
+
   test("one read of many failing is enough to be no word", async () => {
     for (const one of ["*rev-list*", "*merge-base*", "*'rev-parse --verify'*"]) {
       const g = await gap();

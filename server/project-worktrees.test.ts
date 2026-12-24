@@ -406,7 +406,7 @@ describe("a coding session's worktree", () => {
     const merged = await cutWorktree(await rootOf(root), root, "Done", undefined, "000005");
     commitIn(merged.worktree.path, "d.txt", "d\n");
     await mergeBack(merged.worktree, root, "Done");
-    assert.deepEqual(await removeWorktree(merged.worktree, root), { branchDeleted: true });
+    assert.deepEqual(await removeWorktree(merged.worktree, root), { branchDeleted: true, held: "landed" });
     assert.equal(git(root, "branch", "--list", merged.worktree.branch), "");
     assert.equal((await readWorktree(merged.worktree, root)).branch, false, "a deleted branch reads as gone");
   });

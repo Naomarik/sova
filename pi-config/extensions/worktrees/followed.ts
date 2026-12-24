@@ -23,6 +23,8 @@ export interface FollowedQuestion {
 	targets: readonly (string | undefined)[];
 	/** The repository's common git dir, when the caller knows it (else git is asked). */
 	commonDir?: string;
+	/** The reflog itself, kept by a caller whose branch is gone by now (`keptReflog`). */
+	reflog?: string;
 }
 
 const ZERO = /^0+$/;
@@ -69,8 +71,19 @@ const answered = <R extends { code: number }>(r: R): R => {
 	return r;
 };
 
+/** A branch's reflog, read without git, for a question asked once the branch is gone; undefined: it can't be read, which is
+ *  not the same as having none (""). */
+export function keptReflog(commonDir: string, branch: string): string | undefined {
+	try {
+		return readFileSync(join(commonDir, "logs", "refs", "heads", branch), "utf8");
+	} catch (err) {
+		return (err as NodeJS.ErrnoException).code === "ENOENT" ? "" : undefined;
+	}
+}
+
 /** The branch's reflog; "" when it has none (never kept, expired whole, a reftable repository). */
 async function reflogOf(git: GitRun, q: FollowedQuestion): Promise<string> {
+	if (q.reflog !== undefined) return q.reflog;
 	let file = q.commonDir ? join(q.commonDir, "logs", "refs", "heads", q.branch) : "";
 	if (!file) {
 		const p = answered(await git(["rev-parse", "--git-path", `logs/refs/heads/${q.branch}`], q.cwd));

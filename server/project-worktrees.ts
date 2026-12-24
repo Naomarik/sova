@@ -1,10 +1,10 @@
 import { longGit, removeTree, retireBranch } from "./worktree-remove";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { gitRefsStamp } from "./worktrees";
+import { commonDirOfTree, gitRefsStamp } from "./worktrees";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { PromoteCommit } from "../shared/decisions";
-import { onlyFollowed } from "../pi-config/extensions/worktrees/followed.ts";
+import { keptReflog, onlyFollowed } from "../pi-config/extensions/worktrees/followed.ts";
 import { branchInTarget, type Git, probeMerge, runGit } from "../pi-config/extensions/worktrees/git.ts";
 import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
 import { canonical } from "../pi-config/extensions/worktrees/state.ts";
@@ -441,9 +441,11 @@ export async function mayRemove(path: string): Promise<boolean> {
  * check), and the branch deleted only when all of it is in its target; an unmerged branch keeps its commits. Remove Anyway (a digest
  * confirmed on the user's page, `withRemoveAnyway`) removes it with one --force while what it holds is exactly that
  * listing. A folder already gone is dropped from git's list by the same command, naming it: never a bare `worktree
- * prune`, which forgets every worktree whose folder is missing. Returns whether the branch was deleted.
+ * prune`, which forgets every worktree whose folder is missing. Returns whether the branch was deleted, and then what it
+ * `held`: "nothing" of its own, or work that "landed"; absent when even that couldn't be told.
  */
-export async function removeWorktree(w: WorktreeRecord, root: string, git: Git = runGit): Promise<{ branchDeleted: boolean }> {
+export async function removeWorktree(w: WorktreeRecord, root: string, git: Git = runGit): Promise<{ branchDeleted: boolean; held?: "nothing" | "landed" }> {
+  const commonDir = commonDirOfTree(w.path) ?? commonDirOfTree(knownTop(root) ?? root);
   if (existsSync(w.path)) {
     const hold = await removalHold(w.path);
     const digest = anywayFor(w.path);
@@ -459,8 +461,14 @@ export async function removeWorktree(w: WorktreeRecord, root: string, git: Git =
   if (!(await branchInTarget(git, root, w, w.target).catch(() => false))) return { branchDeleted: false };
   const tip = await branchSha(git, root, w.branch);
   if (!tip) return { branchDeleted: false };
+  // Its history goes with it, so it is kept for the question below: once the branch is gone nothing else can answer it.
+  const reflog = commonDir ? keptReflog(commonDir, w.branch) : undefined;
   const del = await retireBranch(git, root, { branch: w.branch, tip, onMain: false });
-  return { branchDeleted: del.deleted };
+  if (!del.deleted) return { branchDeleted: false };
+  // Asked after the deletion, which it can't change: all of the branch is in its target, as that just proved, so it landed
+  // unless its history shows it only ever took the target in.
+  const held = reflog === undefined ? undefined : await onlyFollowed(git, { cwd: root, branch: w.branch, base: w.base, tip, targets: [w.target], reflog }).then((f) => (f ? ("nothing" as const) : ("landed" as const)), () => undefined);
+  return { branchDeleted: true, ...(held ? { held } : {}) };
 }
 
 /** The one removal step (§chat.worktrees/cleanup), its refusals in Remove Worktree's words: a delete that stops part way is finished under proof or said, never "nothing removed". */

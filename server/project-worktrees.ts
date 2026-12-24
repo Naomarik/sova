@@ -152,30 +152,10 @@ async function branchSha(git: Git, cwd: string, branch: string): Promise<string 
   return r.code === 0 && r.stdout.trim() ? r.stdout.trim() : null;
 }
 
-/** Whether `branch` has commits beyond `base` that are all in `target`: the worktrees extension's own probe, run in `cwd`. */
-async function mergedInto(git: Git, cwd: string, w: WorktreeRecord): Promise<boolean> {
-  return (await probeMerge(git, { path: cwd, branch: w.branch, base: w.base, baseBranch: w.target }, w.target))?.merged === true;
-}
-
-/** Branch reflog lines that move a branch without making a commit on it: cutting it, resetting or renaming it,
-    a fast-forward onto someone else's commits, a rebase's last step. Any other line (a commit, a real merge, a
-    cherry-pick, a line with no message) is work done on the branch. */
-const NOT_OWN = [/^branch: (Created from|Reset to|Renamed|Copied)/, /^reset: /, /: Fast-forward$/, /^rebase[^:]*\(finish\)/];
-
-/** Lines of a branch's reflog, newest first; [] when it has none (no reflog kept, or git can't read it). */
-export function ownWork(lines: readonly string[]): boolean {
-  return lines.some((l) => !NOT_OWN.some((re) => re.test(l.trim())));
-}
-
-/**
- * Whether the branch was ever given a commit of its own, from its reflog: a branch that only moved forward onto
- * its target (a session merging master into an empty branch) is inside master but did nothing, and must not count
- * as merged. No readable reflog counts as none (§app.project-overseer/coding-worktrees).
- */
-async function hasOwnCommits(git: Git, cwd: string, branch: string): Promise<boolean> {
-  // Each line marked, so an entry with no message (an update-ref without one) still counts.
-  const r = await git(["reflog", "show", "--format=>%gs", `refs/heads/${branch}`, "--"], cwd);
-  return r.code === 0 && ownWork(r.stdout.split("\n").filter((l) => l.startsWith(">")).map((l) => l.slice(1)));
+/** The branch against its target, by the worktrees extension's own probe, run in `cwd`: `merged` is what the page says,
+    `inTarget` what deleting the branch rests on (git.ts MergeProbe). */
+async function probeTarget(git: Git, cwd: string, w: WorktreeRecord): Promise<{ merged: boolean; inTarget: boolean }> {
+  return (await probeMerge(git, { path: cwd, branch: w.branch, base: w.base, baseBranch: w.target }, w.target)) ?? { merged: false, inTarget: false };
 }
 
 /** The worktree's uncommitted files (tracked changes and untracked files). Also archive's worktree cleanup's check (server/archive-worktrees.ts). */
@@ -219,10 +199,11 @@ const REF_READINGS_MAX = 512;
 /** Counters for the idle read-out: refs parts read from Git, and answered from a reading whose ref files stand. */
 export const refReadingStats = { git: 0, kept: 0 };
 
-/** What the refs part of a reading depends on: the branch and target refs (loose and packed) and the
-    fixed base. null when they can't be named (a reftable store, an unreadable `.git`): Git answers. */
+/** What the refs part of a reading depends on: the branch and target refs (loose and packed), the fixed base, and
+    what proves a branch only followed its target (its reflog, which expires with no ref moving, and the repository's
+    configuration, which names the target's upstream). null when they can't be named (a reftable store, an unreadable `.git`): Git answers. */
 export function refsToken(cwd: string, w: Pick<WorktreeRecord, "base" | "branch" | "target">): string | null {
-  const refs = gitRefsStamp(cwd, [`refs/heads/${w.branch}`, `refs/heads/${w.target}`]);
+  const refs = gitRefsStamp(cwd, [`refs/heads/${w.branch}`, `refs/heads/${w.target}`, `logs/refs/heads/${w.branch}`, "config"]);
   return refs === null ? null : [cwd, w.base, w.branch, w.target, refs].join("\0");
 }
 
@@ -245,11 +226,11 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
     const n = await git(["rev-list", "--count", range], cwd);
     return n.code === 0 ? Number(n.stdout.trim()) || 0 : 0;
   };
-  // A branch with no commit of its own is neither ahead nor merged, however far it moved onto its target.
-  const own = branch && (await hasOwnCommits(git, cwd, w.branch));
-  const ahead = own ? await count(`${w.base}..refs/heads/${w.branch}`) : 0;
-  const unmerged = own ? await count(`refs/heads/${w.target}..refs/heads/${w.branch}`) : 0;
-  const merged = own && (await mergedInto(git, cwd, w));
+  // Git counts what the target lacks, always. Only a branch wholly in its target can be one that just followed it: that
+  // one is neither ahead nor merged, however far it moved.
+  const unmerged = branch ? await count(`refs/heads/${w.target}..refs/heads/${w.branch}`) : 0;
+  const { merged, inTarget } = branch ? await probeTarget(git, cwd, w) : { merged: false, inTarget: false };
+  const ahead = !branch || (inTarget && !merged) ? 0 : await count(`${w.base}..refs/heads/${w.branch}`);
   const value = { branch, ahead, unmerged, merged, ...(sha ? { head: sha } : {}) };
   // A ref that moved during the read leaves nothing behind: the next read asks Git again.
   if (token && refsToken(stampAt(cwd), w) === token) {
@@ -384,7 +365,7 @@ export async function mayRemove(path: string): Promise<boolean> {
 /**
  * Remove Worktree, the one removal step (§chat.worktrees/cleanup): refused, naming why, while the worktree holds what git can't bring
  * back (uncommitted or untracked files, ignored files that can't be rebuilt, a nested repository: the cleanup's
- * check), and the branch deleted only when merged; an unmerged branch keeps its commits. Remove Anyway (a digest
+ * check), and the branch deleted only when all of it is in its target; an unmerged branch keeps its commits. Remove Anyway (a digest
  * confirmed on the user's page, `withRemoveAnyway`) removes it with one --force while what it holds is exactly that
  * listing. A folder already gone is dropped from git's list by the same command, naming it: never a bare `worktree
  * prune`, which forgets every worktree whose folder is missing. Returns whether the branch was deleted.
@@ -401,7 +382,7 @@ export async function removeWorktree(w: WorktreeRecord, root: string, git: Git =
       for (const n of hold!.content!.nested)
         if (n.kind === "worktree" && n.of && existsSync(n.of)) await git(["worktree", "remove", "--", join(w.path, n.path)], n.of).catch(() => null);
   } else await removedOr(w, root, git, false);
-  if (!(await mergedInto(git, root, w))) return { branchDeleted: false };
+  if (!(await probeTarget(git, root, w)).inTarget) return { branchDeleted: false };
   const tip = await branchSha(git, root, w.branch);
   if (!tip) return { branchDeleted: false };
   const del = await retireBranch(git, root, { branch: w.branch, tip, onMain: false });

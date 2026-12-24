@@ -85,6 +85,9 @@ export const execGit: GitRunner = (args, opts) =>
     );
   });
 
+/** A runner in the shape the worktrees extension's own modules take. */
+export const gitRunOf = (git: GitRunner) => (args: string[], cwd: string): Promise<{ code: number; stdout: string }> => git(args, { cwd }).then((r) => ({ code: r.code ?? 1, stdout: r.stdout }));
+
 /** The first line of git's complaint, for `error`. */
 /** How many paths `git status --porcelain` lists, and the first three (a rename's new name). */
 export function porcelainFiles(stdout: string): { count: number; first: string[] } {
@@ -537,6 +540,12 @@ export function linkedCheckoutOf(dir: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** A checkout's common git dir (where its branches' reflogs are), read without Git; undefined when it can't be named. */
+export function commonDirOfTree(dir: string): string | undefined {
+  const layout = plainLayout(dir);
+  return layout && layout !== "gone" ? layout.commonDir : undefined;
 }
 
 /** A worktree's index, HEAD and branch ref as stat stamps, read without Git: any commit, add,
@@ -999,7 +1008,7 @@ export class WorktreeInsights {
   /**
    * Everything a readiness check of this worktree rests on that can move without a session moving,
    * as stat stamps read without Git (§app/idle-git-cache, idle sessions): its index, HEAD and branch
-   * ref; the base branch's refs; the configuration and attribute files; and the code of the merge
+   * ref; its branch's reflog (which expires with no ref moving); the base branch's refs; the configuration and attribute files; and the code of the merge
    * drivers its last check found. "gone" for a missing folder. null when it can't be named: the
    * folder isn't a worktree, its refs are in a reftable, or no check has read its drivers yet.
    * An uncommitted edit leaves it as it is (the dirty reading's business). `together` is a map a
@@ -1025,7 +1034,9 @@ export class WorktreeInsights {
       const setup = [join(layout.commonDir, "config"), join(layout.gitDir, "config.worktree"), ...globalConfigs(), join(layout.commonDir, "info/attributes"), join(layout.commonDir, "info/grafts"), join(layout.commonDir, "shallow"), join(layout.commonDir, "refs/replace"), xdgAttributes(), "/etc/gitattributes"];
       const drivers = driverStamp(known.commands, layout.top, this.execPath);
       if (drivers === null) return null;
-      return [tree, origin ?? "", ...refs.map(statStamp), ...setup.map(statStamp), drivers].join("\0");
+      const branch = /^ref: (refs\/heads\/[^\r\n]+)/.exec(readFileSync(join(layout.gitDir, "HEAD"), "utf8"))?.[1];
+      const reflog = branch ? refStat(join(layout.commonDir, "logs", branch)) : "";
+      return [tree, reflog, origin ?? "", ...refs.map(statStamp), ...setup.map(statStamp), drivers].join("\0");
     } catch { return null; }
   }
 

@@ -297,6 +297,9 @@ export async function judge(d: Pick<RetireDeps, "git" | "copies" | "openEntry" |
 
 // --- what a test copy left ---------------------------------------------------------------------
 
+/** What a retired tree's branch came to, as the ledger keeps it: once the branch is gone, only this can say it held no commits. */
+const cameTo = (t: ClassifiedTree): RemovedWorktree["merged"] => (t.class === "empty" || t.followed ? "empty" : t.merged ?? "ancestor");
+
 /** Decisions per repository, one at a time. */
 const turns = new Map<string, Promise<unknown>>();
 async function turnIn<T>(commonDir: string, fn: () => Promise<T>): Promise<T> {
@@ -619,7 +622,7 @@ export async function retireTree(d: RetireDeps, root: string, path: string, o: {
     // Settled before anything goes, and recorded with it: a stop in between can't turn a kept branch into a deleted one.
     // The queue's own copies always lose theirs: they aren't anyone's.
     const keepBranch = !t.queueMade && !(await deleteBranchesOn(d, repo));
-    const entry = (branchDeleted: boolean, extra: Partial<RemovedWorktree> = {}): RemovedWorktree => ({ v: 1, path, branch, commonDir: repo.commonDir, tip, merged: t.class === "empty" ? "empty" : t.merged ?? "ancestor", branchDeleted, at: d.now(), retired: true, pinned: true, ...(repo.target ? { target: repo.target.name } : {}), ...(t.queueMade ? { queueMade: true as const } : {}), ...(kept.length ? { keptChats: kept.length } : {}), ...(keepBranch ? { branchKept: true as const } : {}), ...extra });
+    const entry = (branchDeleted: boolean, extra: Partial<RemovedWorktree> = {}): RemovedWorktree => ({ v: 1, path, branch, commonDir: repo.commonDir, tip, merged: cameTo(t), branchDeleted, at: d.now(), retired: true, pinned: true, ...(repo.target ? { target: repo.target.name } : {}), ...(t.queueMade ? { queueMade: true as const } : {}), ...(kept.length ? { keptChats: kept.length } : {}), ...(keepBranch ? { branchKept: true as const } : {}), ...extra });
     // Said before the removal: a stop in the middle can't leave a branch that nothing records (finishIntents).
     const intent = entry(false);
     o.going?.(intent, left);
@@ -646,7 +649,7 @@ export async function retireTree(d: RetireDeps, root: string, path: string, o: {
     if (del.deleted) d.markLedger((x) => x.commonDir === line.commonDir && x.path === line.path && x.at === line.at && x.tip === line.tip, { branchDeleted: true });
     forgetSummary(repo.commonDir);
     await d.removed([path]).catch((err: Error) => console.warn(`[retire] readiness: ${err.message}`));
-    return { state: "retired", row: { path, branch, tip, merged: t.class === "empty" ? "empty" : t.merged ?? "ancestor", branchDeleted: del.deleted, ...(keepBranch ? { branchKept: true as const } : {}), ...(out.finished ? { finished: true as const } : {}), ...(t.queueMade ? { queueMade: true as const } : {}), ...(left ? { went: { rebuildable: left.rebuildable, ...(left.testCopy ? { testCopy: left.testCopy } : {}) } } : {}) } };
+    return { state: "retired", row: { path, branch, tip, merged: cameTo(t), branchDeleted: del.deleted, ...(keepBranch ? { branchKept: true as const } : {}), ...(out.finished ? { finished: true as const } : {}), ...(t.queueMade ? { queueMade: true as const } : {}), ...(left ? { went: { rebuildable: left.rebuildable, ...(left.testCopy ? { testCopy: left.testCopy } : {}) } } : {}) } };
   } finally {
     if (claimed) unclaim(repo.commonDir, path);
   }

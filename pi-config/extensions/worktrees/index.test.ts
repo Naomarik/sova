@@ -247,10 +247,21 @@ test("worktree merge records the merge and sends the card; a plain-git merge in 
 		assert.deepEqual([d.branch, d.target, d.commits, d.added, d.removed, d.fastForward, d.how], ["feat/plain", "master", 1, 2, 0, false, "detected"]);
 		assert.equal(f.messages[1]!.content, `Merged feat/plain into master at ${sh(r.main, "rev-parse", "--short=7", "master")}, 1 commit, +2 −0`);
 		assert.equal(restoreActive(f.entries)!.trees.find((x) => x.path === p)!.merge?.how, "detected");
-		// A turn that merges nothing records nothing.
+		// A turn that merges nothing records nothing; nor does one whose empty branch only takes master in.
+		await f.call(c, { action: "create", name: "empty" });
+		const e = join(r.root, ".worktrees", "repo-empty");
+		sh(r.main, "commit", "-q", "--allow-empty", "-m", "someone else's");
 		await f.fire("agent_start", c);
+		sh(e, "merge", "-q", "master");
 		await f.fire("agent_settled", c);
 		assert.equal(f.messages.length, 2);
+		assert.equal(restoreActive(f.entries)!.trees.find((x) => x.path === e)!.status, "active");
+		// Its first real commit, landed in a later turn, is detected as any other.
+		await f.fire("agent_start", c);
+		sh(e, "commit", "-q", "--allow-empty", "-m", "its own");
+		sh(r.main, "merge", "-q", "feat/empty");
+		await f.fire("agent_settled", c);
+		assert.equal((f.messages[2]!.details as { branch: string }).branch, "feat/empty");
 	} finally {
 		r.done();
 	}

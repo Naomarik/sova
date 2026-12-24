@@ -27,6 +27,13 @@ and each merge becomes a card.
   commit; else a refusal kind `detached | on-base-branch | no-history | no-base`) and
   `REVIEW_LIMITS` (git timeout, file cap, patch and untracked caps). `server/git-diff.ts` and
   show-changes' `git.ts` both import them (§chat.changes/endpoint, §chat.changes/show-changes-tool).
+- `followed.ts` (builtins only, git through a passed runner): `onlyFollowed`, the one proof that a branch holds no commit
+  of its own though its head moved past its base: its whole reflog, every move onto its target by name or that target's
+  upstream. `probeMerge` uses it (`merged` is what a label or a merge record reads, `inTarget` what deleting a branch
+  rests on), and so does every reading of the server that says merged: `server/project-worktrees.ts`,
+  `merge-readiness.ts`, `removed-worktrees.ts`, `worktree-cleanup.ts` (`followed`, for its count and the removal ledger
+  alone). Labels only: no removal and no branch deletion may rest on it. A kept answer resting on it stamps the
+  branch's reflog and the repository's `config` too: a reflog expires with no ref moving.
 - `own-drafts.ts` (builtins only, git through a passed runner): which spec drafts are a branch's own (`ownDrafts`:
   carried uncommitted, or added or changed since it left the target; never a draft the target already has, even one
   the branch edits) and which conflicts a landing resolves itself (`draftsOnly`, `nonDraftConflicts`: draft files
@@ -103,4 +110,5 @@ its restart.
 - `served.ts`'s file shape or name: its writer (`server/merge-queue/served.ts`) in the same branch.
 - `mark.ts`'s route or shapes: the server's mark route in the same branch.
 - `spec.ts`: [modes/spec](../../modes/spec/overview.md) (its MODE.md row).
+- `followed.ts`: `server/empty-branch-labels.test.ts`, which holds every place that says merged to one answer.
 - `own-drafts.ts` or `set-aside.ts`: the merge queue's use of it (`server/merge-queue/`) in the same branch.

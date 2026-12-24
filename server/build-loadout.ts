@@ -58,7 +58,7 @@ export interface BuildRow {
   merged?: { at: string; commit: string };
   /** When Remove Worktree removed it. */
   removed?: string;
-  /** Remove Worktree deleted the branch too, which it does only for a merged one. */
+  /** Remove Worktree deleted the branch too, which it does only for one wholly in its target (`landedAsRecorded`). */
   branchDeleted?: boolean;
   /** Why it runs in the root itself (a tail: "it isn't a Git repository."). */
   inRoot?: string;
@@ -118,6 +118,12 @@ export function buildSessionPath(sessionId: string): string | null {
   const p = indexedSessionPaths().get(sessionId) ?? fresh.get(sessionId);
   return p && existsSync(p) ? p : null;
 }
+
+/** What the record says of a build whose branch is gone, or that git can't read: a recorded merge, or a branch Remove
+    Worktree deleted as wholly in its target. Not one git last read with no commits of its own (the statechart's branch
+    state, kept as it was once the branch is gone): that one was removed, and nothing of it landed. */
+export const landedAsRecorded = (r: Pick<StatechartBuildRow, "merged" | "branchDeleted" | "configuration">): boolean =>
+  !!r.merged || (!!r.branchDeleted && !r.configuration.includes("no-commits"));
 
 /** Its title: the one given, else the prompt's first line; none with neither (New Coding Session). */
 const titleOf = (d: Record<string, unknown>): string => str(d.title) || (str(d.prompt) ? cleanSessionTitle((str(d.prompt).split("\n")[0] ?? "").slice(0, 80)) ?? "" : "");
@@ -580,6 +586,8 @@ export function registerBuildEffects(host: OrgHostApi, engine: string): void {
     // nothing. A worktree holding what git can't bring back (uncommitted, ignored work, a nested repository) is refused
     // by removeWorktree before its copy is touched, unless Remove Anyway confirmed exactly that.
     if (await mayRemove(row.worktree.path)) await teardownCopyOf(row.worktree.path);
+    // What its branch holds is heard now: once the branch is gone nothing can tell a landed one from an empty one.
+    await probeBuild(projectId, e.sessionId, row, await readWorktree(row.worktree, root)).catch((err) => console.warn(`[build] ${sessionId}: not probed before its removal: ${err instanceof Error ? err.message : String(err)}`));
     const out = await removeWorktree(row.worktree, root);
     return { branchDeleted: out.branchDeleted };
   });

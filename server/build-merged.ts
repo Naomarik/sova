@@ -1,4 +1,4 @@
-import { buildSessionPath, withWorktreePath, type StatechartBuildRow } from "./build-loadout";
+import { buildSessionPath, landedAsRecorded, withWorktreePath, type StatechartBuildRow } from "./build-loadout";
 import { followRows, sessionRowChanged } from "./list-generation";
 import { readWorktreeRefs, worktreeRefsToken, type WorktreeRecord } from "./project-worktrees";
 import { idlePeriod, noteTimerWork } from "./idle-readout";
@@ -40,8 +40,6 @@ const located = new Map<string, { row: Located; root: string; recorded: boolean 
 /** Counters for the idle read-out: Git reads started, and stamp checks that found nothing moved. */
 export const buildMergedStats = { reads: 0, unmoved: 0, locates: 0 };
 
-const recorded = (row: Pick<StatechartBuildRow, "merged" | "branchDeleted">): boolean => !!row.merged || !!row.branchDeleted;
-
 /** What the list shows for the build now. */
 const shown = (sessionId: string, rec: boolean): boolean => known.get(sessionId)?.merged ?? rec;
 
@@ -61,7 +59,7 @@ function readNow(loc: Located, root: string, token: string | null, now: number):
   reading.add(id);
   buildMergedStats.reads++;
   noteTimerWork("build merged read");
-  const rec = recorded(loc);
+  const rec = landedAsRecorded(loc);
   void reader(loc, root)
     .then(
       (r) => settle(id, r.branch && !r.error ? r.merged : r.merged || rec, now, token, rec, !!r.error),
@@ -82,7 +80,7 @@ function check(loc: Located, root: string, now: number): void {
 export function buildMerged(row: StatechartBuildRow, root: string | null, now = Date.now()): boolean {
   const w = row.worktree;
   if (!w) return false; // it runs in the project root: nothing to merge
-  const rec = recorded(row);
+  const rec = landedAsRecorded(row);
   if (root && !reading.has(row.sessionId)) {
     const loc = located.get(row.sessionId);
     if (loc && loc.row.worktree.branch === w.branch && loc.root === root) {

@@ -622,7 +622,7 @@ test("a tree's merged answer: one read for every session on it, never kept past 
     await r.computeBranches({ id: SID }, facts);
     await r.computeBranches({ id: PARENT }, facts);
     assert.equal(asked.length, 1, "sessions on one tree share the answer");
-    assert.deepEqual([...new Set(stamped[0]!)].sort(), ["refs/heads/feat/own", "refs/heads/main", "refs/heads/master"], "the branch, its base and master/main");
+    assert.deepEqual([...new Set(stamped[0]!)].sort(), ["config", "logs/refs/heads/feat/own", "refs/heads/feat/own", "refs/heads/main", "refs/heads/master"], "the branch and its reflog, its base, master/main and the configuration");
 
     refs = "r2";
     merged = { target: "master", sha: "m" };

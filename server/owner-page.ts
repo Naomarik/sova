@@ -36,7 +36,7 @@ import { readConflicts, readDecisionStore } from "./decisions";
 import { operatorName, orgDir, OrgError, ownerOf, readOrg, readProjects, readRoster } from "./orgs";
 import { handleOf } from "./person-links";
 import { transcriptFacts } from "./person-page";
-import { readBuilds, withWorktreePath } from "./build-loadout";
+import { landedAsRecorded, readBuilds, withWorktreePath } from "./build-loadout";
 import { publishedUpdates } from "./project-updates";
 import { featureChatOf, shownToOwner } from "./feature-chats";
 import { readWorktree, type WorktreeReading } from "./project-worktrees";
@@ -202,7 +202,7 @@ async function builtCounts(ctx: Ctx, project: OrgProject): Promise<{ finished: n
     // Git decides, as on the project page (a branch merged once may have new commits); the recorded
     // merge, or removal with its branch, only when the branch is gone or git can't be read.
     const w = hit.reading;
-    if (w.branch && !w.error ? w.merged : w.merged || !!r.merged || !!r.branchDeleted) finished++;
+    if (w.branch && !w.error ? w.merged : w.merged || landedAsRecorded(r)) finished++;
     else if (!r.removed) inProgress++;
   }
   return { finished, inProgress, lastAt: latest(times) };

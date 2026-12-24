@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { onlyFollowed } from "./followed.ts";
 import { DRAFTS_DIR, type GitRun, nonDraftConflicts } from "./own-drafts.ts";
 import { canonical, type TrackedWorktree, type WorktreeMergeDetails } from "./state.ts";
 
@@ -513,12 +514,17 @@ export async function mergeWorktree(git: Git, req: MergeRequest): Promise<Omit<W
 	return { path: req.tree.path, branch: req.tree.branch, target: req.target, sha: after, ...stats, before, branchSha, ...(leftOut.length ? { draftsLeftOut: leftOut } : {}) };
 }
 
-/** One worktree's merge state: `merged` when its branch has commits beyond its base and all of them are in `target`. */
+/** One worktree's merge state. */
 export interface MergeProbe {
 	target: string;
 	targetSha: string;
 	branchSha: string;
+	/** Its work landed: all its commits beyond its base are in `target`, and it isn't a branch git's reflog proves only
+	 *  ever followed its target (followed.ts), which has no work to land. What a label or a merge record reads. */
 	merged: boolean;
+	/** Nothing is lost without it: its tip moved past its base and is in `target`, whoever made the commits. What
+	 *  deleting a branch rests on, never a label. */
+	inTarget: boolean;
 }
 
 /**
@@ -535,11 +541,14 @@ export async function probeMerge(git: Git, tree: Pick<TrackedWorktree, "path" | 
 	const branchSha = await refSha(git, tree.branch, cwd);
 	if (!branchSha) return undefined;
 	let first: MergeProbe | undefined;
+	let followed: boolean | undefined;
 	for (const target of targets) {
 		const targetSha = await refSha(git, target, cwd);
 		if (!targetSha) continue;
-		const merged = branchSha !== tree.base && (await git(["merge-base", "--is-ancestor", branchSha, targetSha], cwd)).code === 0;
-		const probe = { target, targetSha, branchSha, merged };
+		const inTarget = branchSha !== tree.base && (await git(["merge-base", "--is-ancestor", branchSha, targetSha], cwd)).code === 0;
+		if (inTarget) followed ??= await onlyFollowed(git, { cwd, branch: tree.branch, base: tree.base, tip: branchSha, targets: [tree.baseBranch, ...targets] });
+		const merged = inTarget && !followed;
+		const probe = { target, targetSha, branchSha, merged, inTarget };
 		if (merged) return probe;
 		first ??= probe;
 	}

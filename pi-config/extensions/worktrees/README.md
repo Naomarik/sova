@@ -59,7 +59,10 @@ only a fast-forward (`update-ref`, guarded by
 the old value). A merge made with plain git during a turn is detected when the run settles: each
 active worktree's branch is probed at `agent_start` and at `agent_settled`
 (`git merge-base --is-ancestor <branch> <target>`, and the branch has commits beyond its base), and
-one that became merged in between is recorded with `how: "detected"`. A tool merge's card names
+one that became merged in between is recorded with `how: "detected"`. A branch that only took its target
+in is not one: `followed.ts` reads its reflog, and when that runs unbroken from its base and names only the
+target (or its upstream) at every move, the branch holds no commit of its own and nothing is recorded.
+With no such proof (a reflog expired, a move by commit id, a rebase) ancestry decides. A tool merge's card names
 the target's new tip and its numbers are the target's own change. A detected card names the commit
 that brought the branch in: the first commit on the target's first-parent history since the run
 started that contains the branch tip (the tip itself when the target fast-forwarded through it,

@@ -29,7 +29,7 @@ const po = await import("./project-overseer");
 const { acquireChat, disposeAllChats, disposeHeldChat } = await import("./chat-manager");
 const { WORKTREES } = await import("./harness/state-kinds");
 const { settled } = await import("./workspace-git");
-const { adoptableTree, noteBuildSettled, pruneBuildWorktrees, readBuild, sessionTreesStats, forgetSessionTreesForTest, withWorktreePath } = await import("./build-loadout");
+const { adoptableTree, landedAsRecorded, noteBuildSettled, pruneBuildWorktrees, readBuild, sessionTreesStats, forgetSessionTreesForTest, withWorktreePath } = await import("./build-loadout");
 const { buildWorktreesFile, rememberBuildWorktree, rememberedBuildWorktree, resetBuildWorktreesForTest } = await import("./build-worktree-paths");
 const { offersMerge } = await import("../src/lib/coding-worktrees");
 const { Hono } = await import("hono");
@@ -267,6 +267,32 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     assert.equal((await withWorktreePath(removed, client))?.worktree.path, wt.path, "the folder it had");
     await po.projectWorktrees(project.id);
     assert.equal(sessionTreesStats.reads, reads, "a removed build's conversation is never read to locate it");
+  });
+
+  test("an empty branch that took its target in goes with its worktree, and then reads Removed: nothing of it landed", async () => {
+    const made = (await (await post(project.id, { worktree: "later" })).json()) as { path: string; sessionId: string };
+    const tree = toolCreate(client, "looked");
+    await writeTreesElsewhere(made.path, [{ ...tree, baseBranch: "master", status: "active", session: made.sessionId, how: "created", at: 1 }]);
+    await po.projectWorktrees(project.id);
+    commit(client, "elsewhere.txt", "e\n");
+    git(tree.path, "merge", "-q", "master");
+    const row = async () => (await po.projectWorktrees(project.id)).sessions.find((x) => x.sessionId === made.sessionId)!;
+    const open = await row();
+    assert.deepEqual([open.state, open.merged, open.ahead], ["open", false, 0]);
+    await po.removeCodingWorktree(project.id, made.sessionId);
+    assert.equal(git(client, "branch", "--list", "feat/looked"), "", "its branch goes, as before");
+    const gone = await row();
+    assert.deepEqual([gone.state, gone.merged, gone.branchGone], ["removed", false, true]);
+    assert.equal(landedAsRecorded(readBuild(project.id, made.sessionId)!), false, "and the session list and owner page say the same");
+    // One removed before any page read it: what it held is read as it goes.
+    const late = (await (await post(project.id, { worktree: "later" })).json()) as { path: string; sessionId: string };
+    const worked = toolCreate(client, "worked");
+    await writeTreesElsewhere(late.path, [{ ...worked, baseBranch: "master", status: "active", session: late.sessionId, how: "created", at: 1 }]);
+    await po.projectWorktrees(project.id);
+    commit(worked.path, "worked.txt", "w\n");
+    git(client, "merge", "-q", "feat/worked");
+    await po.removeCodingWorktree(project.id, late.sessionId);
+    assert.equal(landedAsRecorded(readBuild(project.id, late.sessionId)!), true, "work that landed still reads landed");
   });
 
   test("with the project's merge queue set up, Merge Branch is Land: the branch is queued at its head, nothing merged in the root; not set up, it merges", async () => {

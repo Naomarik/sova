@@ -137,6 +137,21 @@ describe("the setting: true only where the definition says so", () => {
   });
 });
 
+test("a branch that only took its target in goes as soon as a landed one, and the ledger says it held no commits: Removed, never Landed", async () => {
+  const w = world({ seam: ON });
+  const checkout = w.fx.worktreeOf("looked");
+  git(w.fx.project, ["worktree", "add", "-q", "-b", "feat/looked", checkout]);
+  const base = git(checkout, ["rev-parse", "HEAD"]);
+  w.fx.moveTargetOutside({ "others.txt": "o\n" });
+  git(checkout, ["merge", "-q", w.fx.target]);
+  assert.equal((await retireTree(w.d, w.fx.project, checkout)).state, "retired");
+  assert.equal(branchAt(w, "feat/looked"), "", "its branch goes, as before");
+  assert.equal(lastEntry(w).merged, "empty");
+  const gone = await goneTreeState({ path: checkout, branch: "feat/looked", base }, [w.fx.project], { ledger: w.d.ledger });
+  assert.equal(gone, "empty");
+  assert.equal(rowKeyOf({ status: "active", exists: false, gone } as RowKeyInput), "removed");
+});
+
 describe("off", () => {
   test("the folder goes, the branch stays, its commit stays pinned, and the ledger says the setting kept it", async () => {
     const w = world({ seam: OFF });

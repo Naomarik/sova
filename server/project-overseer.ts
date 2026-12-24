@@ -35,7 +35,7 @@ import {
 import type { CodingWorktreeHold, OverseerState } from "../shared/protocol";
 import { noteBuildMerged } from "./build-merged";
 import { type AskedBy, noteAsked } from "./asked-by";
-import { adoptWorktree, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, newBuildSessionId, noteBuildSettled, noteBuildStarted, probeBuild, readBuild, readBuilds, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
+import { adoptWorktree, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, landedAsRecorded, newBuildSessionId, noteBuildSettled, noteBuildStarted, probeBuild, readBuild, readBuilds, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
 import { acquireChatHandle, BusyError, chatHandle, closeChat, isSessionBusy, onAgentSettled, onAgentStarted, declOfTool, registerSpecialHost, serverToolCall, serveTools, type SessionMarks, specialComposersChanged } from "./chat-handle";
 import type { ChatStreamTrip } from "../shared/chat-runtime";
 import type { HEntry, ToolSpec } from "../shared/harness";
@@ -404,7 +404,7 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
         // Started in a root that can't have one.
         return { ...common, branch: null, worktree: null, base: null, target: null, state: "root", merged: false, ahead: 0, dirty: false };
       }
-      const merged = w.branch && !w.error ? w.merged : w.merged || !!r.merged || !!r.branchDeleted;
+      const merged = w.branch && !w.error ? w.merged : w.merged || landedAsRecorded(r);
       // The session list's Builds read the same answer (build-merged.ts): a fresh one is shared.
       noteBuildMerged(r.sessionId, merged, Date.now(), w.token);
       // Git's facts reach the statechart (its tree and branch states) as the page reads them.
@@ -417,7 +417,7 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
         target: row.worktree.target,
         state: r.removed ? "removed" : w.state,
         // Git decides, on every read (a branch merged once may have new commits); the recorded merge,
-        // or removal with its branch (only ever a merged one), only when the branch is gone or git can't be read.
+        // or removal with its branch (landedAsRecorded), only when the branch is gone or git can't be read.
         merged,
         ...(!w.branch ? { branchGone: true } : {}),
         ...(r.merged && w.branch && !w.error && !w.merged && w.unmerged > 0 ? { newSinceMerge: w.unmerged } : {}),

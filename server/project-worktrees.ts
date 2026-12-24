@@ -181,6 +181,8 @@ export interface WorktreeReading {
   /** open | merged | missing (removed is the record's, not git's). */
   state: "open" | "merged" | "missing";
   merged: boolean;
+  /** What Remove Worktree deletes the branch by (probeTarget). */
+  inTarget?: true;
   /** The branch still exists in the repository. */
   branch: boolean;
   ahead: number;
@@ -191,7 +193,7 @@ export interface WorktreeReading {
   error?: string;
 }
 
-type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged" | "head">;
+type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged" | "inTarget" | "head">;
 /** The refs part of each worktree's last reading, kept while the ref files it was read from stand:
     the project page re-reads every coding session's worktree on each poll. Dirty is read every time. */
 const refReadings = new Map<string, { token: string; value: RefsPart }>();
@@ -231,7 +233,7 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
   const unmerged = branch ? await count(`refs/heads/${w.target}..refs/heads/${w.branch}`) : 0;
   const { merged, inTarget } = branch ? await probeTarget(git, cwd, w) : { merged: false, inTarget: false };
   const ahead = !branch || (inTarget && !merged) ? 0 : await count(`${w.base}..refs/heads/${w.branch}`);
-  const value = { branch, ahead, unmerged, merged, ...(sha ? { head: sha } : {}) };
+  const value: RefsPart = { branch, ahead, unmerged, merged, ...(inTarget ? { inTarget: true as const } : {}), ...(sha ? { head: sha } : {}) };
   // A ref that moved during the read leaves nothing behind: the next read asks Git again.
   if (token && refsToken(stampAt(cwd), w) === token) {
     refReadings.delete(w.path);
@@ -266,9 +268,9 @@ export async function readWorktree(w: WorktreeRecord, root: string, git: Git = r
   const cwd = here ? w.path : root;
   try {
     if (!existsSync(cwd)) return { state: "missing", merged: false, branch: false, ahead: 0, unmerged: 0, dirty: false, worktree: null };
-    const { branch, ahead, unmerged, merged, head } = await readRefsPart(w, cwd, git);
+    const { branch, ahead, unmerged, merged, inTarget, head } = await readRefsPart(w, cwd, git);
     const dirty = here ? (await uncommitted(git, w.path)).length > 0 : false;
-    return { state: !here ? "missing" : merged ? "merged" : "open", merged, branch, ahead, unmerged, dirty, worktree: here ? w.path : null, ...(head ? { head } : {}) };
+    return { state: !here ? "missing" : merged ? "merged" : "open", merged, ...(inTarget ? { inTarget } : {}), branch, ahead, unmerged, dirty, worktree: here ? w.path : null, ...(head ? { head } : {}) };
   } catch (err) {
     return { state: here ? "open" : "missing", merged: false, branch: true, ahead: 0, unmerged: 0, dirty: false, worktree: here ? w.path : null, error: err instanceof Error ? err.message : String(err) };
   }

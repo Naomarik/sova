@@ -419,6 +419,7 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
         // Git decides, on every read (a branch merged once may have new commits); the recorded merge,
         // or removal with its branch (landedAsRecorded), only when the branch is gone or git can't be read.
         merged,
+        ...(w.inTarget ? { inTarget: true as const } : {}),
         ...(!w.branch ? { branchGone: true } : {}),
         ...(r.merged && w.branch && !w.error && !w.merged && w.unmerged > 0 ? { newSinceMerge: w.unmerged } : {}),
         ahead: w.ahead,

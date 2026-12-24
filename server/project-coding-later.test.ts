@@ -31,7 +31,7 @@ const { WORKTREES } = await import("./harness/state-kinds");
 const { settled } = await import("./workspace-git");
 const { adoptableTree, landedAsRecorded, noteBuildSettled, pruneBuildWorktrees, readBuild, sessionTreesStats, forgetSessionTreesForTest, withWorktreePath } = await import("./build-loadout");
 const { buildWorktreesFile, rememberBuildWorktree, rememberedBuildWorktree, resetBuildWorktreesForTest } = await import("./build-worktree-paths");
-const { offersMerge } = await import("../src/lib/coding-worktrees");
+const { offersMerge, removeSentence } = await import("../src/lib/coding-worktrees");
 const { Hono } = await import("hono");
 const { registerProjectOverseerRoutes } = await import("./project-overseer-routes");
 
@@ -279,6 +279,8 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     const row = async () => (await po.projectWorktrees(project.id)).sessions.find((x) => x.sessionId === made.sessionId)!;
     const open = await row();
     assert.deepEqual([open.state, open.merged, open.ahead, offersMerge(open)], ["open", false, 0, false]);
+    const confirm = (w: typeof open) => removeSentence(w, "f").filter((p) => typeof p === "string").join("");
+    assert.match(confirm(open), /which has no commits of its own, go away/, "the confirm says what the removal below does");
     await po.removeCodingWorktree(project.id, made.sessionId);
     assert.equal(git(client, "branch", "--list", "feat/looked"), "", "its branch goes, as before");
     const gone = await row();
@@ -290,6 +292,8 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     await writeTreesElsewhere(late.path, [{ ...worked, baseBranch: "master", status: "active", session: late.sessionId, how: "created", at: 1 }]);
     await po.projectWorktrees(project.id);
     commit(worked.path, "worked.txt", "w\n");
+    const kept = (await po.projectWorktrees(project.id)).sessions.find((x) => x.sessionId === late.sessionId)!;
+    assert.match(confirm(kept), /keeps its commits/);
     git(client, "merge", "-q", "feat/worked");
     await po.removeCodingWorktree(project.id, late.sessionId);
     assert.equal(landedAsRecorded(readBuild(project.id, late.sessionId)!), true, "work that landed still reads landed");

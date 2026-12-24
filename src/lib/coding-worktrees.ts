@@ -21,11 +21,7 @@ export function codingModeHint(now: CodingModeNow): { before: string; mode: stri
 
 // ---- coding sessions and their worktrees ------------------------------------------------------------
 
-type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone"> & Partial<Pick<CodingWorktree, "ahead" | "head" | "base">>;
-
-/** Its branch moved, yet holds no commit of its own: it only took its target in, so all of it is there already:
-    nothing to merge, and Remove Worktree deletes it with its folder. */
-export const onlyFollowed = (w: Pick<Row, "ahead" | "head" | "base">): boolean => w.ahead === 0 && !!w.head && w.head !== w.base;
+type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone"> & Partial<Pick<CodingWorktree, "inTarget">>;
 
 /** Why a gesture can't run now (the disabled reason), or null when it can. */
 export type Gate = string | null;
@@ -48,9 +44,19 @@ export function mergeNote(w: Pick<CodingWorktree, "state" | "merged" | "mergedAt
 
 /** Land is offered on a branch not yet in its target: open, or its folder gone (removed or missing) before a merge.
     Never on one that only took its target in: it is there already, with nothing to land. */
-export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.branchGone && !onlyFollowed(w);
+export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.inTarget && !w.branchGone;
 /** Remove Worktree is offered while the worktree folder is there. */
 export const offersRemove = (w: Row): boolean => w.state === "open" || w.state === "merged";
+
+/** Remove Worktree's confirm, its folder and branch marked as code. The branch goes by git's ancestry (`inTarget`), not by
+    the row's word: a merged one, and one that only took its target in, which has no commits of its own to keep. */
+export function removeSentence(w: Pick<CodingWorktree, "branch"> & Partial<Pick<CodingWorktree, "merged" | "inTarget">>, folder: string): (string | { code: string })[] {
+  const f = { code: folder };
+  const b = { code: w.branch ?? "" };
+  if (w.merged) return ["The folder ", f, " and the merged branch ", b, " go away. The session and its transcript stay."];
+  if (w.inTarget) return ["The folder ", f, " and the branch ", b, ", which has no commits of its own, go away. The session and its transcript stay."];
+  return ["The folder ", f, " goes away. The branch ", b, " keeps its commits, and the session and its transcript stay."];
+}
 
 export const mergeGate = (w: Row): Gate => busyGate(w);
 export const removeGate = (w: Row): Gate => busyGate(w);

@@ -203,6 +203,18 @@ describe("a branch that only took its target in", () => {
     }
   });
 
+  test("an entry with no noCommits reads as it always did: an older one, or one whose history proved nothing", async () => {
+    const w = world({ seam: ON });
+    const b = shaped(w, "took", "older");
+    assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+    const { noCommits, ...older } = lastEntry(w);
+    assert.equal(noCommits, true);
+    for (const [merged, row] of [["ancestor", "cleaned-up"], ["content", "cleaned-up"], ["leftover", "cleaned-up"], ["empty", "removed"]] as const) {
+      w.d.appendLedger([{ ...older, merged }]);
+      assert.equal(await rowOf(w, b), row, merged);
+    }
+  });
+
   test("once cleanup took it, its row reads Removed, never Landed, the branch deleted or kept; a landed one still reads Landed", async () => {
     for (const seam of [ON, OFF]) {
       const w = world({ seam });

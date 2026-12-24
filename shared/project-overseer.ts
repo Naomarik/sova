@@ -437,6 +437,10 @@ export interface CodingWorktree extends CodingSession {
   /** Its work is in target, read from git (merged by Merge Branch or by hand); when the branch is gone
       or git can't be read, the recorded merge or removal with its branch (only a merged one is). */
   merged: boolean;
+  /** Its branch's tip moved past its base and is in target, whoever made the commits: the rule by which Remove Worktree
+      deletes the branch, not what the row says. Set and not `merged`: the branch only took target in. Absent: not so,
+      not read, or an older server's answer. Additive. */
+  inTarget?: true;
   /** True when the branch no longer exists (deleted with a merged worktree, or by hand): nothing left to merge. Absent otherwise. */
   branchGone?: boolean;
   /** Merged before and not merged now: its commits that target lacks. Absent otherwise. */

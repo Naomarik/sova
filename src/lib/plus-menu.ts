@@ -33,7 +33,7 @@ export interface PlusFacts {
   playbooks: boolean;
   hideTools: boolean;
   hideThinking: boolean;
-  /** A box that isn't a chat's own (the Lookbook's): images are all it can add. */
+  /** A box that isn't a chat's own (the Lookbook's): images are all it can add, so extensions add no row either. */
   attachOnly?: boolean;
 }
 
@@ -73,10 +73,10 @@ export interface PlusAddedRow {
   entry: MenuEntry;
 }
 
-/** The whole menu: Sova's rows, then the extensions'. */
+/** The whole menu: Sova's rows, then the extensions' (none in an attachOnly box). */
 export const plusMenu = (f: PlusFacts, added: readonly MenuGroup[] = []): (PlusRow | PlusAddedRow)[] => [
   ...plusRows(f),
-  ...added.flatMap((g) =>
+  ...(f.attachOnly ? [] : added).flatMap((g) =>
     g.entries.map((entry): PlusAddedRow => ({
       id: `ext:${g.extension}:${entry.name}`,
       label: entry.label,

@@ -60,6 +60,28 @@ stood.
 Only your own click on this page adds, approves, turns on or off and removes an extension. A chat, a
 script, another computer or an extension itself is refused.
 
+## Development mode
+
+Approving every edit gets in the way while you build an extension. **Development mode** is a switch per
+extension: approve once, and from then on every edit to its folder goes live with no trip to Settings.
+Turn it on with the tick in the review, at Install and Turn On or at Approve, or later with the
+**Development mode** switch on its row. Only your own click turns it on or off; a chat, a script, the
+Overseer, another computer or the extension itself is refused and told where to click. A
+**Development** chip on its page shows that it is on.
+
+**What you give up.** Every edit applies silently, new requests included: another program to run,
+commands, cards, places on Sova's screens, reading your chats, refusing agents' edits, and what a mode
+you approved holds, its instructions to the agent included. A mode you never approved still asks the
+first time it is turned on. Sova can't tell who wrote a file, so anything that can write the folder (any
+chat or worker, a git pull, any program) can change what runs as you, a sandboxed chat included. Turn it
+on only for a folder you would trust that way, and off when you're done.
+
+**What reloads.** An edit never restarts the program by itself: the running one keeps its code until a
+reload. A chat working in the extension's folder gets a tool to reload it, read its state and read its
+program's log, and its page has **Reload Extension**. Each reload refreshes the open page once, at the
+same address inside it; one in a background tab refreshes when you look at it again. A description that
+can't be used leaves the last good one live, says why, and comes back by itself once fixed.
+
 ## The program
 
 When an extension names a program, Sova starts it, watches it and keeps its log, on your approval.
@@ -129,6 +151,28 @@ dialog from inside the tab too.
 The extension's page has **Hide in New Session** (then **Show in New Session**), kept in this
 browser: while hidden, Sova asks it nothing there. A tab that answers wrong, fails or is late three
 times in a row is hidden until you reload the page, and the extension's page says so.
+
+## In a chat
+
+An extension can also reach into the chat itself. The review names each of these before you turn it on.
+
+- **A tab in the session pane**, after Sova's own tabs, showing the extension's own page for that
+  session. The extension says, chat by chat, whether it has one. Its page can hide it, with **Show in
+  Session Pane** to bring it back.
+- **Rows in the message box's + menu**, after Sova's own, in a group under the extension's name. A row
+  runs the extension's command; it never writes in the message box or sends a message.
+- **Cards that wait for your answer**, counted in Needs you like any other question.
+- **Modes**, listed under the extension's name in the mode menu. The one approval of the extension
+  covers its modes too.
+- **A say before an agent's edit.** An extension can refuse an edit of a file it covers. The refusal shows
+  on the edit's row in the chat, with the reason and **Allow Once**, which lets that one edit through.
+  Only your own press allows it. **Let {name} refuse edits** on its row switches this off for every chat.
+- **Quiet check chats** it starts to read something and answer once, such as a judge of a finished
+  branch. They only read unless it asks for more, follow only the extension's instructions, stay out of
+  your session list and Needs you, and are archived once they answer.
+- **A word on a finished branch.** When a chat marks a branch done, the extension can say what it found:
+  one line beside Ready to land, repeated in Land's confirm when it isn't a pass. It never holds the
+  branch or changes a Land.
 
 ## Linking computers
 

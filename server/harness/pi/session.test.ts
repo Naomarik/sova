@@ -174,6 +174,8 @@ describe("PiHarnessSession (§app.harness/session)", () => {
     assert.deepEqual((update({ type: "toolcall_start", contentIndex: 2 }) as { stream?: unknown }).stream, { kind: "tool-call.start", index: 2 });
     assert.deepEqual((update({ type: "toolcall_delta", contentIndex: 2, delta: "  " }) as { stream?: unknown }).stream, { kind: "tool-call", index: 2, delta: "  " });
     assert.deepEqual((update({ type: "thinking_delta", delta: 7 }) as { stream?: unknown }).stream, { kind: "thinking", index: undefined, delta: "" });
+    // An empty thinking delta is a hidden think's sign of life: no characters to count, time or show.
+    assert.deepEqual((update({ type: "thinking_delta", contentIndex: 1, delta: "" }) as { stream?: unknown }).stream, { kind: "thinking.sign", index: 1 });
     // Each part's start and end (reply timing, server/reply-timing.ts), with no characters.
     for (const [pi, kind] of [["text_start", "text.start"], ["text_end", "text.end"], ["thinking_start", "thinking.start"], ["thinking_end", "thinking.end"], ["toolcall_end", "tool-call.end"]])
       assert.deepEqual((update({ type: pi, contentIndex: 1, content: "x" }) as { stream?: unknown }).stream, { kind, index: 1 }, pi);

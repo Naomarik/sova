@@ -1465,6 +1465,21 @@ test("a protocol error in stream.ts makes the next turn restart the child, and o
 	await bridge.disposeAll();
 });
 
+test("thinking progress between turns is ignored: no desync, and the next turn goes on with the same child", { timeout: 8000 }, async () => {
+	const { bridge, children, debug } = harness();
+	await cleanTurn(bridge, children, 1, request([user("hi")]), "one");
+	children[0]!.emitFrame({ type: "system", subtype: "thinking_tokens" });
+	await new Promise((r) => setTimeout(r, 50));
+	const again = collect(bridge.runTurn(request([user("hi"), assistantText("one"), user("again")])));
+	const until = Date.now() + 2000;
+	while (promptsOf(children[0]!).length < 2 && Date.now() < until) await new Promise((r) => setTimeout(r, 5));
+	for (const f of finalTextFrames("two")) children[0]!.emitFrame(f);
+	assert.equal(answerOf(await within(again, 2000, "the next turn")), "two");
+	assert.equal(children.length, 1);
+	assert.deepEqual(debug.filter((e) => e.event === "frame-dropped" || e.event === "desynced"), []);
+	await bridge.disposeAll();
+});
+
 test("a frame that arrives with no turn open is logged and restarts the child next turn", { timeout: 8000 }, async () => {
 	const { bridge, children, debug } = harness();
 	await collectAfter(bridge.runTurn(request([user("hi")])), async () => {

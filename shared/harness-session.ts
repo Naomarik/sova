@@ -147,6 +147,8 @@ interface HarnessMessageEvent {
     server/reply-timing.ts, times each part from its start to its end). `index` is the content block's. */
 export type HarnessStreamDelta =
   | { kind: HarnessPartEdge; index?: number }
+  /** The model goes on thinking with its text hidden: a sign of life, with no characters to count, time or show. */
+  | { kind: "thinking.sign"; index?: number }
   | { kind: "tool-call" | "text" | "thinking"; index?: number; delta: string };
 
 /** A part of a streaming reply starting or ending. */

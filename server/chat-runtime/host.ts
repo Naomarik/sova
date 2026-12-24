@@ -529,6 +529,11 @@ export class ChatRuntimeHost {
         this.designLive = new DesignLive((frame) => this.sendDesignLive(frame));
         this.designLive.attach(chat.harness);
       }
+      // A session describing pictures (server/design/describe.ts) writes no page: only that it thinks is told.
+      if (f.worker?.kind === "design-describer" && !this.designLive) {
+        this.designLive = new DesignLive((frame) => void (frame.thinking && this.sendDesignLive(frame)));
+        this.designLive.attach(chat.harness);
+      }
       this.setState("open");
       this.quietSince = this.now();
       this.reloadQuietSince = this.quietSince;
@@ -1059,9 +1064,9 @@ export class ChatRuntimeHost {
   }
 
   /** A design session's page slice, to a server that speaks proto 4 (an older one draws the page when it is finished). */
-  private sendDesignLive(f: { thinking?: true; gen: number; at: number; text: string; append?: true }): void {
+  private sendDesignLive(f: { thinking?: true; since?: number; gen: number; at: number; text: string; append?: true }): void {
     const link = this.link;
-    if (link?.isOpen && link.compatible && link.peerProto >= DESIGN_PROTO) link.send({ t: "design.live", ...(f.thinking ? { thinking: true as const } : {}), gen: f.gen, at: f.at, text: f.text, ...(f.append ? { append: true as const } : {}) });
+    if (link?.isOpen && link.compatible && link.peerProto >= DESIGN_PROTO) link.send({ t: "design.live", ...(f.thinking ? { thinking: true as const } : {}), ...(f.since !== undefined ? { since: f.since } : {}), gen: f.gen, at: f.at, text: f.text, ...(f.append ? { append: true as const } : {}) });
   }
 
   // ---- code ---------------------------------------------------------------------------------------

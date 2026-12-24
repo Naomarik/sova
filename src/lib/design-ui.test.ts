@@ -336,6 +336,22 @@ test("a design's chip says what its session is doing", () => {
   assert.equal(designIsBusy(rec("A", "queued")), false);
 });
 
+test("a thinking design's chip says for how long, from its first full minute, until its page is on the tile", () => {
+  const began = Date.parse("2026-12-23T12:00:00.000Z");
+  const d: DesignRecord = { ...rec("A", "writing"), thinking: true, thinkingSince: new Date(began).toISOString() };
+  const word = (over: Partial<DesignRecord>, after: number) => designStatusWord({ ...d, ...over }, undefined, began + after);
+  assert.equal(word({}, 59_999), "Thinking");
+  assert.equal(word({}, 60_000), "Thinking · 1 min");
+  assert.equal(word({}, 7.9 * 60_000), "Thinking · 7 min");
+  assert.equal(word({}, 75 * 60_000), "Thinking · 75 min");
+  assert.equal(word({}, -5 * 60_000), "Thinking", "a clock behind the server's");
+  assert.equal(word({ thinkingSince: undefined }, 7 * 60_000), "Thinking", "a record that never said when");
+  const v = { n: 1, at: "", note: { layout: "", sections: "", type: "", color: "" } } as unknown as DesignRecord["versions"][number];
+  assert.equal(word({ versions: [v] }, 7 * 60_000), "Thinking", "a page is on the tile");
+  assert.equal(word({ live: { version: 1, chars: 3 } }, 7 * 60_000), "Thinking", "a page is being written");
+  assert.equal(designStatusWord(d), "Thinking", "with no clock, the word alone");
+});
+
 test("a design being fixed says why and how many tries, and counts as work going on", () => {
   const d: DesignRecord = { ...rec("A", "fixing"), fix: { reason: "The page was cut off.", attempt: 1, of: 2 } };
   assert.equal(designStatusWord(d), "Fixing");

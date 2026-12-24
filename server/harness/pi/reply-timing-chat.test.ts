@@ -56,7 +56,7 @@ function sessionFile(): { path: string; id: string } {
   return { path, id };
 }
 
-type Step = { text: string; output: number; error?: true };
+type Step = { text: string; output: number; error?: true; /** Its think is hidden and says it goes on (an empty delta), early. */ signs?: true };
 
 /** A chat whose model streams each reply as a provider does: onPayload, then start, then a thinking part
     and a text part with real waits, then done (or an error). */
@@ -84,6 +84,7 @@ async function openChat(steps: Step[]) {
         }
         await sleep(20);
         yield { type: "thinking_start", contentIndex: 0, partial: base };
+        if (step.signs) for (let i = 0; i < 3; i++) yield { type: "thinking_delta", contentIndex: 0, delta: "", partial: base };
         await sleep(40);
         yield { type: "thinking_end", contentIndex: 0, content: "hm", partial: base };
         yield { type: "text_start", contentIndex: 1, partial: base };
@@ -149,6 +150,24 @@ describe("reply timing in a chat (§app.insights/reply-timing)", () => {
     const hello1: any[] = [];
     chat.attach({ send: (m: unknown) => hello1.push(m) } as never);
     assert.ok(!JSON.stringify(hello1.find((m) => m.type === "hello")).includes('"reply"'), "wire 1's hello has no reply fact");
+  });
+
+  test("a hidden think's signs of life reach no browser and leave the reply's timing whole", async () => {
+    const heard = async (signs: boolean) => {
+      const before = storeRecords().length;
+      const { chat, id, wire1, wire2 } = await openChat([{ text: "hello there", output: 120, ...(signs ? { signs: true as const } : {}) }]);
+      await chat.prompt("hi");
+      await until(() => storeRecords().length === before + 1, "the record");
+      const rec = storeRecords().find((r) => r!.sid === id)!;
+      assert.ok(rec.thinkingMs >= 30, `the think is timed to its end, not to its last sign: ${rec.thinkingMs}`);
+      return {
+        wire1: wire1.flatMap((m: any) => (m.type === "event" && m.event.type === "message_update" ? [m.event.assistantMessageEvent.type] : [])),
+        wire2: wire2.flatMap((m: any) => (m.v === 2 && m.event?.type.startsWith("part.") ? [`${m.event.type} ${m.event.kind}`] : [])),
+      };
+    };
+    const plain = await heard(false);
+    assert.ok(plain.wire1.length && plain.wire2.length);
+    assert.deepEqual(await heard(true), plain);
   });
 
   test("a reply that errors writes nothing", async () => {

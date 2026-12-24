@@ -74,7 +74,7 @@ import { chatBun, NO_BUN, NO_BUN_CHATS } from "./chat-runtime/bun";
 import { WORKER_PROTO } from "./chat-runtime/worker-port";
 import { installDesignHost, onLiveFrame, reattachDesigns } from "./design/batch";
 import { queueViewsCheck } from "./design/views";
-import { reattachDescribers } from "./design/describe";
+import { describerThinks, reattachDescribers } from "./design/describe";
 import { type WakeOwner, type WorkerProcesses, type WorkerRecord, WorkerRegistry } from "./chat-workers";
 import { installCoordinatorRegistry, reattachCoordinators } from "./design/coordinator";
 import { WAKE_DIR_ENV, WAKE_WORKER_ENV } from "../pi-config/extensions/subagents/wake-store.ts";
@@ -578,7 +578,10 @@ export class ChatHostRouter {
     },
     linkLive: (id) => meshLinks.inLiveLink(id),
     feed: (h, f) => this.workers.onFeed(h, f),
-    designLive: (h, f) => onLiveFrame(h.mirror.sessionId, f),
+    designLive: (h, f) => {
+      if (f.thinking && describerThinks(h.mirror.sessionId)) return;
+      onLiveFrame(h.mirror.sessionId, f);
+    },
     worker: (h, f) => this.workers.serve(h, f),
   };
 

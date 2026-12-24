@@ -79,6 +79,7 @@ import { DesignSetupMaterial } from "./DesignMaterial";
 import { DesignSetupImages } from "./DesignBriefImages";
 import { useDesignOpen } from "../lib/design-history";
 import { hostOf } from "../lib/mesh";
+import { useMinuteNow } from "../lib/minute-clock";
 import { Chip, Icon } from "./ui";
 import "./DesignCard.css";
 
@@ -822,6 +823,7 @@ export function DesignTile(props: {
   onOpen(): void;
   foot?(d: DesignRecord): JSX.Element;
 }) {
+  const now = useMinuteNow();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
   const act = async (run: () => Promise<unknown>, fallback: string) => {
@@ -901,7 +903,7 @@ export function DesignTile(props: {
               }
               title={designWaitLine(props.wait) || undefined}
             >
-              {designStatusWord(props.d, props.wait)}
+              {designStatusWord(props.d, props.wait, now())}
             </Chip>
           </span>
         </div>

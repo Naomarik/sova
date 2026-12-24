@@ -185,7 +185,11 @@
 
 (defn reconcile-key [d] (str "reconcile:" (str/join "," (ri/pending-ids d))))
 (defn promote-key [d] (str "promote:" (str/join "," (ri/in-area-drafted-ids d))))
-(defn build-key [d] (str "build:" (str/join "," (ri/not-built-ids d))))
+(defn build-key
+  "One start for these decisions, and one more for each build of the gap that came to nothing: its replacement."
+  [d]
+  (let [n (count (ri/builds-to-nothing d))]
+    (str "build:" (str/join "," (ri/not-built-ids d)) (when (pos? n) (str ":after-nothing:" n)))))
 (defn plan-target [p] (or (:to p) (first (:targets p))))
 
 (defn next-plan
@@ -232,7 +236,8 @@
      (dsl/drive {:event :decision/promote :target (fn [d] (b/reconciler-sid (:org-id d) (:project-id d)))
                  :data (fn [d] {:ids (ri/in-area-drafted-ids d) :gap (:idea-id d)})}))
    (drive-off "promote" promote-base promote-key)
-   ;; codingStart (was L3): build once every live decision is promoted, none built, no build working or held
+   ;; codingStart (was L3): build once every live decision is promoted, none built, no build there (one that came to
+   ;; nothing isn't) or held
    (transition {:sova/feed :quiet :cond (fn [env d] (and (build-base env d) (ri/power-on? d "codingStart")))}
      (note-drove build-key)
      (dsl/drive {:event :build/start
@@ -426,8 +431,7 @@
       (contains? config :on-hold) (str gap " is on hold: only the operator resumes it.")
       ;; one open build per gap (ui-2's walk: the old sentence read as stale)
       (and (= event :build/start) (some config [:build-starting :working :idle :failed]))
-      (str gap " already has an open build (\"" (or (some #(not-empty (:title (ri/ex %))) (remove ri/build-landed? (ri/live-builds data))) "its build")
-           "\"): merge it or remove its worktree first; a decision promoted since is built after.")
+      (ri/open-build-refusal gap data)
       (= event :build/start) (str gap " has no promoted decision to build yet.")
       (= event :correct/reopen) (str gap " is not done.")
       (= event :correct/skip-stall) (str gap " is not waiting on a start.")

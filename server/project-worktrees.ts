@@ -342,6 +342,11 @@ export async function readWorktree(w: WorktreeRecord, root: string, git: Git = r
   }
 }
 
+/** Whether this reading is git's own word that the branch holds no commit of its own: still at its base, or in its
+    target with nothing of its own (it only took the target in). Not a branch that is gone, nor any part git failed at. */
+export const holdsNothing = (w: WorktreeReading, base: string): boolean =>
+  w.branch && !w.unread && !w.uncounted && !w.merged && w.ahead === 0 && (w.head === base || !!w.inTarget);
+
 /** A merge, rebase, cherry-pick or revert in progress in the checkout at `dir`, by name; null when none. */
 async function inProgress(git: Git, dir: string): Promise<string | null> {
   for (const [f, what] of [["MERGE_HEAD", "merge"], ["rebase-merge", "rebase"], ["rebase-apply", "rebase"], ["CHERRY_PICK_HEAD", "cherry-pick"], ["REVERT_HEAD", "revert"]] as const) {

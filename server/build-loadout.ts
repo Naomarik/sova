@@ -16,7 +16,7 @@ import { carryOnCut } from "./draft-carry";
 import { projectOf, projectOverseerPaths, readPoState } from "./project-overseer-store";
 import { buildSid, engineOf, projectHost } from "./projects/spaces";
 import type { CodingModeSwitch, ProjectCodingMode } from "../shared/project-overseer";
-import { cutWorktree, gitRootOf, mayRemove, mergeBack, readWorktree, removeWorktree, worktreePathOf, type GitRoot, type WorktreeReading, type WorktreeRecord } from "./project-worktrees";
+import { cutWorktree, gitRootOf, holdsNothing, mayRemove, mergeBack, readWorktree, removeWorktree, worktreePathOf, type GitRoot, type WorktreeReading, type WorktreeRecord } from "./project-worktrees";
 import { teardownCopyOf } from "./project-services/checkout-teardown";
 import { mainMoved } from "./project-services/on-merge";
 import { runGit } from "../pi-config/extensions/worktrees/git.ts";
@@ -587,9 +587,14 @@ export function registerBuildEffects(host: OrgHostApi, engine: string): void {
     // by removeWorktree before its copy is touched, unless Remove Anyway confirmed exactly that.
     if (await mayRemove(row.worktree.path)) await teardownCopyOf(row.worktree.path);
     // What its branch holds is heard now: once the branch is gone nothing can tell a landed one from an empty one.
-    await probeBuild(projectId, e.sessionId, row, await readWorktree(row.worktree, root)).catch((err) => console.warn(`[build] ${sessionId}: not probed before its removal: ${err instanceof Error ? err.message : String(err)}`));
+    let read = await readWorktree(row.worktree, root);
+    if (read.error) read = await readWorktree(row.worktree, root, undefined, { again: true });
+    await probeBuild(projectId, e.sessionId, row, read).catch((err) => console.warn(`[build] ${sessionId}: not probed before its removal: ${err instanceof Error ? err.message : String(err)}`));
     const out = await removeWorktree(row.worktree, root);
-    return { branchDeleted: out.branchDeleted };
+    // Whether it did nothing, which frees its gap (rules/item.cljc build-came-to-nothing?): git's word once the folder is
+    // gone and nothing more can be committed there. A deleted branch was wholly in its target, as read just before.
+    const last = out.branchDeleted ? read : await readWorktree(row.worktree, root, undefined, { again: true });
+    return { branchDeleted: out.branchDeleted, empty: holdsNothing(last, row.worktree.base) };
   });
 
   // After a restart no turn runs: every build whose statechart still says one hears it ended, cold ones included (a
@@ -815,7 +820,7 @@ export async function noteBuildSettled(path: string, failed: boolean): Promise<v
 }
 
 /** The statechart's data each `git/probe` payload key lands in (build.cljc: the tree and branch regions, `probe-ops`). */
-const PROBE_DATA: Record<string, string> = { tree: "tree", branch: "branchState", ahead: "gitAhead", dirty: "gitDirty", branchGone: "gitBranchGone", error: "gitError" };
+const PROBE_DATA: Record<string, string> = { tree: "tree", branch: "branchState", ahead: "gitAhead", dirty: "gitDirty", branchGone: "gitBranchGone", empty: "gitEmpty", error: "gitError" };
 
 /** The statechart already holds every fact of this probe (its tree and branch states, its git data): hearing it again
     would move nothing. Read from the statechart itself, never from what was sent last, so whatever else moved its
@@ -833,9 +838,13 @@ export async function probeBuild(projectId: string, sid: string, row: BuildRow, 
   // heard of the branch stands: never "no commits". The folder is no question to git.
   const holds = !!w.lacks;
   const branch = !w.branch || w.unread ? undefined : w.merged ? "merged" : row.merged && (w.unmerged > 0 || holds) ? "new-since-merge" : w.ahead > 0 || holds ? "unmerged" : w.uncounted ? undefined : "no-commits";
-  const payload: Record<string, unknown> = { tree, ...(w.uncounted ? {} : { ahead: w.ahead }), ...(w.error && !w.dirty ? {} : { dirty: w.dirty }), ...(w.unread ? {} : { branchGone: !w.branch }), ...(branch ? { branch } : {}), ...(w.error ? { error: w.error } : {}) };
   const host = projectHost(projectId);
-  if (probeHeld(host.data(sid), payload)) return;
+  const data = host.data(sid);
+  // A removed build's branch that is still there, truly read: whether it did nothing. Said when it says so, or takes it back.
+  const known = !!row.removed && w.branch && !w.unread && !w.uncounted;
+  const empty = known && holdsNothing(w, row.worktree?.base ?? "");
+  const payload: Record<string, unknown> = { tree, ...(known && (empty || data?.gitEmpty === true) ? { empty } : {}), ...(w.uncounted ? {} : { ahead: w.ahead }), ...(w.error && !w.dirty ? {} : { dirty: w.dirty }), ...(w.unread ? {} : { branchGone: !w.branch }), ...(branch ? { branch } : {}), ...(w.error ? { error: w.error } : {}) };
+  if (probeHeld(data, payload)) return;
   await host.act(sid, "git/probe", payload, SYSTEM);
 }
 

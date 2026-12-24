@@ -3,8 +3,10 @@ import { test } from "node:test";
 import { stopButton } from "./compact";
 import {
   composerKey,
+  createEnterHold,
   createEscTimes,
   createPressTracker,
+  ENTER_SETTLE_MS,
   enterSends,
   ESC_SETTLE_MS,
   escStops,
@@ -257,6 +259,46 @@ test("nothing open: Enter sends (touch: newline)", () => {
   assert.equal(composerKey(press("Enter"), idle), "send");
   assert.equal(composerKey(press("Enter"), { ...idle, touch: true }), "default");
   assert.equal(composerKey(press("Ctrl+Enter"), { ...idle, touch: true }), "send");
+});
+
+test("a held Enter never sends: its repeats do nothing; a line key keeps repeating", () => {
+  for (const k of ["Enter", "Ctrl+Enter"]) assert.equal(composerKey({ ...press(k), repeat: true }, idle), "held", k);
+  assert.equal(composerKey({ ...press("Enter"), repeat: true }, { ...idle, touch: true }), "default");
+  assert.equal(composerKey({ ...press("Shift+Enter"), repeat: true }, idle), "default");
+});
+
+test("an Enter down as a card's view fills the box sends nothing until it has come up and half a second has passed", () => {
+  const page = new EventTarget();
+  let at = 0;
+  const hold = createEnterHold(page, () => at);
+  const fire = (type: string, key?: string) => void page.dispatchEvent(Object.assign(new Event(type), key ? { key } : {}));
+  const asked = (time: number) => composerKey({ ...press("Enter"), timeStamp: time }, { ...idle, enter: hold });
+  assert.equal(asked(0), "send", "nothing came: an Enter is an Enter");
+  const filledAt = (t: number) => ((at = t), hold.pressed());
+  // Still down, whatever the browser says of its repeats.
+  fire("keydown", "Enter");
+  filledAt(1000);
+  assert.equal(asked(5000), "held");
+  fire("keyup", "a");
+  assert.equal(asked(5000), "held", "another key's");
+  fire("keyup", "Enter");
+  assert.deepEqual([asked(1000 + ENTER_SETTLE_MS - 1), asked(1000 + ENTER_SETTLE_MS)], ["held", "send"], "a quick second press");
+  // After a pointer's press it is only the half second, whatever became of an earlier Enter.
+  fire("keydown", "Enter");
+  fire("pointerdown");
+  filledAt(9000);
+  assert.deepEqual([asked(9100), asked(9000 + ENTER_SETTLE_MS)], ["held", "send"]);
+  // A keyup that never comes: the page lost the keyboard, or macOS kept it to itself.
+  for (const [type, key] of [["blur"], ["keyup", "Meta"]] as const) {
+    fire("keydown", "Enter");
+    filledAt(20_000);
+    fire(type, key);
+    assert.equal(asked(30_000), "send", type);
+  }
+  hold.dispose();
+  fire("keydown", "Enter");
+  filledAt(40_000);
+  assert.equal(asked(50_000), "send", "disposed: no longer listening");
 });
 
 test("composing: nothing", () => {

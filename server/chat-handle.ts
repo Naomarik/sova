@@ -38,6 +38,8 @@ import type {
   WorkerSpec,
 } from "../shared/chat-runtime";
 import type { ChatAskMethod, ServerToolCtxWire } from "../shared/chat-runtime-wire";
+import { extensionPasses } from "./extension-pass";
+import { sovaOrigin } from "./extensions";
 import type { McpNote } from "../shared/mcp";
 import type { HEntry, HookCtx, ImageInput, StateKind, ToolCtx, ToolResult, ToolSpec } from "../shared/harness";
 import type { ChatClientMessage, ChatModeResult, HeldChatState, ProjectModeApproval } from "../shared/protocol";
@@ -136,7 +138,7 @@ export { failureReply, refusalOf };
 export function errorOfRefusal(r: ChatRefusal): Error {
   if (r.kind === "busy") return new BusyError(r.message, r.code);
   if (r.kind === "config") return new ConfigError(r.message, r.cwd);
-  return r.mode ? new ModeRefusedError(r.message) : new RefusedError(r.message);
+  return r.mode ? new ModeRefusedError(r.message, r.approvedNow) : new RefusedError(r.message);
 }
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -244,8 +246,8 @@ export abstract class ChatHandle {
   appendNote(noteType: string, text: string, details?: unknown): Promise<boolean> {
     return this.call("appendNote", { noteType, text, ...(details !== undefined ? { details } : {}) });
   }
-  noteIntoRun(noteType: string, text: string): Promise<boolean> {
-    return this.call("noteIntoRun", { noteType, text });
+  noteIntoRun(noteType: string, text: string, begun = false): Promise<boolean> {
+    return this.call("noteIntoRun", { noteType, text, ...(begun ? { begun } : {}) });
   }
   writeProfile(data: ChatMethods["writeProfile"]["args"]["data"]): Promise<null> {
     return this.call("writeProfile", { data });
@@ -944,6 +946,19 @@ export async function servedInstanceNote(path: string, w: { sessionId: string; c
   return sessionInstanceNote(engine, await fileHookCtx(path, w), servedWorkerFlags.get(path));
 }
 
+/** A mode tool's pass (server/extension-pass.ts): for the chat whose process asks on this link, whatever it says. */
+function answerPassAsk(path: string, method: "extension.pass" | "extension.passDone", a: Record<string, any>): { url: string; pass: string } | null {
+  const asks = extensionPasses.chatAt(path);
+  if (!asks) return null;
+  if (method === "extension.passDone") {
+    extensionPasses.end(String(a.pass ?? ""), asks.chat);
+    return null;
+  }
+  const ext = String(a.ext ?? "");
+  const pass = extensionPasses.mint({ ext, ...asks }, Number(a.callMs));
+  return pass ? { url: `${sovaOrigin()}/ext/${ext}/api`, pass } : null;
+}
+
 /** One ask of a chat process, answered from this server's own sources. */
 export async function answerChatAsk(path: string, method: ChatAskMethod, args: unknown): Promise<unknown> {
   const a = (args ?? {}) as Record<string, any>;
@@ -969,7 +984,17 @@ export async function answerChatAsk(path: string, method: ChatAskMethod, args: u
     case "mcp.tell":
       return (await import("./mcp/chat")).tellParent(a.parent, a.note as McpNote);
     case "cards.note":
-      return withMergeCardNote(cardNoteFor(String(a.sessionId ?? ""), typeof a.since === "string" ? a.since : null), String(a.sessionId ?? ""), typeof a.since === "string" ? a.since : null);
+      return withMergeCardNote(cardNoteFor(String(a.sessionId ?? ""), typeof a.since === "string" ? a.since : null), String(a.sessionId ?? ""), typeof a.since === "string" ? a.since : null, Array.isArray(a.holds) ? a.holds.filter((x: unknown): x is string => typeof x === "string") : []);
+    case "edit.ask":
+      return (await import("./edit-ask-live")).editAsks().ask(a as never);
+    case "edit.report":
+      await (await import("./edit-ask-live")).editAsks().report(Array.isArray(a.reports) ? a.reports : []);
+      return true;
+    case "edit.note":
+      return (await import("./edit-ask-live")).editAsks().note(String(a.sessionId ?? ""), typeof a.had === "string" ? a.had : null);
+    case "extension.pass":
+    case "extension.passDone":
+      return answerPassAsk(path, method, a);
     case "powers.sessions":
       return (await powersHost()).sessions();
     case "powers.session":

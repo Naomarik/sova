@@ -1639,6 +1639,11 @@ dl.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: v
 .wt-queue-reason { white-space: pre-line; }
 .wt-queue-error,
 .mq-error { color: var(--status-error); }
+/* Details at the end of what an extension says of a branch: a quiet word in the line, its touch target around it. */
+.caution-details { position: relative; z-index: 1; padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; font-size: var(--fs-caption); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.caution-details::after { content: ""; position: absolute; inset: -12px -8px; }
+.caution-details:hover { color: var(--color-ink); }
+.caution-details:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
 .wt-queue-act { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: none; align-items: center; }
 /* Land's confirm (and Land Without Its Specs…'s): it replaces the row's actions, right-aligned under the row, the
    cancel ghost on the left and the action rightmost. Full width folded; at most 420px from unfolded. */
@@ -1687,6 +1692,7 @@ dl.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: v
 .wt-land-all-branch { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--color-ink); }
 .wt-land-all-move { flex: none; display: flex; gap: 2px; }
 .wt-land-all-up { transform: rotate(180deg); }
+.wt-land-all-said { margin-top: var(--space-1); }
 .wt-land-all-left ul { margin: 2px 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .wt-land-all-left p { color: var(--color-ink-muted); }
 .worktree-land-all { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
@@ -2120,24 +2126,3 @@ dl.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: v
 .time-spent-skeleton { display: flex; flex-direction: column; gap: var(--space-4); }
 .time-spent-skeleton .time-spent-rows .text-skeleton { flex: none; }
 
-
-/* An outside link's hold opens Sova's link menu (LinkContextMenu.tsx), not the phone's own link callout. */
-.md a[target="_blank"], a[data-link-as-written] { -webkit-touch-callout: none; }
-/* Under a finger the hold must not drag the link or select its words (iOS can't always cancel the
-   selection the hold starts, ContextMenu.tsx). A mouse still drags links and selects their words. */
-@media (pointer: coarse) {
-  .md a[target="_blank"], a[data-link-as-written] { -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
-}
-/* A link menu's "Open on" row carries its own Copy at its right edge (LinkContextMenu.tsx): a sibling
-   button with its own 44px target beside the row, as the mode menu's gear is (§design/menu-rows). */
-.menu-row-side { display: flex; align-items: stretch; }
-.menu-row-side > .popover-item { flex: 1; min-width: 0; }
-.menu-row-side-button {
-  flex: none;
-  align-self: center;
-  width: var(--tap-min);
-  min-height: var(--tap-min);
-  margin-right: var(--space-1);
-  color: var(--color-ink-muted);
-}
-.menu-row-side-button:hover { color: var(--color-ink); }

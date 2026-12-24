@@ -315,7 +315,15 @@ export function SessionView(props: {
           {/* First on the path line, so the title above keeps the head's whole width. */}
           {/* A chat Sova names itself keeps that name: nothing to regenerate. */}
           {/* Nor a compressed one: Sova never reads it again (§app.session-list/archive-compression). */}
-          <Show when={!s().fixedName && !s().compressed}>
+          <Show when={s().checkChat}>
+            {(check) => (
+              <>
+                <span class="session-head-check">Check by {check().title}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+          </Show>
+          <Show when={!s().fixedName && !s().compressed && !s().checkChat}>
             <RegenerateTitleButton session={s()} onDone={props.onRefresh} />
           </Show>
           {/* A peer's session names its host first: the folder and everything else are that host's. */}
@@ -441,7 +449,7 @@ export function SessionView(props: {
           </Show>
           <RemoteChip path={path} summary={s()} />
           <Show when={s().archived}>
-            <Chip title="Archived. Unarchive it to send.">Archived</Chip>
+            <Chip title={s().checkChat ? "Archived when its check ended." : "Archived. Unarchive it to send."}>Archived</Chip>
           </Show>
           <Show when={s().live}>
             <Chip tone="accent" title={`Open in pi in a terminal · pid ${s().live!.pid} · ${s().live!.status}`}>

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { isQuietChat } from "../../shared/quiet-chats";
 import { appendFileSync, chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -133,7 +134,7 @@ export function memberRefusal(s: SessionSummary): { reason: NonNullable<LinkErro
   if (s.baton) return { reason: "special", why: "it is a baton session" };
   if (s.org) return { reason: "special", why: "it is an organization's session" };
   if (s.workerSession) return { reason: "worker", why: "it is a subagent's own session" };
-  if (s.queueChat) return { reason: "special", why: "it is one of the merge queue's own chats" };
+  if (isQuietChat(s)) return { reason: "special", why: s.queueChat ? "it is one of the merge queue's own chats" : "it is an extension's check chat" };
   if (s.live) return { reason: "tui-live", why: `it is open in a terminal (pid ${s.live.pid})` };
   if (s.archived) return { reason: "archived", why: "it is archived" };
   return null;

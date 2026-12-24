@@ -1,6 +1,7 @@
 import { MERGE_QUEUE_SENT_PREFIX } from "../shared/senders";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { READY_STATES, type ReadyState } from "../shared/ready-asks";
 import type { ReadinessState, WorktreeLanding, WorktreeLandingDocs, WorktreeReadiness } from "../shared/protocol";
 import { writeJsonStore } from "./state-file";
 import { stateRoot } from "./state-root";
@@ -346,7 +347,11 @@ export interface DoneMark {
   unchecked?: string;
   /** Sova told the session its drafts wouldn't land at this commit. */
   nudged?: true;
+  /** What each extension last said of the branch (§app.extensions/ready-ask), by its id. */
+  said?: Record<string, ExtensionSaid>;
 }
+/** One extension's newest answer about a marked branch, or why there is none: it stands for `commit` alone. */
+export type ExtensionSaid = { commit: string; at: number } & ({ state: ReadyState; summary: string; route?: string } | { why: "slow" | "down" | "nonsense" } | { none: true });
 /** The older name: a held Ready to land commit, read as a mark. */
 export type HeldLanding = DoneMark;
 
@@ -360,6 +365,27 @@ interface StoreFile {
   /** The merge queue's requests Sova made of a finished branch's chat before any Land (its drafts that don't fit, what
    *  blocks it), by request id, and the chat's answer (merge.respond). */
   asks?: Record<string, LooseRequest>;
+  /** The projects each extension last gave a state for, by its id (§app.extensions/ready-ask). */
+  covers?: Record<string, string[]>;
+  /** The failed answers that reached a chat, by session, tree, extension and commit. */
+  toldFailed?: Record<string, number>;
+  /** Hidden notes a chat's agent is still to read, by session (a failed answer where no queue serves the repo). */
+  notes?: Record<string, ReadyNote[]>;
+}
+
+/** The failed answer a hidden note tells. What it says is written when it is given (server/ready-ask.ts notes). */
+export interface FailedAt {
+  ext: string;
+  path: string;
+  commit: string;
+}
+/** One such note. */
+export interface ReadyNote extends FailedAt {
+  id: string;
+  /** When a card note last handed it to the chat, ms epoch: one written there since holds it. Absent: none did. */
+  given?: number;
+  /** It was queued into a running turn as a note of its own, which the transcript holds by its id once it got there. */
+  run?: true;
 }
 
 /** A request made of a finished branch's chat before any Land (§chat.worktrees/ready-to-land), and its answer. */
@@ -379,6 +405,30 @@ export const readyToLandFile = () => join(stateRoot(), "ready-to-land.json");
 const keyOf = (sessionId: string, path: string) => `${sessionId}\n${path}`;
 const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** A mark's own part of what extensions said, as stored. */
+function saidFrom(v: Partial<DoneMark>): Pick<DoneMark, "said"> {
+  const said: Record<string, ExtensionSaid> = {};
+  for (const [ext, raw] of Object.entries(isRecord(v.said) ? v.said : {})) {
+    const r = raw as unknown;
+    if (!isRecord(r) || typeof r.commit !== "string" || !SHA.test(r.commit) || typeof r.at !== "number") continue;
+    const at = { commit: r.commit, at: r.at };
+    if (r.none === true) said[ext] = { ...at, none: true };
+    else if (r.why === "slow" || r.why === "down" || r.why === "nonsense") said[ext] = { ...at, why: r.why };
+    else if (READY_STATES.includes(r.state as ReadyState) && typeof r.summary === "string") said[ext] = { ...at, state: r.state as ReadyState, summary: r.summary, ...(typeof r.route === "string" ? { route: r.route } : {}) };
+  }
+  return Object.keys(said).length ? { said } : {};
+}
+
+/** The rest of the store that extensions' answers use. */
+function extrasFrom(raw: Record<string, unknown>): Pick<StoreFile, "covers" | "toldFailed" | "notes"> {
+  const covers = Object.fromEntries(Object.entries(isRecord(raw.covers) ? raw.covers : {}).flatMap(([k, v]) => (Array.isArray(v) ? [[k, v.filter((p): p is string => typeof p === "string")]] : [])));
+  const toldFailed = Object.fromEntries(Object.entries(isRecord(raw.toldFailed) ? raw.toldFailed : {}).filter((e): e is [string, number] => typeof e[1] === "number"));
+  const notes = Object.fromEntries(Object.entries(isRecord(raw.notes) ? raw.notes : {}).flatMap(([k, v]) => (Array.isArray(v) ? [[k, v.filter((n): n is ReadyNote => isRecord(n) && [n.id, n.ext, n.path, n.commit].every((x) => typeof x === "string") && (n.given === undefined || typeof n.given === "number") && (n.run === undefined || n.run === true))]] : [])));
+  return { ...(Object.keys(covers).length ? { covers } : {}), ...(Object.keys(toldFailed).length ? { toldFailed } : {}), ...(Object.keys(notes).length ? { notes } : {}) };
+}
+
 function load(file: string): StoreFile {
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as { v?: unknown; trees?: unknown };
@@ -388,7 +438,7 @@ function load(file: string): StoreFile {
     for (const [k, v] of Object.entries(raw.trees as Record<string, Partial<DoneMark> & { explicit?: unknown; nudgedAt?: unknown }>)) {
       if (typeof v?.branch !== "string" || typeof v.commit !== "string" || !SHA.test(v.commit) || typeof v.at !== "number") continue;
       const unchecked = typeof v.unchecked === "string" && v.unchecked.trim() ? v.unchecked.slice(0, 300) : undefined;
-      trees[k] = { branch: v.branch, commit: v.commit, at: v.at, ...(unchecked ? { unchecked } : {}), ...(v.nudged === true ? { nudged: true as const } : {}), ...(typeof v.nudgedAt === "string" && SHA.test(v.nudgedAt) ? { nudgedAt: v.nudgedAt } : {}), ...(v.explicit === true ? { explicit: true as const } : {}) };
+      trees[k] = { branch: v.branch, commit: v.commit, at: v.at, ...(unchecked ? { unchecked } : {}), ...(v.nudged === true ? { nudged: true as const } : {}), ...(typeof v.nudgedAt === "string" && SHA.test(v.nudgedAt) ? { nudgedAt: v.nudgedAt } : {}), ...(v.explicit === true ? { explicit: true as const } : {}), ...saidFrom(v) };
     }
     const shas = (o: unknown): Record<string, string> => {
       const out: Record<string, string> = {};
@@ -405,7 +455,8 @@ function load(file: string): StoreFile {
         const a = v.answer;
         asks[k] = { session: v.session, path: v.path, commit: v.commit, kind: v.kind, at: v.at, ...(typeof v.to === "string" ? { to: v.to } : {}), ...(a && typeof a.text === "string" && typeof a.at === "number" && (a.kind === "fixed" || a.kind === "needs-you" || a.kind === "cant") ? { answer: { kind: a.kind, text: a.text, at: a.at } } : {}) };
       }
-    return { v: 1, trees, ...(Object.keys(told).length ? { told } : {}), ...(Object.keys(reminded).length ? { reminded } : {}), ...(Object.keys(asks).length ? { asks } : {}) };
+    const more = extrasFrom(raw as Record<string, unknown>);
+    return { v: 1, trees, ...more, ...(Object.keys(told).length ? { told } : {}), ...(Object.keys(reminded).length ? { reminded } : {}), ...(Object.keys(asks).length ? { asks } : {}) };
   } catch {
     return { v: 1, trees: {} };
   }
@@ -419,6 +470,8 @@ function save(file: string, data: StoreFile): void {
     console.warn("[ready-to-land] write failed:", err instanceof Error ? err.message : String(err));
   }
 }
+
+const own = <V>(o: Record<string, V> | undefined, k: string): V | undefined => (o && Object.hasOwn(o, k) ? o[k] : undefined);
 
 /** Keep `commit` as the newest one of a per-tree once-only map (the newest 500 trees); false when it was already. */
 function once(map: Record<string, string> | undefined, k: string, commit: string): Record<string, string> | null {
@@ -452,15 +505,61 @@ export interface LandingStore {
   answer(id: string, answer: NonNullable<LooseRequest["answer"]>): void;
   /** The session's own reason it can't land its drafts at this commit: its Can't answer to the drafts request. */
   cantWhy(sessionId: string, path: string, commit: string): string | undefined;
+  // What extensions say of a marked branch (§app.extensions/ready-ask), kept with the mark: gone when it goes.
+  /** Every mark there is. */
+  marks(): { sessionId: string; path: string; mark: DoneMark }[];
+  /** Keep an extension's newest answer; false when the branch isn't marked any more. */
+  say(sessionId: string, path: string, ext: string, said: ExtensionSaid): boolean;
+  /** Whether this extension last gave a state for the project. */
+  covers(ext: string, project: string): boolean;
+  setCovers(ext: string, project: string, on: boolean): void;
+  /** The session was told this answer failed, so no note of it waits any more; false when it already had been. */
+  tellFailed(sessionId: string, of: FailedAt): boolean;
+  /** Whether a request may tell the session: not once it was told, nor while a note or another request of it is on its
+      way there. Until `tellFailed` or `releaseFailed`, a note of it that waits isn't given: the request tells it instead.
+      The claim ends with this server; the note doesn't. */
+  claimFailed(sessionId: string, of: FailedAt): boolean;
+  /** The request couldn't be sent: a note that waits tells it after all. */
+  releaseFailed(sessionId: string, of: FailedAt): void;
+  /** Whether the session was told, or a request or note that will tell it is under way or waits. */
+  failedKnown(sessionId: string, of: FailedAt): boolean;
+  /** A hidden note for the session's agent, at its next turn. */
+  addNote(sessionId: string, note: ReadyNote): void;
+  /** This one was queued into its running turn. */
+  noteInRun(sessionId: string, id: string): void;
+  /** Its notes not yet there. `reached`: when its transcript's last card note was written; those handed over by then
+      are in it, as are those it `holds` by id, so the session was told of them and they go. Without those a request is
+      being sent for. */
+  notesFor(sessionId: string, reached: number, holds?: readonly string[]): ReadyNote[];
+  /** These notes were handed over at `at`; those of `drop` never will be, so the session wasn't told of them. */
+  handNotes(sessionId: string, give: readonly string[], at: number, drop: readonly string[]): void;
+  /** The extension was removed: nothing it said is kept. */
+  forgetExtension(ext: string): void;
 }
+
+/** The failed answers whose requests are being sent, by store file: every store on one file sees them. Only in memory, so a
+    server that stops before one is sent leaves it to the next reading, or to the note that waits. */
+const claimed = new Set<string>();
+/** Tests: a server that starts has none. */
+export const resetFailedClaims = (): void => claimed.clear();
 
 /** The file store (tests pass their own file). */
 export function fileLandingStore(file: () => string = readyToLandFile): LandingStore {
+  const asMark = ({ explicit: _e, nudgedAt: _n, ...rest }: StoreFile["trees"][string]): DoneMark => rest;
   const mark = (sid: string, path: string): DoneMark | undefined => {
     const r = load(file()).trees[keyOf(sid, path)];
-    if (!r) return undefined;
-    const { explicit: _e, nudgedAt: _n, ...rest } = r as DoneMark & { explicit?: true; nudgedAt?: string };
-    return rest;
+    return r && asMark(r);
+  };
+  const setNotes = (d: StoreFile, sid: string, notes: ReadyNote[]): void => {
+    d.notes = { ...d.notes, [sid]: notes };
+    if (!notes.length) delete d.notes[sid];
+    save(file(), d);
+  };
+  const failedKey = (sid: string, of: FailedAt): string => `${keyOf(sid, of.path)}\n${of.ext}\n${of.commit}`;
+  const claimOf = (sid: string, of: FailedAt): string => `${file()}\n${failedKey(sid, of)}`;
+  const toldOf = (d: StoreFile, sid: string, of: readonly FailedAt[]): void => {
+    const now = Object.fromEntries(of.map((f) => [failedKey(sid, f), Date.now()]));
+    d.toldFailed = Object.fromEntries(Object.entries({ ...d.toldFailed, ...now }).slice(-1000));
   };
   const clearMark = (sid: string, path: string): boolean => {
     const d = load(file());
@@ -475,7 +574,8 @@ export function fileLandingStore(file: () => string = readyToLandFile): LandingS
     held: mark,
     setMark(sid, path, rec) {
       const d = load(file());
-      d.trees[keyOf(sid, path)] = { branch: rec.branch, commit: rec.commit, at: rec.at, ...(rec.unchecked ? { unchecked: rec.unchecked.slice(0, 300) } : {}), explicit: true };
+      const { said } = d.trees[keyOf(sid, path)] ?? {};
+      d.trees[keyOf(sid, path)] = { ...(said ? { said } : {}), branch: rec.branch, commit: rec.commit, at: rec.at, ...(rec.unchecked ? { unchecked: rec.unchecked.slice(0, 300) } : {}), explicit: true };
       // A mark the chat asked for that can't be kept is said, never assumed (the route answers the write's error).
       mkdirSync(dirname(file()), { recursive: true });
       writeJsonStore(file(), d);
@@ -533,6 +633,81 @@ export function fileLandingStore(file: () => string = readyToLandFile): LandingS
     cantWhy(sid, path, commit) {
       const asks = Object.values(load(file()).asks ?? {}).filter((r) => r.session === sid && r.path === path && r.commit === commit && r.kind === "drafts" && r.answer?.kind === "cant");
       return asks.sort((a, b) => b.at - a.at)[0]?.answer?.text;
+    },
+    marks: () =>
+      Object.entries(load(file()).trees).map(([k, r]) => {
+        const cut = k.indexOf("\n");
+        return { sessionId: k.slice(0, cut), path: k.slice(cut + 1), mark: asMark(r) };
+      }),
+    say(sid, path, ext, said) {
+      const d = load(file());
+      const rec = d.trees[keyOf(sid, path)];
+      if (!rec) return false;
+      rec.said = { ...rec.said, [ext]: said };
+      save(file(), d);
+      return true;
+    },
+    covers: (ext, project) => !!own(load(file()).covers, ext)?.includes(project),
+    setCovers(ext, project, on) {
+      const d = load(file());
+      const had = own(d.covers, ext) ?? [];
+      if (had.includes(project) === on) return;
+      d.covers = { ...d.covers, [ext]: on ? [...had, project].slice(-500) : had.filter((p) => p !== project) };
+      save(file(), d);
+    },
+    tellFailed(sid, of) {
+      const d = load(file());
+      const k = failedKey(sid, of);
+      claimed.delete(claimOf(sid, of));
+      if (own(d.toldFailed, k)) return false;
+      toldOf(d, sid, [of]);
+      // One write for both: told, and nothing left to tell it again.
+      setNotes(d, sid, (own(d.notes, sid) ?? []).filter((n) => failedKey(sid, n) !== k));
+      return true;
+    },
+    claimFailed(sid, of) {
+      const d = load(file());
+      const k = failedKey(sid, of);
+      if (claimed.has(claimOf(sid, of)) || own(d.toldFailed, k)) return false;
+      if ((own(d.notes, sid) ?? []).some((n) => failedKey(sid, n) === k && (n.given !== undefined || n.run))) return false;
+      claimed.add(claimOf(sid, of));
+      return true;
+    },
+    releaseFailed: (sid, of) => void claimed.delete(claimOf(sid, of)),
+    failedKnown(sid, of) {
+      const d = load(file());
+      const k = failedKey(sid, of);
+      return claimed.has(claimOf(sid, of)) || !!own(d.toldFailed, k) || (own(d.notes, sid) ?? []).some((n) => failedKey(sid, n) === k);
+    },
+    addNote(sid, note) {
+      const d = load(file());
+      setNotes(d, sid, [...(own(d.notes, sid) ?? []), note].slice(-20));
+    },
+    noteInRun(sid, id) {
+      const d = load(file());
+      setNotes(d, sid, (own(d.notes, sid) ?? []).map((n) => (n.id === id ? { ...n, run: true as const } : n)));
+    },
+    notesFor(sid, reached, holds = []) {
+      const d = load(file());
+      const all = own(d.notes, sid) ?? [];
+      const there = (n: ReadyNote) => (n.given !== undefined && n.given <= reached) || holds.includes(n.id);
+      const left = all.filter((n) => !there(n));
+      if (left.length !== all.length) {
+        toldOf(d, sid, all.filter(there));
+        setNotes(d, sid, left);
+      }
+      return left.filter((n) => !claimed.has(claimOf(sid, n)));
+    },
+    handNotes(sid, give, at, drop) {
+      const d = load(file());
+      setNotes(d, sid, (own(d.notes, sid) ?? []).flatMap((n) => (drop.includes(n.id) ? [] : [give.includes(n.id) ? { ...n, given: at } : n])));
+    },
+    forgetExtension(ext) {
+      const d = load(file());
+      let any = !!own(d.covers, ext);
+      if (any) delete d.covers![ext];
+      for (const rec of Object.values(d.trees)) if (own(rec.said, ext)) any = delete rec.said![ext];
+      if (any) save(file(), d);
     },
   };
 }

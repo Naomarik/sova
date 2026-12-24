@@ -197,6 +197,7 @@ const GLOBS = [
   "src/lib/voice/*.test.ts",
   "src/lib/settings/**/*.test.ts",
   "src/vis/**/*.test.ts",
+  "src/drawing/*.test.ts",
   // The model-levels core (builtins only) that Sova's pi adapter imports.
   "pi-config/extensions/model-levels/*.test.ts",
   // Create's guide: its table of contents and each entry's structure (builtins only).

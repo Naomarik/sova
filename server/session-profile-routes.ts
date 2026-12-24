@@ -1,6 +1,6 @@
 import { yourClickRefusal } from "./page-only";
 import type { Hono } from "hono";
-import { QUEUE_CHAT_MODE_REFUSAL } from "../shared/merge-queue";
+import { isQuietChat, quietModeRefusal } from "../shared/quiet-chats";
 import { namedModel } from "../shared/fireworks";
 import { DEFAULT_PROFILE, keyOf, nextBoard, normalizeCaps, OFF_ID, OFF_KEY, THINKING_LEVELS, type JoinedProfile, type ListedProfile, type ProfilesListing } from "../shared/profiles";
 import type { SessionSummary } from "../shared/protocol";
@@ -101,9 +101,9 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   const s = await getSessionSummary(path);
   if (!s) return { ok: false, status: 404, error: "Session file not found" };
   if (s.overseer || s.projectOverseer || s.baton || s.org || s.workerSession) return { ok: false, status: 409, error: "This session can't take a profile." };
-  // The merge queue's own chats are marked by their Sova profile (queueChatRole): another pick would unmark them,
+  // The merge queue's own chats and check chats are marked by their Sova profile: another pick would unmark them,
   // lift their mode lock and put them back in every list. The server's own start applies to a session not yet marked.
-  if (s.queueChat) return { ok: false, status: 409, error: QUEUE_CHAT_MODE_REFUSAL };
+  if (isQuietChat(s)) return { ok: false, status: 409, error: quietModeRefusal(s) };
   if (s.live) return { ok: false, status: 409, error: `It is open in a terminal (pid ${s.live.pid}), so this server must not write to it.` };
   if (!by && isBoard(choice)) {
     const edited = await applyBoard(path, s.cwd, choice as unknown as Board);
@@ -324,7 +324,7 @@ async function thisChatKey(path: string | undefined): Promise<string | undefined
   const file = path ? resolveSessionPath(path) : null;
   if (!file) return undefined;
   const s = await getSessionSummary(file).catch(() => null);
-  if (!s || s.overseer || s.projectOverseer || s.baton || s.workerSession || s.queueChat) return undefined;
+  if (!s || s.overseer || s.projectOverseer || s.baton || s.workerSession || isQuietChat(s)) return undefined;
   const key = await chatProfileKey(file).catch(() => null);
   return key && key !== OFF_KEY ? key : undefined;
 }

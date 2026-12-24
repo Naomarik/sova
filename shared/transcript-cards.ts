@@ -213,7 +213,7 @@ export interface CardAnswer {
   value: CardAnswerValue;
   /** The answer in words: "b: Parquet", "Deploy", "3 of 4 done". */
   text: string;
-  /** Who gave it: "you", or the caller that answered through the catalogue. */
+  /** Who gave it: "you" for the user's own page alone, else the caller in words (`the extension "acme"`, `a script`), never a bare name. */
   by: string;
   at: string;
   /** How it was given: pressed at once, or gathered and sent with a message. */

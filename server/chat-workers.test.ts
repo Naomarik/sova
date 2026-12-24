@@ -422,6 +422,26 @@ describe("WorkerRegistry", () => {
     assert.deepEqual(opened, ["/p/parent.jsonl"]);
   });
 
+  test("stopping a chat's workers reaches a helper of a helper, and nobody else's; a check chat's limits go down with it", async () => {
+    const { procs, stopped } = fakeProcs();
+    const r = new WorkerRegistry(procs, { dir: () => join(dir, "workers"), autoResume: () => true, openParent: async () => {} });
+    const under = (key: string, sessionId: string, over: Partial<WorkerStart["spec"]> = {}) => {
+      const s = start(key, null);
+      return r.start({ ...s, spec: { ...s.spec, parent: { ...s.spec.parent, sessionId }, ...over } });
+    };
+    const other = await under("o", "other");
+    const top = await under("a", "sid", { check: { remove: ["shell", "edit"] } });
+    const deep = await under("b", top.chatId, { check: undefined, builtins: ["read", "bash"] });
+    const deeper = await under("c", deep.chatId);
+    assert.deepEqual([r.record(deep.chatId)!.spec.builtins, r.record(deeper.chatId)!.spec.check], [["read"], { remove: ["shell", "edit", "worktrees", "timers", "mcp"] }]);
+    await assert.rejects(under("d", top.chatId, { agentDir: "/judged/.agent" }), /worktree's own config/);
+    await r.stop(top.chatId, "stopped alone");
+    await r.stopAllOf("sid", "its check ended");
+    assert.deepEqual(stopped.sort(), [top.chatId, deep.chatId, deeper.chatId].sort());
+    assert.equal(r.record(other.chatId)!.state, "open");
+    rmSync(join(dir, "workers"), { recursive: true, force: true });
+  });
+
   test("a run that settled with nobody watching just before its parent is archived never opens the parent (§app.chat-processes/workers)", async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const settle = (r: WorkerRegistry, h: FakeHandle, key: string) => {

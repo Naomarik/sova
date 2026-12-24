@@ -13,9 +13,16 @@ export function lastCardNoteAt(branch: readonly HEntry[]): string | null {
   return null;
 }
 
+/** The type of a note of an extension's failed answer queued into a running turn (server/ready-ask-live.ts), before its id. */
+export const READY_NOTE = "sova-ready-note:";
+const HELD_MAX = 20;
+/** The ids of the newest of those on the branch: what a Stop kept from its step isn't among them. */
+export const readyNotesOn = (branch: readonly HEntry[]): string[] =>
+  branch.flatMap((h) => (h.kind === "note" && !h.inMessage && h.noteType?.startsWith(READY_NOTE) ? [h.noteType.slice(READY_NOTE.length)] : [])).slice(-HELD_MAX);
+
 /** The note's render for a chat: the answers given at once since the last note on its branch. */
 export const cardNoteRender =
-  (ask: (sessionId: string, since: string | null) => Promise<string | null>) =>
+  (ask: (sessionId: string, since: string | null, holds: string[]) => Promise<string | null>) =>
   (ctx: HookCtx): Promise<string | null> =>
     // A server that knows no such ask (older code) answers an error: no note, never a failed turn.
-    ask(ctx.sessionId, lastCardNoteAt(ctx.branch())).catch(() => null);
+    ask(ctx.sessionId, lastCardNoteAt(ctx.branch()), readyNotesOn(ctx.branch())).catch(() => null);

@@ -9,6 +9,7 @@
 // The active row is held by its key, never its place: a list that refreshes under it (a session
 // moving up in Recent, a new one) leaves the same row active, or none once it's gone (`activeIndexOf`).
 
+import { isQuietChat } from "../../shared/quiet-chats";
 import { settingsPath, type SettingsTab } from "../../shared/settings-screen-names";
 import { CHAT_REASON } from "../commands/chat-acts";
 
@@ -61,6 +62,8 @@ export interface PaletteSession {
   archived?: boolean;
   project?: { projectName: string };
   branches?: readonly { branch: string; status: "active" | "merged" }[];
+  queueChat?: unknown;
+  checkChat?: unknown;
 }
 
 const lastPart = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
@@ -72,10 +75,10 @@ export function sessionDesc(s: PaletteSession, current: string | null): string {
   return [where, branch, s.path === current ? "this chat" : null].filter(Boolean).join(" · ");
 }
 
-/** Every session the sidebar lists, in its order; archived ones aren't listed. */
+/** Every session the sidebar lists, in its order; archived ones aren't listed, nor the merge queue's own and check chats. */
 export function sessionRows(sessions: readonly PaletteSession[], current: string | null): PaletteRow[] {
   return sessions
-    .filter((s) => !s.archived)
+    .filter((s) => !s.archived && !isQuietChat(s))
     .map((s) => ({ key: `s:${s.path}`, kind: "session" as const, id: s.path, label: s.title, desc: sessionDesc(s, current), disabled: null, recency: Date.parse(s.lastActiveAt) || 0 }));
 }
 

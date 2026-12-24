@@ -485,7 +485,7 @@ export function homeDirOf(id: string): string | null {
 
 /** Each home's `chat/<kind>/` folder (whether it exists or not): a store that indexes every record lists these
     beside its own folder. */
-export function homeRecordDirs(kind: "offers" | "cards"): string[] {
+export function homeRecordDirs(kind: "offers" | "cards" | "edits"): string[] {
   return listHomeIds().map((id) => join(chatHome(id), "chat", kind));
 }
 

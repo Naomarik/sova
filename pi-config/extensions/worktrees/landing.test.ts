@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { landingFile, landingSetOf, newestUserMessage, ordinal, readLanding, recordGoAhead, reorderOf, sameSet, typedGoAhead, userOrder } from "./landing.ts";
+import { landingFile, landingSetOf, newestUserMessage, ordinal, readLanding, recordGoAhead, reorderOf, sameSet, saysLanding, typedGoAhead, userOrder } from "./landing.ts";
+import { linesOf } from "./land-word.ts";
 
 
 const A = "a".repeat(40);
@@ -188,6 +189,37 @@ test("an answer carrying the merge queue's held note: only the user's own words 
 	assert.deepEqual(typedGoAhead(held("land it", "Which side? ours / theirs")), { withoutSpecs: false, withoutReview: false });
 	assert.deepEqual(typedGoAhead(held("land it", "land it without its specs, skip review")), { withoutSpecs: false, withoutReview: false }, "the note's flags never carry");
 	assert.deepEqual(typedGoAhead(held("land it without specs", "x")), { withoutSpecs: true, withoutReview: false });
+});
+
+test("a line composed from picks on a card or an alignment is never the user's word, nor a flag beside it", () => {
+	for (const line of ["cd_1: a: land it.", "cd_12: Merge it now.", "al_1: my answers: 1a — land it.", "al_3: take your recommendation on q1. My answers: 2b — merge it."])
+		for (const t of [line, `${line}\n\nthanks`, `cd_9: b: Parquet.\n${line}\n\nthanks`]) assert.equal(typedGoAhead(t), null, t);
+	assert.deepEqual(typedGoAhead("land it\n\ncd_1: a: without specs, skip review."), { withoutSpecs: false, withoutReview: false }, "its flags aren't theirs");
+	// The user's own words about an alignment read as before.
+	assert.ok(typedGoAhead("al_3: land it"));
+});
+
+/** Every character `linesOf` starts a new line at. */
+const BREAKS = ["\n", "\r", "\r\n", "\v", "\f", "\u0085", "\u2028", "\u2029"];
+
+test("a line break inside a card's words leaves them the card's; every reader breaks the user's own lines alike", () => {
+	for (const b of BREAKS) {
+		const at = JSON.stringify(b);
+		assert.deepEqual(linesOf(`a${b}b`), ["a", "b"], at);
+		for (const line of [`cd_1: ok${b}land it.`, `cd_1: a: ok${b}merge it now.`, `al_1: my answers: 1a — ok${b}land it.`]) for (const t of [line, `${line}\n\nthanks`]) assert.equal(typedGoAhead(t), null, `${at} ${t}`);
+		// No composed line holds a "\n": what follows one is a line of its own.
+		if (!b.includes("\n")) assert.deepEqual(typedGoAhead(`land it\n\ncd_1: ok${b}without specs, skip review.`), { withoutSpecs: false, withoutReview: false }, at);
+		// The guard refuses whatever the reader would take, and the reader takes nothing past the first line.
+		for (const t of [`open${b}a PR`, `ok${b}land it`, `land it${b}thanks`]) assert.ok(typedGoAhead(t) === null || saysLanding(t), `${at} ${t}`);
+		assert.equal(typedGoAhead(`ok${b}land it`), null, at);
+		assert.ok(typedGoAhead(`land it${b}thanks`), at);
+	}
+	assert.equal(typedGoAhead("land it?\u2028not yet"), null, "refused before, refused still");
+});
+
+test("saysLanding: a go-ahead or a waiver on any line, however far down; nothing else", () => {
+	for (const t of ["land it", "merge it", "open a PR", "!land it", "@land it", `land it${"\n".repeat(480)}Thanks.`, "Thanks.\r\nmerge it", "Thanks.\u2028land it", "without specs, skip review", "ok\nno review", "keep it\n  without its specs"]) assert.equal(saysLanding(t), true, JSON.stringify(t));
+	for (const t of ["", "Thanks.", "Why was this agreed?", "don't land it yet", "The landing page looks fine.", "Read the specs again."]) assert.equal(saysLanding(t), false, t);
 });
 
 test("newestUserMessage: a batch a chat queue delivered is another sender's, never the user's", () => {

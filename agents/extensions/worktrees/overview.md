@@ -94,6 +94,10 @@ its restart.
 - `git.ts`'s `reviewBase`, `mergedReviewBase` or `REVIEW_LIMITS`: show-changes' tests too
   (`cd pi-config/extensions/show-changes && node --test git.test.ts`) and `server/git-diff.test.ts`; the
   tool and the viewer must keep choosing the same base and limits.
+- `land-word.ts` (what reads as "land it", re-exported by `landing.ts`; the browser bundles it, so it imports nothing):
+  the page refuses text an extension or a card's view offers by the same words (`saysLanding`, `src/lib/offered-text.ts`),
+  and it knows by their start the lines the page composes from picks (`shared/transcript-cards.ts` `cardPickLine`,
+  `src/lib/align-picks.ts` `picksMessage`): change them together.
 - `landing.ts`'s file shape: the merge queue's reader (`server/merge-queue/ingest.ts`) in the same branch.
 - `setup-rule.ts`: the merge queue's land gate and trials follow it (`server/merge-queue/setup-trial.test.ts`).
 - `served.ts`'s file shape or name: its writer (`server/merge-queue/served.ts`) in the same branch.

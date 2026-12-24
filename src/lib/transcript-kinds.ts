@@ -53,6 +53,7 @@ import { isLoginNoteRow } from "./change-rows";
 import { infoEstimate } from "./tail-render";
 import { CARD_TOOLS, isAlignMarkOnly, isPairCardCall } from "./hidden-rows";
 import { toolCallArgs } from "./message";
+import { isHelperRefusalRow } from "./helper-refusal-row";
 import { loadsModule } from "./module-load";
 
 /** Where a kind draws: in the page (Sova's own), as one of Sova's data cards, or in a sealed frame. */
@@ -158,7 +159,7 @@ export interface LiveForm {
 }
 
 /** The views drawn in the page (components/TranscriptKind.tsx `PAGE_VIEWS`), by name. */
-export type PageView = "wake" | "topic" | "compaction" | "info" | "shell" | "worktree-merge" | "settings" | "offer" | "show-changes" | "tour" | "design" | "owner-request" | "transport-agent" | "handoff-run" | "mcp-note" | "approval-pending" | "overseer-answer" | "profile-mark" | "lookbook-item" | "lookbook" | "setup-start" | "brief" | "playbook-run" | "playbook-card" | "explain" | "team-report" | "report" | "baton" | "user" | "assistant-text" | "thinking" | "tool-result" | "tool" | "align-report" | "align";
+export type PageView = "wake" | "topic" | "compaction" | "info" | "shell" | "worktree-merge" | "settings" | "offer" | "show-changes" | "tour" | "design" | "owner-request" | "transport-agent" | "handoff-run" | "mcp-note" | "edit-refusal" | "approval-pending" | "overseer-answer" | "profile-mark" | "lookbook-item" | "lookbook" | "setup-start" | "brief" | "playbook-run" | "playbook-card" | "explain" | "team-report" | "report" | "baton" | "user" | "assistant-text" | "thinking" | "tool-result" | "tool" | "align-report" | "align";
 
 /**
  * A kind's view: one of Sova's page views by name (drawn at once, as before, in the page's own
@@ -328,6 +329,8 @@ export const TRANSCRIPT_KINDS: readonly TranscriptKind[] = [
   kind({ id: "handoff-run", match: (it) => it.kind === "info" && it.handoffRun, host: "page", placement: "anchored", view: { page: "handoff-run" } }),
   // A server's failure in this chat, with its link (§app.mcp/in-a-chat).
   kind({ id: "mcp-note", match: (it) => it.kind === "info" && it.mcpNote, host: "page", placement: "anchored", view: { page: "mcp-note" } }),
+  // A helper's edit an extension refused, in the chat that started it (§app.extensions/edit-refused).
+  kind({ id: "edit-refusal", match: (it) => isHelperRefusalRow(it), host: "page", placement: "anchored", view: { page: "edit-refusal" } }),
   // A context file or skill found after the first message, kept out until decided (§chat.context-approval/mid-chat).
   kind({ id: "approval-pending", match: (it) => it.kind === "info" && it.approvalPending, host: "page", placement: "anchored", view: { page: "approval-pending" } }),
   kind({ id: "compaction", match: (it) => it.kind === "info" && rowFacts(it)?.compaction, estimate: () => "36px", host: "page", placement: "anchored", view: { page: "compaction" } }),

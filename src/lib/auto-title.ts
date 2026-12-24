@@ -1,4 +1,5 @@
 import { settingsPath } from "../../shared/settings-screen-names";
+import { isQuietChat } from "../../shared/quiet-chats";
 import { createSignal } from "solid-js";
 import {
   AUTO_TITLE_MAX_PATHS,
@@ -21,7 +22,7 @@ import type { ToastOptions } from "./toast";
  * Workers and Overseer files never reach a section's rows. Pure.
  */
 export const isNameable = (s: SessionSummary): boolean =>
-  s.titleBy === undefined && s.originalTitle === undefined && s.draftPreview === undefined && !s.workerSession && !s.overseer && !s.projectOverseer && !s.queueChat && !s.fixedName;
+  s.titleBy === undefined && s.originalTitle === undefined && s.draftPreview === undefined && !s.workerSession && !s.overseer && !s.projectOverseer && !isQuietChat(s) && !s.fixedName;
 
 /** A section's nameable rows, each session once (a row can show in two places of one section). Pure. */
 export function nameableRows(rows: readonly SessionSummary[]): SessionSummary[] {

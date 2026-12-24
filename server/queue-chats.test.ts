@@ -27,6 +27,8 @@ const { writableRefusal, hiddenFromProfiles, QUEUE_CHAT_REFUSAL } = await import
 const { configureRefusal } = await import("./sessions-configure");
 const { queueChatRole } = await import("../shared/merge-queue");
 const { addWebSession } = await import("./web-sessions");
+const { CHECK_CHAT_REFUSAL } = await import("../shared/quiet-chats");
+const { isMainThread, listedWithLocalProject } = await import("../src/lib/regions");
 
 const NOW = "2026-11-03T10:00:00.000Z";
 function session(name: string, profile: Record<string, unknown> | null, title = "Review · feat/x · abc1234"): string {
@@ -67,9 +69,17 @@ test("SessionSummary.queueChat comes from the file's own profile entry", async (
   assert.equal((await getSessionSummary(session("userprof", { ...sova("merge-reviewer"), source: "user" })))?.queueChat, undefined);
 });
 
-test("every server list and act leaves a queue chat out; the same chat without the mark is in", async () => {
-  const marked = (await getSessionSummary(session("rev2", sova("merge-reviewer"))))!;
-  const plain = { ...marked, queueChat: undefined };
+// An extension's check chat (§app.extensions/check-chats) is kept out by the same test, so every case below runs for both.
+const check = { ...sova("extension-check"), label: "Boxes", extension: "boxes" };
+const KINDS = [["rev2", sova("merge-reviewer"), "merge queue chat", QUEUE_CHAT_REFUSAL], ["chk2", check, "check chat", CHECK_CHAT_REFUSAL]] as const;
+test("SessionSummary.checkChat comes from Sova's own profile entry, never a title or another source's profile", async () => {
+  assert.deepEqual((await getSessionSummary(session("chk", check)))?.checkChat, { extension: "boxes", title: "Boxes" });
+  assert.equal((await getSessionSummary(session("chk-user", { ...check, source: "user" })))?.checkChat, undefined);
+});
+
+for (const [name, profile, reason, refusal] of KINDS) test(`every server list and act leaves a ${reason} out; the same chat without the mark is in`, async () => {
+  const marked = (await getSessionSummary(session(name, profile)))!;
+  const plain = { ...marked, queueChat: undefined, checkChat: undefined };
   const row = (s: typeof marked) => ({ ...s, live: null, archived: false, origin: "web" as const, busy: false, activity: { state: "needs-input" as const } });
   // Needs you: an ordinary chat waiting on input is an item; the queue chat never is.
   const att = (s: typeof marked) => ({ summary: row(s), dialogs: [], failedWorkers: 0 }) as never;
@@ -77,25 +87,31 @@ test("every server list and act leaves a queue chat out; the same chat without t
   assert.deepEqual(sessionItems(att(marked), Date.parse(NOW)), []);
   // Push/decision eligibility and the quiet-team signal.
   const settings = { attention: { enabled: true } } as never;
-  assert.equal(exclusionReason(row(marked), settings, true), "merge queue chat");
+  assert.equal(exclusionReason(row(marked), settings, true), reason);
   assert.equal(quietTeam(row(marked), [], new Map(), { at: Date.parse(NOW), stopReason: "stop" }, Date.parse(NOW)), null);
   // The Overseer's acts and session_send, session_list (hiddenFromProfiles), the configure route.
-  assert.equal(writableRefusal(row(marked)), QUEUE_CHAT_REFUSAL);
+  assert.equal(writableRefusal(row(marked)), refusal);
   assert.equal(writableRefusal(row(plain)), null);
   assert.equal(hiddenFromProfiles(row(marked)), true);
   assert.equal(hiddenFromProfiles(row(plain)), false);
   assert.ok(configureRefusal(row(marked), false, 0));
+  // The page's regions, search and groups all start from a main thread (src/lib/regions.ts).
+  assert.equal(isMainThread(row(marked)), false);
+  assert.equal(isMainThread(row(plain)), true);
+  assert.equal(listedWithLocalProject({ ...row(marked), project: { kind: "folder" } as never }, true), false);
 });
 
 test("the Agents board leaves a queue chat out, read from its file when no listing has cached it yet", async () => {
   // Neither file has been summarized: both are cache misses here.
   const rev = session("board-rev", sova("merge-reviewer"));
+  const chk = session("board-chk", check);
   const plain = session("board-plain", null);
-  const records = [live("rev", rev), live("plain", plain)];
+  const records = [live("rev", rev), live("chk", chk), live("plain", plain)];
   try {
     const onBoard = (await getAgentsInsight()).sessions.map((s) => s.path);
     assert.ok(onBoard.includes(plain), `the control is on the board: ${onBoard}`);
     assert.ok(!onBoard.includes(rev), `the queue chat is not: ${onBoard}`);
+    assert.ok(!onBoard.includes(chk), `nor the check chat: ${onBoard}`);
   } finally {
     for (const f of records) rmSync(f);
   }

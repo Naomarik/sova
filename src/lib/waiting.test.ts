@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import type { AlignDocInfo, AlignQuestionInfo } from "../../shared/protocol";
+import type { CardInfo } from "../../shared/transcript-cards";
 import type { AlignEntry } from "./align";
 import { contextReading } from "./context";
 import {
@@ -35,6 +36,7 @@ import {
   RING_CIRCUMFERENCE,
   waitingAlignments,
   waitingCounts,
+  waitingExtensionCards,
   waitingLabel,
   waitingLook,
   waitingTitle,
@@ -289,4 +291,26 @@ describe("a session row's glyph", () => {
     assert.equal(contextClause({ tokens: 199_999, window: 200_000 }), "Context: 99% used, as of the last reply");
     assert.equal(contextClause({ tokens: 1, window: 200_000 }), "Context: <1% used, as of the last reply");
   });
+});
+
+test("an extension's card waits while it is open and takes an answer, and not while its extension can't be answered", () => {
+  const card = (id: string, over: Partial<CardInfo> = {}): CardInfo => ({ id, type: "notes.ask", title: "Ask", draws: "buttons", answerMode: "at-once", placement: "anchored", data: { title: `Card ${id}` }, at: `2026-12-23T00:00:0${id.at(-1)}Z`, by: { kind: "agent" }, state: "open", ...over });
+  const of = {
+    owner: (type: string) => (type === "project.ask" ? undefined : { id: type.split(".")[0]!, title: type.split(".")[0]!.toUpperCase() }),
+    down: (type: string) => type === "off.ask",
+    changed: (id: string) => id === "changed",
+  };
+  const cards = [
+    card("cd_1"),
+    card("cd_2", { answerMode: "gather", data: null }),
+    card("cd_3", { state: "answered" }),
+    card("cd_4", { answerMode: "none" }),
+    card("cd_5", { type: "project.ask" }),
+    card("cd_6", { type: "off.ask" }),
+    card("cd_7", { type: "changed.ask" }),
+    card("cd_8", { type: "changed.ask", draws: "view" }),
+  ];
+  const waiting = waitingExtensionCards(cards, of);
+  assert.deepEqual(waiting.map((c) => [c.id, c.title, c.from]), [["cd_1", "Card cd_1", "NOTES"], ["cd_2", "Ask", "NOTES"], ["cd_7", "Card cd_7", "CHANGED"]]);
+  assert.deepEqual(newestFirst(waiting).map((c) => c.id), ["cd_7", "cd_2", "cd_1"]);
 });

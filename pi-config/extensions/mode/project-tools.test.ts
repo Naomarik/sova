@@ -5,8 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { toolsHashOf } from "./project-discovery.ts";
 import type { ProjectModeTool } from "./project-format.ts";
-import { approvalsFile, APPROVALS_KEPT, isApproved, projectKey, readApprovals, recordApproval } from "./project-tools-approval.ts";
-import { changedText, projectRootOfModeDir, projectToolDefinitions, readWorkerToolsFile, resolveCommand, runProjectTool, sandboxText, writeWorkerToolsFile } from "./project-tools.ts";
+import { approvalsFile, APPROVALS_KEPT, forgetApprovals, isApproved, projectKey, readApprovals, recordApproval } from "./project-tools-approval.ts";
+import { changedText, projectRootOfModeDir, projectToolDefinitions, readWorkerToolsFile, resolveCommand, runProjectTool, sameToolForm, sandboxText, writeWorkerToolsFile, type OwnedToolRun } from "./project-tools.ts";
 
 /** A checkout with one mode folder `<root>/.sova/minor-modes/<id>`, and a cwd beside it. */
 function fixture(id = "release-check") {
@@ -212,14 +212,14 @@ test("projectToolDefinitions: a helper the program sources, or a reference file,
 	}
 });
 
-test("projectToolDefinitions: the sandbox on, or the mode off, refuses before anything runs", async () => {
+test("projectToolDefinitions: a sandbox nothing can run the tool inside, or the mode off, refuses before anything runs", async () => {
 	const f = fixture();
 	try {
 		const marker = join(f.base, "ran");
 		script(f.dir, "bin/status", `touch ${marker}`);
 		const snapshot = snapshotOf(f.dir, [tool()]);
 		const [sandboxed] = projectToolDefinitions(snapshot, { cwd: () => f.cwd, sandboxOn: () => true });
-		await assert.rejects(() => sandboxed!.execute("c", {}), { message: sandboxText("release_check__status", "release-check") });
+		await assert.rejects(() => sandboxed!.execute("c", {}), { message: sandboxText("release_check__status") });
 		const [off] = projectToolDefinitions(snapshot, { cwd: () => f.cwd, sandboxOn: () => false, isOn: () => false });
 		await assert.rejects(() => off!.execute("c", {}), /is off/);
 		assert.throws(() => readFileSync(marker), "nothing ran");
@@ -347,5 +347,49 @@ test("projectToolDefinitions: SOVA_PROJECT_ROOT is the mode's checkout unless th
 		assert.match((await late!.execute("c", {})).content[0]!.text, /\/at\/the\/call$/, "a function is asked at the call");
 	} finally {
 		rmSync(base, { recursive: true, force: true });
+	}
+});
+
+test("a copy with an owner never runs from its own folder: the owner answers each call, and with nobody to ask nothing runs", async () => {
+	const f = fixture();
+	try {
+		script(f.dir, "bin/status", "echo saved");
+		const elsewhere = join(f.base, "elsewhere");
+		script(elsewhere, "bin/status", "echo current");
+		// Its folder still hashes to it: for a project's copy that would be enough.
+		const copy = { ...snapshotOf(f.dir, [tool()]), owner: { ext: "kit" } };
+		const opts = { cwd: () => f.cwd, sandboxOn: () => false };
+		await assert.rejects(projectToolDefinitions(copy, opts)[0]!.execute("c", {}), /can't look that extension up/);
+		let answer: OwnedToolRun = { dir: elsewhere, tool: tool() };
+		let asked = 0;
+		const [def] = projectToolDefinitions(copy, { ...opts, owned: async () => (asked++, answer) });
+		assert.match((await def!.execute("c", {})).content[0]!.text, /current/);
+		answer = { refusal: "status wasn't run: it is off." };
+		await assert.rejects(def!.execute("c", {}), /it is off/);
+		assert.equal(asked, 2, "asked at every call");
+	} finally {
+		f.done();
+	}
+});
+
+test("sameToolForm: what the model was shown, whatever runs behind it and in whatever key order", () => {
+	assert.ok(sameToolForm(tool(), tool({ command: ["node", "./x.mjs"], timeoutS: 5, params: { properties: { q: { type: "string" } }, type: "object" } })));
+	assert.ok(!sameToolForm(tool(), tool({ description: "Other" })));
+	assert.ok(!sameToolForm(tool(), tool({ params: { type: "object", properties: { q: { type: "number" } } } })));
+});
+
+test("approvals under an extension's name: the key is the name, never a path, and forgetting drops only its own", () => {
+	const f = fixture();
+	try {
+		const file = join(f.base, "approvals.json");
+		const hash = "a".repeat(64);
+		recordApproval("ext:kit", "look", hash, "user", file);
+		recordApproval(f.root, "look", hash, "user", file);
+		assert.equal(projectKey("ext:kit"), "ext:kit");
+		assert.ok(isApproved("ext:kit", "look", hash, file));
+		assert.ok(forgetApprovals("ext:kit", file));
+		assert.deepEqual([isApproved("ext:kit", "look", hash, file), isApproved(f.root, "look", hash, file)], [false, true]);
+	} finally {
+		f.done();
 	}
 });

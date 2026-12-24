@@ -26,6 +26,9 @@ export interface DevRecord {
   rev: number;
   /** A reload has happened since it was turned on. */
   reloaded?: true;
+  /** Why Sova couldn't take the edit whose files had these sizes and times (sizesAndTimes; its list can't be written): a chat's own
+      process reads it here, so a mode's call says it instead of waiting. */
+  refused?: { why: string; sig: string };
   /** The list names another folder for it now, so it isn't in the mode until the list names this one again. */
   elsewhere?: true;
 }
@@ -71,6 +74,7 @@ function recordIn(all: Record<string, unknown>, id: string): DevRecord | undefin
     ...(typeof r.lastChange === "string" ? { lastChange: r.lastChange } : {}),
     rev: typeof r.rev === "number" && Number.isFinite(r.rev) ? r.rev : 0,
     ...(r.reloaded === true ? { reloaded: true as const } : {}),
+    ...(isRecord(r.refused) && typeof r.refused.why === "string" && typeof r.refused.sig === "string" ? { refused: { why: r.refused.why, sig: r.refused.sig } } : {}),
     ...(r.elsewhere === true ? { elsewhere: true as const } : {}),
   };
 }
@@ -153,6 +157,12 @@ export function noteListedFolders(): void {
 
 /** An edit was accepted. */
 export const noteDevChange = (id: string, title: string): void => void change(id, { title, lastChange: new Date().toISOString() });
+
+/** An edit it couldn't take, or none now. Writes only when that moved. */
+export function noteDevRefusal(id: string, refused: DevRecord["refused"]): void {
+  const was = devRecordOf(id)?.refused;
+  if (was?.why !== refused?.why || was?.sig !== refused?.sig) change(id, { refused });
+}
 
 /** Off (the switch, Choose Folder, Remove). Writes only when it was there. */
 export function forgetDevMode(id: string): void {

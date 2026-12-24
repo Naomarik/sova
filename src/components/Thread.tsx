@@ -46,11 +46,15 @@ import { TranscriptKindRow } from "./TranscriptKind";
 import { kindOf, liveBlockInput, liveEndsOf, liveKindOf, outsideWork, sameHit, type KindContext, type KindHit, type LiveBlockFacts, type LiveInput } from "../lib/transcript-kinds";
 import { isErroredTurnStop } from "../lib/turn";
 import { trackTranscript } from "../lib/time-spent";
+import { editWasRefused } from "../lib/edit-marks";
 
 /** Whose transcript the rows inside are (lib/tool-content): a tool card asks it for the content its
     row doesn't carry. Absent: the rows carry all they draw. */
 export const ToolSourceContext = createContext<ToolSource | null>(null);
 
+
+/** An edit an extension refused is a row of its own, so its Allow Once is in sight (§app.extensions/edit-refused). */
+const refusedHere = (source: ToolSource | null, callId: string | undefined, rowId?: string): boolean => source?.kind === "pi" && editWasRefused(source.path, callId, rowId);
 
 /** A call's facts, for asking its kind where it stands against the Work run: no live form's call match reads them. */
 const NO_FACTS: LiveBlockFacts = { author: () => "", model: () => undefined, streaming: () => false, showHead: () => false, timing: () => undefined, time: () => undefined };
@@ -306,7 +310,8 @@ export function HistoryItems(props: {
   const alignNewest = (item: TranscriptItem) => newestAligns().has(item.id) && !(item.align?.doc && props.liveAlignIds?.has(item.align.doc.id));
 
   /** Whether a call stands outside the Work run: its kind says (lib/transcript-kinds.ts `outsideWork`, the live run's rule too). */
-  const asCard = (it: TranscriptItem): boolean => it.kind === "tool-call" && outsideWork(kindOf(it, kinds), it.text ?? "");
+  const source = useContext(ToolSourceContext);
+  const asCard = (it: TranscriptItem): boolean => it.kind === "tool-call" && (outsideWork(kindOf(it, kinds), it.text ?? "") || refusedHere(source, it.toolCallId, it.id));
 
   /**
    * Consecutive visible working rows draw one timeline, a line per step instead of a card.
@@ -683,6 +688,7 @@ export function LiveEntries(props: {
    * The chain each streaming block belongs to, by the settled transcript's own rule.
    * A hidden block is neither a step nor a break.
    */
+  const source = useContext(ToolSourceContext);
   const liveChains = createMemo(() => {
     // Entry boundaries draw nothing. Nulls stand for visible user/error/stop rows instead.
     const blocks: (LiveBlock | null)[] = [];
@@ -699,7 +705,7 @@ export function LiveEntries(props: {
     const working = blocks.map((b) => {
       if (b?.type === "thinking") return true;
       if (b?.type !== "toolCall") return false;
-      return !outsideWork(liveKindOf(liveBlockInput(b, NO_FACTS), ctx), b.name);
+      return !outsideWork(liveKindOf(liveBlockInput(b, NO_FACTS), ctx), b.name) && !refusedHere(source, b.id);
     });
     const skip = blocks.map((b) => b !== null && !shows(b));
     // A streaming run folds under its own key: it has no entry id yet, and its block list only

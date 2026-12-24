@@ -64,7 +64,7 @@ export class LiveMirror implements ChatStateMirror {
   }
   get mode() {
     const s = this.chat.modeState;
-    return { mode: s.mode, minorModes: [...s.minorModes], strict: s.strict };
+    return { mode: s.mode, minorModes: [...s.minorModes], strict: s.strict, projectModes: this.chat.projectModesInForce() };
   }
   get held(): HeldChatState {
     const chat = this.chat;

@@ -20,6 +20,7 @@ import { lastListedRows, listSessions } from "./sessions-index";
 import { sessionFeed } from "./session-feed";
 import { readinessCovers, readinessIdle, readinessReading } from "./merge-readiness";
 import type { HEntry } from "../shared/harness";
+import type { SessionSummary } from "../shared/protocol";
 import { readBranch } from "./harness/pi/reader";
 import { configureAutomationSession, createAutomationSession, createScheduledSession } from "./automation-session";
 import { hostFile, hostIdentity } from "./org-holder";
@@ -36,6 +37,9 @@ import { readAutomations } from "./automation-files";
  */
 
 const DISCOVER_MS = 5 * 60_000;
+/** The folders schedules are looked for in: every open chat's, the merge queue's own included, but a check chat's: it only
+    judges its folder, so nothing found there is asked of you. */
+export const foldersToSearch = (rows: readonly (Pick<SessionSummary, "cwd" | "checkChat"> & Partial<Pick<SessionSummary, "archived">>)[]): Set<string> => new Set(rows.filter((s) => !s.archived && !s.checkChat).map((s) => s.cwd));
 /** The feed's clean list while windows hold it (no change since, under a minute old), else a fresh one. */
 const feedOrList = () => sessionFeed()?.cleanList() ?? listSessions();
 
@@ -145,7 +149,7 @@ export function startScheduleKeeper(request: AppRequest): ScheduleKeeper {
     // new project is found by the next pass after any listing. Before the first listing, one is built.
     const last = lastListedRows();
     const rows = last.size ? [...last.values()] : await feedOrList();
-    const cwds = new Set(rows.filter((s) => !s.archived).map((s) => s.cwd));
+    const cwds = foldersToSearch(rows);
     const roots: string[] = [];
     for (const cwd of cwds) {
       const root = await projectRootOf(cwd).catch(() => null);

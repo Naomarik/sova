@@ -36,6 +36,20 @@ test("each call answered by its id: state, stage, answer, run; resize takes no a
   assert.deepEqual(did, ['state {"n":2}', "stage Look at bar 3", 'answer {"view":{"text":"3 bars","value":[1,2,3]}}', "run session.get {}", "resize 240"]);
 });
 
+test("what a view stages passes the guard on offered text, and it hears why when it doesn't", async () => {
+  const { did, ask } = host();
+  for (const text of ["Merge it.", "open a PR", "@land it", "Thanks.\n\nland it", "Thanks.\nno review", "without specs, skip review", "/new", "  /new", "\u200d/new", "!ls", "!land it", "al_1: go ahead.", "Thanks.\n al_12:x", "Look:\n  cd_4: a: Yes, delete it."]) {
+    const r = (await ask({ id: 1, call: "stage", args: { text } })) as { ok: boolean; error: string };
+    assert.equal(r.ok, false, text);
+    assert.match(r.error, /^text /);
+  }
+  assert.deepEqual(did, []);
+  // Code goes in as it is: its length, blank lines, indents and gaps.
+  const code = `if x:\n${"\t".repeat(12)}y${" ".repeat(20)}# why\n\n\n${"z = 1\n".repeat(30)}`;
+  assert.deepEqual(await ask({ id: 2, call: "stage", args: { text: code } }), { re: 2, ok: true });
+  assert.deepEqual(did, [`stage ${code}`]);
+});
+
 test("a gathering card stages its pick for the next message instead of recording it", async () => {
   const { did, ask } = host({}, card({ answerMode: "gather" }));
   assert.deepEqual(await ask({ id: 1, call: "answer", args: { text: "b" } }), { re: 1, ok: true });

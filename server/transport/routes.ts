@@ -57,12 +57,14 @@ const log = (line: string) => console.log(`[transport] ${line}`);
 const YOUR_CLICK = { overseer: REFUSALS.notYou, local: REFUSALS.notYou, chat: REFUSALS.notYou, script: REFUSALS.notYou, extension: REFUSALS.notYou };
 
 /** A special chat's kind, in the refusal's words ("{kind} can't be transported."), as Fork refuses them. */
-function specialKind(s: { id: string; overseer?: true; baton?: unknown; projectOverseer?: unknown; org?: unknown; workerSession?: true; target?: string }): string | null {
+export function specialKind(s: { id: string; overseer?: true; baton?: unknown; projectOverseer?: unknown; org?: unknown; workerSession?: true; checkChat?: unknown; target?: string }): string | null {
   if (s.overseer) return "The Overseer";
   if (s.projectOverseer) return "A project overseer";
   if (s.baton) return "A hand-off session";
   if (s.org) return "An organization session";
   if (s.workerSession) return "A helper's own chat";
+  // A Move would leave its helpers and its watch behind, so its end could be read off a half of it.
+  if (s.checkChat) return "An extension's check chat";
   if (s.target) return "A chat whose tools run on a remote target";
   if (isTransportAgent(s.id)) return "A transport's own agent";
   return null;

@@ -5,3 +5,6 @@
  * pi-config/extensions/mode/project-discovery.ts (node builtins, no pi).
  */
 export * from "../pi-config/extensions/mode/project-format";
+
+/** Said wherever a mode an extension brings is approved (§chat.mode-menu/extension-mode-updates): one approval holds in every chat. */
+export const approvedElsewhere = (id: string): string => `If other chats had ${id} on, this approval turns it on again there.`;

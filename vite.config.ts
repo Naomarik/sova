@@ -6,6 +6,7 @@ import { FRAME_HOST_HTML, FRAME_HOST_NAME } from "./shared/vis-frame-host";
 import { prepaintScript } from "./src/lib/theme-prepaint";
 import { stampWorker } from "./scripts/sw-stamp";
 import { deriveKitPageClosure, kitPageImportFor } from "./scripts/kit-page-chunk";
+import { drawingModule } from "./scripts/drawing-module";
 
 // The API server this dev server proxies to. `pnpm run dev:server` defaults to 4800; a second
 // checkout (git worktree) or a hermetic/experimental server runs elsewhere (PORT=4810 with
@@ -227,7 +228,7 @@ const themePrepaint: Plugin = {
 };
 
 const app = defineConfig({
-  plugins: [sharedKitPage(), solid(), themePrepaint, clientAssets(), swStamp()],
+  plugins: [sharedKitPage(), solid(), themePrepaint, clientAssets(), swStamp(), drawingModule()],
   build: { rollupOptions: { output: { manualChunks: vendorChunk } } },
   server: {
     proxy: {
@@ -235,7 +236,8 @@ const app = defineConfig({
       // Standalone /explain pages: served by the API server, linked and iframed from the app.
       "/explain": toApi(),
       "/ws": toApi(true),
-      // Extensions (UI, API and sockets alike) and the design CSS they link: all the API server's.
+      // Extensions (UI, API and sockets alike) and the design CSS they link: all the API server's,
+      // but the drawing module, which this server answers from the sources (scripts/drawing-module.ts).
       "/ext/": { ...toApi(), ws: true },
       "/design/": toApi(),
       // A peer's sessions, REST and sockets alike, forwarded by the API server to the host that holds them.

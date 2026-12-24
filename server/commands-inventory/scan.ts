@@ -51,6 +51,10 @@ export function optedOut(method: string, path: string, list: readonly string[] =
 const MCP_READS: readonly RouteKey[] = ["GET /api/mcp/servers", "GET /api/mcp/rows/:id"];
 /** Settings → Extensions' own reads, in PAGE_PLUMBING: the rest under its prefix are grants. */
 const EXTENSION_READS: readonly RouteKey[] = ["GET /api/extensions/installed", "GET /api/extensions/:id/log", "GET /api/extensions/:id/list-top-view", "GET /api/extensions/:id/rev"];
+/** The routes only an extension's key opens (the class `extension-key`). */
+const EXTENSION_KEY_ONLY: readonly RouteKey[] = ["GET /api/extensions/check-chats", "POST /api/extensions/check-chats", "GET /api/extensions/check-chats/:id", "POST /api/extensions/check-chats/:id/stop"];
+/** What only an extension's own key calls, about itself: no grant, no action. */
+const EXTENSION_SIGNALS: readonly RouteKey[] = ["POST /api/extensions/read-again"];
 const exactly = (routes: readonly RouteKey[]) => (m: string, p: string) => routes.includes(routeKey(m, p));
 
 /** The page's own requests in the core areas: what a view, the composer or a link card asks to draw itself. */
@@ -64,7 +68,7 @@ export const PAGE_PLUMBING: readonly RouteKey[] = [
   "GET /api/extensions/installed", "GET /api/extensions/:id/log",
   // An extension's open page waiting for its next reload, in Development mode.
   "GET /api/extensions/:id/rev",
-  "GET /api/sessions/dir", "GET /api/sessions/spec", "GET /api/projects/:pid/mcp", "GET /api/projects/:pid/icon",
+  "GET /api/session-edits", "GET /api/sessions/dir", "GET /api/sessions/spec", "GET /api/projects/:pid/mcp", "GET /api/projects/:pid/icon",
   "GET /api/projects/:pid/spec", "GET /api/projects/:pid/spec/promise", "GET /api/projects/:pid/spec/updates",
   // Time Spent's page report (§app.subagents-pane/time-spent-record): the page's own clock, never an action.
   "POST /api/time-spent/report",
@@ -146,13 +150,25 @@ export const ROUTE_CLASSES: readonly RouteClass[] = [
     id: "trust-grants",
     label: "Trust grants",
     why: "Approving what a project's files may make Sova do (an offers file's run buttons, §chat.offers/approval; a project's transcript cards, §chat.transcript-cards/trust), applying a settings card with its approvals (§app.project-overseer/settings), adding, approving, signing in to and changing an MCP server (§app.mcp/approval), adding, approving and changing an extension and setting this machine's copy limit, whose raise is a grant (§app.project-services/services-ui; an agent proposes it through sova_settings): the operator's own grant of trust, never an action a script or an agent runs.",
-    matches: (m, p) => (p.startsWith("/api/mcp/") && !MCP_READS.includes(routeKey(m, p))) || (p.startsWith("/api/extensions/") && !EXTENSION_READS.includes(routeKey(m, p))) || (m === "POST" && (p === "/api/projects/:pid/offers/approve" || p === "/api/projects/:pid/settings/apply" || p === "/api/session-cards/trust")) || (m === "PUT" && p === "/api/projects/:pid/services/limit") || (m === "GET" && p === "/api/session-cards/trust"),
+    matches: (m, p) => (p.startsWith("/api/mcp/") && !MCP_READS.includes(routeKey(m, p))) || (p.startsWith("/api/extensions/") && !EXTENSION_READS.includes(routeKey(m, p)) && !EXTENSION_SIGNALS.includes(routeKey(m, p)) && !EXTENSION_KEY_ONLY.includes(routeKey(m, p))) || (m === "POST" && (p === "/api/projects/:pid/offers/approve" || p === "/api/projects/:pid/settings/apply" || p === "/api/session-cards/trust")) || (m === "PUT" && p === "/api/projects/:pid/services/limit") || (m === "GET" && p === "/api/session-cards/trust"),
+  },
+  {
+    id: "extension-key",
+    label: "An extension program's own calls",
+    why: "What only an extension's key may call, for itself: starting, reading and stopping its own check chats (§app.extensions/check-chats). The operator's token, a chat and a page are refused, so no command could run it.",
+    matches: (m, p) => EXTENSION_KEY_ONLY.includes(routeKey(m, p)),
   },
   {
     id: "card-box",
     label: "A card view's own calls",
     why: "What a transcript card's, a drawing's or the session list's top's sealed view asks through its box, for its own card only (§chat.transcript-cards/view-api, /drawing-kinds): its built code, the state Sova keeps for it, and a catalogue command run as the card (which records the command itself). The box's plumbing, from the page: never an action of its own.",
     matches: (m, p) => (m === "GET" && (p === "/api/session-cards/view" || p === "/api/session-cards/drawing" || p === "/api/extensions/:id/list-top-view")) || (m === "POST" && (p === "/api/session-cards/state" || p === "/api/session-cards/run")),
+  },
+  {
+    id: "extension-signal",
+    label: "An extension's own signal",
+    why: "An extension's program telling Sova that its answer for one of its places changed (§app.extensions/read-again): its key only, about itself, and nothing a person does. Exactly this route.",
+    matches: exactly(EXTENSION_SIGNALS),
   },
   {
     id: "middleware",

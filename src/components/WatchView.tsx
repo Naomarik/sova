@@ -35,6 +35,7 @@ import { shareHref } from "../lib/share-slice";
 import { Banner } from "./ui";
 import { createMergeCards } from "../lib/merge-cards";
 import { createOutsideCardRows } from "../lib/outside-card-rows";
+import { createHelperRefusalRows, holdEditMarks } from "../lib/edit-marks";
 import { cardInfoRank } from "../lib/merge-queue-card";
 
 /** SR announcements of appended entries are throttled to one per this interval. */
@@ -86,7 +87,8 @@ export function WatchView(props: {
   // The merge queue's cards for this chat (its branches' queue cards, its blocking reviews' cards): a chat open in a
   // terminal can't take the queue's requests, so these are the only place its findings show. Read-only here.
   const queueCards = createMergeCards(() => props.sessionId);
-  const threadItems = createOutsideCardRows(items, queueCards.rows, cardInfoRank);
+  holdEditMarks(props.path);
+  const threadItems = createHelperRefusalRows(createOutsideCardRows(items, queueCards.rows, cardInfoRank), () => props.path);
   /** The last snapshot's first row: rows that arrive above it are history, never "N new". */
   const [newFrom, setNewFrom] = createSignal<string | null>(null);
   // "Open in Session" from an Explanations card: land on that explanation's row once the snapshot

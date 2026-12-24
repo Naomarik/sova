@@ -5,7 +5,7 @@ import { releaseControl } from "../lib/release-control";
 import type { ChatClaudeLogin, SlashCommand, UploadResult } from "../../shared/protocol";
 import { avatarLogins, composerLogin } from "../lib/claude-login";
 import { runControls, stopButton } from "../lib/compact";
-import { composerKey, createEscTimes, createTouchMode, enterSends, notePress as pressAt, refocusAfterSend, toEnd, type SendPress } from "../lib/input-mode";
+import { composerKey, createEnterHold, createEscTimes, createTouchMode, enterSends, keepCaret, notePress as pressAt, refocusAfterSend, toEnd, type SendPress } from "../lib/input-mode";
 import { watchKeyboard } from "../lib/voice/keyboard";
 import { commandPlaybook, typedPlaybook } from "../lib/playbook-card";
 import { enterRunsLocal, insertCommand, localCommand, menuCommands, rankCommands, slashMenuSuppressed, slashTokenAt, type SlashToken } from "../lib/slash";
@@ -68,6 +68,7 @@ import { createWaiting, WaitingBadge, type WaitingSource } from "./WaitingBadge"
 import { runStatusEnd } from "../lib/run-status";
 import { openSettings } from "../lib/settings-nav";
 import { teamNote, type WorkerTally, type WorkingSplit, workersRunningLabel, workersTrigger } from "../lib/workers";
+import type { MenuEntry, MenuGroup } from "../lib/menu-place";
 import { ComposerMenu, type ComposerMenuApi, type LoginControl, type SandboxControl, type ThinkingControl } from "./ComposerMenu";
 import { sandboxBadge } from "../lib/sandbox";
 import type { ModelControl } from "./ModelMenu";
@@ -252,7 +253,10 @@ export function Composer(props: {
   /** Queued text a Stop handed back; each new object goes ahead of the draft (TUI Esc order). */
   restored?: { text: string } | null;
   /** Text a transcript card's view staged (§chat.transcript-cards/view-api): put at the end of the draft, never sent. */
-  staged?: { text: string } | null;
+  staged?: { text: string; /** An extension's or a project's words: an Enter still down as it arrives, or right after it, never sends it. The choices of Sova's own cards aren't. */ offered?: true } | null;
+  /** The rows extensions add to the + menu (§app.extensions/plus-menu), and running one. */
+  plusGroups?: readonly MenuGroup[];
+  onPlusEntry?: (entry: MenuEntry) => void;
   /** Answers picked on an alignment card (§chat.alignment/card), staged for the next send:
       the row names them, and `compose` puts their line ahead of the typed text in one message. */
   picks?: {
@@ -371,9 +375,12 @@ export function Composer(props: {
   /** The page's Esc times: an Esc right after another never stops the reply, so the press that
       closes a menu, a pane or a dictation can't (createEscTimes, escTooSoon). */
   const escs = createEscTimes();
+  /** An Enter meant for a card's view never sends what that put here (createEnterHold). */
+  const enter = createEnterHold();
   onCleanup(() => {
     disposed = true;
     escs.dispose();
+    enter.dispose();
     flushDrafts();
     // A delegated event can keep this textarea alive after the view closes (lib/release-control):
     // make it a dead end, so what is kept is the textarea, not the closed session's transcript.
@@ -430,7 +437,14 @@ export function Composer(props: {
     fit();
   });
   onMount(() => {
-    const observer = new ResizeObserver(() => fit());
+    let tall = input.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const was = tall;
+      tall = input.clientHeight;
+      // What came above a box in a short window took some of its height (base.css, .composer-fit).
+      if (tall < was && document.activeElement === input) keepCaret(input, was);
+      fit();
+    });
     observer.observe(input);
     void document.fonts.ready.then(() => fit());
     onCleanup(() => observer.disconnect());
@@ -891,7 +905,11 @@ export function Composer(props: {
   createEffect(
     on(
       () => props.staged,
-      (r) => r?.text && comeBack([asMessage(), r.text].filter((t) => t.trim()).join("\n\n")),
+      (r) => {
+        if (!r?.text) return;
+        comeBack([asMessage(), r.text].filter((t) => t.trim()).join("\n\n"));
+        if (r.offered) enter.pressed();
+      },
       { defer: true },
     ),
   );
@@ -1157,7 +1175,7 @@ export function Composer(props: {
 
   return (
     <footer
-      class="composer"
+      class="composer composer-fit"
       // Focus hides the single view's composer but keeps it, draft and all (§chat.transcript/focus-view):
       // inert, so nothing in it takes focus or a press while it is out of sight.
       inert={focusView() && scope.id === null ? true : undefined}
@@ -1345,6 +1363,8 @@ export function Composer(props: {
             thinking={props.thinking}
             sandbox={props.sandbox}
             login={props.login}
+            added={props.plusGroups}
+            onAdded={props.onPlusEntry}
             onRefocus={() => input.focus()}
             onApi={setMenu}
           />
@@ -1444,6 +1464,7 @@ export function Composer(props: {
                     stop: stopState(),
                     popoverOpen: () => !!document.querySelector(":popover-open:not([popover=manual])"),
                     escs,
+                    enter,
                     shell: shellMode(),
                   })
                 ) {
@@ -1488,6 +1509,9 @@ export function Composer(props: {
                     return;
                   case "send":
                     void send(e);
+                    return;
+                  case "held":
+                    e.preventDefault();
                     return;
                   case "default":
                     return;

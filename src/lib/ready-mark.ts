@@ -2,6 +2,7 @@
 // facts. The Worktrees window, the session pane, the composer control's count and the Merge Queue tab read these
 // lines. Pure: no Solid, no DOM.
 import type { WorktreeReadiness } from "../../shared/protocol";
+import { type BranchCaution, cautionLineWords } from "../../shared/ready-asks";
 
 const short = (sha: string): string => sha.slice(0, 7);
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -14,7 +15,7 @@ export type ChatActivity = NonNullable<WorktreeReadiness["chat"]>;
 
 /** What the mark's lines read off a branch's reading: its mark, its Done, its one blocker, its chat's other work and
     its code's facts. */
-export type MarkReading = Pick<WorktreeReadiness, "state"> & Partial<Pick<WorktreeReadiness, "why" | "dirtyCount" | "landing" | "mark" | "done" | "notReady" | "chat" | "lastCheck" | "markHeld" | "caution" | "specFreshness">>;
+export type MarkReading = Pick<WorktreeReadiness, "state"> & Partial<Pick<WorktreeReadiness, "why" | "dirtyCount" | "landing" | "mark" | "done" | "notReady" | "chat" | "lastCheck" | "markHeld" | "caution" | "cautions" | "specFreshness">>;
 
 /** A marked branch something real still holds, and one whose docs Sova is trying: the chip's words, everywhere. */
 export const MARKED_HELD = "Marked done · can't land yet";
@@ -38,8 +39,14 @@ const asSentence = (s: string): string => {
   return t ? `${t[0]!.toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? "" : "."}` : t;
 };
 
-/** The chat's failing check reading where it no longer holds the branch: a caution line, never a state. */
-export const cautionLine = (r: Pick<MarkReading, "caution">): string | undefined => (r.caution?.trim() ? asSentence(r.caution) : undefined);
+/** What is said beside the branch's word and holds nothing: the chat's failing check reading where it no longer holds
+    the branch, then what each extension says of it. Never a state. An older server's reading has the first alone. */
+export const cautionsOf = (r: Pick<MarkReading, "caution" | "cautions">): BranchCaution[] =>
+  (r.cautions ?? (r.caution ? [{ state: "caution" as const, text: r.caution }] : [])).flatMap((c) => (c.state !== "caution" ? [c] : c.text.trim() ? [{ ...c, text: asSentence(c.text) }] : []));
+
+/** The same lines as one run of text, for a chip's hover: Sova's own without its lead, as the hover is no caution line. */
+export const cautionsTitle = (r: Pick<MarkReading, "caution" | "cautions">): string =>
+  cautionsOf(r).map((c) => (c.state === "caution" ? c.text : asSentence(((w) => w.lead + w.rest)(cautionLineWords(c))))).join(" ");
 
 /** The blocker when the chat hasn't marked the branch. */
 export const NOT_MARKED = "its chat hasn't marked it done";
@@ -102,8 +109,9 @@ export interface MarkLines {
   code: string;
   /** Not Ready: the one reason; marked but held: what holds it ("2 uncommitted files."). */
   notReady?: string;
-  /** The chat's failing check reading that no longer holds the branch: a caution line, repeated in Land's confirm. */
-  caution?: string;
+  /** What is said beside the word and holds nothing, Sova's own first (cautionsOf); Land's confirm repeats all but a
+      passed one. */
+  cautions?: BranchCaution[];
   /** Land's confirm, one line more (§chat.composer/land-confirm): the promises this branch's files carry that were
       checked before it, and those with no kept check. A caution only, never a hold. */
   spec?: string;
@@ -115,6 +123,6 @@ export function markLines(r: MarkReading, ahead: number | undefined): MarkLines 
   const unchecked = uncheckedLine(r);
   const notReady = notReadyLine(r);
   const note = chatActivityNote(r.chat);
-  const caution = cautionLine(r);
-  return { chat: chatLine(r), ...(unchecked ? { unchecked } : {}), code: codeLine(r, ahead), ...(notReady ? { notReady } : {}), ...(caution ? { caution } : {}), ...(note ? { note } : {}) };
+  const cautions = cautionsOf(r);
+  return { chat: chatLine(r), ...(unchecked ? { unchecked } : {}), code: codeLine(r, ahead), ...(notReady ? { notReady } : {}), ...(cautions.length ? { cautions } : {}), ...(note ? { note } : {}) };
 }

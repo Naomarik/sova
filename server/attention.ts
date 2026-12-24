@@ -1,4 +1,5 @@
 import { homedir } from "node:os";
+import { isQuietChat } from "../shared/quiet-chats";
 import { listsInNeedsYou } from "../shared/needs-you";
 import type { AskKind, AttentionDigest, AttentionItem, AttentionKind, AttentionTier, SessionSummary } from "../shared/protocol";
 import { readinessItems } from "./merge-readiness";
@@ -100,7 +101,7 @@ export const mergedBranch = (s: Pick<SessionSummary, "readiness">): boolean => s
 export function sessionItems(row: AttentionRow, now: number, home?: string): AttentionItem[] {
   const s = row.summary;
   // The merge queue's own chats are its tab's: never a Needs you row (a question of the thread's reaches the branch's chat).
-  if (s.overseer || s.projectOverseer || s.workerSession || s.queueChat) return [];
+  if (s.overseer || s.projectOverseer || s.workerSession || isQuietChat(s)) return [];
   // An archived Setup chat was replaced (Start Fresh) or put away: its project's Setup card speaks for the setup now,
   // so not even a failed turn brings it back.
   if (s.archived && row.setupChat) return [];

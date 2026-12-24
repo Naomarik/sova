@@ -28,8 +28,8 @@ import {
   type ModeState,
 } from "../pi-config/extensions/mode/state.ts";
 import type { StateView } from "../shared/harness";
-import type { ChatMemoryChoice, MemoryModeInfo, MemoryType, ModeApplies, ModeInfo, ProjectModeApproval } from "../shared/protocol";
-import { parseApprovals, parseProjectModes } from "./project-mode-menu";
+import type { ChatMemoryChoice, MemoryModeInfo, MemoryType, ModeApplies, ModeInfo, ProjectModeApproval, ProjectModeShown } from "../shared/protocol";
+import { parseApprovals, parseProjectModes, parseShown } from "./project-mode-menu";
 import { MEMORY_SIZES, MEMORY_TYPE_INFO } from "../shared/memory";
 import { CREATE_NO_DEFAULT } from "../shared/profiles";
 import { parseMemoryPatch } from "./memory/settings";
@@ -89,6 +89,8 @@ export interface ModePatch {
   projectModes?: string[];
   /** Approvals the user gave with this switch: the toolsHash each saw. */
   approve?: ProjectModeApproval[];
+  /** The menu rows the user turned on, as shown: another mode of the same id is refused. */
+  shown?: ProjectModeShown[];
   /** Set by the route, never read from a body: the Overseer's own call, which counts as approval (q7). */
   approvedBy?: "overseer" | "user" | "caller";
 }
@@ -128,6 +130,12 @@ export function parseModePatch(body: unknown): ModePatch | { error: string } {
     const approve = parseApprovals(b.approve);
     if ("error" in approve) return approve;
     patch.approve = approve;
+  }
+  if (b.shown !== undefined) {
+    if (b.projectModes === undefined) return { error: "shown goes with projectModes" };
+    const shown = parseShown(b.shown);
+    if ("error" in shown) return shown;
+    patch.shown = shown;
   }
   if (patch.mode === undefined && patch.minorModes === undefined && patch.memory === undefined && patch.projectModes === undefined)
     return { error: "Nothing to change: send mode, minorModes, projectModes and/or memory" };
@@ -177,7 +185,7 @@ export function defaultPatchOf(state: Pick<ModeState, "mode" | "lastMode" | "str
     Create, which normalizeState (the file's reader) never keeps, and a switch to it turns align on
     (§chat.create-mode/minor-modes), in the same step. */
 export function mergeMode(loaded: ModeState, patch: ModePatch): ModeState {
-  const { memory: _memory, projectModes: _p, approve: _a, approvedBy: _b, ...modes } = patch;
+  const { memory: _memory, projectModes: _p, approve: _a, shown: _s, approvedBy: _b, ...modes } = patch;
   const merged = { ...normalizeState({ ...loaded, ...modes }), ...modeSwitch(loaded, patch.mode ?? loaded.mode) };
   return patch.mode === "create" && loaded.mode !== "create" ? withMinor(merged, "align", true) : merged;
 }

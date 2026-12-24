@@ -26,6 +26,7 @@
     "<inline:sova-shell-guard>",
     "<inline:sova-deeper-context>",
     "<inline:sova-background-jobs>",
+    "<inline:sova-edit-ask>",
     "<inline:sova-mcp>",
     "<inline:sova-worker-host>",
     "<inline:sova-vis-check>",
@@ -372,6 +373,7 @@
     "<mode-slot:spec-worker>",
     "<inline:sova-shell-guard>",
     "<inline:sova-deeper-context>",
+    "<inline:sova-edit-ask>",
     "<inline:sova-background-jobs>",
     "<inline:sova-project-verbs>",
     "<inline:sova-spec>"

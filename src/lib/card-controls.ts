@@ -60,15 +60,16 @@ export interface CardControls {
   /** The state Sova keeps for a view's card, and keeping a new one (saved, then kept here). */
   viewState(id: string): unknown;
   setViewState(id: string, value: unknown): Promise<void>;
-  /** Put text at the end of the chat's draft (§chat.transcript-cards/view-api, "Stage text"). */
-  stage(text: string): void;
+  /** Put text at the end of the chat's draft (§chat.transcript-cards/view-api, "Stage text"). `byView`: a card's view, an
+      extension's or a project's, not one of Sova's own cards. */
+  stage(text: string, byView?: true): void;
   /** An at-once answer a view gives, recorded now: the card as it then stands, or the refusal. */
   answerNow(card: CardInfo, value: CardAnswerValue): Promise<CardInfo>;
 }
 
 /** What the chat lends its cards: where staged text goes, and the session's id and title. */
 export interface CardChat {
-  stage?(text: string): void;
+  stage?(text: string, byView?: true): void;
   session?(): { id: string; title: string };
 }
 
@@ -193,13 +194,17 @@ export function createCardControls(path: () => string, canAct: () => boolean, ch
       setState("states", id, () => value);
       await setSessionCardState(path(), id, value);
     },
-    stage(text) {
+    stage(text, byView) {
       if (!canAct()) throw new Error("This chat can't take text now.");
-      chat.stage?.(text);
+      chat.stage?.(text, byView);
     },
     async answerNow(card, value) {
       if (!canAct()) throw new Error("This chat can't take an answer now.");
-      const r = await answerSessionCard(path(), card.id, value);
+      const r = await answerSessionCard(path(), card.id, value).catch((err: unknown) => {
+        // The view is told too, but its author's code may say nothing: a click that couldn't be confirmed is Sova's to say.
+        if (err instanceof ApiError && (err.body as { yourClick?: unknown } | undefined)?.yourClick) toast(err.message);
+        throw err;
+      });
       adopt(r.card);
       return r.card;
     },

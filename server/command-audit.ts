@@ -21,7 +21,7 @@ import { join } from "node:path";
 import type { Context, Hono } from "hono";
 import { COMMANDS } from "../shared/commands-catalog";
 import { COMMAND_RAN, type CommandFrame } from "../shared/events";
-import { extensionCaller, onUpgradeAllowed, showsToken, TOKEN_HEADER } from "./auth";
+import { extensionCaller, onUpgradeAllowed, passHolder, showsToken, TOKEN_HEADER } from "./auth";
 import { CALLER_HEADER, callerKeys, type Caller } from "./caller-keys";
 import { EXT_COMMAND_NAME_RE } from "../shared/commands-ext";
 import { EXTENSION_ID_RE } from "./extensions";
@@ -288,8 +288,10 @@ export function auditStart(c: Context, audit: CommandAudit = commandAudit): ((st
       // An installed extension's own key (§app.extensions/backend-key): always its extension's row,
       // whatever x-sova-caller says.
       const ext = extensionCaller(token);
-      if (ext === null) return null;
-      caller = `ext:${ext}`;
+      // A mode tool's pass (§app.extensions/tool-address): its chat's row, whatever x-sova-caller says.
+      const holder = ext === null ? passHolder(token, new URL(c.req.url).pathname) : null;
+      if (ext === null && holder === null) return null;
+      caller = holder ? `chat:${holder.chat}` : `ext:${ext}`;
     }
     const command = commandName(c.req.header(COMMAND_HEADER));
     const method = c.req.method;

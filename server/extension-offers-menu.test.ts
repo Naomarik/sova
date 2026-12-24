@@ -23,8 +23,12 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 const cmd = (name: string, extra: Record<string, unknown> = {}) => ({ name, label: `Do ${name}`, ...extra });
 
 describe("the menu key", () => {
-  test("the one menu place", () => {
-    assert.deepEqual([...MENU_PLACES], ["session"]);
+  test("the two menu places, each kept as it is named", () => {
+    assert.deepEqual([...MENU_PLACES], ["session", "composer"]);
+    assert.deepEqual(offersOf("t", { commands: [cmd("add", { menu: "composer" }), cmd("bad", { menu: "Composer" })] }), {
+      offers: { commands: [{ name: "add", label: "Do add", menu: "composer" }, { name: "bad", label: "Do bad" }] },
+      dropped: ["1 of its menu entries"],
+    });
   });
 
   test('"session" rides on the command; a command without it has no menu key', () => {

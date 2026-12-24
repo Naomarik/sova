@@ -228,26 +228,35 @@ export function buildProjectModeNote(
 	now: readonly ProjectModeRef[],
 	known: { head: readonly ProjectModeRef[]; guides: readonly string[] },
 	snapshots: ReadonlyMap<string, ProjectModeSnapshot>,
+	/** The title of the extension that brings a mode, by its id (default: the id itself). */
+	ownerTitle: (ext: string) => string = (ext) => ext,
 ): { text: string; guides: string[] } | undefined {
+	// A mode an extension brings changes with it, not only by the user's switch: its sentences say what is so now.
+	const owned = (ref: ProjectModeRef) => {
+		const ext = snapshots.get(ref.sha)?.owner?.ext;
+		return ext === undefined ? undefined : `the minor mode ${ref.id}, which the extension ${ownerTitle(ext)} brings,`;
+	};
 	const inHead = (ref: ProjectModeRef) => known.head.some((h) => h.sha === ref.sha && h.id === ref.id);
 	const where = (ref: ProjectModeRef) => (inHead(ref) ? "in your system prompt" : "given earlier in this conversation");
 	const parts: string[] = [];
 	const guides: string[] = [];
 	for (const was of told) {
 		if (now.some((ref) => ref.id === was.id)) continue;
-		parts.push(`Mode change: the user turned the project minor mode ${was.id} off. Its instructions (the "# Project minor mode: ${was.id}" block ${where(was)}) no longer apply, and its tools are gone; do not follow them unless a later note turns it back on.`);
+		const whose = owned(was);
+		parts.push(`Mode change: ${whose ? `${whose} is off now` : `the user turned the project minor mode ${was.id} off`}. Its instructions (the "# Project minor mode: ${was.id}" block ${where(was)}) no longer apply, and its tools are gone; do not follow them unless a later note turns it back on.`);
 	}
 	for (const ref of now) {
 		const was = told.find((t) => t.id === ref.id);
 		if (was?.sha === ref.sha) continue;
 		const snapshot = snapshots.get(ref.sha);
 		if (!snapshot) continue;
+		const whose = owned(ref);
 		const replaced = was ? ` It replaces the earlier "# Project minor mode: ${ref.id}" block ${where(was)}, which no longer applies.` : "";
 		if (inHead(ref) || known.guides.includes(ref.sha)) {
-			parts.push(`Mode change: the user turned the project minor mode ${ref.id} back on. Its instructions (the "# Project minor mode: ${ref.id}" block ${where(ref)}) apply again from now on.${replaced}`);
+			parts.push(`Mode change: ${whose ? `${whose} is on again` : `the user turned the project minor mode ${ref.id} back on`}. Its instructions (the "# Project minor mode: ${ref.id}" block ${where(ref)}) apply again from now on.${replaced}`);
 		} else {
 			guides.push(ref.sha);
-			parts.push(`Mode change: the user turned the project minor mode ${ref.id} on. Its instructions follow and apply from now on, as if they were part of your system prompt.${replaced}\n\n${snapshot.text}`);
+			parts.push(`Mode change: ${whose ? `${whose} ${was ? "was updated, and its tools with it" : "is on now"}` : `the user turned the project minor mode ${ref.id} on`}. Its instructions follow and apply from now on, as if they were part of your system prompt.${replaced}\n\n${snapshot.text}`);
 		}
 	}
 	return parts.length > 0 ? { text: parts.join("\n\n"), guides } : undefined;

@@ -81,6 +81,28 @@ describe("cursor and resume", () => {
     hub.close();
   });
 
+  test("a check chat's end reaches its own extension's sockets alone, live and in a resume, hosted-only included", () => {
+    let tell: Parameters<NonNullable<EventSources["onCheckEnded"]>>[0] = () => {};
+    const hub = new EventHub(sources({ onCheckEnded: (fn) => ((tell = fn), () => {}) }).s);
+    const got: Record<string, Entry[]> = { own: [], hosted: [], other: [], nobody: [] };
+    const join = (k: string, o: object) => hub.subscribe({ deliver: (e) => void got[k]!.push(e), ...o }, null);
+    join("own", { extension: "boxes" });
+    join("hosted", { extension: "boxes", hostedOnly: true });
+    join("other", { extension: "clock" });
+    join("nobody", {});
+    const since = hub.hello().seq;
+    tell({ id: "c1", path: "/s/c1.jsonl", extension: "boxes", state: "timed-out", reason: "It was stopped at its time limit." });
+    const news = (list: readonly Entry[]) => list.map((e) => JSON.parse(e.json)).filter((e) => e.name === "check.ended").map(({ at: _at, seq: _seq, ...e }) => e);
+    const one = [{ type: "event", name: "check.ended", source: "hosted", id: "c1", path: "/s/c1.jsonl", chat: "c1", state: "timed-out", reason: "It was stopped at its time limit." }];
+    assert.deepEqual([news(got.own!), news(got.hosted!), news(got.other!), news(got.nobody!)], [one, one, [], []]);
+    const again = (o: object) => {
+      const r = hub.subscribe({ deliver: () => {}, ...o }, { stream: hub.stream, since });
+      assert.ok(!("error" in r));
+      return news(r.replay);
+    };
+    assert.deepEqual([again({ extension: "boxes" }), again({ extension: "clock" }), again({})], [one, [], []]);
+    hub.close();
+  });
   test("the ring keeps at most ringMax events and ringBytes of them; an older cursor gets one evicted gap first", () => {
     const f = sources();
     const hub = new EventHub(f.s, { ringMax: 10 });

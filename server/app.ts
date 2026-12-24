@@ -16,6 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
+import { createHash } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
 import { chatBodyLimited } from "./chat-body-limit";
 import { registerTimeSpentRoutes } from "./time-spent-routes";
@@ -33,6 +34,7 @@ import { registerProjectOverseerRoutes } from "./project-overseer-routes";
 import { registerProjectCostRoutes } from "./project-costs-routes";
 import { registerProjectFileRoutes } from "./project-files-routes";
 import { registerMcpRoutes } from "./mcp/routes";
+import { registerReadAgainRoute } from "./extension-read-again";
 import { registerExtensionRoutes } from "./extension-routes";
 import { registerSessionOfferRoutes } from "./session-offers-routes";
 import { registerTranscriptCardRoutes } from "./transcript-cards-routes";
@@ -89,8 +91,8 @@ import { sessionFeed } from "./session-feed";
 import { idleReadout } from "./idle-readout-view";
 import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
 import { archiveSession, cleanupSessions, deleteAllScratch, deleteScratchSession, getSessionSummary, idOf, lastListedRows, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
-import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
-import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle } from "./session-titles";
+import { isQuietChat, quietModeRefusal } from "../shared/quiet-chats";
+import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle, titleNewChat } from "./session-titles";
 import { fixedNameRefusal } from "../shared/fixed-names";
 import { rowsOf } from "./transcript";
 import { parsePiBranchYielding, readBranch, unknownEntries } from "./harness/pi/reader";
@@ -99,7 +101,7 @@ import { appendToClosedFile, mintSessionId, type NewSessionFile } from "./harnes
 import { modelCheck, modelCheckStatus } from "./harness/pi/model-sync";
 import { claudeCatalogInfo } from "./claude-models-sync";
 import { reapplyModelLevels } from "./harness/pi/open";
-import { LINK_MEMBER, SUBAGENT_PROFILE } from "./harness/state-kinds";
+import { LINK_MEMBER, PROFILE, SUBAGENT_PROFILE } from "./harness/state-kinds";
 import { checkTmpImage, deleteAttachment, MAX_ATTACHMENT_BYTES, readTmpImage, saveUploadedImage, sessionAttachmentsDir, UploadError } from "./attachments";
 import { listFolders } from "./folders";
 import { listProjectFiles } from "./files";
@@ -200,10 +202,13 @@ import { mountClaudeHandover } from "./claude-handover";
 import { parseLabelPairs, rowWithLabels, withLabels } from "./session-labels";
 import { registerSessionFileRoute } from "./session-file-route";
 import { registerLabelRoutes } from "./session-labels-routes";
+import { registerCheckChatRoutes } from "./check-chats-routes";
 import { OVERSEER_SENDER_HEADER, overseerSender } from "./overseer-sender";
 import { checkRename, IdeaConflictError, IdeaError, ideaDetail, ideasInfo, parseIdeaId, updateIdea, type IdeaUpdate } from "./overseer-ideas";
 import { renameIdeaEverywhere } from "./overseer-idea-tools";
 import { addTodo, clearDone, removeTodo, reorderTodos, TodoConflictError, TodoError, TodoNotFoundError, todosInfo, updateTodo } from "./overseer-todos";
+import { askerOf } from "./extension-asker";
+import { extensionPasses, passOpens } from "./extension-pass";
 import { findExtension, listExtensions, proxyExtension, serveExtensionFile } from "./extensions";
 import { decisions, decisionSettings, decisionsReady } from "./decide-runtime";
 import { alignTriage } from "./align-triage";
@@ -221,9 +226,9 @@ import { opEnd, opStart, stallRecording } from "./stall-recorder";
 import { registerNetworkRoutes } from "./networks/routes";
 import { MARK_ROUTE, parseMarkRequest, UNCHECKED_MAX } from "../pi-config/extensions/worktrees/mark.ts";
 import { callerKeys } from "./caller-keys";
-import { authGate, CALLER_HEADER, extensionCaller, isExtensionKey, listenerPeer, SERVER_HEADER, TOKEN_HEADER, unlock, pair, revealToken, setExtensionKeyCheck } from "./auth";
+import { authGate, CALLER_HEADER, extensionCaller, isExtensionKey, listenerPeer, SERVER_HEADER, TOKEN_HEADER, unlock, pair, revealToken, setExtensionKeyCheck, setExtensionPassCheck } from "./auth";
 import { localRequest } from "./mesh/proxy";
-import { notPage, pageOnlyRefusal, personWatching, yourClickBody, yourClickRefusal } from "./page-only";
+import { notPage, pageFrameRefusal, pageOnlyRefusal, personWatching, yourClickBody, yourClickRefusal } from "./page-only";
 import { registerProjectSettingsRoutes } from "./project-settings-routes";
 import { registerSovaSettingsRoutes } from "./sova-settings-routes";
 import { registerSearchSettingsRoutes } from "./web/search-settings-routes";
@@ -243,7 +248,8 @@ import { registerLinkReachRoutes } from "./link-reach/routes";
 
 /** The built frontend; SOVA_DIST: another build (a test's scratch one), as SOVA_SHARE_DIST is for the share page. */
 const DIST_DIR = process.env.SOVA_DIST || resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
-/** tokens.css and base.css, served as is at /design/* for extension UIs (server/extensions.ts). */
+/** tokens.css and base.css, served as is at /design/* for extension UIs (server/extensions.ts); drawing.js and
+    drawing.css beside them come from the build (DIST_DIR). */
 const DESIGN_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "src", "design");
 /** AGENTS.md for the connection agent (owned by pi-config's remote extension team; read per request). */
 const CONNECT_TEMPLATE = fileURLToPath(new URL("./connect-agent-template.md", import.meta.url));
@@ -297,6 +303,8 @@ export function buildApp(deps: AppDeps) {
   // proxy refuses to pass on. In-process calls and the peer listener are never asked. An installed
   // extension's own key is checked by server/extension-keys.ts (§app.extensions/backend-key).
   setExtensionKeyCheck(extensionKeys);
+  extensionPasses.register({ active: (id) => !!findExtension(id)?.api });
+  setExtensionPassCheck({ holderOf: (v) => extensionPasses.holderOf(v), opens: passOpens });
   // Every request is a named operation on the stall recorder's board, by its route pattern: never
   // its URL (server/stall-recorder.ts).
   app.use("*", async (c, next) => {
@@ -361,10 +369,13 @@ export function buildApp(deps: AppDeps) {
   // c.json doesn't set, so small JSON is gzipped too (~20 bytes more). The static app, /ext and
   // /peer aren't under it. Not for a browser on this machine connecting directly (isDirectLocal).
   const gzip = compress();
-  app.use("/api/*", (c, next) => {
+  const gzipUnlessLocal = (c: Context, next: () => Promise<void>) => {
     const incoming = (c.env as { incoming?: IncomingMessage } | undefined)?.incoming;
     return incoming && isDirectLocal(incoming) ? next() : gzip(c, next);
-  });
+  };
+  app.use("/api/*", gzipUnlessLocal);
+  // The design files an extension's page links, the drawing module above all: hundreds of KB, mostly over a phone's link.
+  app.use("/design/*", gzipUnlessLocal);
 
   // A compressed chat is never opened or read: a route asked about one answers 409 (§app.session-list/archive-compression).
   app.use("/api/*", compressedGuard());
@@ -698,7 +709,18 @@ export function buildApp(deps: AppDeps) {
   registerSessionOfferRoutes(app);
   // MCP servers: the Settings tab, the project page's section, Check, approval and sign-in (§app/mcp).
   registerMcpRoutes(app);
+  // An extension's check chats (§app.extensions/check-chats), before the routes that take any extension's id.
+  registerCheckChatRoutes(app, {
+    folderError: validateNewSessionCwd,
+    async create(c, folder, snapshot, title) {
+      const made = await createWebSessionFile(c, folder, [[PROFILE, { v: 1, profile: snapshot, by: "start" }]]);
+      if (made instanceof Response) return { ok: false, error: ((await made.json().catch(() => null)) as { error?: string } | null)?.error ?? "The check chat couldn't be made." };
+      titleNewChat(made.id, title);
+      return { ok: true, id: made.id, path: made.path };
+    },
+  });
   registerExtensionRoutes(app);
+  registerReadAgainRoute(app);
   registerTranscriptCardRoutes(app);
   // The Overseer's pairings (§app.overseer/pairs): each paired chat's line, Unpair and Resume.
   registerPairRoutes(app, {
@@ -1716,6 +1738,9 @@ export function buildApp(deps: AppDeps) {
   });
 
   app.post("/api/mode", async (c) => {
+    // It approves a mode's programs: as at the extension routes, an extension's own page is stopped from doing that by accident.
+    const fromAPage = pageFrameRefusal(c, "An extension's page can't change a chat's mode. Change it in the chat itself. Nothing was changed.");
+    if (fromAPage) return fromAPage;
     const rawPath = c.req.query("path");
     const path = rawPath === undefined ? null : resolveSessionPath(rawPath);
     if (rawPath !== undefined && !path)
@@ -1735,7 +1760,7 @@ export function buildApp(deps: AppDeps) {
       const summary = await getSessionSummary(path);
       if (!summary) return c.json({ error: "Session file not found" }, 404);
       if (summary.overseer) return c.json({ error: "The Overseer is always in normal mode." }, 409);
-      if (summary.projectOverseer || summary.baton || summary.workerSession || summary.queueChat || (summary.org && summary.org.kind !== "coding")) return c.json({ error: "This chat's profile can't be the default." }, 409);
+      if (summary.projectOverseer || summary.baton || summary.workerSession || isQuietChat(summary) || (summary.org && summary.org.kind !== "coding")) return c.json({ error: "This chat's profile can't be the default." }, 409);
       // Save as default (§chat.profiles/default; an older client's mode menu, which today offers Update {name}
       // instead): this chat's profile becomes this computer's default, with its strict flag and memory type; the
       // older default files are kept written.
@@ -1776,7 +1801,8 @@ export function buildApp(deps: AppDeps) {
       if (notYou) return notYou;
     }
     // The merge queue's own chats keep the modes Sova started them with (profiles/system, thread.ts threadMemoryOn).
-    if (queueChatRole((await getSessionSummary(path).catch(() => null))?.profile)) return c.json({ error: QUEUE_CHAT_MODE_REFUSAL }, 409);
+    const quiet = await getSessionSummary(path).catch(() => null);
+    if (quiet && isQuietChat(quiet)) return c.json({ error: quietModeRefusal(quiet) }, 409);
     const got = await chatFor(path);
     if ("error" in got) return c.json({ error: got.error }, got.status);
     // The Overseer's own call turns a project mode on as its approval (q7); a body never says so itself.
@@ -1784,14 +1810,22 @@ export function buildApp(deps: AppDeps) {
     // only approval hooks run on), or any other caller (`caller`: tools and commands run on it, as today, hooks don't).
     const approvedBy = request.patch.projectModes === undefined ? undefined : overseerSender(c.req.header(OVERSEER_SENDER_HEADER)) ? ("overseer" as const) : hooksApprovalRefusal(c) ? ("caller" as const) : ("user" as const);
     const patch = { ...request.patch, ...(approvedBy ? { approvedBy } : {}) };
+    // Approved for every chat, so the others that had it on have it on again: their pages hear now.
+    const tellOthers = (approvedNow: string[] | undefined) => {
+      if (approvedNow) for (const h of chatHandles()) (h as { pushExtensionModes?: () => void }).pushExtensionModes?.();
+    };
     try {
       const result = await got.chat.switchMode(patch);
       if (result.needsApproval) return c.json({ error: result.error ?? "Approval needed", needsApproval: result.needsApproval } satisfies ProjectModeApprovalNeeded, 409);
+      tellOthers(result.approvedNow);
       // A chat on code older than Create keeps its mode, and one open elsewhere takes no switch.
       if (patch.mode === "create" && result.mode !== "create") return c.json({ error: CREATE_NOT_TAKEN }, 409);
       return c.json(result);
     } catch (err) {
-      if (err instanceof ModeRefusedError) return c.json({ error: err.message }, 409);
+      if (err instanceof ModeRefusedError) {
+        tellOthers(err.approvedNow);
+        return c.json({ error: err.message, ...(err.approvedNow ? { approvedNow: err.approvedNow } : {}) }, 409);
+      }
       throw err;
     }
   });
@@ -2480,7 +2514,7 @@ export function buildApp(deps: AppDeps) {
   const extTail = (c: Context, id: string) => new URL(c.req.url).pathname.slice(`/ext/${id}`.length);
   app.all("/ext/:id/api/*", async (c) => {
     const entry = findExtension(c.req.param("id"));
-    return entry ? proxyExtension(c, entry, extTail(c, entry.id)) : c.json({ error: "Unknown extension" }, 404);
+    return entry ? proxyExtension(c, entry, extTail(c, entry.id), askerOf(c, entry.id)) : c.json({ error: "Unknown extension" }, 404);
   });
   app.all("/ext/:id/ws/*", (c) =>
     findExtension(c.req.param("id")) ? c.json({ error: "WebSocket upgrade required" }, 426) : c.json({ error: "Unknown extension" }, 404),
@@ -2499,6 +2533,19 @@ export function buildApp(deps: AppDeps) {
     app.get(`/design/${name}`, (c) =>
       c.body(readFileSync(join(DESIGN_DIR, name), "utf8"), 200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-cache" }),
     );
+  }
+  // Sova's text and drawings for an extension's page (§app.extensions/drawings): the app build's own two files
+  // (scripts/drawing-module.ts). Revalidated on each load, so a page draws with this build's code and an unchanged
+  // file isn't sent again.
+  for (const [name, type] of [["drawing.js", "text/javascript"], ["drawing.css", "text/css"]] as const) {
+    app.get(`/design/${name}`, (c) => {
+      const file = join(DIST_DIR, "design", name);
+      if (!existsSync(file)) return c.text("Sova's drawings aren't built here. Build Sova (pnpm run build) and load the page again.", 404);
+      const body = readFileSync(file);
+      const etag = `W/"${createHash("sha256").update(body).digest("hex").slice(0, 32)}"`;
+      const headers = { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "no-cache", ETag: etag };
+      return c.req.header("if-none-match") === etag ? c.body(null, 304, headers) : c.body(body, 200, headers);
+    });
   }
   app.all("/design/*", (c) => c.text("Not found", 404));
 

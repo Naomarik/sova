@@ -489,8 +489,8 @@ for (const driver of DRIVERS) {
       program.forgetRanCode(x.id);
       await sovaRestart();
       assert.equal(await x.pid(), first, "outside the mode an upgrade restarts nothing");
-      const note = JSON.parse(readFileSync(join(root, "agent", "sova", "extension-programs", "started", `${x.id}.json`), "utf8")) as object;
-      assert.deepEqual(Object.keys(note).sort(), ["pid", "stamp", "version"], "a start note is what an older Sova reads");
+      const note = JSON.parse(readFileSync(join(root, "agent", "sova", "extension-programs", "started", `${x.id}.json`), "utf8")) as Record<string, unknown>;
+      assert.deepEqual([note.version, typeof note.stamp, note.pid], [1, "string", first], "an older Sova reads these three and passes over the rest");
       await loader.setDevMode(x.id, true);
       await passes();
       assert.deepEqual([(await x.reload()).restarted, await x.pid()], [false, first]);

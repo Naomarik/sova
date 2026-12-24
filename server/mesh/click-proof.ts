@@ -28,6 +28,9 @@ const PROVEN_DOORS = [
   // (§chat.context-approval/who).
   /^\/api\/sessions\/loadout$/,
   /^\/api\/sessions\/approval$/,
+  // A transcript card's answer (§chat.transcript-cards/answering): taken from anyone, the user's only when
+  // proven, and refused when a proof it carries isn't.
+  /^\/api\/session-cards\/answer$/,
   // Sharing a chat that another computer holds, or widening its links: a new share, Update to Now, a new recipient,
   // a new link for one, a later end (§app.session-share/link); a change to its mode, slice or title is PATCH_DOORS'.
   // Turning one off takes no proof: it stays open to all.
@@ -125,6 +128,10 @@ export async function peerClickProven(c: Context, body: string, peerFetch: PeerF
     return false;
   }
 }
+
+/** Whether a linked computer's request says it is a click there: it carries a proof, good or not. Its own page's always
+    does, a program's never, so one that isn't proven may still be a person's click whose check failed. */
+export const saysPeerClick = (c: Context): boolean => !!(c.env as { meshPeer?: unknown } | undefined)?.meshPeer && !!c.req.header(CLICK_PROOF_HEADER);
 
 let askForTest: PeerFetch | null = null;
 /** Tests: stand in for the peer link; null restores it. */

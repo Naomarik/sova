@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { isQuietChat } from "../../shared/quiet-chats";
 import { MERGE_QUEUE_SENT_PREFIX } from "../../shared/merge-queue";
 import { MERGE_REQUEST_ID_RE } from "../../shared/topic-message";
 import type { SessionSummary } from "../../shared/protocol";
@@ -88,7 +89,7 @@ export async function sendQueueWake(sessionPath: string, text: string, deps?: Wa
   }
   if (s.live) throw new Error(`It is open in a terminal (pid ${s.live.pid}), so this server must not write to it.`);
   if (s.archived) throw new Error(ARCHIVED_REFUSAL);
-  if (s.overseer || s.baton || s.queueChat || (await isProjectOverseer(s.path, !!deps))) throw new Error("That chat takes no merge queue message.");
+  if (s.overseer || s.baton || isQuietChat(s) || (await isProjectOverseer(s.path, !!deps))) throw new Error("That chat takes no merge queue message.");
   const id = info.id && MERGE_REQUEST_ID_RE.test(info.id) ? info.id : `rq_${randomBytes(6).toString("hex")}`;
   const said = await d.send(s.path, requestBody(worker ? forWorkerText(text, worker) : text), { ...info, id, sessionId: s.id });
   return typeof said === "string" ? said : id;

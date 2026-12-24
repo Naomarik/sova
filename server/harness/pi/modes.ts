@@ -49,7 +49,8 @@ export const MODES_ENGINE_DISCOVER_EVENT = "sova:modes-engine-discover";
 export interface ModesHandle {
   setMode(mode: Mode, ctx: unknown): Promise<void>;
   setMinor(minor: MinorMode, on: boolean, ctx: unknown): void;
-  setProject(id: string, on: boolean, ctx: unknown): void;
+  /** `offered`: the version the switch was checked for. Answers why it wasn't turned on, when it wasn't. */
+  setProject(id: string, on: boolean, ctx: unknown, offered?: string): string | undefined;
   setStrict(on: boolean, ctx: unknown): void;
   setSubagentProfile(arg: string, ctx: unknown): void;
   /** `/mode sync`'s replacement: run at every bind. */
@@ -240,7 +241,7 @@ export function modesExtension(pi: PiExtensionAPI, options: ModesExtensionOption
     engine,
     setMode: (mode, ctx) => engine.setMode(mode, ctxOf(ctx)),
     setMinor: (minor, on, ctx) => engine.setMinor(minor, on, ctxOf(ctx)),
-    setProject: (id, on, ctx) => engine.setProject(id, on, ctxOf(ctx)),
+    setProject: (id, on, ctx, offered) => engine.setProject(id, on, ctxOf(ctx), offered),
     setStrict: (on, ctx) => engine.setStrict(on, ctxOf(ctx)),
     setSubagentProfile: (arg, ctx) => engine.setSubagentProfile(arg, ctxOf(ctx)),
     sync: (ctx) => engine.sync(ctxOf(ctx).hostOptions()),

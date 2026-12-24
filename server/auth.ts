@@ -189,6 +189,28 @@ export function extensionCaller(header: string | undefined): string | null {
   }
 }
 
+/** Whose tool's pass a value is now (server/extension-pass.ts, §app.extensions/tool-address), and where that pass opens;
+    registered by buildApp as the keys' check is. None registered: no value is one. */
+export interface ExtensionPassCheck {
+  holderOf(value: string | undefined): { ext: string; chat: string } | null;
+  opens(ext: string, pathname: string): boolean;
+}
+let extensionPasses: ExtensionPassCheck | null = null;
+export function setExtensionPassCheck(check: ExtensionPassCheck | null): void {
+  extensionPasses = check;
+}
+
+/** The chat whose tool's pass a request to `pathname` (still encoded) shows, when the pass opens it; else null. Never throws. */
+export function passHolder(header: string | undefined, pathname: string): { ext: string; chat: string } | null {
+  if (header === undefined || !extensionPasses) return null;
+  try {
+    const holder = extensionPasses.holderOf(header);
+    return holder && extensionPasses.opens(holder.ext, pathname) ? holder : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The linked computer a request came from: the peer listener names it in `c.env.meshPeer`; undefined on the main listener. */
 export const listenerPeer = (c: Context): { nodeId: string; label: string } | undefined => (c.env as { meshPeer?: { nodeId: string; label: string } } | undefined)?.meshPeer;
 
@@ -339,6 +361,8 @@ interface Asked {
   /** The path as the router will route it (judgedPath: Hono decodes %XX before matching, so
       "/%61pi/…" IS /api), or null when no one reading of it can be trusted. */
   path: string | null;
+  /** The path as the URL holds it, for a request only: a socket's upgrade has none, so no pass ever opens one. */
+  raw?: string;
   header: (name: string) => string | undefined;
 }
 
@@ -464,6 +488,8 @@ function verdict(a: Asked, opts: { exempt: boolean }): 401 | 403 | null {
   if (opts.exempt && tokenExempt(a)) return null;
   if (!a.trusted && !serverAuthEnabled()) return null;
   if (presentsToken(a)) return null;
+  // A mode tool's pass for its own extension's program, in the token's header only: that one address, for one call.
+  if (a.raw !== undefined && passHolder(a.header(TOKEN_HEADER), a.raw)) return null;
   // An installed extension's own key, in the token's header only (never a cookie): everything the
   // token opens but the credential routes (§app.extensions/backend-key).
   if (extensionCaller(a.header(TOKEN_HEADER)) === null) return 401;
@@ -527,7 +553,7 @@ const RECORDER_SOCKET_REFUSED = "[auth] refused a guided-tour recorder's socket"
 export function authGate(c: Context): Response | null {
   const env = c.env as { incoming?: unknown; meshPeer?: unknown } | undefined;
   if (!env?.incoming || env.meshPeer) return null;
-  const a: Asked = { method: c.req.method, path: judgedPath(new URL(c.req.url).pathname), header: (n: string) => c.req.header(n), trusted: onTrustedListener(env.incoming) };
+  const a: Asked = { method: c.req.method, path: judgedPath(new URL(c.req.url).pathname), raw: new URL(c.req.url).pathname, header: (n: string) => c.req.header(n), trusted: onTrustedListener(env.incoming) };
   // A recorder never changes a Sova: every non-GET is refused before anything else answers it,
   // even on a copy it is signed in to.
   if (fromTourRecorder(a.header) && a.method !== "GET" && a.method !== "HEAD") {

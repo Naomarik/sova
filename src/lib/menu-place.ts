@@ -2,8 +2,9 @@
  * Menu places: a menu that Sova's own items and extensions both add to, the reply place's pattern
  * (src/lib/reply-place.ts) for a menu. Two lanes, always in this order: Sova's built-ins (trusted,
  * interactive rows it draws), then what extensions add (data Sova draws: a label, a summary and a
- * declared command, never markup). The one menu place today is "session", the Agents board row's
- * ⋯ menu (src/components/SessionRowMenu.tsx); src/components/MenuPlace.tsx draws both lanes.
+ * declared command, never markup). There are two: "session", the Agents board row's ⋯ menu
+ * (src/components/SessionRowMenu.tsx; src/components/MenuPlace.tsx draws both lanes), and "composer", the message
+ * box's + menu (src/lib/plus-menu.ts's one list, drawn by src/components/ComposerMenu.tsx).
  *
  * An extension adds to a menu by declaring `"menu": "<place>"` on one of its manifest `commands`
  * (shared/extension-offers.ts MENU_PLACES); GET /api/extensions carries it in `offers.commands`.
@@ -75,16 +76,19 @@ export const SESSION_MENU_NAMES: readonly string[] = [
 /** A label as the name check compares it: case, inner whitespace and a trailing ellipsis ignored. */
 export const menuName = (label: string): string => label.trim().replace(/\s+/g, " ").replace(/(…|\.\.\.)$/, "").trimEnd().toLowerCase();
 
-const SOVA_NAMES = new Set(SESSION_MENU_NAMES.map(menuName));
+/** The same for the message box's + menu (src/lib/plus-menu.ts): its four rows, and each toggle's other word. */
+export const COMPOSER_MENU_NAMES: readonly string[] = ["Attach images", "Playbooks", "Hide tool calls", "Show tool calls", "Hide thinking", "Show thinking"];
 
-/** Whether a label is one of Sova's own in the session menu. */
-export const isSovaName = (label: string): boolean => SOVA_NAMES.has(menuName(label));
+const SOVA_NAMES: Record<MenuPlace, ReadonlySet<string>> = { session: new Set(SESSION_MENU_NAMES.map(menuName)), composer: new Set(COMPOSER_MENU_NAMES.map(menuName)) };
+
+/** Whether a label is one of Sova's own in that menu (the session menu unless told). */
+export const isSovaName = (label: string, place: MenuPlace = "session"): boolean => SOVA_NAMES[place].has(menuName(label));
 
 /**
  * The groups extensions add to this menu: running extensions only (one whose backend is down adds
  * nothing until a later poll finds it up), in manifest order, each with its entries for `place` in
  * declared order, at most MENU_ROWS_MAX rows in all. An entry whose label is one of Sova's own
- * (SESSION_MENU_NAMES) is left out of the menu; the command itself stays. An extension with none
+ * in that menu (SESSION_MENU_NAMES, COMPOSER_MENU_NAMES) is left out of the menu; the command itself stays. An extension with none
  * adds no group.
  */
 export function menuGroups(list: readonly ExtensionInfo[] | undefined, place: MenuPlace): MenuGroup[] {
@@ -95,7 +99,7 @@ export function menuGroups(list: readonly ExtensionInfo[] | undefined, place: Me
     if (e.status !== "ok") continue;
     const entries: MenuEntry[] = [];
     for (const c of e.offers?.commands ?? []) {
-      if (c.menu !== place || entries.length >= left || isSovaName(c.label)) continue;
+      if (c.menu !== place || entries.length >= left || isSovaName(c.label, place)) continue;
       const entry: MenuEntry = { extension: e.id, extensionTitle: e.title, name: c.name, label: c.label };
       if (c.summary) entry.summary = c.summary;
       entries.push(entry);

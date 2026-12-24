@@ -94,9 +94,13 @@
                 "its worktree folder is missing. Put the folder back (a message to its session does, if Sova cleaned it up), then remove its worktree"]
                ;; never read, a read that failed, or saved before git's word was kept
                [nothing-states {:git-empty nil} :idle
-                "its worktree was removed, but Git hasn't said whether its branch held commits. Open the project page to read it again, or record its merge if its branch is gone"]
+                "its worktree was removed, but Git hasn't said what it left. Open the project page to read it again"]
                [nothing-states {:git-empty false} :idle
-                "its worktree was removed, but Git hasn't said whether its branch held commits. Open the project page to read it again, or record its merge if its branch is gone"]
+                "its worktree was removed, but Git hasn't said what it left. Open the project page to read it again"]
+               [nothing-states {:git-empty false :git-why "feat/other holds commits that haven't landed"} :idle
+                "its worktree was removed, but feat/other holds commits that haven't landed"]
+               [[:turn-idle :tree-removed :unmerged] {:branch-state "unmerged" :git-empty false :git-no-target true :target "dev"} :idle
+                "dev is gone, so it can't be merged. Once it is back, merge it, or remove its worktree if it has no commits"]
                [[:turn-idle :tree-removed :unmerged] {:branch-state "unmerged"} :idle "merge it first, or remove its worktree if it has no commits"]
                [[:turn-idle :tree-removed :new-since-merge] {:branch-state "new-since-merge" :merged {:at 1 :commit "c"}} :idle "merge it first, or remove its worktree if it has no commits"]
                [[:working :tree-removed :no-commits] {} :working "it is still at work, so wait for it to finish"]

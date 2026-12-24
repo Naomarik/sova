@@ -89,8 +89,8 @@
 (defn build-failed? [f] (contains? (states f) :turn-failed))
 
 (defn build-came-to-nothing?
-  "Its worktree was removed, git truly read its branch as holding no commit of its own (`git-empty`, never the
-   branch state alone: that is no-commits before any read, and after one that failed), no merge is recorded and
+  "Its worktree was removed, git truly said its session left nothing that hasn't landed, on its branch or any other
+   (`git-empty`, never the branch state alone: that is no-commits before any read, and after one that failed), no merge is recorded and
    neither it nor its workers are running: nothing of it to wait for. Read from what it exported, so a build saved
    before the fact existed is not one until git is asked again."
   [f]
@@ -122,15 +122,18 @@
   [gap d]
   (let [open  (remove build-landed? (live-builds d))
         b     (or (first (filter build-working? open)) (first open))
-        {:keys [title tree branch-state git-empty]} (ex b)
+        {:keys [title tree branch-state git-empty git-why git-no-target target]} (ex b)
         empty (= "no-commits" (or branch-state "no-commits"))
         why   (cond
                 (or (nil? b) (build-working? b) (build-starting? b))
                 "it is still at work, so wait for it to finish"
                 (and empty (= "removed" tree) (not (true? git-empty)))
-                "its worktree was removed, but Git hasn't said whether its branch held commits. Open the project page to read it again, or record its merge if its branch is gone"
+                (str "its worktree was removed, but "
+                  (or (not-empty git-why) "Git hasn't said what it left. Open the project page to read it again"))
                 (and empty (= "missing" tree))
                 "its worktree folder is missing. Put the folder back (a message to its session does, if Sova cleaned it up), then remove its worktree"
+                git-no-target
+                (str (or (not-empty target) "the branch it lands on") " is gone, so it can't be merged. Once it is back, merge it, or remove its worktree if it has no commits")
                 :else
                 "merge it first, or remove its worktree if it has no commits")]
     (str gap " already has an open build (\"" (or (not-empty title) "its build") "\"): " why "; a decision promoted since is built after.")))

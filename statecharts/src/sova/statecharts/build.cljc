@@ -91,13 +91,14 @@
 
 (defn- probe-state
   "A git probe's facts `{:tree open|missing|removed|root :branch no-commits|unmerged|merged|new-since-merge :ahead :dirty :new-since-merge :empty}`
-   (`empty`: only of a build whose worktree was removed, from a read of its branch that succeeded)."
+   (`empty`, `why`: only of a build whose worktree was removed: git says its session left nothing that hasn't landed, or
+   what keeps it)."
   [d k]
   (get (e d) k))
 
 (defn- probe-ops [d]
   (let [ev (e d)]
-    (into [] (for [k [:ahead :dirty :new-since-merge :branch-gone :empty :error] :when (contains? ev k)] (ops/assign (keyword (str "git-" (name k))) (get ev k))))))
+    (into [] (for [k [:ahead :dirty :new-since-merge :branch-gone :empty :why :no-target :error] :when (contains? ev k)] (ops/assign (keyword (str "git-" (name k))) (get ev k))))))
 
 (defn- tree-transitions [here]
   (for [[s target] [["open" :tree-open] ["missing" :tree-missing] ["removed" :tree-removed] ["root" :tree-root]] :when (not= target here)]
@@ -143,10 +144,13 @@
       (transition {:sova/feed :quiet :event :effect/done :cond (done-kind? "remove-worktree")}
         (script {:expr (fn [_ d] [(ops/assign :removed-at (b/now-ms d)) (ops/assign :remove-refused nil)
                                   (ops/assign :branch-deleted (true? (:branch-deleted (result d))))
-                                  ;; git's word at the removal that the branch held no commit of its own. The branch state
+                                  ;; git's word at the removal that its session left nothing that hasn't landed. The branch state
                                   ;; can't say it: no-commits is also where a build git never read starts, and where one
                                   ;; stays whose last read failed.
-                                  (ops/assign :git-empty (true? (:empty (result d))))])})
+                                  (ops/assign :git-empty (true? (:empty (result d))))
+                                  (ops/assign :git-why (:why (result d)))
+                                  ;; the host's own, to ask again with: what its folder's HEAD log showed
+                                  (ops/assign :git-trail (:trail (result d)))])})
         (raise {:event :tree/removed}))
       (transition {:sova/feed :quiet :event :effect/failed :cond (done-kind? "remove-worktree")}
         (script {:expr (fn [_ d] [(ops/assign :remove-refused (:detail (e d)))])}))
@@ -280,6 +284,6 @@
    :migrate  {}
    :storage  :portable
    :exported [:session-id :kind :title :started-by :via :gap :item :decisions :branch :base :target :in-root :later :adopted-at :merged
-              :turn :workers :running :tree :branch-state :git-empty :last-turn-at :questions :mode-not-set :not-started :created-at]
+              :turn :workers :running :tree :branch-state :git-empty :git-why :git-no-target :last-turn-at :questions :mode-not-set :not-started :created-at]
    :acts     acts
    :not-here not-here})

@@ -195,6 +195,9 @@
             word (fn [y] [(:tree (h/data y bsid)) (:branch-state (h/data y bsid)) (:git-empty (h/data y bsid))])]
         (is (= ["removed" "no-commits" true] (word (gone {:branch-deleted false :empty true}))))
         (is (= ["removed" "no-commits" false] (word (gone {:branch-deleted false}))) "an older host, or a read that failed, says nothing")
+        (let [y (gone {:empty false :why "feat/other holds commits that haven't landed" :trail {:own true :made ["a"] :moved []}})]
+          (is (= ["feat/other holds commits that haven't landed" {:own true :made ["a"] :moved []}] ((juxt :git-why :git-trail) (h/data y bsid))) "what keeps it, and what to ask again with")
+          (is (nil? (:git-why (h/data (h/send! y bsid :git/probe {:tree "removed" :branch "no-commits" :empty true :why nil}) bsid))) "settled: nothing keeps it"))
         (is (= ["removed" "no-commits" true] (word (h/send! (gone {}) bsid :git/probe {:tree "removed" :branch "no-commits" :empty true}))))
         (is (= ["removed" "unmerged" false] (word (h/send! (gone {:empty true}) bsid :git/probe {:tree "removed" :branch "unmerged" :empty false}))))
         (is (= ["removed" "no-commits" true] (word (h/send! (gone {:empty true}) bsid :git/probe {:tree "removed" :error "killed"}))) "a failed read takes nothing back")))))

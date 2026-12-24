@@ -30,7 +30,7 @@ const SHA = "a".repeat(40);
 const branch = (name: string, over: Partial<SessionBranchRow> = {}): SessionBranchRow => ({ path: `/work/${name}`, branch: name, status: "active", exists: true, mergeServed: true, mergeProject: { target: "main", checks: "declared" }, ...over });
 
 const listed = (id: string, extra: Partial<ListedProfile> = {}): ListedProfile =>
-  ({ id, label: id, icon: "wrench", description: "", remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: false, source: "user", key: `user:${id}`, ...extra }) as ListedProfile;
+  ({ id, label: id, icon: "wrench", description: "", remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, source: "user", key: `user:${id}`, ...extra }) as ListedProfile;
 const row = (key: string, extra: Partial<JoinedProfile>): JoinedProfile => ({ key, id: key.split(":")[1]!, kind: "pair", group: "yours", name: key, footprint: "", providers: [], helperRoles: 0, ...extra });
 const def = (key: string, name = key): DefaultProfileInfo => ({ key, id: key.split(":")[1]!, name, chosen: true });
 const prof = (id: string, extra: Partial<SessionProfileField> = {}): SessionProfileField => ({ id, label: id, icon: "wrench", source: "user", ...extra });

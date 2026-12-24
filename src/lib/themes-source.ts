@@ -168,9 +168,9 @@ export interface ScreenOverrides {
 
 /**
  * The screen's declared buttons over one form: Refresh (the page's button row, after the Theme files view's count),
- * and Use Theme Fonts (off on Theme default). The list-error banner's Try Again and the folder-error banner's Retry
- * are placements of the same declared themes.refresh (Kit 82), so no declaration is copied and nothing is cast. The
- * one refresh run reads the list again, reconciles the picks and brings the row values along.
+ * and Use Theme Fonts (off on Theme default). The folder-error banner's Retry is a
+ * placement of the same declared themes.refresh (Kit 82), and the list-error banner's Try Again presses it. The one
+ * refresh run reads the list again, reconciles the picks and brings the row values along.
  */
 export function themesActions(forms: readonly FormBinding<ThemeSettingId>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
   const form = (forms.find((f) => f.label === "Themes") ?? forms[0])!;

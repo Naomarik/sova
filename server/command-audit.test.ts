@@ -14,7 +14,17 @@ import { CommandAudit, commandName, registerAuditRoutes, type AuditRow } from ".
 import { classifyRequest } from "./mesh/access";
 
 const tmp = mkdtempSync(join(tmpdir(), "sova-command-audit-"));
-after(() => rmSync(tmp, { recursive: true, force: true }));
+/** Every record a test opened, held until the end and closed there: its file, left open, would throw when the record is collected. */
+const audits: CommandAudit[] = [];
+const auditOf = (o?: ConstructorParameters<typeof CommandAudit>[0]): CommandAudit => {
+  const audit = new CommandAudit(o);
+  audits.push(audit);
+  return audit;
+};
+after(async () => {
+  await Promise.all(audits.map((a) => a.close()));
+  rmSync(tmp, { recursive: true, force: true });
+});
 let n = 0;
 const dirOf = () => join(tmp, `a${++n}`);
 const row = (i: number, extra: Partial<AuditRow> = {}): AuditRow => ({ at: new Date(1_700_000_000_000 + i).toISOString(), caller: "no-key", method: "GET", route: `/api/r${i}`, status: 200, ...extra });
@@ -22,7 +32,7 @@ const lines = (file: string) => readFileSync(file, "utf8").trim().split("\n").ma
 
 test("a note never writes on its caller's turn; the batch lands in one append within the flush time", async () => {
   const dir = dirOf();
-  const audit = new CommandAudit({ dir: () => dir, flushMs: 20 });
+  const audit = auditOf({ dir: () => dir, flushMs: 20 });
   audit.note(row(1));
   audit.note(row(2));
   assert.equal(existsSync(dir), false, "nothing written yet");
@@ -32,7 +42,7 @@ test("a note never writes on its caller's turn; the batch lands in one append wi
 
 test("the file rotates into .1 and .2 and no more; the list reads across them, newest first", async () => {
   const dir = dirOf();
-  const audit = new CommandAudit({ dir: () => dir, fileMax: 400, flushMs: 60_000 });
+  const audit = auditOf({ dir: () => dir, fileMax: 400, flushMs: 60_000 });
   for (let i = 0; i < 40; i++) {
     audit.note(row(i));
     await audit.flush();
@@ -47,7 +57,7 @@ test("the file rotates into .1 and .2 and no more; the list reads across them, n
 
 test("a backlog past its bound drops the oldest, and the record and the list say how many", async () => {
   const dir = dirOf();
-  const audit = new CommandAudit({ dir: () => dir, queueMax: 5, batchRows: 1_000, flushMs: 60_000 });
+  const audit = auditOf({ dir: () => dir, queueMax: 5, batchRows: 1_000, flushMs: 60_000 });
   for (let i = 0; i < 8; i++) audit.note(row(i));
   const listed = await audit.list({ limit: 100 });
   assert.equal(listed.dropped, 3);
@@ -60,7 +70,7 @@ test("a backlog past its bound drops the oldest, and the record and the list say
 
 test("the list filters by caller and command and stops at its limit, queued rows included", async () => {
   const dir = dirOf();
-  const audit = new CommandAudit({ dir: () => dir, flushMs: 60_000 });
+  const audit = auditOf({ dir: () => dir, flushMs: 60_000 });
   audit.note(row(1, { caller: "chat:a", command: "session.list" }));
   audit.note(row(2, { caller: "chat:b" }));
   await audit.flush();
@@ -72,7 +82,7 @@ test("the list filters by caller and command and stops at its limit, queued rows
 
 test("GET /api/audit: its bounds are refused with a sentence; a good call answers rows", async () => {
   const dir = dirOf();
-  const audit = new CommandAudit({ dir: () => dir, flushMs: 60_000 });
+  const audit = auditOf({ dir: () => dir, flushMs: 60_000 });
   audit.note(row(1));
   const app = new Hono();
   registerAuditRoutes(app, audit);
@@ -89,14 +99,14 @@ test("GET /api/audit: its bounds are refused with a sentence; a good call answer
 test("a damaged line is skipped, never the list's failure; a write that fails is logged, not thrown", async () => {
   const dir = dirOf();
   const logs: string[] = [];
-  const audit = new CommandAudit({ dir: () => dir, flushMs: 60_000, log: (l) => logs.push(l) });
+  const audit = auditOf({ dir: () => dir, flushMs: 60_000, log: (l) => logs.push(l) });
   audit.note(row(1));
   await audit.flush();
   writeFileSync(audit.file(), `${readFileSync(audit.file(), "utf8")}{not json\n`);
   assert.deepEqual((await audit.list()).rows.map((r) => r.route), ["/api/r1"]);
   const blocked = join(tmp, "blocked");
   writeFileSync(blocked, "a file where the dir would go");
-  const broken = new CommandAudit({ dir: () => join(blocked, "audit"), flushMs: 60_000, log: (l) => logs.push(l) });
+  const broken = auditOf({ dir: () => join(blocked, "audit"), flushMs: 60_000, log: (l) => logs.push(l) });
   broken.note(row(2));
   await broken.flush();
   assert.equal(logs.length, 1);
@@ -142,7 +152,7 @@ test("/api/audit needs what the classifier's default gave it, and no registered 
 
 test("a written line parses back to exactly its row", async () => {
   const dir = dirOf();
-  const audit = new CommandAudit({ dir: () => dir, flushMs: 60_000 });
+  const audit = auditOf({ dir: () => dir, flushMs: 60_000 });
   const rows = [row(1), row(2, { caller: "chat:a\"b", command: "session.list", route: "/api/x/:id" }), row(3, { caller: "unattributed", method: "POST", status: 401 })];
   for (const r of rows) audit.note(r);
   await audit.flush();

@@ -33,7 +33,7 @@ const choose = async (key: string) => { const rows = await joinedProfiles(); cho
 const starts = async () => [newChatStarts(await resolveDefaultProfile()), hostDefaultMode()].map((m) => [m.mode, ...m.minorModes]);
 const SAVED = { mode: "delegate" as const, minorModes: ["align", "spec"] };
 
-const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true };
+const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 } };
 const FIRST = join(agentDir, "mode-first.json");
 /** A computer nobody chose anything on; `newUser`: one whose new-user starting modes fill what nobody saved. */
 const fresh = (newUser = false) => {

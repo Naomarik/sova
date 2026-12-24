@@ -786,6 +786,28 @@ test("B6: a worker's and a hidden chat's model calls, reported with their state 
   assert.equal(hostCount(snapshot(), Date.now()).count, before);
 });
 
+test("when a designer's think began crosses the link as its process saw it, into the record its tile counts from", async () => {
+  const store = await import("./design/store");
+  const t = setup({ later: true });
+  const parent = session();
+  const spec = { kind: "design", parent: { sessionId: parent.id, path: parent.path, workerId: "design-A" }, cwd, model: null, thinking: null, builtins: null, extensions: [], flags: {}, appendSystemPrompt: null, env: {}, agentDir: null, lowered: true as const };
+  const ref = await t.router.workers.start({ key: "since:design", spec: spec as never, session: { new: { dir: join(agentDir, "sessions", "--since--") } }, task: null });
+  const at = new Date().toISOString();
+  store.changeDesigns(parent.id, (s) => void s.designs.push({ label: "A", runId: "r", direction: "Minimalist", model: "zai/a", modelName: "a", parents: [], status: "writing", route: "tool", versions: [], workerState: "working", vision: false, sessionId: ref.chatId, createdAt: at, updatedAt: at }));
+  const host = [...t.hosts.values()].at(-1) as unknown as { designLive: { onEvent(e: unknown): void; now(): number } };
+  const hears = (kind: string) => host.designLive.onEvent({ type: "message.update", role: "assistant", stream: { kind, index: 0 } });
+  // The think began 7 minutes before its first sign gets through.
+  const began = Date.now() - 7 * 60_000;
+  host.designLive.now = () => began;
+  hears("thinking.start");
+  host.designLive.now = Date.now;
+  hears("thinking.sign");
+  const record = () => store.designOf(parent.id, "A")!;
+  for (let i = 0; i < 100 && !record().thinking; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual([record().thinking, record().thinkingSince], [true, new Date(began).toISOString()]);
+  t.router.detach();
+});
+
 test("every open, an ordinary chat's and a worker's alike, says whether the chat's folder is a project's (its process has no engines to ask)", async () => {
   const opens: Record<string, unknown>[] = [];
   // The frames the router sends each process, as its socket would carry them.
@@ -1439,4 +1461,25 @@ test("a chat's MCP list, asked while it opens, is answered before its open is, s
   await routerLog(() => t.router.acquire(s.path, false));
   // A folder with no servers lists none: the server's own answer, as request() frames it.
   assert.deepEqual(answers, [{ method: "mcp.list", frame: { t: "answer", id: "q1", ok: true, result: { v: 1, servers: [] } } }]);
+});
+
+test("a Lookbook's Creative Director at work reads as running, though its chat is no ordinary one", async () => {
+  const t = setup();
+  const inside = t.router as unknown as { workers: { record(id: string): unknown }; remotes: Map<string, unknown>; workerPaths: Set<string>; workerStatus(id: string): string | undefined };
+  const mirror = { running: false, starting: false, compacting: false };
+  const rec = { chatId: "cd", path: "/w/cd.jsonl", state: "open" };
+  inside.workers.record = (id) => (id === "cd" ? rec : undefined);
+  inside.workerPaths.add(rec.path);
+  inside.remotes.set(rec.path, { closed: false, path: rec.path, mirror });
+  try {
+    assert.equal(t.router.get(rec.path), undefined, "never handed out as an ordinary chat");
+    assert.equal(inside.workerStatus("cd"), "idle");
+    mirror.running = true;
+    assert.equal(inside.workerStatus("cd"), "running");
+    assert.equal(inside.workerStatus("other"), undefined);
+    rec.state = "ended";
+    assert.equal(inside.workerStatus("cd"), "ended");
+  } finally {
+    inside.remotes.delete(rec.path);
+  }
 });

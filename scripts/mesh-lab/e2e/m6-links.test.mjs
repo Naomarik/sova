@@ -5,7 +5,7 @@
 //      SOVA_SELF_NODE_ID) learning its own node identity from a copy's `you` and from whoami;
 //   3. the outbox across a Sova stop/start (peer-up) and a partition (whichever path drains it,
 //      read from a's log), and a host on a build without links (e on a19d588): refused, final.
-//   LAB_STATE=… scripts/mesh-lab/lab e2e m6-links     (spends a few short glm-5.3 turns)
+//   LAB_STATE=… scripts/mesh-lab/lab e2e m6-links     (spends a few short glm-5.4 turns)
 // Takes the lab LOCK; leaves a,b,c paired, d and e unpaired and on the built code.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

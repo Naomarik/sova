@@ -72,7 +72,7 @@ function notLive(dir) {
 }
 
 /** <scratch>/agent built like dev:hermetic's, plus the mock provider and the trial_ask tool. An
-    auth.json to copy in (for a real model such as zai/glm-5.3) is the caller's choice. */
+    auth.json to copy in (for a real model such as zai/glm-5.4) is the caller's choice. */
 export function buildAgentDir(scratch, { mockPort, auth } = {}) {
   notLive(scratch);
   const agent = join(scratch, "agent");

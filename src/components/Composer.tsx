@@ -1,11 +1,12 @@
 import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, untrack, type JSX } from "solid-js";
 import { namedModel } from "../../shared/fireworks";
+import { createAutoGrow } from "../lib/auto-grow";
 import { releaseControl } from "../lib/release-control";
 import type { ChatClaudeLogin, SlashCommand, UploadResult } from "../../shared/protocol";
 import { avatarLogins, composerLogin } from "../lib/claude-login";
 import { runControls, stopButton } from "../lib/compact";
-import { composerKey, createEscTimes, createTouchMode, enterSends, notePress as pressAt, refocusAfterSend, toEnd, type SendPress } from "../lib/input-mode";
+import { composerKey, createEnterHold, createEscTimes, createTouchMode, enterSends, keepCaret, notePress as pressAt, refocusAfterSend, toEnd, type SendPress } from "../lib/input-mode";
 import { watchKeyboard } from "../lib/voice/keyboard";
 import { commandPlaybook, typedPlaybook } from "../lib/playbook-card";
 import { enterRunsLocal, insertCommand, localCommand, menuCommands, rankCommands, slashMenuSuppressed, slashTokenAt, type SlashToken } from "../lib/slash";
@@ -27,20 +28,8 @@ import {
   type MentionToken,
 } from "../lib/files";
 import { FileMenu, mentionOptionIds, type FileMenuStatus } from "./FileMenu";
-import { deleteAttachment } from "../lib/api";
-import {
-  ACCEPTED_TYPES,
-  acceptFiles,
-  attachAnnouncement,
-  dragHasAcceptedImage,
-  pendingFrom,
-  prepareAccepted,
-  uploadPrepared,
-  wasResized,
-  withImagePaths,
-  type PendingImage,
-  type RejectedFile,
-} from "../lib/images";
+import { withImagePaths } from "../lib/images";
+import { AttachmentDrop, AttachmentPicker, AttachmentStrip, createAttachments } from "./ComposerAttachments";
 import { compactModel } from "../lib/format";
 import { EffortRing } from "./EffortRing";
 import { foldFit } from "./fold-fit";
@@ -54,7 +43,6 @@ import {
   flushDrafts,
   focusView,
   loadDraft,
-  openLightbox,
   sessionContext,
   setDraftAttachments,
   setDraftText,
@@ -68,6 +56,7 @@ import { createWaiting, WaitingBadge, type WaitingSource } from "./WaitingBadge"
 import { runStatusEnd } from "../lib/run-status";
 import { openSettings } from "../lib/settings-nav";
 import { teamNote, type WorkerTally, type WorkingSplit, workersRunningLabel, workersTrigger } from "../lib/workers";
+import type { MenuEntry, MenuGroup } from "../lib/menu-place";
 import { ComposerMenu, type ComposerMenuApi, type LoginControl, type SandboxControl, type ThinkingControl } from "./ComposerMenu";
 import { sandboxBadge } from "../lib/sandbox";
 import type { ModelControl } from "./ModelMenu";
@@ -127,10 +116,6 @@ export interface ComposerReason {
   /** One button after the words (Review, for a Send held for decisions): a ghost, never the only way there. */
   action?: { label: string; run(): void };
 }
-
-/** `KB` under 1 MB, rounded; otherwise one decimal. */
-const size = (bytes: number) =>
-  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 /**
  * Prompt input. Enter sends, Shift+Enter adds a newline. While `running`,
@@ -252,7 +237,10 @@ export function Composer(props: {
   /** Queued text a Stop handed back; each new object goes ahead of the draft (TUI Esc order). */
   restored?: { text: string } | null;
   /** Text a transcript card's view staged (§chat.transcript-cards/view-api): put at the end of the draft, never sent. */
-  staged?: { text: string } | null;
+  staged?: { text: string; /** An extension's or a project's words: an Enter still down as it arrives, or right after it, never sends it. The choices of Sova's own cards aren't. */ offered?: true } | null;
+  /** The rows extensions add to the + menu (§app.extensions/plus-menu), and running one. */
+  plusGroups?: readonly MenuGroup[];
+  onPlusEntry?: (entry: MenuEntry) => void;
   /** Answers picked on an alignment card (§chat.alignment/card), staged for the next send:
       the row names them, and `compose` puts their line ahead of the typed text in one message. */
   picks?: {
@@ -279,20 +267,16 @@ export function Composer(props: {
   const shellReason = () => box.reason();
   const setShellReason = (r: string | null) => box.setReason(r);
   const localOpts = () => ({ clear: !!props.onClear, mode: !!props.onMode });
-  /** One row object per stored file, so the strip keeps its rows (and focus) as the list changes. */
-  const rows = new Map<string, PendingImage>();
-  const images = createMemo(() =>
-    draftAttachments(props.path).map((a) => {
-      const row = rows.get(a.path) ?? pendingFrom(a);
-      rows.set(a.path, row);
-      return row;
-    }),
-  );
-  const [rejected, setRejected] = createSignal<RejectedFile[]>([]);
-  const [drop, setDrop] = createSignal<"active" | "reject" | null>(null);
-  /** Attachments still being made smaller or uploading. Send waits for them: a prompt must name every
-      file it shows. */
-  const [uploading, setUploading] = createSignal(0);
+  /** Images by picker, paste or drop, kept in the session's draft. */
+  const attach = createAttachments({
+    path: () => props.path,
+    list: draftAttachments,
+    setList: setDraftAttachments,
+    off: () => disabled(),
+    input: () => input,
+    announce: (said) => announce(said),
+  });
+  const { images, uploading } = attach;
   // Slash-command autocomplete: the "/token" at the caret, the active row, and a token the
   // user dismissed with Esc (it stays closed until the caret leaves that token).
   const [slashToken, setSlashToken] = createSignal<SlashToken | null>(null);
@@ -327,8 +311,6 @@ export function Composer(props: {
     // Chrome re-raises a focused textarea's keyboard when its value changes.
     else if (document.activeElement === input) input.blur();
   };
-  let picker: HTMLInputElement | undefined;
-  let list: HTMLUListElement | undefined;
   let indicator: HTMLButtonElement | undefined;
   /** The flyout's handle, so the model indicator opens the same one popover. */
   const [menu, setMenu] = createSignal<ComposerMenuApi | null>(null);
@@ -371,9 +353,12 @@ export function Composer(props: {
   /** The page's Esc times: an Esc right after another never stops the reply, so the press that
       closes a menu, a pane or a dictation can't (createEscTimes, escTooSoon). */
   const escs = createEscTimes();
+  /** An Enter meant for a card's view never sends what that put here (createEnterHold). */
+  const enter = createEnterHold();
   onCleanup(() => {
     disposed = true;
     escs.dispose();
+    enter.dispose();
     flushDrafts();
     // A delegated event can keep this textarea alive after the view closes (lib/release-control):
     // make it a dead end, so what is kept is the textarea, not the closed session's transcript.
@@ -430,7 +415,14 @@ export function Composer(props: {
     fit();
   });
   onMount(() => {
-    const observer = new ResizeObserver(() => fit());
+    let tall = input.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const was = tall;
+      tall = input.clientHeight;
+      // What came above a box in a short window took some of its height (base.css, .composer-fit).
+      if (tall < was && document.activeElement === input) keepCaret(input, was);
+      fit();
+    });
     observer.observe(input);
     void document.fonts.ready.then(() => fit());
     onCleanup(() => observer.disconnect());
@@ -744,7 +736,7 @@ export function Composer(props: {
         });
       },
       attach: () => {
-        if (!disabled()) picker?.click(); // no await before it: the picker needs the gesture
+        attach.pick(); // no await before it: the picker needs the gesture
       },
       canPlaybooks: () => !!props.onPlaybooks,
       playbooks: () => {
@@ -798,81 +790,9 @@ export function Composer(props: {
     ),
   );
 
-  /** The single entry point for picker, paste, and drop. Type and count are checked now; each accepted
-      file is then made smaller if need be, held to the size limit, and uploaded, in parallel; its row
-      appears when it lands, and the stored draft then holds it. */
-  const addFiles = (files: File[], pasted = false) => {
-    if (disabled() || files.length === 0) return;
-    const result = acceptFiles(files, images().length + uploading(), pasted);
-    if (result.rejected.length) setRejected([...rejected(), ...result.rejected]);
-    // The path is fixed now: an upload that lands after a session switch still joins its own draft.
-    const path = props.path;
-    setUploading((n) => n + result.accepted.length);
-    const ready = result.accepted.map(async (a) => {
-      const prepared = await prepareAccepted(a);
-      if ("reason" in prepared) {
-        setUploading((n) => n - 1);
-        if (!disposed) setRejected((r) => [...r, { id: a.id, name: a.name, reason: prepared.reason }]);
-        return { name: a.name, reason: prepared.reason };
-      }
-      uploadPrepared(a, prepared, path)
-        .then((stored) => setDraftAttachments(path, [...draftAttachments(path), stored]))
-        .catch(() => {
-          if (disposed) return;
-          setRejected((r) => [...r, { id: a.id, name: a.name, reason: "Upload failed" }]);
-          announce(`${a.name} wasn't attached. Upload failed.`);
-        })
-        .finally(() => setUploading((n) => n - 1));
-      return prepared;
-    });
-    // One announcement once every file is ready to go up (at once when none needed making smaller).
-    void Promise.all(ready).then((outcomes) => {
-      if (disposed) return;
-      const kept = outcomes.filter((o): o is { blob: Blob; resized: boolean } => !("reason" in o));
-      const refused = [...result.rejected, ...outcomes.filter((o): o is { name: string; reason: string } => "reason" in o)];
-      const said = attachAnnouncement(kept.length, kept.filter((o) => o.resized).length, refused);
-      if (said) announce(said);
-    });
-  };
-
-  /** After Remove/Dismiss: the next item's button, else the previous one's, else the textarea. */
-  const focusAfterRemoval = (index: number) =>
-    queueMicrotask(() => {
-      const buttons = list?.querySelectorAll<HTMLButtonElement>(".attachment .button-icon") ?? [];
-      (buttons[index] ?? buttons[index - 1] ?? input).focus();
-    });
-  const remove = (p: PendingImage, index: number) => {
-    setDraftAttachments(props.path, draftAttachments(props.path).filter((x) => x.path !== p.path));
-    rows.delete(p.path);
-    // Best effort: a file left behind is only disk, and the draft no longer names it.
-    void deleteAttachment(p.path).catch(() => {});
-    focusAfterRemoval(index);
-  };
-  const dismiss = (r: RejectedFile, index: number) => {
-    setRejected(rejected().filter((x) => x.id !== r.id));
-    focusAfterRemoval(images().length + index);
-  };
-
-  // Stray drops anywhere else must not navigate the tab to the image. Both events, or it lands anyway.
-  const guard = (e: DragEvent) => {
-    if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
-  };
-  window.addEventListener("dragover", guard);
-  window.addEventListener("drop", guard);
-  onCleanup(() => {
-    window.removeEventListener("dragover", guard);
-    window.removeEventListener("drop", guard);
-  });
-
-  // Auto-grow fallback where `field-sizing: content` isn't supported.
-  const grow = () => {
-    if (CSS.supports("field-sizing", "content")) return;
-    input.style.height = "auto";
-    input.style.height = `${input.scrollHeight}px`;
-  };
-  createEffect(on(text, () => queueMicrotask(grow)));
+  createAutoGrow(() => input, text);
   const asMessage = () => box.asMessage();
-  /** Text came back to the box: set it, then, once the box has grown (grow is a microtask) and
+  /** Text came back to the box: set it, then, once the box has grown (createAutoGrow is a microtask) and
       before the frame paints, show the caret at its end. */
   const comeBack = (v: string) => {
     setDraft(v);
@@ -891,7 +811,11 @@ export function Composer(props: {
   createEffect(
     on(
       () => props.staged,
-      (r) => r?.text && comeBack([asMessage(), r.text].filter((t) => t.trim()).join("\n\n")),
+      (r) => {
+        if (!r?.text) return;
+        comeBack([asMessage(), r.text].filter((t) => t.trim()).join("\n\n"));
+        if (r.offered) enter.pressed();
+      },
       { defer: true },
     ),
   );
@@ -905,7 +829,7 @@ export function Composer(props: {
         const files = [...(e.clipboardData?.files ?? [])];
         if (files.length === 0) return;
         if (!e.clipboardData?.getData("text/plain")) e.preventDefault();
-        addFiles(files, true);
+        attach.add(files, true);
       },
       { signal: listening.signal },
     );
@@ -1017,8 +941,7 @@ export function Composer(props: {
       picks?.sent?.();
       picks?.clear();
       clearDraft(props.path);
-      rows.clear();
-      setRejected([]);
+      attach.sent();
     }
     settleFocus(p);
   };
@@ -1157,34 +1080,16 @@ export function Composer(props: {
 
   return (
     <footer
-      class="composer"
+      class="composer composer-fit"
       // Focus hides the single view's composer but keeps it, draft and all (§chat.transcript/focus-view):
       // inert, so nothing in it takes focus or a press while it is out of sight.
       inert={focusView() && scope.id === null ? true : undefined}
-      data-drop={drop() ?? undefined}
-      onDragOver={(e) => {
-        if (disabled() || !e.dataTransfer?.types.includes("Files")) return;
-        e.preventDefault();
-        const ok = dragHasAcceptedImage(e.dataTransfer);
-        e.dataTransfer.dropEffect = ok ? "copy" : "none";
-        setDrop(ok ? "active" : "reject");
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop(null);
-      }}
-      onDrop={(e) => {
-        setDrop(null);
-        if (disabled() || !e.dataTransfer?.types.includes("Files")) return;
-        e.preventDefault();
-        addFiles([...e.dataTransfer.files]);
-      }}
+      data-drop={attach.drop() ?? undefined}
+      onDragOver={attach.onDragOver}
+      onDragLeave={attach.onDragLeave}
+      onDrop={attach.onDrop}
     >
-      <div class="composer-drop" aria-hidden="true">
-        <Show when={drop() === "reject"} fallback={<><Icon name="image" /><span>Drop images to attach</span></>}>
-          <Icon name="alert-circle" />
-          <span>Only images can be attached</span>
-        </Show>
-      </div>
+      <AttachmentDrop attach={attach} />
 
       <form class="composer-inner" aria-label="Message the agent" onSubmit={send}>
         {/* First child: base.css anchors it just above the composer at full width. */}
@@ -1241,53 +1146,7 @@ export function Composer(props: {
           )}
         </Show>
         <VoiceStrip voice={voice} />
-        <Show when={images().length > 0 || rejected().length > 0}>
-          <ul class="attachments" aria-label="Attachments" ref={list}>
-            <For each={images()}>
-              {(img, i) => (
-                <li class="attachment">
-                  <button
-                    type="button"
-                    class="attachment-thumb-button"
-                    aria-haspopup="dialog"
-                    aria-label={`View ${img.name}`}
-                    title={img.name}
-                    onClick={(e) => openLightbox([{ src: img.previewUrl, alt: `Attachment ${img.name}` }], 0, e.currentTarget)}
-                  >
-                    <img class="attachment-thumb" src={img.previewUrl} alt="attachment" />
-                  </button>
-                  <span class="attachment-text">
-                    <span class="attachment-name" title={img.name}>
-                      {img.name}
-                    </span>
-                    <span class="attachment-meta">{wasResized(img.path) ? `${size(img.size)} · resized` : size(img.size)}</span>
-                  </span>
-                  <button type="button" class="button button-icon" title={`Remove ${img.name}`} aria-label={`Remove ${img.name}`} onClick={() => remove(img, i())}>
-                    <Icon name="close" small />
-                  </button>
-                </li>
-              )}
-            </For>
-            <For each={rejected()}>
-              {(r, i) => (
-                <li class="attachment attachment-rejected">
-                  <span class="attachment-icon">
-                    <Icon name="alert-circle" />
-                  </span>
-                  <span class="attachment-text">
-                    <span class="attachment-name" title={r.name}>
-                      {r.name}
-                    </span>
-                    <span class="attachment-meta">{r.reason}</span>
-                  </span>
-                  <button type="button" class="button button-icon" title={`Dismiss ${r.name}`} aria-label={`Dismiss ${r.name}`} onClick={() => dismiss(r, i())}>
-                    <Icon name="close" small />
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
+        <AttachmentStrip attach={attach} />
 
         {/* The composer's notice (a reason Send waits, or can't send): a slim strip just above the
             message box, never in the foot beside the model's name. A reason said only to the ear
@@ -1332,7 +1191,7 @@ export function Composer(props: {
             path={props.path}
             reason={reason()?.text ?? null}
             onAttach={() => {
-              if (!disabled()) picker?.click(); // no await before it: the picker needs the gesture
+              attach.pick(); // no await before it: the picker needs the gesture
             }}
             onPlaybooks={
               props.onPlaybooks
@@ -1345,23 +1204,13 @@ export function Composer(props: {
             thinking={props.thinking}
             sandbox={props.sandbox}
             login={props.login}
+            added={props.plusGroups}
+            onAdded={props.onPlusEntry}
             onRefocus={() => input.focus()}
             onApi={setMenu}
           />
           <Show when={!props.readOnly}>
-            <input
-              ref={picker}
-              class="visually-hidden"
-              type="file"
-              multiple
-              tabindex="-1"
-              aria-hidden="true"
-              accept={ACCEPTED_TYPES.join(",")}
-              onChange={(e) => {
-                addFiles([...(e.currentTarget.files ?? [])]);
-                e.currentTarget.value = ""; // so the same file can be picked twice
-              }}
-            />
+            <AttachmentPicker attach={attach} />
           </Show>
           <label class="visually-hidden" for={paneId("composer-input")}>
             {shellMode() ? "Shell command" : "Message"}
@@ -1444,6 +1293,7 @@ export function Composer(props: {
                     stop: stopState(),
                     popoverOpen: () => !!document.querySelector(":popover-open:not([popover=manual])"),
                     escs,
+                    enter,
                     shell: shellMode(),
                   })
                 ) {
@@ -1488,6 +1338,9 @@ export function Composer(props: {
                     return;
                   case "send":
                     void send(e);
+                    return;
+                  case "held":
+                    e.preventDefault();
                     return;
                   case "default":
                     return;

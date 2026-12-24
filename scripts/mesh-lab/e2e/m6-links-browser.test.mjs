@@ -97,7 +97,7 @@ before(async () => {
   const made = await link(B, [{ session: sB.id }, { host: C, session: sC.id }]);
   assert.equal(made.status, 200, JSON.stringify(made.json));
   linkId = made.json.link.id;
-  // One message each way, so the thread has both directions (each wakes the other: glm-5.3 turns).
+  // One message each way, so the thread has both directions (each wakes the other: glm-5.4 turns).
   const out = await send(B, sB.id, "Hello from B. No reply needed.");
   assert.equal(out.status, 200, JSON.stringify(out.json));
   await waitInbox(B, sB.id, (r) => r.some((x) => x.dir === "out"), { what: "B's sent message in its inbox" });

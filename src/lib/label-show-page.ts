@@ -17,6 +17,7 @@
 import { batch, createContext, createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from "solid-js";
 import type { ExtensionInfo, SessionLabels, SessionSummary } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
+import { onExtensionReloaded } from "./extension-reloads";
 import { createSlotPolicy, readCappedJson, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import { createPlaceAnswers, sameRowExtensions, type RowClock, type RowExtension, type RowSource } from "./row-place";
 import { parentLookup } from "./list-place";
@@ -51,6 +52,7 @@ const storage = (): ShownStorage | null => {
 
 /** The shown labels' switch and mute record for the whole page. */
 export const labelShowPolicy = createSlotPolicy(storage(), LABEL_SHOW_OFF_KEY);
+onExtensionReloaded(labelShowPolicy.fresh);
 const [policyVersion, setPolicyVersion] = createSignal(0);
 labelShowPolicy.subscribe(() => setPolicyVersion((v) => v + 1));
 /** The user's switch for one extension's shown labels (Hide Labels on Sessions), reactive. */

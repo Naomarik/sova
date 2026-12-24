@@ -425,7 +425,7 @@ body {
 h1, h2, h3, h4 {
   font-family: var(--font-display);
   color: var(--color-ink);
-  margin: 0 0 var(--space-3);
+  margin: 0; /* the gap under a heading is its parent's, never the heading's */
   text-wrap: balance;
 }
 

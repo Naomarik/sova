@@ -44,7 +44,10 @@
       "server/forms-accounts-browser.integration.test.ts",
       "src/lib/accounts-rename-box.tsx",
       "src/lib/take-back-state.ts",
-      "src/components/ClaudeInstallCommand.tsx"
+      "src/components/ClaudeInstallCommand.tsx",
+      "src/lib/accounts-r1.test.helper.tsx",
+      "src/lib/settings-kit-accounts.test.ts",
+      "src/lib/user-action-accounts.generated.test.ts"
     ],
     "requires": [
       "§app.claude-logins/add-remove",
@@ -220,7 +223,8 @@
   "§app.claude-logins/device-order": {
     "kind": "behavior",
     "requires": [
-      "§app.claude-logins/registry"
+      "§app.claude-logins/registry",
+      "§design.forms/opening-rows"
     ],
     "authority": "accepted",
     "evidence": "verified",

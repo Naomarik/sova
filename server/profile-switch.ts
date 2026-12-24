@@ -8,7 +8,7 @@ import { acquireChatHandle, chatHandle } from "./chat-handle";
 import { getSessionSummary } from "./sessions-index";
 import type { SessionSummary } from "../shared/protocol";
 import { resolveSessionPath } from "./paths";
-import { QUEUE_CHAT_MODE_REFUSAL } from "../shared/merge-queue";
+import { isQuietChat, quietModeRefusal } from "../shared/quiet-chats";
 import { findJoined } from "./joined-profiles";
 import { resolveDefaultProfile } from "./default-profile";
 
@@ -48,10 +48,10 @@ export async function switchTargetOf(idOrKey: string, cwd: string): Promise<Prof
  * chat refuses them too); of an organization's sessions only a project's coding session switches, and
  * then only its Models part, as any chat.
  */
-export function switchRefusalOf(s: Pick<SessionSummary, "overseer" | "projectOverseer" | "baton" | "workerSession" | "queueChat" | "org">): string | null {
+export function switchRefusalOf(s: Pick<SessionSummary, "overseer" | "projectOverseer" | "baton" | "workerSession" | "queueChat" | "checkChat" | "org">): string | null {
   if (s.overseer || s.projectOverseer || s.baton || s.workerSession) return "This chat can't switch profiles.";
   if (s.org && s.org.kind !== "coding") return "This chat can't switch profiles.";
-  if (s.queueChat) return QUEUE_CHAT_MODE_REFUSAL;
+  if (isQuietChat(s)) return quietModeRefusal(s);
   return null;
 }
 

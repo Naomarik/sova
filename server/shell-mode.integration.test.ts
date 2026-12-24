@@ -238,6 +238,12 @@ async function sandboxed(): Promise<string | undefined> {
   }
   assert.equal((inside as any).output?.trim(), "wrote", JSON.stringify(inside));
   assert.ok(existsSync(join(s.work, "inside-ok")), "the chat's folder is writable");
+  // Inside, process 1 is the runner: its command line is what any local user reads (§chat.sandbox/what-on-enforces).
+  if (process.platform === "linux") {
+    const line = await run("tr '\\0' '\\n' < /proc/1/cmdline", "argv");
+    assert.match((line as any).output, /^--args$/m, `process 1 is the sandbox's runner: ${JSON.stringify(line)}`);
+    assert.doesNotMatch((line as any).output, /^--setenv$/m, "no variable on its command line");
+  }
   const home = await run(`touch ${homeOn}; echo rc=$?`, "home");
   assert.ok(!existsSync(homeOn), `the home folder is not: ${JSON.stringify(home)}`);
   const net = await run(dial, "net");

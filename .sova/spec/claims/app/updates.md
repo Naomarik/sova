@@ -13,7 +13,7 @@ checks run whether or not a browser is open, and the state lives in `<stateRoot>
 
 ## §app.updates/running — What runs, and what kind of copy it is
 
-The section's first line names what this server runs: the release when its commit is a release
+A line at the foot of the section's panel names what this server runs: the release when its commit is a release
 tag (`Sova v0.3.2 · stable release` on an installed copy, `Sova v0.3.2 · release` on any other),
 otherwise the branch (or `detached`) and how far past the newest release it is
 (`master · 86 changes past v0.3.2`), with the commit's short id in mono and a chip naming the kind
@@ -68,7 +68,7 @@ The second fact is the kind of copy, which decides what an upgrade may do:
   choose; it installs nothing.", followed by why going back isn't offered on a copy that can't
   (§app.updates/running); while listing, "Listing the releases this copy can install…"; when none
   fits, "No release this copy can install was found."; when listing fails, "Couldn't list the
-  releases: …". A release this copy can install is one whose own installer takes every option this
+  releases: …", which goes once a list arrives; picking the source again asks again. A release this copy can install is one whose own installer takes every option this
   copy's upgrade passes it (its service, port, launcher and app-entry choices) and keeps the replaced
   install (§app.updates/upgrade); older ones aren't listed. Until a release is chosen, Save waits,
   the footer saying "Updates: Choose a release." Save Changes lists the releases again and
@@ -237,7 +237,7 @@ that nothing changed, and gives the log.
 Sessions, settings and chats are never touched by an upgrade.
 
 **Going back.** Go Back to the release you hold, when it is older than what runs (§app.updates/held-release),
-is offered only on an installed copy and runs the same job, with the same keep-previous, 60-second
+is offered only on an installed copy, its button outlined in red, and runs the same job, with the same keep-previous, 60-second
 check and put-back; the steps read "Going back to v0.18.2". (Go Back from a withdrawn release under
 Stable keeps the upgrade's own confirm.) Its inline confirm says more than an upgrade's: "Going back
 to v0.18.2 leaves 2 releases: v0.19.0 and v0.18.3. Settings saved by them may not be read by

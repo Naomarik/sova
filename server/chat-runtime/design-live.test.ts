@@ -5,10 +5,11 @@ import { DESIGN_PAGE_END, DESIGN_PAGE_START } from "../../pi-config/extensions/m
 import { DesignLive, type DesignLiveFrame } from "./design-live";
 
 function harness() {
+  let at = 1_000;
   let fn: (e: HarnessEvent) => void = () => {};
   const timers: (() => void)[] = [];
   const frames: DesignLiveFrame[] = [];
-  const live = new DesignLive((f) => frames.push(f), 300, { setTimeout: (cb) => (timers.push(cb), timers.length), clearTimeout: (t) => void (timers[(t as number) - 1] = () => {}) });
+  const live = new DesignLive((f) => frames.push(f), 300, { setTimeout: (cb) => (timers.push(cb), timers.length), clearTimeout: (t) => void (timers[(t as number) - 1] = () => {}) }, () => at);
   live.attach({ subscribe: (f) => ((fn = f), () => {}) });
   const fire = (e: unknown) => fn(e as HarnessEvent);
   return {
@@ -19,6 +20,8 @@ function harness() {
     tool: (delta: string, index = 0) => fire({ type: "message.update", role: "assistant", handle: undefined, stream: { kind: "tool-call", index, delta } }),
     text: (delta: string) => fire({ type: "message.update", role: "assistant", handle: undefined, stream: { kind: "text", delta } }),
     toolEnd: () => fire({ type: "message.update", role: "assistant", handle: undefined, stream: { kind: "tool-call.end" } }),
+    stream: (kind: string, delta?: string) => fire({ type: "message.update", role: "assistant", handle: undefined, stream: { kind, ...(delta === undefined ? {} : { delta }) } }),
+    wait: (ms: number) => void (at += ms),
     timer: () => timers.splice(0).forEach((t) => t()),
   };
 }
@@ -99,6 +102,40 @@ test("thinking says so at once and then once an interval, with no page text", ()
   h.timer();
   think();
   assert.equal(h.frames.length, 2);
+});
+
+test("a hidden think's sign says it is thinking, like shown thinking", () => {
+  const h = harness();
+  h.start();
+  h.stream("thinking.sign");
+  h.stream("thinking.sign");
+  assert.deepEqual(h.frames.map((f) => [f.thinking, f.text]), [[true, ""]]);
+});
+
+test("each think says when it began: a tool call, text or another reply ends it, a second thinking part doesn't", () => {
+  const h = harness();
+  const since = () => {
+    h.timer();
+    h.stream("thinking.sign");
+    return h.frames.at(-1)!.since;
+  };
+  h.start();
+  h.stream("thinking.start");
+  h.wait(500);
+  assert.equal(since(), 1_000, "from the part's start, not its first sign");
+  h.stream("thinking.end");
+  h.wait(500);
+  h.stream("thinking.start");
+  assert.equal(since(), 1_000);
+  h.wait(1_000);
+  h.tool('{"skill":"x"}');
+  assert.equal(since(), 3_000);
+  h.wait(1_000);
+  h.text("Now the page.");
+  assert.equal(since(), 4_000);
+  h.wait(1_000);
+  h.start();
+  assert.equal(since(), 5_000);
 });
 
 test("a part added to the end of the draft is a page of its own, its frames marked as continuing the draft", () => {

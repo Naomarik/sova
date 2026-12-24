@@ -5,6 +5,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFi
 import { basename, dirname, join } from "node:path";
 import { buildRequest, findCommand } from "../shared/commands-catalog";
 import type { SessionSignals, SessionSummary } from "../shared/protocol";
+import { CHECK_CHAT_REFUSAL } from "../shared/quiet-chats";
 import {
   type OfferCard,
   type OfferCardRow,
@@ -488,6 +489,7 @@ export async function showOffer(input: ShowInput): Promise<OfferCard> {
   const sessionId = input.sessionId ?? s.id;
   if (s.archived) throw new OfferRefusal(`This session is archived. ${projectWords}`);
   if (s.workerSession || s.overseer || s.projectOverseer || s.baton) throw new OfferRefusal(`Offers show only in ordinary chats. ${projectWords}`);
+  if (s.checkChat) throw new OfferRefusal(`${CHECK_CHAT_REFUSAL} ${projectWords}`);
   const root = await projectRootOf(s.cwd).catch(() => null);
   if (!root) throw new OfferRefusal(`This session's folder is in no project, so it has no offers. ${projectWords}`);
   const file = readOffersFile(root);

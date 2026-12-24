@@ -16,13 +16,13 @@ export type PressSender = { ext: string } | { sessionId: string; title: string }
 
 /** What a card's press sends in-process carries (server/transcript-cards.ts, server/session-offers.ts): a secret made at
     server start, held in memory, sent to no client. No HTTP caller can name a sender with it. */
-const CARD_SENDER_HEADER = "x-sova-card-sender";
+export const CARD_SENDER_HEADER = "x-sova-card-sender";
 const CARD_SENDER_SECRET = randomBytes(32).toString("hex");
 export const cardSenderHeaders = (sender: PressSender): Record<string, string> => ({ [CARD_SENDER_HEADER]: `${CARD_SENDER_SECRET}:${encodeURIComponent(JSON.stringify(sender))}` });
 /** What every command a card runs carries in-process (a view's command, a press's command): the same secret, so no HTTP
     caller can forge it. A card's code is a chat's or an extension's, never the user's click on Sova's own controls: the
     merge queue's acts refuse it (§app.access/your-click). */
-const CARD_RUN_HEADER = "x-sova-card-run";
+export const CARD_RUN_HEADER = "x-sova-card-run";
 export const cardRunHeaders = (): Record<string, string> => ({ [CARD_RUN_HEADER]: CARD_SENDER_SECRET });
 /** Whether a request is a command a card ran (the in-process secret, never a client's word). */
 export function isCardRun(header: (name: string) => string | undefined): boolean {
@@ -39,6 +39,12 @@ function cardSender(header: string | undefined): PressSender | null {
   const want = Buffer.from(CARD_SENDER_SECRET);
   if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
   return JSON.parse(decodeURIComponent(header.slice(at + 1))) as PressSender;
+}
+
+/** The extension whose card this in-process press or view command is, or null (a project's card, or no card's). */
+export function cardExtension(header: (name: string) => string | undefined): string | null {
+  const sender = cardSender(header(CARD_SENDER_HEADER));
+  return sender && "ext" in sender ? sender.ext : null;
 }
 
 /** The manifest's title as it is now, or the id when it has none usable; null: this server doesn't install it. */
@@ -80,6 +86,12 @@ export function extensionSenderOf(c: Context): ExtensionSender | null {
   const card = cardSender(c.req.header(CARD_SENDER_HEADER));
   if (card) return "ext" in card ? senderFor(card.ext, false) : { sessionId: card.sessionId, title: card.title, hop: 0 };
   return pageExtensionSender(c);
+}
+
+/** The extension whose page sent this and whether it is installed, or null when no extension's page did. */
+export function pageExtension(header: (name: string) => string | undefined): { id: string; installed: boolean } | null {
+  const id = pageExtensionOf(header("referer"), header("host"));
+  return id === null ? null : { id, installed: senderFor(id, true) !== null };
 }
 
 /** The installed extension whose page sent this, by its `Referer` (§app.extensions/page-badge), or null. */

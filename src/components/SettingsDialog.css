@@ -188,135 +188,108 @@
 .settings-find-option[aria-selected="true"] { background: var(--color-accent-tint); }
 .settings-find-foot { margin: 0; padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--fs-caption); color: var(--color-ink-muted); }
 
-/* J's look for the screens inside the frame, until each is rebuilt on the kit. A radio is round, its
-   checked dot a ring of surface inside the accent (shape, not hue alone), its words beside it, never
-   pushed to the row's far end; the skill's .toggle-radio
-   isn't ported, so it is drawn here, scoped to Settings. A choice card has one even 1px outline, the
-   accent's when chosen: no thicker edge on any side, and hover changes the outline, never a fill. */
+/* A radio's words stand beside it. */
 .settings-modal .toggle:has(> input[type="radio"]) { justify-content: flex-start; }
-.settings-modal .toggle input[type="radio"] ~ .toggle-box { border-radius: var(--r-full); }
-.settings-modal .toggle input[type="radio"]:checked ~ .toggle-box { box-shadow: inset 0 0 0 3px var(--color-surface); }
-.settings-modal .settings-theme-row {
-  border: var(--stroke-thin) solid var(--color-border);
-  border-radius: var(--r-lg);
-  transition: border-color var(--dur-fast) var(--ease-standard);
-}
-.settings-modal .settings-theme-row:hover { background: none; border-color: var(--color-border-strong); }
-.settings-modal .settings-theme-row[aria-checked="true"] { background: var(--color-accent-tint); border-color: var(--color-accent); box-shadow: none; }
-.settings-modal .mq-choice { border-width: var(--stroke-thin); border-radius: var(--r-lg); transition: border-color var(--dur-fast) var(--ease-standard); }
-.settings-modal .mq-choice:hover { border-color: var(--color-border-strong); }
-.settings-modal .mq-choice:has(input:checked) { border-color: var(--color-accent); }
-.settings-modal .settings-theme-broken:hover { border-color: var(--color-border); }
 
-/* A screen the kit draws (src/components/form/page.tsx, rows.tsx), in J's look: sections split by a hairline,
-   a heading with its scope at the far end; a group or a choice is a fieldset with no box of its own; a
-   switch's row runs the panel's width; a choice card has one even 1px outline, the accent's and a tint when
-   chosen, a round radio with a dot, and hover changes the outline only. */
-/* Every section, the first included, opens on a hairline with room above its heading; the heading reads a step
-   above a group's legend, which stays at body size. */
-.settings-modal .sec { padding: var(--space-6) 0 var(--space-5); border-top: var(--stroke-thin) solid var(--color-border); }
-.settings-modal .sec:last-child { padding-bottom: 0; }
-.settings-modal .sec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px var(--space-4);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-3);
+/* ---- THE KIT'S OWN PARTS. The layout is base.css's FORM section (.form-*, .open-row, .confirm, .choice); here is only
+   what the kit's hooks (.row-*) and the dialog's page add to it. Profiles' editor is a .form of its own. ---- */
+
+/* A first section with no title needs no line and no room above it. */
+.settings-modal .settings-page > .form-section:not(.form-section ~ .form-section):not(:has(.form-title:not(.visually-hidden))) { border-top: 0; padding-top: 0; }
+/* A section that draws nothing takes no space, unless it carries the page's "Not read yet." */
+.settings-modal .form-section:has(> .form-body:empty, > .form-body > .editor-host:only-child:empty):not(:has(> .form-head [role="status"]:not(:empty))) { display: none; }
+.settings-modal :is(.form-body, .form-stack) > :is([data-address], .editor-host):empty { display: none; }
+/* A head with no title holds only the reading line, in the middle of the gap above, so nothing moves when the read
+   lands. */
+.settings-modal .settings-page > .form-section:first-of-type:not(:first-child, :has(.form-title)):has(> .form-head [role="status"]) { margin-top: var(--space-6); }
+.settings-modal .settings-page > .form-section:first-child:not(:has(.form-title)) { margin-top: var(--space-2); }
+.settings-modal .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { position: absolute; bottom: calc(100% + (var(--space-6) - 1lh) / 2); margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); }
+/* A page with nothing at its title's end has the line there: right above a first row it would read as that row's. */
+@media (min-width: 768px) {
+  .settings-panel:not(:has(.settings-page-scope)) .settings-page > .form-section:first-child > .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { inset-inline-end: 0; gap: 0; bottom: calc(100% + var(--space-5) + (var(--tap-min) - 1lh) / 2); }
 }
-.settings-modal .sec-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
-.settings-modal .sec-title:focus-visible { outline-offset: 4px; }
-.settings-modal .sec-scope,
-.settings-modal .legend > .scope { font-size: var(--fs-caption); color: var(--color-ink-2); font-weight: var(--fw-regular); }
-.settings-modal .legend > .scope { margin-inline-start: var(--space-2); }
-.settings-modal .sec-body { display: grid; gap: var(--space-4); min-width: 0; }
-.settings-modal .sec-body > * { min-width: 0; }
-.settings-modal :is(fieldset.row-choice, fieldset.row-group, fieldset.row-model, fieldset.editor) { border: 0; margin: 0; padding: 0; min-width: 0; }
-.settings-modal .row-choice > .field-label,
-.settings-modal .row-model > .field-label,
-.settings-modal .legend { display: block; padding: 0; margin-bottom: var(--space-2); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
-/* A model row's pickers (J): one column, three side by side once the panel is wide enough for them. */
-.settings-modal .settings-panel { container: settings-panel / inline-size; }
-.settings-modal .row-model .picker-grid { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
-@container settings-panel (min-width: 620px) {
-  .settings-modal .row-model .picker-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, .9fr); }
+.settings-modal .settings-page > [data-item]:has(> .banner) { margin-block: 0 var(--space-4); }
+.settings-modal .settings-page > .form-section ~ [data-item]:has(> .banner) { margin-block: var(--space-4) 0; }
+/* Where a section's or a group's settings are kept, in its heading's line. */
+.settings-modal .settings-scope { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); font-weight: var(--fw-regular); }
+.settings-modal .form-legend > .settings-scope { margin-inline-start: var(--space-2); }
+/* A fold's summary is a 44px target whose extra height isn't a gap. */
+.settings-modal :is(.form-head, .form-legend) > .fold-summary { margin-block: calc(var(--space-2) * -1); }
+/* Folded, there is nothing under it to stand clear of. */
+.settings-modal .form-legend:has(> .fold-summary[aria-expanded="false"]) { margin-bottom: 0; }
+
+/* The kit's groups and choices are fieldsets: a sub-heading, then its rows or cards. */
+.settings-modal :is(.form-body, .form-stack) > :not(:first-child):is(.row-group, .row-choice, :has(> :is(.row-group, .row-choice))):not(:has(> legend.visually-hidden, > * > legend.visually-hidden)) { margin-top: var(--space-2); }
+.settings-modal :is(fieldset.row-choice, fieldset.row-group, fieldset.editor) { display: block; border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-modal :where(fieldset.row-model) { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-modal :is(.row-choice, .row-group) > .field-label { display: block; float: inline-start; padding: 0; margin: 0 var(--space-2) var(--space-2) 0; font-size: var(--fs-heading-s); line-height: var(--lh-heading-s); font-weight: var(--fw-semibold); color: var(--color-ink); }
+/* A changed choice says so on its sub-heading's line. */
+.settings-modal :is(.row-choice, .row-group) > .row-changed { margin-block: 3px var(--space-2); }
+.settings-modal :is(.row-choice, .row-group) > .choices { clear: both; }
+.settings-modal .row-group > .field-hint { max-width: var(--measure); margin: calc(var(--space-1) * -1) 0 var(--space-2); }
+.settings-modal .row-group:has(> .form-group-end) { position: relative; }
+.settings-modal :is(.row-choice, .row-group) > .choices ~ :is(.field-hint, .field-error) { display: block; margin-top: var(--space-2); }
+
+/* A fact's value ends where the controls do. */
+.settings-modal .fact-value { min-width: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.settings-modal .row-fact > .form-row-control { justify-content: flex-end; text-align: end; }
+.settings-modal .row-fact > :is(.form-row-control, .form-row-end) { padding-block: var(--space-1); }
+/* A row's own lines under its two columns: why it is off, why its save failed. */
+.settings-modal :is(.row-number, .row-text) > :is(.row-why, .row-failed, .row-stored) { display: block; margin-top: calc(var(--space-2) * -1); padding: 0 var(--space-3) var(--space-2); }
+.settings-modal .row-hint:not(:has(.row-applies[data-item], .row-state, .row-note)):not(.row-button *):has(.row-applies) { display: none; }
+/* A page's note stands on its own line under the hint; a warning has its icon and the darker ink. */
+.settings-modal .row-hint .row-note { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+.settings-modal .row-hint .row-note > .icon { flex: none; margin-top: calc((1lh - 1em) / 2); }
+.settings-modal .row-hint .row-note-warning { color: var(--color-ink-2); }
+.settings-modal .row-hint .row-note-warning > .icon { color: var(--status-warn); }
+.settings-modal .form-number > .row-after { order: -1; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); text-align: right; }
+.settings-modal .form-number > .row-after:empty { display: none; }
+
+/* A group headed by its own switch is one list: the switch's row, then its settings. */
+.settings-modal fieldset.row-group-switch { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); }
+.settings-modal .row-group-switch > .form-legend { float: inline-start; width: 100%; margin: 0; font-size: inherit; line-height: inherit; }
+.settings-modal .row-group-switch > .form-legend + * { clear: both; }
+.settings-modal .row-group-switch > .field-hint { margin: 0; padding: 0 var(--space-3) var(--space-2); }
+.settings-modal .row-group-switch > .form-stack { gap: 0; }
+.settings-modal .row-group-switch > .form-stack > .form-list { border-width: var(--stroke-thin) 0 0; border-radius: 0; background: none; }
+.settings-modal .row-group-switch > .form-stack > :not(.form-list, :empty) { margin: 0; padding: var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); }
+
+/* A text list's boxes, one to a line. */
+.settings-modal .row-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); }
+.settings-modal .row-list > .cluster > .field-label { font-size: var(--fs-body); font-weight: var(--fw-medium); }
+.settings-modal .row-list > .list { display: grid; gap: var(--space-2); }
+.settings-modal .row-list > .list:empty { display: none; }
+.settings-modal .row-list-item { display: flex; gap: var(--space-2); min-height: 0; padding: 0; border: 0; }
+.settings-modal .row-list-item > .input { flex: 1; min-width: 0; }
+
+/* A button with what it says: its hint, its question, why it failed. In a row of actions the buttons stand side by
+   side and each one's lines take the whole width under them. */
+.settings-modal .row-button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.settings-modal .row-button > .confirm { align-self: stretch; }
+.settings-modal .form-actions .row-button,
+.settings-modal .form-actions .row-button > .cluster { display: contents; }
+.settings-modal .form-actions .row-button > :is(.confirm, .field-hint, .field-error) { flex: 1 1 100%; order: 10; }
+.settings-modal .confirm-actions .row-button,
+.settings-modal .confirm-actions .row-button > .cluster { display: contents; }
+
+@container form (width < 480px) {
+  /* A heading's place and its button share a line of their own under the title, the same on every section. */
+  .form-head-end:has(> .settings-scope:not(:empty)):has(.button) { flex-basis: 100%; justify-content: space-between; }
+  /* A summary that wraps fills its target: its gaps are its own again. */
+  .settings-modal .form-head > .fold-summary { margin-block: 0; }
+  /* What a number is now goes under its row's words, not beside its box. */
+  .settings-modal .form-row-short:has(.row-after:not(:empty)) { padding-bottom: calc(var(--space-2) + 1lh); }
+  .settings-modal .form-row-short .form-number > .row-after { position: absolute; inset-inline: var(--space-3); inset-block-end: var(--space-2); text-align: start; }
+  .settings-modal .row-fact > .form-row-control { justify-content: flex-start; text-align: start; }
 }
-.settings-modal .rows { display: grid; gap: var(--space-2); }
-.settings-modal .field.setrow {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-  min-height: var(--tap-min);
-}
-.settings-modal .setrow > .toggle { flex: 1 1 auto; }
-.settings-modal .setrow .toggle-text { flex: 1 1 180px; cursor: pointer; }
-.settings-modal .setrow .field-hint { flex-basis: 100%; }
-.settings-modal .choices { display: grid; gap: var(--space-2); }
-.settings-modal .choice {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  min-height: var(--tap-min);
-  padding: 10px 14px;
-  border: var(--stroke-thin) solid var(--color-border);
-  border-radius: var(--r-lg);
-  cursor: pointer;
-  position: relative;
-  transition: border-color var(--dur-fast) var(--ease-standard);
-}
-.settings-modal .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
-.settings-modal .choice .toggle-box { margin-top: 2px; border-radius: var(--r-full); display: grid; place-items: center; }
-.settings-modal .choice .toggle-box::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
-.settings-modal .choice:hover { border-color: var(--color-border-strong); }
-.settings-modal .choice:has(input:checked) { background: var(--color-accent-tint); border-color: var(--color-accent); }
-.settings-modal .choice input:checked + .toggle-box { background: var(--color-surface); border-color: var(--color-accent); }
-.settings-modal .choice input:checked + .toggle-box::after { background: var(--color-accent); }
-.settings-modal .choice input:focus-visible + .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.settings-modal .choice:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+
 /* Item 119: a kit control off while its own write runs is aria-disabled, not natively disabled, so focus
    stays on it. Each looks exactly as its :disabled state does. */
 .settings-modal .input[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
 .settings-modal .toggle input[aria-disabled="true"] ~ .toggle-box { opacity: .42; }
 .settings-modal .toggle input[aria-disabled="true"] ~ * { cursor: default; }
 .settings-modal .select[aria-disabled="true"] { opacity: .7; }
-.settings-modal .choice:has(input[aria-disabled="true"]) { cursor: not-allowed; opacity: 0.6; }
-/* A ConfirmOptions checkbox off while its action runs is aria-disabled too. Both off states share one
-   drawn box in the native disabled checkbox's colours, so :disabled and aria-disabled look the same. */
-.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]) {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  width: 13px;
-  height: 13px;
-  margin: 3px 3px 3px 4px;
-  border: 1px solid color-mix(in srgb, GrayText 56%, Field);
-  border-radius: 3px;
-  background: Field;
-  opacity: 1;
-  cursor: default;
-}
-.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]):checked {
-  background: color-mix(in srgb, GrayText 84%, Field);
-  border-color: color-mix(in srgb, GrayText 84%, Field);
-}
-.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]):checked::after {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 1px;
-  width: 4px;
-  height: 7px;
-  border: solid Field;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
 .settings-modal .confirm-option:has(input:is(:disabled, [aria-disabled="true"])) { cursor: not-allowed; }
-.settings-modal .choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
-.settings-modal .choice-title { font-weight: var(--fw-medium); }
-.settings-modal .choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
-.settings-modal .row-choice > .field-hint { display: block; margin-top: var(--space-2); }
 
 /* Folded: the sheet. One sideways strip of screen names with each group's short name inline, a rule
    where a group starts; the strip scrolls, the sheet never does. Every target stays 44px. */
@@ -352,15 +325,13 @@
   .settings-modal .settings-tab { width: auto; padding: 0 var(--space-3); }
   .settings-rail-more { display: none; }
   .settings-modal .settings-panel { padding: var(--space-4) var(--space-4) var(--space-6); }
-  /* Every small button in the dialog is a 44px target on a phone (Decisions' proposal, adopted by the main chat):
-     Add Item, Copy Path and the rest on every screen. Profiles' role toggles are included as a bridge until
-     Profiles' rebuild draws them with kit rows; that rebuild then drops the class from this rule. */
-  .settings-modal :is(.button-sm, .profile-model-toggle) { min-height: var(--control-md); }
-  .settings-modal .confirm-option { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); cursor: pointer; }
+  /* Every small button in the dialog is a 44px target on a phone, its head and foot included. */
+  .settings-modal .button-sm:not(.limit-inf) { min-height: var(--control-md); }
   .settings-page-head { min-height: 0; margin-bottom: 0; }
   .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
-  .settings-modal .sec { padding: var(--space-5) 0 var(--space-4); }
   .settings-page-head > .settings-page-scope { order: 3; flex-basis: 100%; }
+  /* With no intro above it, the reading line stands at the end of the line that says how the page saves. */
+  .settings-modal .settings-page > .form-section:first-child > .form-head:not(:has(.form-title, .fold-summary, .button, .settings-scope:not(:empty))) { inset-inline-end: 0; gap: 0; bottom: calc(100% + var(--space-5) - var(--space-1)); }
   .settings-page-title { font-size: var(--fs-heading-m); line-height: 1.25; letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
   .settings-modal .settings-foot { padding: var(--space-2) var(--space-4); min-height: 60px; }
   /* With unsaved changes: the line on its own row, then Cancel and Save Changes sharing the next. */

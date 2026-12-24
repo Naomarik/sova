@@ -46,7 +46,7 @@ export function RenameBox(props: RenameProps): JSX.Element {
   });
   return (
     <div
-      class="accounts-rename"
+      class="accounts-rename-box"
       data-item="accounts.claude-logins#rename"
       ref={box}
       onKeyDown={(e) => {
@@ -63,12 +63,12 @@ export function RenameBox(props: RenameProps): JSX.Element {
       <div data-item="accounts.claude-logins#rename-keys">
         <TextRow field={part()} copy={{ placeholder: props.name }} />
       </div>
-      <span class="button-row">
+      <div class="form-actions">
         <PartSaveButton field={part()} label="Save Name" onSaved={() => props.onDone()} />
-        <button type="button" class="button button-ghost button-sm" data-local="Cancel Rename" onClick={cancel}>
+        <button type="button" class="button button-ghost" data-local="Cancel Rename" onClick={cancel}>
           Cancel
         </button>
-      </span>
+      </div>
     </div>
   );
 }

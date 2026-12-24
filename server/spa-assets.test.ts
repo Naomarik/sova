@@ -42,6 +42,23 @@ describe("the app's built files", () => {
       assert.doesNotMatch(body, /<!doctype html>/i, p);
     }
   });
+  test("an extension page's drawing module (§app.extensions/drawings): this build's, else a 404 that says what to do", async () => {
+    for (const name of ["drawing.js", "drawing.css"]) {
+      const missing = await app.request(`/design/${name}`);
+      assert.equal(missing.status, 404);
+      assert.match(await missing.text(), /aren't built here\. Build Sova/);
+      mkdirSync(join(root, "dist", "design"), { recursive: true });
+      writeFileSync(join(root, "dist", "design", name), `/* ${name} */`);
+      const r = await app.request(`/design/${name}`);
+      assert.equal(await r.text(), `/* ${name} */`, "read per request: a build made after the start is served");
+      const etag = r.headers.get("etag")!;
+      writeFileSync(join(root, "dist", "design", name), `/* newer ${name} */`);
+      const newer = await app.request(`/design/${name}`, { headers: { "if-none-match": etag } });
+      assert.deepEqual([newer.status, await newer.text()], [200, `/* newer ${name} */`], "a rebuild reaches a page that has the old one");
+    }
+    writeFileSync(join(root, "dist", "design", "other.js"), "export {};");
+    assert.equal((await app.request("/design/other.js")).status, 404, "only the named files");
+  });
   test("every app route still answers the app's page", async () => {
     for (const p of ["/", "/s/abc", "/projects/p1/merge", "/assets-guide", "/deep/route/assets/x.js"]) {
       const r = await app.request(p);

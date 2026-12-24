@@ -159,6 +159,66 @@
     ],
     "note": "Added that a Decisions save drops the 3 s memo; checked against server/decide-routes.ts and server/overseer.ts at 1c6450662, test server/decisions-attention-memo.test.ts."
   },
+  "§app.overseer/auto-resume": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "dd4f1b74d28d7608f2aac8cc553a419840fa85fdfb5540bc90ba243663cc659a",
+    "wordsSha256": "ac046932d632e11605b485d413023c00999cb08a296d4aa2538438b25963de91",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/auto-resume.test.ts",
+        "state": "present",
+        "sha256": "7731665ae9f5659c34df0d92310dfd60e9f476a9c152998066cf7c48f90b5aaf"
+      },
+      {
+        "path": "server/auto-resume.ts",
+        "state": "present",
+        "sha256": "9187d258c3b993961999516df4e1634783cdd5a2ae40b275a9f7237de90f12b2"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "34eeb62a7ecb5dfc15c113fa9e327050c75ec7e4b255985913b09d42dcf2a2e0"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/overseer-store.ts",
+        "state": "present",
+        "sha256": "605c5a7ae180ad14cb73f2cd5151f9f21815f5dbe0da3e4aeae631c69dac9b10"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "8838d6e85b7aa12143ddf99b0b0a900695e91ad6c85153e318ba43bdc2dbf27d"
+      }
+    ],
+    "note": "Compared the changed words with the code. A unit test covers that a check chat is passed over. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§app.overseer/caps": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",
@@ -481,15 +541,15 @@
   },
   "§app.overseer/tools": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:03:18.624Z",
-    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
-    "recordSha": "5fcd9e6999417afe2b0fb005adf36aff2465f29280b36846645f7c28e9135636",
-    "wordsSha256": "ce4cbe6e78bd1132fa9a01833ce0395984a9a3912b9b8ac4bcd65014decb33ab",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "e2b419c554b27d52119fd9b7327b1393838de4a2d312eb90c0ffe379e6f93784",
+    "wordsSha256": "66b9a4541a4277bdacb064fc1e7287c7927ed30684b2186db5c623cfa1c341ff",
     "files": [
       {
         "path": "server/agent-loadouts.snapshot.json",
         "state": "present",
-        "sha256": "50399a6ac9c193068c920bb055b756bac8297f52e4c2f1577134a44282718b28"
+        "sha256": "d0c99652d5818fbcb4778439c1af41c04cc6cb35e3f343604a3232117b723f1b"
       },
       {
         "path": "server/agent-loadouts.test.ts",
@@ -499,7 +559,7 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/archive-worktrees.test.ts",
@@ -514,22 +574,22 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
       },
       {
         "path": "server/default-start.ts",
         "state": "present",
-        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+        "sha256": "cfd5485b2dc6fef43fd284bd77804efc8a689d1990152770b7070ea16dc4edb7"
       },
       {
         "path": "server/harness/pi/golden/special-model-view.json",
         "state": "present",
-        "sha256": "8dfb71e076ab90affbcdc874ae6bb1facfe69d955e910807d8a1dcd47e579d07"
+        "sha256": "c3b9b63b26181ee4e481e81e39a654ce3ecb761f1b3115799f63eb7d84ffd629"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "df3b3ecb6da5c4197d6874d662582ec192b024b437f104c6e01d1381d41342b1"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/outreach/unit.ts",
@@ -569,7 +629,7 @@
       {
         "path": "server/overseer-org-tools.test.ts",
         "state": "present",
-        "sha256": "964dbf44d96d4b6ec1080e3c7f0a8ddecf0848e65925aa4aab125d7a006237be"
+        "sha256": "348d4f5b7648656350da44935495f467ad451c7421f1d58781f5f7d47e1f03f8"
       },
       {
         "path": "server/overseer-pair-tools.test.ts",
@@ -584,12 +644,12 @@
       {
         "path": "server/overseer-profiles.ts",
         "state": "present",
-        "sha256": "504a90fa770a55ec056268826b9c5730ae6d486d6330b5c3986f602fa0a6ac29"
+        "sha256": "d9e1f319ee11bb9eafd7e26df9bfbfabfa202535e488a5b187d6961c233f1792"
       },
       {
         "path": "server/overseer-prompt.md",
         "state": "present",
-        "sha256": "674ec14c00387c1f35eb47bfa669467e23767cd25dfc39827f67654c8c202826"
+        "sha256": "2b0a7b82cceaf9ab6ad297cda227ef0d228b2a203c8cc9e29d3cfcd5693812de"
       },
       {
         "path": "server/overseer-redact.test.ts",
@@ -609,12 +669,12 @@
       {
         "path": "server/overseer-runtime.test.ts",
         "state": "present",
-        "sha256": "a041a93fe031e098b815efe379b5ba665bb9ce7c0d47d24d2dec5e1c7828dcd5"
+        "sha256": "b3bc68a2013563355d7a36e4ac6584c05abea4af47d01d4cede05be3782d99be"
       },
       {
         "path": "server/overseer-store.ts",
         "state": "present",
-        "sha256": "6a14892cd83a92df26dd1dc223116d5cca914f52a623b8b5ba23da03a249b636"
+        "sha256": "605c5a7ae180ad14cb73f2cd5151f9f21815f5dbe0da3e4aeae631c69dac9b10"
       },
       {
         "path": "server/overseer-todo-tools.ts",
@@ -624,12 +684,12 @@
       {
         "path": "server/overseer-tools.test.ts",
         "state": "present",
-        "sha256": "3575c4c58bd97bea9b7b29f862d943f9e756887a736b0b04e736e9950e39b908"
+        "sha256": "65febb0834319b99ad9782f02b0a6d41ee9b175f5544cb0eb27b9c6f760a25b5"
       },
       {
         "path": "server/overseer-tools.ts",
         "state": "present",
-        "sha256": "2b4da6f946eccdc7eb251f091ebd553fdf8f64ef3c490086af2f8876325c298a"
+        "sha256": "a1732327ea503b76360c5923a8113c621201a72bcb6fd81faa92c68d481a80bf"
       },
       {
         "path": "server/overseer-whatsapp.ts",
@@ -639,12 +699,12 @@
       {
         "path": "server/overseer.ts",
         "state": "present",
-        "sha256": "2c480b9f173a851cc182a018b559324e8002021dc70d1215d0d7262e5bb39a48"
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
       },
       {
         "path": "server/profile-sources.ts",
         "state": "present",
-        "sha256": "83a2d37ab97007509d68e644cf750ca8d276455b18e249cfb9f5b0609e7f0b5d"
+        "sha256": "1ed3b987bc38011fe9e4f71d157aa9957d21d4cd060c12c4e7c16b73122e960c"
       },
       {
         "path": "server/project-previews.ts",
@@ -674,12 +734,12 @@
       {
         "path": "server/session-profiles-runtime.test.ts",
         "state": "present",
-        "sha256": "0521f9d4a8672155d3ffc17004ea43f207c4f58fabcec2c717d2e30dd7efbab2"
+        "sha256": "ff8ee331c6a69b08a68063a7f8b502ebf88f1d5da31e0f4d414c618ed344a7bb"
       },
       {
         "path": "server/sessions-index.ts",
         "state": "present",
-        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
       },
       {
         "path": "server/share/tunnel/account-token.test.ts",
@@ -697,9 +757,14 @@
         "sha256": "0715fc3ab1b9d50662bd4b8aee3ccb5dcd5a9526174f88cd77380a26c67a6217"
       },
       {
+        "path": "shared/project-modes.ts",
+        "state": "present",
+        "sha256": "b264f1bc48387e47ea69bb3e5200ec19dc757d1020200bec99bf2a436ef7cd67"
+      },
+      {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "cd57fd3a11722a0807f487d2d7048f33a221504fe98b2c91aea5b51dcf6c986f"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       },
       {
         "path": "src/components/ProfileCards.tsx",
@@ -707,6 +772,6 @@
         "sha256": "6353c74a63a0e2ce32a9166ecadc6ef89446d48977a3939d7651e211c502d199"
       }
     ],
-    "note": "Read and compared at 26f726e88. Compared only the added sentence, with startOn in default-start.ts: an Overseer's start never sends ownProfile. Run by me at 26f726e88, passing: automation-default-refused.test.ts (10, one of them an Overseer's start on a refused default), overseer-runtime.test.ts (47). The rest of this long promise was not checked again. Not verified: macOS, real logins, linked computers."
+    "note": "Compared the changed words with the code. Unit tests cover the answer when an extension's mode is turned on, and after a refusal. Not tried: a real Overseer doing it. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

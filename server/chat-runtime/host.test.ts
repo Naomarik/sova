@@ -1127,7 +1127,7 @@ test("session powers in a chat process: reads wait for the server; a send is an 
   const t = await setup({ settings: { serverToolWaitMs: 2_000 } });
   const { sessionPowersTools, SessionLimits, RunState } = await import("../session-powers");
   const { DEFAULT_LIMITS } = await import("../../shared/profiles");
-  const profile = { id: "p", label: "P", icon: "branch", description: "", remove: [], grant: ["sessions.read", "sessions.message", "sessions.all"], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: false } as never;
+  const profile = { id: "p", label: "P", icon: "branch", description: "", remove: [], grant: ["sessions.read", "sessions.message", "sessions.all"], singleton: false, limits: DEFAULT_LIMITS } as never;
   const limits = new SessionLimits("me", DEFAULT_LIMITS, null);
   const tools = sessionPowersTools({ sessionId: "me", cwd, title: () => "me", profile, run: new RunState(limits), limits }, () => join(agentDir, "actions.jsonl"));
   const asks = collect(t.ctl.server, "ask");

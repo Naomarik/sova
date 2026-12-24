@@ -1,79 +1,24 @@
-.accounts-panel { display: flex; flex-direction: column; gap: var(--space-5); }
-.accounts-tab-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--r-full);
-  background: var(--color-border);
-  flex: none;
-}
+/* Settings → Accounts' providers (accounts-parts.tsx): each is a section that folds, one open at a time, its title the
+   whole line's button with the provider's state at the end. What is inside is on the shared form rows. */
+.accounts-panel { display: grid; gap: var(--space-4); min-width: 0; }
+.settings-modal .accounts-panel .fold-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+/* The line is the legend's own: a full-width legend covers its fieldset's top border. */
+.settings-modal .accounts-panel .fold-group > .form-legend { width: 100%; margin: 0; border-top: var(--stroke-thin) solid var(--color-border); }
+.settings-modal .accounts-panel .fold-group .fold-summary { display: flex; width: 100%; margin: 0; padding-block: var(--space-2); }
+.settings-modal .accounts-panel .fold-summary-text { font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); overflow-wrap: anywhere; }
+.settings-modal .accounts-panel .fold-status { margin-inline-start: auto; }
+.settings-modal .accounts-panel .fold-body { padding-block: var(--space-1) var(--space-5); }
+.settings-modal .accounts-panel .fold-body[hidden] { display: none; }
+.accounts-part-mark { display: flex; align-items: center; gap: var(--space-2); }
+.accounts-tab-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--color-border-strong); }
 .accounts-tab-dot-success { background: var(--status-success); }
 .accounts-tab-dot-warn { background: var(--status-warn); }
 .accounts-tab-dot-error { background: var(--status-error); }
-/* Settings → Accounts' provider parts (design J's boxed disclosure; Kit 68's folded groups, exclusive accounts.tab):
-   each closed to a summary row with the provider name and its status chip/dot, at least 44px tall at every width;
-   the body under it, kept mounted hidden once opened. */
-.accounts-parts { display: flex; flex-direction: column; gap: var(--space-3); }
-.accounts-panel .fold-group {
-  border: var(--stroke-thin) solid var(--color-border);
-  border-radius: var(--r-lg);
-  padding: 0 var(--space-4);
-  margin: 0;
-  min-width: 0;
-}
-.accounts-panel .fold-group > .legend { width: 100%; padding: 0; margin: 0; }
-.accounts-panel .fold-summary.group-fold {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--tap-min);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: var(--fw-medium);
-  text-align: left;
-  cursor: pointer;
-  border-radius: var(--r-md);
-}
-.accounts-panel .fold-summary.group-fold:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.accounts-panel .fold-twisty { color: var(--color-ink-muted); flex: none; width: 1em; }
-.accounts-panel .fold-summary-text { color: var(--color-ink); }
-.accounts-panel .fold-status { margin-left: auto; display: flex; align-items: center; }
-.accounts-part-mark {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: var(--fw-regular);
-  font-size: var(--fs-caption);
-  color: var(--color-ink-muted);
-  text-align: right;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.accounts-panel .fold-body { padding: var(--space-2) 0 var(--space-4) 26px; display: grid; gap: var(--space-4); }
-.accounts-panel .fold-body[hidden] { display: none; }
-.accounts-panel .fold-body > .rows { display: grid; gap: var(--space-4); }
-.accounts-part-body { display: grid; gap: var(--space-4); }
-
-@media (max-width: 767px) {
-  .accounts-panel .fold-body { padding-left: 0; }
-  .accounts-panel .fold-summary.group-fold { flex-wrap: wrap; padding: var(--space-2) 0; }
-  /* Every target at least 44 px on a phone: a narrow button (Up, Down) keeps a 44 px width, and the sign-in
-     link is a 44 px tall target instead of a bare inline link. */
-  .accounts-panel .button-sm { min-width: var(--tap-min); }
-  /* D5: inline button-links (Mesh settings, Open Models, Fireworks Try Again) reach 44 px on a phone; desktop
-     keeps their inline size (this rule is inside the phone-only media query). */
-  .accounts-panel .button-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-  }
-}
-
 /* The Suspense fallback inside a part's body keeps its height so opening a part doesn't jump. */
 .accounts-part-loading { margin: 0; min-height: 96px; padding: var(--space-2) 0; }
+
+@media (max-width: 767px) {
+  /* A narrow button (Up) and a link inside a sentence are still 44px targets. */
+  .accounts-panel .button-sm { min-width: var(--tap-min); }
+  .accounts-panel .button-link { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap-min); min-height: var(--tap-min); }
+}

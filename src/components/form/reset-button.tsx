@@ -29,7 +29,7 @@ function ResetButtonFor(props: ResetDrawerProps): JSX.Element {
     <div class="cluster" data-item={props.part}>
       <button
         type="button"
-        class="button button-ghost"
+        class={props.alone ? "button" : "button button-ghost"}
         disabled={nativeOff()}
         aria-disabled={nativeOff() || ownSaving() ? "true" : undefined}
         aria-describedby={fields.some(rowReading) ? readLineId(props.screen) : undefined}

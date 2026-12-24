@@ -115,8 +115,10 @@ export const letterIndex = (letter: string, count: number): number | undefined =
 };
 
 class Broke extends Error {
-  constructor(readonly at: CardDataError) {
+  readonly at: CardDataError;
+  constructor(at: CardDataError) {
     super(cardDataErrorText(at));
+    this.at = at;
   }
 }
 const fail = (path: string, why: string): never => {

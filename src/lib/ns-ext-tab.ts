@@ -10,7 +10,10 @@ import type { ExtensionInfo } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { PEER_ID_RE } from "../../shared/mesh-id";
 import { createSignal } from "solid-js";
-import { createSlotPolicy, readCappedJson, SLOT_TIMEOUT_MS, type SlotPolicy, type SlotStorage } from "./reply-slot";
+import { askExtension, type ExtFetch, warnOnce } from "./ext-ask";
+import { type ExtTabId, extTabId, isExtTabId } from "./ext-tab-id";
+import { onExtensionReloaded } from "./extension-reloads";
+import { createSlotPolicy, SLOT_TIMEOUT_MS, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import { isIconName } from "./icon-names";
 import { parseStartAck, parseStartSession, START_SESSION, START_SESSION_ACK, type StartRefusal, type StartRequest } from "./start-session";
 
@@ -27,10 +30,7 @@ const ICON_RE = /^[a-z0-9-]{1,32}$/;
 /** An extension's own route, after its `#/` (the page's alphabet, src/lib/ext-route.ts). */
 const ROUTE_RE = /^[A-Za-z0-9._~:%/-]*$/;
 
-/** A tab id in the dialog's strip: `ext:<extension id>`. */
-export type ExtTabId = `ext:${string}`;
-export const extTabId = (extension: string): ExtTabId => `ext:${extension}`;
-export const isExtTabId = (where: string): where is ExtTabId => where.startsWith("ext:");
+export { type ExtTabId, extTabId, isExtTabId };
 
 export interface NsExtTab {
   id: ExtTabId;
@@ -84,14 +84,13 @@ const storage = (): SlotStorage | null => {
 /** The user's switch (Hide in New Session on the extension's page) and Sova's mute for the place, shared by the page:
     an off or muted extension isn't asked; MUTE_AFTER bad, failed or late answers in a row mute it until the page reloads. */
 export const nsTabPolicy = createSlotPolicy(storage(), NS_TAB_OFF_KEY);
+onExtensionReloaded(nsTabPolicy.fresh);
 const [nsTabPolicyVersion, setNsTabPolicyVersion] = createSignal(0);
 nsTabPolicy.subscribe(() => setNsTabPolicyVersion((v) => v + 1));
 /** The user turned this extension's New Session tab off, reactive. */
 export const nsTabOff = (id: string): boolean => (nsTabPolicyVersion(), nsTabPolicy.isOff(id));
 /** Sova muted its New Session tab until the page reloads, reactive. */
 export const nsTabMuted = (id: string): boolean => (nsTabPolicyVersion(), nsTabPolicy.isMuted(id));
-
-type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
  * Asks each extension once, all at the same time, each bounded by the slot time limit; at most one tab each. `onTab`
@@ -101,9 +100,9 @@ type Fetch = (url: string, init: RequestInit) => Promise<Response>;
  */
 export async function askNewSessionTabs(
   list: readonly ExtensionInfo[] | undefined,
-  opts: { fetch?: Fetch; timeoutMs?: number; warn?: (msg: string) => void; policy?: SlotPolicy; onTab?: (tab: NsExtTab) => void; signal?: AbortSignal } = {},
+  opts: { fetch?: ExtFetch; timeoutMs?: number; warn?: (msg: string) => void; policy?: SlotPolicy; onTab?: (tab: NsExtTab) => void; signal?: AbortSignal } = {},
 ): Promise<NsExtTab[]> {
-  const fetch: Fetch = opts.fetch ?? ((url, init) => globalThis.fetch(url, init));
+  const fetch: ExtFetch = opts.fetch ?? ((url, init) => globalThis.fetch(url, init));
   const timeoutMs = opts.timeoutMs ?? SLOT_TIMEOUT_MS;
   const warn = opts.warn ?? warnOnce;
   const policy = opts.policy ?? nsTabPolicy;
@@ -111,19 +110,8 @@ export async function askNewSessionTabs(
   const got: NsExtTab[] = [];
   const asked = newSessionTabExtensions(list).filter((ext) => !policy.isOff(ext.id) && !policy.isMuted(ext.id)).map(async (ext) => {
     if (stopped()) return;
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), timeoutMs);
-    const stop = () => ac.abort();
-    opts.signal?.addEventListener("abort", stop, { once: true });
-    // The time limit holds even for an answer that never heeds the abort.
-    const late = new Promise<never>((_, fail) => ac.signal.addEventListener("abort", () => fail(new Error(`no answer in ${timeoutMs / 1000} s`)), { once: true }));
     try {
-      const raw = await Promise.race([
-        fetch(`/ext/${encodeURIComponent(ext.id)}${screenPath("new-session")}`, { signal: ac.signal, headers: { accept: "application/json" }, credentials: "same-origin" }).then((res) =>
-          readCappedJson(res, NS_TAB_ANSWER_MAX_BYTES),
-        ),
-        late,
-      ]);
+      const raw = await askExtension(fetch, `/ext/${encodeURIComponent(ext.id)}${screenPath("new-session")}`, { timeoutMs, maxBytes: NS_TAB_ANSWER_MAX_BYTES, signal: opts.signal });
       if (stopped()) return;
       const v = validateTabAnswer(raw, ext);
       policy.note(ext.id, !v.bad);
@@ -135,20 +123,10 @@ export async function askNewSessionTabs(
       if (stopped()) return;
       policy.note(ext.id, false);
       warn(`[ext ${ext.id}] New Session tab: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      clearTimeout(timer);
-      opts.signal?.removeEventListener("abort", stop);
     }
   });
   await Promise.all(asked);
   return got;
-}
-
-const warned = new Set<string>();
-function warnOnce(message: string): void {
-  if (warned.has(message)) return;
-  warned.add(message);
-  console.warn(message);
 }
 
 /**

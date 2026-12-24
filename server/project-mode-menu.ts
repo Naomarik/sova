@@ -5,8 +5,9 @@
 import { discoverProjectModes } from "../pi-config/extensions/mode/project-discovery.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { isProjectModeId, PROJECT_MODE_ENTRY, type ProjectModeListing, type ProjectModeRef, type ProjectModeSnapshot } from "../shared/project-modes";
-import type { ChatProjectModes, ProjectMinorHook, ProjectMinorInfo, ProjectModeApproval } from "../shared/protocol";
+import { approvedElsewhere, isProjectModeId, PROJECT_MODE_ENTRY, type ProjectModeListing, type ProjectModeRef, type ProjectModeSnapshot } from "../shared/project-modes";
+import type { ChatProjectModes, ProjectMinorHook, ProjectMinorInfo, ProjectModeApproval, ProjectModeShown, ShadowedMinorInfo } from "../shared/protocol";
+import { extensionApprovalRoot, extensionMarkOf, ownerState, type ListingWithExtensions, type OwnerState } from "./modes/extension-modes";
 import { approvalRootFor, isPersonalDir, isPersonalId, replacesProjectMode, type MergedModeListing } from "./modes/personal";
 import { listingFor as registryListingFor } from "./modes/registry";
 
@@ -72,10 +73,48 @@ function infoOf(mode: ProjectModeSnapshot, listing: ProjectModeListing, approved
   return mode.commands?.length || mode.hooks?.length ? Object.assign(info, actionsOf(mode, root, approved, extra)) : info;
 }
 
-/** `personal` (and `replaces`) for a mode from the user's own folder: by the listing, else by its saved copy's folder. */
+/** `extension` for a mode one brings; `personal` (and `replaces`) for one from the user's own folder: by the listing, else by its saved copy's folder. */
 function personalMarks(listing: ProjectModeListing, id: string, dir: string | undefined): Partial<ProjectMinorInfo> {
+  const brought = extensionMarkOf(listing, id);
+  if (brought) return { extension: { id: brought.ext, title: brought.title }, ...(brought.changed ? { paused: "changed" as const } : {}) };
   if (isPersonalId(listing, id)) return { personal: true, ...(replacesProjectMode(listing, id) ? { replaces: true as const } : {}) };
   return dir && isPersonalDir(dir) ? { personal: true } : {};
+}
+
+/** What the menu says is on: a mode the chat has or moves to, and one it keeps, paused, until you approve or turn it off.
+    In every other state (settle, extension-modes.ts) nothing of it applies, and it comes back by itself where it was on. */
+const isWithheld = (at: OwnerState): boolean => !["on", "replaced", "changed", "gone"].includes(at.state);
+
+/** The ids of a chat's on set that are withheld: the menu doesn't say they are on, and no switch of another mode there
+    turns them off (§chat.mode-menu/extension-mode-updates). */
+export function withheldOn(on: readonly ProjectModeRef[], snapshots: ReadonlyMap<string, ProjectModeSnapshot>, look: OwnerLook = ownerNow): Set<string> {
+  return new Set(on.filter((ref) => snapshots.get(ref.sha)?.owner && isWithheld(look(snapshots.get(ref.sha)!))).map((ref) => ref.id));
+}
+
+type OwnerLook = (copy: ProjectModeSnapshot) => OwnerState;
+/** Where an owned copy stands; one that can't be looked up is off. */
+const ownerNow: OwnerLook = (copy) => {
+  try {
+    return ownerState(copy);
+  } catch {
+    return { title: copy.owner!.ext, state: "off" };
+  }
+};
+
+/** The row of an extension's mode on in this chat: what the chat runs or moves to at its next turn, and why it runs nothing when it doesn't. */
+function ownedRow(kept: ProjectModeSnapshot, at: OwnerState, approved: ApprovedFn, extra: ActionsInfo | undefined): ProjectMinorInfo {
+  const shown = at.state === "on" || at.state === "replaced" ? at.copy : kept;
+  return {
+    extension: { id: kept.owner!.ext, title: at.title },
+    id: shown.id,
+    description: shown.description,
+    workers: shown.workers,
+    tools: toolsOf(shown),
+    dir: shown.dir,
+    toolsHash: shown.toolsHash,
+    ...(at.state === "changed" || at.state === "gone" ? { paused: at.state } : {}),
+    ...actionsOf(shown, extensionApprovalRoot(kept.owner!.ext), approved, extra),
+  };
 }
 
 /** Drop the actions keys an info got from the folder's version (a kept copy then sets its own). */
@@ -99,12 +138,44 @@ export function projectModesInfo(
   extra?: ActionsInfo,
 ): ChatProjectModes {
   if (listing.modes.length === 0 && listing.problems.length === 0 && on.length === 0) return {};
-  const onById = new Map(on.map((r) => [r.id, r]));
   const minors: ProjectMinorInfo[] = [];
   const seen = new Set<string>();
+  const shadowed: ShadowedMinorInfo[] = ("shadowed" in listing ? (listing as ListingWithExtensions).shadowed : []).map(({ id, description, mark }) => ({ id, description, extension: { id: mark.ext, title: mark.title } }));
+  // The modes extensions bring that are on here follow their extension, not the listing: another mode of the same id
+  // never takes the place of one (§chat.mode-menu/extension-mode-owner).
+  const withheld = new Set<string>();
+  /** Those that wait for your approval, by the extension: the row the listing offers says they were on. */
+  const waiting = new Map<string, string>();
+  const ownedOn = new Map<string, string>();
+  for (const ref of on) {
+    const kept = snapshots.get(ref.sha);
+    if (!kept?.owner) continue;
+    const at = ownerNow(kept);
+    if (isWithheld(at)) {
+      withheld.add(ref.id);
+      if (at.state === "unapproved") waiting.set(ref.id, kept.owner.ext);
+      continue;
+    }
+    ownedOn.set(ref.id, kept.owner.ext);
+    minors.push(ownedRow(kept, at, approved, extra));
+  }
+  on = on.filter((ref) => !withheld.has(ref.id));
+  const onById = new Map(on.map((r) => [r.id, r]));
   for (const mode of listing.modes) {
+    const brought = extensionMarkOf(listing, mode.id);
+    const ref0 = onById.get(mode.id);
+    const mine = ownedOn.get(mode.id);
+    // On here from somewhere else: this one isn't offered until that is off.
+    if (ref0 && brought?.ext !== mine) {
+      const { extension, personal } = personalMarks(listing, mode.id, mode.dir);
+      shadowed.push({ id: mode.id, description: mode.description, ...(extension ? { extension } : {}), ...(personal ? { personal } : {}) });
+      if (mine !== undefined) seen.add(mode.id);
+      continue;
+    }
     seen.add(mode.id);
+    if (mine !== undefined) continue;
     let info = infoOf(mode, listing, approved, extra);
+    if (brought && waiting.get(mode.id) === brought.ext) info.wasOn = true;
     const ref = onById.get(mode.id);
     const kept = ref ? snapshots.get(ref.sha) : undefined;
     // A mode on shows the version the chat runs: its words, tools, commands and hooks.
@@ -117,6 +188,7 @@ export function projectModesInfo(
   }
   for (const p of listing.problems) {
     seen.add(p.id);
+    if (ownedOn.has(p.id)) continue;
     const ref = onById.get(p.id);
     const kept = ref ? snapshots.get(ref.sha) : undefined;
     minors.push({
@@ -131,9 +203,9 @@ export function projectModesInfo(
     });
   }
   for (const ref of on) {
-    if (seen.has(ref.id)) continue;
+    if (seen.has(ref.id) || ownedOn.has(ref.id)) continue;
     const kept = snapshots.get(ref.sha);
-    const marks = personalMarks(listing, ref.id, kept?.dir);
+    const marks: Partial<ProjectMinorInfo> = extensionMarkOf(listing, ref.id) ? {} : personalMarks(listing, ref.id, kept?.dir);
     // One of yours on while this chat isn't offered personal modes (Sova doesn't run its modes): it stays on from
     // its copy and turns off like any row; it was removed only when its folder is gone.
     const stillThere = marks.personal === true && kept !== undefined && existsSync(join(kept.dir, PROJECT_MODE_ENTRY));
@@ -147,11 +219,14 @@ export function projectModesInfo(
       ...(stillThere ? {} : { removed: true as const }),
     });
   }
+  // The one a chat has on is its row, whatever its listing would offer instead.
+  const hidden = shadowed.filter((m) => !m.extension || ownedOn.get(m.id) !== m.extension.id);
   // Absent rather than empty, so a chat with no project modes sends the frame it always did.
   return {
     ...(on.length > 0 ? { projectModes: on.map((r) => r.id) } : {}),
     ...(minors.length > 0 && listing.root !== null ? { project: { root: listing.root, name: listing.name } } : {}),
     ...(minors.length > 0 ? { projectMinors: minors } : {}),
+    ...(hidden.length > 0 ? { shadowedMinors: hidden } : {}),
   };
 }
 
@@ -159,14 +234,16 @@ export function projectModesInfo(
 export type ProjectSwitchCheck =
   | { error: string }
   | { needsApproval: ProjectMinorInfo[]; stale: string[] }
-  | { ok: true; ids: string[]; record: { id: string; hash: string; root: string }[] };
+  | { ok: true; ids: string[]; record: { id: string; hash: string; root: string }[]; offered: Map<string, string> };
 
 /**
  * Check a switch of a chat's project modes to `wanted` (its whole on set). Modes staying on and modes turned
  * off are never checked (off is always allowed, removed ones too). A mode turned on must be offered here and
  * not broken; one with tools needs its exact tool set (toolsHash) approved already, or approved now: by the
  * Overseer (`overseer`, q7), or by an `approve` entry carrying the hash the user saw. `record` lists the
- * approvals to store BEFORE the switch is applied (the chat's turn-on asks the store).
+ * approvals to store BEFORE the switch is applied (the chat's turn-on asks the store); `offered` is the exact version
+ * (sha) checked of each one turned on, the only one that switch may turn on. `shown`: the rows the page's menu showed,
+ * so one that has given its place to another of the same name since is refused.
  */
 export function checkProjectSwitch(
   listing: ProjectModeListing,
@@ -175,7 +252,9 @@ export function checkProjectSwitch(
   approve: readonly ProjectModeApproval[],
   overseer: boolean,
   approved: ApprovedFn,
+  shown: readonly ProjectModeShown[] = [],
 ): ProjectSwitchCheck {
+  const offered = new Map<string, string>();
   const ids = [...new Set(wanted)];
   const needs: ProjectMinorInfo[] = [];
   const record: { id: string; hash: string; root: string }[] = [];
@@ -186,6 +265,11 @@ export function checkProjectSwitch(
     if (problem) return { error: `Project mode "${id}" can't be turned on: ${problem.error} (${problem.path})` };
     const mode = listing.modes.find((m) => m.id === id);
     if (!mode) return { error: `No project mode "${id}" in this chat's project` };
+    const row = shown.find((s) => s.id === id);
+    if (row && row.dir !== mode.dir) return { error: `"${id}" is another mode than the one the menu showed. Open the menu again and check it` };
+    offered.set(id, mode.sha);
+    const brought = extensionMarkOf(listing, id);
+    if (brought?.changed) return { error: `"${id}" can't be turned on: ${brought.title} changed. Approve it in Settings → Extensions first` };
     const root = approvalRootFor(listing, id)!;
     if (mode.toolsHash === "" || approved(root, id, mode.toolsHash)) continue;
     if (overseer || approve.some((a) => a.id === id && a.hash === mode.toolsHash)) record.push({ id, hash: mode.toolsHash, root });
@@ -195,7 +279,7 @@ export function checkProjectSwitch(
     }
   }
   if (needs.length > 0) return { needsApproval: needs, stale };
-  return { ok: true, ids, record };
+  return { ok: true, ids, record, offered };
 }
 
 /** Validate a body's `projectModes` (ids only; whether they exist is the chat's to check). */
@@ -205,6 +289,7 @@ export function approvalNeededText(check: { needsApproval: ProjectMinorInfo[]; s
   const parts: string[] = [];
   if (check.stale.length > 0) parts.push(`The tools of ${check.stale.join(", ")} changed since you looked; check them again.`);
   if (fresh.length > 0) parts.push(`Approve the tools of ${fresh.join(", ")} to turn ${fresh.length === 1 ? "it" : "them"} on.`);
+  for (const m of check.needsApproval) if (m.extension) parts.push(approvedElsewhere(m.id));
   return parts.join(" ");
 }
 
@@ -213,6 +298,12 @@ export function parseProjectModes(value: unknown): string[] | { error: string } 
   const bad = value.filter((v) => !isProjectModeId(v));
   if (bad.length > 0) return { error: `Not a project mode name: ${bad.map(String).join(", ")}` };
   return [...new Set(value as string[])];
+}
+
+/** Validate a body's `shown`: [{ id, dir }]. */
+export function parseShown(value: unknown): ProjectModeShown[] | { error: string } {
+  if (!Array.isArray(value) || value.some((s) => !s || typeof s !== "object" || !isProjectModeId(s.id) || typeof s.dir !== "string")) return { error: "shown must be an array of { id, dir }" };
+  return (value as ProjectModeShown[]).map(({ id, dir }) => ({ id, dir }));
 }
 
 /** Validate a body's `approve`: [{ id, hash }]. */

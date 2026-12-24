@@ -187,8 +187,9 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       return form.loaded() && !form.saving();
     },
     pick(key) {
-      setProfilesPicked(key);
+      // Cleared first: a row of the picked profile that holds something Save waits for opens as it is picked.
       clearItem();
+      setProfilesPicked(key);
     },
     toggleRow(key) {
       const open = new Set(profilesOpenRowsNow());
@@ -204,7 +205,7 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
 
 interface ActionTargets {
   hide: { key: string; hidden: boolean; name: string } | null;
-  approve: { cwd: string | null; payload: { id: string; grant: string[]; overseerMayStart: boolean }; name: string } | null;
+  approve: { cwd: string | null; payload: { id: string; grant: string[] }; name: string } | null;
   restore: { file: string } | null;
 }
 const targetsByForm = new WeakMap<FormBinding<any>, ActionTargets>();
@@ -216,7 +217,7 @@ const targetsOf = (form: FormBinding<any>): ActionTargets => {
 export function aimHideFor(form: FormBinding<any>, key: string, hidden: boolean, name: string): void {
   targetsOf(form).hide = { key, hidden, name };
 }
-export function aimApproveFor(form: FormBinding<any>, cwd: string | null, payload: { id: string; grant: string[]; overseerMayStart: boolean }, name: string): void {
+export function aimApproveFor(form: FormBinding<any>, cwd: string | null, payload: { id: string; grant: string[] }, name: string): void {
   targetsOf(form).approve = { cwd, payload, name };
 }
 export function aimRestoreFor(form: FormBinding<any>, file: string): void {

@@ -202,7 +202,8 @@
       "server/mcp/resolve.ts",
       "shared/mcp.ts",
       "server/mcp/forget-sign-in.ts",
-      "src/components/McpSettings.tsx"
+      "src/components/McpSettings.tsx",
+      "server/forms-mcp-browser.integration.test.ts"
     ],
     "requires": [
       "§app.mcp/check",
@@ -289,7 +290,9 @@
       "src/lib/mcp-servers-parts.ts",
       "src/lib/mcp-servers-rows.ts",
       "src/lib/mcp-servers-screen.ts",
-      "src/lib/settings/pages/mcp-servers.ts"
+      "src/lib/settings/pages/mcp-servers.ts",
+      "src/lib/mcp-add-button.test.ts",
+      "src/lib/settings-kit-mcp-servers.test.ts"
     ],
     "requires": [
       "§app/settings-dialog",

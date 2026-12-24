@@ -4,7 +4,7 @@
 // limits, the hop and who may be seen. No runtime; files and git fixtures go to the OS temp dir.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -44,8 +44,8 @@ const { RunState, SessionLimits, resetPairSends, visibleTo } = await import("./s
 const { harnessEventOf } = await import("./harness/pi/session");
 
 /** A built-in profile of this test's own (Sova ships none): reads sessions, no shell, edits or
-    workers, the Overseer may start it. Its file is in SHIPPED, the fixture `profiles/` folder. */
-const REVIEWER = { id: "reviewer", label: "Read-only reviewer", icon: "eye", remove: ["shell", "edit", "workers"], grant: ["sessions.read"], overseerMayStart: true };
+    workers. Its file is in SHIPPED, the fixture `profiles/` folder. */
+const REVIEWER = { id: "reviewer", label: "Read-only reviewer", icon: "eye", remove: ["shell", "edit", "workers"], grant: ["sessions.read"] };
 const SHIPPED = join(dir, "shipped");
 mkdirSync(SHIPPED, { recursive: true });
 writeFileSync(join(SHIPPED, "reviewer.json"), JSON.stringify(REVIEWER));
@@ -64,8 +64,8 @@ const captainIn = (root: string) => ({ ...(parseProfile(CAPTAIN) as Profile), so
 const entry = (profile: unknown, id = "p") => ({ type: "custom", id, customType: PROFILE_ENTRY, data: { v: 1, profile } });
 
 /** A folder with `.sova/profiles/<id>.json` files. */
-/** A granting profile (reads and messages sessions in its project, can't edit, the Overseer may start it), read from its own project file. */
-const MINI = { id: "mini-overseer", label: "Mini overseer", icon: "network", remove: ["edit", "workers"], grant: ["sessions.read", "sessions.message"], overseerMayStart: true };
+/** A granting profile (reads and messages sessions in its project, can't edit), read from its own project file. */
+const MINI = { id: "mini-overseer", label: "Mini overseer", icon: "network", remove: ["edit", "workers"], grant: ["sessions.read", "sessions.message"] };
 function project(name: string, profiles: Record<string, unknown>, playbooks: Record<string, string> = {}): string {
   const root = join(dir, name);
   mkdirSync(join(root, ".sova", "profiles"), { recursive: true });
@@ -132,7 +132,6 @@ describe("the model", () => {
 
   test("a shipped profile file is listed after Default, in its normal form", async () => {
     for (const p of [reviewer, mini]) assert.deepEqual(normalizeCaps(p.remove, p.grant), { remove: p.remove, grant: p.grant }, p.id);
-    assert.ok(mini.overseerMayStart);
     const src = await profileSources(null, shippedDeps);
     assert.deepEqual(src.builtins.map((p) => p.key), ["sova:default", "sova:claude", "sova:deepseek", "sova:openai", "sova:reviewer"]);
     assert.deepEqual(src.problems, []);
@@ -414,17 +413,33 @@ describe("approving what a project's profile may do (§chat.profiles/trust)", ()
     assert.ok((await resolveChoice({ source: "project", id: "quiet" }, root)).ok, "a removals-only profile needs none");
     const listed = (await findProfile("captain", root))!;
     assert.equal(listed.approval, "needed");
-    assert.throws(() => approve(listed, { grant: ["sessions.read"], overseerMayStart: false }), /changed since it was shown/);
-    approve(listed, { grant: [...listed.grant], overseerMayStart: false });
+    assert.throws(() => approve(listed, { grant: ["sessions.read"] }), /changed since it was shown/);
+    approve(listed, { grant: [...listed.grant] });
     assert.equal((await findProfile("captain", root))!.approval, "approved");
     const ok = await resolveChoice("captain", root);
     assert.ok(ok.ok && ok.profile?.source === "project" && ok.profile.project === root && ok.profile.projectName === "trusty");
-    // Overseer starts turned on: wider, so asked again. Narrower stays approved.
-    writeFileSync(join(root, ".sova", "profiles", "captain.json"), JSON.stringify({ ...CAPTAIN, overseerMayStart: true }));
-    assert.equal((await findProfile("captain", root))!.approval, "needed");
+    // Narrower stays approved.
     writeFileSync(join(root, ".sova", "profiles", "captain.json"), JSON.stringify({ ...CAPTAIN, grant: ["sessions.read"] }));
     assert.equal((await findProfile("captain", root))!.approval, "approved");
     assert.ok(readFileSync(trustFile(), "utf8").includes(`project:${root}#captain`));
+  });
+
+  test("the retired overseerMayStart never needs approval and never undoes one, on the file or in an approval an older Sova recorded", async () => {
+    const root = project("retired", { captain: CAPTAIN, plain: { id: "plain", label: "Plain", overseerMayStart: true } });
+    const file = join(root, ".sova", "profiles", "captain.json");
+    assert.deepEqual([(await findProfile("plain", root))!.approval, (await resolveChoice("plain", root)).ok], [undefined, true], "the field alone asks for nothing");
+    const others = JSON.parse(existsSync(trustFile()) ? readFileSync(trustFile(), "utf8") : `{"version":1,"approved":{}}`) as { approved: Record<string, unknown> };
+    for (const recorded of [true, false]) {
+      writeFileSync(trustFile(), JSON.stringify({ version: 1, approved: { ...others.approved, [`project:${root}#captain`]: { grant: CAPTAIN.grant, overseerMayStart: recorded, at: "2026-10-01T00:00:00.000Z" } } }));
+      for (const says of [{ overseerMayStart: true }, { overseerMayStart: false }, {}]) {
+        writeFileSync(file, JSON.stringify({ ...CAPTAIN, ...says }));
+        const p = (await findProfile("captain", root))!;
+        assert.equal(p.approval, "approved", `${recorded} ${JSON.stringify(says)}`);
+        assert.ok(!("overseerMayStart" in p), "never part of the profile");
+      }
+    }
+    writeFileSync(trustFile(), JSON.stringify({ version: 1, approved: { ...others.approved, [`project:${root}#captain`]: { grant: ["sessions.read"], overseerMayStart: true, at: "" } } }));
+    assert.equal((await findProfile("captain", root))!.approval, "needed", "a wider grant still asks");
   });
 });
 

@@ -99,7 +99,7 @@ test("M1: open reads /api/settings/memory once; Try Again redoes that read so th
   assert.equal(live.source.savedType(), "uniichat", "a failed read leaves the help on UniiChat");
   let out = render();
   assert.match(out, /data-item="frame:memory#load-error"/);
-  assert.ok(out.includes("Stored in <code>…</code>."), "the failed read shows the blank path");
+  assert.ok(!out.includes("Stored in"), "with no path read there is no Stored in line");
   assert.doesNotMatch(out, /Copy Path/, "no Copy Path before a read lands");
 
   readFails = false;

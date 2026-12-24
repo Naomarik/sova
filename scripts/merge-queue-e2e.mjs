@@ -11,10 +11,10 @@
 // node_modules is copied from this worktree (scripts/copy-tree.mjs): no network. The server is a child of this
 // script on SOVA_PORT (default 4826), stopped at the end.
 //
-//   node scripts/merge-queue-e2e.mjs [--only E1,E2,…] [--keep] [--port N] [--model zai/glm-5.3] [--real-model] [--fresh]
+//   node scripts/merge-queue-e2e.mjs [--only E1,E2,…] [--keep] [--port N] [--model zai/glm-5.4] [--real-model] [--fresh]
 //
 // --real-model copies the user's login (~/.pi/agent/auth.json, read only) into the server clone's gitignored .agent
-// for the run and deletes it at the end on every path; every chat defaults to --model (zai/glm-5.3) before its
+// for the run and deletes it at the end on every path; every chat defaults to --model (zai/glm-5.4) before its
 // first prompt and is archived at the end. Without it, the thread and reviewer cases (E1's note, E4-E6) need a model
 // and fail with what they saw.
 //
@@ -47,7 +47,7 @@ const ORIGIN = join(E2E, "sova-origin.git");
 const WT = join(E2E, ".worktrees");
 const LOGS = join(E2E, "logs");
 const log = (...a) => plog("e2e", ...a);
-const sova = new SovaUnderTest({ ws: E2E, port: PORT, model: opt("--model", "zai/glm-5.3"), realModel: has("--real-model"), tag: "e2e" });
+const sova = new SovaUnderTest({ ws: E2E, port: PORT, model: opt("--model", "zai/glm-5.4"), realModel: has("--real-model"), tag: "e2e" });
 const R = new Results(join(E2E, "results.json"), "e2e", { fresh: FRESH });
 const q = new QueueClient(sova, PROJECT);
 const kase = (id, title, fn) => R.kase(id, title, fn, ONLY);

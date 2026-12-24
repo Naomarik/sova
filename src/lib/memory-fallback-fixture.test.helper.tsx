@@ -13,7 +13,7 @@ export function SummarizerSection(props: { form: FormBinding<any>; offer?: Offer
       page={page}
       forms={[props.form]}
       words={MEMORY_WORDS}
-      views={{}}
+      views={{ "how-it-works": () => null, "how-it-works-place": () => null }}
       rowDrawers={MEMORY_ROW_DRAWERS}
       values={MEMORY_VALUES}
       offer={props.offer ?? MEMORY_OFFER}

@@ -100,15 +100,13 @@ describe("Settings → Memory desk 6 in a browser", { timeout: 180_000, skip }, 
     try {
       await openMemory();
       await dialog().locator('[data-item="frame:memory#load-error"]').waitFor({ state: "visible", timeout: 15_000 });
-      const stored = await dialog().locator('[data-item="frame:memory#stored-in"]').innerText();
-      assert.match(stored.replace(/\s+/g, " "), /Stored in …\./, "the failed read draws the blank path");
+      assert.equal(await dialog().locator('[data-item="frame:memory#stored-in"]').count(), 0, "with no path read there is no Stored in line");
       assert.equal(await dialog().getByRole("button", { name: "Copy Path" }).count(), 0, "no Copy Path before a read lands");
       fail = false;
       await dialog().getByRole("button", { name: "Try Again" }).click();
       await dialog().locator('[data-item="frame:memory#load-error"]').waitFor({ state: "hidden", timeout: 15_000 });
       await dialog().getByRole("button", { name: "Copy Path" }).waitFor({ state: "visible", timeout: 15_000 });
       const recovered = (await dialog().locator('[data-item="frame:memory#stored-in"]').innerText()).replace(/\s+/g, " ");
-      assert.ok(!recovered.includes("Stored in …."), `the path recovered: ${recovered}`);
       assert.match(recovered, /mode-memory\.json/);
       // Copy Path copies the recovered path (the toast says so, and the clipboard holds it).
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);

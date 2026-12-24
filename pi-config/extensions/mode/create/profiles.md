@@ -19,7 +19,7 @@ Removing tools is a guardrail, not a boundary, while the chat keeps `shell`. Rem
 
 - Change: a profile every chat in a project can pick.
 - Lives: `<project>/.sova/profiles/<id>.json`, always in the main checkout, one file per profile, named after its `id`. A chat in a worktree reads the main checkout's, so a branch's edit counts only once it's on the main branch.
-- Approves: the person. A profile that only removes needs nothing more. One that grants a power or sets `overseerMayStart` also needs their Approve; widening it asks again.
+- Approves: the person. A profile that only removes needs nothing more. One that grants a power also needs their Approve; widening it asks again.
 - By: Card or Land. Card for one profile, which Apply and Approve can approve with it.
 - Live: new chat, once it's on the main branch.
 - Check: it's a card on a new chat's empty screen in the project, and any mistake shows in Settings → Profiles. A file with a mistake is skipped; the others still load.
@@ -36,7 +36,7 @@ Removing tools is a guardrail, not a boundary, while the chat keeps `shell`. Rem
 }
 ```
 
-Required: `id` (lowercase, digits and dashes, up to 63) and `label` (up to 60). `icon`: `grid eye network branch wrench shield search terminal bulb building`. `remove`: `shell edit workers web worktrees timers`; removing anything also removes `workers`. `grant`: `sessions.read sessions.message sessions.all`. `limits`: any of `hops perMessage perDay targetsPerRun perPair`, whole numbers from 1. `mode`: `normal` or `delegate`. `minorModes`: the whole set, any of `align spec vis`. `model`: `provider/model`. `thinking`: `off minimal low medium high xhigh max`. `subagents`: a subagent profile's id, or `off`. Also `singleton` (at most one live chat), `firstMessage` and `overseerMayStart`. Any other field is an error. An own profile keeps the same shape inside the `profiles` list.
+Required: `id` (lowercase, digits and dashes, up to 63) and `label` (up to 60). `icon`: `grid eye network branch wrench shield search terminal bulb building`. `remove`: `shell edit workers web worktrees timers`; removing anything also removes `workers`. `grant`: `sessions.read sessions.message sessions.all`. `limits`: any of `hops perMessage perDay targetsPerRun perPair`, whole numbers from 1. `mode`: `normal` or `delegate`. `minorModes`: the whole set, any of `align spec vis`. `model`: `provider/model`. `thinking`: `off minimal low medium high xhigh max`. `subagents`: a subagent profile's id, or `off`. Also `singleton` (at most one live chat) and `firstMessage`. Any other field is an error, except `overseerMayStart`, which older files carry: it's ignored, so never write it. An own profile keeps the same shape inside the `profiles` list.
 
 ## Hiding a profile
 

@@ -80,7 +80,7 @@ test("the screen draws Make Default, Use Default Add-Ons and Use Default Model a
   const m = await mounted();
   const models = m.draw();
   const starts = clean(renderToString(() => startsModule.StartsView({ forms: [m.form] })));
-  const details = clean(renderToString(() => detailsModule.WorkerDetails({ kind: "team", form: m.form, lib: "other", teamRole: "coordinator", label: "Coordinator", readOnly: false })));
+  const details = clean(renderToString(() => detailsModule.WorkerDetails({ kind: "team", form: m.form, lib: "other", teamRole: "coordinator", label: "Coordinator" })));
   for (const [html, mark, field, label] of [
     [models, "profiles.default#make-default", "profiles.default", "Make Default"],
     [details, "profiles.helpers#use-default-model", "profiles.helpers", "Use Default Model"],
@@ -117,9 +117,11 @@ test("each PartPickButton stages exactly its value through its field binding", a
 });
 
 test("a fallback worker row draws no Remove button of its own; the route's Add/Remove Fallback is today's only control", async () => {
-  const { form } = await mounted({ openRows: ["planning"], fallback: true });
-  const html = clean(renderToString(() => detailsModule.WorkerDetails({ kind: "delegate", form, lib: "other", route: "planning", label: "Planning", readOnly: false })));
-  const toggles = [...html.matchAll(/<button\b[^>]*data-item="profiles\.helpers#fallback"[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
+  const { form, draw } = await mounted({ openRows: ["planning"], fallback: true });
+  const html = clean(renderToString(() => detailsModule.WorkerDetails({ kind: "delegate", form, lib: "other", route: "planning", label: "Planning" })));
+  assert.doesNotMatch(html, /data-item="profiles\.helpers#fallback"/, "the worker rows draw no fallback control");
+  // It sits on the open row's own line, beside the route's name.
+  const toggles = [...draw().matchAll(/<button\b[^>]*data-item="profiles\.helpers#fallback"[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
   assert.equal(toggles.length, 1, "one fallback control for the open route (today's UI)");
   assert.match(toggles[0]!, /Remove Fallback/, "the one toggle says Remove Fallback while a fallback is set");
   const fallbackRow = /data-item="profiles\.helpers#delegate-planning-fallback:[^"]+"/.exec(html);

@@ -1,4 +1,5 @@
 import { viewAnswerOf, type CardInfo } from "../../shared/transcript-cards";
+import { offeredText, type OfferedText } from "./offered-text";
 
 /**
  * The page's half of the view API (§chat.transcript-cards/view-api): what a card's sealed view
@@ -13,7 +14,8 @@ export interface ViewHostDeps {
   card(): CardInfo;
   canAct(): boolean;
   setState(value: unknown): Promise<void>;
-  stage(text: string): void;
+  /** Puts it in the message box, once it passed the guard on offered text (src/lib/offered-text.ts). */
+  stage(text: OfferedText): void;
   /** An at-once answer, recorded now. */
   answerNow(value: { view: unknown }): Promise<unknown>;
   /** A gathering card's pick, staged for the next message. */
@@ -56,7 +58,9 @@ export async function answerViewCall(raw: unknown, deps: ViewHostDeps): Promise<
       case "stage": {
         if (typeof args.text !== "string" || !args.text.trim()) return no("text must be some text.");
         if (!deps.canAct()) return no("This view can't act on its chat: nothing was staged.");
-        deps.stage(args.text);
+        const offered = offeredText(args.text);
+        if (!offered.ok) return no(offered.error);
+        deps.stage(offered.text);
         return { re, ok: true };
       }
       case "answer": {

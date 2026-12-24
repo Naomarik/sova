@@ -272,9 +272,9 @@ describe("confirm options", () => {
     for (const o of options) {
       const label = d.mark(`extensions.remove#${o.key}`, "label");
       const kids = label.children.filter((c) => c.tag !== "#text" || (c.text ?? "").trim() !== "");
-      assert.deepEqual(kids.map((c) => c.tag), ["input", "span"], "only its checkbox and its label words, in that order");
+      assert.deepEqual(kids.map((c) => c.tag), ["input", "span", "span"], "only its checkbox, the box drawn for it and its label words, in that order");
       assert.equal(d.attr(kids[0]!, "type"), "checkbox");
-      assert.equal(d.text(kids[1]!), o.label);
+      assert.equal(d.text(kids[2]!), o.label);
       assert.equal(d.labelText(kids[0]!), o.label, "the wrapping label names the box");
     }
   });

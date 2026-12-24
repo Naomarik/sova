@@ -80,12 +80,12 @@ test("item 68: a fold's summary is words, its status names a view, and its close
   const out = html(() =>
     foldAlign.PageView({ page: foldedPage(), forms: [form], words: foldAlign.words, views: foldAlign.views, rowDrawers: foldAlign.rowDrawers }),
   );
-  assert.match(out, /<section class="sec" data-section="choices"/);
-  assert.match(out, /class="fold-summary sec-fold" aria-expanded="false"[^>]*>[\s\S]*?<span class="fold-twisty" aria-hidden="true">▸<\/span>/);
-  assert.match(out, /<span class="sec-title visually-hidden"[^>]*>Plan choices/, "title equal to summary is visually hidden");
+  assert.match(out, /<section class="form-section" data-section="choices"/);
+  assert.match(out, /class="fold-summary sec-fold" aria-expanded="false"[^>]*>[\s\S]*?<span class="icon icon-sm fold-twisty"[^>]*aria-hidden="true"/);
+  assert.match(out, /<span class="form-title visually-hidden"[^>]*>Plan choices/, "title equal to summary is visually hidden");
   assert.match(out, /<span class="fold-summary-text">Plan choices<\/span>/);
   assert.match(out, /<span class="fold-status">Open by default<\/span>/, "the status view draws in the summary");
-  assert.match(out, /<section class="sec" data-section="review"[\s\S]*data-item="alignment\.review"/, "unfolded section draws normally");
+  assert.match(out, /<section class="form-section" data-section="review"[\s\S]*data-item="alignment\.review"/, "unfolded section draws normally");
   assert.doesNotMatch(out, /data-item="alignment\.eagerness"/, "closed fold draws none of its body");
   assert.doesNotMatch(out, /class="fold-body"/, "closed, never-seen fold has no body node at all");
 });
@@ -138,8 +138,8 @@ test("item 68: a group's legend is visually hidden when it is the fold's summary
   } as never;
   const out = html(() => foldAlign.PageView({ page, forms: [form], words: foldAlign.words, views: foldAlign.views, rowDrawers: foldAlign.rowDrawers }));
   assert.match(out, /<fieldset class="field row-group fold-group" data-fold-group="g\/0"/);
-  assert.match(out, /<legend class="legend"><button type="button" class="fold-summary group-fold" aria-expanded="false"/);
-  assert.match(out, /<span class="legend visually-hidden" id="settings-alignment-g-0-legend">Visuals<\/span>/);
+  assert.match(out, /<legend class="form-legend"><button type="button" class="fold-summary group-fold" aria-expanded="false"/);
+  assert.match(out, /<span class="form-legend visually-hidden" id="settings-alignment-g-0-legend">Visuals<\/span>/);
   const bad = { screen: "alignment", sections: [{ id: "g", items: [{ group: { switch: "alignment.visuals" }, fold: { summary: "Visuals" }, items: [] }] }] } as never;
   assert.throws(() => foldAlign.PageView({ page: bad, forms: [form], words: foldAlign.words, rowDrawers: foldAlign.rowDrawers }), /alignment's group alignment\.visuals folds: only a plain group folds/);
 });

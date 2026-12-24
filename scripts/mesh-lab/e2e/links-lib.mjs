@@ -4,13 +4,13 @@
 //
 //   import { newSession, link, send, waitInbox, … } from "./links-lib.mjs";
 //
-// Model turns use zai/glm-5.3 only (the one key the lab carries).
+// Model turns use zai/glm-5.4 only (the one key the lab carries).
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { exec, laptopFetch, readAgentFile, sh, STATE, waitFor, writeAgentFile } from "./lib.mjs";
 
-export const MODEL = process.env.LAB_MODEL ?? "zai/glm-5.3"; // LAB_MODEL=ollama/qwen3:4b: the scripted model, e2e/fake-llm.mjs
+export const MODEL = process.env.LAB_MODEL ?? "zai/glm-5.4"; // LAB_MODEL=ollama/qwen3:4b: the scripted model, e2e/fake-llm.mjs
 const LINKS_FILE = "sova/mesh-links.json";
 
 /** `init` as JSON → `{ status, json }`; never throws on an HTTP status (a network error does throw). */

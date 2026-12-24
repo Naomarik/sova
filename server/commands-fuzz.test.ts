@@ -321,6 +321,8 @@ const VALIDATE_ONLY: Record<string, string> = {
   "design.retry": "starts a model session again",
   "design.coordinator.message": "drives the coordinator's model session",
   "design.delete": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
+  "design.waiting.remove": "a message waits only for a design at work; server/design/batch.test.ts covers it, its route included",
+  "design.coordinator.waiting.remove": "a message waits only for a Creative Director at work; server/design/coordinator.test.ts covers it, its route included",
   "design.stop": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
   "design.remove": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
   "design.restore": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
@@ -751,6 +753,8 @@ const FIXTURES: Record<string, Fixture> = {
   "session.context": { values: () => ({ session: session()[0] }), status: 200 },
   // A path the setup doesn't list: refused before any read.
   "session.context.file": { values: () => ({ session: session()[0], file: "/etc/hostname" }), status: 404 },
+  // A file the chat never used: refused before any read.
+  "session.file": { values: () => ({ session: session()[0], file: "/etc/notes.md" }), status: 404 },
   "session.context.view": { values: () => ({ session: session()[0] }), status: 200 },
   "session.align.triage": { values: () => ({ session: session()[0] }), status: 200 },
   "session.time-spent": { values: () => ({ session: session()[0] }), status: 200 },

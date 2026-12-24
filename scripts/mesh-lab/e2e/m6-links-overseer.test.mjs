@@ -5,7 +5,7 @@
 // first prompt carries no Overseer sent-marker. Then, with concurrentSessions 1, a session the
 // Overseer started on b that is still running (past its 15 s starting grace) holds the one slot:
 // a second create with a prompt is refused, and nothing is created on b.
-//   LAB_STATE=… scripts/mesh-lab/lab e2e m6-links-overseer   (spends a few short glm-5.3 turns)
+//   LAB_STATE=… scripts/mesh-lab/lab e2e m6-links-overseer   (spends a few short glm-5.4 turns)
 // Takes the lab LOCK; restores a's Overseer settings afterwards. Leaves a,b,c paired.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";

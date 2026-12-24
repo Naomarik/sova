@@ -107,7 +107,6 @@ export function builtinOf(over: Record<string, unknown> = {}) {
       grant: [],
       singleton: false,
       limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 },
-      overseerMayStart: false,
       mode: "normal",
       minorModes: ["align"],
       model: "claude-code-cli/claude-sonnet-5-5",
@@ -217,7 +216,6 @@ export function listingFixture(init: Partial<ProfilesListing> = {}) {
           grant: [],
           singleton: false,
           limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 },
-          overseerMayStart: false,
           source: "user",
           key,
           ...(b.starts ?? {}),
@@ -250,7 +248,7 @@ export function listingFixture(init: Partial<ProfilesListing> = {}) {
       return json(current);
     }
     if (method === "POST" && pathname === "/api/profiles/approve") {
-      const b = body as { id: string; grant: string[]; overseerMayStart: boolean };
+      const b = body as { id: string; grant: string[] };
       const joined = (current.joined ?? []) as any[];
       const row = joined.find((j) => j.id === b.id && j.group === "project");
       if (row) row.approval = "approved";

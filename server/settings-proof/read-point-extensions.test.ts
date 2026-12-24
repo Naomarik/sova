@@ -187,6 +187,7 @@ const ANY = [
   "setSovaPort",
   "sovaOrigin",
   "OVERSEER_PROXY_HEADERS",
+  "CARD_PROXY_HEADERS",
   "stripSovaCredentials",
   "setPeerExtensions",
   "setPeersOfExtensions",
@@ -194,6 +195,7 @@ const ANY = [
   "peerExtensionEntries",
   "clearHealthCache",
   "clearHealthOf",
+  "replacingProgram",
   "recordsAsked",
 ];
 /** Modules that may take the manifest's path from the owner beside the read point, and why. */

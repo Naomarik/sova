@@ -41,7 +41,7 @@ await warmClaudeCodeProvider(await getModelRuntime(), agentDir);
 after(() => disposeAllChats());
 
 const OPUS = "claude-code-cli/claude-opus-5-5";
-const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true };
+const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 } };
 const own = { model: "mock/night", thinking: "high", mode: "delegate", minorModes: ["align", "spec"], subagents: "night" };
 sp.writeSubagentProfiles(agentDir, { version: 1, profiles: ["claude", "night", "solo"].map((id) => sp.legacyProfile(agentDir, id, id)) });
 writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [

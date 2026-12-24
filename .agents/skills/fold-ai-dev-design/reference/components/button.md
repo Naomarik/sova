@@ -15,7 +15,7 @@ The decision, made tappable. One primary per view — the thing the user came to
 | `.button-sm / .button-lg` | 36px / 52px | Label size shifts with it |
 | `.button-icon` | Square 44px | Requires `aria-label` |
 | `.button-split` | Joins a main `.button` and its ▾ `.button-icon` | One outline, `--stroke-thin` divider; neither part shrinks |
-| `.button-row` | Demo helper — wrapping row | Demo only |
+| `.button-row` | A line of buttons | 8px apart, wraps; under a block in a form, use `.form-actions` |
 | `.is-hover / .is-focus / .is-active / .is-disabled` | Static states on `.button` | **Demo only** — production uses pseudo-classes |
 
 ## Tokens used
@@ -75,5 +75,6 @@ helpers are **documentation scaffolding only** — production code uses the real
 - **DO** Keep destructive out of the thumb arc beside primary — one mis-tap on a train should not throw work away.
 - **DON'T** Fill a destructive button — it becomes the most inviting target on screen.
 - **DON'T** Put the ▾ inside the main part of a split button — a button nested in a button or link loses its role and its own target.
-- **DON'T** Use `.button-sm` as the only action on a touch surface — 36px is below the 44px minimum.
+- **DON'T** Use `.button-sm` for an action on a line of its own, or as a surface's only action — small is for a button inside a row or a heading's line; a `.form` makes it 44px on a phone.
+- **DON'T** Mix two button sizes on one line — the bigger one looks like a different kind of thing.
 - **DON'T** Ship the `.is-*` state helpers in production — they are documentation scaffolding; use the real pseudo-classes.

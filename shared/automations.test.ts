@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { parseAutomation, permissionsOfProfile, pin2Source, type Automation } from "./automations";
 import { DEFAULT_LIMITS } from "./profiles";
+import { RETIRED_MAY_START } from "./schedules";
 
 const MERGE = {
   id: "merge-round",
@@ -13,7 +14,7 @@ const MERGE = {
   playbook: "merge-round",
   session: "long-running",
   settings: { model: "zai/glm-5.3", thinking: "high", minorModes: ["memory"], memory: { type: "uniichat" } },
-  permissions: { remove: ["web"], grant: ["sessions.read", "sessions.message"], oneAtATime: true, limits: { targetsPerRun: 10, perDay: 80 }, overseerMayStart: false },
+  permissions: { remove: ["web"], grant: ["sessions.read", "sessions.message"], oneAtATime: true, limits: { targetsPerRun: 10, perDay: 80 } },
 };
 const ok = (raw: unknown, id = "merge-round"): Automation => {
   const a = parseAutomation(raw, id);
@@ -31,7 +32,7 @@ describe("the parse is all or nothing", () => {
     const a = ok(MERGE);
     assert.deepEqual(a.triggers.map((t) => t.src), ["daily 09:00", "every 6h", "claude-limit-reset"]);
     // As a profile reads it (normalizeCaps): removing web takes the workers too.
-    assert.deepEqual(a.permissions, { remove: ["workers", "web"], grant: ["sessions.read", "sessions.message"], oneAtATime: true, limits: { ...DEFAULT_LIMITS, targetsPerRun: 10, perDay: 80 }, overseerMayStart: false });
+    assert.deepEqual(a.permissions, { remove: ["workers", "web"], grant: ["sessions.read", "sessions.message"], oneAtATime: true, limits: { ...DEFAULT_LIMITS, targetsPerRun: 10, perDay: 80 } });
     assert.deepEqual(a.settings, { model: "zai/glm-5.3", thinking: "high", minorModes: ["memory"], memory: { type: "uniichat", size: 128 } });
   });
   test("every wrong key, type and value is its own error sentence", () => {
@@ -67,7 +68,6 @@ describe("what an approval covers (§chat.schedules/approval)", () => {
       { ...MERGE, permissions: { ...MERGE.permissions, grant: ["sessions.read"] } },
       { ...MERGE, permissions: { ...MERGE.permissions, oneAtATime: false } },
       { ...MERGE, permissions: { ...MERGE.permissions, limits: { targetsPerRun: 11, perDay: 80 } } },
-      { ...MERGE, permissions: { ...MERGE.permissions, overseerMayStart: true } },
     ])
       assert.notEqual(pin(changed), base, JSON.stringify(changed));
   });
@@ -79,12 +79,20 @@ describe("what an approval covers (§chat.schedules/approval)", () => {
       { ...MERGE, task: "Land what is ready" },
       { ...MERGE, when: "DAILY 09:00;  every 6h ; claude-limit-reset" },
       { ...MERGE, permissions: { ...MERGE.permissions, grant: ["sessions.message", "sessions.read"] } },
+      // The retired permission: read and ignored, whatever it says.
+      { ...MERGE, permissions: { ...MERGE.permissions, overseerMayStart: true } },
+      { ...MERGE, permissions: { ...MERGE.permissions, overseerMayStart: false } },
     ])
       assert.equal(pin(same), base, JSON.stringify(same));
   });
+  test("the canonical string is what older Sovas hashed, the retired permission's value included", () => {
+    const old = (mayStart: boolean) =>
+      `{"v":2,"when":"daily 09:00; every 6h; claude-limit-reset","tz":null,"playbook":"merge-round","session":"long-running","remove":["web","workers"],"grant":["sessions.message","sessions.read"],"oneAtATime":true,"limits":[3,10,80,10,6],"overseerMayStart":${mayStart}}`;
+    assert.deepEqual([base, ...RETIRED_MAY_START.map((v) => pin2Source(ok(MERGE), v))], [old(false), old(false), old(true)]);
+  });
   test("a One at a time profile with the same powers and limits translates to the same pin; any difference doesn't", () => {
     const a = ok(MERGE);
-    const profile = { remove: ["web" as const], grant: ["sessions.read" as const, "sessions.message" as const], singleton: true, limits: { ...DEFAULT_LIMITS, targetsPerRun: 10, perDay: 80 }, overseerMayStart: false };
+    const profile = { remove: ["web" as const], grant: ["sessions.read" as const, "sessions.message" as const], singleton: true, limits: { ...DEFAULT_LIMITS, targetsPerRun: 10, perDay: 80 } };
     const legacy = (p: typeof profile) => pin2Source({ triggers: a.triggers, playbook: "merge-round", session: p.singleton ? "long-running" : "per-fire", permissions: permissionsOfProfile(p) });
     assert.equal(legacy(profile), base);
     assert.notEqual(legacy({ ...profile, singleton: false }), base);

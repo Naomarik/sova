@@ -17,7 +17,6 @@ const listed = (id: string, extra: Partial<ListedProfile> = {}): ListedProfile =
   grant: [],
   singleton: false,
   limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 },
-  overseerMayStart: false,
   source: "user",
   key: `user:${id}`,
   ...extra,

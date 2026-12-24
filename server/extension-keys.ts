@@ -19,6 +19,7 @@ import { basename, dirname, join } from "node:path";
 import type { Duplex } from "node:stream";
 import type { ExtensionKeyCheck } from "./auth";
 import { extensionKeyDir, extensionKeyHashFile, extensionsFile, findExtension, installedIdsForKeys, validExtensionId } from "./extensions";
+import { stateRoot } from "./state-root";
 
 export const SYNC_MS = 3000;
 /** Syncs in a row an id must be missing from a whole manifest before its key and sockets go. */
@@ -29,6 +30,13 @@ const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex
 /** A key's file name: the id in lower case, `-`, 8 hex of the sha256 of the id as written, and `.key`,
     a name the Overseer's file tools never read, list or match (server/overseer-deny.ts). */
 export const keyFileName = (id: string): string => `${id.toLowerCase()}-${sha256(id).slice(0, 8)}.key`;
+
+/** An extension's data folder: `<state root>/extension-data/<id>`, kept apart by the key file's name rule when ids
+    differ only in case. A name no valid entry can have never becomes a path. */
+export function extensionDataDir(id: string): string {
+  if (!validExtensionId(id)) throw new Error(`Not an extension's id: ${JSON.stringify(id)}`);
+  return join(stateRoot(), "extension-data", id === id.toLowerCase() ? id : keyFileName(id).replace(/\.key$/, ""));
+}
 
 interface KeyRecord {
   hash: string;

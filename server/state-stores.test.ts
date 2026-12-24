@@ -120,10 +120,10 @@ const rows: Row[] = [
   {
     name: "profile approvals",
     file: join(root, "profile-trust.json"),
-    write: (id) => approve({ key: id, grant: ["sessions.read"], overseerMayStart: false }, { grant: ["sessions.read"], overseerMayStart: false }),
+    write: (id) => approve({ key: id, grant: ["sessions.read"] }, { grant: ["sessions.read"] }),
     onDisk: (j) => Object.keys((j as { approved: Json }).approved),
     wrongShape: { version: 1, approved: [] },
-    newer: { version: 2, approved: { old: { grant: [], overseerMayStart: false, at } } },
+    newer: { version: 2, approved: { old: { grant: [], at } } },
     remembers: (id) => id in readTrust(),
   },
 ];
@@ -217,7 +217,7 @@ test("seen marks: a refused write is logged, never thrown, and the stamp isn't r
 
 test("profile approvals: a damaged file means every project profile asks again, its approvals kept in the copy", () => {
   const file = join(root, "profile-trust.json");
-  const p = { source: "project" as const, key: "proj:reviewer", grant: ["sessions.read" as const], overseerMayStart: false };
+  const p = { source: "project" as const, key: "proj:reviewer", grant: ["sessions.read" as const] };
   approve(p, p);
   assert.equal(approvalOf(p), "approved");
   const bytes = readFileSync(file, "utf8").slice(0, -5); // cut off: no longer JSON

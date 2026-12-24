@@ -21,7 +21,10 @@ const fp = await import("./extension-fingerprint");
 const ext = await import("./extensions");
 const { resolveProgram, extensionDataDir, programEnv } = await import("./extension-program");
 const { rowOf } = await import("./extension-routes");
-const { removeExtension, reviewFolder } = await import("./extension-loader");
+const { approveExtension, candidateOf, chooseFolder, installFolder, removeExtension, reviewEntry, reviewFolder, turnOff, turnOn } = await import("./extension-loader");
+const { mayRefuseEdits, setMayRefuseEdits } = await import("./extension-edits");
+const { extensionApprovalRoot, readExtensionModeInSteps } = await import("./modes/extension-modes");
+const modeApprovals = await import("./project-mode-approvals");
 const { ExtensionSync } = await import("./sync/extensions");
 const cards = await import("./transcript-cards");
 
@@ -102,10 +105,64 @@ describe("a folder names an extension or says why not", () => {
     assert.deepEqual(r.described.asks, { program: ["node", "b/s.mjs"], page: true, key: true, cards: ["Ask"], commands: ["OK"], overseer: ["OK"] });
     assert.equal(r.described.leftOut.length, 2);
   });
+  test("a command left out is named with its own reason, a reserved parameter name among them", () => {
+    const commands = [{ name: "fine", label: "Fine" }, { name: "check", label: "Check", params: { session: { type: "string" } } }, { name: "fine", label: "Again" }, { label: "None" }, ...Array.from({ length: 30 }, (_, i) => ({ name: `c${i}`, label: "C" }))];
+    const r = readDescription(folder(base({ backend: { run: ["node", "s.mjs"] }, commands }), { "s.mjs": "" }));
+    assert.ok(r.ok);
+    assert.deepEqual(r.described.leftOut, [
+      'the command "check": its parameter can\'t be named session: url, json, session, events and help are the command line\'s own',
+      'the command "fine": an earlier one has its name',
+      "the command at place 4: its name must be 1 to 48 lower-case letters, digits and dashes, starting with a letter or digit",
+      "2 more of its commands: Sova reads the first 32 only",
+    ]);
+  });
+  test("modes: folders inside it, for a Sova that knows the key; a bad list is the folder's fault, a bad mode only its own", () => {
+    const with30 = (modes: unknown, files: Record<string, string> = {}) => folder(base({ needsContract: "1.30", modes }), files);
+    const mode = (over = "") => `---\ndescription: Look\n${over}---\nLook.\n`;
+    assert.match(reason(with30("look")), /modes must be a list/);
+    assert.match(reason(with30(["../look"])), /modes must be folders inside this one/);
+    assert.match(reason(with30(["look"])), /modes must be folders inside this one/);
+    assert.match(reason(with30(["."], { "MODE.md": mode() })), /modes must be folders inside this one/);
+    assert.match(reason(with30(["data/look"], { "data/look/MODE.md": mode() })), /Its mode is in data, which approval doesn't check/);
+    assert.match(reason(with30(Array.from({ length: 9 }, (_, i) => `m${i}`))), /at most 8/);
+    assert.equal(reason(folder(base({ modes: ["look"] }), { "look/MODE.md": mode() })), "Brings a mode, so a Sova older than 1.30 can't use it.");
+    const d = with30(["modes/look", "modes/words", "modes/spec", "modes/broken"], {
+      "modes/look/MODE.md": mode('tools: [{"name": "say", "description": "Say", "command": ["sh", "./say.sh"]}]\nhooks: [{"on": "turn.ended", "run": ["sh", "./say.sh"]}]\n'),
+      "modes/look/say.sh": "",
+      "modes/words/MODE.md": mode(),
+      "modes/spec/MODE.md": mode(),
+      "modes/broken/MODE.md": "nothing",
+    });
+    const r = readDescription(d);
+    assert.ok(r.ok);
+    assert.deepEqual(r.described.asks, {
+      modes: [
+        { id: "look", description: "Look", tools: [{ name: "say", command: ["sh", "./say.sh"] }], commands: [], hooks: [{ name: "turn.ended", command: ["sh", "./say.sh"] }] },
+        { id: "words", description: "Look", tools: [], commands: [], hooks: [] },
+      ],
+    });
+    assert.equal(r.described.leftOut.length, 2);
+    assert.match(r.described.leftOut[0]!, /the mode spec: "spec" is the name of a built-in minor mode/);
+    assert.match(r.described.leftOut[1]!, /the mode broken: MODE\.md must start/);
+    // Its folders are approved code: an edit there is another version.
+    const code = () => fp.codeHashNow(fp.codeFoldersOf(r.described.entry));
+    const was = code();
+    appendFileSync(join(d, "modes/words/MODE.md"), "More.\n");
+    assert.notEqual(code(), was);
+  });
   test("a part it doesn't have asks for nothing", () => {
     const r = readDescription(folder(base({ cards: [{ name: "ask", title: "Ask", draws: "buttons", answer: "at-once", toolkit: 1 }] })));
     assert.ok(r.ok);
     assert.deepEqual(r.described.asks, { cards: ["Ask"] });
+  });
+  test("what an update no longer says is not kept from the entry before it", () => {
+    const d = folder(base({ page: "dist" }), { "dist/index.html": "" });
+    // Every key a description may add, as an earlier version left them on the list; the port and Off are the list's own.
+    const was = { id: "notes", title: "Notes", folder: d, description: "x", icon: "x", dist: join(d, "old"), commands: [{}], screens: ["row"], cards: [{}], drawings: ["x"], reads: ["chats"], records: ["x"], modes: ["old"], asks: ["edit"], needsContract: "1.19", off: true };
+    writeList([was]);
+    const c = candidateOf(ext.listedExtensions()![0]!);
+    assert.ok(c.ok, JSON.stringify(c));
+    assert.deepEqual(c.raw, { id: "notes", title: "Notes", folder: d, dist: join(d, "dist"), needsContract: "1.20", off: true });
   });
 });
 
@@ -196,6 +253,38 @@ describe("two readers, and approval by version", () => {
     writeList([{ ...e, off: true }]);
     assert.equal(ext.listedExtensions()![0]!.active, false, "off wins for what runs");
   });
+  test("the list a page polls names each approved version, and never the approval's own, nor a path", async () => {
+    const d = page();
+    const e = entry(d);
+    writeList([e]);
+    approve(e);
+    const seen = async () => (await ext.listExtensions())[0]!;
+    const first = await seen();
+    assert.equal((await seen()).version, first.version, "the same while nothing is approved");
+    gate.setCodeReading("notes", { sig: "moved", code: "other" });
+    assert.deepEqual([(await seen()).version, (await seen()).changed], [first.version, true], "Changed: what you approved is still that one");
+    put(join(d, "dist/index.html"), "<p>new");
+    approve(e);
+    const second = await seen();
+    assert.equal(second.changed, undefined);
+    assert.notEqual(second.version, first.version);
+    const said = JSON.stringify(second);
+    for (const kept of [d, gate.approvalOf("notes")!.version, gate.approvalOf("notes")!.code, gate.approvalOf("notes")!.entry]) assert.ok(!said.includes(kept), kept);
+  });
+  test("while an approved version takes the old program's place, neither is said to answer", async () => {
+    const e = { id: "cards-only", title: "C" };
+    writeList([e]);
+    approve(e);
+    const status = async () => (await ext.listExtensions())[0]!.status;
+    assert.equal(await status(), "ok");
+    const [one, two] = [ext.replacingProgram("cards-only"), ext.replacingProgram("cards-only")];
+    assert.equal(await status(), "down");
+    one();
+    one();
+    assert.equal(await status(), "down", "until the last is done");
+    two();
+    assert.equal(await status(), "ok");
+  });
   test("a folder gone and a contract too new are not active", () => {
     const d = page();
     const e = entry(d);
@@ -261,7 +350,9 @@ describe("two readers, and approval by version", () => {
     writeList([{ id: "cards-only", title: "C" }]);
     approve({ id: "cards-only", title: "C" });
     const [info] = await ext.listExtensions();
-    assert.deepEqual(info, { id: "cards-only", title: "C", status: "ok", page: false });
+    const { version, ...rest } = info!;
+    assert.deepEqual(rest, { id: "cards-only", title: "C", status: "ok", page: false });
+    assert.match(version!, /^[0-9a-f]{16}$/);
     const e = ext.findExtension("cards-only")!;
     assert.equal(await ext.serveExtensionFile(e, "").text(), "This extension has no page.");
   });
@@ -510,6 +601,37 @@ describe("old cards", () => {
   });
 });
 
+test("your choice that it may not refuse edits outlives an update, a move and off and on; Remove forgets it", async () => {
+  // Kept by its id alone: one that asks brings a program, which this tier starts none of.
+  const desc = base({ page: "dist" });
+  const [here, there] = [folder(desc, { "dist/index.html": "<p>one" }), folder(desc, { "dist/index.html": "<p>one" })];
+  const version = (r: Awaited<ReturnType<typeof reviewFolder>>) => {
+    assert.ok(r.ok, r.ok ? "" : r.reason);
+    return r.review.version;
+  };
+  const install = async (dir: string) => installFolder(dir, version(await reviewFolder(dir)));
+  await install(here);
+  setMayRefuseEdits("notes", false);
+  const steps: Record<string, () => Promise<unknown>> = {
+    "an update": async () => {
+      put(join(here, "dist/index.html"), "<p>two");
+      await approveExtension("notes", version(await reviewEntry("notes")));
+    },
+    "a move": async () => chooseFolder("notes", there, version(await reviewFolder(there, "notes"))),
+    "off and on": async () => {
+      await turnOff("notes");
+      await turnOn("notes");
+    },
+  };
+  for (const [what, step] of Object.entries(steps)) {
+    await step();
+    assert.equal(mayRefuseEdits("notes"), false, what);
+  }
+  await removeExtension("notes", false);
+  await install(here);
+  assert.equal(mayRefuseEdits("notes"), true, "added again, it is asked about edits like any new one");
+});
+
 test("Remove deletes the extension's data folder only when asked", async () => {
   writeList([base()]);
   const data = extensionDataDir("notes");
@@ -519,4 +641,73 @@ test("Remove deletes the extension's data folder only when asked", async () => {
   writeList([base()]);
   await removeExtension("notes", true);
   assert.equal(existsSync(data), false, "with the option the data folder is gone");
+});
+
+// What a chat wrote back during a Remove is nothing you approve now.
+test("approving carries the modes' approvals only for an extension you had approved, or on a named list; the review says the same", async () => {
+  const kit = (says: string) => folder(base({ id: "kit", needsContract: "1.30", modes: ["modes/look"] }), { "modes/look/MODE.md": `---\ndescription: Look\n---\n${says}\n` });
+  const lookOf = async (dir: string) => {
+    const m = await readExtensionModeInSteps("kit", dir, "modes/look");
+    assert.ok(!("kind" in m));
+    return m.toolsHash;
+  };
+  const kitRoot = extensionApprovalRoot("kit");
+  const edit = (dir: string, says: string) => put(join(dir, "modes/look/MODE.md"), `---\ndescription: Look\n---\n${says}\n`);
+  type Way = (dir: string) => Promise<{ dir: string; said: boolean }>;
+  const saidBy = (r: Awaited<ReturnType<typeof reviewEntry>>) => {
+    assert.ok(r.ok);
+    return { version: r.review.version, said: r.review.asks.modes?.[0]?.approved === true };
+  };
+  const ways: Record<string, Way> = {
+    "the same again": async (dir) => {
+      const { version, said } = saidBy(await reviewEntry("kit"));
+      await approveExtension("kit", version);
+      return { dir, said };
+    },
+    "an update": async (dir) => {
+      edit(dir, "Look twice.");
+      const { version, said } = saidBy(await reviewEntry("kit"));
+      await approveExtension("kit", version);
+      return { dir, said };
+    },
+    "an update by its folder": async (dir) => {
+      edit(dir, "Look twice.");
+      const { version, said } = saidBy(await reviewFolder(dir));
+      await installFolder(dir, version);
+      return { dir, said };
+    },
+    "a move": async () => {
+      const to = kit("Look from here.");
+      const { version, said } = saidBy(await reviewFolder(to, "kit"));
+      await chooseFolder("kit", to, version);
+      return { dir: to, said };
+    },
+  };
+  const named = join(root, "named-kit.json");
+  try {
+    for (const standing of ["approved", "never approved", "on a named list"] as const)
+      for (const [way, go] of Object.entries(ways)) {
+        const what = `${standing}, ${way}`;
+        gate.forgetApproval("kit");
+        gate.forgetCodeReading("kit");
+        const dir = kit("Look.");
+        writeList([]);
+        if (standing === "on a named list") {
+          writeFileSync(named, JSON.stringify({ version: 1, extensions: [] }));
+          process.env.SOVA_EXTENSIONS_FILE = named;
+        }
+        const first = await reviewFolder(dir);
+        assert.ok(first.ok, what);
+        await installFolder(dir, first.review.version);
+        modeApprovals.recordApproval(kitRoot, "look", await lookOf(dir), "user");
+        // As an entry put back by hand after a Remove, or one a named list holds.
+        if (standing !== "approved") gate.forgetApproval("kit");
+        const { dir: now, said } = await go(dir);
+        const holds = modeApprovals.isApproved(kitRoot, "look", await lookOf(now));
+        assert.deepEqual({ holds, said }, { holds: standing !== "never approved", said: standing !== "never approved" }, what);
+        delete process.env.SOVA_EXTENSIONS_FILE;
+      }
+  } finally {
+    delete process.env.SOVA_EXTENSIONS_FILE;
+  }
 });

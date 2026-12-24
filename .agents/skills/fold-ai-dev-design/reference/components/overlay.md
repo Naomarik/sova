@@ -9,8 +9,9 @@ Three ways to put something on top. At folded width a modal becomes a bottom she
 | Class | Role | Notes |
 |---|---|---|
 | `.scrim` | Fixed dim layer | Click closes |
-| `.modal` | Centered dialog, ≤520px | `--shadow-3` |
-| `.modal-head / -title / -body / -foot` | Dialog parts | Foot holds actions |
+| `.modal` | Centered dialog, ≤520px | `--shadow-3`; only a dialog with its own navigation is wider (`.modal-wide` in the app) |
+| `.modal-head / -title / -body / -foot` | Dialog parts | Foot holds the actions: the main one first |
+| `.modal-spacer` | Goes in the foot, before Cancel | Pushes Cancel to the far end |
 | `.sheet` | Bottom sheet, ≤85vh | Folded-width modal |
 | `.sheet-grip` | Drag handle | Affordance only |
 | `.popover` | Anchored menu, dropdown or picker panel | `--shadow-2`, min 200px |
@@ -41,7 +42,7 @@ Three ways to put something on top. At folded width a modal becomes a bottom she
   <div class="modal-body">The worker's 7 changed files go away. Nothing was merged, so nothing else changes.</div>
   <div class="modal-foot">
     <button class="button button-destructive">Discard Run</button>
-    <span class="approvalbar-spacer"></span>
+    <span class="modal-spacer"></span>
     <button class="button button-ghost">Cancel</button>
   </div>
 </div>
@@ -84,6 +85,36 @@ Three ways to put something on top. At folded width a modal becomes a bottom she
 </div>
 ```
 
+
+### Menus & dropdowns
+
+Anything that opens from a trigger and closes on a pick is a `.popover` holding `.popover-item`
+rows: a ⋯ overflow menu, a dropdown, a picker, a flyout, a "Move to…" list. There is one menu-row
+component. When the user types to filter, use a native `<select>` or the `.combobox-*` listbox
+instead: those are `role="option"` rows, not menu rows.
+
+| Row | Class | Alignment |
+|---|---|---|
+| One line: a verb or a value | `.popover-item` | Icon, check and label on the row's 44px center line, built in |
+| Label + description (a mode, a profile, a row that says why it can't run) | `.popover-item.popover-item-detail` holding `.popover-item-text` > `.popover-item-label` + `.popover-item-desc` | Top-aligned; icon and check on the label's line |
+| A machine name as the label (an id, a mode) | add `.popover-item-mono` | The label's line box follows the mono size |
+| Leading icon | `.icon` as a direct child, or `.popover-item-icon` around anything that is not one glyph | Muted; the label carries the meaning |
+| Trailing value, shortcut, chevron | `.popover-item-end` | Pushed to the end; never the only label |
+
+**Choosing one or several.** A row that is a choice is `role="menuitemradio"` or
+`"menuitemcheckbox"` with `aria-checked`, and carries `.popover-item-check` as its first child. The
+check shows only while the row is checked and the row is tinted, so the state reads from a shape,
+not from tint alone. **Disabled** is `aria-disabled="true"` plus the reason in `.popover-item-desc`,
+never a silent gray-out. **Pending** is `aria-busy="true"`: full ink, a progress cursor. **Section
+labels** are `.popover-label` (mono micro caps), each group wrapped in `role="group"` and named
+by its label. **Separators** are `.popover-sep` with `role="separator"`, between groups and
+always before destructive rows. **A side action** on a row (a gear, a Resync) is its own
+`button.button` beside the row, never inside it: a button nested in a `menuitemradio` loses its role.
+
+**Never borrow another component's row class for a menu, and never set `align-items` or vertical
+padding on a menu row yourself.** A borrowed row brings its own alignment, and an override at the
+same specificity loses or wins on source order alone, with no error either way. If a row needs
+something this table lacks, add a variant here and in `fold-ai-dev.css` first.
 
 ## DO / DON'T
 

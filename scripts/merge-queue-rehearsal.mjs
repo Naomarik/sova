@@ -46,7 +46,7 @@ const ORIGIN = join(WS, "sova-origin.git");
 const WT = join(WS, ".worktrees");
 const LOGS = join(WS, "logs");
 const log = (...a) => plog("rehearsal", ...a);
-const sova = new SovaUnderTest({ ws: WS, port: PORT, model: opt("--model", "zai/glm-5.3"), realModel: has("--real-model"), tag: "rehearsal" });
+const sova = new SovaUnderTest({ ws: WS, port: PORT, model: opt("--model", "zai/glm-5.4"), realModel: has("--real-model"), tag: "rehearsal" });
 const R = new Results(join(WS, "results.json"), "rehearsal", { fresh: FRESH });
 const q = new QueueClient(sova, PROJECT);
 const kase = (id, title, fn) => R.kase(id, title, fn, ONLY);

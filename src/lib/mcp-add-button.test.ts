@@ -15,16 +15,15 @@ import { MCP_SERVERS_FORM } from "./settings-forms/mcp-servers";
 const { importSsr } = await import("./align-card-ssr.mjs");
 const solid = await import("solid-js");
 const { renderToString } = await import("solid-js/web");
-const { makeMcpEditors } = await importSsr(new URL("../components/McpSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const { makeMcpViews } = await importSsr(new URL("../components/McpSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const noNetwork = async (): Promise<Response> => {
   throw new TypeError("Failed to fetch");
 };
-/** The Add/Edit editor over one form binding (no list read happened: no list form is in this render). */
+/** The list head's Add Server over one form binding (no list read happened: no list form is in this render). */
 function addButton(form: ReturnType<typeof createForm<"mcp-servers.servers">>): string {
   const source = { add: () => ({ step: "closed" }), pressAddServer: () => {} } as never;
-  const p = { fields: { "mcp-servers.servers": form.field("mcp-servers.servers") }, part: (id: string, spec: never) => form.part(id as never, spec) } as never;
-  const html = renderToString(() => makeMcpEditors(source)["add-edit"](p));
+  const html = renderToString(() => makeMcpViews(source)["add-button"]({ forms: [form], reading: () => false }));
   const button = /<button\b[^>]*data-item="mcp-servers\.servers#add"[^>]*>/.exec(html);
   assert.ok(button, `the Add Server button is drawn: ${html.slice(0, 400)}`);
   return button[0];

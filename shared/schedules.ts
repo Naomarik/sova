@@ -169,11 +169,16 @@ export const scheduleText = (triggers: readonly Trigger[]): string => triggers.m
 /** The canonical `when:` line (case, spacing): what the pin compares, so reformatting never re-asks. */
 export const canonicalWhen = (triggers: readonly Trigger[]): string => triggers.map((t) => t.src).join("; ");
 
+/** `overseerMayStart`, a retired profile field, still has its place in a pin's canonical string: a new pin writes the
+    first of these, and a stored one made with either holds, so no approval is asked for again because of it. */
+export const RETIRED_MAY_START = [false, true] as const;
+
 /**
  * What an approval covers (§chat.schedules/approval), as one canonical string: the `when:` and `tz:`
  * lines, the linked profile's identity and its powers. The instructions and `task:` are not in it.
+ * `mayStart`: the retired field's value the string is written with (RETIRED_MAY_START).
  */
-export function pinSource(h: Pick<ScheduleHeader, "tz"> & { triggers: readonly Trigger[] }, profile: { key: string; remove: readonly string[]; grant: readonly string[]; singleton: boolean; overseerMayStart: boolean }): string {
+export function pinSource(h: Pick<ScheduleHeader, "tz"> & { triggers: readonly Trigger[] }, profile: { key: string; remove: readonly string[]; grant: readonly string[]; singleton: boolean }, mayStart: boolean = RETIRED_MAY_START[0]): string {
   return JSON.stringify({
     when: canonicalWhen(h.triggers),
     tz: h.tz ?? null,
@@ -181,7 +186,7 @@ export function pinSource(h: Pick<ScheduleHeader, "tz"> & { triggers: readonly T
     remove: [...profile.remove].sort(),
     grant: [...profile.grant].sort(),
     singleton: profile.singleton,
-    overseerMayStart: profile.overseerMayStart,
+    overseerMayStart: mayStart,
   });
 }
 

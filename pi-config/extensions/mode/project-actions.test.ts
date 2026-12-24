@@ -97,7 +97,7 @@ test("a missing ./ file of a command or hook makes the mode broken", () => {
 	const f = folder({ "MODE.md": withKeys(HOOK), "status.sh": "#!/bin/sh\n" });
 	try {
 		const read = readProjectMode(f.modes, "m");
-		assert.ok("kind" in read && /tool file \.\/notify\.sh is not a file/.test(read.error));
+		assert.ok("kind" in read && /tool file "\.\/notify\.sh" is not a file/.test(read.error));
 	} finally {
 		f.done();
 	}

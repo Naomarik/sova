@@ -9,7 +9,7 @@
 //                       SOVA_E2E_TOKEN in the environment. Sent as the x-sova-token header only.
 //   --path <file>       an existing session to use (read-only unless a turn is driven)
 //   --cwd <dir>         create a new session in <dir> instead (default: this checkout)
-//   --model <ref>       set this model (e.g. zai/glm-5.3) before the turn
+//   --model <ref>       set this model (e.g. zai/glm-5.4) before the turn
 //   --prompt <text>     the turn's prompt (default: one that makes a read tool call)
 //   --no-turn           only the read checks (hello, watch, REST); drive no turn
 //   --timeout <s>       how long the turn may take (default 180)

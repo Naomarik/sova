@@ -10,13 +10,15 @@ screen changes. Each frame is one JSON object; the socket ignores anything a cli
 - A frame of `type: "event"` carries `seq`, `at` (when this server recorded it, ms epoch) and a
   `name`: `session.created`, `session.removed`, `session.renamed`, `session.tagged`,
   `session.archived`, `turn.started`, `turn.ended`, `attention.changed`, `card.raised`,
-  `card.changed` or `card.answered` (§app.events/card-news), or `chat.created` and `chat.removed`.
+  `card.changed` or `card.answered` (§app.events/card-news), `branch.marked`, `check.ended`, or `chat.created` and `chat.removed`.
   Session and turn events name the session by `id` and `path`. Every event about a session, or
   about a card in one, also carries `chat`, the id of its top-level chat: the chat's own id for the chat
   itself, its parent chat's for a worker's or team member's conversation. `chat.created` comes once,
   when a new chat's home is made (§app.chat-homes/new-chats). `chat.removed` comes once, when a chat
   is deleted or leaves this device by a Move (§app.transport/switch). Each carries the `chat` and,
   for a chat with a home, `home`, its folder.
+- `branch.marked` comes once each time a chat marks a branch done (§chat.worktrees/ready-to-land), with the chat's `id`
+  and `path`, the `project` root, the `branch` and the `commit`. Taking the mark back raises nothing.
 - `turn.started` and `turn.ended` with `source: "hosted"` come from the chats Sova runs: one
   `turn.started` when a run begins and one `turn.ended` when it settles, each exactly once per run.
 - Every other session and turn event has `source: "observed"`: it is the difference between two
@@ -28,6 +30,10 @@ screen changes. Each frame is one JSON object; the socket ignores anything a cli
   organization, baton, outreach or project-services act, or a change in the list), so a reader of
   Needs you should read it again. It is a hint, never a list of every change, and comes at most
   once per 250 ms.
+- `check.ended` (`source: "hosted"`) says an extension's check chat is over (§app.extensions/check-chats): its `id`, `path`,
+  `chat`, `state` and, unless it answered, a `reason`; never what it said. Only a socket opened with that extension's key gets
+  it, live or in a resume; for any other, `seq` passes over it with no `gap`. The general session and turn events
+  still name a check chat to every listener that hears them, as they do the merge queue's own chats.
 - A socket opened with `?with=command.ran` also gets one frame of `type: "command"`, `name:
   "command.ran"` for each row of Sova's record of who ran what, as it is recorded
   (§app.command-audit/record). These frames are live only: they carry no `seq`, are never kept
@@ -89,7 +95,8 @@ Since `ext-contract-v1.19`, the stream says what happens to a chat's transcript 
 - While it runs, it reads the session list only through the session feed's own reads: one more
   subscriber never adds a list read.
 - A socket opened with `?only=hosted` hears only the events Sova raises itself: hosted `turn.*`,
-  card news, `attention.changed`, `chat.created` and `chat.removed`. It never gets an observed
+  card news, `branch.marked`, `attention.changed`, `chat.created`, `chat.removed` and, with an extension's key, `check.ended` for that
+  extension's own check chats. It never gets an observed
   event, and its `seq` passes over theirs with no `gap` (a resume replays the same way). It never
   starts or holds the session feed: while only such sockets listen, the stream reads no list and
   compares none, so a program that listens this way, an extension's, costs only the events

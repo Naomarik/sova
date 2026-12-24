@@ -17,6 +17,7 @@ import type {
   SyncStatus,
 } from "../../shared/protocol";
 import type { MeshLocalSettings } from "../../shared/mesh-local";
+import { FILES_OPEN_THERE } from "../../shared/document-files";
 import {
   DENIED,
   grantCaps,
@@ -40,7 +41,7 @@ import { REFUSED_HEADER } from "./hello";
 import { getIdentity, setIdentity, type TailnetStatus } from "./localapi";
 import { defaultSelfId, type HomeBinding, nextLabelAt, type PeerEntry, type PeersConfig, peerPort, peerUrl, peersFile, peersFileIn, meshInForce, meshInForceOfConfig, type MeshInForce, readPeers, readPeersFile, SYNC_CATEGORIES, validatePeers, writePeers } from "./peers";
 import { clickProofFor, takeClick } from "./click-proof";
-import { localRequest, PROXIED_HEADER, peerSocketRoute, RELAYED_HEADER, proxyTail, proxyPeer, upgradePeerSocket } from "./proxy";
+import { localRequest, opensOnlyThere, PROXIED_HEADER, peerSocketRoute, RELAYED_HEADER, proxyTail, proxyPeer, upgradePeerSocket } from "./proxy";
 import { fetchPeer, setLanClients } from "./dial";
 import { candidateBase } from "./peer-address";
 import { ensureLanIdentity, LanRuntime, readLanIdentity } from "./lan";
@@ -1273,6 +1274,7 @@ export function meshRoutes(app: Hono): void {
     const peer = rt.config!.peers.find((p) => p.id === c.req.param("id"));
     if (!peer) return c.json({ error: "Unknown peer" }, 404);
     const tail = proxyTail(peerTail(c));
+    if (tail && opensOnlyThere(tail)) return c.json({ error: FILES_OPEN_THERE }, 403);
     // The same 404 as any unknown /api route: never proxied, never distinguishable.
     return tail ? proxyPeer(c, peer, tail, scrubFor(peer.id), await clickProofFor(c, peer.id, tail)) : c.json({ error: "Not found" }, 404);
   });

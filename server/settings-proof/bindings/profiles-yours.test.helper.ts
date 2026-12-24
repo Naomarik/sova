@@ -1,7 +1,7 @@
 /**
  * Settings → Profiles' profiles of yours, proven (shared/settings/profiles.ts "profiles.yours"). The value is the list of
  * your profiles; the proof's lists hold one profile, Proof Mine, its two halves set differently (MINE: its model and
- * effort, mode and add-ons, tools, session powers, first message and whether the Overseer may start it), saved the way
+ * effort, mode and add-ons, tools, session powers and first message), saved the way
  * the editor's footer saves it: POST /api/profiles/mine {key?, name, starts, model, thinking} (src/lib/profiles-draft.ts
  * over server/profile-editor.ts saveMine). Missing, none of yours: every place refuses Proof Mine in its own words.
  * Each place starts or switches a chat on it as that place does, and reads what the chat then runs on:
@@ -9,7 +9,7 @@
  *   by a turn (model, effort, its tools: shell and the session powers' tools, align's), its modes, and the first message
  *   the picker fills the composer with (the listing's row);
  * - open-chats × profile-switch.ts: a chat on none switching to it (POST /api/sessions/profile-switch);
- * - overseer × overseer-tools.ts: the Overseer's sova_create_session naming it (refused while not marked);
+ * - overseer × overseer-tools.ts: the Overseer's sova_create_session naming it;
  * - overseer × overseer-org-tools.ts: the Overseer's sova_project_overseer code naming it for a project's coding session;
  * - project-sessions × project-overseer.ts: a coding session started naming it (POST …/overseer/items/code, itemCodeMode);
  * - project-overseer × project-overseer.ts: the project overseer's own sova_create_session naming it (toolHost codingMode);
@@ -28,9 +28,9 @@ export const KEY = `user:${ID}`;
 export const NAME = "Proof Mine";
 /** Proof Mine's two versions: every field of its halves differs between them. */
 const MINE = {
-  a: { model: PROOF_PI_SEER, thinking: "high", mode: "normal", minorModes: ["align"], remove: [] as string[], grant: [] as string[], overseerMayStart: true },
+  a: { model: PROOF_PI_SEER, thinking: "high", mode: "normal", minorModes: ["align"], remove: [] as string[], grant: [] as string[] },
   // Taking the shell takes workers and teams with it (shared/profiles.ts: a worker runs commands).
-  b: { model: PROOF_PI_OTHER, thinking: "low", mode: "delegate", minorModes: [] as string[], remove: ["shell", "workers"], grant: ["sessions.read"], overseerMayStart: false, firstMessage: "Proof hello." },
+  b: { model: PROOF_PI_OTHER, thinking: "low", mode: "delegate", minorModes: [] as string[], remove: ["shell", "workers"], grant: ["sessions.read"], firstMessage: "Proof hello." },
 } as const;
 type Mine = (typeof MINE)[keyof typeof MINE];
 /** A value tried: the list of your profiles, Proof Mine in one version (none: the empty list, the default). */
@@ -200,8 +200,8 @@ async function earlierRuns(env: ProofEnv): Promise<unknown> {
 }
 /**
  * What the approvals given before run as: the one given for A starts its chat on A while Proof Mine is A, and stops
- * as changed while it is B (other tools, session powers and Overseer may start it); the one given for A with B's tools
- * and powers stops as changed at both (A's tools and powers differ from it; B's Overseer may start it does).
+ * as changed while it is B (other tools and session powers); the one given for A with B's tools and
+ * powers runs while it is B, which has them, and stops as changed while it is A.
  */
 const earlierExpect = (v: Yours): unknown => {
   const m = mineOf(v);
@@ -210,7 +210,7 @@ const earlierExpect = (v: Yours): unknown => {
     const none = { refused: `paused: No profile "${ID}" for proof-scheduled-earlier.` };
     return { [EARLIER_A]: none, [EARLIER_POWERS]: none };
   }
-  return m === MINE.a ? { [EARLIER_A]: { model: m.model, thinking: m.thinking, mode: m.mode }, [EARLIER_POWERS]: changed } : { [EARLIER_A]: changed, [EARLIER_POWERS]: changed };
+  return m === MINE.a ? { [EARLIER_A]: { model: m.model, thinking: m.thinking, mode: m.mode }, [EARLIER_POWERS]: changed } : { [EARLIER_A]: changed, [EARLIER_POWERS]: { model: m.model, thinking: m.thinking, mode: m.mode } };
 };
 async function scheduledOutcome(env: ProofEnv, s: string | { refused: string }): Promise<unknown> {
   if (typeof s !== "string") return s;
@@ -345,7 +345,7 @@ async function thereReads(dir: string): Promise<unknown> {
   const r = readProfiles(join(dir, "sova", "session-profiles.json"));
   if (!r.ok) return { unreadable: r.error.split(join(dir)).join("<there>") };
   const p = r.file.profiles.find((x) => x.id === ID);
-  return p ? { model: p.model, thinking: p.thinking, mode: p.mode, minorModes: [...(p.minorModes ?? [])].sort(), remove: p.remove, grant: p.grant, overseerMayStart: p.overseerMayStart, firstMessage: p.firstMessage ?? null } : { none: true };
+  return p ? { model: p.model, thinking: p.thinking, mode: p.mode, minorModes: [...(p.minorModes ?? [])].sort(), remove: p.remove, grant: p.grant, firstMessage: p.firstMessage ?? null } : { none: true };
 }
 async function synced(c: Linked): Promise<unknown> {
   try {
@@ -417,12 +417,12 @@ export const PROFILES_YOURS_BINDINGS = {
       },
       overseer: [
         {
-          seam: "server/overseer-tools.ts sova_create_session naming it → started on its model and effort, or refused while it isn't marked The Overseer may start it",
+          seam: "server/overseer-tools.ts sova_create_session naming it → started on its model and effort",
           observe: async (env) => overseerCreates(env),
           expect: (v: Yours) => {
             const m = mineOf(v);
             if (!m) return { refused: `${UNKNOWN} No session was created.` };
-            return m.overseerMayStart ? { model: m.model, thinking: m.thinking } : { refused: `The ${NAME} profile isn't marked "The Overseer may start it" (in its file), so you can't start it. No session was created; ask the user to start it or to allow it.` };
+            return { model: m.model, thinking: m.thinking };
           },
           opened: { take: async (env) => (await import("./overseer.test.helper")).aConversation(env), observe: async (h, env) => overseerCreates(env, h as Conversation) },
         },
@@ -455,7 +455,7 @@ export const PROFILES_YOURS_BINDINGS = {
         expect: (v: Yours) => {
           const m = mineOf(v);
           if (!m) return { notApplied: "(nothing sent)" };
-          return { model: m.model, thinking: m.thinking, mode: m.mode, minorModes: [...m.minorModes].sort(), remove: m.remove, grant: m.grant, overseerMayStart: m.overseerMayStart, firstMessage: "firstMessage" in m ? m.firstMessage : null };
+          return { model: m.model, thinking: m.thinking, mode: m.mode, minorModes: [...m.minorModes].sort(), remove: m.remove, grant: m.grant, firstMessage: "firstMessage" in m ? m.firstMessage : null };
         },
         // A computer linked before the save gets the new one at the sync's next pass.
         opened: { take: async (env) => (async (c) => (c.pass(), c))(await anotherComputer(env)), observe: async (h) => synced(h as Linked) },

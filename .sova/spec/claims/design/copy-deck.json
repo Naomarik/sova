@@ -129,6 +129,17 @@
       "shared/form-rules.ts"
     ]
   },
+  "§design.copy-deck/gallery-tab": {
+    "kind": "note",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "about": [
+      "§app.subagents-pane/gallery-tab"
+    ],
+    "code": [
+      "src/components/SessionGallery.tsx"
+    ]
+  },
   "§design.copy-deck/gathering-abilities": {
     "kind": "note",
     "authority": "accepted",
@@ -198,7 +209,8 @@
       "src/lib/design-chat-bar.ts",
       "src/components/DesignMaterial.tsx",
       "src/lib/design-material.ts",
-      "src/components/DesignBrief.tsx"
+      "src/components/DesignBrief.tsx",
+      "src/components/ComposerTools.tsx"
     ],
     "about": [
       "§chat.design-mode/setup-card",
@@ -325,6 +337,11 @@
     "evidence": "reviewed",
     "about": [
       "§chat.transcript/message-actions"
+    ],
+    "code": [
+      "src/components/DesignWaiting.tsx",
+      "src/lib/design-outbox.ts",
+      "src/lib/design-ui.ts"
     ]
   },
   "§design.copy-deck/message-labels": {
@@ -345,6 +362,14 @@
     "evidence": "reviewed",
     "about": [
       "§chat/mode-menu"
+    ],
+    "code": [
+      "shared/project-modes.ts",
+      "server/harness/pi/modes-project-tools-worker.ts",
+      "server/modes/extension-modes.ts",
+      "server/project-mode-menu.ts",
+      "server/mode-commands.ts",
+      "src/lib/mode-menu.ts"
     ]
   },
   "§design.copy-deck/model-menu": {
@@ -680,7 +705,18 @@
     ],
     "requires": [
       "§design.copy-deck/settings-extensions-review",
-      "§design.copy-deck/settings-extensions-page"
+      "§design.copy-deck/settings-extensions-page",
+      "§design.copy-deck/settings-extensions-dev"
+    ]
+  },
+  "§design.copy-deck/settings-extensions-dev": {
+    "kind": "note",
+    "authority": "accepted",
+    "about": [
+      "§app.extensions/dev-mode"
+    ],
+    "code": [
+      "server/extension-routes.ts"
     ]
   },
   "§design.copy-deck/settings-extensions-page": {
@@ -923,7 +959,8 @@
       "server/session-shares-routes.ts",
       "server/preview-links-routes.ts",
       "server/your-click.test.ts",
-      "server/link-open-routes.ts"
+      "server/link-open-routes.ts",
+      "server/extension-routes.ts"
     ]
   },
   "§design/copy-deck": {

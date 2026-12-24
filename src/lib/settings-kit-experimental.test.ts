@@ -160,9 +160,9 @@ test("the Features section, the intro and every hint are today's words; J's samp
   const { form } = await loaded({ on: true });
   const out = render(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["features"]);
-  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Features"]);
+  assert.deepEqual([...out.matchAll(/<h3 class="form-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Features"]);
   assert.deepEqual(
-    [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => [...m[1]!.matchAll(/<span class="toggle-title">([^<]+)<\/span>/g)].map((t) => t[1])),
+    [...out.matchAll(/<legend class="form-legend">([\s\S]*?)<\/legend>/g)].map((m) => [...m[1]!.matchAll(/<span class="toggle-title">([^<]+)<\/span>/g)].map((t) => t[1])),
     [["Antigravity (Google)"], ["Team briefing"], ["Hand a chat's plan to its workers"]],
     "the three parts of Features, each headed by its own switch row in the legend",
   );
@@ -175,7 +175,7 @@ test("the Features section, the intro and every hint are today's words; J's samp
     "A chat that is building a plan you agreed to hands it to each worker it starts, so the chat doesn't retype it. A worker's row says which plan it started from. Off, a worker gets its brief alone.",
   ])
     assert.ok(out.includes(copy), copy);
-  assert.match(out, /<span class="row-note" data-item="experimental\.antigravity#warning">Google can suspend Antigravity access/, "the risk line is its own line under the hint");
+  assert.match(out, /<span class="row-note row-note-warning" data-item="experimental\.antigravity#warning"><span class="icon icon-sm"[^>]*><\/span><span>Google can suspend Antigravity access/, "the risk line is its own line under the hint, with a warning icon");
   assert.ok(!/Parallel tool calls|Parallel mode|Live canvas|Stored in/.test(out), "none of J's sample content");
   for (const label of ["Antigravity (Google)", "Team briefing", "How the coordinator briefs", "Hand a chat's plan to its workers"])
     assert.ok(out.includes(label), label);
@@ -204,7 +204,7 @@ test("How the coordinator briefs is round choice cards with today's option descr
 test("item 21: each Features part is its switch's own group — the label is drawn once in the legend, and the where tag derives from its store", async () => {
   const { form } = await loaded({ on: true });
   const out = render(form);
-  const legends = [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => m[1]!);
+  const legends = [...out.matchAll(/<legend class="form-legend">([\s\S]*?)<\/legend>/g)].map((m) => m[1]!);
   assert.equal(legends.length, 3, "one group per part, each headed by its switch");
   const heads = legends.map((l) => /<span class="toggle-title">([^<]+)<\/span>/.exec(l)?.[1] ?? "");
   assert.deepEqual(heads, ["Antigravity (Google)", "Team briefing", "Hand a chat's plan to its workers"]);
@@ -215,11 +215,11 @@ test("item 21: each Features part is its switch's own group — the label is dra
   );
   for (const label of heads) assert.equal(out.split(`<span class="toggle-title">${label}</span>`).length - 1, 1, `the switch label "${label}" is drawn once, never again as a row inside the group`);
   assert.deepEqual(
-    legends.map((l) => /<span class="scope">([^<]+)<\/span>/.exec(l)?.[1] ?? ""),
+    legends.map((l) => /<span class="settings-scope">([^<]+)<\/span>/.exec(l)?.[1] ?? ""),
     ["This host", "This computer", "This computer"],
     "the where tags derive from the declarations' stores: Antigravity on this host, team briefing and plan hand-off on this computer",
   );
-  assert.match(out, /<span class="sec-scope scope" data-when><\/span>/, "the section mixes two places: no section tag");
+  assert.match(out, /<span class="settings-scope" data-when><\/span>/, "the section mixes two places: no section tag");
   assert.ok(!JSON.stringify(PAGE).includes("This host") && !JSON.stringify(PAGE).includes("This computer"), "no hand-typed where word on the page");
 });
 
@@ -255,7 +255,7 @@ test("a failed read shows the load error with Try Again, which reads the switche
   assert.match(failed, /Nothing was changed\./, "the screen's own unchanged words");
   assert.ok(!failed.includes("boom"), "the banner never says the server's error text (kit item 118)");
   assert.match(failed, /<button type="button" class="button button-sm">Try Again<\/button>/);
-  assert.ok(failed.indexOf("frame:experimental#load-error") < failed.indexOf('<section class="sec"'), "the failed-read banner sits at the top, before the sections");
+  assert.ok(failed.indexOf("frame:experimental#load-error") < failed.indexOf('<section class="form-section"'), "the failed-read banner sits at the top, before the sections");
   s.readFails = false;
   tryAgain(form)();
   for (let i = 0; i < 20 && !form.loaded(); i++) await new Promise((r) => setTimeout(r, 0));
@@ -335,7 +335,7 @@ test("Antigravity Account shows inside Features by the saved value, never by the
     stored = true;
     await experimentalForm.load();
     const on = render(experimentalForm);
-    assert.match(on, /<div class="cluster"><button type="button" class="button button-ghost" data-local="Antigravity Account">Antigravity Account<\/button><\/div>/, "shown once saved on, inside Features");
+    assert.match(on, /<div class="form-actions"><button type="button" class="button" data-local="Antigravity Account">Antigravity Account<\/button><\/div>/, "shown once saved on, inside Features");
     assert.ok(on.indexOf("Antigravity Account") > on.indexOf("experimental.antigravity") && on.indexOf("Antigravity Account") < on.indexOf("Team briefing"), "under the Antigravity switch");
   } finally {
     experimentalForm.reset();

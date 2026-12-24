@@ -111,10 +111,10 @@
   },
   "§app.web-search/settings": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "3c3eb9ac2c38203de5576d777444deb5157d7a1271bcf7d3de784fed25c9294a",
-    "wordsSha256": "07d4ddd14fa835677de81ec926f299add5fba7e7835f6d9881a14cfa5232f71a",
+    "at": "2026-12-22T17:46:34.729Z",
+    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
+    "recordSha": "8db768415ae84a0cb693cbc4e1049e7583d4da67252878679d96ef931a1d637b",
+    "wordsSha256": "239b17e0b0bde4b48a831ddb7ba53e59a1bfbcfe9b2eaa6a5d1e4a9575497f77",
     "files": [
       {
         "path": "docs/commands.md",
@@ -169,22 +169,22 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
       },
       {
         "path": "src/components/SearchSettings.css",
         "state": "present",
-        "sha256": "28c12d9aafb2b1c6de45b3b8efaf3e8f9b8743edde3edb7d21ea1ed695964c5b"
+        "sha256": "9e3a8598e3818006124e0ef18d19264fb740900ff40f0a84ef2b51823f743928"
       },
       {
         "path": "src/components/SearchSettings.tsx",
         "state": "present",
-        "sha256": "c595eae87ed1aba6f9478a72d60f2631fbd3ce8c329f60793f71f01105a13a9f"
+        "sha256": "2770d7cd52bd01a2ea42dfb22d0b30607fdbbc317dc7be221a692f15010c59fa"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+        "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4"
       },
       {
         "path": "src/lib/api.ts",
@@ -207,6 +207,11 @@
         "sha256": "bc12c7fcc3fc83df274178675c826bc927a8f3198295606159220b7b73ecad42"
       },
       {
+        "path": "src/lib/settings-kit-search.test.ts",
+        "state": "present",
+        "sha256": "05fe72eaafde7e8b9cec225ed75dba7e61cc6a29ac7940dac99646d0c9d7c1ce"
+      },
+      {
         "path": "src/lib/settings-nav.test.ts",
         "state": "present",
         "sha256": "7dd385cc2059f7c52487724a891fc80083c705950ed6a0db23409d37282c559d"
@@ -222,6 +227,6 @@
         "sha256": "d069ed4583b9b0fef62f839f37d55c983337fed06ffd1b73b31b645ea89bc637"
       }
     ],
-    "note": "Added the overall reading, counts line, headed counts and Stored in with Copy Path; checked against src/lib/search-settings.ts (overallReading, tallyLine), src/components/SearchSettings.tsx and src/lib/settings-pages/search.ts at 1c6450662, test src/lib/search-settings.test.ts; review screen-search.md rounds 1-3."
+    "note": "Compared SearchSettings.tsx: Try Again in the state row, the shortened path shown and copied. settings-kit-search.test.ts passes."
   }
 }

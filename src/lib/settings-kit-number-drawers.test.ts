@@ -150,7 +150,7 @@ test("item 70: PageView routes a number row with copy.unlimited to rowDrawers.nu
     "no silent plain number row for a row asking ∞ Unlimited: the missing drawer names the prop and the setting",
   );
   const out = html(() => num.PageView({ page, forms: [form], words: num.words, rowDrawers: num.rowDrawers }));
-  assert.match(out, /<div class="num-line" data-item="overseer\.pair-notes#unlimited">/, "the row is drawn by NUMBER_ROW_DRAWER with its mark");
+  assert.match(out, /<div class="form-number" data-item="overseer\.pair-notes#unlimited">/, "the row is drawn by NUMBER_ROW_DRAWER with its mark");
   assert.match(out, /<button type="button" class="button limit-inf" aria-pressed="true" title="Unlimited"/, "stored null shows the button pressed");
   assert.match(out, /placeholder="No limit"/, "the box reads No limit while null");
   assert.match(out, /<span class="visually-hidden">Unlimited: Notes each way, per pairing<\/span>/);

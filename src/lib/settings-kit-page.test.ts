@@ -217,27 +217,27 @@ test("item 21: a { switch } group draws the switch row once in its legend with i
   const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, rowDrawers: { group: groupDrawer.GROUP_DRAWER } }));
   const out = draw();
   assert.equal(out.split('data-item="experimental.team-briefing"').length - 1, 1, "the switch is drawn once, in its group's legend, never also as a row inside the group");
-  const legends = [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => m[0]);
+  const legends = [...out.matchAll(/<legend class="form-legend">([\s\S]*?)<\/legend>/g)].map((m) => m[0]);
   const team = legends.find((l) => l.includes("experimental.team-briefing")) ?? "";
-  assert.match(team, /<div class="field setrow row-switch" data-item="experimental\.team-briefing"[^>]*>/);
+  assert.match(team, /<div class="field form-switch row-switch" data-item="experimental\.team-briefing"[^>]*>/);
   assert.match(team, /<span class="toggle-title">[\s\S]*Team briefing/);
   assert.match(team, /role="switch"/);
   assert.match(team, /A new team's members start with their role and nothing to do\./, "the switch's copy hint draws in the legend");
-  assert.match(team, /<span class="scope">This computer<\/span>/, "the group's derived where tag sits beside its legend");
+  assert.match(team, /<span class="settings-scope">This computer<\/span>/, "the group's derived where tag sits beside its legend");
   assert.ok(out.includes('<p class="field-hint">Shared line for the group.</p>'), "the group's own hint stays under the legend");
   assert.match(out, /data-item="experimental\.briefing-mode"/, "the group body draws under the head");
   assert.match(out, /Antigravity switch hint\./);
   assert.match(out, /Google can suspend access\./, "the row's notes draw");
   const antigravity = legends.find((l) => l.includes("Antigravity")) ?? "";
   assert.match(antigravity, /Antigravity \(Google\)/);
-  assert.match(antigravity, /<span class="scope">This host<\/span>/);
+  assert.match(antigravity, /<span class="settings-scope">This host<\/span>/);
   const mixed = legends.find((l) => l.includes("Mixed places")) ?? "";
   assert.ok(mixed.length > 0);
-  assert.doesNotMatch(mixed, /class="scope"/, "items that disagree on the place draw no tag");
-  assert.match(out, /<span class="sec-scope scope" data-when><\/span>/, "the section mixes two places: no section tag");
+  assert.doesNotMatch(mixed, /class="settings-scope"/, "items that disagree on the place draw no tag");
+  assert.match(out, /<span class="settings-scope" data-when><\/span>/, "the section mixes two places: no section tag");
 });
 
-test("item 21: a section's where tag draws in sec-scope, follows the live syncing answer, and is omitted when the screen head says the same place", async () => {
+test("item 21: a section's where tag draws in settings-scope, follows the live syncing answer, and is omitted when the screen head says the same place", async () => {
   const { s, t } = fakeServer({ "general.chat-homes": [], "general.agent-cpu": 2, "general.summary-line": false });
   const form = createForm(specOf(["general.chat-homes", "general.agent-cpu", "general.summary-line"], "immediate", s), t, plainCells, { available: () => true });
   await form.load();
@@ -251,18 +251,18 @@ test("item 21: a section's where tag draws in sec-scope, follows the live syncin
   const draw = (syncing?: (c: "settings" | "themes" | "extensions" | "logins") => boolean) =>
     html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, ...(syncing ? { syncing } : {}) }));
   const unsynced = draw();
-  assert.match(unsynced, /<span class="sec-scope scope" data-when>This host<\/span>/, "chat-homes and agent-cpu are both on this host, neither synced");
-  assert.match(unsynced, /<span class="sec-scope scope" data-when>This browser<\/span>/);
+  assert.match(unsynced, /<span class="settings-scope" data-when>This host<\/span>/, "chat-homes and agent-cpu are both on this host, neither synced");
+  assert.match(unsynced, /<span class="settings-scope" data-when>This browser<\/span>/);
   const synced = draw((c) => c === "settings");
-  assert.match(synced, /<span class="sec-scope scope" data-when><\/span>/, "web syncs and agent-cpu does not: the Host section's items disagree on synced");
-  assert.match(synced, /<span class="sec-scope scope" data-when>This browser<\/span>/);
+  assert.match(synced, /<span class="settings-scope" data-when><\/span>/, "web syncs and agent-cpu does not: the Host section's items disagree on synced");
+  assert.match(synced, /<span class="settings-scope" data-when>This browser<\/span>/);
   // A screen whose head says the same place suppresses the section's tag: Search's one setting is on This host.
   const { s: ss, t: tt } = fakeServer({ "search.local-service": false });
   const sform = createForm(specOf(["search.local-service"], "immediate", ss), tt, plainCells);
   await sform.load();
   const searchPage: Page<"search"> = { screen: "search", sections: [{ id: "service", title: "Local search service", items: [{ row: "search.local-service" }] }] };
   const searchOut = html(() => kit.PageView({ page: searchPage, forms: [sform], words: { readFailed: "Couldn't read." } }));
-  assert.match(searchOut, /<span class="sec-scope scope" data-when><\/span>/, "the head already says This host: the section adds no tag");
+  assert.match(searchOut, /<span class="settings-scope" data-when><\/span>/, "the head already says This host: the section adds no tag");
 });
 
 test("item 59: a titled section draws its live suffix view inside the same heading; no title, no suffix; a missing view throws", async () => {
@@ -363,11 +363,11 @@ test("an immediate form says a failed change on its row (<id>#failed) and draws 
 test("a titled section's heading draws its mark frame:<screen>#section-<id>; an untitled section draws no heading mark (item 30)", async () => {
   const { form } = await staged();
   const out = render(ALIGN, form);
-  assert.match(out, /<h3 class="sec-title" id="settings-alignment-choices-title" data-item="frame:alignment#section-choices" tabindex="-1">Plan choices<\/h3>/);
+  assert.match(out, /<h3 class="form-title" id="settings-alignment-choices-title" data-item="frame:alignment#section-choices" tabindex="-1">Plan choices<\/h3>/);
   const untitled: Page<"alignment"> = { screen: "alignment", sections: [{ id: "opening", items: [{ row: "alignment.visuals" }] }] };
   const bare = render(untitled, form);
   assert.doesNotMatch(bare, /frame:alignment#section-opening/, "an untitled section has no heading to mark");
-  assert.doesNotMatch(bare, /<h3 class="sec-title"/);
+  assert.doesNotMatch(bare, /<h3 class="form-title"/);
 });
 
 test("no answer at all (a fetch TypeError): the banners say Sova's own words, never the browser's \"Failed to fetch\"", async () => {
@@ -665,6 +665,19 @@ test("item 132: the page's reading line goes to the first section that isn't hid
   assert.equal((out.match(/Not read yet\./g) ?? []).length, 1, "the reading line draws once, in the first shown section");
   const shownSec = /<section[^>]*data-section="shown"[\s\S]*?<\/section>/.exec(out)?.[0] ?? "";
   assert.match(shownSec, /id="settings-alignment-not-read"/, "the reading line sits in the shown section's head");
+});
+
+test("the reading line stands beside a title: an untitled first section right above a titled one hands it on, one above another untitled keeps it", () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  const lineIn = (second: { title?: string }): string => {
+    const page: Page<"alignment"> = { screen: "alignment", sections: [{ id: "top", items: [{ row: "alignment.visuals" }] }, { id: "next", ...second, items: [{ row: "alignment.visuals" }] }] };
+    const out = render(page, form, { readFailed: "Couldn't read it." });
+    assert.equal((out.match(/Not read yet\./g) ?? []).length, 1);
+    return /<section[^>]*data-section="(\w+)"(?:(?!<\/section>)[\s\S])*Not read yet\./.exec(out)?.[1] ?? "";
+  };
+  assert.equal(lineIn({ title: "Next" }), "next");
+  assert.equal(lineIn({}), "top");
 });
 
 test("item 74: Page.introView draws the named view's text inside frame:<screen>#intro in place of intro; a missing view throws", async () => {

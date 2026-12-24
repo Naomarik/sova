@@ -1573,7 +1573,7 @@ async function recordApprovals(root: string, grants: StoredGrant[]): Promise<{ d
     if (g.setting === "profile") {
       const p = await findProfile({ source: "project", id }, root);
       if (!p) throw new OrgError(`The profile ${id} isn't in the project's files any more.`, 409);
-      approveProfile(p, (g.pin as Pick<Profile, "grant" | "overseerMayStart">) ?? p);
+      approveProfile(p, (g.pin as Pick<Profile, "grant">) ?? p);
       done.push(p.key);
     } else if (g.setting === "schedule") {
       const keeper = scheduleKeeper();

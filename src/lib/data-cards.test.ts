@@ -123,6 +123,9 @@ test("buttons, answered: no buttons and no waiting line, only the card's answer 
   const html = clean(renderToString(() => solid.createComponent(TranscriptCard as never, { item: {}, value: card } as never)));
   assert.doesNotMatch(html, /<button/);
   assert.match(text(html), /Deploy step You chose Deploy Now$/);
+  // Anyone else's answer names what they are first, so a chat called "you" never reads as the user.
+  const theirs = { ...card, answer: { ...card.answer, by: 'the chat "you"' } };
+  assert.match(text(clean(renderToString(() => solid.createComponent(TranscriptCard as never, { item: {}, value: theirs } as never)))), /Deploy step the chat "you" chose Deploy Now$/);
   // Before the answer, the same card shows its buttons where it can be pressed.
   const open = draw({ draws: "buttons", data, answer: { press() {}, canAct: () => true } });
   assert.match(open, /data-offer-button="0">Deploy Now<\/button>/);

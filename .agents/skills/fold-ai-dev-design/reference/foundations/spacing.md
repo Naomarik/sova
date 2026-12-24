@@ -12,7 +12,7 @@ A 4px base and nine steps. This is a compact ops tool: surfaces live in space-2 
 | `.stack-2 / .stack-5` | Tighter / looser column | 8px / 24px |
 | `.cluster` | Horizontal wrap at `--space-2` | Buttons, chips |
 | `.spread` | Space-between row | Title + action |
-| `.page` | Centered page box | `--page-max` + `--space-4` gutter |
+| `.page` | Centered page box | `--page-max` + `--space-4` gutter. No rule in the app: a screen there fills its pane |
 
 ## Tokens used
 

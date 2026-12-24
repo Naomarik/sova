@@ -285,7 +285,7 @@ export const PROFILES_STATES: R1States = {
   "models: team role blank": state([], (form) => {
     withRow(form);
     form.part("profiles.helpers" as never, teamRolePart("mine", "coordinator") as never).input("   ");
-    return { openRows: ["coordinator", "monitor"] };
+    return { openRows: ["coordinator", "monitor", "fold-coordinator", "fold-monitor"] };
   }),
   "models: team role no name, instructions set": state([], (form) => {
     withRow(form);

@@ -16,8 +16,9 @@
 // waiting, HOOK_BUDGET runs per HOOK_WINDOW_MS per hook, in each chat (checked when a run would start; over it
 // the run is dropped, never saved), each hook's own time limit, and COMMANDS_RUNNING_MAX commands running per chat.
 import { toolsHashOf } from "../pi-config/extensions/mode/project-discovery.ts";
-import { approvalRootOfDir, projectRootForDir } from "./modes/personal";
-import { formatToolRun, runProjectTool, toolTimeoutMs, type ProjectToolRun } from "../pi-config/extensions/mode/project-tools.ts";
+import { ownerRefusal, ownerStateForCall } from "./modes/extension-modes";
+import { approvalRootOfCopy, projectRootForCopy } from "./modes/personal";
+import { formatToolRun, runProjectTool, sameToolForm, toolTimeoutMs, type ProjectToolRun } from "../pi-config/extensions/mode/project-tools.ts";
 import type { ProjectHookEvent, ProjectModeHook, ProjectModeRef, ProjectModeSnapshot } from "../shared/project-modes";
 import type { ModeCommandOutcome, ModeCommandResult } from "../shared/protocol";
 
@@ -134,20 +135,33 @@ export class ModeActions {
     return copy && copy.id === modeId ? copy : null;
   }
 
-  /** Why `what` of this copy must not run now, or null (the one gate, every run). */
-  refusal(copy: ProjectModeSnapshot, what: string, kind: "command" | "hook"): string | null {
+  /**
+   * The version of `copy` to run now: itself, or for a mode an extension brings the approved one its extension has at
+   * this moment (§chat.mode-menu/extension-mode-owner: a saved copy is never enough), or why there is none.
+   */
+  private async versionNow(copy: ProjectModeSnapshot, what: string): Promise<{ now: ProjectModeSnapshot; moved?: () => string | null } | { refused: string }> {
+    if (!copy.owner) return { now: copy };
+    const at = await ownerStateForCall(copy);
+    return at.state === "on" || at.state === "replaced" ? { now: at.copy, ...(at.moved ? { moved: at.moved } : {}) } : { refused: ownerRefusal(what, copy.id, at)! };
+  }
+
+  /** Why `what` of this copy must not run now, or null (the one gate, every run). `now`: the version versionNow gave. */
+  refusal(copy: ProjectModeSnapshot, what: string, kind: "command" | "hook", now: ProjectModeSnapshot = copy): string | null {
     const ref = this.host.projectOn().find((r) => r.id === copy.id);
-    if (!ref || ref.sha !== copy.sha) return `${what} wasn't run: project mode ${copy.id} is off in this chat.`;
+    // An extension's mode may have moved to its update since this run was scheduled: it is the same mode, still on.
+    const same = ref !== undefined && (ref.sha === copy.sha || (copy.owner !== undefined && this.host.copies().get(ref.sha)?.owner?.ext === copy.owner.ext));
+    if (!same) return `${what} wasn't run: project mode ${copy.id} is off in this chat.`;
     const notHere = this.host.notHere();
     if (notHere) return `${what} wasn't run: ${notHere}`;
     if (this.host.sandboxOn()) return `${what} wasn't run: project mode programs don't run while the sandbox is on. Turn the sandbox off to use ${copy.id}'s ${kind}s.`;
     // A personal mode's approvals are kept for the user's folder, a project mode's for its checkout.
-    const root = approvalRootOfDir(copy.dir);
-    if (kind === "hook" ? !this.host.approvedByUser(root, copy.id, copy.toolsHash) : !this.host.approved(root, copy.id, copy.toolsHash))
+    const root = approvalRootOfCopy(copy);
+    if (kind === "hook" ? !this.host.approvedByUser(root, copy.id, now.toolsHash) : !this.host.approved(root, copy.id, now.toolsHash))
       return kind === "hook"
         ? `${what} wasn't run: ${copy.id}'s hooks need your own approval in the mode menu.`
         : `${what} wasn't run: this version of ${copy.id} isn't approved. Approve it in the mode menu.`;
-    if (toolsHashOf(copy.dir, copy.tools, { commands: copy.commands, hooks: copy.hooks }) !== copy.toolsHash)
+    // An extension's version was just read with its hash, and its own code judged beside it.
+    if (copy.owner ? now === copy : toolsHashOf(copy.dir, copy.tools, { commands: copy.commands, hooks: copy.hooks }) !== copy.toolsHash)
       return `${what} wasn't run: the files of ${copy.id} changed since it was approved. Approve ${copy.id} again in the mode menu.`;
     return null;
   }
@@ -168,10 +182,14 @@ export class ModeActions {
     if (this.disposed) return { ok: false, status: 409, error: `${id} wasn't run: the chat is closing.` };
     const copy = this.onCopy(modeId);
     if (!copy) return { ok: false, status: 409, error: `${id} wasn't run: project mode ${modeId} is off in this chat.` };
-    const command = copy.commands?.find((c) => c.name === name);
-    if (!command) return { ok: false, status: 404, error: `${modeId} has no command ${name}.` };
-    const refused = this.refusal(copy, id, "command");
+    const shown = copy.commands?.find((c) => c.name === name);
+    if (!shown) return { ok: false, status: 404, error: `${modeId} has no command ${name}.` };
+    const version = await this.versionNow(copy, id);
+    if ("refused" in version) return { ok: false, status: 409, error: version.refused };
+    const refused = this.disposed ? `${id} wasn't run: the chat is closing.` : this.refusal(copy, id, "command", version.now);
     if (refused) return { ok: false, status: 409, error: refused };
+    const command = version.now === copy ? shown : version.now.commands?.find((c) => sameToolForm(c, shown));
+    if (!command) return { ok: false, status: 409, error: `${id} wasn't run: its extension was updated and this command changed. This chat has the new one from its next turn.` };
     if (this.commandsRunning >= COMMANDS_RUNNING_MAX)
       return { ok: false, status: 429, error: `${id} wasn't run: ${COMMANDS_RUNNING_MAX} mode commands of this chat are already running. Try again when one finishes.` };
     const cwd = this.host.cwd();
@@ -181,7 +199,7 @@ export class ModeActions {
     this.commandAborts.add(abort);
     try {
       const timeoutMs = toolTimeoutMs(command);
-      const run = await this.run({ dir: copy.dir, modeId, projectRoot: projectRootForDir(copy.dir, cwd), cwd, tool: command, args: args ?? {}, signal: abort.signal, env: this.env });
+      const run = await this.run({ dir: version.now.dir, modeId, projectRoot: projectRootForCopy(copy, cwd), cwd, tool: command, args: args ?? {}, signal: abort.signal, env: this.env, moved: version.moved });
       if (run.spawnError) return { ok: false, status: 409, error: `${id} wasn't run: ${run.spawnError}.` };
       return { ok: true, result: resultOf(id, run, formatToolRun(run, timeoutMs)) };
     } finally {
@@ -253,12 +271,17 @@ export class ModeActions {
   }
 
   /** One scheduled run (h.running is already set): the gate and the budget, then the program. */
-  private async start(copy: ProjectModeSnapshot, hook: ProjectModeHook, h: HookState, ev: { event: ProjectHookEvent; at: number }): Promise<void> {
+  private async start(copy: ProjectModeSnapshot, declared: ProjectModeHook, h: HookState, ev: { event: ProjectHookEvent; at: number }): Promise<void> {
     const what = `${copy.id} hook on ${ev.event}`;
     try {
       if (this.disposed) return;
-      const refused = this.refusal(copy, what, "hook");
+      const version = await this.versionNow(copy, what);
+      if ("refused" in version) return this.log(version.refused);
+      if (this.disposed) return;
+      const refused = this.refusal(copy, what, "hook", version.now);
       if (refused) return this.log(refused);
+      const hook = version.now === copy ? declared : version.now.hooks?.find((x) => x.on === declared.on && JSON.stringify(x.command) === JSON.stringify(declared.command));
+      if (!hook) return this.log(`${what} wasn't run: its extension was updated and this hook changed`);
       const t = this.now();
       if (this.inWindow(h, t) >= HOOK_BUDGET) {
         if (!h.loggedSkip) this.log(`${what}: skipped, it ran ${HOOK_BUDGET} times in ${HOOK_WINDOW_MS / 60_000} minutes`);
@@ -270,7 +293,7 @@ export class ModeActions {
       h.starts.push(t);
       h.abort = new AbortController();
       const input = { event: ev.event, sessionId: this.host.sessionId(), at: ev.at, mode: copy.id };
-      const run = await this.run({ dir: copy.dir, modeId: copy.id, projectRoot: projectRootForDir(copy.dir, cwd), cwd, tool: hook, args: input, hookEvent: ev.event, signal: h.abort.signal, env: hookEnv(this.env) });
+      const run = await this.run({ dir: version.now.dir, modeId: copy.id, projectRoot: projectRootForCopy(copy, cwd), cwd, tool: hook, args: input, hookEvent: ev.event, signal: h.abort.signal, env: hookEnv(this.env), moved: version.moved });
       if (run.spawnError) this.log(`${what} didn't run: ${run.spawnError}`);
       else if (run.timedOut) this.log(`${what} stopped at its ${hook.timeoutS} s limit`);
       else if (run.aborted) this.log(`${what} stopped: the chat closed`);
@@ -282,7 +305,7 @@ export class ModeActions {
       const next = h.pending;
       h.pending = null;
       // The waiting run passes the gate and the budget again when it would start; over the budget it is dropped.
-      if (next && !this.disposed) this.defer(() => void this.start(copy, hook, h, next));
+      if (next && !this.disposed) this.defer(() => void this.start(copy, declared, h, next));
       else h.running = false;
     }
   }

@@ -190,6 +190,7 @@ at the tool-call's position. A result with no matching call gets its own card wi
   | No result yet and the session is streaming | `.chip.chip-accent.chip-live` "Running" |
   | Result is OK | `.chip.chip-success` "Done" |
   | Result is an error (`isError` in `raw`) | `.chip.chip-error` "Failed" |
+  | An extension refused the edit before it was made | `.chip.chip-warn` "Refused", and under the row "Refused by {extension title}", its reason and, while that extension can still refuse edits, **Allow Once** (§app.extensions/edit-refused) |
   | No result and the session is not streaming | `.chip` "No result" (neutral) |
 
 - **Errors.** Label the output section "Error" instead of "Output" and add
@@ -542,7 +543,8 @@ took back (§chat.transcript/send-while-starting). A
 `Sending…` row and a delivered row draw no Remove at all, not even a disabled one. A message the
 server holds behind a turn (a playbook's follow-up, a steer waiting behind one) turns `Queued` and
 gets its Remove when the server says so. All of this holds in every chat: pi, Claude Code, workers,
-team members.
+team members. As the user decided, a `Queued` row in the Lookbook's two chats has this Remove too, with
+one difference: there it puts words you typed in the box back in it (§chat.design-mode/waiting-messages).
 
 **The live transcript keeps the session file's order at every moment.** A message waiting to be
 taken sits below everything the agent has done so far in the turn. When the agent takes it, its row
@@ -907,7 +909,7 @@ virtualized.
 - **Nothing built is virtualized.** A built row stays in the page, so `Ctrl+F`, screen readers
   and text selection reach every row built so far: the newest 400 or so, and every row the
   reader has scrolled up to or a jump has built. A row held but not built, or not fetched, is not
-  in the page, so the browser's own find does not reach it; the Timeline, the outline's Jump to
+  in the page, so the browser's own find does not reach it; the Timeline, the Gallery's Show in Chat, the outline's Jump to
   Message, Open in Session, the waiting dialog's Show in Chat and a card reference still reach every row on the
   branch, since each jump builds (and if need be fetches) its target first (below). A row off
   screen is skipped by layout and paint
@@ -928,7 +930,7 @@ virtualized.
 - **Jumps build their target first.** Whether an entry can be jumped to is asked of the rows the
   thread renders, not of what is built. Every jump builds the rows down from its target if the
   fill hasn't reached it, then lands on it and tints it (§chat.timeline/jumping): a Timeline
-  input row, the outline's Jump to Message, Open in Session, and a
+  input row, the Gallery's Show in Chat, the outline's Jump to Message, Open in Session, and a
   switch back (below). A jump to a row the list doesn't hold, while the branch has rows above
   the list, fetches every row down to it in one request and then lands; nothing is said while it
   waits, and a slow fetch shows the top edge's bar (above). A newer jump replaces a waiting one. "Isn't in
@@ -1004,7 +1006,11 @@ A jump lands at once, with no smooth scroll: its row is put in the middle of the
 there, to the pixel, while the rows around it are first drawn at their real heights, so it never
 moves once it is on screen; the hold ends once nothing has moved for a moment, or at the reader's
 own scroll, wheel, touch, press or key. A jump to a row not built yet builds a few rows above it
-too, so it can sit in the middle; one that is the first row the list holds sits at the top. A
+too, so it can sit in the middle; one that is the first row the list holds sits at the top. Show in
+Chat from the Gallery (§chat.timeline/jumping) puts and holds the item itself, a picture, a drawing or
+a step, not its row, once whatever hid it is open: in the middle, or by its top when it is taller than
+the view. It is held longer, for as long as a drawing above it is still loading (10 seconds at most), and
+as it grows it stays whole in the view when the view can hold it. A
 jump stops following and never turns it back on, even when it lands at the end
 (§chat.transcript/turn-end-keeps-reader).
 
@@ -1020,7 +1026,8 @@ what it did before.
   when the browser offers it, and compress each message of 1 KB or more on its own (no context
   carried between messages, either way); smaller ones, the streaming deltas, go as they are. A
   client that doesn't offer it gets uncompressed frames.
-- **REST.** Every `/api/` response of a compressible type (JSON, text) is gzip- or
+- **REST.** Every `/api/` response of a compressible type (JSON, text), and every design file under `/design/`
+  (§app.extensions/design-css), is gzip- or
   deflate-encoded when the request's `Accept-Encoding` allows it, and says so with
   `Content-Encoding` and `Vary: Accept-Encoding`; without it, the response is unencoded. Images,
   event streams, partial content and anything already encoded pass as they are.
@@ -1360,7 +1367,8 @@ waits through a drop (§chat.composer/disabled-states).
   tab still on it puts each waiting message's text back into
   the composer, its row leaves the thread, and "This chat didn't start." shows
   (§chat.transcript/states). A connection that closes for good before it ever opened hands its
-  waiting messages back to the composer the same way. Nothing sends it again on its own: sending
+  waiting messages back to the composer the same way, and so does one that ends before the chat's `hello`. Stop goes with those rows, unless a
+  reply is under way or another message is still on its way. Nothing sends it again on its own: sending
   again is the person's.
 - **A slash command shows once the chat has listed its commands.** A message starting with `/`
   sent before the chat has listed its commands (they come just after its `hello`) goes to the
@@ -2132,6 +2140,37 @@ it is on disk now, its front matter left out.
 - **Not cached, not pre-read.** Nothing is read until a name is pressed, and each press reads the
   file again.
 
+## §chat.transcript/gallery-open-file — Reading a document from the Gallery
+
+Pressing a text document in the Gallery's Files (§app.subagents-pane/gallery-tab) opens it in the
+reading window (§app/markdown-viewer) by its type, as it is on disk now.
+
+- **What opens.** Markdown, plain text and CSV. The window's title is the file's name, its subtitle the
+  full path. A PDF, an office file, audio, video or an HTML document doesn't open in Sova: pressing its
+  row is Show in Chat, and Copy Path gives its path.
+- **Only the chat's own files.** The server (`GET /api/sessions/file`, the command `session.file`) gives
+  a file's text only when this chat used it: a file its agent read, wrote or edited, successfully, on
+  the chat's current branch, or one your own message names. A path only a reply, a tool's output, a
+  worker's report or another session's message names is refused, in one sentence whether or not it
+  exists. A document the agent only read may open this way even where the Gallery doesn't list it. A link
+  opens only when it leads to a place inside the chat's folder or to another file the chat used; a
+  folder that is itself a link, outside the chat's folder, is followed.
+- **Closed names.** The deny list of §app.spec-lookup/code-read (credentials, `.git`, names that suggest
+  a secret) holds even for a file the chat used. Inside the chat's folder it judges the path below that
+  folder, and the project's own top-level `.sova` is let in; what the chat's folder and the folders
+  above it are called closes nothing, unless one is exactly a credential folder (`.ssh`, `.aws`,
+  `secrets` and the like). Outside the chat's folder it judges the whole path. The place a link really
+  leads to is judged the same way, by its whole path when the link itself is outside the chat's folder. A line shaped like a key reads `[hidden]`.
+- **Refusals.** A file that no longer exists, one over 1 MB, one that isn't text, and one the chat never
+  used are each refused. In a compressed chat a document kept in the chat's own folder of files says it
+  was compressed with the chat, and asks you to Unarchive to open it. Whatever goes wrong is a toast
+  that starts "Couldn't open that file." and gives the reason; the window doesn't open.
+- **Another computer's files.** A chat whose files are on another computer, a linked computer's chat or
+  one working on an ssh target, opens none: pressing a document there is Show in Chat. The request is
+  refused too, by the computer asked to pass it on and by the one that holds the file.
+- **Read only when pressed.** Nothing is read until a row is pressed, and each press reads the file
+  again. Opening never changes the file.
+
 ## §chat.transcript/empty-worktrees — The worktrees line under a new session
 
 A new session's empty state (the "Empty (new session)" row of States, above) ends, below its
@@ -2252,7 +2291,7 @@ one control per RUN on the rail and one control per STEP on the row, and neither
 
 Folded, the run draws as that one line: the caret and a count — `{n} steps`, and `· {m} failed` when
 any step failed — in `--fs-caption` `--color-ink-2`, and no rail, no rows. Clicking the caret, or
-that line, opens the run again. A run of one step has nothing to fold and draws no control.
+that line, opens the run again; so does the Gallery's Show in Chat for a step inside it (§chat.timeline/jumping). A run of one step has nothing to fold and draws no control.
 
 The type is the mono step: a step's line is `--fs-mono` (its name `--fw-semibold`
 in `--color-ink`, its argument `--color-ink-muted`), and its status is the chip's word and dot

@@ -47,7 +47,7 @@ await warmClaudeCodeProvider(await getModelRuntime(), agentDir);
 after(() => disposeAllChats());
 
 const OPUS = "claude-code-cli/claude-opus-5-5";
-const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true };
+const half = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 } };
 writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ version: 1, profiles: [
   { ...half, id: "claude", label: "Claude", model: OPUS, mode: "delegate", minorModes: ["align", "spec"] },
   { ...half, id: "plain", label: "Plain", model: "mock/m1" },
@@ -70,7 +70,7 @@ async function seen(path: string): Promise<string[]> {
 }
 const NAMES: Record<string, Automation["settings"]> = { nothing: {}, "a mode": { mode: "normal" }, "add-ons": { minorModes: ["vis"] } };
 async function ran(settings: Automation["settings"], folder = cwd): Promise<string> {
-  const a: Automation = { id: "nightly", label: "Nightly", when: "every 6h", triggers: [], playbook: "nightly", session: "long-running", settings: { model: "mock/m1", ...settings }, permissions: { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false } };
+  const a: Automation = { id: "nightly", label: "Nightly", when: "every 6h", triggers: [], playbook: "nightly", session: "long-running", settings: { model: "mock/m1", ...settings }, permissions: { remove: [], grant: [], oneAtATime: false, limits: { ...DEFAULT_LIMITS } } };
   const r = await createAutomationSession(request, folder, a, "Go.", "Nightly (automation)");
   assert.ok(r.ok, JSON.stringify(r));
   return r.path;
@@ -124,13 +124,13 @@ test("a person's and an Overseer's start on the same refused default keep its mo
   }
 });
 
-// A default that gives a new chat only its modes, model and effort, and helpers.
-const PARTLY = { ...half, label: "House", model: "mock/m2", thinking: "high", mode: "delegate", minorModes: ["align"], subagents: "claude" };
+// A default that gives a new chat only its modes, model and effort, and helpers: its session power isn't approved.
+const PARTLY = { ...half, grant: ["sessions.read"], label: "House", model: "mock/m2", thinking: "high", mode: "delegate", minorModes: ["align"], subagents: "claude" };
 const project = join(root, "project");
 mkdirSync(join(project, ".git"), { recursive: true });
 mkdirSync(join(project, ".sova", "profiles"), { recursive: true });
 writeFileSync(join(project, ".sova", "profiles", "ours.json"), JSON.stringify({ ...PARTLY, id: "ours" }));
-for (const [id, run] of Object.entries({ powered: { permissions: { remove: [], grant: [], oneAtATime: false, limits: {}, overseerMayStart: false } }, plainrun: { where: "new-chat" } })) {
+for (const [id, run] of Object.entries({ powered: { permissions: { remove: [], grant: [], oneAtATime: false, limits: {} } }, plainrun: { where: "new-chat" } })) {
   const dir = join(agentDir, "sova", "playbooks", id);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "PLAYBOOK.md"), `---\ntitle: ${id}\n---\nGo.\n`);

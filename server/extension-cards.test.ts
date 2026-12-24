@@ -88,14 +88,14 @@ describe("a key and whose cards", () => {
   test("it answers only its own cards, and never a button that acts", async () => {
     const s = fresh();
     const theirs = await cards.raiseCard({ path: s.path, type: "beta.ask", data: question, by: key("beta") });
-    await assert.rejects(cards.answerCard({ path: s.path, card: theirs.id, answer: { option: 0 }, by: "alpha", via: "at-once", extensionKey: "alpha" }), /answers only its own cards/);
+    await assert.rejects(cards.answerCard({ path: s.path, card: theirs.id, answer: { option: 0 }, by: key("alpha"), via: "at-once", extensionKey: "alpha" }), /answers only its own cards/);
     const acting = await cards.raiseCard({ path: s.path, type: "alpha.go", data: { title: "Go?", buttons: [{ label: "Land", does: { kind: "send", text: "land it" } }] }, by: key("alpha") });
-    await assert.rejects(cards.answerCard({ path: s.path, card: acting.id, answer: { button: 0 }, by: "alpha", via: "at-once", extensionKey: "alpha" }), /Only the user presses a button that acts/);
+    await assert.rejects(cards.answerCard({ path: s.path, card: acting.id, answer: { button: 0 }, by: key("alpha"), via: "at-once", extensionKey: "alpha" }), /Only the user presses a button that acts/);
     const after = (await cards.sessionCardsAt(s.path)).cards.find((c) => c.id === acting.id);
     assert.equal(after?.answer, undefined, "refused: nothing was recorded");
     assert.equal(requests.length, 0, "and nothing went out");
     const plain = await cards.raiseCard({ path: s.path, type: "alpha.ask", data: question, by: key("alpha") });
-    assert.equal((await cards.answerCard({ path: s.path, card: plain.id, answer: { option: 1 }, by: "alpha", via: "at-once", extensionKey: "alpha" })).answer?.by, "alpha");
+    assert.equal((await cards.answerCard({ path: s.path, card: plain.id, answer: { option: 1 }, by: key("alpha"), via: "at-once", extensionKey: "alpha" })).answer?.by, 'the extension "alpha"');
   });
 });
 
@@ -180,6 +180,13 @@ describe("queue chats (§chat.transcript-cards/queue-chats)", () => {
     await assert.rejects(cards.raiseCard({ path: s.path, type: "alpha.ask", data: question, by: { kind: "script" } }), /the merge queue's own chats take no extension's cards/);
     const o = fresh();
     assert.equal((await sessionCardTools(o.id, o.path, project)).length, 1, "the check can tell the two apart");
+  });
+  test("a check chat too: offered no extension's type, and none is raised in it", async () => {
+    const s = fresh();
+    summaries.set(s.path, { profile: { id: "extension-check", source: "sova", extension: "alpha" }, checkChat: { extension: "alpha", title: "ALPHA" } } as Partial<SessionSummary>);
+    assert.equal((await cards.cardSnapshotFor(s.id, s.path, project))?.types.some((t) => t.ext), true, "there is one to leave out");
+    assert.equal((await cards.offeredCardSnapshot(s.id, s.path, project))?.types.some((t) => t.ext), false);
+    await assert.rejects(cards.raiseCard({ path: s.path, type: "alpha.ask", data: question, by: { ...key("alpha"), id: "alpha" } }), /That is an extension's check chat/);
   });
   test("a chat with no extension's type keeps the snapshot as it is", async () => {
     const s = fresh();

@@ -9,7 +9,10 @@
       "shared/schedules.ts",
       "server/schedules.test.ts",
       "src/lib/api.ts",
-      "src/components/PlaybooksDialog.tsx"
+      "src/components/PlaybooksDialog.tsx",
+      "shared/automations.ts",
+      "server/schedules-carry.test.ts",
+      "shared/automations.test.ts"
     ],
     "requires": [
       "§chat.profiles/projects",
@@ -43,7 +46,9 @@
       "server/mode-state.ts",
       "server/default-start.ts",
       "server/automation-modes.test.ts",
-      "server/automation-default-refused.test.ts"
+      "server/automation-default-refused.test.ts",
+      "shared/automations.test.ts",
+      "shared/playbook-format.ts"
     ],
     "agreed": {
       "by": "user",

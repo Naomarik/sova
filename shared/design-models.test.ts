@@ -13,9 +13,10 @@ test("within a section: favorites first, then the ranked list, then unknown mode
     { ref: "zai/borealis-3" },
     { ref: "zai/glm-5.3-flash", favorite: true },
     { ref: "zai/glm-5.3" },
+    { ref: "zai/glm-5.4" },
     { ref: "zai/zeta" },
   ];
-  assert.deepEqual(refs(designModelOrder(models)), ["zai/glm-5.3-flash", "zai/glm-5.3", "zai/glm-5.2", "zai/glm-4.7", "zai/borealis-3.1", "zai/borealis-3", "zai/aurora-2", "zai/zeta"]);
+  assert.deepEqual(refs(designModelOrder(models)), ["zai/glm-5.3-flash", "zai/glm-5.4", "zai/glm-5.3", "zai/glm-5.2", "zai/glm-4.7", "zai/borealis-3.1", "zai/borealis-3", "zai/aurora-2", "zai/zeta"]);
 });
 
 test("favorites lead only their own section, which keeps its place among the sections", () => {

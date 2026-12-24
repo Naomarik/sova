@@ -21,7 +21,8 @@ import { TurnOnButton } from "./settings/QueueSwitch";
 import { createSetupPoll, SetupChatButton, SetupChatState, SetupNotSetUp, type SetupPoll } from "./SetupChat";
 import { Banner, Icon } from "./ui";
 import { approvedAfterWords, heldByWords, heldRemovedWords, heldWaitingHead, landHowWords, orderFactsOf, orderLine, UNTIL_LANDS } from "../lib/land-order";
-import { CautionLine, createLandConfirm, LandConfirms, LandSplit, MarkLinesView, QueueChip, UnclearChecks } from "./WorktreesModal";
+import { BranchCautions } from "./BranchCautions";
+import { createLandConfirm, LandConfirms, LandSplit, MarkLinesView, QueueChip, UnclearChecks } from "./WorktreesModal";
 import { createDiscard } from "./DiscardBranch";
 import { discardMenuLine } from "../lib/discard-branch";
 import { checkAgainOffered, type LandHow, type MergeReady, type TargetBroken } from "../../shared/merge-queue";
@@ -1438,7 +1439,7 @@ function ReadyRow(props: { projectId: string; root: string; target?: string; how
             <>
               <MarkLinesView mark={m()} class="list-meta" />
               <Show when={m().notReady}>{(n) => <p class="list-meta">{n()}</p>}</Show>
-              <Show when={m().caution}>{(c) => <CautionLine text={c()} class="list-meta" />}</Show>
+              <BranchCautions cautions={m().cautions} class="list-meta" details />
               <Show when={m().note}>{(n) => <p class="list-meta text-muted">{n()}</p>}</Show>
             </>
           )}
@@ -1451,7 +1452,7 @@ function ReadyRow(props: { projectId: string; root: string; target?: string; how
         <Show when={discard.partial()}>{(m) => <p class="list-meta mq-error" role="alert">{m()}</p>}</Show>
       </div>
       {/* A confirm replaces the row's actions while it is open. */}
-      <LandConfirms confirm={confirm} branch={r().branch} ahead={r().ahead} target={props.target} how={props.how} drafts={r().draftsOnly} busy={!!act.busy()} onLand={doLand} discard={discard} firstLine={dry() && runsFirst(dry()) ? landFirstLine(r().commit, dry()!.why) : undefined} caution={lines()?.caution} specLine={lines()?.spec} />
+      <LandConfirms confirm={confirm} branch={r().branch} ahead={r().ahead} target={props.target} how={props.how} drafts={r().draftsOnly} busy={!!act.busy()} onLand={doLand} discard={discard} firstLine={dry() && runsFirst(dry()) ? landFirstLine(r().commit, dry()!.why) : undefined} cautions={lines()?.cautions} specLine={lines()?.spec} />
       <Show when={!confirm.ask()}>
         <div class="mq-row-act">
           <QueueReview projectId={props.projectId} branch={r().branch} scope={{ kind: "queue", project: props.projectId, branch: r().branch }} session={r().session} chatOf={props.chatOf} />

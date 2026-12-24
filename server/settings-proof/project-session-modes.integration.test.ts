@@ -90,7 +90,7 @@ const binding: SettingBinding<Id> = {
     for (const [id, p] of Object.entries(PROFILES)) {
       if (listed.joined?.some((r) => r.key === `user:${id}`)) continue;
       const made = await ok<{ savedKey?: string }>(
-        e.request("/api/profiles/mine", json("POST", { name: p.name, starts: { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: true, mode: p.mode, minorModes: p.minorModes }, model: STAND_IN_MODEL })),
+        e.request("/api/profiles/mine", json("POST", { name: p.name, starts: { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, mode: p.mode, minorModes: p.minorModes }, model: STAND_IN_MODEL })),
         `making ${p.name}`,
       );
       assert.equal(made.savedKey, `user:${id}`);

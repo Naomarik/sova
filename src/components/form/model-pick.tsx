@@ -84,6 +84,7 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         label="Model"
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
+        title={shownRef() || undefined}
         value={shownRef()}
         disabled={off().disabled}
         aria-disabled={off().ariaDisabled}

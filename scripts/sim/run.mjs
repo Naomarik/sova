@@ -19,7 +19,7 @@
 // landed reports PENDING, never a pass; a check that can't tell pass from fail says INCONCLUSIVE.
 //
 //   node scripts/sim/run.mjs [--port 4836] [--share-port 4837] [--turns 20]
-//        [--gather-model zai/glm-5.3] [--cheap-model zai/glm-5.3] [--keep] [--only gather|s2]
+//        [--gather-model zai/glm-5.4] [--cheap-model zai/glm-5.4] [--keep] [--only gather|s2]
 //
 // Run it as ONE foreground command: a sandboxed shell kills what it started when it returns.
 // Never the live server: it refuses port 4800 and the real agent dir. It writes under
@@ -42,8 +42,8 @@ const { values: opt } = parseArgs({
     port: { type: "string", default: "4836" },
     "share-port": { type: "string", default: "4837" },
     turns: { type: "string", default: "20" },
-    "gather-model": { type: "string", default: "zai/glm-5.3" },
-    "cheap-model": { type: "string", default: "zai/glm-5.3" },
+    "gather-model": { type: "string", default: "zai/glm-5.4" },
+    "cheap-model": { type: "string", default: "zai/glm-5.4" },
     keep: { type: "boolean", default: false },
     only: { type: "string" },
   },

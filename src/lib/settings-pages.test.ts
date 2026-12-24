@@ -550,12 +550,14 @@ test("item 21: a page draws each setting once, and a plain string group's legend
       if (seen.has(id)) bad.push(`${s}: ${id} is drawn more than once`);
       seen.add(id);
     }
-    // A plain string group's legend is its own words: it must not repeat the label of a switch or row it holds (the duplicate label item 21 removes).
+    // A plain string group's legend is its own words: it must not repeat the label of a switch or row it holds (the
+    // duplicate label item 21 removes). A row that hides its label (`hideLabel`) draws none to repeat.
+    const hidden = new Set(itemsOf(page).flatMap((i) => ("row" in i && (i.copy as { hideLabel?: true } | undefined)?.hideLabel ? [i.row as string] : [])));
     for (const i of itemsOf(page)) {
       if (!("group" in i) || typeof i.group !== "string") continue;
       for (const id of idsIn(i.items)) {
         const d = declOf(id);
-        if (d && d.label === i.group) bad.push(`${s}: the plain group legend "${i.group}" repeats the label of ${id}`);
+        if (d && d.label === i.group && !hidden.has(id)) bad.push(`${s}: the plain group legend "${i.group}" repeats the label of ${id}`);
       }
     }
   }
@@ -729,7 +731,8 @@ test("each page reset's mark names its action (the label its declaration's) or a
   const bad: string[] = [];
   for (const s of SCREENS) {
     for (const i of itemsOf(pageOf(s))) {
-      if ("reset" in i) bad.push(...resetProblems(s, i));
+      if ("group" in i) bad.push(...("reset" in i && i.reset ? resetProblems(s, i.reset) : []));
+      else if ("reset" in i) bad.push(...resetProblems(s, i));
     }
   }
   assert.deepEqual(bad, []);

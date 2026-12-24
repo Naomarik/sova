@@ -7,6 +7,7 @@ import { adoptVoice, refreshVoice, voiceLog, voiceStatus, voiceStatusError, wait
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { PageView } from "./form/page";
 import "../design/voice.css";
+import "./VoiceSettings.css";
 
 /** The words Voice's banners say (Kit's read-failed banner: today's title, no unchanged sentence). */
 const port = voiceStatusPort({

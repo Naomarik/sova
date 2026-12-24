@@ -32,6 +32,8 @@ export interface Entry {
   /** From the session feed's reads (an observed event, or the feed's restart marker): a hosted-only
       subscriber never gets it. */
   observed?: true;
+  /** Only for sockets opened with this extension's key (`check.ended`); every other passes over its seq, with no gap. */
+  only?: string;
 }
 
 /** What a list row gives the observed diff (structural: SessionSummary fits). */
@@ -53,6 +55,10 @@ export interface EventSources {
   onCard?(fn: (e: { name: "card.raised" | "card.changed" | "card.answered"; id: string; path: string; card: string; cardType: string }) => void): () => void;
   /** Labels an extension changed on a chat (`session.labelled`); left out: no such news. */
   onLabelled?(fn: (e: { id: string; path: string; extension: string }) => void): () => void;
+  /** Branches chats mark done (server/branch-marks.ts); left out: no such news. */
+  onBranchMarked?(fn: (e: { id: string; path: string; project: string; branch: string; commit: string }) => void): () => void;
+  /** An extension's check chat that ended (server/check-chats.ts); left out: no such news. */
+  onCheckEnded?(fn: (e: { id: string; path: string; extension: string; state: "answered" | "failed" | "model-unavailable" | "timed-out" | "stopped"; reason?: string }) => void): () => void;
   /** Hold the session feed's loop running as one client does; null when there is no feed. */
   holdFeed(): (() => void) | null;
   /** A chat made or removed as a whole (server/chat-home-events.ts); left out: no such news. */
@@ -80,6 +86,8 @@ export interface Subscriber {
   commands?: true;
   /** `?only=hosted` (§app.events/idle): only the events Sova raises itself; it never holds the feed. */
   hostedOnly?: true;
+  /** The extension whose key opened it. */
+  extension?: string;
 }
 
 /** A resume cursor, as a socket's query gives it. */
@@ -98,6 +106,9 @@ export function cursorOf(search: URLSearchParams): { cursor: Cursor | null } | {
   if (!/^(0|[1-9][0-9]{0,15})$/.test(since) || !Number.isSafeInteger(Number(since))) return { error: "since is not a whole number." };
   return { cursor: { stream, since: Number(since) } };
 }
+
+/** Whether a subscriber gets a kept entry at all: live and in a resume's replay alike. */
+const hears = (s: Subscriber, e: Entry): boolean => !(e.observed && s.hostedOnly) && (e.only === undefined || e.only === s.extension);
 
 const RUNNING = new Set(["working", "needs-input"]);
 
@@ -180,7 +191,7 @@ export class EventHub {
     // Before it joins: a restart marker the hold records is for later resumes, not for this subscriber.
     if (!sub.hostedOnly) this.holdFeedNow();
     this.subs.add(sub);
-    const shown = sub.hostedOnly ? replay.filter((e) => !e.observed) : replay;
+    const shown = replay.filter((e) => hears(sub, e));
     let left = false;
     return {
       hello: JSON.stringify(this.hello()),
@@ -210,12 +221,12 @@ export class EventHub {
   };
 
   /** Record an event: numbered, kept, handed to every subscriber. */
-  record(body: StreamEventBody, observed = false): void {
+  record(body: StreamEventBody, observed = false, only?: string): void {
     const seq = ++this.seq;
     // A session's event names its top-level chat (§app.events/names): a lookup in memory, only while awake.
     const chat = "id" in body && !("chat" in body && body.chat) ? (this.sources.chatOf?.(body.id, body.path) ?? body.id) : undefined;
     const entry = entryOf(seq, { type: "event", seq, at: this.now(), ...body, ...(chat ? { chat } : {}) } as StreamEvent);
-    this.keep(observed ? { ...entry, observed: true } : entry);
+    this.keep({ ...entry, ...(observed ? { observed: true as const } : {}), ...(only !== undefined ? { only } : {}) });
   }
 
   /**
@@ -252,7 +263,7 @@ export class EventHub {
     const maxBytes = this.o.ringBytes ?? RING_BYTES;
     while (this.ring.length > max || (this.ringBytes > maxBytes && this.ring.length)) this.ringBytes -= this.ring.shift()!.bytes;
     for (const s of this.subs) {
-      if (entry.observed && s.hostedOnly) continue;
+      if (!hears(s, entry)) continue;
       try {
         s.deliver(entry);
       } catch (err) {
@@ -319,6 +330,8 @@ export class EventHub {
     this.offs.push(this.sources.onAttention(guard("an attention note", () => this.attentionSoon())));
     if (this.sources.onCard) this.offs.push(this.sources.onCard(guard("a card's news", (e) => this.record({ ...e, source: "hosted" }))));
     if (this.sources.onLabelled) this.offs.push(this.sources.onLabelled(guard("a label's news", (e) => this.record({ name: "session.labelled", id: e.id, path: e.path, extension: e.extension, source: "hosted" }))));
+    if (this.sources.onBranchMarked) this.offs.push(this.sources.onBranchMarked(guard("a branch's mark", (e) => this.record({ name: "branch.marked", source: "hosted", ...e }))));
+    if (this.sources.onCheckEnded) this.offs.push(this.sources.onCheckEnded(guard("a check's end", ({ extension, ...e }) => this.record({ name: "check.ended", source: "hosted", ...e }, false, extension))));
     if (this.sources.onChatNews) this.offs.push(this.sources.onChatNews(guard("a chat's news", (n) => this.record({ name: n.name, source: "hosted", chat: n.chat, ...(n.home ? { home: n.home } : {}) }))));
   }
 

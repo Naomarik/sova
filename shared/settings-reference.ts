@@ -395,7 +395,7 @@ export const SETTINGS_REFERENCE: Record<SettingId, ReferenceEntry> = {
     file: ".sova/profiles/<id>.json",
     summary: "A session profile of the project's: what its sessions can't do, what they may also do, and how they start.",
     edit: '{setting: "profile", id: "<id>", profile: {…the whole file…} | null}',
-    grant: "A profile that grants a session power (grant) or that the Overseer may start (overseerMayStart): its approval.",
+    grant: "A profile that grants a session power (grant): its approval.",
     keys: {
       id: "its id (the file's name)",
       label: "its name (up to 60 characters)",
@@ -411,8 +411,8 @@ export const SETTINGS_REFERENCE: Record<SettingId, ReferenceEntry> = {
       thinking: "a thinking level",
       subagents: 'a subagent profile id, or "off"',
       firstMessage: "the first message its sessions start with",
-      overseerMayStart: "the Overseer may start sessions with it: needs approval",
       playbook: "retired: read and ignored",
+      overseerMayStart: "retired: read and ignored",
       ...profileLimitKeys,
     },
     changedAt: "Settings → Profiles (Approve)",

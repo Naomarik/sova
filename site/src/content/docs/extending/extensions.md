@@ -50,8 +50,8 @@ delete its data**, unticked.
 Approval covers the exact entry and every file of the extension's code. Within about 3 seconds of an
 edit to its code, the row reads **Changed** and its page stops being served; its program keeps
 running the old code until it stops, and won't start again until you approve. Its data and logs never
-ask again: data belongs in the folder Sova gives the program, or a `data` folder at the top of the
-extension.
+ask again. What it keeps belongs in the data folder Sova gives it (`SOVA_EXTENSION_DATA_DIR`): a `data` or `logs`
+folder at the top of the extension doesn't ask again either, but stays behind in a move.
 
 An entry added or edited outside this tab reads **Waiting for You** and runs nothing until you
 review it. Extensions you already had when you first started this version were approved once as they

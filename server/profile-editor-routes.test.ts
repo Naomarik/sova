@@ -84,7 +84,7 @@ describe("the profile routes", () => {
     mkdirSync(dir, { recursive: true });
     const id = "0199cccc-0000-7000-8000-000000000001";
     const path = join(dir, `2026-11-08T00-00-00-000Z_${id}.jsonl`);
-    const thread = { id: "merge-thread", label: "Merge thread", icon: "branch", description: "", remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: false, source: "sova" };
+    const thread = { id: "merge-thread", label: "Merge thread", icon: "branch", description: "", remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, source: "sova" };
     writeFileSync(path, [
       { type: "session", version: 3, id, timestamp: "2026-11-08T00:00:00.000Z", cwd: agentDir },
       { type: "custom", customType: PROFILE_ENTRY, data: { v: 1, profile: thread }, id: "e1", parentId: null, timestamp: "2026-11-08T00:00:01.000Z" },

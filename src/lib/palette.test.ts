@@ -56,8 +56,9 @@ test("a session row: its title, then its project (else its folder), its active b
   assert.equal(sessionDesc(s, null), "sova · feat/kb");
   assert.equal(sessionDesc(s, s.path), "sova · feat/kb · this chat");
   assert.equal(sessionDesc(session(2), null), "repo2");
-  const rows = sessionRows([s, session(2, { archived: true }), session(3)], null);
-  assert.deepEqual(rows.map((r) => [r.key, r.label]), [["s:/s/1.jsonl", "Chat 1"], ["s:/s/3.jsonl", "Chat 3"]]); // archived left out, order kept
+  const quiet = [session(4, { checkChat: { extension: "x" } }), session(5, { queueChat: { role: "reviewer" } })];
+  const rows = sessionRows([s, session(2, { archived: true }), ...quiet, session(3)], null);
+  assert.deepEqual(rows.map((r) => [r.key, r.label]), [["s:/s/1.jsonl", "Chat 1"], ["s:/s/3.jsonl", "Chat 3"]]); // archived, check and merge queue chats left out, order kept
 });
 
 test("projects: archived ones left out; a placed one says its organization", () => {

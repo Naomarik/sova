@@ -156,6 +156,10 @@ export function proxyTail(tail: string): string | null {
   return path && path.startsWith("/api/") && !isMeshOrPeerApi(path) ? resolved : null;
 }
 
+/** A judged tail this computer never asks of a peer though the peer would refuse it too: the text of a chat's own
+    files, which open only on the computer the chat is on (server/session-file.ts). */
+export const opensOnlyThere = (tail: string): boolean => judgedPath(tail) === "/api/sessions/file";
+
 /** Every proxied request and socket carries this, so the peer can tell it from a peerFetch. */
 export const PROXIED_HEADER = "X-Forwarded-Host";
 

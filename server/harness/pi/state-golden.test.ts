@@ -231,7 +231,7 @@ test("G4: a pristine session's loadout, profile, subagent pick and mode pin (eac
   chat.writeLoadout({ v: 1, offContext: [join(cwd, "AGENTS.md")], offSkills: ["golden-skill"] });
   await disposeHeldChat(path, "golden"); // the route disposes after the write, so the next open builds with it
   chat = await open(path, model);
-  const profile = { ...(parseProfile({ id: "gp", label: "Golden", icon: "eye", remove: [], grant: ["sessions.read"], singleton: false, overseerMayStart: false }) as object), source: "user" };
+  const profile = { ...(parseProfile({ id: "gp", label: "Golden", icon: "eye", remove: [], grant: ["sessions.read"], singleton: false }) as object), source: "user" };
   chat.writeProfile({ v: 1, profile } as never);
   await disposeHeldChat(path, "golden");
   chat = await open(path, model);

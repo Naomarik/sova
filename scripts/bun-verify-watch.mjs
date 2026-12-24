@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // /ws/watch live tailing check (Node vs Bun verification): a watch socket on a fresh session
 // while a chat socket writes to it; the watch must receive the appended rows.
-//   node scripts/bun-verify-watch.mjs <port> <agentDir> [modelRef=zai/glm-5.3]
+//   node scripts/bun-verify-watch.mjs <port> <agentDir> [modelRef=zai/glm-5.4]
 import { readFileSync, mkdirSync } from "node:fs";
 import WebSocket from "ws";
 
-const [portArg, agentDir, modelRef = "zai/glm-5.3"] = process.argv.slice(2);
+const [portArg, agentDir, modelRef = "zai/glm-5.4"] = process.argv.slice(2);
 const PORT = Number(portArg);
 const TOKEN = readFileSync(`${agentDir}/sova/auth-token`, "utf8").trim();
 const BASE = `http://127.0.0.1:${PORT}`;

@@ -56,7 +56,7 @@ function rawOf(p: Profile): Raw {
 
 /** The starts part's defaults: a profile that sets nothing there (§chat.profiles/joined's library-only rule). */
 const setsStarts = (s: ProfileStarts | undefined): boolean =>
-  !!s && (!isCapabilityNeutral(s) || s.mode !== undefined || s.minorModes !== undefined || s.overseerMayStart || !!s.description?.trim());
+  !!s && (!isCapabilityNeutral(s) || s.mode !== undefined || s.minorModes !== undefined || !!s.description?.trim());
 
 /** Write each starts field into `raw`, only where it differs from what the file means now. */
 function applyStarts(raw: Raw, now: Profile | undefined, s: ProfileStarts): void {
@@ -74,7 +74,6 @@ function applyStarts(raw: Raw, now: Profile | undefined, s: ProfileStarts): void
   put("mode", s.mode, now?.mode);
   put("minorModes", s.minorModes ? PROFILE_MINOR_MODES.filter((m) => s.minorModes!.includes(m)) : undefined, now?.minorModes);
   put("firstMessage", s.firstMessage?.trim() || undefined, now?.firstMessage);
-  put("overseerMayStart", s.overseerMayStart, now?.overseerMayStart ?? false);
 }
 
 function applyModel(raw: Raw, now: Profile | undefined, model: string | null | undefined, thinking: string | null | undefined): void {
@@ -404,7 +403,7 @@ export async function saveCurrentAsProfile(label: unknown, now: ChatNow, deps: E
 /** The session half's When a Chat Starts fields, as the editor saves them. */
 const startsOfHalf = (p: Profile): ProfileStarts => ({
   icon: p.icon, description: p.description, remove: p.remove, grant: p.grant, singleton: p.singleton, limits: p.limits,
-  firstMessage: p.firstMessage, overseerMayStart: p.overseerMayStart,
+  firstMessage: p.firstMessage,
   ...(p.mode === "normal" || p.mode === "delegate" ? { mode: p.mode } : {}), ...(p.minorModes !== undefined ? { minorModes: p.minorModes } : {}),
 });
 
@@ -451,7 +450,7 @@ async function updateInto(row: JoinedProfile, now: ChatNow, deps: EditorDeps): P
   };
   if (row.group === "builtin") {
     const half = row.session;
-    const base: ProfileStarts = half ? startsOfHalf(half) : { remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false };
+    const base: ProfileStarts = half ? startsOfHalf(half) : { remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS } };
     return saveBuiltinAsYours(row, { starts: { ...base, ...chatModes }, ...chatModel }, deps);
   }
   const current = row.session;
@@ -459,7 +458,7 @@ async function updateInto(row: JoinedProfile, now: ChatNow, deps: EditorDeps): P
     key: row.key,
     name: row.name,
     // A library-only profile: its session half is made with the chat's modes.
-    starts: { ...(current ? startsOfHalf(current) : { remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false }), ...chatModes },
+    starts: { ...(current ? startsOfHalf(current) : { remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS } }), ...chatModes },
     ...chatModel,
   };
   return saveMine(req, deps);

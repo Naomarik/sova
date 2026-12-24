@@ -74,7 +74,7 @@ import { chatBun, NO_BUN, NO_BUN_CHATS } from "./chat-runtime/bun";
 import { WORKER_PROTO } from "./chat-runtime/worker-port";
 import { installDesignHost, onLiveFrame, reattachDesigns } from "./design/batch";
 import { queueViewsCheck } from "./design/views";
-import { reattachDescribers } from "./design/describe";
+import { describerThinks, reattachDescribers } from "./design/describe";
 import { type WakeOwner, type WorkerProcesses, type WorkerRecord, WorkerRegistry } from "./chat-workers";
 import { installCoordinatorRegistry, reattachCoordinators } from "./design/coordinator";
 import { WAKE_DIR_ENV, WAKE_WORKER_ENV } from "../pi-config/extensions/subagents/wake-store.ts";
@@ -87,6 +87,8 @@ import { addOwnPid } from "./live";
 import { meshLinks } from "./mesh/links";
 import { resumeCrashedChat } from "./overseer";
 import { setRemoteHosted } from "./resource-monitor";
+import { setEditAskChats } from "./edit-ask-live";
+import { extensionPasses } from "./extension-pass";
 import { setParentChats } from "./session-senders";
 import { sessionTokens } from "./session-tokens";
 import { subagentSessionRefusal } from "./session-guards";
@@ -292,8 +294,40 @@ export class ChatHostRouter {
     this.cpuWindowMs = deps.cpuWindowMs ?? 3_000;
     // A key names its chat only while the supervisor tracks that chat on that unit: every end of a process untracks it.
     this.callerKeys.setLiveness((chatId, unit) => this.sup.list().some((r) => r.chatId === chatId && r.unit === unit));
+    // A mode tool's pass is made for the chat that asks on its own link, and names it only while that same process runs.
+    // The start tells two processes on one unit apart: a chat started again takes the name its last one had.
+    const processOf = (r: ChatRecord) => `${r.unit} ${r.startedAt}`;
+    extensionPasses.register({
+      running: (chatId, process) => this.sup.list().some((r) => r.chatId === chatId && processOf(r) === process),
+      chatAt: (path) => {
+        const r = this.sup.list().find((x) => x.sessionPath === path);
+        return r && { chat: r.chatId, process: processOf(r) };
+      },
+    });
     // A session a worker's script makes belongs to whoever started the chat at the top of its chain.
     setParentChats((chatId) => this.workers?.record(chatId)?.parent.sessionId);
+    setEditAskChats({
+      parentOf: (id) => this.workers?.record(id)?.parent.sessionId,
+      helpersOf: (id) => {
+        const members = workerMembersOf(id);
+        const open = new Map<string, string>();
+        // Parents come before their own helpers.
+        for (const w of members) open.set(w.sid, open.get(w.parent) ?? w.workerId);
+        return members.flatMap((w) => (w.kind === "worker" ? [{ id: w.sid, path: w.path, name: w.workerId, open: open.get(w.sid)! }] : []));
+      },
+      // By its number in that chat: its session is published a moment after its name.
+      nameOf: (id) => {
+        const at = this.workers?.record(id)?.parent;
+        return at && this.handleOf(at.sessionId)?.mirror.monitor.workers.find((w) => w.id === at.workerId)?.name;
+      },
+      processOf: (id) => {
+        const rec = this.sup.record(id);
+        return rec ? `${rec.unit} ${rec.startedAt}` : this.found ? null : undefined;
+      },
+      push: () => {
+        for (const h of this.remotes.values()) if (!h.closed) h.pushEditsAsked();
+      },
+    });
     // Every process starts on the generation's copy, the checkout when there is none: a new chat, a
     // reopen, a reload's replacement, a worker. One already running keeps its own.
     const currentCode = deps.gen?.dir ?? REPO;
@@ -389,13 +423,7 @@ export class ChatHostRouter {
     this.workers = new WorkerRegistry(procs, deps.workersDir ? { dir: deps.workersDir } : {});
     installCoordinatorRegistry({
       workers: (parent) => this.workers.bind(parent),
-      status: (chatId) => {
-        const rec = this.workers.record(chatId);
-        if (!rec) return undefined;
-        if (rec.state === "ended") return "ended";
-        const m = this.get(rec.path)?.mirror;
-        return m?.running || m?.starting || m?.compacting ? "running" : "idle";
-      },
+      status: (chatId) => this.workerStatus(chatId),
     });
     installDesignHost({
       workers: (parent) => this.workers.bind(parent),
@@ -544,7 +572,10 @@ export class ChatHostRouter {
     },
     linkLive: (id) => meshLinks.inLiveLink(id),
     feed: (h, f) => this.workers.onFeed(h, f),
-    designLive: (h, f) => onLiveFrame(h.mirror.sessionId, f),
+    designLive: (h, f) => {
+      if (f.thinking && describerThinks(h.mirror.sessionId)) return;
+      onLiveFrame(h.mirror.sessionId, f);
+    },
     worker: (h, f) => this.workers.serve(h, f),
   };
 
@@ -795,6 +826,16 @@ export class ChatHostRouter {
   /** The take-back of this path's chat, if one of it was left running (bounded). */
   settled(path: string): Promise<void> {
     return this.takenBack(path);
+  }
+  /** A worker chat's state for the Lookbook's Creative Director. Not by `get`, which answers for ordinary chats only:
+      through it a worker's own turns never showed. */
+  private workerStatus(chatId: string): "running" | "idle" | "ended" | undefined {
+    const rec = this.workers.record(chatId);
+    if (!rec) return undefined;
+    if (rec.state === "ended") return "ended";
+    const h = this.remotes.get(rec.path);
+    const m = h && !h.closed ? h.mirror : undefined;
+    return m?.running || m?.starting || m?.compacting ? "running" : "idle";
   }
   get(path: string): ChatHandle | undefined {
     const h = this.remotes.get(path);
@@ -1423,7 +1464,7 @@ export function detachChatHost(): void {
   router?.detach();
 }
 
-/** Parent session `sessionId` was archived or deleted: its workers stop. */
+/** Parent session `sessionId` was archived or deleted: its workers stop, at any depth. */
 export async function stopWorkersOf(sessionId: string, reason: string): Promise<void> {
   await router?.workers.stopAllOf(sessionId, reason);
 }
@@ -1474,7 +1515,7 @@ export async function abortWorkerChat(chatId: string): Promise<void> {
 }
 
 /** Every worker and team member under session `sessionId` at any depth, ended ones included, as their records say. */
-export function workerMembersOf(sessionId: string): { sid: string; path: string; workerId: string; kind: string; parent: string; env: Readonly<Record<string, string>> }[] {
+export function workerMembersOf(sessionId: string): { sid: string; path: string; workerId: string; kind: string; parent: string; env: Readonly<Record<string, string>>; endedAt?: number; killed?: boolean }[] {
   const out: ReturnType<typeof workerMembersOf> = [];
   const seen = new Set<string>([sessionId]);
   const queue = [sessionId];
@@ -1485,7 +1526,7 @@ export function workerMembersOf(sessionId: string): { sid: string; path: string;
       seen.add(id);
       const rec = router?.workers.record(id);
       if (!rec) continue;
-      out.push({ sid: id, path: rec.path, workerId: rec.parent.workerId, kind: rec.kind, parent: at, env: rec.spec.env ?? {} });
+      out.push({ sid: id, path: rec.path, workerId: rec.parent.workerId, kind: rec.kind, parent: at, env: rec.spec.env ?? {}, ...(rec.state === "ended" && rec.ended ? { endedAt: Date.parse(rec.ended.at), killed: rec.ended.cause === "killed" } : {}) });
       queue.push(id);
     }
   }

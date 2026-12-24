@@ -19,8 +19,8 @@ export function experimentalViews(form: FormBinding<any>): Readonly<Record<strin
     // The Accounts → Antigravity part exists only once Antigravity is saved on, so the link follows the saved value.
     "antigravity-account": () => (
       <Show when={form.field("experimental.antigravity").saved() === true}>
-        <div class="cluster">
-          <button type="button" class="button button-ghost" data-local="Antigravity Account" onClick={() => openAntigravityAccount()}>
+        <div class="form-actions">
+          <button type="button" class="button" data-local="Antigravity Account" onClick={() => openAntigravityAccount()}>
             Antigravity Account
           </button>
         </div>

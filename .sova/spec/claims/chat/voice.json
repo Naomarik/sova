@@ -13,12 +13,36 @@
       "src/lib/voice/status.ts",
       "src/components/ui.tsx",
       "src/lib/voice/keyboard.ts",
-      "src/lib/voice/voice.test.ts"
+      "src/lib/voice/voice.test.ts",
+      "src/components/ComposerTools.tsx",
+      "src/components/DesignCoordinator.tsx",
+      "src/components/DesignSetupControls.tsx",
+      "src/components/VoiceSheet.tsx"
     ],
     "requires": [
       "§app.settings-dialog/voice",
       "§design.copy-deck/composer",
-      "§chat.voice/insertion"
+      "§chat.voice/insertion",
+      "§chat.design-mode/chat-with"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-22T22:59Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#07356a79"
+    },
+    "decisions": [
+      {
+        "id": "dec_85c08691-4d13-4ca0-a388-8900da73fe7f",
+        "ask": "\"Voice input for all of them\": which boxes get the Dictate button?",
+        "chosenOption": "Chats and the design request",
+        "recommendation": "Chats and the design request",
+        "rationale": "Those are the three places you speak to the Lookbook in your own words at length. The remaining boxes are short corrections and can follow once the mic's placement in a dialog has proven itself.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-22T22:56:48.933Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Chats and the design request"
+      }
     ]
   },
   "§chat.voice/capture": {

@@ -56,7 +56,10 @@
       "server/mesh/mesh.test.ts",
       "src/components/form/index.tsx",
       "src/lib/settings/pages/mesh.ts",
-      "server/mesh/peers.ts"
+      "server/mesh/peers.ts",
+      "src/components/MeshSettings.r1.test.helper.tsx",
+      "src/lib/settings-kit-mesh.test.ts",
+      "src/lib/settings-kit-r1-mesh.test.ts"
     ]
   },
   "§mesh/ui": {

@@ -85,6 +85,8 @@ test("item 69: PageView routes a modelThinking item to rowDrawers.modelThinking;
   assert.equal(d.labelText(tSel), "Thinking", "the Thinking select's own label names it");
   assert.equal(d.attr(d.labelFor(mSel)!, "for"), mId, "the label's for names the rendered Model select");
   assert.equal(d.attr(d.labelFor(tSel)!, "for"), tId, "the label's for names the rendered Thinking select");
+  const line = d.byTag("div").find((n) => /\bform-picks\b/.test(d.attr(n, "class") ?? ""));
+  assert.ok(line && d.byTag("select", line).length === 2 && /\bform-picks-no-first\b/.test(d.attr(line, "class")!), "Model and Thinking stand on the one line every model picker does");
   const mOpts = d.options(mSel);
   const tOpts = d.options(tSel);
   assert.deepEqual([mOpts[0]!.value, mOpts[0]!.text, mOpts[0]!.selected], ["", "pi's default", false], "pi's default is the first model option");

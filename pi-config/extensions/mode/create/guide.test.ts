@@ -81,7 +81,7 @@ test("every file in the folder is a topic, or shared.md, or overview.md", () => 
 test("only a chat with its sandbox On is told it, by the lookup, and an unlimited chat runs no check", () => {
 	const entry = (data: Record<string, unknown>) => ({ type: "custom", customType: "sandbox", data: { version: 1, level: "workspace-write", backend: "bwrap", enforcement: "full", ...data } });
 	const note = sandboxNote([entry({ on: false }), entry({ on: true })]);
-	for (const can_t of ["write files on this computer", "reach Sova's commands", "run project tools"]) assert.ok(note?.includes(can_t), can_t);
+	for (const can_t of ["write files on this computer", "reach Sova's commands", "run inside the sandbox"]) assert.ok(note?.includes(can_t), can_t);
 	assert.equal(sandboxNote([entry({ on: true }), entry({ on: false })]), undefined);
 	assert.equal(sandboxNote([]), undefined);
 	assert.ok(!CREATE_INSTRUCTIONS.includes("test -w"), "the block asks for no probe: a chat with nothing to report has nothing to talk about");

@@ -23,6 +23,8 @@ export const GENERATED_PROOF_PATH = /^src\/lib\/user-action-[a-z0-9-]+\.generate
 export interface ProofClick {
   mark?: string;
   text?: string;
+  /** The exact accessible name of a control pressed first, when the target is drawn only then (inside a closed row). */
+  first?: string;
   /** FR-4: make this edit through the page's own form binding, then press Save Changes through settings-draft's save-all. */
   save?: ProofSave;
   /** Other user-action import keys this click/save legitimately loads too; anything else it loads is a failure. */
@@ -97,6 +99,8 @@ export function parseUserActionEntry(key: string, raw: unknown, screens: readonl
     const cobj = c as Record<string, unknown>;
     const mark = typeof cobj.mark === "string" && cobj.mark.trim() ? cobj.mark.trim() : null;
     const text = typeof cobj.text === "string" && cobj.text.trim() ? cobj.text.trim() : null;
+    const first = typeof cobj.first === "string" && cobj.first.trim() ? cobj.first.trim() : null;
+    if (Object.hasOwn(cobj, "first") && (first === null || Object.hasOwn(cobj, "save"))) problems.push(`user-action registry entry "${key}" click.first must be the accessible name of the control pressed before a "mark" or "text" target in ${USER_ACTION_IMPORTS_FILE}`);
     const keys = Object.keys(cobj).filter((k) => cobj[k] !== undefined);
     let loads: string[] | undefined;
     if (Object.hasOwn(cobj, "loads")) {
@@ -131,10 +135,10 @@ export function parseUserActionEntry(key: string, raw: unknown, screens: readonl
       }
     }
     const targets = [mark !== null, text !== null, save !== undefined].filter(Boolean).length;
-    if (targets !== 1 || keys.some((k) => k !== "mark" && k !== "text" && k !== "save" && k !== "loads")) {
+    if (targets !== 1 || keys.some((k) => k !== "mark" && k !== "text" && k !== "save" && k !== "loads" && k !== "first")) {
       problems.push(`user-action registry entry "${key}" click must name exactly one target: { "mark": "<data-item mark>" }, { "text": "<visible label>" } or { "save": { "edit": { "setting": "<declared setting id>", "value": <a valid value> } } } in ${USER_ACTION_IMPORTS_FILE}`);
-    } else if (mark !== null) click = { mark, ...(loads ? { loads } : {}) };
-    else if (text !== null) click = { text, ...(loads ? { loads } : {}) };
+    } else if (mark !== null) click = { mark, ...(first ? { first } : {}), ...(loads ? { loads } : {}) };
+    else if (text !== null) click = { text, ...(first ? { first } : {}), ...(loads ? { loads } : {}) };
     else if (save) click = { save, ...(loads ? { loads } : {}) };
   }
   if (problems.length || !click || !screen || !world) return { problems };

@@ -80,6 +80,8 @@ export interface R1Parts {
    * Record<string, string> }`, read from the helper/component like `rowDrawers` and passed to PageView in every render.
    */
   values?: string;
+  /** Suffix views that say something only while there is something to say (General's update dot), so nothing at rest is no fault. */
+  quietSuffixes?: readonly string[];
   /** The export name of its facts by declaration id (PageView's `facts`), when its page draws a fact. */
   facts?: string;
   /** The export name of its buttons by declaration id (PageView's `actions`), when its page draws a button. */
@@ -1446,9 +1448,9 @@ export function staleLoading(out: string, loading: readonly string[]): string[] 
  * Item 59's R1 check for a page's titled sections' live suffixes: each named suffix drawn inside its section heading's
  * mark, after the title (a quote of "Sources · 4" matches inside it); a heading missing its title, or a suffix the
  * screen doesn't draw or that says nothing, is a problem. `viewText` renders the named suffix view to its text, or
- * null when the screen has no such view.
+ * null when the screen has no such view. `quiet` names the suffixes that may say nothing.
  */
-export function suffixProblems(page: Page<Screen>, out: string, viewText: (name: string) => string | null): string[] {
+export function suffixProblems(page: Page<Screen>, out: string, viewText: (name: string) => string | null, quiet: readonly string[] = []): string[] {
   const problems: string[] = [];
   for (const sec of page.sections) {
     if (sec.title === undefined || sec.suffix === undefined) continue;
@@ -1461,14 +1463,15 @@ export function suffixProblems(page: Page<Screen>, out: string, viewText: (name:
     if (!headText.includes(sec.title)) problems.push(`${sec.id}: its heading doesn't say "${sec.title}"`);
     const text = viewText(sec.suffix);
     if (text === null) problems.push(`${sec.id}: names the view ${sec.suffix}, which the screen doesn't draw`);
-    else if (!text.trim()) problems.push(`${sec.id}: its suffix view ${sec.suffix} says nothing`);
-    else if (!headText.includes(text)) problems.push(`${sec.id}: its heading doesn't carry its suffix "${text.trim()}"`);
+    else if (!text.trim()) {
+      if (!quiet.includes(sec.suffix)) problems.push(`${sec.id}: its suffix view ${sec.suffix} says nothing`);
+    } else if (!headText.includes(text)) problems.push(`${sec.id}: its heading doesn't carry its suffix "${text.trim()}"`);
   }
   return problems;
 }
 
 /**
- * Item 75: a section's head reset (`Section.reset`) is drawn inside that section's head (`.sec-head`), by the screen's
+ * Item 75: a section's head reset (`Section.reset`) is drawn inside that section's head (`.form-head`), by the screen's
  * reset drawer, with its part's parity mark (when given) and its label; a missing button or one outside the head is
  * red. A section not drawn in this render (hidden by a condition) is checked in its own state.
  */
@@ -1479,7 +1482,7 @@ export function sectionResetProblems(screen: Screen, page: Page<Screen>, out: st
     if (!r) continue;
     const el = elementsByAttribute(out, "data-section", sec.id)[0];
     if (!el) continue;
-    const at = el.indexOf('<div class="sec-head">');
+    const at = el.indexOf('<div class="form-head">');
     const head = at < 0 ? "" : (elementAt(el, at) ?? "");
     if (!head) {
       problems.push(`${sec.id}: a section with a head reset draws no section head`);
@@ -1734,7 +1737,7 @@ type OptionWords = { label?: string; hint?: string; part?: string };
 type ChoiceCopy = {
   choices?: Record<string, OptionWords | undefined>;
   choicesFrom?: string;
-  none?: { form?: "cards"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
+  none?: { form: "select"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
   as?: string;
   hint?: string;
 };
@@ -1745,7 +1748,7 @@ type ChoiceCopy = {
  * 9: `copy.none { form: "switch" }`) draws no cards: its `<id>#none` toggle's own accessible name is its label, and it
  * is no choice card for the radio count. A row drawn inside an editor (item 97) is not a page row: its cards are the
  * `label.choice` elements inside that editor's drawn region (`data-editor="<name>"`) marked `<id>#<part>` for a
- * setting the editor declares (a choice row's cards, a model row's copy.none cards, a composite's CompositeChoice
+ * setting the editor declares (a choice row's cards, a composite's CompositeChoice
  * option labels); a radio of a setting the editor doesn't declare, or outside its region, is still outside. Each
  * problem is one line.
  */
@@ -1839,7 +1842,7 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
       continue;
     }
     if (d.kind === "model" && none?.form === "switch") {
-      // A switch-form none draws no None / A model cards: its toggle is named by the switch's label.
+      // A switch-form none: its toggle is named by the switch's label.
       const toggle = elementsOf(ready, `${it.row}#none`)[0];
       if (!toggle) continue;
       const input = /<input\b[^>]*type="checkbox"[^>]*>/.exec(toggle)?.[0] ?? "";
@@ -1851,17 +1854,17 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
       if (name !== none.label) problems.push(`${it.row}#none: named "${name}", not "${none.label}"`);
       continue;
     }
-    // A choice's cards, and a model row's None / A model cards (copy.none): every radio is one of these.
+    // A choice's cards: every radio is one of these. A model row's None / A model (copy.none) is a select.
     const expected: [string, OptionWords | undefined][] =
       d.kind === "choice"
         ? (d.choices ?? []).map((value) => [value === null ? "null" : String(value), copy?.choices?.[value === null ? "null" : String(value)]])
-        : d.kind === "model" && none && none.form !== "switch"
+        : d.kind === "model" && none?.form === "select"
           ? [
               ["none", none.none],
               ["model", none.some],
             ]
           : [];
-    if (d.kind === "choice" && copy?.as === "select") {
+    if ((d.kind === "choice" && copy?.as === "select") || (d.kind === "model" && none?.form === "select")) {
       // Item 24: a select row's choices are <option>s marked `<id>#<key>` labelled by the page's OptionCopy.label;
       // the chosen option's hint (else the row's static hint) is drawn under the box.
       const rowEl = elementsOf(ready, it.row as string)[0] ?? "";
@@ -1877,7 +1880,7 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
         if (label !== (words?.label ?? key)) problems.push(`${it.row}#${key}: option says "${label}", not "${words?.label ?? key}"`);
         if (/\sselected(?:=""|\s|>)/.test(option.slice(0, option.indexOf(">")))) chosen.push([key, words]);
       }
-      const hintText = chosen.length === 1 ? (chosen[0]![1]?.hint ?? copy.hint ?? "") : (copy.hint ?? "");
+      const hintText = chosen.length === 1 ? (chosen[0]![1]?.hint ?? copy?.hint ?? "") : (copy?.hint ?? "");
       if (hintText && !textOf(rowEl).includes(hintText)) problems.push(`${it.row}: a select row doesn't draw its chosen hint "${hintText}"`);
       continue;
     }
@@ -2858,7 +2861,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       if (!draw) return null;
       return textOf(html(() => draw({ forms: readyForms, reading: () => false })));
     };
-    fail(suffixProblems(page as Page<Screen>, readyOut, suffixTextOf), `${screen}: titled sections' live suffix`);
+    fail(suffixProblems(page as Page<Screen>, readyOut, suffixTextOf, parts.quietSuffixes), `${screen}: titled sections' live suffix`);
 
     // Reading: the forms created but never read.
     const reading = marksOf(render(makeForms(screen, {}, options)));
@@ -3064,7 +3067,7 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     // nothing moves when the read lands; it is empty once read.
     for (const [state, out] of [["reading", readingOut], ["read", ready], ["read failed", readFailed], ["save failed", saveFailed], ["saving", saving], ...partialStates.map((p) => ["saved in part", p.out] as const)] as const) {
       check(out.split(`id="${lineId}"`).length - 1 === 1, `${screen}: the page's reading line isn't drawn once when ${state}`);
-      const head = /<section\b[^>]*>\s*(<div class="sec-head">)/.exec(out);
+      const head = /<section\b[^>]*>\s*(<div class="form-head">)/.exec(out);
       if (!head) {
         failures.push(`${screen}: the first section has no head when ${state}`);
         continue;

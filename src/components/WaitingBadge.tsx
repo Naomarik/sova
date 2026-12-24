@@ -4,7 +4,7 @@ import type { OverseerCard } from "../../shared/overseer-card";
 import type { OfferCard } from "../../shared/session-offers";
 import type { AlignEntry } from "../lib/align";
 import type { ContextInfo } from "../../shared/protocol";
-import { waitingCounts, waitingLabel, waitingLook, type WaitingCounts, type WaitingLook } from "../lib/waiting";
+import { waitingCounts, waitingLabel, waitingLook, type WaitingCounts, type WaitingExtensionCard, type WaitingLook } from "../lib/waiting";
 import type { OfferControls } from "./OfferCard";
 import { WaitingDialog } from "./WaitingDialog";
 import { WaitingGlyph } from "./WaitingGlyph";
@@ -18,6 +18,9 @@ export interface WaitingSource {
   offers?: OfferControls;
   /** The Overseer's open cards. */
   overseerCards: OverseerCard[];
+  /** The extensions' cards in this chat that wait for an answer. */
+  extensionCards?: WaitingExtensionCard[];
+  jumpExtensionCard?(id: string): void;
   jumpAlign(entry: AlignEntry): void;
   jumpOverseerCard(card: OverseerCard): void;
   jumpOffer(card: OfferCard): void;
@@ -35,7 +38,7 @@ export function createWaiting(source: () => WaitingSource | undefined, context: 
   const counts = createMemo<WaitingCounts>(() => {
     const s = source();
     if (!s) return waitingCounts([], 0);
-    return waitingCounts(s.aligns, (s.offers?.open().length ?? 0) + s.overseerCards.length);
+    return waitingCounts(s.aligns, (s.offers?.open().length ?? 0) + s.overseerCards.length + (s.extensionCards?.length ?? 0));
   });
   const look = createMemo<WaitingLook>(() => waitingLook(counts(), !!context()));
   const src = () => source() ?? NOTHING_WAITING;

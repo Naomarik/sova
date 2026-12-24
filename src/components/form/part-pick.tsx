@@ -83,7 +83,7 @@ function PartPickButtonFor<T>(props: PartPickButtonProps<T>): JSX.Element {
     <>
       <button
         type="button"
-        class="button button-sm"
+        class={props.ownLine ? "button" : "button button-sm"}
         data-item={id}
         data-part-pick={field.decl.id}
         aria-label={props.name}

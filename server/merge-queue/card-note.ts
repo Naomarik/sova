@@ -24,6 +24,13 @@ export function setSetupNoteSource(fn: ((session: string) => Promise<string | nu
   setup = fn;
 }
 
+let ready: ((session: string, since: string | null, holds: readonly string[]) => Promise<string | null>) | null = null;
+/** What an extension found failing on a branch the chat marked done, where no queue serves the repo
+    (server/ready-ask-live.ts, §app.extensions/ready-ask). */
+export function setReadyNoteSource(fn: ((session: string, since: string | null, holds: readonly string[]) => Promise<string | null>) | null): void {
+  ready = fn;
+}
+
 /** wire.ts at start (null at stop): where the lines come from. */
 export function setMergeCardNoteSource(fn: ((session: string, since: string | null) => string | null) | null): void {
   source = fn;
@@ -34,9 +41,10 @@ export function setLandingNoteSource(fn: ((session: string) => Promise<string | 
   landing = fn;
 }
 
-/** The transcript cards' note with the landing lines and the merge queue's lines after it; null when none has
+/** `holds`: the notes of failed answers the chat's transcript has by id (server/transcript-cards-note.ts).
+ *  The transcript cards' note with the landing lines and the merge queue's lines after it; null when none has
  *  anything. */
-export async function withMergeCardNote(cards: string | null, session: string, since: string | null): Promise<string | null> {
+export async function withMergeCardNote(cards: string | null, session: string, since: string | null, holds: readonly string[] = []): Promise<string | null> {
   let mq: string | null = null;
   try {
     mq = session && source ? source(session, since) : null;
@@ -61,7 +69,13 @@ export async function withMergeCardNote(cards: string | null, session: string, s
   } catch {
     reread = null;
   }
-  const said = [lines, told, reread].filter(Boolean).join("\n");
+  let failed: string | null = null;
+  try {
+    failed = session && ready ? await ready(session, since, holds) : null;
+  } catch {
+    failed = null;
+  }
+  const said = [lines, told, reread, failed].filter(Boolean).join("\n");
   const blocks = [cards, said ? `${LANDING_LINES_LEAD}\n${said}` : null, mq ? `${MERGE_QUEUE_NOTE_LEAD}\n${mq}` : null].filter((b): b is string => !!b);
   return blocks.length ? blocks.join("\n") : null;
 }

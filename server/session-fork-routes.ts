@@ -7,6 +7,7 @@ import { forkBorn, newChatPlacer } from "./chat-homes/place";
 import { abandonNewHome } from "./chat-homes/root";
 import type { Hono } from "hono";
 import { ANTIGRAVITY_FORK_REFUSAL, modelCapabilities } from "../shared/antigravity";
+import { CHECK_CHAT_REFUSAL } from "../shared/quiet-chats";
 import { existsSync, rmSync } from "node:fs";
 import { noteStartedBy, starterFor } from "./session-senders";
 import { assertNotLive, BusyError, chatHandle, chatsKnown } from "./chat-handle";
@@ -28,6 +29,7 @@ function unsupportedBecause(s: {
   projectOverseer?: unknown;
   org?: unknown;
   workerSession?: true;
+  checkChat?: unknown;
   target?: string;
 }): string | null {
   if (s.overseer) return "Overseer conversations cannot be forked.";
@@ -35,6 +37,8 @@ function unsupportedBecause(s: {
   if (s.projectOverseer) return "Project overseer conversations cannot be forked.";
   if (s.org) return "Organization conversations cannot be forked.";
   if (s.workerSession) return "Subagent sessions cannot be forked.";
+  // Its copy would be a check chat too, in no list and with nobody to archive it.
+  if (s.checkChat) return CHECK_CHAT_REFUSAL;
   if (s.target) return "Sessions on a remote target cannot be forked yet.";
   return null;
 }

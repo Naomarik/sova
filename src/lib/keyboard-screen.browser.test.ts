@@ -227,15 +227,16 @@ test("K1 + S3 on the mounted screen: naming focuses/selects its box, Enter only 
     await until("Create Set saves", () => puts > before);
     await until("the new set is an option", () => findAll(root, (n) => n.tag === "option" && textOf(n).trim() === "Desk K1").length > 0);
 
-    // S3: Reset All Keys focuses its confirm, Cancel returns focus to its opener, confirming focuses Undo.
+    // S3: Reset All Keys' confirm is named and described and never takes the focus itself (the kit puts it on Cancel:
+    // server/forms-confirm-focus-browser.integration.test.ts), Cancel returns focus to its opener, confirming focuses Undo.
     const opener = byMark(root, "keyboard.reset-all")[0]!;
     const openerBtn = findAll(opener, (n) => n.tag === "button")[0]!;
     mouseClick(doc, openerBtn);
     await until("Reset confirm drawn", () => byMark(root, "keyboard.reset-all#confirm").length > 0);
     const confirm = byMark(root, "keyboard.reset-all#confirm")[0]!;
-    await until("opening Reset All Keys focuses its confirm", () => doc.activeElement === confirm);
-    assert.equal(confirm.id, "kb-reset-all");
-    assert.equal(confirm.props!["tabindex"], "-1");
+    await until("the confirm has its id", () => confirm.id === "kb-reset-all");
+    assert.equal(confirm.props!["tabindex"], undefined);
+    assert.notEqual(doc.activeElement, confirm);
     assert.equal(confirm.props!["aria-describedby"], "kb-reset-all-why");
     mouseClick(doc, byText(confirm, "button", "Cancel")!);
     await until("Cancel returns focus to the Reset All Keys opener", () => doc.activeElement === openerBtn);

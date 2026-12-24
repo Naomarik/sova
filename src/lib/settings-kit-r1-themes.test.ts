@@ -7,6 +7,7 @@
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("themes", {
+  quietSuffixes: ["dark-count", "light-count"],
   component: new URL("./settings-kit-r1-themes.test.helper.tsx", import.meta.url),
   words: "THEMES_WORDS",
   views: "THEMES_VIEWS",

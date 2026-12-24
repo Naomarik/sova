@@ -144,6 +144,26 @@
     ],
     "note": "Read and compared at f1b62996c. Read the whole page: what new chats start in, new users included, when to choose it, switching, and the Overseer. The built site was not opened by me."
   },
+  "§site.docs/project-modes": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "a0091302343e940973dd124f5ff74bddaab5fee83b58ebeaa0844afbf1ec3f02",
+    "wordsSha256": "3b96b01889b88cb1f65011324821da5020d4f15a24beaa269095dc36d3943f22",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "site/src/content/docs/modes/project-modes.md",
+        "state": "present",
+        "sha256": "f6394abc82848d10e89c918787dc072ac002ab3ec1b786e86ef5be1ce284ec19"
+      }
+    ],
+    "note": "Read the guide's page against the changed words. The site was not built and the page was not opened in a browser for this. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
     "at": "2026-12-16T08:34:39.495Z",

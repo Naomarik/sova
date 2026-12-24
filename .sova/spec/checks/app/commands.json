@@ -1,15 +1,15 @@
 {
   "§app.commands/catalogue": {
     "by": "the user (Land)",
-    "at": "2026-12-16T13:07:46.999Z",
-    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
     "recordSha": "c91839399a55ac6d63a9046afdb8be8336ed633682b5fb3f45aa3b17aa43bc8a",
-    "wordsSha256": "19cabc5aaf409127356b5a6375ba79e1b2b33f2af7d3f38803b27d0f02c1277c",
+    "wordsSha256": "88fd279a3b42803b65b6dcf27dd9a7375d380933393e2eabdf2d958dad3df73b",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "51be7d4302d7c7eb5b42f8e2f377e677e656c736230117750719a78377c367e4"
+        "sha256": "adf65ea9ef784004ba6a71bd974011cd31cf63ce70c2d9992a9aded071d89955"
       },
       {
         "path": "server/commands-catalog.test.ts",
@@ -19,17 +19,17 @@
       {
         "path": "server/commands-fuzz.test.ts",
         "state": "present",
-        "sha256": "f238e30f900f421f34d3cbe3d23b73a8fa6b668cd25361835ff72cbf40fc68c6"
+        "sha256": "ec3833782a4c3ccdf2d9b0a913c659b1f865d04fdc94ead2f33dad7bb5ec6563"
       },
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "44410a468c8e63fc995cca83a7a2740c8ecd6969f387eb19ed38660b0deceff0"
+        "sha256": "4a047223ddaedb9f0ec1de6c2e8843981fa157ade5484e94cd26667de5046feb"
       },
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "56c8a4e6e23f66b29f78a5b4a65826c1fd1cda4aff70fcc1c2d15cc9fc7838da"
+        "sha256": "8a2ca88ead480308fc5d19da2a6f1cfe21d78d056cfa87d04718a7de2c56ad0b"
       },
       {
         "path": "server/commands-routes.ts",
@@ -39,17 +39,17 @@
       {
         "path": "server/create-guide-growth.json",
         "state": "present",
-        "sha256": "cf3e9532c76cee5138f586fa80b745666059564ba054aca2383520009f2fa18b"
+        "sha256": "09d13a7c026d3dd0f4a4b60897e741e3dc73c1e123a2084476ebae39dae58b7d"
       },
       {
         "path": "server/mesh/access.ts",
         "state": "present",
-        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
       },
       {
         "path": "server/topic-pairs.ts",
         "state": "present",
-        "sha256": "0b74305b1dc5911e936f08a4d47780350ac7f89f00e2924ed07f41bb9f4da290"
+        "sha256": "c41d78dffabcf413c890fa2cba174071709569d163bdf25cd6116fb25ae962b9"
       },
       {
         "path": "shared/commands-catalog.test.ts",
@@ -64,7 +64,7 @@
       {
         "path": "shared/commands-ids.json",
         "state": "present",
-        "sha256": "6bf6177451eb79f0e6d3408fa4774eb721a591e4d04c50abb6f635d58ea724d6"
+        "sha256": "9689bc7f9aab4606d705ecab1460960102e6559a5a98ebfa11b56341622c9ccc"
       },
       {
         "path": "shared/commands-path-dots.test.ts",
@@ -84,7 +84,7 @@
       {
         "path": "shared/commands/design.ts",
         "state": "present",
-        "sha256": "37db7156dc87c7bd8fef87df7b7ba59b12a0a7f20ea0d6be98a4e9503d74bac9"
+        "sha256": "7c54ef21d38bc399f295c7132c9e8020ab7d345b8c51c1d022ea3826e85ef6ea"
       },
       {
         "path": "shared/commands/login-reservations.ts",
@@ -104,15 +104,15 @@
       {
         "path": "shared/commands/sessions.ts",
         "state": "present",
-        "sha256": "b03b82bf49468b9bdac647c51f560f0399bb373a726dd52dee5a709e20121964"
+        "sha256": "49f04976c488f654280da81da6c5d06c87aed2923dda6fed0c50d9c113ac08c5"
       },
       {
         "path": "src/card-toolkit/commands.gen.ts",
         "state": "present",
-        "sha256": "20f4d14a303adadea4db1ef5f38f37ed09ab2628390cfa651bcadaff5a097b40"
+        "sha256": "8cdb65400062cc87054046574f2e6a2029822e17bdca23895f873e713d055976"
       }
     ],
-    "note": "Changed list: the six login-reservations commands. Read shared/commands/login-reservations.ts. Tests: commands-catalog (shared and server), commands-fuzz, commands-inventory and login-reservations-plain-script.integration, which runs them from a plain script. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed commands.md, baseline.json, create-guide-growth.json, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+    "note": "The two waiting-message ids follow session.file in the id list; the inventory, catalogue and fuzz tests pass with them and docs/commands.md is current. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§app.commands/cli": {
     "by": "the user (Land)",
@@ -138,5 +138,55 @@
       }
     ],
     "note": "Changed sentence: once reservations are set up, a session or copy made with a chat's key belongs to whoever started that chat. Read starterFor. Tests: login-reservations.test.ts 'a session made by a session…' (the route with a chat's key, a dead one, a made-up one, none); sova.test.ts and sova-cli.integration.test.ts for the command line; approvals-routes.test.ts for what a key can't approve. No test runs the command line inside a chat against reservations. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
+  },
+  "§app.commands/reply-slot": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T13:24:31.685Z",
+    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "recordSha": "c6cb5297b3e12bcd8b49b13a77fe4a6cd731ac7cc6598b2825dad78022f0e050",
+    "wordsSha256": "282fc6011e53903cbffe1419e4af896c8dd946ffbf54b069255e886a5ce7dd5c",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+      },
+      {
+        "path": "src/components/ReplySlot.tsx",
+        "state": "present",
+        "sha256": "475e9c5d0761db17708e3d411bca19a4754290be021a564643e50495bbd7bc5a"
+      },
+      {
+        "path": "src/extensions.css",
+        "state": "present",
+        "sha256": "cf77d68316d7bcc196c96d1b768cdec0f70214ca7c26770cfa3aa22566d28b14"
+      },
+      {
+        "path": "src/lib/reply-chip-timeout.browser.test.ts",
+        "state": "present",
+        "sha256": "f4f7a4d4880b8c943aced627abd634a3aacf25b7cdbbd215a197d973c52bab71"
+      },
+      {
+        "path": "src/lib/reply-place.ts",
+        "state": "present",
+        "sha256": "0eaaeace5af2342f2f2d6c83d1e9f618a96284e850850a6148d2ae0bab9c8c94"
+      },
+      {
+        "path": "src/lib/reply-slot-answers.test.ts",
+        "state": "present",
+        "sha256": "6a0b877c25e0bfcec8a6e9b1d95adb81c8a0b0a5e986b3b23e669173bb152561"
+      },
+      {
+        "path": "src/lib/reply-slot.test.ts",
+        "state": "present",
+        "sha256": "f5ac0a4ecc12a34079e1fdd4d624df8618e7e3a00cfdac81d9100055f458dc63"
+      },
+      {
+        "path": "src/lib/reply-slot.ts",
+        "state": "present",
+        "sha256": "187ff48cc4ff02af45bc0e9adf22245586abe81a6a7c7926d13128e5ad6d6112"
+      }
+    ],
+    "note": "At 6f80e51e4, compared with the code by reading. A reload clears misses, mute and a frame's breach (reply-slot fresh); extension-reloads.browser.test.ts passed."
   }
 }

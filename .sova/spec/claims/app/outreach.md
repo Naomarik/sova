@@ -97,18 +97,23 @@ start as Start Sender (§app.outreach/overseer-sender).
   peer whose sender answers this host's status through the relay (`peer:<StableID>`,
   §app.outreach/sender-route). A peer that doesn't accept this host, has no sender of its own, or
   doesn't answer is left out, unless this host uses it (the default, or an organization's pick),
-  which is then listed with why. **Off** is last. The hint: "The default sends for every
+  which is then listed with why. While the list can't be read, the numbers this host already has still show,
+  with nothing said about their state. The hint: "The default sends for every
   organization that doesn't pick its own number in its settings. A message never moves to another
   number."
 - Each entry shows its label (the operator's own, else This host, the added sender's name, or the
   peer's name), the number's last 3 digits, its state as a chip, an added one's socket, and today's
   use against its own limits: "{day} of {perDay} sent in 24 h, {hour} of {perHour} this hour". Each
   number keeps its own limits, health and alerts (§app.outreach/sender-health).
-- **The default.** The entry picked with its radio is the default, marked "Default": every
+- **The default.** **Default sender**, above the list, picks one entry or **Off**, its last choice. The entry picked is
+  marked "Default" after its name: every
   organization that picks no number of its own sends from it (§app.outreach/org-sender). Off sends
-  nothing from this host, whatever an organization picks.
-- **Manage.** One entry at a time shows its heading ({label} …123), state, facts and controls under
-  the list (the default when the tab opens; **Manage** on another row shows its), with its
+  nothing from this host, whatever an organization picks. A default that was removed still shows there, with
+  the sentence that asks for another.
+- **Managing one.** Each entry is a row that opens in place, one at a time (the default when the tab opens). The one
+  opened last is the managed entry; opening a row never changes the default. A pressed row opens once its
+  state is read, and nothing else moves until then; one that can't be read says "This sender can't be read. Press it again to
+  retry." Open, it shows its state, facts and controls, with its
   **Label** field (at most 24 characters, never 4 digits in a row, so a label never holds a number:
   "A short name for this number, like Office. Never the number itself."), a form kit box
   (§design/forms) that keeps a longer label whole with its count "{n} / 24", red with "Label can be
@@ -122,8 +127,8 @@ start as Start Sender (§app.outreach/overseer-sender).
   right. The server's save refuses each in the form's words, from one table
   (`shared/outreach-limits.ts`); an added number's socket is "{name}: the socket path must be
   absolute.". Until saved its row says "Added when
-  you save." and can already be made the default. **Remove Number** (the managed added number's, or
-  an unsaved row's) takes an added one off the list, never its sender or its credentials; the
+  you save." and can already be made the default. **Remove Number** (the open added number's, or
+  an unsaved row's, which doesn't open) takes an added one off the list, never its sender or its credentials; the
   default can't be removed ("It is the default: make another number the default first.").
 - The default, the labels and the added numbers are staged and saved by Save Changes, in
   `outreach.json` (§app.outreach/sender-route); a file an earlier version wrote reads and works
@@ -190,24 +195,24 @@ start as Start Sender (§app.outreach/overseer-sender).
 
 ## §app.outreach/sender-controls — The operator's controls for a sender
 
-- Settings → Outreach shows the managed number's controls (§app.outreach/sender-list), each only
-  when it applies and each with a hint saying what it does:
-  - **Reconnect Now** ("Tries to connect once now; doesn't count against the automatic limit."):
+- Settings → Outreach shows the managed number's controls in its open row (§app.outreach/sender-list), side by side, each only
+  when it applies, with a note under them for each that starts with the button's name and says what it does:
+  - **Reconnect Now** ("Reconnect tries to connect once now; it doesn't count against the automatic limit."):
     while the sender is down, replaced, or connecting on a backoff wait, on this host or a peer's.
     A blocked sender is reconnected only from its own host, behind a warn banner, "WhatsApp blocked
     this account." ("Reconnecting soon after a block can get the number banned for good; waiting a
     day or more is safer. Sending stays paused until you press Resume Sender too.") with
     **Reconnect Anyway** and Cancel.
   - **Pause Sender** / **Resume Sender**, on the sender's own host while it answers: the sender's
-    own pause, which refuses every send through it from every host, the connection kept up ("Refuses
+    own pause, which refuses every send through it from every host, the connection kept up ("Pause refuses
     every send through this sender, from every host, until you resume it. The connection stays
     up."); apart from this host's Pause all sending (§app.outreach/limits-and-pause).
   - **Start Sender**, on the sender's own host, only while it doesn't answer and a systemd user unit
     serving that sender's socket is installed and inactive or failed: `sova-whatsapp.service` for
     This host, `sova-whatsapp@<name>.service` (else the plain unit) for an added number, its socket
-    resolved as the sender resolves its own. "Runs systemctl --user start {unit} once. Sova never
+    resolved as the sender resolves its own. "Start runs systemctl --user start {unit} once. Sova never
     restarts or stops it."; it never restarts, stops or loops.
-  - **Check Again** reads the state and the list again at once.
+  - **Check Again**, under the list, reads the state and the list again at once.
   Link a Phone and Unlink This Number are §app.outreach/sender-link.
 - `POST /api/outreach/sender/{reconnect,pause,start} {sender?, on?}` serve the operator's own
   browser only: 404 through the mesh proxy or from a peer, 403 for a request carrying the
@@ -260,7 +265,7 @@ this host's default for a standalone project.
   while its sender is unpaired, and **Unlink This Number** while a device is linked (connected,
   connecting, down, replaced, blocked or logged out). A host sending through a peer, or off, links
   and unlinks nothing.
-- **Link a Phone** ("Shows a QR code to scan from WhatsApp on the phone."): a QR appears only after
+- **Link a Phone** ("Link a Phone shows a QR code to scan from WhatsApp on the phone."): a QR appears only after
   the press. The page reads the link every second and draws each new QR itself, with "On the phone,
   open WhatsApp → Settings → Linked devices → Link a Device, and scan this code." and that a new
   code replaces it now and then and is to be kept private. **Cancel** ends a link in progress.
@@ -271,8 +276,8 @@ this host's default for a standalone project.
   15.", checked on the page first), then **Get Pairing Code** shows the 8-character code as
   `ABCD-1234`, with the steps for the phone with the number ending …123 (Link with phone number
   instead). Try Again then asks for the number again.
-- **Unlink This Number** ("Logs this device out of WhatsApp and deletes its keys on this host.")
-  first shows a warn banner, "Unlinking logs this device out of WhatsApp and deletes its keys on
+- **Unlink This Number**
+  first asks in its place, "Unlinking logs this device out of WhatsApp and deletes its keys on
   this host.", "Sending from this number stops until you link a phone again; the chats on the phone
   stay.", and a **Type UNLINK to confirm** field; **Unlink Number** is enabled only while it reads
   exactly `UNLINK`. Afterwards the page shows the sender's sentence.

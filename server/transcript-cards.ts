@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { CHECK_CHAT_REFUSAL, isQuietProfile } from "../shared/quiet-chats";
 import { basename, dirname, join } from "node:path";
 import { buildRequest, findCommand } from "../shared/commands-catalog";
 import type { SessionSummary } from "../shared/protocol";
@@ -44,6 +45,7 @@ import { homeDirOf, homeGeneration, homeOf, homeRecordDirs, noteHomeFileWritten 
 import { OpenRecordIndex } from "./chat-homes/open-index";
 import { findExtension, listedExtensions, readExtensionsWithOffers } from "./extensions";
 import { extDrawingDecl } from "./extension-views";
+import { cleanWebText } from "./web/untrusted";
 
 /**
  * Transcript cards (§chat/transcript-cards), the server's side: a project's card folders
@@ -420,7 +422,7 @@ async function takeSnapshot(sessionId: string, path: string, cwd?: string): Prom
 export async function offeredCardSnapshot(sessionId: string, path: string, cwd?: string): Promise<CardSnapshot | null> {
   const snapshot = await cardSnapshotFor(sessionId, path, cwd);
   if (!snapshot?.types.some((t) => t.ext)) return snapshot;
-  if (!queueChatRole((await deps.summary(path).catch(() => null))?.profile)) return snapshot;
+  if (!isQuietProfile((await deps.summary(path).catch(() => null))?.profile)) return snapshot;
   return { ...snapshot, types: snapshot.types.filter((t) => !t.ext) };
 }
 
@@ -559,6 +561,7 @@ export async function raiseCard(input: RaiseInput): Promise<CardInfo> {
   const decl = snapshot?.types.find((t) => t.type === input.type);
   if (!decl) throw new CardRefusal(`${NOTHING} "${input.type}" is not a card type this session may raise.`, 400);
   if (input.by.kind === "extension" && decl.ext?.id !== (input.by.id ?? input.by.title)) throw new CardRefusal(`${NOTHING} ${EXTENSION_CARD_DOORS.raiseOthers}`, 403);
+  if (s.checkChat) throw new CardRefusal(`${NOTHING} ${CHECK_CHAT_REFUSAL}`);
   if (decl.ext && queueChatRole(s.profile)) throw new CardRefusal(`${NOTHING} the merge queue's own chats take no extension's cards.`);
   if (input.by.kind === "agent" && !decl.when) throw new CardRefusal(`${NOTHING} "${input.type}" is raised only from outside the chat.`, 400);
   let key: string | undefined;
@@ -628,12 +631,29 @@ function reviseCard(input: RaiseInput, sessionId: string): CardInfo {
 
 // ---- answering (§chat.transcript-cards/answering) -----------------------------------------------
 
+/** A caller whose chat's title isn't known. */
+export const ANOTHER_CHAT = "another chat";
+
+/** Who answers: the user, only ever said by the route once it has seen their page, or a caller by its kind and name. */
+export type CardAnswerer = "you" | Exclude<CardRaiser, { kind: "agent" }>;
+
+/**
+ * An answer's `by`. "you" is the user's alone, and extensions read it as their word, so a name someone chose (a chat's
+ * title, an extension's id) never stands there by itself: it is always quoted after what it names, with
+ * nothing in it that hides or turns text around.
+ */
+function answererText(who: CardAnswerer): string {
+  if (who === "you") return who;
+  if (who.kind === "script") return "a script";
+  const name = cleanWebText(who.kind === "extension" ? (who.id ?? who.title) : who.title).replace(/\s+/g, " ").replace(/"/g, "'").trim();
+  return who.kind === "chat" && (!name || name === ANOTHER_CHAT) ? ANOTHER_CHAT : `the ${who.kind} "${name}"`;
+}
+
 export interface AnswerInput {
   path: string;
   card: unknown;
   answer: unknown;
-  /** "you" (the page) or the caller's name. */
-  by: string;
+  by: CardAnswerer;
   /** A gathered pick recorded once its message went out. */
   via: "at-once" | "send";
   /** The extension whose key calls (never the page's): it answers only its own cards, and never a button that acts. */
@@ -668,7 +688,7 @@ export async function answerCard(input: AnswerInput): Promise<CardInfo> {
       throw new CardRefusal(`This card's ${who?.owner.startsWith("ext:") ? "extension" : "project"} isn't trusted to act for you yet: trust its cards first. Nothing was ${does.kind === "send" ? "sent" : "run"}.`, 409, who ?? undefined);
   }
   // The first answer claims the card, before anything is awaited.
-  const answer: CardAnswer = { value: a.value, text: a.text, by: input.by, at: deps.now().toISOString(), via: input.via };
+  const answer: CardAnswer = { value: a.value, text: a.text, by: answererText(input.by), at: deps.now().toISOString(), via: input.via };
   card.answer = answer;
   card.state = "answered";
   saveRecord(rec);

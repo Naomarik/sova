@@ -138,8 +138,8 @@ Create is offered in any of the person's own chats, in any project and in any fo
   (§app/session-share), so sharing changes nothing about Create: the menu keeps its row, and a chat
   in Create can be shared like any other.
 - **A chat that can do less still offers it, and says so.** A chat with its sandbox On says what it can't do
-  before it offers a change: writing files on this computer, reaching Sova's commands and running
-  project tools (§chat.sandbox/states). A chat on a remote machine says in its first reply after the
+  before it offers a change: writing files on this computer and reaching Sova's commands (§chat.sandbox/states);
+  a project's tools run inside the sandbox (§chat.sandbox/mode-tools). A chat on a remote machine says in its first reply after the
   switch, before it offers anything, that project modes and cards don't work there. The menu's Create
   row always shows the same limits, and so does the setup card while the chat is in Create
   (§design.copy-deck/mode-menu).
@@ -332,7 +332,21 @@ themselves in Settings → Extensions by choosing its folder, because a chat can
 access inside the page. Create writes the folder and its description file (§app.extensions/folder), and
 never the extension list.
 
-Create offers a theme, a card or a project tool first when one would do.
+It offers development mode for an extension they will keep changing (§app.extensions/dev-mode): one tick or
+switch, which only their click sets, and it says what that gives up. While it is on, Create reloads the
+extension after each change with its tool, then looks at a picture of the extension's page, taken with the script
+Sova ships rather than one of its own (both §app.extensions/dev-tool), before it says a change is done, or says it
+couldn't look, because Sova hands it no errors from the person's browser. It presses none of Sova's controls there, and
+nothing that changes data. Without the mode, a change to the code waits for their approval.
+
+The page it writes keeps the person's place through a reload, its view in the hash and half-typed text in
+`sessionStorage` (§app.extensions/dev-page), and the command it writes names the program's file from the extension's
+own folder (§app.extensions/folder). Its guide's example does both.
+
+Create offers a theme, a card or a project tool first when one would do. A project tool serves one project: for a tool in every project, or one that
+calls the extension's own program, it says that an extension can bring a mode with tools for the agent (§chat.mode-menu/extension-modes). It also
+knows how an extension refuses an agent's edit (§app.extensions/edit-ask), starts check chats (§app.extensions/check-chats), draws with Sova's
+module on its page (§app.extensions/drawings) and speaks of a finished branch (§app.extensions/ready-ask).
 
 ## §chat.create-mode/after-a-change — Saying when it shows
 

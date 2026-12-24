@@ -8,12 +8,12 @@
 //   node scripts/chat-runtime-probe/run.mjs prepare [--auth <auth.json>] [--long <session.jsonl>]...
 //        build the scratch dir; copy auth and long sessions IN (copies: header cwd rewritten to the
 //        scratch project, mtime backdated so the copy reads as nobody's recent write)
-//   node scripts/chat-runtime-probe/run.mjs single [--reps 3] [--model zai/glm-5.3] [--prompts 3]
+//   node scripts/chat-runtime-probe/run.mjs single [--reps 3] [--model zai/glm-5.4] [--prompts 3]
 //   node scripts/chat-runtime-probe/run.mjs reopen [--reps 3]          every copied long session
 //   node scripts/chat-runtime-probe/run.mjs inproc [--also 14] [--prompts 1]   the baseline: 1 + k
 //        chats in ONE process, as the server holds them today
 //   node scripts/chat-runtime-probe/run.mjs claude [--model claude-code-cli/<id>] [--prompts 2]
-//   node scripts/chat-runtime-probe/run.mjs many --n 5 [--model zai/glm-5.3] [--prompts 1] [--settle 20]
+//   node scripts/chat-runtime-probe/run.mjs many --n 5 [--model zai/glm-5.4] [--prompts 1] [--settle 20]
 //   node scripts/chat-runtime-probe/run.mjs survive [--slice sova-probe-test.slice]
 //        the t8 supervision check on a stand-in unit (never sova-runtime.service), below
 //
@@ -175,7 +175,7 @@ if (cmd === "prepare") {
   }
 } else if (cmd === "single") {
   const reps = Number(opt("reps", "3"));
-  const model = opt("model", "zai/glm-5.3");
+  const model = opt("model", "zai/glm-5.4");
   for (let i = 1; i <= reps; i++) await runOnce(`new chat, no turns (rep ${i})`, ["--new", PROJ]);
   for (let i = 1; i <= reps; i++) await runOnce(`new chat, ${opt("prompts", "3")} turns on ${model} (rep ${i})`, ["--new", PROJ, "--model", model, "--prompts", opt("prompts", "3")]);
   save("single", results);
@@ -189,7 +189,7 @@ if (cmd === "prepare") {
 } else if (cmd === "inproc") {
   // The baseline: 1 + --also chats in ONE process, as the server holds them today.
   const also = opt("also", "14");
-  await runOnce(`1 + ${also} chats in one process, ${opt("prompts", "1")} turn(s) each`, ["--new", PROJ, "--model", opt("model", "zai/glm-5.3"), "--prompts", opt("prompts", "1"), "--also", also], Number(opt("idle", "20")));
+  await runOnce(`1 + ${also} chats in one process, ${opt("prompts", "1")} turn(s) each`, ["--new", PROJ, "--model", opt("model", "zai/glm-5.4"), "--prompts", opt("prompts", "1"), "--also", also], Number(opt("idle", "20")));
   save("inproc", results);
 } else if (cmd === "claude") {
   const model = opt("model", "claude-code-cli/claude-haiku-5-5");
@@ -197,7 +197,7 @@ if (cmd === "prepare") {
   save("claude", results);
 } else if (cmd === "many") {
   const n = Number(opt("n", "5"));
-  const model = opt("model", "zai/glm-5.3");
+  const model = opt("model", "zai/glm-5.4");
   const settle = Number(opt("settle", "20"));
   await sleep(2000);
   const before = memAvailable();

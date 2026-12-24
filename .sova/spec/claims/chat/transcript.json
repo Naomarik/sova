@@ -27,12 +27,15 @@
       "shared/protocol.ts",
       "server/ws.ts",
       "src/lib/first-connect-send.browser.test.ts",
-      "server/first-connect-send.integration.test.ts"
+      "server/first-connect-send.integration.test.ts",
+      "src/components/DesignWaiting.tsx",
+      "src/lib/design-outbox.ts",
+      "src/lib/design-outbox.browser.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-06T21:52Z",
-      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#c412bec1"
+      "at": "2026-12-22T22:59Z",
+      "source": "pi-session:529c3b15-bfa3-40ef-8359-d7e1c294ec11#07356a79"
     },
     "decisions": [
       {
@@ -46,6 +49,17 @@
         "at": "2026-12-17T19:35:38.801Z",
         "recordedByModel": "claude-opus-5-5",
         "statement": "Own messages now, this later"
+      },
+      {
+        "id": "dec_7d28234a-52ca-4103-a07c-6dbefd749dba",
+        "ask": "Should a Queued message in a Lookbook chat have the main chat's Remove action?",
+        "recommendation": "Show it, no Remove",
+        "rationale": "What you reported is not seeing the message; this fixes that everywhere now. Remove can be added afterwards without changing what is built here.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-22T22:56:48.933Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "A Queued message in a Lookbook chat shows with the main chat's Remove action"
       }
     ]
   },
@@ -153,6 +167,47 @@
       "source": "pi-session:01a1b2ec-ac6a-73d4-9fe9-b83cb85cdc7f#008f8e00"
     }
   },
+  "§chat.transcript/gallery-open-file": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app/markdown-viewer",
+      "§app.spec-lookup/code-read"
+    ],
+    "code": [
+      "server/session-file.ts",
+      "server/session-file.test.ts",
+      "server/session-file-route.ts",
+      "server/session-file-route.test.ts",
+      "shared/document-files.ts",
+      "shared/document-files.test.ts",
+      "server/gallery-files.test.ts",
+      "server/code-read.ts",
+      "server/app.ts",
+      "server/mesh/proxy.ts",
+      "server/mesh/index.ts",
+      "server/mesh/access.test.ts",
+      "server/mesh/remote-commands.integration.test.ts",
+      "server/archive-compress/guard.ts",
+      "shared/protocol.ts",
+      "shared/commands/sessions.ts",
+      "shared/commands-ids.json",
+      "server/commands-fuzz.test.ts",
+      "server/commands-inventory/baseline.json",
+      "src/lib/api.ts",
+      "src/lib/session-file.ts",
+      "src/lib/session-file.test.ts",
+      "src/lib/gallery.ts",
+      "src/lib/gallery.test.ts",
+      "src/components/SessionGallery.tsx"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T08:35Z",
+      "source": "pi-session:e561121c-7ecb-4897-9b49-46f8589f6013#90e7eb89"
+    }
+  },
   "§chat.transcript/instant-open": {
     "kind": "behavior",
     "requires": [
@@ -246,7 +301,10 @@
       "src/lib/tail-render.ts",
       "src/lib/tail-render.test.ts",
       "scripts/e2e/jump-settle.mjs",
-      "package.json"
+      "package.json",
+      "src/lib/jump-reveal.ts",
+      "src/lib/jump-reveal.test.ts",
+      "server/gallery-tab.integration.test.ts"
     ]
   },
   "§chat.transcript/landing-page": {
@@ -484,7 +542,8 @@
       "server/harness/pi/golden/expected/synthetic/unknown-noid/transcript-rows.json",
       "server/harness/pi/golden/expected/synthetic/unknown/transcript-rows.json",
       "server/harness/pi/golden/expected/synthetic/user-kinds/transcript-rows.json",
-      "server/harness/pi/golden/expected/synthetic/workers/transcript-rows.json"
+      "server/harness/pi/golden/expected/synthetic/workers/transcript-rows.json",
+      "src/components/SessionGallery.tsx"
     ],
     "agreed": {
       "by": "user",
@@ -587,7 +646,9 @@
       "server/session-setup.ts",
       "shared/chat-frame.ts",
       "server/ws.test.ts",
-      "src/lib/frame-size.ts"
+      "src/lib/frame-size.ts",
+      "server/send-while-starting-browser.integration.test.ts",
+      "server/message-box-browser.test.helper.ts"
     ],
     "evidence": "verified",
     "agreed": {
@@ -896,7 +957,11 @@
       "server/watch.ts",
       "server/harness/pi/reader.ts",
       "server/transcript-shell.test.ts",
-      "server/playbook-runs/align-first.ts"
+      "server/playbook-runs/align-first.ts",
+      "src/components/ToolCard.tsx",
+      "src/components/EditMarks.tsx",
+      "src/lib/edit-marks.ts",
+      "src/lib/helper-refusal-row.ts"
     ],
     "agreed": {
       "by": "claude-opus-5-5",
@@ -933,7 +998,9 @@
       "src/lib/hidden-rows.test.ts",
       "src/lib/transcript-kinds.ts",
       "src/components/LiveKinds.tsx",
-      "src/lib/work-run-handover.test.ts"
+      "src/lib/work-run-handover.test.ts",
+      "src/lib/jump-reveal.ts",
+      "server/gallery-tab.integration.test.ts"
     ]
   },
   "§chat/transcript": {

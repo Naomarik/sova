@@ -1,3 +1,4 @@
+import { CHECK_CHAT_REFUSAL } from "../../shared/quiet-chats";
 import { fireworksModelName, providerWord } from "../../shared/fireworks";
 import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
@@ -5,7 +6,7 @@ import { antigravityEnabled } from "../lib/antigravity-switch";
 import { archiveSession } from "../lib/session-actions";
 import { startBeside } from "../lib/scratch";
 import { createPressTracker, notePress, refocusAfterSend, type SendPress } from "../lib/input-mode";
-import { batch, createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch, untrack, type JSX } from "solid-js";
+import { batch, createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch, untrack, useContext, type JSX } from "solid-js";
 import { sharingOffHere } from "../lib/public-links";
 import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { Portal } from "solid-js/web";
@@ -36,6 +37,7 @@ import { createOfferControls, OfferContext, OfferTray } from "./OfferCard";
 import { CardContext, createCardControls } from "../lib/card-controls";
 import { cardPicksLabel, cardPicksMessage } from "../lib/card-picks";
 import { createOutsideCardRows } from "../lib/outside-card-rows";
+import { createHelperRefusalRows, holdEditMarks } from "../lib/edit-marks";
 import { cardInfoRank } from "../lib/merge-queue-card";
 import { createMergeCards } from "../lib/merge-cards";
 import type { OfferCard } from "../../shared/session-offers";
@@ -50,7 +52,7 @@ import { BatonStrip } from "./BatonStrip";
 import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
-import { ApiError, createScratchSession, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { ApiError, createScratchSession, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, forkSession, getAlignTriage, getChatClaudeAccounts, getChatMode, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
 import { lockedStart } from "../lib/start-session-sova";
 import { pollReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
@@ -155,6 +157,11 @@ import { registerReplies } from "../commands/chat-acts";
 import type { MessageActionItem } from "./MessageActions";
 import { queueRemoveFrame, queueRowActions } from "../lib/queue-actions";
 import { noteLinks } from "../lib/links-live";
+import { followExtensionModes, projectPart } from "../lib/follow-extension-modes";
+import { menuGroups, runMenuEntry, sameGroups, type MenuEntry } from "../lib/menu-place";
+import { composerSession } from "../lib/plus-menu";
+import { outsideCardRowId } from "../lib/transcript-placement";
+import { waitingExtensionCards } from "../lib/waiting";
 import { noteSavedRows, savesRow } from "../lib/saved-rows";
 import { jumpToEntry, jumpWhenArrived, landExplainJump, transcriptRoot } from "../lib/jump";
 import { ownInputTotal, keptBehind, newestOnly, newRows, readsFileAtOpen, withHave } from "../lib/older-rows";
@@ -199,7 +206,7 @@ import { ChangesSession } from "./ChangesViewer";
 import { TourSessionContext } from "./TourCard";
 import { DesignSessionContext } from "./DesignCard";
 import { HistoryItems, holdReaderAcrossSwap, LiveEntries, StartError, ThreadScroller, ToolSourceContext, TranscriptSkeleton, TurnError } from "./Thread";
-import { type ReplyPlace, useReplyAdditions } from "../lib/reply-place";
+import { ExtensionsContext, type ReplyPlace, useReplyAdditions } from "../lib/reply-place";
 import { SubagentLimitRow } from "./SubagentLimitRow";
 import { ProfileSwitchLine } from "./ProfileSwitchLine";
 import { setChatProfileOf } from "../lib/chat-profile-state";
@@ -395,7 +402,9 @@ export function ChatView(props: {
   const [live, setLive] = createStore<LiveState>({ ...emptyLive(), running: untrack(known).running });
   createEffect(() => {
     const running = known().running;
-    if (!untrack(helloed)) setLive("running", running);
+    // The list's "not running" is from before a message of this tab that waits for the chat's start: Stop stays, to take it back.
+    if (untrack(helloed) || (!running && untrack(() => live.entries.some((e) => e.kind === "user" && e.state === "sending")))) return;
+    setLive("running", running);
   });
   /** This run's align results, in call order (§chat.alignment/chip counts them before the run settles). */
   const liveAligns = createMemo(() =>
@@ -920,12 +929,25 @@ export function ChatView(props: {
     }
     return r.texts;
   };
-  /** The sends made on connection `conn` it never acknowledged come back: it ended before its
-      chat's hello, so no chat took them. Earlier connections' sends stay. How many typed texts came
-      back (a click goes to its card and is said there). */
-  const takeBackUnsent = (conn: number): number => handBackSends(unacked.takeFrom(conn, handedBack)).length;
+  /** The sends made on connection `conn` it never acknowledged, taken back: their Sending… rows go, and so does the Stop
+      they brought. It stays for a message still on its way and for a reply under way: the one the list says runs when
+      this view just opened, none on a chat they woke. */
+  const takeUnsent = (conn: number): Unsent[] => {
+    const back = unacked.takeFrom(conn, handedBack);
+    if (!back.length) return back;
+    const ids = new Set(back.flatMap((u) => (u.id ? [u.id] : [])));
+    for (const id of ids) beforeHello.delete(id);
+    unlisted.drop(ids);
+    setLive(produce((s) => void (s.entries = s.entries.filter((e) => !(e.kind === "user" && e.id && ids.has(e.id))))));
+    const replying = untrack(wait).waking ? !untrack(helloed) && untrack(known).running : live.entries.some((e) => e.kind === "assistant");
+    if (!replying && !live.entries.some((e) => e.kind === "user" && e.state === "sending")) setLive("running", false);
+    return back;
+  };
+  /** The same, back to the composer: the connection ended before its chat's hello, so no chat took them. Earlier
+      connections' sends stay. How many typed texts came back (a click goes to its card and is said there). */
+  const takeBackUnsent = (conn: number): number => handBackSends(takeUnsent(conn)).length;
   const handBackUnsent = (conn: number) => {
-    handBackSends(unacked.takeFrom(conn, handedBack), UNSENT_WORDS);
+    handBackSends(takeUnsent(conn), UNSENT_WORDS);
   };
   /** The composer's strip says the last Send was too big (§chat.composer/message-limit) until the next Send. */
   const [sizeNote, setSizeNote] = createSignal<ComposerReason | null>(null);
@@ -934,16 +956,9 @@ export function ChatView(props: {
     announce(TOO_BIG_TO_SEND);
   };
   /** Connection `conn` closed over a message too big (lib/chat-wait closeHandsBack): its sends never
-      acknowledged come back, their Sending… rows go, and the composer's strip says so. */
+      acknowledged come back, and the composer's strip says so. */
   const handBackTooBig = (conn: number) => {
-    const back = unacked.takeFrom(conn, handedBack);
-    if (!back.length) return;
-    const ids = new Set(back.flatMap((u) => (u.id ? [u.id] : [])));
-    for (const id of ids) beforeHello.delete(id);
-    unlisted.drop(ids);
-    setLive(produce((s) => void (s.entries = s.entries.filter((e) => !(e.kind === "user" && e.id && ids.has(e.id))))));
-    if (!live.entries.some((e) => e.kind === "assistant")) setLive("running", false);
-    if (handBackSends(back).length) sayTooBig();
+    if (handBackSends(takeUnsent(conn)).length) sayTooBig();
   };
   /** Items pi has queued work beside: their Remove never comes back (see SHARED_QUEUE_REASON). */
   const [sharedQueue, setSharedQueue] = createSignal<string[]>([]);
@@ -1359,9 +1374,7 @@ export function ChatView(props: {
             applies: msg.applies,
             ...(msg.saveMode ? { saveMode: msg.saveMode } : {}),
             ...(msg.memory ? { memory: msg.memory } : {}),
-            ...(msg.projectModes ? { projectModes: msg.projectModes } : {}),
-            ...(msg.project ? { project: msg.project } : {}),
-            ...(msg.projectMinors ? { projectMinors: msg.projectMinors } : {}),
+            ...projectPart(msg),
           });
           break;
         // This chat's memory (§chat.composer/memory-status): only while it is on, or the turn it goes off.
@@ -1993,7 +2006,9 @@ export function ChatView(props: {
 
   /** Whether the operator holds this baton session's baton, from its strip; undefined until it has read. */
   const [batonMine, setBatonMine] = createSignal<boolean | undefined>(undefined);
-  const batonGate = (): ComposerReason | null => {
+  /** Why nobody writes here at all: another holds the baton, or it is an extension's check chat (§app.extensions/check-chats). */
+  const closedGate = (): ComposerReason | null => {
+    if (props.summary?.()?.checkChat) return { icon: "eye", text: CHECK_CHAT_REFUSAL };
     const g = batonComposerGate(props.summary?.()?.baton, batonMine());
     return g && { icon: g.ended ? "check" : "clock", text: g.text };
   };
@@ -2009,19 +2024,50 @@ export function ChatView(props: {
     return slowStartReason(reason, { slow: startSlow(), ready: wait().ready });
   };
   // Offer cards (§chat.offers/card): an ordinary chat's, read from the server, again after each turn.
-  const offers = props.overseer || props.projectOverseer ? undefined : createOfferControls(() => props.path, (c) => !!c.toolCallId, () => !archivedPane() && !batonGate() && !hostGate());
+  const offers = props.overseer || props.projectOverseer ? undefined : createOfferControls(() => props.path, (c) => !!c.toolCallId, () => !archivedPane() && !closedGate() && !hostGate());
   if (offers) createEffect(on(() => live.running, (now, before) => void (before && !now && offers.refresh()), { defer: true }));
   // Transcript cards (§chat/transcript-cards): an ordinary chat's, read from the server, again after each turn.
-  // A card's view stages text at the end of the draft (§chat.transcript-cards/view-api), as `staged` below.
-  const [stagedText, setStagedText] = createSignal<{ text: string } | null>(null);
+  // A card's view stages text at the end of the draft (§chat.transcript-cards/view-api), as `staged` below. Its text comes
+  // through lib/offered-text; the choices of Sova's own cards don't.
+  const [stagedText, setStagedText] = createSignal<{ text: string; offered?: true } | null>(null);
   const raisedCards =
     props.overseer || props.projectOverseer
       ? undefined
-      : createCardControls(() => props.path, () => !archivedPane() && !batonGate() && !hostGate(), {
-          stage: (text) => setStagedText({ text }),
+      : createCardControls(() => props.path, () => !archivedPane() && !closedGate() && !hostGate(), {
+          stage: (text, byView) => setStagedText({ text, ...(byView ? { offered: true } : {}) }),
           session: () => ({ id: props.summary?.()?.id ?? "", title: props.summary?.()?.title ?? "" }),
         });
   if (raisedCards) createEffect(on(() => live.running, (now, before) => void (before && !now && raisedCards.refresh()), { defer: true }));
+  const extensionList = useContext(ExtensionsContext);
+  // An extension that goes, comes back or is updated: the mode label follows the same list, with no poll of its own.
+  if (hostOf(props.path) === null) followExtensionModes<ModeState>({ extensions: extensionList, mode: saidMode, setMode: setModeState, read: async () => (untrack(wait).asleep ? Promise.reject(new Error("asleep")) : getChatMode(props.path)) });
+  // The rows extensions add to the + menu (§app.extensions/plus-menu): only in an ordinary chat of this computer's that
+  // takes your messages. Not an archived one, one you only read, a linked computer's, an overseer's, the merge queue's own or an extension's check chat.
+  const plusSession = createMemo(() =>
+    props.overseer || props.projectOverseer ? undefined : composerSession(props.summary?.(), { linked: hostOf(props.path) !== null, archived: archivedPane(), readOnly: !!closedGate() }),
+  );
+  const plusGroups = createMemo(() => (plusSession() ? menuGroups(extensionList(), "composer") : []), [], { equals: sameGroups });
+  const runPlusEntry = async (entry: MenuEntry) => {
+    const session = plusSession();
+    if (!session) return;
+    const said = await runMenuEntry(entry, session);
+    toast(said);
+    announce(said);
+  };
+  /** The extensions' cards in what waits for you (§chat.composer/waiting-badge). */
+  const waitingCards = createMemo(() =>
+    waitingExtensionCards(raisedCards?.open() ?? [], {
+      owner: (type) => raisedCards?.type(type)?.ext,
+      down: (type) => !!raisedCards && (raisedCards.gone(type) || raisedCards.down(type) !== null),
+      changed: (id) => !!extensionList()?.find((e) => e.id === id)?.changed,
+    }),
+  );
+  /** Show in Chat for one: the row of the call that raised it, or its own where it was raised from outside. */
+  const jumpToExtensionCard = (id: string) => {
+    const call = raisedCards?.card(id)?.toolCallId;
+    if (call) return jumpToToolCall(call);
+    if (!jumpToEntry(outsideCardRowId(id), props.path)) toast("That card isn't in the transcript on screen.");
+  };
   // The merge queue's cards for this chat's branches (one per branch, from Land on): Sova's own, placed like outside cards.
   const queueCards = props.overseer || props.projectOverseer ? undefined : createMergeCards(() => props.summary?.()?.id);
   const outsideCards = createMemo(() => [...(raisedCards?.outside() ?? []), ...(queueCards?.rows() ?? [])]);
@@ -2045,7 +2091,11 @@ export function ChatView(props: {
   });
   const heldNotes = () => [...(heldDecision() ? [heldComposerLine(heldDecision()!.branch, heldDecision()!.place)] : []), ...(threadAsk() ? [heldAskLine(threadAsk()!.question)] : [])];
   /** The thread's rows with the cards raised from outside the chat placed where they were raised (lib/transcript-placement). */
-  const threadItems = createOutsideCardRows(items, outsideCards, cardInfoRank);
+  // The edits extensions refused here, and its helpers' (§app.extensions/edit-refused): the feed says when they change;
+  // for a chat on another computer, each turn's end reads them.
+  const editMarks = holdEditMarks(props.path);
+  createEffect(on(() => live.running, (now, before) => void (before && !now && hostOf(props.path) && editMarks.refresh()), { defer: true }));
+  const threadItems = createHelperRefusalRows(createOutsideCardRows(items, outsideCards, cardInfoRank), () => props.path);
   /** Show in Chat for an offer card (§chat.composer/waiting-dialog): its `offer` call's row (the
       jump's highlight included), else the card where it stands (the tray at the thread's end). */
   const jumpToOffer = (card: OfferCard) => {
@@ -2061,9 +2111,10 @@ export function ChatView(props: {
   const blocked = (): SendHold | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
     // A compressed chat reads as any archived chat: its Unarchive unpacks it (§app.session-list/archive-compression).
-    if (archivedPane()) return { icon: "archive", text: ARCHIVED_WORDS };
+    // A check chat is closed for good: archived, it still offers no Unarchive.
+    if (archivedPane() && !props.summary?.()?.checkChat) return { icon: "archive", text: ARCHIVED_WORDS };
     // A baton session (§app.baton/attribution): the operator writes only while holding the baton.
-    const baton = batonGate();
+    const baton = closedGate();
     if (baton) return baton;
     // This tab woke its chat and the chat hasn't said hello yet: what the person asks now goes to the
     // server in order, behind what woke it (a model switch, then Send), and the server applies each
@@ -2572,7 +2623,7 @@ export function ChatView(props: {
       Overseer, a project overseer or assistant, a gathering session, or a read-only box. The hello
       says (`shellMode`); before this view's first one, what the session list knows decides. */
   const shellAllowed = () =>
-    shellOffered({ helloShellMode: shellMode(), overseer: !!props.overseer, projectOverseer: !!props.projectOverseer || !!props.summary?.()?.projectOverseer, baton: !!props.summary?.()?.baton, batonHeld: !!batonGate() });
+    shellOffered({ helloShellMode: shellMode(), overseer: !!props.overseer, projectOverseer: !!props.projectOverseer || !!props.summary?.()?.projectOverseer, baton: !!props.summary?.()?.baton, batonHeld: !!closedGate() });
 
   /** Sends a Stop is taking back from the server: their removal says the Stop's words, not a Delete's. */
   const retracting = new Set<string>();
@@ -3066,8 +3117,8 @@ export function ChatView(props: {
       >
       {/* An archived chat (compressed or not): the archived line and Unarchive, no composer
           (components/ArchivedBar). Unarchive brings the composer back, its draft with it. */}
-      <Show when={!(archivedPane() && !batonGate())} fallback={<ArchivedBar busy={unarchiving()} onUnarchive={() => void unarchive()} />}>
-      <Show when={unanswerable() === "no-account" && !batonGate()}>
+      <Show when={!(archivedPane() && !closedGate())} fallback={<ArchivedBar busy={unarchiving()} onUnarchive={() => void unarchive()} />}>
+      <Show when={unanswerable() === "no-account" && !closedGate()}>
         <div class="chat-connect-account">
           <ConnectAccountCard id={paneId("connect-account")} />
         </div>
@@ -3077,7 +3128,7 @@ export function ChatView(props: {
         cwd={props.summary?.()?.cwd ?? null}
         blocked={blocked()}
         notice={sizeNote()}
-        readOnly={batonGate()}
+        readOnly={closedGate()}
         commands={props.overseer ? commands().filter((c) => c.name !== "mode") : playbooksHere() ? heldRows(withPlaybookRows(commands(), pageRows()), heldBy()) : withoutPlaybookRows(commands())}
         running={live.running}
         compacting={compacting()}
@@ -3143,6 +3194,10 @@ export function ChatView(props: {
           get overseerCards() {
             return openCards(cards());
           },
+          get extensionCards() {
+            return waitingCards();
+          },
+          jumpExtensionCard: jumpToExtensionCard,
           jumpAlign: jumpToAlign,
           jumpOverseerCard: jumpToCard,
           jumpOffer: jumpToOffer,
@@ -3170,6 +3225,8 @@ export function ChatView(props: {
         restored={restored()}
         staged={stagedText()}
         heldNotes={heldNotes()}
+        plusGroups={plusGroups()}
+        onPlusEntry={(entry) => void runPlusEntry(entry)}
       />
       </Show>
       </Show>

@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 760 |
+| Routes registered | 770 |
 | Routes a catalogue entry points at | 266 |
 | Catalogue entries | 344 |
 | Class: Peer protocol | 59 |
@@ -23,12 +23,14 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Transport and frames | 1 |
 | Class: The catalogue itself | 1 |
 | Class: Test only | 0 |
-| Class: Pages and assets | 7 |
-| Class: Trust grants | 27 |
+| Class: Pages and assets | 9 |
+| Class: Trust grants | 29 |
+| Class: An extension program's own calls | 4 |
 | Class: A card view's own calls | 5 |
+| Class: An extension's own signal | 1 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 299 |
-| Class: Page plumbing | 34 |
+| Class: Page plumbing | 35 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
@@ -539,7 +541,7 @@ Sockets and the chat frame relay: how actions travel, not actions.
 
 No route of the main listener's test build is in this class.
 
-### Pages and assets (7)
+### Pages and assets (9)
 
 The app shell, design CSS and explanation pages: what the browser loads to draw.
 
@@ -548,12 +550,14 @@ The app shell, design CSS and explanation pages: what the browser loads to draw.
 | `GET /*` | full |
 | `ALL /design/*` | full |
 | `GET /design/base.css` | full |
+| `GET /design/drawing.css` | full |
+| `GET /design/drawing.js` | full |
 | `GET /design/tokens.css` | full |
 | `ALL /explain` | full |
 | `ALL /explain/*` | full |
 | `GET /explain/:id` | full |
 
-### Trust grants (27)
+### Trust grants (29)
 
 Approving what a project's files may make Sova do (an offers file's run buttons, §chat.offers/approval; a project's transcript cards, §chat.transcript-cards/trust), applying a settings card with its approvals (§app.project-overseer/settings), adding, approving, signing in to and changing an MCP server (§app.mcp/approval), adding, approving and changing an extension and setting this machine's copy limit, whose raise is a grant (§app.project-services/services-ui; an agent proposes it through sova_settings): the operator's own grant of trust, never an action a script or an agent runs.
 
@@ -562,11 +566,13 @@ Approving what a project's files may make Sova do (an offers file's run buttons,
 | `DELETE /api/extensions/:id` | full |
 | `POST /api/extensions/:id/approve` | full |
 | `POST /api/extensions/:id/dev` | full |
+| `POST /api/extensions/:id/edits` | full |
 | `POST /api/extensions/:id/folder` | full |
 | `POST /api/extensions/:id/link-trust` | full |
 | `POST /api/extensions/:id/off` | full |
 | `POST /api/extensions/:id/on` | full |
 | `POST /api/extensions/:id/program` | full |
+| `POST /api/extensions/edit-refusals/:id/allow` | full |
 | `POST /api/extensions/inspect` | full |
 | `POST /api/extensions/install` | full |
 | `DELETE /api/mcp/rows/:id` | full |
@@ -587,6 +593,17 @@ Approving what a project's files may make Sova do (an offers file's run buttons,
 | `GET /api/session-cards/trust` | sessions |
 | `POST /api/session-cards/trust` | admin |
 
+### An extension program's own calls (4)
+
+What only an extension's key may call, for itself: starting, reading and stopping its own check chats (§app.extensions/check-chats). The operator's token, a chat and a page are refused, so no command could run it.
+
+| Route | Mesh need |
+| --- | --- |
+| `GET /api/extensions/check-chats` | full |
+| `POST /api/extensions/check-chats` | full |
+| `GET /api/extensions/check-chats/:id` | full |
+| `POST /api/extensions/check-chats/:id/stop` | full |
+
 ### A card view's own calls (5)
 
 What a transcript card's, a drawing's or the session list's top's sealed view asks through its box, for its own card only (§chat.transcript-cards/view-api, /drawing-kinds): its built code, the state Sova keeps for it, and a catalogue command run as the card (which records the command itself). The box's plumbing, from the page: never an action of its own.
@@ -598,6 +615,14 @@ What a transcript card's, a drawing's or the session list's top's sealed view as
 | `POST /api/session-cards/run` | admin |
 | `POST /api/session-cards/state` | admin |
 | `GET /api/session-cards/view` | sessions |
+
+### An extension's own signal (1)
+
+An extension's program telling Sova that its answer for one of its places changed (§app.extensions/read-again): its key only, about itself, and nothing a person does. Exactly this route.
+
+| Route | Mesh need |
+| --- | --- |
+| `POST /api/extensions/read-again` | full |
 
 ### Middleware and fallbacks (2)
 
@@ -914,7 +939,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/voice/transcribe` | admin |
 | `POST /api/voice/warm` | admin |
 
-### Page plumbing (34)
+### Page plumbing (35)
 
 Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).
 
@@ -946,6 +971,7 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/projects/:pid/spec` | sessions |
 | `GET /api/projects/:pid/spec/promise` | sessions |
 | `GET /api/projects/:pid/spec/updates` | sessions |
+| `GET /api/session-edits` | sessions |
 | `GET /api/sessions/dir` | sessions |
 | `GET /api/sessions/spec` | sessions |
 | `GET /api/targets/:name/folders` | sessions |

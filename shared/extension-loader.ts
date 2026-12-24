@@ -13,6 +13,8 @@ export interface ExtensionAsks {
   key?: boolean;
   cards?: string[];
   commands?: string[];
+  /** v1.29: some of them are rows of the message box's + menu. */
+  plusMenu?: boolean;
   /** The commands it offers the Overseer. */
   overseer?: string[];
   /** The screens it adds to. */
@@ -22,6 +24,23 @@ export interface ExtensionAsks {
   readsChats?: boolean;
   /** v1.22: what it asks Sova to record for it (shared/extension-offers.ts RECORD_KINDS). */
   records?: string[];
+  /** v1.30: the minor modes it brings (§chat.mode-menu/extension-modes), each with what it runs. */
+  modes?: ExtensionModeAsk[];
+  /** v1.32: the moments at which Sova asks it something (`asks`, shared/extension-asks.ts ASK_MOMENTS). */
+  moments?: string[];
+}
+
+/** One mode an extension brings, as the review states it: `name` is a tool's or command's name, or a hook's event. */
+export interface ExtensionModeAsk {
+  id: string;
+  description: string;
+  tools: { name: string; command: string[] }[];
+  commands: { name: string; command: string[] }[];
+  hooks: { name: string; command: string[] }[];
+  /** Yours, or an earlier extension's, of the same name is offered instead. */
+  shadowed?: true;
+  /** On a review of an installed extension: you approved this mode, so approving the extension again covers it too. */
+  approved?: true;
 }
 
 /** An entry or description that says `reads: ["chats"]`, exactly. */
@@ -58,12 +77,16 @@ export interface ExtensionRow {
   line?: string;
   /** What Sova can't do for it: it runs this program itself. */
   ownProgram?: boolean;
-  /** The switch: on the list and not off. Absent when the row has no switch. */
+  /** The switch: on the list and not off, a Changed one too. Absent when the row has no switch. */
   on?: boolean;
   hasProgram?: boolean;
   hasCards?: boolean;
+  /** The ids of the modes it brings (§chat.mode-menu/extension-modes). */
+  modes?: string[];
   /** "Let {title} link computers without asking" (§mesh.lan/proposals): present on a row that is on, as approved. */
   linkTrust?: boolean;
+  /** "Let {title} refuse edits" (§app.extensions/edit-refused): present on a row that is on, a Changed one too, and asks to be asked. */
+  edits?: boolean;
   /** Development mode: present on every row where its switch is offered. */
   dev?: ExtensionRowDev;
 }

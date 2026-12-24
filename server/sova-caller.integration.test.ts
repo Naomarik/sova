@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
+import { chatRouterUp } from "./chat-router-up.test.helper";
 
 const tmp = mkdtempSync(join(tmpdir(), "sova-caller-int-"));
 process.env.PI_CODING_AGENT_DIR = join(tmp, "agent");
@@ -25,6 +26,7 @@ const dist = join(tmp, "dist");
 mkdirSync(dist);
 writeFileSync(join(dist, "index.html"), "<!doctype html><title>stub</title>");
 
+const routerUp = await chatRouterUp();
 const { server } = await import("./index");
 const { sovaToken } = await import("./auth");
 const { callerKeys } = await import("./caller-keys");
@@ -34,7 +36,6 @@ let lastHeaders: IncomingHttpHeaders | null = null;
 let backend: Server;
 let base = "";
 // A chat this test stands in for: its key names it while "its process runs".
-const { chatHostHealth } = await import("./chat-host");
 let key = "";
 /** A chat this test stands in for. The server's chat router registers its supervisor's liveness when
     it is made, and its take-back prunes every key whose process it doesn't run: so the key is issued
@@ -55,7 +56,7 @@ before(async () => {
   const port = (backend.address() as { port: number }).port;
   writeFileSync(process.env.SOVA_EXTENSIONS_FILE!, JSON.stringify({ version: 1, extensions: [{ id: "stub", dist, api: `http://127.0.0.1:${port}`, commands: [{ name: "echo", label: "Echo", params: { text: { type: "string" } } }] }] }));
   if (!server.listening) await new Promise((r) => server.once("listening", r));
-  for (let i = 0; i < 200 && chatHostHealth().driver === "starting"; i++) await new Promise((r) => setTimeout(r, 50));
+  await routerUp();
   await new Promise((r) => setTimeout(r, 200)); // the take-back's prune, on an empty registry
   standIn();
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -133,6 +134,10 @@ test("the key never reaches an extension's backend; the run is recorded under th
   assert.equal(r.code, 0, r.err);
   assert.equal(lastHeaders?.["x-sova-caller"], undefined);
   assert.equal(lastHeaders?.["x-sova-token"], undefined);
+  assert.equal(lastHeaders?.["x-sova-asker"], "chat:chat-int", "the program hears which chat asked");
   const [row] = await audit("--limit 1 --command ext.stub.echo");
   assert.equal(row!.caller, "chat:chat-int");
+  const bare = await cli(["run", "ext.stub.echo", "--text", "hello"], { SOVA_CALLER_KEY: "" });
+  assert.equal(bare.code, 0, bare.err);
+  assert.equal(lastHeaders?.["x-sova-asker"], "script", "a terminal's run is no chat's and never the user's");
 });

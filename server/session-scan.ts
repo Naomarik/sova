@@ -415,6 +415,26 @@ export function tailEndingIn(win: TailWindow, labels: Labels): { reply: LastRepl
   return { reply, ending };
 }
 
+/** When the window's last finished reply was written, which is when it ended (its `at` is when it began), and the last one
+    that said something or failed (`said`): a run a chat starts by itself may end with nothing to say. `finished`: the same,
+    but never one that was stopped. */
+export function replyWrittenIn(win: TailWindow, labels: Labels): { last?: number; said?: number; finished?: number } {
+  const out: ReturnType<typeof replyWrittenIn> = {};
+  for (const line of linesBack(win)) {
+    const h = line.includes('"assistant"') ? lineEntry(line) : null;
+    const reply = finishedReply(h, labels);
+    const at = reply && typeof h?.at === "string" ? Date.parse(h.at) : NaN;
+    if (!reply || h?.kind !== "assistant" || !Number.isFinite(at)) continue;
+    out.last ??= at;
+    if (reply.stopReason === "stop" && !joinedText(h, { images: false }).trim()) continue;
+    out.said ??= at;
+    if (reply.stopReason === "aborted") continue;
+    out.finished = at;
+    break;
+  }
+  return out;
+}
+
 // ---- The outline ----------------------------------------------------------------------------------
 
 /** One `topic-outline` snapshot, as the summary row shows it. */

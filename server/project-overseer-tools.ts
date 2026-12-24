@@ -1,4 +1,5 @@
 import { realpathSync } from "node:fs";
+import { isQuietChat } from "../shared/quiet-chats";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ToolSpec } from "../shared/harness";
 import type { ProjectSummary } from "../shared/projects";
@@ -421,7 +422,7 @@ export function projectOverseerTools(host: PoToolHost, redactor: () => Redactor 
     const root = host.project().root;
     const all = await host.sessions();
     const mine = host.startedCoding();
-    const coding = all.filter((s) => (underRoot(root, s.cwd) || mine.has(s.id)) && !s.overseer && !s.baton && !s.projectOverseer && !s.workerSession && !s.queueChat);
+    const coding = all.filter((s) => (underRoot(root, s.cwd) || mine.has(s.id)) && !s.overseer && !s.baton && !s.projectOverseer && !s.workerSession && !isQuietChat(s));
     return { coding, otherIds: new Set(others().flatMap((o) => o.list().map((x) => x.id))) };
   }
 

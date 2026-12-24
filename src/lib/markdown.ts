@@ -143,6 +143,19 @@ interface RenderEnv {
   own?: readonly OwnKind[];
   /** Parsed `vis` fences, by the index in their placeholder's data-vis. */
   visuals: RenderedVisual[];
+  /** Set where the text is drawn outside Sova's own page. */
+  outside?: OutsideSova;
+}
+
+/**
+ * Text drawn on a page that isn't Sova's own: an extension's, through the drawing module
+ * (§app.extensions/drawings). Everything else is drawn exactly as in a chat.
+ */
+export interface OutsideSova {
+  /** Where Sova's own page is: an in-app link (`#/…`, `sova://…`) opens there, in the whole tab. */
+  app: string;
+  /** Why a `vis` fence of this word can't be drawn there, or null. */
+  leftOut(word: string): string | null;
 }
 
 /** A `vis` fence that parsed: what the Markdown component mounts into `<div data-vis=i>`. */
@@ -200,6 +213,10 @@ md.renderer.rules.link_open = (tokens, idx, _opts, e) => {
   const href = String(tokens[idx]!.attrGet("href") ?? "");
   // A card ref (`[c_5](#c_5)`): in-app, and the click jumps to the card (Markdown.tsx), never the route.
   const card = cardRefId(href);
+  if (card && env.outside) {
+    env.linkStack.push(false); // No chat to jump in: its text alone.
+    return "";
+  }
   if (card) {
     env.linkStack.push("internal");
     return `<a class="md-app-link md-card-ref" href="${esc(href)}" data-card-ref="${esc(card)}" title="Jump to ${esc(card)}">`;
@@ -215,6 +232,7 @@ md.renderer.rules.link_open = (tokens, idx, _opts, e) => {
     // A bare `sova://…` in prose reads as the session's (or group's) title, not its id.
     const text = tokens[idx + 1];
     if (tokens[idx]!.markup === "linkify" && app.title && text?.type === "text") text.content = app.title;
+    if (env.outside) return `<a class="md-app-link" href="${esc(env.outside.app + app.href)}" target="_top">`;
     return `<a class="md-app-link" href="${esc(app.href)}"${app.title ? ` title="${esc(app.title)}"` : ""}>`;
   }
   const ok = LINKABLE.test(href);
@@ -309,6 +327,10 @@ const renderVis = (t: { content: string; info: string; markup: string }, kind: s
     // tall, so the text streaming in below it doesn't leap when the fence closes.
     return `<div class="md-vis-pending"><p class="md-vis-pending-line"><span class="md-vis-pending-dot" aria-hidden="true"></span>Drawing ${esc(kind || "a visual")}… <span class="md-vis-pending-count">${lines} ${lines === 1 ? "line" : "lines"}</span></p></div>\n`;
   }
+  const why = env.outside?.leftOut(kind);
+  if (why) {
+    return renderCode(t.content, t.info, env, true, `vis ${kind}`, " md-vis-source") + `<p class="md-vis-error">Couldn't draw this ${esc(`vis ${kind}`)} block (${esc(why)}), so here is its source.</p>\n`;
+  }
   // One of the chat's own kinds: always namespaced, so never one of Sova's (shared/drawing-kinds.ts).
   const own = kind.includes(".") ? ownKindOf(env.own, kind) : undefined;
   if (own) {
@@ -372,9 +394,10 @@ export interface RenderedMarkdown {
 /**
  * Renders model markdown to safe HTML. `streaming`: an unclosed fence renders as an open code
  * block (a closing fence is appended for rendering only) and stays unhighlighted until it closes.
+ * `outside`: the text is drawn on a page that isn't Sova's own.
  */
-export function renderMarkdown(text: string, streaming = false, attachments?: TmpAttachment[], own?: readonly OwnKind[]): RenderedMarkdown {
-  const env: RenderEnv = { codes: [], openFence: null, linkStack: [], visuals: [], ...(own?.length ? { own } : {}) };
+export function renderMarkdown(text: string, streaming = false, attachments?: TmpAttachment[], own?: readonly OwnKind[], outside?: OutsideSova): RenderedMarkdown {
+  const env: RenderEnv = { codes: [], openFence: null, linkStack: [], visuals: [], ...(own?.length ? { own } : {}), ...(outside ? { outside } : {}) };
   if (attachments?.length) env.paths = new Map(attachments.map((a) => [a.path, a]));
   let source = text;
   const open = streaming ? unclosedFence(text) : null;

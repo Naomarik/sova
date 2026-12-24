@@ -81,6 +81,26 @@ the same hash, and Sova runs them: `server/mode-commands.ts`, owned by the chat'
 the chat's own process, from the copy on the branch, re-checking approval (hooks: the user's own) at every run. The user-facing page is
 `site/src/content/docs/modes/project-modes.md`: a change to the format changes its worked example too.
 
+**Modes an extension brings** (`server/modes/extension-modes.ts`; §chat.mode-menu/extension-modes and the two after
+it). `registry.ts` lists them after the project's and the user's own, one entry per id. Their saved copy carries
+`owner: {ext}`, and nothing trusts such a copy: every tool call (`project-tools.ts` `ProjectToolOptions.owned`, in the
+chat's engine and in a worker's slot), command and hook (`server/mode-commands.ts`) asks `ownerStateForCall` who the
+owner is now, and a copy with an owner and nobody to ask runs nothing. It reads files only (the list, the trust file, the
+folders), since chats and workers are processes of their own. `ModeEngine.syncOwned` brings a chat in step between runs:
+withheld (kept in the on set, applied nowhere) or moved to the approved version. Whether a saved copy applies is decided
+in one place, `settle`, from that copy's own hash against the approvals held now (`OwnerState` lists the states): every
+reader takes the copy to it, never an extension and a mode id, so a copy from before a Remove can't come back. An approval
+holds in every chat, and `approvedElsewhere` (`shared/project-modes.ts`) says so wherever one is asked. What is approved of
+one is its whole folder with `MODE.md`'s bytes, and the extension's code is its whole folder (`codeFoldersOf`, `brings`): sizes,
+modified and change times are read at every look, bytes only when one moved, and a link out of what is read, or more than
+20,000 files, is refused (`cantApprove`). `ownerStateForCall` answers `moved`: whatever starts the program passes it to
+`runProjectTool`, which asks it last, with nothing awaited before the start.
+In the server read them only in steps (`readExtensionModeInSteps`, `codeSig`), never `readExtensionMode` or
+`discoverExtensionModes`. A turn-on reads the listing afresh and takes only the version its check saw (`offered`). Approvals are kept under `ext:<id>`;
+`server/extension-mode-approvals.ts` carries them at an approved update and forgets them at Remove, and at an
+approval of an extension that had none (the file has no lock, so a chat can write a forgotten one back). A copy without an
+owner takes none of these paths: keep it so.
+
 **Settings files** (agent dir), each with one strict parse, a tolerant reader and an atomic writer here, synced by
 `server/sync/docs.ts` and edited per profile in Settings → Profiles' Models part
 ([subagents](../extensions/subagents/overview.md)): `mode-delegate.json` ([delegate](delegate/overview.md)),

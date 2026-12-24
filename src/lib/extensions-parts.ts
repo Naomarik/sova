@@ -4,11 +4,12 @@ import { EXT_TRUST_HELD } from "./extensions-settings";
 import { installedEntries } from "./settings-forms/extensions";
 
 /**
- * Settings → Extensions' per-card switches, as parts of the two composites (shared/settings-kit/field.ts `PartSpec`):
+ * Settings → Extensions' per-card switches, as parts of the three composites (shared/settings-kit/field.ts `PartSpec`):
  * - "Turn on {title}" (EXT-048): a part of `extensions.installed`, reading and writing that entry's `off`;
  * - "Let {title} link computers without asking" (EXT-049): a part of `extensions.link-trust`, reading and writing
  *   whether the extension is trusted; off, with why, while its Development mode is on;
- * - "Development mode" (`extensions.dev-mode`): the same for its own record.
+ * - "Development mode" (`extensions.dev-mode`): the same for its own record;
+ * - "Let {title} refuse edits": a part of `extensions.edits`, whose value holds the ones switched off.
  * One spec per extension key, made once, so a redraw binds the same part once (the kit refuses a second spec for a
  * key). The part's key is the row's own key, made safe for an address (`extensions.installed#<key>`).
  */
@@ -73,6 +74,28 @@ export function trustPart(row: ExtensionRow): PartSpec<Trust, boolean> {
       inForce: (whole) => (whole?.value[row.key] === false ? { value: false, why: "overridden", stored: whole.stored?.[row.key] === true, from: EXT_TRUST_HELD } : undefined),
     };
     TRUST.set(row.key, spec);
+  }
+  return spec;
+}
+
+const EDITS = new Map<string, PartSpec<Trust, boolean>>();
+/** The "Let {title} refuse edits" switch, as a part of `extensions.edits`. */
+export function editsPart(row: ExtensionRow): PartSpec<Trust, boolean> {
+  let spec = EDITS.get(row.key);
+  if (!spec) {
+    spec = {
+      key: `edits-${safeKey(row.key)}`,
+      label: `Let ${row.title} refuse edits`,
+      kind: "switch",
+      read: (whole) => (whole && typeof whole === "object" ? !(row.key in whole) : row.edits !== false),
+      toValue: (whole, on) => {
+        const next = { ...(whole ?? {}) };
+        if (on) delete next[row.key];
+        else next[row.key] = true;
+        return next;
+      },
+    };
+    EDITS.set(row.key, spec);
   }
   return spec;
 }

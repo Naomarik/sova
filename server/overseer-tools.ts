@@ -1,4 +1,5 @@
 import type { ToolSpec } from "../shared/harness";
+import { isQuietChat } from "../shared/quiet-chats";
 import type {
   AttentionDigest,
   FolderListing,
@@ -31,6 +32,7 @@ import { type Redactor, redactingTool, serverRedactor } from "./overseer-redact"
 import { trialActWait } from "./chat-handle";
 import { logAction, readNotes, writeNotes, NOTES_MAX } from "./overseer-store";
 import { parseModePatch } from "./mode-state";
+import { approvedElsewhere } from "../shared/project-modes";
 import { createNotNamed } from "../shared/profiles";
 import { ideaTools, type IdeaToolHost, type ToolCall } from "./overseer-idea-tools";
 import { todoTools } from "./overseer-todo-tools";
@@ -613,7 +615,12 @@ export function cardHeader(items: readonly SovaConfirmItem[]): string {
 
 /** The project_modes parameter (§app.overseer/tools, §chat.mode-menu/project-modes). */
 const PROJECT_MODES_PARAM =
-  "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools. Never with host.";
+  "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools; one an extension brings is then approved in every chat, so if others had it on, it is on again there. Never with host.";
+
+/** What else a switch's approval did: a mode an extension brings is approved for every chat at once. */
+const approvedWords = (r: { approvedNow?: unknown } | null | undefined): string[] => (Array.isArray(r?.approvedNow) ? r.approvedNow.map((id: unknown) => approvedElsewhere(String(id))) : []);
+/** The same after a refusal's sentence: the approval holds though the switch was refused. */
+const approvedAfter = (r: { approvedNow?: unknown } | null | undefined): string => approvedWords(r).map((w) => ` ${w}`).join("");
 
 /**
  * Build the Overseer's tool set. `limits` is shared with the extension that resets it per turn.
@@ -954,8 +961,9 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
       );
       if (r.status !== 200)
         throw new Refusal(
-          `Created ${link(s)} in ${whereOf(s)}, but its mode was not set (${r.json?.error ?? `HTTP ${r.status}`}), so ${hasPrompt ? "its first prompt was not sent" : "it is in its default mode"}. Set the mode with sova_set_session${hasPrompt ? ", then send the prompt with sova_send" : ""}.`,
+          `Created ${link(s)} in ${whereOf(s)}, but its mode was not set (${r.json?.error ?? `HTTP ${r.status}`}), so ${hasPrompt ? "its first prompt was not sent" : "it is in its default mode"}. Set the mode with sova_set_session${hasPrompt ? ", then send the prompt with sova_send" : ""}.${approvedAfter(r.json)}`,
         );
+      notes.push(...approvedWords(r.json));
     }
     if (p.sandbox !== undefined) {
       // Before its first prompt, like the mode: its first turn's tools and workers already run under it.
@@ -1076,7 +1084,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
         const now = Date.now();
         const since = parseSince(p.since, now);
         const has = hasParam(p.has);
-        const all = (await host.sessions()).filter((s) => !s.overseer && !s.workerSession && !s.queueChat);
+        const all = (await host.sessions()).filter((s) => !s.overseer && !s.workerSession && !isQuietChat(s));
         const region = p.region ?? "active";
         const q = typeof p.query === "string" ? p.query.toLowerCase() : "";
         const matched = all.filter((s) => {
@@ -1717,6 +1725,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
           if (lowers(sandbox, now) && !host.confirmed()?.some((i) => i.kind === "session" && i.id === s.id)) throw new Refusal(SANDBOX_LOWER_REFUSAL);
         }
         const done: string[] = [];
+        const also: string[] = [];
         // First, so a refused switch leaves everything else as it was too.
         if (typeof p.profile === "string") {
           await host.open(s.path);
@@ -1750,12 +1759,13 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
           // The mode route needs the chat open here; opening it is the same acquire a browser does.
           await host.open(s.path);
           const r = await call("POST", `/api/mode?path=${encodeURIComponent(s.path)}`, body);
-          if (r.status !== 200) throw failed(r, "Switching mode");
+          if (r.status !== 200) throw new Refusal(`${failed(r, "Switching mode").message}${approvedAfter(r.json)}`);
           // Pinned, as in sova_create_session: a mode equal to the default still gets its entry.
           await host.pinMode(s.path).catch((err) => {
             throw new Error(`Switched, but its mode entry was not written (${err instanceof Error ? err.message : String(err)}), so it may follow a later default.`);
           });
           done.push(`mode ${r.json?.mode ?? p.mode ?? ""}${Array.isArray(r.json?.minorModes) && r.json.minorModes.length ? ` + ${r.json.minorModes.join(", ")}` : ""}${p.project_modes !== undefined ? `, project modes: ${Array.isArray(r.json?.projectModes) && r.json.projectModes.length ? r.json.projectModes.join(", ") : "none"}` : ""}${r.json?.applies && r.json.applies !== "now" ? ` (applies ${r.json.applies})` : ""}`);
+          also.push(...approvedWords(r.json));
         }
         if (p.subagent_profile !== undefined) {
           await host.open(s.path);
@@ -1768,7 +1778,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
           done.push(`sandbox ${SANDBOX_LABEL[sandbox]} (from its next tool call; running subagents keep theirs until resumed)`);
         }
         if (!done.length) throw new Refusal("Nothing to change: give title, alias, model, thinking, mode, minor_modes, profile, subagent_profile or sandbox.");
-        return { content: text(`${link(s)}: ${done.join(", ")}.`), details: { id: s.id, path: s.path } };
+        return { content: text([`${link(s)}: ${done.join(", ")}.`, ...also].join("\n")), details: { id: s.id, path: s.path } };
       }),
     },
     {

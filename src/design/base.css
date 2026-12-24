@@ -3062,6 +3062,8 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 /* A peer session's host keeps its name on a narrow head: the folder after it gives way first. */
 .session-head-meta > .session-head-host { flex: none; max-width: 50%; }
 .session-head-meta > .session-head-host + * { flex: none; }
+/* An extension's check chat says whose it is the same way. */
+.session-head-meta > .session-head-check { flex: none; max-width: 75%; }
 /* Regenerate title leads the path line at the line's own height: a caption-sized icon that never
    shrinks; the line clips, so its focus ring is drawn inside. */
 .session-head-meta > .session-title-regenerate {
@@ -3381,6 +3383,15 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 .toolcard-media {
   padding: var(--space-2) var(--space-3);
 }
+/* What an extension said of an edit: always under its card, open or closed. */
+.toolcard-edit { margin: 0; padding: var(--space-2) var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); }
+/* In the working's timeline a step has no box to divide. */
+:is(.entry.chain-row, .chain-live) .toolcard-edit { padding-top: 0; border-top: 0; }
+.toolcard-refusal { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.toolcard-refusal-text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.toolcard-refusal-text p, .toolcard-refusal .toolcard-note { margin: 0; }
+.toolcard-refusal-by { font-weight: var(--fw-medium); color: var(--color-ink); }
+.toolcard-refusal-reason { color: var(--color-ink-2); white-space: pre-line; }
 .toolcard-section { display: flex; flex-direction: column; gap: var(--space-1); }
 .toolcard-section-label {
   display: flex;
@@ -3592,6 +3603,30 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   margin: 0 auto;
 }
 .composer-row { display: flex; align-items: flex-end; gap: var(--space-2); }
+/* A SHORT WINDOW (a phone with its keyboard open: index.html's interactive-widget makes it resize the window; a phone on
+   its side). A chat's composer never outgrows it: where it and the head don't fit, the opened list of running commands
+   gives way first, then the draft, which scrolls as it does past --composer-max, down to three lines, then the
+   attachments, in place. Send and the foot always stay. In every taller window none of this applies
+   and nothing shrinks. The limit is a height only those two give, and no higher: the composer is its own query container,
+   so Chromium sizes it before it styles what just came into it, and for as long as nothing else changes, a notice's
+   line is taken from the pictures or the draft though the conversation has room. */
+@media (max-height: 560px) {
+  .composer-fit { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .composer-fit > .composer-inner { width: 100%; min-height: 0; }
+  :where(.composer-fit > .composer-inner > *) { flex-shrink: 0; }
+  /* A box that scrolls clips: the padding, taken back by the margin, is the room for a button's focus ring. */
+  .composer-fit .attachments { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-1); margin: calc(var(--space-1) * -1); }
+  /* The height is the floor and never the size: a flex item's automatic minimum is the smaller of its content and its
+     height, and `content` sizes it. The shrink factor lets nothing else give way before the floor. */
+  .composer-fit .composer-row { flex: 0 99999 content; height: calc(var(--control-md) + 2 * var(--fs-body) * var(--lh-body)); }
+  /* As tall as its row: the text then scrolls. */
+  .composer-fit .composer-field { align-self: stretch; flex-direction: column; justify-content: flex-end; }
+  .composer-fit .composer-field > .composer-input { flex: 0 1 auto; }
+  /* The floor holds the running commands' bar, even where it wraps to two lines. */
+  .shell-dock:has(> .shell-list) { flex: 0 9999999 auto; min-height: calc(2 * var(--tap-min) + 2 * var(--space-1)); }
+  /* Focus view covers what is in the composer and never squeezes it: a long draft keeps its height. */
+  .app:is([data-focus="on"], [data-focus-moving]) > .app-main:has(> .transcript-wrap) > .composer > .composer-inner { flex-shrink: 0; }
+}
 /* The block padding is what's left of --control-md after one body line and the two borders, split
    evenly: one line is exactly 44px with its text centred, at every text size. The border counts as
    drawn: a width of 1px or more snaps down to whole px (1.5 draws as 1), and the 8px line is the

@@ -4,6 +4,7 @@
 // so no two can disagree. Pure: no Solid here, so the tests run it bare.
 
 import type { AgentsInsight, SessionSummary } from "../../shared/protocol";
+import { isQuietChat } from "../../shared/quiet-chats";
 import type { MeshSessionsView as MeshSessions, PeerStatusView as PeerStatus } from "../../shared/mesh-access";
 import { isHostSession, sessionWorking } from "./workers";
 
@@ -12,7 +13,7 @@ import { isHostSession, sessionWorking } from "./workers";
     one (§mesh.peers/grants) has no part at all. */
 export interface WorkPeer {
   label: string;
-  rows: readonly (Pick<SessionSummary, "path" | "activity" | "live" | "busy" | "workers" | "workerSession"> & Partial<Pick<SessionSummary, "queueChat">>)[] | null;
+  rows: readonly (Pick<SessionSummary, "path" | "activity" | "live" | "busy" | "workers" | "workerSession"> & Partial<Pick<SessionSummary, "queueChat" | "checkChat">>)[] | null;
 }
 
 /** The open chat's socket values, by session path: its own run state and its working subagents.
@@ -86,7 +87,7 @@ export function workNow(agents: AgentsInsight | undefined, peers: readonly WorkP
     }
     for (const r of p.rows) {
       // A worker's own session is counted by its parent's workers already; the merge queue's own chats are its tab's.
-      if (r.workerSession || r.queueChat || seen.has(r.path)) continue;
+      if (r.workerSession || isQuietChat(r) || seen.has(r.path)) continue;
       add(r.path, r.activity?.state === "working" || (!r.live && r.busy), sessionWorking(r));
     }
   }

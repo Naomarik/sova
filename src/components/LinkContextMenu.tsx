@@ -16,9 +16,11 @@ import { linkMenuRows, linkWords, OPEN_ON_LABEL, type LinkRowId } from "../lib/l
 import { inPeerChat, reachRow, reachWaitHere, refreshLinkNetworks, routeHere, workingHref } from "../lib/link-networks";
 import { isAppWindow, openInThisWindow, openOutsideLink, outsideLinkAt } from "../lib/link-open";
 import { notReachableHere, unreachableFromPage, type NetworkRow } from "../lib/link-reach";
+import { outsideSova } from "../lib/outside-sova";
 import { announce, copyText, toast } from "../lib/ui-state";
 import { createContextMenu } from "./ContextMenu";
 import { Icon, type IconName } from "./ui";
+import "./LinkContextMenu.css";
 
 /** The link a menu is for: its element (focus goes back there, and the menu closes when it goes away), address and words. */
 export interface LinkKey {
@@ -114,9 +116,9 @@ async function copyRow(row: NetworkRow, port: number | undefined): Promise<void>
   }
 }
 
-function LinkMenuPanel() {
+function LinkMenuPanel(props: { mount?: Node }) {
   return (
-    <linkMenu.Panel live={(k) => k.el.isConnected}>
+    <linkMenu.Panel mount={props.mount} live={(k) => k.el.isConnected}>
       {(key, api) => {
         // Each open reads the networks again: what they carry may have changed since the page last read them.
         createEffect(on(key, (k) => k && void refreshLinkNetworks()));
@@ -127,8 +129,10 @@ function LinkMenuPanel() {
         });
         const rows = createMemo(() => {
           const k = key();
-          return k ? linkMenuRows(k, isAppWindow()) : [];
+          return k ? linkMenuRows(k, isAppWindow(), outsideSova()) : [];
         });
+        // Only Sova's own page may make a copy reachable: elsewhere a row that would have to is left out.
+        const openOnRows = createMemo(() => (route()?.rows ?? []).filter((row) => !(row.reach && outsideSova())));
         const act = (id: LinkRowId) => {
           const k = key();
           const to = route()?.open ?? k?.href;
@@ -150,13 +154,13 @@ function LinkMenuPanel() {
             <For each={rows()}>
               {(row) => <api.Item label={row.label} aria={`${row.label}: ${row.id === "copy-text" ? (key()?.href ?? "") : (route()?.open ?? key()?.href ?? "")}`} description={row.description} icon={<Icon name={ICONS[row.id]} small />} onRun={() => act(row.id)} />}
             </For>
-            <Show when={route()?.rows.length}>
+            <Show when={openOnRows().length}>
               <div class="popover-sep" role="separator" />
               <div class="popover-label" aria-hidden="true">
                 {OPEN_ON_LABEL}
               </div>
               <div class="model-menu-group" role="group" aria-label={OPEN_ON_LABEL}>
-                <For each={route()!.rows}>
+                <For each={openOnRows()}>
                   {(row) => (
                     // A sibling of its row, not inside it: a button nested in a menuitem loses its role.
                     <div class="menu-row-side" role="none">
@@ -188,11 +192,11 @@ function LinkMenuPanel() {
 }
 
 let mounted = false;
-/** Mounts the page's one link menu panel, once. */
-export function mountLinkMenu(): void {
+/** Mounts the page's one link menu panel, once: at the end of the body, or wholly inside `into`. */
+export function mountLinkMenu(into?: HTMLElement): void {
   if (mounted || typeof document === "undefined") return;
   mounted = true;
   const host = document.createElement("div");
-  document.body.append(host);
-  render(() => <LinkMenuPanel />, host);
+  (into ?? document.body).append(host);
+  render(() => <LinkMenuPanel mount={into} />, host);
 }

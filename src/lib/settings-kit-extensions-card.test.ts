@@ -50,7 +50,7 @@ async function drawn(info: ReturnType<typeof installedInfo>, setup?: (live: Retu
   live.dispose();
   return out;
 }
-const LIVE_LINE = "Edits to this folder go live without your review, new requests included: commands, places on Sova's screens, reading your chats. Anything that can write the folder can change what runs as you.";
+const LIVE_LINE = "Edits to this folder go live without your review, new requests included: commands, places on Sova's screens, reading your chats, refusing agents' edits and seeing who edits which file. Modes you approved change too, with what they tell the agent; one you haven't approved still asks. Anything that can write the folder can change what runs as you.";
 const text = (out: string) => out.replace(/<[^>]*>/g, " ").replace(/&#39;|&#x27;/g, "'").replace(/\s+/g, " ");
 const count = (out: string, part: string) => out.split(part).length - 1;
 

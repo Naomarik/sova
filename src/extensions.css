@@ -87,8 +87,10 @@
   .ext-head-dev .ext-head-desc { display: none; }
 }
 
-/* The extension's own UI takes the rest of the pane under the head. */
-.ext-frame {
+/* The extension's own UI takes the rest of the pane under the head: its page's, and the session pane's under the
+   tab strip. */
+.ext-frame,
+.session-ext-frame {
   flex: 1;
   min-height: 0;
   width: 100%;

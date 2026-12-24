@@ -4,12 +4,21 @@
 import type { Context, Hono } from "hono";
 import type { ExtensionRow, ExtensionsInstalled } from "../shared/extension-loader";
 import { homedir, hostname } from "node:os";
-import { approveExtension, chooseFolder, installFolder, LoaderRefusal, programAction, programNotFound, programStartedAt, removeExtension, reviewEntry, reviewFolder, rowDevOf, setDevMode, turnOff, turnOn, waitsStopped } from "./extension-loader";
+import { OWN_FILES } from "./extension-gate";
+import { approveExtension, changedAsItStopped, changedSinceApproved, chooseFolder, installFolder, LoaderRefusal, programAction, programNotFound, programStartedAt, removeExtension, reviewEntry, reviewFolder, rowDevOf, setDevMode, turnOff, turnOn, waitsStopped } from "./extension-loader";
 import { devRevAt } from "./extension-dev";
-import { programLog, programStatus, programUnits } from "./extension-program";
+import { programLog, programStatus, programUnits, runsCodeAsStarted } from "./extension-program";
 import { clearHealthOf, contractWords, extensionHealth, listedExtension, listedExtensions, peerExtensionEntries, type ListedExtension } from "./extensions";
+import { editAsks, editsAskedChanged } from "./edit-ask-live";
+import { mayRefuseEdits, setMayRefuseEdits } from "./extension-edits";
+import { modeFoldersOf } from "./modes/extension-modes";
+import { basename } from "node:path";
 import { LinkTrustRefusal, linkTrusted, setLinkTrust } from "./extension-link-trust";
-import { extensionPageRefusal, notPage, yourClickRefusal } from "./page-only";
+import type { SessionEdits } from "../shared/edit-asks";
+import { isArchived } from "./archived-sessions";
+import { extensionPageRefusal, notPage, pageFrameRefusal, yourClickRefusal } from "./page-only";
+import { resolveSessionPath } from "./paths";
+import { idOf } from "./sessions-index";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 /** A program is Starting until it answers, for this long. */
@@ -17,11 +26,42 @@ const STARTING_MS = 30_000;
 /** How long an open page's wait for its next reload is held. */
 const REV_WAIT_MS = 25_000;
 
+const EDITS_FROM_A_PAGE = "An extension's page can't change whether an extension refuses edits. Open Settings → Extensions in Sova itself. Nothing was changed.";
+const ALLOW_FROM_A_PAGE = "An extension's page can't allow an edit. Press Allow Once in the chat itself. Nothing was allowed.";
+
 const LINES: Partial<Record<ListedExtension["state"], string>> = {
   "needs-newer": "This needs a newer Sova. Nothing is running.",
   waiting: "Added or edited outside this screen. Nothing runs until you approve it.",
-  changed: "Changed since you approved it. It is still running the old code, and its page is off.",
 };
+
+/** A Changed row's line: which file, what that stops or leaves running, each only when it is so. */
+async function changedLine(l: ListedExtension, run: boolean): Promise<string> {
+  const { id, dist } = l.valid!.entry;
+  const { cant, files } = await changedSinceApproved(l).catch((): { cant?: string; files?: string } => ({}));
+  const now: string[] = [];
+  const st = run ? await programStatus(id) : null;
+  const running = st?.state === "active" || st?.state === "activating";
+  // The old code only when that is known: a file that changed as it started may be what it read (settleStart).
+  const old = running && runsCodeAsStarted(id, st);
+  if (running) now.push(old ? "its program is still running the old code" : "its program may already be running the changed code");
+  if (dist) now.push("its page is off");
+  const modes = modeFoldersOf(l.raw).length;
+  if (modes) now.push(modes === 1 ? "its mode is paused" : "its modes are paused");
+  const dev = rowDevOf(l)?.on === true;
+  const inStop = !!st && !running && l.active && !dev && changedAsItStopped(id);
+  const whileStopping = `${files ? `Changed while the old program stopped: ${files}` : "A file changed while the old program stopped"}. So the program wasn't started. Review it again.`;
+  // Last, so "until you approve it" is only the program's.
+  if (st && !running && !inStop) now.push(dev ? "its program won't start" : "its program won't start until you approve it");
+  const said = now.length > 1 ? `${now.slice(0, -1).join(", ")} and ${now.at(-1)}` : now[0];
+  return [
+    // Development mode takes every edit but one no approval can cover, and that one by itself once it is put right.
+    dev ? "Development mode can't take what this folder holds now. It goes on by itself once that is put right." : inStop ? whileStopping : "Changed since you approved it.",
+    ...(cant ? [cant] : files && !inStop ? [`What changed: ${files}.`] : []),
+    ...(!l.active ? ["It is off, so nothing of it runs."] : said ? [`${said[0]!.toUpperCase()}${said.slice(1)}.`] : []),
+    ...(l.active && running && !old && !dev ? ["Turn the extension off, or review the change."] : []),
+    ...(files ? [OWN_FILES] : []),
+  ].join(" ");
+}
 
 /** One row's one state, the first that applies. */
 export async function rowOf(l: ListedExtension): Promise<ExtensionRow> {
@@ -42,13 +82,16 @@ export async function rowOf(l: ListedExtension): Promise<ExtensionRow> {
     state: "running",
     ...(run ? { hasProgram: true } : {}),
     ...(l.valid.offers?.cards?.length ? { hasCards: true } : {}),
+    ...(modeFoldersOf(l.raw).length ? { modes: modeFoldersOf(l.raw).map((m) => basename(m)) } : {}),
     ...(dev ? { dev } : {}),
   };
   if (l.state === "folder-not-found") return { ...base, state: l.state, line: `This folder is gone: ${folder}. Its program is stopped.` };
   if (l.state === "needs-newer" || l.state === "waiting") return { ...base, state: l.state, line: LINES[l.state]! };
-  if (l.state === "changed") return { ...base, state: l.state, line: LINES.changed! };
+  const edits = l.valid.moments?.includes("edit") ? { edits: mayRefuseEdits(e.id) } : {};
+  // Its program still answers for edits and its cards still work, so what ends that is there too.
+  if (l.state === "changed") return { ...base, state: l.state, on: l.active, ...(l.active ? edits : {}), line: await changedLine(l, run) };
   if (l.state === "off") return { ...base, state: "off", on: false };
-  const on: ExtensionRow = { ...base, on: true, linkTrust: linkTrusted(e.id) };
+  const on: ExtensionRow = { ...base, on: true, linkTrust: linkTrusted(e.id), ...edits };
   if (!run) {
     if (!e.api) return on;
     const own: ExtensionRow = { ...on, ownProgram: true, line: "You run this program yourself, so Sova doesn't start or stop it." };
@@ -115,7 +158,7 @@ export function registerExtensionRoutes(app: Hono<any>): void {
     return c.json({ lines: await programLog(id, 200) }, 200, NO_STORE);
   });
 
-  // An extension's open page, in Development mode: held until its next reload, as a view's next build is.
+  // An extension's open page or session pane tab, in Development mode: held until its next reload, as a view's next build is.
   app.get("/api/extensions/:id/rev", async (c) => {
     const num = (k: string): number | null => {
       const n = Number(c.req.query(k) || Number.NaN);
@@ -206,6 +249,36 @@ export function registerExtensionRoutes(app: Hono<any>): void {
       throw err;
     }
     return done(c);
+  });
+  // "Let {title} refuse edits" (§app.extensions/edit-refused), and Allow Once on an edit one refused: your own click in
+  // Sova's page only, as above; the extension that refused is refused here like any other caller.
+  app.post("/api/extensions/:id/edits", async (c) => {
+    const refused = yourClickRefusal(c, "extensionEdits") ?? pageFrameRefusal(c, EDITS_FROM_A_PAGE);
+    if (refused) return refused;
+    const b = (await c.req.json().catch(() => null)) as { on?: unknown } | null;
+    if (!b || typeof b.on !== "boolean") return c.json({ error: "Expected {on: true | false}." }, 400, NO_STORE);
+    try {
+      setMayRefuseEdits(c.req.param("id") ?? "", b.on);
+    } catch (err) {
+      if (err instanceof LoaderRefusal) return c.json({ error: err.message }, err.status, NO_STORE);
+      throw err;
+    }
+    editsAskedChanged();
+    return done(c);
+  });
+  app.post("/api/extensions/edit-refusals/:id/allow", async (c) => {
+    const refused = yourClickRefusal(c, "editAllow") ?? pageFrameRefusal(c, ALLOW_FROM_A_PAGE);
+    if (refused) return refused;
+    const r = await editAsks().allow(c.req.param("id") ?? "");
+    return r.ok ? done(c) : c.json({ error: r.error }, r.status, NO_STORE);
+  });
+  // What the page draws on a chat's own edits, and its helpers' refused ones.
+  app.get("/api/session-edits", (c) => {
+    const path = resolveSessionPath(c.req.query("path") ?? null);
+    if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400, NO_STORE);
+    const id = idOf(path);
+    const answer: SessionEdits = { ...editAsks().marks(id), canAllow: notPage(c) !== "local" && !isArchived(id) };
+    return c.json(answer, 200, NO_STORE);
   });
   app.delete(
     "/api/extensions/:id",

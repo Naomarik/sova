@@ -62,13 +62,17 @@ describe("offersOf", () => {
   });
 
   test("the places and the path a place asks", () => {
-    assert.deepEqual([...SCREEN_PLACES], ["reply", "row", "card", "list", "list-top", "new-session", "labels"]);
+    assert.deepEqual([...SCREEN_PLACES], ["reply", "row", "card", "list", "list-top", "new-session", "labels", "session-tab"]);
     assert.equal(screenPath("reply"), "/api/screens/reply");
     assert.equal(screenPath("new-session"), "/api/screens/new-session");
     // v1.23's place is kept; a name a newer extension knows and this Sova doesn't is still dropped.
     assert.deepEqual(offersOf("t", { screens: ["new-session", "new-session-v2"] }).offers, { screens: ["new-session"] });
     // v1.26's place is a name in `screens`, never a key of its own: an older Sova drops only the name.
     assert.deepEqual(offersOf("t", { screens: ["labels", "row"] }).offers, { screens: ["row", "labels"] });
+    // v1.27's too.
+    assert.deepEqual(offersOf("t", { screens: ["session-tab", "session-tabs"] }).offers, { screens: ["session-tab"] });
+    // A menu's name is no place on a screen.
+    assert.deepEqual(offersOf("t", { screens: ["session-tab", "composer"] }), { offers: { screens: ["session-tab"] }, dropped: ["1 of its screens"] });
     assert.equal(offersPlace({ screens: ["reply"] }, "reply"), true);
     assert.equal(offersPlace({ commands: [{ name: "a", label: "A" }] }, "reply"), false);
     assert.equal(offersPlace(undefined, "reply"), false);

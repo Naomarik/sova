@@ -1,16 +1,17 @@
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { ordinal } from "../../shared/merge-queue";
-import { landAllDone, landAllLabel, landAllPlan, landAllWords, moveItem, type LandAllInput, type LandAllItem } from "../lib/land-all";
+import { landAllDone, landAllLabel, landAllPlan, landAllSaid, landAllWords, moveItem, type LandAllInput, type LandAllItem } from "../lib/land-all";
 import { landAll, refusal } from "../lib/merge-queue-client";
 import { announce, toast } from "../lib/ui-state";
 import { ActionMenu } from "./ActionMenu";
+import { BranchCautions } from "./BranchCautions";
 import { Icon } from "./ui";
 
 /**
  * Land All in the Worktrees box (the composer's window and the session pane's section): the chat's Ready to land rows as
  * one set, in the order the box lists them. Land All lands them in any order; its ▾ holds Land All in Order, each strict,
  * holding the ones after it. Either opens one confirm listing them 1st, 2nd… with arrows to rearrange, the order in one
- * line, and the branches left out with why; its action queues them all or none (merge.add-set, the user's own click).
+ * line, what is said beside each branch's word, and the branches left out with why; its action queues them all or none (merge.add-set, the user's own click).
  */
 export function createLandAll(rows: () => readonly LandAllInput[], onChanged?: () => void) {
   const plan = createMemo(() => landAllPlan(rows()));
@@ -153,6 +154,14 @@ function LandAllBox(props: { state: LandAllState; strict: boolean }) {
         </For>
       </ol>
       <p class="text-caption wt-queue-confirm-order" data-order="">{words().order}</p>
+      <For each={landAllSaid(s.order(), s.plan().items)}>
+        {(b) => (
+          <div class="wt-land-all-said" role="group" aria-label={`Said of ${b.branch}`} data-said={b.branch}>
+            <p class="text-mono wt-land-all-branch">{b.branch}</p>
+            <BranchCautions cautions={b.cautions} class="text-caption wt-queue-confirm-line" />
+          </div>
+        )}
+      </For>
       <Show when={s.plan().leftOut.length}>
         <div class="wt-land-all-left" data-left-out="">
           <p class="text-caption text-muted">Left out, not ready:</p>

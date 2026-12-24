@@ -1,5 +1,5 @@
 ---
-watches: ["server/app.ts", "server/project-services/routes.ts", "shared/project-contract.ts", "shared/commands-*.ts", "shared/commands/*.ts", "shared/extension-offers.ts", "scripts/sova.mjs", "src/lib/reply-slot.ts", "src/lib/reply-place.ts", "src/components/ReplyPlace.tsx", "src/lib/menu-place.ts", "src/components/MenuPlace.tsx", "src/components/SessionRowMenu.tsx", "src/lib/row-place.ts", "src/components/RowPlace.tsx"]
+watches: ["server/app.ts", "server/project-services/routes.ts", "shared/project-contract.ts", "shared/commands-*.ts", "shared/commands/*.ts", "shared/extension-offers.ts", "scripts/sova.mjs", "src/lib/reply-slot.ts", "src/lib/reply-place.ts", "src/components/ReplyPlace.tsx", "src/lib/menu-place.ts", "src/components/MenuPlace.tsx", "src/components/SessionRowMenu.tsx", "src/lib/row-place.ts", "src/components/RowPlace.tsx", "src/lib/plus-menu.ts", "server/extension-read-again.ts"]
 alsoUpdate: ["shared/commands-catalog.ts", "shared/commands-ids.json", "agents/server/commands/overview.md", "docs/customization.md"]
 ---
 # Commands and extensibility
@@ -113,8 +113,29 @@ list, or an extension, by default, without anyone re-implementing it. Spec: `§a
   `src/lib/new-session.ts` (`tabsForHost`/`whereForHost` with extension tabs), and
   `src/components/NewSessionDialog.tsx` (the frames, the held Host, the main button). Sova's own tabs are
   its built-ins and stand first; with no extension naming the place: no request and today's strip.
-- Menu places: a menu Sova's own items and extensions both add to. Today there is one, `session`,
-  the Agents board row's ⋯ menu: `src/lib/menu-place.ts` (built-ins, which commands are entries
+- The session pane place, `session-tab`, a tab after Sova's eight in the session pane (`§app.extensions/session-tab`,
+  contract v1.27): `src/lib/session-ext-tab.ts` (the answer's rules, New Session's; when each such extension is
+  asked; the switch and the mute), `src/lib/pane-tabs.ts` (the one entry type, `PaneTab`, for Sova's tabs and
+  extensions'; which tab shows), `src/components/SessionPane.tsx` (one strip and one panel for both: an entry says
+  what it draws and whether it stays), `src/components/SessionExtTab.tsx` (the frame and what Sova tells it; it takes
+  no message). `openExtensionTab(extensionId, route?)` in `src/lib/open-extension-tab.ts` opens the pane on such a
+  tab from beside a chat. Only Sova's own tabs have shortcuts and palette rows (`TABS`). With no extension naming
+  the place: no request and Sova's eight tabs.
+- Read again (`§app.extensions/read-again`): `POST /api/extensions/read-again`, an extension's key only
+  (`server/extension-read-again.ts`: what it may name, 30 a minute, `onReadAgain` for server-side places; an `asks.*`
+  place counts once `setReadAgainAsks` is given what declares it). An open page hears a `session-tab` one
+  as the feed's `extension_read_again` frame (`src/lib/read-again.ts` `onReadAgain`, and `onReadAgainGap` after the feed
+  was down).
+- The `ready` ask (`§app.extensions/ready-ask`, contract v1.34), a question the server asks, no place on a screen:
+  `server/ready-ask.ts` (who is asked, what an answer is kept as, one commit's answer only, reading again) on its real
+  sources in `server/ready-ask-live.ts`; the answers live with the mark in `ready-to-land.json`
+  (`server/ready-to-land.ts` `DoneMark.said`). `server/merge-readiness.ts` asks after a mark is kept and answered, adds
+  the lines last (`cautions`, Sova's own first; nothing that decides a branch reads them) and tells the chat once.
+  `shared/ready-asks.ts` has the lines' words, `src/components/BranchCautions.tsx` draws them everywhere.
+  `branch.marked` leaves from `server/branch-marks.ts`.
+- Menu places: a menu Sova's own items and extensions both add to. There are two. `composer`, the message box's +
+  menu (`§app.extensions/plus-menu`): `src/lib/plus-menu.ts` `plusMenu` is its one list, Sova's rows then the
+  extensions', drawn by `src/components/ComposerMenu.tsx`. `session`, the Agents board row's ⋯ menu: `src/lib/menu-place.ts` (built-ins, which commands are entries
   (`"menu": "session"` on a manifest command, `MENU_PLACES` in `shared/extension-offers.ts`), the
   8-row cap, and running one through the proxy), `src/components/MenuPlace.tsx` (draws
   `MenuBuiltIns` where the menu stands them, then `MenuAdded`, one group per extension),
@@ -135,9 +156,11 @@ list, or an extension, by default, without anyone re-implementing it. Spec: `§a
 | Ids are append-only; core ids never start with `ext.` | `shared/commands-catalog.test.ts` against `shared/commands-ids.json` |
 | A retired id stays listed and no live entry ever uses it again | `shared/commands-retired.test.ts` |
 | An extension's actions are only ever `ext.<id>.<name>`, run through the existing proxy (which strips the token) | `shared/commands-ext.test.ts`, `server/sova-cli.integration.test.ts` |
-| Extension content on Sova's screens is data Sova draws, or a walled-off frame (`sandbox=""`, its own CSP, no pointer or focus), never markup in the page; the one exception is the extension's own page (unsandboxed, the trust the user approved), at `#/ext/<id>` and as its New Session tab, whose frame loads only `/ext/<id>/` and whose messages are taken only from its own frame on Sova's origin | `src/lib/reply-slot.test.ts`, `src/lib/reply-place-rule.test.ts`, `src/lib/ns-ext-tab.test.ts`, `src/lib/ns-ext-tab-rule.test.ts` |
+| Extension content on Sova's screens is data Sova draws, or a walled-off frame (`sandbox=""`, its own CSP, no pointer or focus), never markup in the page; the one exception is the extension's own page (unsandboxed, the trust the user approved), in three places and no other: at `#/ext/<id>`, as its New Session tab and as its session pane tab. Each frame loads only `/ext/<id>/`; messages are taken only from its own frame on Sova's origin, and the session pane's takes none | `src/lib/reply-slot.test.ts`, `src/lib/reply-place-rule.test.ts`, `src/lib/ns-ext-tab.test.ts`, `src/lib/ns-ext-tab-rule.test.ts`, `src/lib/session-ext-tab-rule.test.ts` |
 | Sova's own features use the same places as extensions: a place draws its built-ins first, then what extensions add, through one component; no second strip beside it | `src/lib/reply-place-rule.test.ts`, `src/lib/reply-place.browser.test.ts` |
 | The session ⋯ menu draws Sova's items exactly as before (snapshot), its built-ins through the place, then extension rows through `MenuAdded` only; a down backend or a session on another host shows none | `src/lib/session-row-menu.test.ts`, `src/lib/menu-place-rule.test.ts`, `src/lib/menu-place.test.ts` |
+| The + menu is one list, Sova's rows first; an extension's row can't take one of their names | `src/lib/plus-menu.test.ts`, `src/lib/menu-place-rule.test.ts`, `src/lib/menu-place.test.ts` |
+| Only an extension's key asks to be read again, only for itself, for a place it declares, 30 a minute; the request carries no content | `server/extension-read-again.test.ts`, `src/lib/read-again.test.ts` |
 | A command's `menu` key is validated on the server; a bad value drops the menu entry, never the command | `server/extension-offers-menu.test.ts` |
 | A place asks only extensions whose offers name it: none, no request; one per extension when the view opens and when a run ends, never one per item | `src/lib/reply-place.browser.test.ts`, `src/lib/reply-slot-answers.test.ts` |
 | A session row draws exactly what it drew before line 3 became a place (snapshot), its readiness badge as the place's built-in; extension chips only through `RowAdded`, plain data, never a control; one request per extension per list, never per row; none on another host's rows | `src/lib/session-row.test.ts`, `src/lib/row-place-rule.test.ts`, `src/lib/row-place.test.ts`, `src/lib/row-place.browser.test.ts` |

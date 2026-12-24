@@ -5,10 +5,11 @@ import { extensionCaller, showsToken, TOKEN_HEADER } from "./auth";
 import { askedThrough } from "./asked-by";
 import { callerKeys, CALLER_HEADER } from "./caller-keys";
 import { OrgError } from "./org-error";
-import { yourClickRefusal } from "./page-only";
+import { notPageNorProven, saysPeerClick } from "./mesh/click-proof";
+import { yourClickBody, yourClickRefusal } from "./page-only";
 import { resolveSessionPath } from "./paths";
 import { readProject } from "./projects/spaces";
-import { answerCard, CardRefusal, cardsTrusted, drawingOwner, extensionCardsTrust, ownerName, projectCards, sessionDrawingKind, raiseCard, runCardCommand, sessionCardsAt, sessionCardType, setCardState, setCardsTrusted } from "./transcript-cards";
+import { ANOTHER_CHAT, answerCard, type CardAnswerer, CardRefusal, cardsTrusted, drawingOwner, extensionCardsTrust, ownerName, projectCards, sessionDrawingKind, raiseCard, runCardCommand, sessionCardsAt, sessionCardType, setCardState, setCardsTrusted } from "./transcript-cards";
 import { forgetView, viewCodeAt, type Source } from "./card-views";
 import { codeStillApproved } from "./extension-loader";
 import { EXTENSION_ID_RE, findExtension, isKeyFile, listedExtension } from "./extensions";
@@ -69,22 +70,29 @@ async function notInTerminal(path: string): Promise<void> {
   }
 }
 
-/** Who calls: a chat by its key, an extension by its own key, else a script; the page (no token shown) is "you". */
-async function callerOf(c: Context): Promise<{ raiser: CardRaiser; name: string; page: boolean }> {
+/** Who calls, by what they show: an extension by its own key, a chat by its key, else a script (the page too: `answererOf` tells it apart). */
+async function callerOf(c: Context): Promise<Exclude<CardRaiser, { kind: "agent" }>> {
   const token = c.req.header(TOKEN_HEADER);
-  if (token === undefined) return { raiser: { kind: "script" }, name: "you", page: true };
+  if (token === undefined) return { kind: "script" };
   const ext = showsToken(token) ? null : extensionCaller(token);
-  if (ext) return { raiser: { kind: "extension", id: ext, title: findExtension(ext)?.title?.trim() || ext }, name: ext, page: false };
+  if (ext) return { kind: "extension", id: ext, title: findExtension(ext)?.title?.trim() || ext };
   const caller = callerKeys.callerOf(c.req.header(CALLER_HEADER));
   if (caller.startsWith("chat:")) {
     const chat = caller.slice("chat:".length);
     const title = await (await import("./sessions-index"))
-      .getSessionSummary(chat)
-      .then((s) => s?.title?.trim() || "another chat")
-      .catch(() => "another chat");
-    return { raiser: { kind: "chat", title }, name: title, page: false };
+      .listedSession(chat)
+      .then((s) => s?.title?.trim() || ANOTHER_CHAT)
+      .catch(() => ANOTHER_CHAT);
+    return { kind: "chat", title };
   }
-  return { raiser: { kind: "script" }, name: "a script", page: false };
+  return { kind: "script" };
+}
+
+/** Who answers, or null for a click on a linked computer's page that can't be confirmed: "you" only for the user's page, here or on another of their computers (a click it proves). A call with
+    no token isn't enough: a card's command, the Overseer and a linked computer's program show none either. */
+async function answererOf(c: Context, raw: string): Promise<CardAnswerer | null> {
+  if (!(await notPageNorProven(c, raw))) return "you";
+  return saysPeerClick(c) ? null : callerOf(c);
 }
 
 /**
@@ -260,7 +268,7 @@ export function registerTranscriptCardRoutes(app: Hono<any>): void {
         ...(b.key !== undefined ? { key: b.key } : {}),
         ...(b.card !== undefined ? { card: b.card } : {}),
         ...(b.done !== undefined ? { done: b.done } : {}),
-        by: who.raiser,
+        by: who,
       });
       return c.json({ card }, 200, NO_STORE);
     }),
@@ -270,13 +278,17 @@ export function registerTranscriptCardRoutes(app: Hono<any>): void {
   app.post(
     "/api/session-cards/answer",
     handle(async (c) => {
+      // Read before the JSON is: a proven click is bound to these exact bytes.
+      const raw = await c.req.text();
       const b = await body(c);
       const path = sessionPath(b.path);
       await notInTerminal(path);
       if (b.sent !== undefined && typeof b.sent !== "boolean") throw new CardRefusal("sent is true or false", 400);
       if (typeof b.card !== "string") throw new CardRefusal("card must be a string naming a card of the session (cd_N)", 400);
-      const who = await callerOf(c);
-      const card = await answerCard({ path, card: b.card, answer: b.answer, by: who.name, via: b.sent === true ? "send" : "at-once", env: askedThrough(c), ...(who.raiser.kind === "extension" ? { extensionKey: who.name } : {}) });
+      const who = await answererOf(c, raw);
+      // It may be the user's own: saved as anyone else's, it would close the card on them. So nothing is, and they press again.
+      if (!who) return c.json(yourClickBody(b.sent === true ? "cardAnswerSent" : "cardAnswer", "local"), 409, NO_STORE);
+      const card = await answerCard({ path, card: b.card, answer: b.answer, by: who, via: b.sent === true ? "send" : "at-once", env: askedThrough(c), ...(who !== "you" && who.kind === "extension" ? { extensionKey: who.id } : {}) });
       return c.json({ card }, 200, NO_STORE);
     }),
   );

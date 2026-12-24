@@ -24,7 +24,17 @@ test("the session menu's extension rows are drawn only by the place", () => {
   assert.equal(src("components/SessionRowMenu.tsx").match(/<MenuAdded[\s>]/g)?.length, 1);
   // Only the place reads which commands are menu entries.
   const readers = files.filter((x) => /\bmenuGroups\(/.test(x.src)).map((x) => x.f);
-  assert.deepEqual(readers, ["components/SessionRowMenu.tsx"]);
+  assert.deepEqual(readers.sort(), ["components/ChatView.tsx", "components/SessionRowMenu.tsx"], "the message box's + menu reads its own");
+});
+
+test("the message box's + menu draws one list, Sova's rows and then the extensions', in one row's markup", () => {
+  const menu = src("components/ComposerMenu.tsx");
+  assert.equal(menu.match(/\bplusMenu\(/g)?.length, 1);
+  assert.doesNotMatch(menu, /\bplusRows\(/);
+  const own = menu.indexOf("pick((r) => !r.group)");
+  const added = menu.indexOf("pick((r) => r.group === g().extension)");
+  assert.ok(own > 0 && added > own);
+  assert.doesNotMatch(menu, /innerHTML|outerHTML|insertAdjacentHTML|<iframe/);
 });
 
 test("built-ins come first, then extensions, after every one of Sova's items", () => {

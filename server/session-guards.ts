@@ -1,4 +1,5 @@
 import type { HEntry } from "../shared/harness";
+import { CHECK_CHAT_REFUSAL, isQuietChat } from "../shared/quiet-chats";
 import type { SessionSummary, TranscriptItem } from "../shared/protocol";
 import { alignRowText } from "./align-state";
 import { sourceOf } from "./transcript";
@@ -43,6 +44,7 @@ export function writableRefusal(s: SessionSummary, self = "you never act on your
   if (s.live) return `"${s.title}" is open in a terminal (pid ${s.live.pid}), so it is read-only. Point the user to it instead.`;
   if (s.workerSession) return subagentSessionRefusal(s.title);
   if (s.queueChat) return QUEUE_CHAT_REFUSAL;
+  if (s.checkChat) return CHECK_CHAT_REFUSAL;
   return null;
 }
 
@@ -55,7 +57,7 @@ export const subagentSessionRefusal = (title: string) => `"${title}" is a subage
 /** Sessions no profile session ever sees (§chat.profiles/session-tools): the Overseer's, project
     overseers', organization and baton sessions, workers' own and the merge queue's own chats. */
 export function hiddenFromProfiles(s: SessionSummary): boolean {
-  return !!(s.overseer || s.projectOverseer || s.org || s.baton || s.workerSession || s.queueChat);
+  return !!(s.overseer || s.projectOverseer || s.org || s.baton || s.workerSession || isQuietChat(s));
 }
 
 function argSummary(h: HEntry | undefined, toolCallId?: string): string {

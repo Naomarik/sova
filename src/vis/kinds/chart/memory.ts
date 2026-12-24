@@ -3,8 +3,10 @@
  * fence's hash), the view and toggles the reader picked, in an in-memory map mirrored to
  * sessionStorage, so a re-render, a remount or a reload of the tab draws the same view and the
  * shell reserves its height. A new tab starts at the model's default. Pure: no Solid, DOM or CSS;
- * the storage is feature-tested, so node tests run it with the map alone (frame/height.ts's pattern).
+ * the storage is feature-tested, so node tests run it with the map alone (frame/height.ts's pattern). On an extension's
+ * page the map alone serves too: that storage is Sova's (lib/outside-sova.ts).
  */
+import { drawingStorage } from "../../../lib/outside-sova";
 
 const STORE_KEY = "sova.vis.chart-views";
 const MAX_ENTRIES = 200;
@@ -35,14 +37,6 @@ export function fenceKey(fence: string): string {
 const mem = new Map<string, StoredChoice>();
 let loaded = false;
 
-function storage(): Storage | null {
-  try {
-    return typeof sessionStorage === "undefined" ? null : sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
 const valid = (c: unknown): c is StoredChoice => {
   const o = c as StoredChoice | null;
   return !!o && typeof o === "object" && typeof o.view === "string" && typeof o.log === "boolean" && typeof o.sort === "boolean" && typeof o.pct === "boolean" && (o.recent === undefined || o.recent === "log" || o.recent === "pct");
@@ -52,7 +46,7 @@ function load() {
   if (loaded) return;
   loaded = true;
   try {
-    const raw = storage()?.getItem(STORE_KEY);
+    const raw = drawingStorage()?.getItem(STORE_KEY);
     const data = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
     for (const [key, c] of Object.entries(data)) if (valid(c)) mem.set(key, copy(c));
   } catch {
@@ -61,7 +55,7 @@ function load() {
 }
 
 function save() {
-  const s = storage();
+  const s = drawingStorage();
   if (!s) return;
   try {
     s.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(mem)));

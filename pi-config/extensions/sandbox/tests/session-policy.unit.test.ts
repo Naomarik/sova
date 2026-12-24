@@ -5,8 +5,8 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { backendFor, gitProtectedPaths, shadowSource } from "../backend.ts";
-import { canonicalize, readDenial, resolvePolicy, writeDenial } from "../policy.ts";
-import { mountPlan } from "../backends/linux-bwrap.ts";
+import { canonicalize, readDenial, resolvePolicy, writeDenial, writeOnlyScope } from "../policy.ts";
+import { findExecutable, LinuxBwrapBackend, mountPlan } from "../backends/linux-bwrap.ts";
 import { BROWSER_RULES, DarwinSeatbeltBackend } from "../backends/darwin-seatbelt.ts";
 import { spawnSync } from "node:child_process";
 import { ensureSessionTmpDir, prepareSessionCommand, resolveSessionPolicy, sessionTmpBase, sessionTmpDir } from "../session-policy.ts";
@@ -200,4 +200,37 @@ test("prepareSessionCommand: a caller's own tmp keeps the attempt's proxy socket
 		await r.value.dispose();
 		assert.ok(!existsSync(parent));
 	} finally { if (before === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = before; }
+});
+
+test("envOnFd: no variable of a write-only worker is on the runner's command line, the probe's included", { skip: process.platform === "linux" && findExecutable("bwrap") ? false : "bwrap not installed" }, async (t) => {
+	const { root, home, agentDir, wt } = rig(t);
+	// A stand-in runner notes every command line it was started with, then runs the real one.
+	const log = join(root, "argv.log");
+	const runner = join(root, "bwrap");
+	writeFileSync(runner, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nexec '${findExecutable("bwrap")}' "$@"\n`, { mode: 0o755 });
+	const secret = "zebracorn-7f3a";
+	process.env.SBX_TEST_SECRET = secret;
+	t.after(() => void delete process.env.SBX_TEST_SECRET);
+	const run = async (options: { secretFd?: number; envOnFd?: boolean }) => {
+		rmSync(log, { force: true });
+		const r = await prepareSessionCommand({ agentDir, cwd: wt, sessionId: "s-fd", home, parent: writeOnlyScope(wt) }, ["/bin/sh", "-c", 'printf %s "$SBX_TEST_SECRET"'], { ...options, backend: new LinuxBwrapBackend({ bwrapPath: runner }) });
+		assert.ok(r.ok, r.ok ? "" : r.error);
+		const probe = readFileSync(log, "utf8");
+		const fd = r.value.fds?.[0];
+		// spawnSync can't write an fd's payload: the live runs with one are the callers' own tests.
+		const out = fd ? { stdout: "" } : spawnSync(r.value.argv[0]!, r.value.argv.slice(1), { cwd: wt, env: r.value.env, encoding: "utf8" });
+		const argv = r.value.argv.join(" ");
+		await r.value.dispose();
+		return { probe, argv, payload: fd?.data ?? "", out: out.stdout };
+	};
+	const plain = await run({});
+	assert.ok(plain.argv.includes(secret), "without the option it is there: the check below can fail");
+	assert.equal(plain.out, secret, "the command sees it");
+	const onFd = await run({ secretFd: 3, envOnFd: true });
+	assert.ok(!onFd.argv.includes(secret), "not on the command's line");
+	assert.ok(onFd.payload.includes(secret), "it is handed over on the fd");
+	for (const r of [plain, onFd]) {
+		assert.match(r.probe, /sova-sandbox-probe/, "the probe ran through the stand-in");
+		assert.ok(!r.probe.includes(secret), "not on the probe's");
+	}
 });

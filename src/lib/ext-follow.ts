@@ -2,7 +2,7 @@
  * An open extension page in Development mode follows each reload: it waits on GET /api/extensions/:id/rev and refreshes
  * its frame once for each new one. Only the first answer has nothing to be newer than: there the reload's age tells
  * whether the frame, already loading, missed it. A mere save never answers, so what is typed in the page is lost only
- * to a reload. DOM-free; ExtensionView wires it.
+ * to a reload. DOM-free; ExtensionView wires it, and SessionExtTab for its tab in the session pane.
  *
  * One request at a time, and none while the page isn't looked at (a browser gives one server six connections, shared by
  * every window): looked at again, it asks at once and catches up. A server that doesn't answer (a restart) is asked

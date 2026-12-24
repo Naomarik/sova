@@ -29,6 +29,7 @@ import { sessionFeed } from "./session-feed";
 import { llmInflight } from "./llm-inflight";
 import { idOf } from "./sessions-index";
 import { sessionRowChanged } from "./list-generation";
+import { askerOfSocket } from "./extension-asker";
 import { extensionSocketRoute, upgradeExtensionSocket } from "./extensions";
 import { setFrameMember } from "./member-frame";
 import { memberOfSocket } from "./session-senders";
@@ -803,7 +804,7 @@ export function mainListenerUpgrade(req: IncomingMessage, socket: Duplex, head: 
   // An extension's own socket, forwarded to its backend (server/extensions.ts).
   const ext = extensionSocketRoute(url.pathname);
   if (ext) {
-    upgradeExtensionSocket(req, socket, head, ext[0], ext[1], url.search);
+    upgradeExtensionSocket(req, socket, head, ext[0], ext[1], url.search, askerOfSocket(req, ext[0]));
     return;
   }
   // A session on another host, forwarded to it (server/mesh/proxy.ts); never while the mesh is off.

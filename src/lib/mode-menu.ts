@@ -3,6 +3,7 @@
 // be tested against the state it must NOT be said in — a button that offers to save what is already
 // saved is the case this exists to rule out.
 
+import { approvedElsewhere } from "../../shared/project-modes";
 import { settingsPath } from "../../shared/settings-screen-names";
 import type { ModeInfo, ProjectMinorInfo, ProjectMinorTool } from "../../shared/protocol";
 
@@ -68,13 +69,15 @@ export interface PerChatOn {
   memory: boolean;
   project: boolean;
   yours: boolean;
+  /** Modes an extension brings (§chat.mode-menu/extension-modes). */
+  extensions?: boolean;
 }
 
 /** Why there is no Update {name} when only these are on, or null when none is. */
 export function perChatLine(on: PerChatOn): string | null {
-  const parts = [...(on.memory ? ["memory"] : []), ...(on.project ? ["project modes"] : []), ...(on.yours ? ["your modes"] : [])];
+  const parts = [...(on.memory ? ["memory"] : []), ...(on.project ? ["project modes"] : []), ...(on.yours ? ["your modes"] : []), ...(on.extensions ? ["extensions' modes"] : [])];
   if (!parts.length) return null;
-  const list = parts.length === 3 ? `${parts[0]}, ${parts[1]}, and ${parts[2]}` : parts.join(" and ");
+  const list = parts.length >= 3 ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}` : parts.join(" and ");
   return `${list[0]!.toUpperCase()}${list.slice(1)} ${list === "memory" ? "is" : "are"} chosen in each chat.`;
 }
 
@@ -131,7 +134,7 @@ export function majorGear(id: string): "configure-delegate" | "configure-create"
     it can do everything: one sentence per reason, shown beside the Create row and on the setup card. */
 export function createLimits(facts: { sandboxOn: boolean; remote: boolean }): string | null {
   const lines = [
-    ...(facts.sandboxOn ? ["With its sandbox On, this chat can't write files on this computer, reach Sova's commands, or run project tools."] : []),
+    ...(facts.sandboxOn ? ["With its sandbox On, this chat can't write files on this computer or reach Sova's commands."] : []),
     ...(facts.remote ? ["On a remote machine, this chat can't use project modes or cards."] : []),
   ];
   return lines.length ? lines.join(" ") : null;
@@ -183,11 +186,30 @@ export function projectGroupLabel(name: string | undefined): string {
 /** The group of your personal modes (§chat.mode-menu/personal-modes), after the project's. */
 export const PERSONAL_GROUP_LABEL = "Your modes";
 
+/** The row of a mode that isn't offered here, because another of its id is. */
+export const shadowedNote = (id: string): string => `Another mode named ${id} is used instead.`;
+
+/** The project rows in the order the menu draws them: this project's, yours, then each extension's by its title. */
+export function minorGroups<T extends Pick<ProjectMinorInfo, "id" | "personal" | "extension">>(minors: readonly T[]): { key: string; label: "project" | "personal" | { extension: string }; rows: T[] }[] {
+  const byId = (rows: T[]) => rows.sort((a, b) => a.id.localeCompare(b.id, "en"));
+  const groups = new Map<string, { key: string; label: "project" | "personal" | { extension: string }; rows: T[] }>();
+  for (const m of minors) {
+    // An extension's id may hold a dot; the key only tells groups apart, and names a DOM id with a prefix of its own.
+    const key = m.extension ? `ext-${m.extension.id}` : m.personal ? "personal" : "project";
+    const g = groups.get(key) ?? { key, label: m.extension ? { extension: m.extension.title } : m.personal ? ("personal" as const) : ("project" as const), rows: [] };
+    g.rows.push(m);
+    groups.set(key, g);
+  }
+  const at = (g: { label: unknown }) => (g.label === "project" ? 0 : g.label === "personal" ? 1 : 2);
+  const title = (g: { label: "project" | "personal" | { extension: string } }) => (typeof g.label === "string" ? "" : g.label.extension);
+  return [...groups.values()].sort((a, b) => at(a) - at(b) || title(a).localeCompare(title(b), "en") || (a.key < b.key ? -1 : 1)).map((g) => ({ ...g, rows: byId(g.rows) }));
+}
+
 /** What a project mode's row says and allows, besides its description. */
 export interface ProjectRowState {
-  /** broken: can't be turned on · removed: on, its folder gone · changed: on, its files edited since ·
+  /** paused: an extension's mode that runs nothing now · broken: can't be turned on · removed: on, its folder gone · changed: on, its files edited since ·
       approval: off, turning it on asks first · tools-changed: on, its tools changed since approval · ok. */
-  kind: "broken" | "removed" | "changed" | "approval" | "tools-changed" | "hooks" | "ok";
+  kind: "paused" | "broken" | "removed" | "changed" | "approval" | "tools-changed" | "hooks" | "ok";
   /** The second line under the description, or null. A word first, so the state never rests on tint. */
   note: string | null;
   /** Whether a press does anything: turning a broken mode on doesn't, turning any mode off always does. */
@@ -201,7 +223,7 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
  * over this project's mode of its id (`replaces`) says so after the state's own note.
  */
 export function projectRowState(
-  m: Pick<ProjectMinorInfo, "problem" | "removed" | "changed" | "needsApproval" | "tools"> & Partial<Pick<ProjectMinorInfo, "id" | "commands" | "hooks" | "hooksNeedApproval" | "hookNote" | "replaces">>,
+  m: Pick<ProjectMinorInfo, "problem" | "removed" | "changed" | "needsApproval" | "tools"> & Partial<Pick<ProjectMinorInfo, "id" | "commands" | "hooks" | "hooksNeedApproval" | "hookNote" | "replaces" | "extension" | "paused" | "wasOn">>,
   on: boolean,
 ): ProjectRowState {
   const state = projectRowStateOf(m, on);
@@ -211,9 +233,12 @@ export function projectRowState(
 }
 
 function projectRowStateOf(
-  m: Pick<ProjectMinorInfo, "problem" | "removed" | "changed" | "needsApproval" | "tools"> & Partial<Pick<ProjectMinorInfo, "commands" | "hooks" | "hooksNeedApproval" | "hookNote">>,
+  m: Pick<ProjectMinorInfo, "problem" | "removed" | "changed" | "needsApproval" | "tools"> & Partial<Pick<ProjectMinorInfo, "commands" | "hooks" | "hooksNeedApproval" | "hookNote" | "extension" | "paused" | "wasOn">>,
   on: boolean,
 ): ProjectRowState {
+  // An extension's mode follows its extension, on or off here: only turning it off is left while it is paused.
+  if (m.extension && m.paused === "changed") return { kind: "paused", note: `${m.extension.title} changed. Its tools are paused until you approve it in ${settingsPath("extensions")}.`, canToggle: on };
+  if (m.extension && m.paused === "gone") return { kind: "paused", note: `${m.extension.title} no longer has this mode. Turn it off to remove it.`, canToggle: on };
   if (on) {
     // On: every state still lets the user turn it off, which is how a change or a removal is taken.
     if (m.removed) return { kind: "removed", note: "Removed from the project. This chat keeps it until you turn it off.", canToggle: true };
@@ -227,6 +252,9 @@ function projectRowStateOf(
   }
   if (m.problem) return { kind: "broken", note: `Can't turn on: ${m.problem}`, canToggle: false };
   if (m.removed) return { kind: "broken", note: "Removed from the project.", canToggle: false };
+  // It was on here until its extension was removed and added again.
+  if (m.needsApproval && m.wasOn) return { kind: "approval", note: `Waits for your approval: it ${runsNothing(m) ? "gives the model instructions" : `runs ${runsCount(m)}`}. Approving it turns it on again in every chat that had it on.`, canToggle: true };
+  if (m.needsApproval && m.extension && runsNothing(m)) return { kind: "approval", note: "Asks before turning on: it gives the model instructions.", canToggle: true };
   if (m.needsApproval) return { kind: "approval", note: `Asks before turning on: it runs ${runsCount(m)}.`, canToggle: true };
   return { kind: "ok", note: null, canToggle: true };
 }
@@ -240,6 +268,9 @@ export function nextProjectModes(on: readonly string[], id: string): string[] {
 export function commandLine(argv: readonly string[]): string {
   return argv.map((a) => (a === "" || /[\s"'\\$`]/.test(a) ? `'${a.replace(/'/g, `'\\''`)}'` : a)).join(" ");
 }
+
+/** Whether a mode is only instructions. */
+export const runsNothing = (m: Pick<ProjectMinorInfo, "tools"> & Partial<Pick<ProjectMinorInfo, "commands" | "hooks">>): boolean => !m.tools.length && !m.commands?.length && !m.hooks?.length;
 
 /** What a mode runs, counted: "2 tools", or with commands and hooks "1 tool, 1 command and 1 hook". */
 export function runsCount(m: Pick<ProjectMinorInfo, "tools"> & Partial<Pick<ProjectMinorInfo, "commands" | "hooks">>): string {
@@ -257,19 +288,22 @@ export function hookWhen(on: string): string {
 }
 
 /** The approval's sentence above the lists: a mode with only tools reads as it always did. */
-export function approvalLeadFor(id: string, project: string | undefined, m: Pick<ProjectMinorInfo, "tools"> & Partial<Pick<ProjectMinorInfo, "commands" | "hooks" | "personal">>): string {
-  if (!m.commands?.length && !m.hooks?.length) return approvalLead(id, project, m.tools, m.personal);
+export function approvalLeadFor(id: string, project: string | undefined, m: Pick<ProjectMinorInfo, "tools"> & Partial<Pick<ProjectMinorInfo, "commands" | "hooks" | "personal" | "extension">>): string {
+  if (m.extension && runsNothing(m)) return `${comesFrom(id, project, m)} Turning it on gives the model its instructions in this chat. It runs nothing.`;
+  if (!m.commands?.length && !m.hooks?.length) return approvalLead(id, project, m.tools, m);
   const lets = [
     ...(m.tools.length ? [`the model run ${m.tools.length === 1 ? "1 tool" : `${m.tools.length} tools`}`] : []),
     ...(m.commands?.length ? [`you and scripts run ${count(m.commands.length, "command")}`] : []),
     ...(m.hooks?.length ? [`${count(m.hooks.length, "hook")} run after things happen in this chat`] : []),
   ];
   const list = lets.length === 1 ? lets[0]! : `${lets.slice(0, -1).join(", ")}${lets.length > 2 ? "," : ""} and ${lets[lets.length - 1]}`;
-  return `${comesFrom(id, project, m.personal)} Turning it on lets ${list}, in this chat's folder.`;
+  return `${comesFrom(id, project, m)} Turning it on lets ${list}, in this chat's folder.`;
 }
 
 /** The foot line: a mode with commands or hooks says approval covers all it runs. */
-export function approvalFootFor(m: Partial<Pick<ProjectMinorInfo, "commands" | "hooks">>): string {
+export function approvalFootFor(m: Pick<ProjectMinorInfo, "id"> & Partial<Pick<ProjectMinorInfo, "commands" | "hooks" | "extension">>, hooksOnly = false): string {
+  // A mode whose hooks alone are asked about is on already, everywhere it was.
+  if (m.extension) return `Approval covers this mode's whole folder, its instructions too. Approving an update of ${m.extension.title} covers it too.${hooksOnly ? "" : ` ${approvedElsewhere(m.id)}`}`;
   return m.commands?.length || m.hooks?.length ? "Approval covers what it runs and every file in this folder. We ask again when any of them changes." : APPROVAL_FOOT;
 }
 
@@ -282,13 +316,14 @@ export function hooksLead(id: string): string {
 export const APPROVE_HOOKS_LABEL = "Approve Hooks";
 
 /** The approval's sentence above the tool list. */
-export function approvalLead(id: string, project: string | undefined, tools: readonly ProjectMinorTool[], personal?: boolean): string {
-  return `${comesFrom(id, project, personal)} Turning it on lets the model run ${tools.length === 1 ? "this tool" : `these ${tools.length} tools`} in this chat's folder.`;
+export function approvalLead(id: string, project: string | undefined, tools: readonly ProjectMinorTool[], from: Partial<Pick<ProjectMinorInfo, "personal" | "extension">> = {}): string {
+  return `${comesFrom(id, project, from)} Turning it on lets the model run ${tools.length === 1 ? "this tool" : `these ${tools.length} tools`} in this chat's folder.`;
 }
 
-/** Where a mode comes from, the approval's first sentence: your modes folder, or the project's files. */
-function comesFrom(id: string, project: string | undefined, personal: boolean | undefined): string {
-  return personal ? `${id} comes from your modes folder.` : `${id} comes from ${project ?? "this project"}'s files.`;
+/** Where a mode comes from, the approval's first sentence: an extension, your modes folder, or the project's files. */
+function comesFrom(id: string, project: string | undefined, from: Partial<Pick<ProjectMinorInfo, "personal" | "extension">>): string {
+  if (from.extension) return `${id} comes from the extension ${from.extension.title}.`;
+  return from.personal ? `${id} comes from your modes folder.` : `${id} comes from ${project ?? "this project"}'s files.`;
 }
 /** What an approval covers: the tools and the whole folder, so any edit there asks again. */
 export const APPROVAL_FOOT = "Approval covers its tools and every file in this folder. We ask again when any of them changes.";

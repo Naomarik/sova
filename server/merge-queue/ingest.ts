@@ -31,14 +31,14 @@ import type { StepKind, TypedLanding, TypedWord, UsedStep } from "./typed-word";
 
 /** Why the conversation doesn't show the user's typed word (the verifier's answers; ingest adds "used already" and
  *  "timed out"). */
-export type TypedRefusal = "no session" | "worker" | "queue chat" | "not this branch's chat" | "no result" | "not typed" | "sent" | "not done";
+export type TypedRefusal = "no session" | "worker" | "queue chat" | "check chat" | "not this branch's chat" | "no result" | "not typed" | "sent" | "not done";
 
 /** `steps`: one per branch of a set; `landing`: the set in landing order and its order (absent: one branch, as said
  *  before sets). `branches`: the ones a refusal names (not marked done). */
 export type TypedCheck = { ok: true; step: UsedStep; word: TypedWord; steps?: UsedStep[]; landing?: TypedLanding } | { ok: false; why: TypedRefusal; sentBy?: string; branches?: string[] };
 
 /** A reorder's check: the new order and its order, from the chat's own result. */
-export type ReorderCheck = { ok: true; step: UsedStep; reorder: TypedLanding } | { ok: false; why: "no session" | "worker" | "queue chat" | "not this branch's chat" | "no result" | "one branch" };
+export type ReorderCheck = { ok: true; step: UsedStep; reorder: TypedLanding } | { ok: false; why: "no session" | "worker" | "queue chat" | "check chat" | "not this branch's chat" | "no result" | "one branch" };
 
 /** How long after its own `at` a record waits for its step to reach the chat's file. */
 export const PENDING_MS = 30_000;

@@ -2,7 +2,7 @@
 
 Say both of these before the person agrees. They turn it on themselves in Settings → Extensions, by choosing its folder, because a chat can't install one: its program then runs as them with no sandbox. And it has full access inside the page: its page runs on Sova's own address, unsandboxed, and can read Sova's browser storage and call every Sova request. What it does there passes as the person's own click, so installing one is a trust decision (`safety`).
 
-Offer a lighter way first when one would do: a custom theme for looks (`appearance`), a project's own card or offer for a button in chats (`cards`), a project tool for something the agent calls (`tools`). A Sova extension gives the agent no tools of its own.
+Offer a lighter way first when one would do: a custom theme for looks (`appearance`), a project's own card or offer for a button in chats (`cards`), a project tool for something the agent calls in one project (`tools`). For a tool in every project, or one that calls the extension's own program, an extension brings a mode (below).
 
 ## Sova extension
 
@@ -13,7 +13,7 @@ Offer a lighter way first when one would do: a custom theme for looks (`appearan
 - Live: at their click, with no restart. The home card appears at once on their page, and within about 15 seconds on another. Sova starts its program and keeps it running.
 - Check: the row reads `Running`, its page opens, and `extensions.list` shows it. Other computers on the mesh see the entry listed and nothing served.
 
-The description needs `version: 1`, an `id` (letters, digits, `.`, `_`, `-`), a `title` and `needsContract`, the rules it needs, a string like `"1.20"`. All else is optional: `page`, a folder holding its `index.html`, and `backend`, with `run`, the program as words, never a shell line, and `folder`, the program's own code. The command starts in the extension's own folder, never in `folder`, so it names the file from there: `backend/server.mjs`. Leave `folder` out and the whole extension folder counts as its code. Inside what counts, `.git`, `node_modules`, `.worktrees` and `.agent` anywhere, `data` and `logs` directly in the extension's folder, and files ending `.log` never ask again. A file its program writes anywhere else, say `./state.json`, counts as a change to its code: keep what it writes in `SOVA_EXTENSION_DATA_DIR` or `data/`. A folder that can't be used says why when it's chosen, and one bad command or card is left out alone and named in the review.
+The description needs `version: 1`, an `id` (letters, digits, `.`, `_`, `-`), a `title` and `needsContract`, the rules it needs, a string like `"1.20"`. All else is optional: `page`, a folder holding its `index.html`, and `backend`, with `run`, the program as words, never a shell line, and `folder`, the program's own code. The command starts in the extension's own folder, never in `folder`, so it names the file from there: `backend/server.mjs`. Leave `folder` out and the whole extension folder counts as its code. Inside what counts, `.git`, `node_modules`, `.worktrees` and `.agent` anywhere, `data` and `logs` directly in the extension's folder, and files ending `.log` never ask again. A file its program writes anywhere else, say `./state.json`, reads Changed: keep what it writes in the data folder Sova gives it (`SOVA_EXTENSION_DATA_DIR`), which a move or an update leaves alone. A folder that can't be used says why when it's chosen, and one bad command or card is left out alone and named in the review.
 
 Its program gets `PORT` (listen on `127.0.0.1` there), `SOVA_URL`, `SOVA_EXTENSION_ID`, `SOVA_EXTENSION_KEY_FILE` and `SOVA_EXTENSION_DATA_DIR`, its folder for what it keeps. `/ext/<id>/api/*` reaches `<api>/api/*`, and `Running` means `GET <api>/api/health` answered 2xx.
 
@@ -79,7 +79,7 @@ createServer((req, res) => {
 - Change: edits to one extension's folder go live with no approval. You get a tool, `extension_dev`, that reloads it and tells you how it went.
 - Lives: a switch on this computer, per extension. Never write its file.
 - Approves: the person, with Turn on development mode in the review at Install and Turn On or at Approve, or later the Development mode switch on its row in Settings → Extensions. A chat is refused. It stays on until they switch it off, remove the extension or choose another folder for it.
-- By: Screen. Before they turn it on, say what they give up: every edit applies silently, new requests included (another program to run, commands, places on Sova's screens, reading their chats), and anything that can write that folder can change what runs as them, a sandboxed chat too.
+- By: Screen. Before they turn it on, say what they give up: every edit applies silently, new requests included (another program to run, commands, places on Sova's screens, reading their chats, refusing agents' edits), modes they approved change too, instructions included, and anything that can write that folder can change what runs as them, a sandboxed chat too.
 - Live: at their click; you get the tool at your next message or step. Edits are accepted within about 3 seconds, but the program and the open page change only when you reload.
 - Check: the row shows a `Development` chip, and you have `extension_dev`. A chat has it only when the extension's folder is the one it works in or a worktree it tracks, or is inside or around one of them.
 
@@ -149,6 +149,24 @@ Limits: 4 labels per extension, a name of 16 plain characters; 4 values on a row
 - Live: the next time New Session opens. Three bad answers in a row stop Sova asking until the page reloads; the person can hide the tab with Hide in New Session on the extension's page.
 - Check: open New Session and see the tab; press its button and the chat opens.
 
+## A tab of its own in the session pane
+
+- Change: a tab after Sova's eight in a chat's session pane (Session detail) that shows the extension's own page beside that chat; the extension says for each chat whether it has a tab and what it is called.
+- Lives: `"screens": ["session-tab"]` in its description file; its backend answers `/api/screens/session-tab?session=<id>` with `{"label", "icon", "route"}`, or `{}` for no tab in that chat, within 2 seconds. Its page hears `sova:session-tab-context` (the session, its folder and project) each time it loads, and again when the folder or project becomes known or changes. The rules are in Sova's docs/customization.md.
+- Approves: the person, in the review, which says "Adds a tab to the session pane". The tab runs with its page's trust.
+- By: OK.
+- Live: the next time the pane opens. Three bad answers in a row stop Sova asking until the page reloads; the person can hide the tab with Hide in Session Pane on the extension's page.
+- Check: open a chat's session detail and see the tab at the end of the strip; choose it and the page shows that chat.
+
+## Rows in the message box's + menu
+
+- Change: rows of the extension's own in the + menu of a chat's message box, after Sova's, under its title. Each runs one of its own commands for that chat; none sends a message.
+- Lives: `"menu": "composer"` on a command in its description file. The rules are in Sova's docs/customization.md.
+- Approves: the person, in the review, which says "Adds rows to the message box's + menu".
+- By: OK.
+- Live: now, while its backend answers its health check.
+- Check: open a chat on this computer, open the + menu and see the rows after Sova's.
+
 ## Who started a chat and who typed each message
 
 - Change: Sova notes, beside each chat this computer holds, which computer started it and which typed each message (`peer:<node id>` for a linked computer, `operator` for this one), never in what the model reads.
@@ -186,3 +204,50 @@ The key opens what Sova's token opens, except `/api/auth/*`, so treat a backend 
 - By: OK. For cards kept in a project rather than on this computer, see `cards`.
 - Live: new chat, because a chat keeps the declarations it started with. In development mode a rebuilt view redraws within about a second; otherwise it waits for approval.
 - Check: start a new chat and raise the card or draw the kind.
+
+An extension that needs the person raises a card, shows it in its tab, or both. Nothing it adds stands above the message box. Its backend can change an open card in place and close it when it's no longer true, and a card that waits for an answer is in Needs You and in the chat's Waiting on you. A card's button can't open the tab or put text in the message box, and its first press answers the card. A card's title is cut to one line, and what a button is for shows only under a mouse: say what matters in the card's note. A chat that started before the extension was added gets none of its cards, only the tab.
+
+## A mode it brings, with tools for the agent
+
+- Change: up to 8 minor modes, each with instructions, tools, commands and hooks, offered in every project's chats. A mode's tool may call the extension's own program.
+- Lives: `"modes": ["modes/<id>"]` in its description file, with `needsContract` `"1.30"`, or `"1.31"` when a tool calls the program. Each folder holds a `MODE.md` and its scripts, in the format of a project's own mode (`tools`). A tool reaches the program at `SOVA_EXTENSION_URL` with `SOVA_EXTENSION_PASS` as `x-sova-token`; both are missing while the chat's sandbox is On. The rules are in Sova's docs/customization.md.
+- Approves: the person, twice: the extension in the review, which names each mode and what it runs, then the mode itself at its first turn-on. Nothing in the extension can turn a mode on.
+- By: OK.
+- Live: next message, once the person has turned it on in the chat's mode menu. A later change to the extension's code pauses its tools until they approve it.
+- Check: turn the mode on in a chat and have the agent call the tool, which is named `<mode>__<tool>`, dashes as underscores.
+
+## Refusing an agent's edit
+
+- Change: the extension's program is asked before an agent edits a file it covers, and can refuse with a reason the agent reads. The person can still press Allow Once.
+- Lives: `"asks": ["edit"]` in its description file, with `needsContract` `"1.32"`; its backend answers `GET /api/asks/edit?project=<root>` with `{"paths": [...]}`, the files it covers, and `POST /api/asks/edit` with `{"allow": true}` or `{"refuse": "<reason>"}` within 2 seconds. A late or broken answer lets the edit through. The rules are in Sova's docs/customization.md.
+- Approves: the person, in the review, which says "Can refuse an agent's edits before they are made." They switch only this off with Let {name} refuse edits in Settings → Extensions.
+- By: OK.
+- Live: now.
+- Check: have a chat edit a covered file and see "Refused by {name}" in the chat, and the file unchanged. A shell command still gets around it: for what must hold, add a check at landing (`landing`).
+
+## Check chats
+
+- Change: the extension's program starts a quiet chat that reads something, answers once and is in none of the person's lists, such as a judge of screenshots. At most 4 run at once, and each costs what a chat costs.
+- Lives: its backend posts `{"title", "instructions", "folder", "model", "minutes"}` to `/api/extensions/check-chats` with its key, with `needsContract` `"1.33"`, and hears `check.ended` on `/ws/events`. The rules are in Sova's docs/customization.md.
+- Approves: nobody for each one: installing the extension covers them. Say so before the person agrees.
+- By: OK.
+- Live: at the backend's call.
+- Check: its page links to the check at `#/s/<path>`, which opens to read. Only the state `answered` is an answer: every other one means it couldn't run, never a pass.
+
+## Sova's drawings on its own page
+
+- Change: the extension's page draws Markdown and `vis` drawings as a chat does, with the same code.
+- Lives: its page links `/design/drawing.css` and imports `drawMarkdown` from `/design/drawing.js`, with `needsContract` `"1.28"`. `drawMarkdown(element, text)` returns `update(text)` and `destroy()`. Never copy the two files.
+- Approves: the person, with the extension: it asks for nothing more.
+- By: OK.
+- Live: when the page loads.
+- Check: look at the page in the light and the dark theme, and at a phone's width.
+
+## A report on a finished branch
+
+- Change: a line beside Ready to land when a chat marks a branch done: passed, still running, failed, unsure or couldn't run, with one line of why and Details. It never holds the branch; the user can still press Land. To stop a landing, add a merge check to the project.
+- Lives: `"asks": ["ready"]` in its description file, with `needsContract` `"1.34"`; its backend answers `POST /api/asks/ready` (the project, branch, commit, base and chat) with `{"state", "summary", "route"}`, or `{}` for a project it doesn't cover, within 2 seconds and never waiting for a check to run. When an answer changes, the backend posts `{"place": "asks.ready"}` to `/api/extensions/read-again` with its key. The rules are in Sova's docs/customization.md.
+- Approves: the person, in the review, which says "Is asked about branches marked done. What it says shows on the branch and never holds it."
+- By: OK.
+- Live: at the next mark, or when its backend asks to be read again.
+- Check: have a chat mark a branch done and see the line on its row in Worktrees.

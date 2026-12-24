@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { isQuietChat } from "../shared/quiet-chats";
 import type { PairResumeDirection, PairView, SessionSummary } from "../shared/protocol";
 import { count } from "../shared/form-rules";
 import { pairNotesSetting } from "./overseer-store";
@@ -21,7 +22,7 @@ export function pairRefusal(s: SessionSummary): string | null {
   if (s.baton) return `${name} is a baton session; it can't be paired. Nothing was changed.`;
   if (s.org) return `${name} is an organization's session; it can't be paired. Nothing was changed.`;
   if (s.workerSession) return `${name} is a subagent's own session; it can't be paired. Nothing was changed.`;
-  if (s.queueChat) return `${name} is one of the merge queue's own chats; it can't be paired. Nothing was changed.`;
+  if (isQuietChat(s)) return `${name} is ${s.queueChat ? "one of the merge queue's own chats" : "an extension's check chat"}; it can't be paired. Nothing was changed.`;
   if (s.live) return `${name} is open in a terminal (pid ${s.live.pid}), so it is read-only and can't be paired. Nothing was changed.`;
   if (s.archived) return `${name} is archived; it can't be paired. Nothing was changed.`;
   return null;

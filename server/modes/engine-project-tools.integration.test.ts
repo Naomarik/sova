@@ -2,7 +2,7 @@
 // engine (§chat.mode-menu/project-modes), on a fake pi host: in a chat (approval before turning on, the tool in
 // the loadout, a program changed since approval refused, off takes it away), and in a worker, through Sova's
 // own module in the worker's project-tools slot (server/harness/pi/modes-project-tools-worker.ts: the parent's
-// copies registered and in the loadout, run in the worker's cwd, refused while its sandbox is on; nothing
+// copies registered and in the loadout, run in the worker's cwd, nothing run when its sandbox can't be prepared; nothing
 // without a hand-off file). Integration tier: each tool call runs a program.
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -98,7 +98,7 @@ test("a chat: a mode with tools needs approval; approved, its tool is in the loa
   await assert.rejects(a.tools.get("release__status")!.execute("c3", {}, undefined));
 });
 
-test("a worker: Sova's module in its slot registers the parent's copies, puts them in the loadout, runs them in the worker's cwd, refuses while the sandbox is on", async () => {
+test("a worker: Sova's module in its slot registers the parent's copies, puts them in the loadout, runs them in the worker's cwd, and nothing where its sandbox can't be prepared", async () => {
   const root = join(scratch, "worker", "repo");
   const dir = join(root, ".sova", "minor-modes", "release-check");
   const cwd = join(root, "sub");
@@ -129,12 +129,12 @@ test("a worker: Sova's module in its slot registers the parent's copies, puts th
     else process.env[PROJECT_TOOLS_FILE_ENV] = before;
   }
   assert.deepEqual([...registered.keys()], ["release_check__status"]);
-  await handlers.get("session_start")!({}, { cwd });
+  await handlers.get("session_start")!({}, { cwd, sessionManager: { getSessionId: () => "w1" } });
   assert.deepEqual(active, ["read", "bash", "release_check__status"]);
   const r = await registered.get("release_check__status")!.execute("c", {});
   assert.equal(r.content[0]!.text, `Exit code 0.\n\nstdout:\n${cwd}\n`);
-  listeners.get("sandbox:state")!({ version: 1, on: true });
-  await assert.rejects(() => registered.get("release_check__status")!.execute("c", {}), /sandbox is on/);
+  listeners.get("sandbox:state")!({ version: 1, on: true, scope: { worktreeRoots: [], invalid: "bad scope" } });
+  await assert.rejects(() => registered.get("release_check__status")!.execute("c", {}), /Sandbox unavailable: bad scope/);
 });
 
 test("a worker with no hand-off file: Sova's module registers nothing", () => {

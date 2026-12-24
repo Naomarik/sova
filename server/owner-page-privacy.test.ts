@@ -334,10 +334,14 @@ describe("nothing private reaches the owner (§app.owner-page/never)", async () 
     const powers = await (await app.request(`/api/projects/${pa.id}/overseer`)).text();
     const op = powers + everyFile();
     assert.ok(op.includes("codingStart") && op.includes("copiesRun"), "control: the power ids are in the operator's records");
-    const banned = [...POWERS.filter((p) => p !== "deploy" && p !== "release" && p !== "share" && p !== "gather" && p !== "promote" && p !== "roster"), ...POWERS.map((p) => POWER_INFO[p].label), PAUSED_BRAKE_REASON, EMPTY_ROSTER_BRAKE_REASON, "L0", "L1", "L2", "L3"];
+    const banned = [...POWERS.filter((p) => p !== "deploy" && p !== "release" && p !== "share" && p !== "gather" && p !== "promote" && p !== "roster"), ...POWERS.map((p) => POWER_INFO[p].label), PAUSED_BRAKE_REASON, EMPTY_ROSTER_BRAKE_REASON];
+    // A level stands as a word: the random handles and tokens in these pages hold "L0" by chance now and then.
+    const level = /(?<![\w-])L[0-3](?![\w-])/;
+    for (const said of ['"L1"', "at L2.", ">L0<", "L3: decides"]) assert.match(said, level, "control: a level said is found");
     for (const [label, body] of answers) {
       if (label.includes(" GET /i/")) continue; // the static shell (the share build's own code)
       for (const w of banned) assert.ok(!body.includes(w), `${w} in ${label}`);
+      assert.doesNotMatch(body, level, `a level in ${label}`);
     }
   });
 

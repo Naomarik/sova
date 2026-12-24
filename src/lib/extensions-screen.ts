@@ -13,7 +13,7 @@ import { createForm, same } from "./settings-kit/form";
 import { route, type RouteAnswer } from "./settings-kit/http";
 import { pageTransport, solidCells } from "./settings-kit/solid";
 import { announce as appAnnounce, toast as appToast } from "./ui-state";
-import { devValueOf, EXTENSIONS_FORM, installedEntries, installedValueOf, trustValueOf } from "./settings-forms/extensions";
+import { devValueOf, EXTENSIONS_FORM, installedEntries, installedValueOf, trustValueOf, editsValueOf } from "./settings-forms/extensions";
 
 /** How often the tab reads the installed list again while it is open. */
 export const EXTENSIONS_POLL_MS = 3000;
@@ -391,7 +391,7 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     state.flowError.set(null);
     const out = await action.press(() => Promise.resolve(true));
     if (out.status === "refused" || out.status === "failed") {
-      state.flowError.set(at.mode !== "install" && /changed/i.test(out.message) ? EXT_APPROVE_CHANGED : sentence(out.message));
+      state.flowError.set(at.mode !== "install" && /changed/i.test(out.message) && !out.message.includes("What changed:") ? EXT_APPROVE_CHANGED : sentence(out.message));
       return;
     }
     if (out.status === "saved") await landedReview(at.review);
@@ -702,17 +702,19 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
     if (!d || form.saving()) return;
     const savedInstalled = form.field("extensions.installed").saved();
     const savedTrust = form.field("extensions.link-trust").saved();
+    const savedEdits = form.field("extensions.edits").saved();
     const savedDev = form.field("extensions.dev-mode").saved();
-    if (savedInstalled === undefined || savedTrust === undefined || savedDev === undefined) return;
-    if (!same(installedValueOf(d), savedInstalled) || !same(trustValueOf(d), savedTrust) || !same(devValueOf(d), savedDev)) void form.load();
+    if (savedInstalled === undefined || savedTrust === undefined || savedEdits === undefined || savedDev === undefined) return;
+    if (!same(installedValueOf(d), savedInstalled) || !same(trustValueOf(d), savedTrust) || !same(editsValueOf(d), savedEdits) || !same(devValueOf(d), savedDev)) void form.load();
   });
 
   // A landed save refreshes the list (the answer, the states) and tells the app's extensions about the change.
   createEffect(() => {
     const a = form.field("extensions.installed").atOnce();
     const b = form.field("extensions.link-trust").atOnce();
-    const c = form.field("extensions.dev-mode").atOnce();
-    if (a?.state === "saved" || b?.state === "saved" || c?.state === "saved") refresh();
+    const c = form.field("extensions.edits").atOnce();
+    const d = form.field("extensions.dev-mode").atOnce();
+    if (a?.state === "saved" || b?.state === "saved" || c?.state === "saved" || d?.state === "saved") refresh();
   });
 
   // Turning an extension on says so: on, and whether only new chats gain its cards (EXT-048).

@@ -112,7 +112,9 @@ export async function prepareSessionCommand(
 	input: SessionPolicyInput,
 	argv: readonly string[],
 	/** `proxy`: off-by-default options for this attempt's own proxy only (proxy.ts); the chat's proxy never gets them. */
-	options: { env?: Record<string, string>; backend?: Backend; proxy?: Pick<ProxyOptions, "forbid" | "local" | "admit"> } = {},
+	/** `secretFd` (a free fd, ≥ 3) with `envOnFd`: the environment never goes on the runner's command line, which any local
+	 *  user reads; the caller then writes the answer's `fds` payloads (backend.ts ConfineRequest). */
+	options: { env?: Record<string, string>; secretFd?: number; envOnFd?: boolean; backend?: Backend; proxy?: Pick<ProxyOptions, "forbid" | "local" | "admit"> } = {},
 ): Promise<Result<PreparedSessionCommand>> {
 	if (!argv.length || argv.some((s) => !s || s.includes("\0"))) return { ok: false, error: "invalid command argv" };
 	let proxy: ProxyHandle | undefined;
@@ -159,7 +161,7 @@ export async function prepareSessionCommand(
 		if (probe.enforcement === "partial" && !p.acceptPartial) {
 			await dispose(); return { ok: false, error: `partial sandbox enforcement: ${(probe.reasons ?? []).join("; ")}` };
 		}
-		const result = await backend.confine({ argv: [...argv], cwd: input.cwd, policy, env: options.env });
+		const result = await backend.confine({ argv: [...argv], cwd: input.cwd, policy, env: options.env, ...(options.secretFd !== undefined ? { secretFd: options.secretFd } : {}), ...(options.envOnFd ? { envOnFd: true } : {}) });
 		if (!result.ok) { await dispose(); return { ok: false, error: result.reason }; }
 		confined = result.confined;
 		if (confined.enforcement === "partial" && !p.acceptPartial) {

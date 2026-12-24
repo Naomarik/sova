@@ -1,4 +1,5 @@
 import type { Context, Hono } from "hono";
+import { isQuietChat } from "../shared/quiet-chats";
 import { OFF_ID, OFF_KEY, type DefaultProfileInfo, type ProfileSaveRequest } from "../shared/profiles";
 import { acquireChatHandle, chatHandle, type ChatHandle } from "./chat-handle";
 import { chooseDefaultProfile, DefaultRefusal, resolveDefaultProfile } from "./default-profile";
@@ -94,7 +95,7 @@ export async function makeChatDefault(path: string): Promise<DefaultProfileInfo>
   if (!s) throw new Error("Session file not found");
   // A chat that takes no profile (the Overseer, a project overseer, a baton, an organization's,
   // a worker's, the merge queue's) has none to make the default; it would read as Off.
-  if (s.overseer || s.projectOverseer || s.baton || s.org || s.workerSession || s.queueChat) throw new DefaultRefusal("This chat has no profile to make the default.");
+  if (s.overseer || s.projectOverseer || s.baton || s.org || s.workerSession || isQuietChat(s)) throw new DefaultRefusal("This chat has no profile to make the default.");
   const chat = chatHandle(path) ?? (await acquireChatHandle(path));
   const key = await chatKey(chat);
   // No profile in effect (nothing chosen, no account connected): nothing to make the default.

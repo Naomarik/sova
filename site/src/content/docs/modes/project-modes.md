@@ -119,9 +119,11 @@ When the agent calls a tool, Sova:
    256 KB with the cut marked.
 
 A `./` file that is a symlink leading out of the mode folder, or any argument with a `/` in it that
-isn't a `./` path in the folder, is refused when the agent calls the tool, and nothing runs. While the chat's
-sandbox is on, project tools don't run at all: the sandbox confines only the
-chat's own tools, so the agent is told to ask you to turn the sandbox off.
+isn't a `./` path in the folder, is refused when the agent calls the tool, and nothing runs. In a
+sandboxed chat or helper a project tool runs inside that sandbox, with the limits a shell command has
+there, but for its temporary folder. That one isn't shared: each call gets an empty one of its own,
+gone when the call ends, so hand files over in the chat's folder.
+Where the sandbox can't run, the tool runs nothing and says so.
 
 ## Declaring a command
 
@@ -227,8 +229,8 @@ A mode with `workers: yes` reaches every worker the chat starts while the mode i
 and the mode's tools if it can run commands. A worker that can't run commands, and a worker on a
 remote machine, gets the instructions without the tools. A worker that runs on its worktree's own
 agent settings gets neither from the chat. The tools refuse in a worker just as in
-the chat: when the mode's files changed since you approved them, or while the worker's sandbox is
-on. A worker never reads the mode's folder, and never turns a project mode on itself. A worker gets
+the chat when the mode's files changed since you approved them. In a sandboxed worker they run inside
+its sandbox: a worker in its own worktree can write only there. A worker never reads the mode's folder, and never turns a project mode on itself. A worker gets
 at most 8 modes, built-in and project together. A later switch in the chat doesn't reach a running
 worker; a resumed worker takes the chat's modes as they are then. Its view in the Subagents pane lists the mode's id on its modes chip.
 
@@ -247,6 +249,23 @@ mode's format. Every chat that offers project modes lists them in its own **Your
 every project, with the same states and approval; one approval holds in every project. A personal mode
 with the same id as a project's mode replaces it in that chat, and its row says "Replaces this
 project's {id}." Its programs still run in the chat's checkout.
+
+## Modes an extension brings
+
+An extension can bring modes in the same format. Each is listed under the extension's title, in every
+project, and stays off until you turn it on. It asks once, the first time you turn it on, even when it
+only gives instructions, and that approval holds in every project.
+
+- When the extension changes, its modes' tools pause everywhere until you approve it in Settings →
+  Extensions. That one approval covers its modes too, and open chats move to the new version by themselves.
+- Turning the extension off, or removing it, stops its modes at once, in chats and in helpers already
+  running. Turning it back on restores them where they were on.
+- Removing it also forgets that you approved its modes. If you add it again, nothing of a mode applies until you
+  approve that mode again, once, in any chat. That turns it on again in every chat that had it on.
+- With the same id, your own mode comes first, then this project's, then the extension's. The one left
+  out says "Another mode named {id} is used instead."
+
+To make one, see "Bringing a mode" in `docs/customization.md`.
 
 ## When a mode is broken
 

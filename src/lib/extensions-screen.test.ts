@@ -206,6 +206,10 @@ test("Approve posts the changed extension's version, folder replacement its own 
   h.fail = { match: "/approve", status: 409, error: "This extension changed since you looked." };
   await live.source.pressReviewPrimary();
   assert.equal(live.source.flowError(), EXT_APPROVE_CHANGED);
+  const named = 'This extension changed since you looked. What changed: "state.json". Check what it asks for, then approve it again. A file it writes itself belongs in the data folder Sova gives it (SOVA_EXTENSION_DATA_DIR).';
+  h.fail = { match: "/approve", status: 409, error: named };
+  await live.source.pressReviewPrimary();
+  assert.equal(live.source.flowError(), named, "the file the server names is shown");
   assert.equal(live.source.add().step, "review", "the panel stays open on a failure");
 
   live.setFlowError(null);

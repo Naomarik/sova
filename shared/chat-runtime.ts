@@ -27,6 +27,7 @@ import type {
   ModeCommandOutcome,
   ModeInfo,
   ProjectModeApproval,
+  ProjectModeShown,
   ProjectModeApprovalNeeded,
   OverseerMemoryInfo,
   SandboxApplyResult,
@@ -139,6 +140,7 @@ export interface ChatModePatch {
   /** The chat's project minor modes, whole on set (server/mode-state.ts ModePatch). */
   projectModes?: string[];
   approve?: ProjectModeApproval[];
+  shown?: ProjectModeShown[];
   approvedBy?: "overseer" | "user" | "caller";
 }
 
@@ -176,7 +178,14 @@ export interface ChatStateMirror {
   queue: { web: number; agent: boolean };
   dialogs: ChatDialogInfo[];
   /** The chat's own mode (never another chat's, never simply the file). */
-  mode: { mode: ModeState["mode"]; minorModes: ModeState["minorModes"]; strict: boolean };
+  mode: {
+    mode: ModeState["mode"];
+    minorModes: ModeState["minorModes"];
+    strict: boolean;
+    /** The modes on that aren't Sova's own and apply now, by id: the project's, yours and an extension's, which
+        says whose it is (server/modes/engine.ts projectsInForce). Absent from an older chat process. */
+    projectModes?: { id: string; ext?: string }[];
+  };
   /** The chat's model, thinking and mode and when its last switch applies, its sandbox and Claude
       login as last said (SessionSummary.chat). */
   held: HeldChatState;
@@ -296,7 +305,7 @@ export type ChatRefusal =
       reloaded: another client reloaded the runtime. */
   | { kind: "busy"; code: "busy" | "recent" | "reloaded"; message: string }
   /** Refused by the session's own rules (a mode switch where there is no mode, a baton turn). */
-  | { kind: "refused"; mode: boolean; message: string }
+  | { kind: "refused"; mode: boolean; message: string; /** ChatModeResult's, of a mode switch refused after it. */ approvedNow?: string[] }
   /** Can't be opened until something outside changes (its stored folder is gone). */
   | { kind: "config"; cwd: string; message: string };
 
@@ -381,7 +390,9 @@ export interface ChatMethods {
   appendState: { args: { kind: string; data: unknown }; result: string };
   /** A note entry of `noteType` (its custom type), between turns only. */
   appendNote: { args: { noteType: string; text: string; details?: unknown }; result: boolean };
-  noteIntoRun: { args: { noteType: string; text: string }; result: boolean };
+  /** A hidden note for the running turn's next step. `begun`: only once its turn-start notes are made (older chat code
+      ignores it). */
+  noteIntoRun: { args: { noteType: string; text: string; begun?: boolean }; result: boolean };
   writeProfile: { args: { data: ProfileEntryData }; result: null };
   writeLoadout: { args: { data: ChatLoadoutChoice }; result: null };
   /** A started asking chat's fixed list takes one more item (§chat.context-approval/mid-chat); false: nothing to do. */

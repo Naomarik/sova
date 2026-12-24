@@ -1,5 +1,5 @@
 ---
-watches: ["src/vis/parse.ts", "src/vis/registry.ts", "src/vis/core/**", "src/vis/kinds/*/parse.ts", "src/share/markdown.ts", "src/lib/message.ts", "src/lib/tool-diff-stats.ts", "src/lib/diff/parse.ts", "src/lib/format.ts", ".agents/skills/**"]
+watches: ["src/drawing/**", "scripts/drawing-module.ts", "src/vis/parse.ts", "src/vis/registry.ts", "src/vis/core/**", "src/vis/kinds/*/parse.ts", "src/share/markdown.ts", "src/lib/message.ts", "src/lib/tool-diff-stats.ts", "src/lib/diff/parse.ts", "src/lib/format.ts", ".agents/skills/**"]
 alsoUpdate: ["agents/frontend/overview.md"]
 ---
 # Frontend
@@ -62,6 +62,8 @@ walks the server's imports and fails when it is stale); the entry points are:
   `src/vis/kinds/frame/parse.ts` and `src/vis/kinds/wireframe/layout.ts` (with `kinds/tree/measure.ts`, whose canvas
   is guarded): the parse side of `src/vis/` (`parse.ts`, `registry.ts`, `src/vis/core/`,
   `kinds/*/parse` and height/layout) stays DOM- and Solid-free at load.
+- `src/vis/kinds/frame/height.ts` brings `src/lib/outside-sova.ts` (whether this is an extension's page, which keeps nothing
+  in Sova's storage).
 - `server/vis-fences.ts` (which drawings a reply holds: the vis retry, and the light rows the Gallery tab lists)
   imports `src/vis/parse.ts` and `registry.ts`; its fence parse and what it counts match `src/lib/markdown.ts` and
   the jump to a drawing (`src/lib/jump.ts`), so a rule changed on one side changes on the other.
@@ -83,9 +85,20 @@ walks the server's imports and fails when it is stale); the entry points are:
 
 The other way, `src/` imports a few pi-config files at runtime (`src/lib/format.ts` re-exports
 `pi-config/extensions/stamp/format.ts` and imports `pi-config/extensions/claude-code/catalog.ts`;
-`src/components/Thread.tsx` imports `pi-config/extensions/show-changes/details.ts`). Vite bundles them
+`src/components/Thread.tsx` imports `pi-config/extensions/show-changes/details.ts`; `src/lib/offered-text.ts` imports
+`pi-config/extensions/worktrees/land-word.ts`). Vite bundles them
 for the browser, so each imports nothing at all; the rules are in
 [agents/extensions/overview.md](../extensions/overview.md).
+
+### The drawing module (`src/drawing/`)
+
+An extension's page draws Sova's text and drawings with `/design/drawing.js` (§app.extensions/drawings). It mounts the
+chat's own `<Markdown>`, so a change to a drawing or to the renderer reaches it with the next build, with nothing to
+port. `scripts/drawing-module.ts` bundles it apart from the app (one script, one stylesheet, in `dist/design/`) inside
+the same `vite build`; `vite dev` answers the same addresses from the sources. What differs off a chat goes through
+`OutsideSova` (`src/lib/markdown.ts`), never a second renderer. A page that uses it isn't updated with Sova: keep
+`drawMarkdown`'s meaning, or raise `DRAWING`. `server/drawing-module-browser.integration.test.ts` draws every registry
+kind from its guide's example and compares the page with a chat.
 
 ### Forms and shared layout
 
@@ -121,6 +134,7 @@ for the browser, so each imports nothing at all; the rules are in
 | a `src/` import of pi-config | the extensions guide's list; the file must import nothing |
 | UI | follow the fold-ai-dev-design skill and look at the result (Forms and shared layout, above); `src/design/` and `public/` are the designer's |
 | a class or rule in `src/design/base.css` the skill documents | the same rule in the skill's `fold-ai-dev.css`, its page in `.build/`, and its row and Ported cell in `reference/index.md` |
+| a drawing kind that needs the chat or the server | its word and reason in `src/drawing/left-out.ts`: it can't draw on an extension's page |
 | what a user sees | a spec claim through a draft (AGENTS.md, Product documentation) |
 
 While working: `pnpm test` (`src/lib/*.test.ts`, `src/vis/**/*.test.ts`; `*.browser.test.ts` run in the

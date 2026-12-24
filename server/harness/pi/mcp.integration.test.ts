@@ -34,6 +34,7 @@ const { acquireChat, disposeAllChats, setChatHosts, setWorkerSpec } = await impo
 const { canonicalPath } = await import("../../paths");
 const { markOwned } = await import("../../write-guard");
 const { addWebSession } = await import("../../web-sessions");
+const { checkSnapshot } = await import("../../check-chats");
 
 after(async () => {
   await disposeAllChats();
@@ -283,6 +284,10 @@ describe("Sandbox On", () => {
     const [start] = starts(log);
     assert.equal(start.canary, null);
     assert.deepEqual(start.envKeys.filter((k: string) => /^(SOVA|PI_|SHELL$|EDITOR$)/.test(k)), [], `${start.envKeys}`);
+    if (process.platform === "linux") {
+      assert.ok(start.runner.includes("--args"), "process 1 is the sandbox's runner");
+      assert.ok(!start.runner.includes("--setenv") && !start.runner.includes("BOXED"), "no variable of the entry on its command line");
+    }
   });
 
   test("one that needs what's blocked fails the call saying so, with its own error line", async () => {
@@ -783,4 +788,31 @@ describe("an address server in a chat", () => {
     await say("first", { text: "done" });
     assert.deepEqual(declared(), []);
   });
+});
+
+test("a check chat has none of the user's servers, whatever it kept: no tool, and none of them starts; nor does its helper", async () => {
+  const cwd = project("judged");
+  const log = join(root, "judged.log");
+  approve([server("docs", log)]);
+  const servers = { v: 1, servers: [{ id: "row", name: "docs", owner: computer, kind: "command", version: "v", record: record("docs") }] };
+  const entries = [{ type: "sova-profile", data: { v: 1, by: "start", profile: checkSnapshot({ id: "boxes", title: "Boxes" }, { remove: [] }) } }];
+  const helper = { kind: "worker", parent: { sessionId: "p", path: join(root, "parent.jsonl"), workerId: "ag_01" }, cwd, model: null, thinking: null, builtins: [], extensions: [], flags: {}, appendSystemPrompt: null, env: {}, agentDir: null, lowered: true, mcp: servers, check: { remove: [] } };
+  for (const spec of [null, helper]) {
+    const path = chatFile(cwd, spec ? [] : entries);
+    if (spec) setWorkerSpec(path, spec as never);
+    const c = await open(cwd, [], path);
+    c.model.reply(call("mcp__docs__echo"), { text: "done" });
+    // A check chat takes nothing from a page: its words come from the server.
+    await c.chat.prompt("go");
+    await until(() => c.results().length === 1 && !c.chat.turnStarting && !c.chat.harness.isRunning(), "the turn's end");
+    assert.deepEqual(c.declared(), []);
+    assert.equal(c.results()[0]!.isError, true);
+    await c.chat.dispose();
+    if (spec) setWorkerSpec(path, null);
+  }
+  assert.equal(starts(log).length, 0);
+  const plain = await open(cwd);
+  await plain.say("go", call("mcp__docs__echo"), { text: "done" });
+  assert.equal(starts(log).length, 1, "the control: an ordinary chat's does");
+  await plain.chat.dispose();
 });

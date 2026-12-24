@@ -25,6 +25,7 @@ import {
   specialHostOf,
 } from "./chat-handle";
 import { awaitFrame, type Link, type LinkEnd } from "./chat-runtime/link";
+import { editsAsked } from "./edit-ask-port";
 import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { frameMember } from "./member-frame";
 
@@ -331,6 +332,7 @@ export class RemoteChatHandle extends ChatHandle {
       this.hooks.linkEnd?.(this, end);
     });
     this.pushLinkLive();
+    this.pushEditsAsked();
   }
 
   /** What the chat asks of the server: a server-hosted tool call, its abort, an ask. */
@@ -731,6 +733,14 @@ export class RemoteChatHandle extends ChatHandle {
   pushLinkLive(): void {
     const id = this.mirror.sessionId;
     this.link.send({ t: "push", kind: "link-live", ids: id && this.hooks.linkLive?.(id) ? [id] : [] });
+  }
+  /** Whether this chat asks here before an edit (§app.extensions/edit-ask). */
+  pushEditsAsked(): void {
+    this.link.send({ t: "push", kind: "edits-asked", on: editsAsked() });
+  }
+  /** A mode an extension brings was approved in some chat: this one's pages hear what it has on now. */
+  pushExtensionModes(): void {
+    this.link.send({ t: "push", kind: "extension-modes" });
   }
   pushLinksChanged(sessionIds: readonly string[]): void {
     this.link.send({ t: "push", kind: "links-changed", sessionIds: [...sessionIds] });

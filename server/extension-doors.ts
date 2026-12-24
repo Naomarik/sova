@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { queueChatRole } from "../shared/merge-queue";
+import { isQuietChat } from "../shared/quiet-chats";
 import { DEPLOY_READ_VERBS, DEPLOY_VERBS, MERGE_READ_VERBS, MERGE_VERBS, RELEASE_READ_VERBS, RELEASE_VERBS } from "../shared/project-contract";
 import { judgedPath } from "./mesh/paths";
 import { pageExtensionSender } from "./extension-sender";
@@ -161,7 +161,7 @@ export function extensionFrameRefusal(msg: { type?: unknown; instructions?: unkn
 export async function chatClosedToKeys(path: string): Promise<boolean> {
   if (projectOverseerOfPath(path)) return true;
   const s = await getSessionSummary(path);
-  return !!s && (!!s.overseer || !!s.baton || !!queueChatRole(s.profile));
+  return !!s && (!!s.overseer || !!s.baton || isQuietChat(s));
 }
 
 /** Whether a request could be an extension's at all: a key rides `x-sova-token` or a bearer, a page a Referer under

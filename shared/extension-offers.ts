@@ -13,12 +13,12 @@ import { COMMANDS_MAX, extCommand, extCommandsFrom, extOverseerKeys } from "./co
 
 /** Every place an extension may add to, in the order Sova draws them. An unknown name is dropped
     (a newer extension on an older Sova). */
-export const SCREEN_PLACES = ["reply", "row", "card", "list", "list-top", "new-session", "labels"] as const satisfies readonly ScreenPlace[];
+export const SCREEN_PLACES = ["reply", "row", "card", "list", "list-top", "new-session", "labels", "session-tab"] as const satisfies readonly ScreenPlace[];
 
 /** Every menu a command may declare itself an entry of (`"menu": "session"` on the command: the
-    Agents board row's ⋯ menu, src/lib/menu-place.ts). Any other value leaves the command out of every menu, never out
+    Agents board row's ⋯ menu; `"composer"`, ext-contract-v1.29: the message box's + menu; src/lib/menu-place.ts). Any other value leaves the command out of every menu, never out
     of `commands`: the command line still runs it. */
-export const MENU_PLACES = ["session"] as const satisfies readonly NonNullable<ExtensionCommandInfo["menu"]>[];
+export const MENU_PLACES = ["session", "composer"] as const satisfies readonly NonNullable<ExtensionCommandInfo["menu"]>[];
 export type MenuPlace = (typeof MENU_PLACES)[number];
 
 /** Everything Sova records only while an active extension's `records` names it (ext-contract-v1.22): `senders`, who

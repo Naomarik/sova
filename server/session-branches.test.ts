@@ -17,6 +17,7 @@ const sessions = await import("./sessions-index");
 const wire = await import("./merge-queue/wire");
 const { listGeneration, onSessionsChanged, sessionsChanged } = await import("./list-generation");
 const { describeWorktrees } = await import("./worktrees-state");
+const { getSessionInsight } = await import("./insights");
 const { rowBranchStatus } = await import("../src/lib/branch-status");
 const { controlWords, queueRow } = await import("../src/lib/merge-queue");
 
@@ -859,6 +860,11 @@ describe("the go-ahead ask, through the rows' own reads (§app.decisions/asks-us
         });
         const s = asking((id) => [tree(landed, "feat/go-landed", { base, session: id }), tree(at, `feat/${name}`, { base, session: PARENT })]);
         const row = await read(s);
+        // The session list's row and the Worktrees window's say one thing of it, though this chat has no readiness for it.
+        const listed = r.branchesOverlay(row)!.find((x) => x.path === at)!;
+        const shown = (await getSessionInsight(s.path)).worktrees!.find((x) => x.path === at)!;
+        assert.equal(shown.readiness, undefined, "an inherited tree has none");
+        assert.deepEqual([queueRow(listed).label, queueRow(shown).label], ["No commits yet", "No commits yet"], `${shape}, ${folder}`);
         store.noteAskSettled(row, r.askTreesOf(row));
         assert.equal(typeof settledOf(s.id) === "number", folder === "clean", `${shape}, ${folder}: ${JSON.stringify(r.askTreesOf(row))}`);
       }

@@ -145,6 +145,8 @@ test("a recorded branch falls back to git's facts; a queue stage wins over them"
   assert.equal(recordedBranchState({ branch: "b", state: "open", ahead: 1 }, null).word, "1 commit ahead");
   assert.equal(recordedBranchState({ branch: "b", state: "open", ahead: 3 }, null).word, "3 commits ahead");
   assert.equal(recordedBranchState({ branch: "b", state: "open", ahead: 0 }, null).word, "No commits yet");
+  // Git failed: its 0 is no count.
+  assert.equal(recordedBranchState({ branch: "b", state: "open", ahead: 0, error: "git failed" }, null).word, "Reading its branch");
   const line = branchStateOf("b", qrow("queued"), { position: 1 });
   assert.equal(recordedBranchState({ branch: "b", state: "open", dirty: true }, line), line);
 });

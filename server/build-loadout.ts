@@ -828,6 +828,8 @@ export function probeHeld(data: Record<string, unknown> | null, payload: Record<
 /** Git's facts about a build's worktree and branch (the page's read) to its statechart, only when they would change
     its reading: an unchanged probe adds no history row (§app.project-overseer/coding-worktrees). */
 export async function probeBuild(projectId: string, sid: string, row: BuildRow, w: WorktreeReading): Promise<void> {
+  // A reading git couldn't finish says nothing of the branch, unless it did say merged: what was last heard stands.
+  if (w.error && !w.merged) return;
   const tree = row.removed ? "removed" : w.state === "missing" ? "missing" : "open";
   const branch = !w.branch ? undefined : w.merged ? "merged" : row.merged && w.unmerged > 0 ? "new-since-merge" : w.ahead > 0 ? "unmerged" : "no-commits";
   const payload: Record<string, unknown> = { tree, ahead: w.ahead, dirty: w.dirty, branchGone: !w.branch, ...(branch ? { branch } : {}), ...(w.error ? { error: w.error } : {}) };

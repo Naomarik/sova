@@ -280,15 +280,18 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     const tree = toolCreate(client, "looked");
     await writeTreesElsewhere(made.path, [{ ...tree, baseBranch: "master", status: "active", session: made.sessionId, how: "created", at: 1 }]);
     await po.projectWorktrees(project.id);
+    // The owner page's count before the branch takes anything in; every look a fresh one.
+    const finished = async () => (await ownerHome(org.id, (clock += 3_600_000))).projects.find((p) => p.name === "Portal")!.finished;
+    const before = await finished();
     commit(client, "elsewhere.txt", "e\n");
     git(tree.path, "merge", "-q", "master");
+    assert.equal(await finished(), before, "taking its target in finishes nothing");
     const row = async () => (await po.projectWorktrees(project.id)).sessions.find((x) => x.sessionId === made.sessionId)!;
     const open = await row();
     assert.deepEqual([open.state, open.merged, open.ahead, offersMerge(open)], ["open", false, 0, false]);
     const confirm = (w: typeof open) => removeSentence(w, "f").filter((p) => typeof p === "string").join("");
     assert.match(confirm(open), /which has no commits of its own, go away/, "the confirm says what the removal below does");
-    // The owner page's count and the sidebar's Done, each through its own reader; every look a fresh one.
-    const finished = async () => (await ownerHome(org.id, (clock += 3_600_000))).projects.find((p) => p.name === "Portal")!.finished;
+    // The sidebar's Done, through its own reader; every look a fresh one.
     const done = async (id: string) => {
       resetBuildMerged(); // a fresh server
       const read = new Promise<void>((ok) => setBuildReader(async (r, root) => readWorktreeRefs(r.worktree, root).finally(() => setImmediate(ok))));
@@ -296,7 +299,6 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
       await read;
       return buildMerged(readBuild(project.id, id)!, client);
     };
-    const before = await finished();
     assert.equal(await done(made.sessionId), false, "not Done while its folder is there");
     await po.removeCodingWorktree(project.id, made.sessionId);
     assert.equal(git(client, "branch", "--list", "feat/looked"), "", "its branch goes, as before");
@@ -321,6 +323,15 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     assert.equal(await finished(), before + 1, "and it stays so once removed");
     resetBuildMerged();
     assert.equal(landedAsRecorded(readBuild(project.id, late.sessionId)!), true, "work that landed still reads landed");
+    // One committed and landed since the last read of it: its removal reads it first.
+    const unread = (await (await post(project.id, { worktree: "later" })).json()) as { path: string; sessionId: string };
+    const quick = toolCreate(client, "quick");
+    await writeTreesElsewhere(unread.path, [{ ...quick, baseBranch: "master", status: "active", session: unread.sessionId, how: "created", at: 1 }]);
+    await po.projectWorktrees(project.id);
+    commit(quick.path, "quick.txt", "q\n");
+    git(client, "merge", "-q", "feat/quick");
+    await po.removeCodingWorktree(project.id, unread.sessionId);
+    assert.equal(landedAsRecorded(readBuild(project.id, unread.sessionId)!), true, "work no page read before its removal still reads landed");
   });
 
   test("with the project's merge queue set up, Merge Branch is Land: the branch is queued at its head, nothing merged in the root; not set up, it merges", async () => {

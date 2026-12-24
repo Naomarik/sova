@@ -52,6 +52,21 @@ test("identical probes write one history row; a changed probe writes a new one",
   assert.equal(hostOf(org.id).data(sid)?.["branchState"], "unmerged");
 });
 
+test("a reading git couldn't finish changes nothing the statechart holds of the branch, unless git did say merged", async () => {
+  const org = await orgs.createOrg({ name: "Faults", dir: join(root, "ws3") });
+  mkdirSync(join(root, "proj3"));
+  const project = await orgs.addProject(org.id, { name: "Portal", root: join(root, "proj3") });
+  await seedBuild(org.id, project.id, { sessionId: "c-fault", kind: "coding", worktree: { branch: "sova/fault", base: "main", target: "main" } });
+  const sid = `build/${project.id}/c-fault`;
+  const row = readBuild(project.id, "c-fault")!;
+  const heard = () => hostOf(org.id).data(sid)?.["branchState"];
+  await probeBuild(project.id, sid, row, reading({ ahead: 2, unmerged: 2 }));
+  await probeBuild(project.id, sid, row, reading({ error: "git failed" }));
+  assert.equal(heard(), "unmerged");
+  await probeBuild(project.id, sid, row, reading({ state: "merged", merged: true, error: "git failed" }));
+  assert.equal(heard(), "merged");
+});
+
 test("a probe is delivered again once something else moved the statechart's reading: merged, retired", async () => {
   const org = await orgs.createOrg({ name: "Reset", dir: join(root, "ws2") });
   mkdirSync(join(root, "proj2"));

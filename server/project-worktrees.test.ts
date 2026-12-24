@@ -10,6 +10,7 @@ import { after, describe, test } from "node:test";
 import { LOCAL_ONLY_IGNORE } from "./project-worktrees";
 import { gitRootStats, readWorktreeRefs, refReadingStats } from "./project-worktrees";
 import type { Git } from "../pi-config/extensions/worktrees/git.ts";
+import { recordedBranchState } from "../src/lib/project-sessions";
 import { runGit } from "../pi-config/extensions/worktrees/git.ts";
 import { commitSpec, cutWorktree, DETACHED, gitRootOf, mergeBack, NO_COMMITS, NOT_GIT, readWorktree, removeWorktree, specSnapshot, worktreeSlug, type GitRoot } from "./project-worktrees";
 
@@ -73,6 +74,31 @@ describe("a coding session's worktree", () => {
     assert.deepEqual(await readWorktree(cut.worktree, root), { state: "open", merged: false, branch: true, ahead: 0, unmerged: 0, dirty: false, worktree: cut.worktree.path, head: git(root, "rev-parse", cut.worktree.branch) });
     // git refuses (the branch exists): the reason is git's.
     await assert.rejects(cutWorktree(await rootOf(root), root, "Fix it", undefined, "abc123"), /already exists/);
+  });
+
+  test("a git call that fails never makes work read as no commits: whichever one, before it lands and after", async () => {
+    const root = repo();
+    const cut = await cutWorktree(await rootOf(root), root, "Faults", undefined, "f0f0f0");
+    commitIn(cut.worktree.path, "mine.txt", "mine\n");
+    for (const landed of [false, true]) {
+      if (landed) git(root, "merge", "-q", "--ff-only", cut.worktree.branch);
+      let calls = 0;
+      const whole = await readWorktree(cut.worktree, root, async (a, c, e) => (calls++, runGit(a, c, e)));
+      assert.deepEqual([whole.merged, whole.ahead, whole.error], [landed, 1, undefined]);
+      let failed = 0;
+      for (let k = 0; k < calls; k++) {
+        let i = 0;
+        let what = "";
+        const failing: Git = async (a, c, e) => (i++ === k ? ((what = a.join(" ")), { code: 128, stdout: "", stderr: "fatal: no" }) : runGit(a, c, e));
+        const r = await readWorktree(cut.worktree, root, failing);
+        const word = recordedBranchState({ branch: "b", state: r.state, merged: r.merged, target: "master", dirty: r.dirty, ahead: r.ahead, error: r.error }, null).word;
+        assert.notEqual(word, "No commits yet", `${landed ? "landed" : "open"}, ${what}: ${JSON.stringify(r)}`);
+        if (r.error) failed++;
+        // A failed count takes nothing from what git did say.
+        if (what.startsWith("rev-list")) assert.deepEqual([r.merged, !!r.error, (await readWorktreeRefs(cut.worktree, root, async (a, c, e) => (a[0] === "rev-list" ? { code: 128, stdout: "", stderr: "fatal" } : runGit(a, c, e)))).merged], [landed, true, landed], what);
+      }
+      assert.ok(failed >= 3, "the control: the counts and the status say they failed");
+    }
   });
 
   test("repeated readings follow every ref move, packing and dirt; the folder's return is read again", async () => {

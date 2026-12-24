@@ -54,7 +54,7 @@ import { extensionEntries } from "./harness/pi/state";
 import { REWIND, WORKTREES } from "./harness/state-kinds";
 import { stateView } from "./harness/state-view";
 import { describeWorktrees, worktreesOf } from "./worktrees-state";
-import { goneWorkOf, isMainCheckout, REMOVED_EMPTY, treeReadinessOf } from "./merge-readiness";
+import { emptyBranchRow, goneWorkOf, isMainCheckout, REMOVED_EMPTY, treeReadinessOf } from "./merge-readiness";
 import { LAST_KNOWN_REASON, lastKnownUsage, rememberUsage } from "./usage-last-known";
 import { workerSkills } from "./worker-skills";
 import { addInboxCounts, inboxBody, inboxView, itemsFileOf, mailboxRootOf, readItems, validSegment } from "./team-inbox";
@@ -1553,7 +1553,9 @@ async function worktreeRows(facts: SessionFacts, workers: WorkerInfo[] | null, p
   return {
     worktrees: await Promise.all(
       rows.map(async (r) => {
-        const row = withReadiness(r, treeReadinessOf(path, r.path));
+        const read = withReadiness(r, treeReadinessOf(path, r.path));
+        // With no readiness of this chat's for it (an inherited tree), what the session list's row says of it.
+        const row = !read.readiness && emptyBranchRow(path, r.path) ? { ...read, noCommits: true as const } : read;
         if (row.exists || row.status !== "active") return row;
         // Its folder is gone: the same answer readiness gives, from the row's readiness when it has one.
         const rd = row.readiness;

@@ -262,6 +262,16 @@ test("worktree merge records the merge and sends the card; a plain-git merge in 
 		sh(r.main, "merge", "-q", "feat/empty");
 		await f.fire("agent_settled", c);
 		assert.equal((f.messages[2]!.details as { branch: string }).branch, "feat/empty");
+		// An empty branch whose reflog expires during a turn: it was in master at this commit before, so nothing landed.
+		await f.call(c, { action: "create", name: "idle" });
+		const i = join(r.root, ".worktrees", "repo-idle");
+		sh(r.main, "commit", "-q", "--allow-empty", "-m", "more of someone else's");
+		sh(i, "merge", "-q", "master");
+		await f.fire("agent_start", c);
+		sh(i, "reflog", "expire", "--expire=all", "refs/heads/feat/idle");
+		await f.fire("agent_settled", c);
+		assert.equal(f.messages.length, 3);
+		assert.equal(restoreActive(f.entries)!.trees.find((x) => x.path === i)!.status, "active");
 	} finally {
 		r.done();
 	}

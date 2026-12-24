@@ -211,6 +211,8 @@ export interface RecordedBranch {
   target?: string | null;
   dirty?: boolean;
   ahead?: number;
+  /** Git couldn't be read: `ahead` 0 is no count then. */
+  error?: string;
 }
 
 export function recordedBranchState(r: RecordedBranch, queued: BranchState | null): BranchState {
@@ -222,8 +224,8 @@ export function recordedBranchState(r: RecordedBranch, queued: BranchState | nul
   if (r.state === "removed") return { branch: r.branch, stage: "done", word: "Removed", tone: "muted" };
   if (r.state === "missing") return { branch: r.branch, stage: "done", word: "Worktree folder missing", tone: "muted" };
   if (r.dirty) return { branch: r.branch, stage: "other", word: "Uncommitted changes", tone: "muted" };
-  if (r.ahead === 0) return { branch: r.branch, stage: "other", word: "No commits yet", tone: "muted" };
-  if (r.state === undefined || r.ahead === undefined) return { branch: r.branch, stage: "other", word: "Reading its branch", tone: "muted" };
+  if (r.ahead === 0 && !r.error) return { branch: r.branch, stage: "other", word: "No commits yet", tone: "muted" };
+  if (r.state === undefined || !r.ahead) return { branch: r.branch, stage: "other", word: "Reading its branch", tone: "muted" };
   return { branch: r.branch, stage: "other", word: `${r.ahead} ${r.ahead === 1 ? "commit" : "commits"} ahead`, tone: "muted" };
 }
 
@@ -244,7 +246,7 @@ export interface QueueExtra {
  * landing time).
  */
 export function sessionBranches(
-  row: Pick<CodingRow, "branch"> & Partial<Pick<CodingRow, "state" | "merged" | "mergedAt" | "target" | "dirty" | "ahead" | "head" | "worktree">>,
+  row: Pick<CodingRow, "branch"> & Partial<Pick<CodingRow, "state" | "merged" | "mergedAt" | "target" | "dirty" | "ahead" | "head" | "worktree" | "error">>,
   s: Pick<SessionSummary, "branches" | "readiness"> | undefined,
   queueOf: (branch: string) => (QueueExtra & { row?: QueueRow }) | undefined,
 ): BranchState[] {
@@ -264,7 +266,7 @@ export function sessionBranches(
   if (!row.branch || inputs.some((w) => w.branch === row.branch)) return tracked;
   const q = queueOf(row.branch);
   const queued = q?.row ? branchStateOf(row.branch, q.row, { position: q.position, landedAt: q.landedAt ?? row.mergedAt, worktree: row.worktree ?? undefined, commit: row.head }) : null;
-  return [recordedBranchState({ branch: row.branch, state: row.state, merged: row.merged, mergedAt: row.mergedAt, target: row.target, dirty: row.dirty, ahead: row.ahead }, queued), ...tracked];
+  return [recordedBranchState({ branch: row.branch, state: row.state, merged: row.merged, mergedAt: row.mergedAt, target: row.target, dirty: row.dirty, ahead: row.ahead, error: row.error }, queued), ...tracked];
 }
 
 /** The ids of the sessions the sidebar's Needs you lists (§app.session-list/needs-you), among `sessions`. */

@@ -280,7 +280,7 @@ export function buildState(w: CodingWorktree): string {
         : w.branchGone
           ? "its branch is gone"
           : w.ahead === 0
-            ? "no commits yet"
+            ? w.error ? "its commits not counted" : "no commits yet"
             : `${plural(w.ahead, "commit")}, not merged into ${w.target}`,
   ];
   if (w.dirty) out.push("uncommitted changes in its worktree");

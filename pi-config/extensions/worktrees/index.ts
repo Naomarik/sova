@@ -382,7 +382,8 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 			const was = before.get(t.path);
 			if (!was || was.merged) continue;
 			const p = await probeMerge(git, t, was.target).catch(() => undefined);
-			if (!p?.merged) continue;
+			// Already in its target at the same commit when the run began: nothing landed in it (its reflog may only have expired).
+			if (!p?.merged || (was.inTarget && was.branchSha === p.branchSha)) continue;
 			try {
 				const { sha, ...stats } = await landedStats(git, t.path, was.targetSha, p.targetSha, p.branchSha);
 				markMerged(t, { target: p.target, sha, how: "detected" });

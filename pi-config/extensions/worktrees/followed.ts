@@ -14,8 +14,9 @@ export interface FollowedQuestion {
 	/** A folder of the repository: the worktree, or any other checkout once its folder is gone. */
 	cwd: string;
 	branch: string;
-	/** The commit the branch is recorded to start at; absent: the one its reflog was opened with. */
-	base?: string;
+	/** The commit the branch is recorded to start at. Always a recorded one: a reflog's own first line is no base, since
+	 *  a branch made again at its tip (restored, moved from another host) opens its reflog on top of its own work. */
+	base: string;
 	/** The branch's commit now. */
 	tip: string;
 	/** The branches it may have followed: the one it was cut from and the one it lands on. */
@@ -34,35 +35,32 @@ const PULL = /^pull(?: -\S+)* (\S+) (\S+): Fast-forward$/;
 /** A ref as a person may write it, without its namespace: refs/heads/master and master, refs/remotes/origin/master and origin/master. */
 const short = (ref: string): string => ref.replace(/^refs\/(?:heads|remotes)\//, "");
 
-/** The commit a branch's reflog was opened at, when it still reaches back to it. */
-export function reflogStart(text: string): string | undefined {
-	const [, from, to] = LINE.exec(text.split("\n", 1)[0] ?? "") ?? [];
-	return from && ZERO.test(from) ? to : undefined;
-}
-
 /**
- * The branches a reflog says the branch was moved onto since `base`, or null when it proves nothing: it doesn't reach
- * `base`, a line is missing (each must start where the one before ended), the last doesn't end at `tip`, or a line is
- * anything but a move onto a named branch (a commit, a real merge, a cherry-pick, a rebase, a move onto a commit id is
- * simply a name no target has). A line that moved nothing says nothing.
+ * The branches a reflog says the branch was moved onto, or null when it proves nothing: it isn't whole from the line that
+ * made the branch (a head that expired may hide work, and a later return to `base`), a line is missing (each must start
+ * where the one before ended), `base` is never passed, the last doesn't end at `tip`, or a line is anything but a move
+ * onto a named branch (a commit, a real merge, a cherry-pick, a rebase; a move onto a commit id is simply a name no
+ * target has). A line that moved nothing says nothing.
  */
 export function movesSince(text: string, base: string, tip: string): string[] | null {
 	const lines = text.split("\n").filter(Boolean).map((l) => LINE.exec(l));
-	const start = lines.findIndex((m) => m?.[2] === base);
-	if (start < 0) return null;
+	const first = lines[0];
+	if (!first || !ZERO.test(first[1]!)) return null;
 	const onto = new Set<string>();
-	let at = base;
-	for (const m of lines.slice(start + 1)) {
+	let at = first[2]!;
+	let passed = at === base;
+	for (const m of lines.slice(1)) {
 		if (!m || m[1] !== at) return null;
 		if (m[2] === at) continue;
 		at = m[2]!;
+		passed ||= at === base;
 		const said = m[3] ?? "";
 		const pull = PULL.exec(said);
 		const name = pull ? (pull[1] === "." ? pull[2] : `${pull[1]}/${short(pull[2]!)}`) : MOVES.map((re) => re.exec(said)?.[1]).find(Boolean);
 		if (!name) return null;
 		onto.add(short(name));
 	}
-	return at === tip ? [...onto] : null;
+	return passed && at === tip ? [...onto] : null;
 }
 
 /** The branch's reflog; "" when it has none (never kept, expired whole, a reftable repository). */
@@ -83,15 +81,14 @@ async function reflogOf(git: GitRun, q: FollowedQuestion): Promise<string> {
 
 /**
  * True only on proof: the reflog runs unbroken from the branch's start to its tip, and every move in it was onto one of
- * `targets`, by name, or that target's upstream (`origin/<target>`, or what the repository is configured with). A branch
+ * `targets`, by name, or that target's upstream (`origin/<target>`, or the remote branch the repository is configured with). A branch
  * still at its start is one too. No proof is false, and git's ancestry then stands: a reflog that is missing, expired or
- * gapped never hides work. Asked of a branch whose tip is in its target; it says nothing of commits the target lacks.
+ * gapped never hides work, not even for a tip still at `base`, which may be recorded on top of work that landed before. Asked
+ * of a branch whose tip is in its target; it says nothing of commits the target lacks.
  */
 export async function onlyFollowed(git: GitRun, q: FollowedQuestion): Promise<boolean> {
-	if (q.base === q.tip) return true;
 	const text = await reflogOf(git, q);
-	const base = q.base ?? reflogStart(text);
-	const moves = base ? movesSince(text, base, q.tip) : null;
+	const moves = movesSince(text, q.base, q.tip);
 	if (!moves) return false;
 	const targets = [...new Set(q.targets.filter((t): t is string => !!t).map(short))];
 	const rest = moves.filter((m) => !targets.some((t) => m === t || m === `origin/${t}`));
@@ -99,6 +96,7 @@ export async function onlyFollowed(git: GitRun, q: FollowedQuestion): Promise<bo
 	if (!targets.length) return false;
 	// Only a move onto something else asks git: the target may track a branch of another name.
 	const up = await git(["for-each-ref", "--format=%(upstream)", ...targets.map((t) => `refs/heads/${t}`)], q.cwd);
-	const upstreams = up.code === 0 ? up.stdout.split("\n").filter(Boolean).map(short) : [];
+	// A remote's branch only: a target set to track another local branch follows that branch's work, not its own upstream.
+	const upstreams = up.code === 0 ? up.stdout.split("\n").filter((u) => u.startsWith("refs/remotes/")).map(short) : [];
 	return rest.every((m) => upstreams.includes(m));
 }

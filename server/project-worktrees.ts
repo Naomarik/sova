@@ -185,6 +185,7 @@ export interface WorktreeReading {
   inTarget?: true;
   /** The branch still exists in the repository. */
   branch: boolean;
+  /** 0 with `error`: not counted. */
   ahead: number;
   /** Commits on the branch that `target` lacks. */
   unmerged: number;
@@ -193,7 +194,7 @@ export interface WorktreeReading {
   error?: string;
 }
 
-type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged" | "inTarget" | "head">;
+type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged" | "inTarget" | "head" | "error">;
 /** The refs part of each worktree's last reading, kept while the ref files it was read from stand:
     the project page re-reads every coding session's worktree on each poll. Dirty is read every time. */
 const refReadings = new Map<string, { token: string; value: RefsPart }>();
@@ -222,20 +223,28 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
     return hit.value;
   }
   refReadingStats.git++;
-  const sha = await branchSha(git, cwd, w.branch);
+  const ref = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${w.branch}^{commit}`], cwd);
+  // 1: no such branch. Anything past it is git failing, which says nothing of the branch.
+  if (ref.code > 1) throw new WorktreeRefusal(firstLine(ref.stderr || ref.stdout));
+  const sha = ref.code === 0 ? ref.stdout.trim() || null : null;
   const branch = sha !== null;
+  let error: string | undefined;
   const count = async (range: string) => {
     const n = await git(["rev-list", "--count", range], cwd);
-    return n.code === 0 ? Number(n.stdout.trim()) || 0 : 0;
+    if (n.code === 0) return Number(n.stdout.trim()) || 0;
+    // A count git couldn't give is no count: the reading says so, or its 0 would read as a branch with no commits. What
+    // git did say (merged, inTarget) stands.
+    error ??= firstLine(n.stderr || n.stdout);
+    return 0;
   };
   // Git counts what the target lacks, always. Only a branch wholly in its target can be one that just followed it: that
   // one is neither ahead nor merged, however far it moved.
   const unmerged = branch ? await count(`refs/heads/${w.target}..refs/heads/${w.branch}`) : 0;
   const { merged, inTarget } = branch ? await probeTarget(git, cwd, w) : { merged: false, inTarget: false };
   const ahead = !branch || (inTarget && !merged) ? 0 : await count(`${w.base}..refs/heads/${w.branch}`);
-  const value: RefsPart = { branch, ahead, unmerged, merged, ...(inTarget ? { inTarget: true as const } : {}), ...(sha ? { head: sha } : {}) };
-  // A ref that moved during the read leaves nothing behind: the next read asks Git again.
-  if (token && refsToken(stampAt(cwd), w) === token) {
+  const value: RefsPart = { branch, ahead, unmerged, merged, ...(inTarget ? { inTarget: true as const } : {}), ...(sha ? { head: sha } : {}), ...(error ? { error } : {}) };
+  // A ref that moved during the read, or a count that failed, leaves nothing behind: the next read asks Git again.
+  if (token && !error && refsToken(stampAt(cwd), w) === token) {
     refReadings.delete(w.path);
     refReadings.set(w.path, { token, value });
     if (refReadings.size > REF_READINGS_MAX) refReadings.delete(refReadings.keys().next().value!);
@@ -255,6 +264,7 @@ export async function readWorktreeRefs(w: WorktreeRecord, root: string, git: Git
   const cwd = refsCwd(w, root);
   try {
     if (!existsSync(cwd)) return { merged: false, branch: false };
+    // A failed count is no failure here: it is no part of this answer.
     const { merged, branch } = await readRefsPart(w, cwd, git);
     return { merged, branch };
   } catch (err) {
@@ -268,9 +278,9 @@ export async function readWorktree(w: WorktreeRecord, root: string, git: Git = r
   const cwd = here ? w.path : root;
   try {
     if (!existsSync(cwd)) return { state: "missing", merged: false, branch: false, ahead: 0, unmerged: 0, dirty: false, worktree: null };
-    const { branch, ahead, unmerged, merged, inTarget, head } = await readRefsPart(w, cwd, git);
+    const { branch, ahead, unmerged, merged, inTarget, head, error } = await readRefsPart(w, cwd, git);
     const dirty = here ? (await uncommitted(git, w.path)).length > 0 : false;
-    return { state: !here ? "missing" : merged ? "merged" : "open", merged, ...(inTarget ? { inTarget } : {}), branch, ahead, unmerged, dirty, worktree: here ? w.path : null, ...(head ? { head } : {}) };
+    return { state: !here ? "missing" : merged ? "merged" : "open", merged, ...(inTarget ? { inTarget } : {}), branch, ahead, unmerged, dirty, worktree: here ? w.path : null, ...(head ? { head } : {}), ...(error ? { error } : {}) };
   } catch (err) {
     return { state: here ? "open" : "missing", merged: false, branch: true, ahead: 0, unmerged: 0, dirty: false, worktree: here ? w.path : null, error: err instanceof Error ? err.message : String(err) };
   }

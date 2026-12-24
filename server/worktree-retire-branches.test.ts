@@ -144,6 +144,8 @@ describe("a branch that only took its target in", () => {
     const checkout = w.fx.worktreeOf(name);
     git(w.fx.project, ["worktree", "add", "-q", "-b", `feat/${name}`, checkout]);
     const base = git(checkout, ["rev-parse", "HEAD"]);
+    // A chat records it, with the commit it was cut at: what its row is read by, and what the ledger's word is proved from.
+    w.records.push({ path: checkout, branch: `feat/${name}`, base, session: "s" });
     if (shape === "took") {
       w.fx.moveTargetOutside({ [`${name}-other.txt`]: "o\n" });
       git(checkout, ["merge", "-q", w.fx.target]);
@@ -226,6 +228,39 @@ describe("a branch that only took its target in", () => {
       // What removal reads is as it was: only the word has a fact of its own.
       const e = w.d.ledger()[0]!;
       assert.deepEqual([e.merged, e.noCommits], ["ancestor", true]);
+    }
+  });
+
+  test("work that landed still reads Landed after its branch was restored, took the target in and was retired again", async () => {
+    const w = world({ seam: ON });
+    const b = finished(w, "again");
+    const base = git(w.fx.project, ["rev-parse", `${b.commit}^`]);
+    w.records.push({ path: b.checkout, branch: b.branch, base, session: "s" });
+    assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+    assert.equal(await rowOf(w, { ...b, base }), "cleaned-up");
+    // Restore makes the branch again at its tip: its reflog now opens on top of its own commit.
+    assert.equal((await restoreRetired(w.d, { root: w.fx.project, path: b.checkout, branch: b.branch, tip: b.commit })).ok, true);
+    w.fx.moveTargetOutside({ "again-other.txt": "o\n" });
+    git(b.checkout, ["merge", "-q", w.fx.target]);
+    const then = w.d.now() + 8 * 1440 * 60_000;
+    w.d.now = () => then;
+    assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+    assert.equal(lastEntry(w).noCommits, undefined, "its commit is still its own");
+    assert.equal(await rowOf(w, { ...b, base }), "cleaned-up");
+  });
+
+  test("work that landed before a chat attached its branch still reads Landed once cleaned up, synced since or not", async () => {
+    for (const synced of [false, true]) {
+      const w = world({ seam: ON });
+      const b = finished(w, "attached");
+      // The tool records the fork point from the target: the branch's own tip, its commit being in the target already.
+      w.records.push({ path: b.checkout, branch: b.branch, base: b.commit, session: "s" });
+      if (synced) {
+        w.fx.moveTargetOutside({ "later.txt": "l\n" });
+        git(b.checkout, ["merge", "-q", w.fx.target]);
+      }
+      assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+      assert.equal(await rowOf(w, { ...b, base: b.commit }), "cleaned-up", synced ? "synced" : "not moved");
     }
   });
 

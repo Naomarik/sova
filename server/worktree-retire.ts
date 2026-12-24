@@ -563,10 +563,20 @@ async function proofOf(d: RetireDeps, main: string, path: string, branch: string
   return moved ? { why: moved } : proof;
 }
 
-/** Whether the branch at `tip` held no commit of its own, by its reflog (followed.ts): what its row says once it's gone,
-    when only the ledger can. Asked after the removal was decided and read by nothing that decides one, now or later. */
-const heldNothing = (d: Pick<RetireDeps, "git">, repo: Pick<RepoTrees, "main" | "commonDir" | "mainBranch" | "target">, branch: string, tip: string): Promise<boolean> =>
-  onlyFollowed(gitRunOf(d.git), { cwd: repo.main, commonDir: repo.commonDir, branch, tip, targets: [repo.target?.name, repo.mainBranch] }).catch(() => false);
+/** Whether the branch at `tip` held no commit of its own, by its reflog (followed.ts) since each base a chat records for
+    it: what its row says once it's gone, when only the ledger can. With no recorded base nothing is said: a branch made
+    again at its tip (restored, moved from another host) opens its reflog on top of its own work. Asked after the removal
+    was decided and read by nothing that decides one, now or later. */
+async function heldNothing(d: Pick<RetireDeps, "git" | "records">, repo: Pick<RepoTrees, "main" | "commonDir" | "mainBranch" | "target">, path: string, branch: string, tip: string, known?: string): Promise<boolean> {
+  try {
+    const bases = known ? [known] : [...new Set((await d.records()).records.filter((r) => r.branch === branch && canonical(r.path) === canonical(path)).map((r) => r.base))];
+    if (!bases.length) return false;
+    for (const base of bases) if (!(await onlyFollowed(gitRunOf(d.git), { cwd: repo.main, commonDir: repo.commonDir, branch, base, tip, targets: [repo.target?.name, repo.mainBranch] }))) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * One tree, from the fresh recheck to the ledger: classify, ask the chats and processes, pin, stop its copy,
@@ -625,7 +635,7 @@ export async function retireTree(d: RetireDeps, root: string, path: string, o: {
     // Settled before anything goes, and recorded with it: a stop in between can't turn a kept branch into a deleted one.
     // The queue's own copies always lose theirs: they aren't anyone's.
     const keepBranch = !t.queueMade && !(await deleteBranchesOn(d, repo));
-    const noCommits = await heldNothing(d, repo, branch, tip);
+    const noCommits = await heldNothing(d, repo, path, branch, tip);
     const entry = (branchDeleted: boolean, extra: Partial<RemovedWorktree> = {}): RemovedWorktree => ({ v: 1, path, branch, commonDir: repo.commonDir, tip, merged: t.class === "empty" ? "empty" : t.merged ?? "ancestor", branchDeleted, at: d.now(), retired: true, pinned: true, ...(noCommits ? { noCommits: true as const } : {}), ...(repo.target ? { target: repo.target.name } : {}), ...(t.queueMade ? { queueMade: true as const } : {}), ...(kept.length ? { keptChats: kept.length } : {}), ...(keepBranch ? { branchKept: true as const } : {}), ...extra });
     // Said before the removal: a stop in the middle can't leave a branch that nothing records (finishIntents).
     const intent = entry(false);
@@ -800,7 +810,7 @@ async function retireLeftover(d: RetireDeps, repo: RepoTrees, c: LeftoverCandida
   const keepBranch = !!tip && !madeByQueue && !(await deleteBranchesOn(d, repo));
   // What the removal that left this folder said of its branch stands; else its reflog says, while the branch is there.
   const cut = [...d.ledger()].reverse().find((e) => e.commonDir === repo.commonDir && e.path === c.path && e.branch === named);
-  const noCommits = (!!cut?.partial && (!tip || cut.tip === tip) && saidEmpty(cut)) || (!!branch && !!tip && (await heldNothing(d, repo, branch, tip)));
+  const noCommits = (!!cut?.partial && (!tip || cut.tip === tip) && saidEmpty(cut)) || (!!branch && !!tip && (await heldNothing(d, repo, c.path, branch, tip, c.base)));
   const line: RemovedWorktree = { v: 1, path: c.path, branch: named ?? "", commonDir: repo.commonDir, tip, merged: "leftover", branchDeleted: !tip && !recordOnly, at: d.now(), retired: true, ...(noCommits ? { noCommits: true as const } : {}), ...(tip ? { pinned: true as const } : {}), ...(keptChats ? { keptChats } : {}), ...(keepBranch ? { branchKept: true as const } : {}), ...(madeByQueue ? { queueMade: true as const } : {}) };
   // A chat in this folder finds it again through the ledger: a stop right after the delete mustn't leave that unsaid (finishIntents).
   going?.(line, left);

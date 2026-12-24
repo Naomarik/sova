@@ -2051,6 +2051,9 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
   });
 }
 
+/** Whether the session list's row for a tree says it has no commit of its own, from the last background read. */
+export const emptyBranchRow = (sessionPath: string, treePath: string): boolean => !!cache.get(sessionPath)?.branches?.some((b) => b.row.path === treePath && b.row.noCommits);
+
 /** Trees whose Git inputs were stamped (the idle read-out's bound for the watch's file-system calls). */
 let watchTrees = 0;
 

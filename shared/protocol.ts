@@ -4396,6 +4396,9 @@ export interface SessionWorktreeInfo {
   runningWorkers: number;
   /** Its merge readiness (§chat.worktrees/readiness), once the background read has one. */
   readiness?: WorktreeReadiness;
+  /** An inherited one, which has no readiness here: its branch has no commit of its own (SessionBranchRow.noCommits).
+      Additive. */
+  noCommits?: true;
   /** Tracked active with its folder gone: what its work came to, the same answer readiness gives
       (§chat.worktrees/pane). "unknown": its branch is gone too and nothing records a merge. */
   gone?: "merged" | "unmerged" | "empty" | "unknown";

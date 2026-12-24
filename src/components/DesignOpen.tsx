@@ -1,12 +1,10 @@
 import { createEffect, createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show, untrack } from "solid-js";
-import { Portal } from "solid-js/web";
 import { designDirectionLine, type DesignHistoryItem, type DesignRecord } from "../../shared/design";
 import type { ProviderWait } from "../../shared/provider-limits";
 import type { TranscriptItem } from "../../shared/protocol";
 import { foldedCalls, historyRows, mergeHistory } from "../lib/lookbook-history";
 import { createChatFold, type ChatFold } from "../lib/design-chat-fold";
 import { versionLabel } from "../lib/design-frame";
-import type { DesignOpener } from "../lib/design-history";
 import { createPageSlots } from "../lib/design-page-slots";
 import { designPageText, type DesignStore } from "../lib/design-store";
 import { createDesignWaits } from "../lib/design-waits";
@@ -300,44 +298,5 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
         </Show>
       </div>
     </dialog>
-  );
-}
-
-/**
- * A chat's open Lookbook view, drawn by one of its surfaces (the card or the Gallery) from the shared
- * opener, which keeps it in the browser's history and the address. An address naming a design (or a
- * coordinator) this chat doesn't have shows the chat alone, and stops naming it.
- */
-export function DesignOpenSlot(props: { nav: DesignOpener; store: DesignStore; path: string }) {
-  const shown = createMemo(() => {
-    const t = props.nav.target();
-    const view = props.store.view();
-    if (!t || !view) return null;
-    const there = t.kind === "coordinator" ? !!coordinatorOf(view) : t.kind === "brief" ? view.runs.some((r) => r.id === t.runId && !!r.brief) : view.designs.some((x) => x.label === t.label);
-    return there ? t : "gone";
-  });
-  createEffect(() => shown() === "gone" && props.nav.drop());
-  const target = () => {
-    const t = shown();
-    return props.nav.draws() && t && t !== "gone" ? t : null;
-  };
-  // Each view is its own dialog: going from the Creative Director to a design (or Back) never reflows
-  // one in place, so nothing in it moves; the next one opens where the last one was.
-  const key = createMemo(() => {
-    const t = target();
-    // A run's brief is drawn by its own card, as a dialog over the chat, not here.
-    return t && t.kind !== "brief" ? (t.kind === "design" ? `design:${t.label}` : "coordinator") : null;
-  });
-  return (
-    <Show when={key()} keyed>
-      {(_view) => {
-        const t = untrack(target)!;
-        return (
-          <Portal>
-            <DesignOpen target={t} store={props.store} path={props.path} onClose={() => props.nav.close()} onSwitch={(x) => props.nav.open(x)} />
-          </Portal>
-        );
-      }}
-    </Show>
   );
 }

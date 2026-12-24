@@ -4,13 +4,17 @@ import {
   createMemo,
   createSignal,
   For,
+  Match,
   on,
   onCleanup,
   onMount,
   Show,
+  Switch,
+  untrack,
   useContext,
   type JSX,
 } from "solid-js";
+import { Portal } from "solid-js/web";
 import type {
   DesignChatView,
   DesignRecord,
@@ -76,13 +80,15 @@ import {
   DesignSealedFrame,
   DesignStreamFrame,
 } from "./DesignFrame";
-import { DesignOpenSlot } from "./DesignOpen";
 import { DesignSkillsLine } from "./DesignSkills";
 import { DesignSetupMaterial } from "./DesignMaterial";
 import { DesignSetupImages } from "./DesignBriefImages";
-import { useDesignOpen } from "../lib/design-history";
-import { hostOf } from "../lib/mesh";
+import { useDesignOpen, type DesignOpener } from "../lib/design-history";
+import { hostOf, recheckHost } from "../lib/mesh";
+import { chunkCache } from "../lib/settings/chunk-cache";
+import { chunkState } from "../lib/settings/chunk-state";
 import { useMinuteNow } from "../lib/minute-clock";
+import { NewerSovaBox } from "./NewerSovaBox";
 import { Chip, Icon } from "./ui";
 import "./DesignCard.css";
 
@@ -984,3 +990,69 @@ export function designGrid(view: DesignChatView | null): DesignRecord[] {
   );
 }
 
+// ---- The open view ----------------------------------------------------------------------------
+
+type OpenModule = Pick<typeof import("./DesignOpen"), "DesignOpen">;
+/** The open view's code once it has come: a view opened after that draws at once. */
+let loadedOpen: OpenModule | null = null;
+/** Its chat, message box and transcript are kept off the app's first load; a slot asks for them as it mounts. */
+const openCode = chunkCache<"open", OpenModule>({ open: () => import("./DesignOpen").then((m) => (loadedOpen = m)) });
+
+/**
+ * A chat's open Lookbook view, drawn by one of its surfaces (the card or the Gallery) from the shared
+ * opener, which keeps it in the browser's history and the address. An address naming a design (or a
+ * coordinator) this chat doesn't have shows the chat alone, and stops naming it.
+ */
+export function DesignOpenSlot(props: { nav: DesignOpener; store: DesignStore; path: string }) {
+  onMount(() => openCode.preload("open"));
+  const shown = createMemo(() => {
+    const t = props.nav.target();
+    const view = props.store.view();
+    if (!t || !view) return null;
+    const there = t.kind === "coordinator" ? !!coordinatorOf(view) : t.kind === "brief" ? view.runs.some((r) => r.id === t.runId && !!r.brief) : view.designs.some((x) => x.label === t.label);
+    return there ? t : "gone";
+  });
+  createEffect(() => shown() === "gone" && props.nav.drop());
+  const target = () => {
+    const t = shown();
+    return props.nav.draws() && t && t !== "gone" ? t : null;
+  };
+  // Each view is its own dialog: going from the Creative Director to a design (or Back) never reflows
+  // one in place, so nothing in it moves; the next one opens where the last one was.
+  const key = createMemo(() => {
+    const t = target();
+    // A run's brief is drawn by its own card, as a dialog over the chat, not here.
+    return t && t.kind !== "brief" ? (t.kind === "design" ? `design:${t.label}` : "coordinator") : null;
+  });
+  return (
+    <Show when={key()} keyed>
+      {(_view) => {
+        const t = untrack(target)!;
+        const draw = (m: OpenModule) => (
+          <Portal>
+            <m.DesignOpen target={t} store={props.store} path={props.path} onClose={() => props.nav.close()} onSwitch={(x) => props.nav.open(x)} />
+          </Portal>
+        );
+        if (loadedOpen) return draw(loadedOpen);
+        // No <Suspense>: it would also hold the view back for the view's own reads.
+        const code = chunkState(() => openCode.load("open"));
+        const ready = () => {
+          const s = code.state();
+          return s.kind === "ready" ? s.value : null;
+        };
+        return (
+          <Switch>
+            <Match when={ready()}>{(m) => draw(m())}</Match>
+            <Match when={code.state().kind === "failed"}>
+              {(() => {
+                // The host is asked now: the tab learns at once that it is the older build.
+                recheckHost();
+                return <NewerSovaBox />;
+              })()}
+            </Match>
+          </Switch>
+        );
+      }}
+    </Show>
+  );
+}

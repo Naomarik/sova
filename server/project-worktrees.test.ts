@@ -10,6 +10,7 @@ import { after, describe, test } from "node:test";
 import { LOCAL_ONLY_IGNORE } from "./project-worktrees";
 import { FAILED_READING_MS, gitRootStats, readWorktreeRefs, refReadingStats, type WorktreeReading } from "./project-worktrees";
 import type { Git } from "../pi-config/extensions/worktrees/git.ts";
+import { offersMerge } from "../src/lib/coding-worktrees";
 import { recordedBranchState } from "../src/lib/project-sessions";
 import { runGit } from "../pi-config/extensions/worktrees/git.ts";
 import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
@@ -145,6 +146,38 @@ describe("a coding session's worktree", () => {
     } finally {
       g.done();
     }
+  });
+
+  test("a branch cut on top of unlanded work and reset to before that point still has work to land", async () => {
+    const root = repo();
+    git(root, "checkout", "-q", "-b", "side");
+    commitIn(root, "one.txt", "1\n");
+    commitIn(root, "two.txt", "2\n");
+    const { worktree } = await cutWorktree(await rootOf(root), root, "On a side branch");
+    const w = { ...worktree, target: "master" };
+    git(root, "checkout", "-q", "master");
+    const offered = (r: WorktreeReading) => offersMerge({ ...r, path: "/s", running: false, workers: 0, base: w.base });
+    const untouched = await readWorktree(w, root);
+    assert.deepEqual([wordOf(untouched), offered(untouched)], ["No commits yet", true], "untouched: as ever");
+    git(w.path, "reset", "-q", "--hard", "HEAD~1");
+    const r = await readWorktree(w, root);
+    assert.deepEqual([wordOf(r), offered(r), r.merged, r.unmerged], ["1 commit ahead", true, false, 1]);
+    // The count of what its target lacks failing: git's ancestry still says there is some.
+    const cut = await readWorktree(w, root, async (a, c, e) => (a[0] === "rev-list" && a[2]!.startsWith("refs/heads/master..") ? { code: 128, stdout: "", stderr: "fatal" } : runGit(a, c, e)));
+    assert.deepEqual([wordOf(cut), offered(cut), cut.lacks], ["Git can't read its branch", true, true]);
+    await mergeBack(w, root, "Side");
+    assert.equal(readFileSync(join(root, "one.txt"), "utf8"), "1\n", "and Merge Branch lands it");
+    assert.equal((await readWorktree(w, root)).merged, true);
+
+    // One reset to before its base on the target itself holds nothing to land, its target there or gone.
+    commitIn(root, "later.txt", "l\n");
+    const back = (await cutWorktree(await rootOf(root), root, "Moved back")).worktree;
+    git(back.path, "reset", "-q", "--hard", "HEAD~1");
+    const there = await readWorktree(back, root);
+    assert.deepEqual([there.ahead, there.unmerged, offersMerge({ ...there, path: "/s", running: false, workers: 0, base: back.base })], [0, 0, false]);
+    git(root, "branch", "-m", "master", "trunk");
+    const gone = await readWorktree(back, root);
+    assert.deepEqual([wordOf(gone), offersMerge({ ...gone, path: "/s", running: false, workers: 0, base: back.base })], ["No commits yet", false]);
   });
 
   test("Remove Worktree's branch goes by ancestry alone: a git killed anywhere else changes nothing, one killed there keeps it", async () => {

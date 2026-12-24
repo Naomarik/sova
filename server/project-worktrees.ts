@@ -276,9 +276,11 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git, again = fa
       // that one is neither ahead nor merged, however far it moved.
       value.unmerged = (await count(`refs/heads/${w.target}..refs/heads/${w.branch}`)) ?? 0;
       const own = probe.inTarget && !probe.merged ? 0 : await count(`${w.base}..refs/heads/${w.branch}`);
-      // Its base can't be counted from (rewritten and cleaned away): what the target lacks is its own at least.
-      value.ahead = own ?? value.unmerged;
-      if (own === null && !value.unmerged) {
+      // Reset to before its base, which was cut on top of work not landed: none past the base, and still work to land.
+      const before = own === 0 && !probe.inTarget && sha !== w.base;
+      // Nor can a base git no longer has be counted from: what the target lacks is its own at least.
+      value.ahead = own === null || before ? value.unmerged : own;
+      if ((own === null || before) && !value.unmerged) {
         value.uncounted = true;
         if (!probe.inTarget && sha !== w.base) value.lacks = true;
       }

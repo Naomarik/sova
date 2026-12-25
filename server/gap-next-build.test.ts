@@ -26,10 +26,11 @@ const tmp = scratchRoot("sova-gap-next-");
 const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
 const bin = join(tmp, "bin");
 mkdirSync(bin);
-const kill = (what: string, unless = "") => writeFileSync(join(bin, "git"), `#!/bin/sh\n${what ? `case "$*" in ${what}) ${unless} kill -9 $$;; esac\n` : ""}[ -z "$GIT_RUNS" ] || echo "$*" >> "$GIT_RUNS"\nexec '${real}' "$@"\n`, { mode: 0o755 });
+const kill = (what: string, unless = "") => writeFileSync(join(bin, "git"), `#!/bin/sh\n${what ? `case "$*" in ${what}) ${unless} kill -9 $$;; esac\n` : ""}[ -z "$GIT_RUNS" ] || echo "$GIT_MERGE_AUTOEDIT $*" >> "$GIT_RUNS"\nexec '${real}' "$@"\n`, { mode: 0o755 });
 kill("");
 const PATH = process.env.PATH;
 process.env.PATH = `${bin}:${PATH}`;
+delete process.env.GIT_MERGE_AUTOEDIT; // set by the worktrees runner alone, which is how a count tells its git from others'
 /** Every question a reading of a branch asks. */
 const READS = "*rev-list*|*merge-base*|*'rev-parse --verify'*";
 
@@ -648,8 +649,10 @@ test("a page read asks git the same few questions for many removed builds as for
     } finally {
       delete process.env.GIT_RUNS;
     }
-    // Not the project's landing target, which the page reads on a clock of its own.
-    return readFileSync(runs, "utf8").split("\n").filter((l) => l && !/^(symbolic-ref|show) |^rev-parse --verify --quiet master\^/.test(l));
+    // Every question of a page read goes through the worktrees runner. Half a second after an earlier read, the project's
+    // Setup proposal is read again too (projects/runtime.ts setupSoon), whenever that falls: it asks for the landing target
+    // in the very words the look does, through another runner. Those alone are left out.
+    return readFileSync(runs, "utf8").split("\n").filter((l) => l && !/^ (symbolic-ref|show|rev-parse) /.test(l));
   };
   const g = await gap();
   const all = [g];

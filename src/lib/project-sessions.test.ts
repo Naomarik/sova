@@ -248,6 +248,23 @@ test("a session with a branch and none still live is finished: Landed, whether i
   assert.equal(removed.word, "Removed");
   assert.equal(inTarget.word, "Already in master");
   assert.equal(branchStateOf("b", qrow("removed", { label: "Removed" })).stage, "done");
+  // Git's word that it never had a commit of its own: nothing landed, so it is listed with the other idle sessions, its own words kept.
+  for (const [state, word] of [["missing", "Worktree folder missing"], ["removed", "Removed"]] as const) {
+    const empty = { branch: "b", state, merged: false, ahead: 0, noCommits: true as const };
+    const b = recordedBranchState(empty, null);
+    assert.equal(b.word, word);
+    assert.equal(sessionGroup(idle([b.stage]), NOW), "idle", state);
+    assert.equal(sessionGroup(idle([b.stage], NOW - 30 * DAY), NOW), "old", state);
+    // As the chat tracks it, whose own reading says only Removed; and beside another branch that did land.
+    const tracked = { branches: [{ path: "/w", branch: "b", status: "active", exists: false }] };
+    const none = () => undefined;
+    assert.equal(sessionGroup(idle(sessionBranches(empty, tracked as never, none).map((x) => x.stage)), NOW), "idle", state);
+    // Not said: it may have had work, and stays as it was. Nor is another of its branches vouched for.
+    assert.equal(sessionGroup(idle(sessionBranches({ ...empty, noCommits: undefined }, tracked as never, none).map((x) => x.stage)), NOW), "landed", state);
+    assert.deepEqual(sessionBranches({ ...empty, branch: "other" }, tracked as never, none).map((x) => [x.branch, x.stage]), [["other", "other"], ["b", "done"]]);
+  }
+  // Landed, whatever became of its folder.
+  assert.equal(recordedBranchState({ branch: "b", state: "missing", merged: true, ahead: 2, target: "master" }, null).stage, "done");
   // No branch at all is not finished.
   assert.equal(sessionGroup(idle([]), NOW), "idle");
   assert.equal(sessionGroup(idle([], NOW - 30 * DAY), NOW), "old");

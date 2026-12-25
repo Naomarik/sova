@@ -17,7 +17,7 @@ import { projectOf, projectOverseerPaths, readPoState } from "./project-overseer
 import { buildSid, engineOf, projectHost } from "./projects/spaces";
 import type { CodingModeSwitch, ProjectCodingMode } from "../shared/project-overseer";
 import { cutWorktree, gitRootOf, holdsNothing, mayRemove, mergeBack, readWorktree, removeWorktree, worktreePathOf, type GitRoot, type WorktreeReading, type WorktreeRecord } from "./project-worktrees";
-import { folderTrail, notLanded, sessionUnlanded, MISSING_AND_LOST, type Trail, type Unlanded, UNREAD, usedBy } from "./session-unlanded";
+import { folderTrail, type Look, notLanded, sessionUnlanded, MISSING_AND_LOST, type Trail, type Unlanded, UNREAD, usedBy } from "./session-unlanded";
 import { commonDirOfTree, repoRefsToken } from "./worktrees";
 import { teardownCopyOf } from "./project-services/checkout-teardown";
 import { mainMoved } from "./project-services/on-merge";
@@ -847,7 +847,7 @@ export function probeHeld(data: Record<string, unknown> | null, payload: Record<
 
 /** Git's facts about a build's worktree and branch (the page's read) to its statechart, only when they would change
     its reading: an unchanged probe adds no history row (§app.project-overseer/coding-worktrees). */
-export async function probeBuild(projectId: string, sid: string, row: BuildRow, w: WorktreeReading, opts: { again?: boolean } = {}): Promise<void> {
+export async function probeBuild(projectId: string, sid: string, row: BuildRow, w: WorktreeReading, opts: { again?: boolean; pass?: PagePass } = {}): Promise<void> {
   const tree = row.removed ? "removed" : w.state === "missing" ? "missing" : "open";
   // Uncounted, git's ancestry still says whether it holds work its target lacks. Where that is unknown too, what was last
   // heard of the branch stands: never "no commits". The folder is no question to git.
@@ -856,7 +856,7 @@ export async function probeBuild(projectId: string, sid: string, row: BuildRow, 
   const host = projectHost(projectId);
   const data = host.data(sid);
   // A removed build: whether its session left nothing that hasn't landed, which frees its gap, or what keeps it.
-  const left = row.removed && row.worktree && !row.merged && !w.merged && data && data.branchState !== "merged" ? await leftBy(projectId, sid, row, w, data, !!opts.again) : null;
+  const left = row.removed && row.worktree && !row.merged && !w.merged && data && data.branchState !== "merged" ? await leftBy(projectId, sid, row, w, data, !!opts.again, opts.pass) : null;
   const missing = tree === "missing" && row.worktree?.path ? { why: historyLost(sid, row.worktree as WorktreeRecord, projectOf(projectId).root) ? MISSING_AND_LOST : null } : {};
   const payload: Record<string, unknown> = { tree, ...missing, ...(left ? { empty: left.clear, why: left.clear ? null : left.why } : {}), ...(w.noTarget || data?.gitNoTarget === true ? { noTarget: !!w.noTarget } : {}), ...(w.uncounted ? {} : { ahead: w.ahead }), ...(w.error && !w.dirty ? {} : { dirty: w.dirty }), ...(w.unread ? {} : { branchGone: !w.branch }), ...(branch ? { branch } : {}), ...(w.error ? { error: w.error } : {}) };
   if (probeHeld(data, payload)) return;
@@ -888,12 +888,20 @@ function historyLost(sid: string, w: WorktreeRecord, root: string): boolean {
   return lost;
 }
 
+/** The page's last look at each repository, for every build a read asks about and every read at once, while no ref, worktree
+    or stash moved: by its common git dir. */
+const looks = new Map<string, { token: string; look: Look }>();
+
+/** What a read of the page reads once for all its builds, as old as that read: a ref that moves meanwhile is the next one's. */
+export type PagePass = { refs: Map<string, unknown>; stamps: Map<string, string>; builds?: BuildRow[]; look?: Look };
+export const pagePass = (): PagePass => ({ refs: new Map(), stamps: new Map() });
+
 /** The last sure answer for each removed build, while what it rests on stands: the page reads every build at each poll. */
 const leftKept = new Map<string, { token: string; value: Unlanded }>();
 
 /** What a removed build's session left that hasn't landed (session-unlanded.ts), asked again only once a ref, a worktree
     or its session's file moved; `again`: asked now, whatever is kept (a next build is about to start on it). */
-async function leftBy(projectId: string, sid: string, row: BuildRow, w: WorktreeReading, data: Record<string, unknown>, again = false): Promise<Unlanded> {
+async function leftBy(projectId: string, sid: string, row: BuildRow, w: WorktreeReading, data: Record<string, unknown>, again = false, pass: PagePass = pagePass()): Promise<Unlanded> {
   const wt = row.worktree!;
   const root = projectOf(projectId).root;
   const file = buildSessionPath(row.sessionId);
@@ -901,10 +909,22 @@ async function leftBy(projectId: string, sid: string, row: BuildRow, w: Worktree
   const repo = await gitRootOf(root);
   if ("reason" in repo) return UNREAD;
   const common = commonDirOfTree(repo.top);
-  const refs = repoRefsToken(repo.top);
-  const token = refs && common ? JSON.stringify([refs, stamp(join(common, "worktrees")), stamp(join(common, "logs/refs/stash")), stamp(file), trail, w.branch, w.unread, w.uncounted, w.head]) : null;
+  const refs = repoRefsToken(repo.top, pass.refs);
+  const once = (p: string): string => pass.stamps.get(p) ?? pass.stamps.set(p, stamp(p)).get(p)!;
+  const whole = JSON.stringify([refs, common && once(join(common, "worktrees")), common && once(join(common, "logs/refs/stash"))]);
+  const token = refs && common ? JSON.stringify([whole, stamp(file), trail, w.branch, w.unread, w.uncounted, w.head]) : null;
   const hit = leftKept.get(sid);
   if (!again && token && hit?.token === token) return hit.value;
+  // A start and a removal ask everything now; a read of the page shares one look among its builds.
+  let look: Look | undefined;
+  if (!again && refs && common) {
+    if (!pass.look && looks.get(common)?.token !== whole) {
+      looks.delete(common);
+      looks.set(common, { token: whole, look: new Map() });
+      if (looks.size > 8) looks.delete(looks.keys().next().value!);
+    }
+    look = pass.look ??= looks.get(common)!.look;
+  }
   const value: Unlanded =
     w.branch && (w.unread || w.uncounted)
       ? UNREAD
@@ -918,13 +938,20 @@ async function leftBy(projectId: string, sid: string, row: BuildRow, w: Worktree
           since: Date.parse(row.createdAt) || 0,
           ...(w.branch ? { own: holdsNothing(w, wt.base) } : {}),
           trail,
-          others: readBuilds(projectId).flatMap((b) => (b.sessionId !== row.sessionId && b.worktree ? [b.worktree.branch] : [])),
+          others: (pass.builds ??= readBuilds(projectId)).flatMap((b) => (b.sessionId !== row.sessionId && b.worktree ? [b.worktree.branch] : [])),
+          ...(look ? { look } : {}),
         }).catch((err): Unlanded => (console.warn(`[build] ${row.sessionId}: what it left couldn't be read: ${err instanceof Error ? err.message : String(err)}`), UNREAD));
   leftKept.delete(sid);
   if (token && (value.clear || value.sure)) leftKept.set(sid, { token, value });
   if (leftKept.size > 512) leftKept.delete(leftKept.keys().next().value!);
   return value;
 }
+
+/** A removed build's branch, deleted with its worktree, was proved to hold no commit of its own then. */
+export const removedEmpty = (projectId: string, sessionId: string): boolean => {
+  const d = projectHost(projectId).data(buildSid(projectId, sessionId));
+  return !!trailOf(d?.gitTrail)?.own && d?.branchState === "no-commits";
+};
 
 /** The trail a removal kept with its build; null: it was removed before one was kept. */
 function trailOf(v: unknown): Trail | null {

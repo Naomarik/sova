@@ -8,7 +8,7 @@
 //   - a stash made on such a branch, or on none.
 // Whatever can't be read or was never recorded is a no, with a sentence saying what would settle it. Read-only: git by
 // argv, and git's own files. Nothing that removes anything asks it.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { keptReflog } from "../pi-config/extensions/worktrees/followed.ts";
@@ -107,6 +107,9 @@ export interface UnlandedQuestion {
   /** Branches other builds of the project own. */
   others: readonly string[];
   git?: Git;
+  /** What this read of the page already learned of the whole repository, shared by its builds while no ref, worktree or
+      stash moved: git's list, its refs, every reflog, the other chats' records. None: everything is read now. */
+  look?: Look;
 }
 
 /** `why`: what keeps it, as words after "its worktree was removed, but"; none when its own branch says it (it isn't landed).
@@ -149,8 +152,8 @@ export async function notLanded(c: Trail["commits"], o: Pick<UnlandedQuestion, "
 
 /** What the session used: its file, and its workers' (a worker's records its own worktrees, and its workers). Throws when one
     can't be read; a worker's that isn't on this computer names nothing, and its folder is known from the record that
-    started it. */
-export async function usedBy(file: string): Promise<Used> {
+    started it. `before`: told each file just before it is read. */
+export async function usedBy(file: string, before?: (at: string) => void): Promise<Used> {
   const branches = new Set<string>();
   const folders = new Set<string>();
   const files = new Set<string>();
@@ -158,6 +161,7 @@ export async function usedBy(file: string): Promise<Used> {
   for (let at = next.pop(); at; at = next.pop()) {
     if (files.has(canonical(at))) continue;
     files.add(canonical(at));
+    before?.(canonical(at));
     if (at !== file && !existsSync(at)) continue;
     for (const line of (await readFile(at, "utf8")).split("\n")) {
       if (!line.includes(WORKER_MANIFEST_ENTRY_TYPE)) continue;
@@ -180,9 +184,50 @@ export async function usedBy(file: string): Promise<Used> {
   return { branches: [...branches], folders: [...folders], files: [...files] };
 }
 
+/** Each session's files as last read, while none of them changed since: the page's reads only; a start reads them again. */
+const usedKept = new Map<string, { stamps: Map<string, string>; value: Used }>();
+const stampOf = (f: string): string => {
+  try {
+    const st = statSync(f, { bigint: true });
+    return `${st.ino}:${st.size}:${st.mtimeNs}`;
+  } catch {
+    return "none";
+  }
+};
+async function usedOnce(file: string): Promise<Used> {
+  const hit = usedKept.get(file);
+  if (hit && [...hit.stamps].every(([f, st]) => stampOf(f) === st)) return hit.value;
+  // Stamped before each is read: one that changes meanwhile is read again next time.
+  const stamps = new Map<string, string>();
+  usedKept.delete(file);
+  const value = await usedBy(file, (f) => stamps.set(f, stampOf(f)));
+  usedKept.set(file, { stamps, value });
+  if (usedKept.size > 512) usedKept.delete(usedKept.keys().next().value!);
+  return value;
+}
+
+/** What one look at a repository learned that every build may use: git's list, its refs, its reflogs, the other chats'
+    records. It stands while no ref, worktree or stash moved; an answer that failed is never in it. */
+export type Look = Map<string, unknown>;
+
 export async function sessionUnlanded(q: UnlandedQuestion): Promise<Unlanded> {
-  const git = q.git ?? runGit;
-  const { root, base } = q;
+  const run = q.git ?? runGit;
+  const { root, base, look } = q;
+  /** Learned once per look; an answer that failed is never kept. */
+  const once = <T>(key: string, read: () => T): T => {
+    if (!look) return read();
+    if (!look.has(key)) look.set(key, read());
+    return look.get(key) as T;
+  };
+  /** Every question here is about refs, the worktrees, or commits by their ids, so an answer stands with the look. (Not a
+      checkout on no branch that moves on by itself: a start, which has no look, hears that.) */
+  const git: Git = (args, cwd, env) => {
+    if (!look) return run(args, cwd, env);
+    const key = `git ${JSON.stringify([args, cwd])}`;
+    const asked = once(key, () => run(args, cwd, env));
+    asked.then((r) => r.code !== 0 && r.code !== 1 && look.get(key) === asked && look.delete(key), () => look.get(key) === asked && look.delete(key));
+    return asked;
+  };
   const t = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${q.target}^{commit}`], root);
   if (t.code === 1) return no(`${q.target}, the branch it was to land on, is gone. Once it is back, open the project page to read it again`);
   if (t.code !== 0) return UNREAD;
@@ -205,7 +250,7 @@ export async function sessionUnlanded(q: UnlandedQuestion): Promise<Unlanded> {
   if (!q.file && !q.trail.used) return no(`its session isn't on this computer, so its workers' branches aren't known. If nothing in them is needed, ${RECORD}`);
   let used: Used;
   try {
-    used = q.file ? await usedBy(q.file) : q.trail.used!;
+    used = q.file ? await (look ? usedOnce(q.file) : usedBy(q.file)) : q.trail.used!;
   } catch {
     return no("its session's file couldn't be read, so its workers' branches aren't known. Open the project page to read it again", false);
   }
@@ -214,24 +259,29 @@ export async function sessionUnlanded(q: UnlandedQuestion): Promise<Unlanded> {
   const names = await git(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"], root);
   const commonDir = commonDirOfTree(root) ?? (await git(["rev-parse", "--path-format=absolute", "--git-common-dir"], root).then((r) => (r.code === 0 ? r.stdout.trim() : undefined)));
   if (listed.code !== 0 || refs.code !== 0 || names.code !== 0 || !commonDir) return UNREAD;
-  const trees = parseWorktreeList(listed.stdout);
+  // Each worktree with its real path and its own git dir, found once per look.
+  const trees = once("trees", () => parseWorktreeList(listed.stdout).map((w) => ({ ...w, real: canonical(w.path), dir: gitDirOfTree(w.path) })));
   const branches = new Set(used.branches);
   // The worktrees its workers ran in: of nested ones, the innermost.
   const ran = new Set<string>();
   for (const f of used.folders) {
-    const holding = trees.map((w) => canonical(w.path)).filter((p) => isWithin(f, p));
+    const holding = trees.map((w) => w.real).filter((p) => isWithin(f, p));
     if (holding.length) ran.add(holding.reduce((a, b) => (b.length > a.length ? b : a)));
   }
-  for (const w of trees) if (w.branch && ran.has(canonical(w.path))) branches.add(w.branch);
+  for (const w of trees) if (w.branch && ran.has(w.real)) branches.add(w.branch);
   // What another chat records is that chat's, unless this one records it too. None known: every other branch counts.
-  const records = await treeRecords().then((r) => r.records.filter((x) => !used.files.includes(canonical(x.session))), () => []);
+  const kept = once("records", () => treeRecords().then((r) => r.records.map((x) => ({ ...x, file: canonical(x.session), real: canonical(x.path) })), () => null));
+  const all = await kept;
+  if (!all && look?.get("records") === kept) look.delete("records");
+  const records = (all ?? []).filter((x) => !used.files.includes(x.file));
   const others = new Set([...q.others, ...records.map((r) => r.branch)].filter((b) => b !== q.branch && !branches.has(b)));
-  const theirFolders = new Set(records.map((r) => canonical(r.path)).filter((p) => !used.folders.includes(p)));
+  const theirFolders = new Set(records.map((r) => r.real).filter((p) => !used.folders.includes(p)));
 
   const since = Math.floor(q.since / 1000) - 1;
   /** Its log's last line (none left: its commit's own date) is from before the build began: nothing of this session's. */
-  const untouched = (log: string | undefined, committed?: string): boolean => {
-    const last = log === "" ? committed : LINE.exec((log ?? "").trimEnd().split("\n").at(-1) ?? "")?.[3];
+  const lastOf = (log: string | undefined): string | undefined | null => (log === "" ? null : LINE.exec((log ?? "").trimEnd().split("\n").at(-1) ?? "")?.[3]);
+  const untouched = (at: string | undefined | null, committed?: string): boolean => {
+    const last = at === null ? committed : at;
     return !!last && Number(last) < since;
   };
   const theirs: string[] = [];
@@ -243,23 +293,27 @@ export async function sessionUnlanded(q: UnlandedQuestion): Promise<Unlanded> {
       continue;
     }
     const ours = branches.has(name);
-    if (!ours && untouched(keptReflog(commonDir, name), committed)) continue;
+    if (!ours && untouched(once(`last ${name}`, () => lastOf(keptReflog(commonDir, name))), committed)) continue;
     const held = await lacking(git, root, [sha], [target, base]);
     if (!Array.isArray(held)) return UNREAD;
     if (held.length) return no(`${ours ? `its session left commits on ${name} that haven't landed` : `${name} has commits that haven't landed and no other chat records it, so they may be its session's`}. Land them, or delete that branch if they aren't needed`);
   }
-  const queues = new Set([mergeCopyPath(trees[0]?.path ?? root), ...scratchCopiesIn(commonDir).map((c) => c.path)].map(canonical));
+  const queues = once("queues", () => new Set([mergeCopyPath(trees[0]?.path ?? root), ...scratchCopiesIn(commonDir).map((c) => c.path)].map(canonical)));
   // Every commit a local branch was ever at. One a worker's branch had, amended or rebased since, is that branch's to answer for.
-  const onBranch = new Set<string>();
-  for (const name of names.stdout.split("\n").filter(Boolean)) for (const l of (keptReflog(commonDir, name) ?? "").split("\n")) onBranch.add(l.split(" ", 2)[1] ?? "");
+  const onBranch = () =>
+    once("onBranch", () => {
+      const at = new Set<string>();
+      for (const name of names.stdout.split("\n").filter(Boolean)) for (const l of (keptReflog(commonDir, name) ?? "").split("\n")) at.add(l.split(" ", 2)[1] ?? "");
+      return at;
+    });
   for (const w of trees) {
-    const path = canonical(w.path);
+    const path = w.real;
     if (w.bare || queues.has(path)) continue;
     const ours = ran.has(path);
-    const dir = gitDirOfTree(w.path);
-    const log = dir ? readOr(join(dir, "logs", "HEAD")) : undefined;
+    const dir = w.dir;
+    const log = dir ? once(`head ${dir}`, () => readOr(join(dir, "logs", "HEAD"))) : undefined;
     // On no branch now: whoever's it is, unless another chat's or older than the build.
-    if (!w.branch && w.head && (ours || (!theirFolders.has(path) && !untouched(log)))) {
+    if (!w.branch && w.head && (ours || (!theirFolders.has(path) && !untouched(lastOf(log))))) {
       const held = await lacking(git, root, [w.head], [target, base]);
       if (!Array.isArray(held)) return UNREAD;
       if (held.length) return no(`commit ${short(w.head)}, on no branch at ${w.path}, hasn't landed${ours ? "" : " and no other chat records it, so it may be its session's"}. Land it, or remove that folder if it isn't needed`);
@@ -269,13 +323,13 @@ export async function sessionUnlanded(q: UnlandedQuestion): Promise<Unlanded> {
     const lines = log?.split("\n").filter(Boolean).map((l) => LINE.exec(l));
     const unknown = `what a worker of its session committed at ${w.path} isn't known. Remove that folder if nothing in it is needed`;
     if (!lines?.length || lines.includes(null)) return no(unknown);
-    const loose = lines.filter((m) => Number(m![3]) >= since && !ZERO.test(m![2]!) && !MOVED.test(m![4] ?? "") && !/^rebase/.test(m![4] ?? "") && !onBranch.has(m![2]!)).map((m) => m![2]!);
+    const loose = lines.filter((m) => Number(m![3]) >= since && !ZERO.test(m![2]!) && !MOVED.test(m![4] ?? "") && !/^rebase/.test(m![4] ?? "") && !onBranch().has(m![2]!)).map((m) => m![2]!);
     const held = await lacking(git, root, [...new Set(loose)], [target, base]);
     if (held === "unread") return UNREAD;
     if (held === "gone") return no(unknown);
     if (held.length) return no(`commit ${short(held[0]!)}, which a worker of its session made on no branch at ${w.path}, hasn't landed. Land it, or remove that folder if it isn't needed`);
   }
-  for (const l of (readOr(join(commonDir, "logs", "refs", "stash")) ?? "").split("\n")) {
+  for (const l of (once("stash", () => readOr(join(commonDir, "logs", "refs", "stash"))) ?? "").split("\n")) {
     const m = LINE.exec(l);
     const on = /^(?:WIP on|On) (.+?): /.exec(m?.[4] ?? "")?.[1];
     if (m && Number(m[3]) >= since && on && on !== q.target && !others.has(on)) return no(`a stash made on ${on === "(no branch)" ? "no branch" : on} may hold its session's work. Commit what it holds, or drop it if it isn't needed`);

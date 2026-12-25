@@ -443,6 +443,9 @@ export interface CodingWorktree extends CodingSession {
       deletes the branch, not what the row says. Set and not `merged`: the branch only took target in. Absent: not so,
       not read, or an older server's answer. Additive. */
   inTarget?: true;
+  /** Git's word that its branch has no commit of its own, or had none when Remove Worktree deleted it: nothing of it
+      landed. Absent: it has, or git didn't say, or an older server's answer. Additive. */
+  noCommits?: true;
   /** True when the branch no longer exists (deleted with a merged worktree, or by hand): nothing left to merge. Absent otherwise. */
   branchGone?: boolean;
   /** Merged before and not merged now: its commits that target lacks. Absent otherwise. */

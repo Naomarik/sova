@@ -20,12 +20,13 @@ import { pipelineInfo } from "./project-pipeline";
 import { cutWorktree, gitRootOf } from "./project-worktrees";
 import { settled } from "./workspace-git";
 import { offersRemove, removeSentence } from "../src/lib/coding-worktrees";
+import { sessionBranches, sessionGroup } from "../src/lib/project-sessions";
 
 const tmp = scratchRoot("sova-gap-next-");
 const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
 const bin = join(tmp, "bin");
 mkdirSync(bin);
-const kill = (what: string, unless = "") => writeFileSync(join(bin, "git"), `#!/bin/sh\n${what ? `case "$*" in ${what}) ${unless} kill -9 $$;; esac\n` : ""}exec '${real}' "$@"\n`, { mode: 0o755 });
+const kill = (what: string, unless = "") => writeFileSync(join(bin, "git"), `#!/bin/sh\n${what ? `case "$*" in ${what}) ${unless} kill -9 $$;; esac\n` : ""}[ -z "$GIT_RUNS" ] || echo "$*" >> "$GIT_RUNS"\nexec '${real}' "$@"\n`, { mode: 0o755 });
 kill("");
 const PATH = process.env.PATH;
 process.env.PATH = `${bin}:${PATH}`;
@@ -44,19 +45,21 @@ const git = (cwd: string, ...a: string[]) => execFileSync(real, ["-c", "user.nam
 const commit = (cwd: string, f: string) => (writeFileSync(join(cwd, f), f), git(cwd, "add", "-A"), git(cwd, "commit", "-q", "-m", f));
 
 let n = 0;
-/** A gap with one promoted decision and one build of it, its worktree cut and its turn over. */
-async function gap(level = "L0") {
+/** A gap with one promoted decision and one build of it, its worktree cut and its turn over. `beside`: in that one's project. */
+async function gap(level = "L0", beside?: { root: string; project: { id: string } }) {
   const id = `s${++n}`;
-  const root = join(tmp, id, "repo");
-  mkdirSync(root, { recursive: true });
-  git(root, "init", "-q", "-b", "master");
-  commit(root, "first.txt");
-  const project = await orgs.addProject(org.id, { name: `P${n}`, root });
-  await patchProjectOverseer(project.id, { autonomy: level });
+  const root = beside?.root ?? join(tmp, id, "repo");
+  if (!beside) {
+    mkdirSync(root, { recursive: true });
+    git(root, "init", "-q", "-b", "master");
+    commit(root, "first.txt");
+  }
+  const project = beside?.project ?? (await orgs.addProject(org.id, { name: `P${n}`, root }));
+  if (!beside) await patchProjectOverseer(project.id, { autonomy: level });
   const host = hostOf(org.id);
   const { worktree } = await cutWorktree(await gitRootOf(root) as Exclude<Awaited<ReturnType<typeof gitRootOf>>, { reason: string }>, root, "Build it");
   const by = (who: string, attended: boolean) => envelopeFor(org.id, project.id, { by: who, attended } as never);
-  await host.act(orgs.placementSid(org.id, project.id), "gap/file", { gapId: `g_${id}`, ideaId: "§gap/x" }, by("overseer", true), { settle: true });
+  await host.act(orgs.placementSid(org.id, project.id), "gap/file", { gapId: `g_${id}`, ideaId: beside ? `§gap/${id}` : "§gap/x" }, by("overseer", true), { settle: true });
   const item = `item/${org.id}/${project.id}/g_${id}`;
   const file = join(tmp, `${id}.jsonl`);
   writeFileSync(file, "");
@@ -270,6 +273,9 @@ test("Remove Worktree's confirm on a missing folder names it, and says what is g
     if (typeof then === "function") then();
     const row = (await g.read()).sessions[0]!;
     assert.deepEqual([row.state, row.worktree, row.folder, offersRemove(row)], ["missing", null, g.worktree.path, true], what);
+    // Where the page lists it: never under Landed when git says nothing was its own; a landed one, and one git can't speak for, stay.
+    const at = () => sessionGroup({ needsYou: false, working: false, lastActive: Date.now(), stages: sessionBranches(row, undefined, () => undefined).map((b) => b.stage) }, Date.now());
+    assert.equal(at(), what === "did nothing" || what === "took its target in" ? "idle" : "landed", what);
     assert.equal(removeSentence(row, row.worktree ?? row.folder!).map((p) => (typeof p === "string" ? p : p.code)).join(""), `The folder ${g.worktree.path}${says(g)}The session and its transcript stay.`, what);
   }
 });
@@ -525,6 +531,8 @@ describe("what the session left elsewhere holds the gap", () => {
       try {
         kill("*committerdate*"); // no answer at the removal, nor to a page that asks one question in vain
         await g.remove();
+        // A ref moves, so the next read looks at the repository again, and hears this one killed the first time it asks.
+        git(g.root, "branch", "nudge");
         kill(one);
         await g.read();
       } finally {
@@ -628,4 +636,49 @@ test("a deletion git couldn't check: the branch is still there, so nothing says 
   assert.deepEqual([g.data().branchDeleted, g.data().branchState], [false, "no-commits"]);
   // Freed by the read after it, which found the branch there and empty: no claim of a deletion.
   assert.deepEqual([g.refusal(), pipelineInfo(org.id, g.project.id)!.held.length], [null, before + 1]);
+});
+
+test("a page read asks git the same few questions for many removed builds as for one, and none while nothing moved", async () => {
+  const runs = join(tmp, "runs.log");
+  const ran = async (read: () => Promise<unknown>): Promise<string[]> => {
+    writeFileSync(runs, "");
+    process.env.GIT_RUNS = runs;
+    try {
+      await read();
+    } finally {
+      delete process.env.GIT_RUNS;
+    }
+    // Not the project's landing target, which the page reads on a clock of its own.
+    return readFileSync(runs, "utf8").split("\n").filter((l) => l && !/^(symbolic-ref|show) |^rev-parse --verify --quiet master\^/.test(l));
+  };
+  const g = await gap();
+  const all = [g];
+  // Any branch of the repository, not the target: each kept branch is read against that one again, as ever.
+  let k = 0;
+  const moved = () => git(g.root, "branch", `else-${++k}`);
+  await g.remove();
+  await g.read();
+  moved();
+  const one = await ran(g.read);
+  assert.ok(one.length > 0 && one.length <= 4, one.join("\n"));
+  for (let i = 0; i < 11; i++) all.push(await gap("L0", g));
+  for (const x of all.slice(1, 6)) (others(x), rmSync(join(g.root, "others.txt")), commit(g.root, "cleared.txt")); // some took the target in: their branches go
+  for (const x of all.slice(1)) await x.remove();
+  await g.read();
+  assert.deepEqual(all.map((x) => x.refusal()), all.map(() => null));
+  moved();
+  const many = await ran(g.read);
+  assert.equal(many.length, one.length, many.join("\n"));
+  assert.deepEqual(await ran(g.read), []);
+  moved();
+  const together = await ran(() => Promise.all([g.read(), g.read(), g.read()]));
+  assert.equal(together.length, one.length, together.join("\n"));
+  assert.deepEqual(all.map((x) => x.refusal()), all.map(() => null), "and the answers stand");
+  // One look for all, but each its own answer: a commit on one's kept branch holds that gap alone.
+  const kept = all.at(-1)!;
+  git(g.root, "checkout", "-q", kept.worktree.branch);
+  commit(g.root, "late.txt");
+  git(g.root, "checkout", "-q", "master");
+  await g.read();
+  assert.deepEqual(all.map((x) => x.refusal() !== null), all.map((x) => x === kept));
 });

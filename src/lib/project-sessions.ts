@@ -213,6 +213,8 @@ export interface RecordedBranch {
   ahead?: number;
   /** Git couldn't count them: `ahead` 0 is no count. */
   uncounted?: true;
+  /** Git's word that it has no commit of its own (CodingWorktree.noCommits). */
+  noCommits?: true;
 }
 
 export function recordedBranchState(r: RecordedBranch, queued: BranchState | null): BranchState {
@@ -221,8 +223,10 @@ export function recordedBranchState(r: RecordedBranch, queued: BranchState | nul
   // true of a branch with no commit of its own that took the target's newest commits.
   if (r.mergedAt) return { branch: r.branch, stage: "landed", word: "Landed", tone: "success", landedAt: r.mergedAt };
   if (r.merged || r.state === "merged") return { branch: r.branch, stage: "done", word: r.target ? `Already in ${r.target}` : "Already in its target", tone: "muted" };
-  if (r.state === "removed") return { branch: r.branch, stage: "done", word: "Removed", tone: "muted" };
-  if (r.state === "missing") return { branch: r.branch, stage: "done", word: "Worktree folder missing", tone: "muted" };
+  // Its folder gone, it is finished, unless it never had a commit of its own: nothing landed, so it never goes under Landed.
+  const gone = r.noCommits ? "other" : "done";
+  if (r.state === "removed") return { branch: r.branch, stage: gone, word: "Removed", tone: "muted" };
+  if (r.state === "missing") return { branch: r.branch, stage: gone, word: "Worktree folder missing", tone: "muted" };
   if (r.dirty) return { branch: r.branch, stage: "other", word: "Uncommitted changes", tone: "muted" };
   if (r.ahead === 0 && !r.uncounted) return { branch: r.branch, stage: "other", word: "No commits yet", tone: "muted" };
   if (r.uncounted) return { branch: r.branch, stage: "other", word: "Git can't read its branch", tone: "muted" };
@@ -247,7 +251,7 @@ export interface QueueExtra {
  * landing time).
  */
 export function sessionBranches(
-  row: Pick<CodingRow, "branch"> & Partial<Pick<CodingRow, "state" | "merged" | "mergedAt" | "target" | "dirty" | "ahead" | "head" | "worktree" | "uncounted">>,
+  row: Pick<CodingRow, "branch"> & Partial<Pick<CodingRow, "state" | "merged" | "mergedAt" | "target" | "dirty" | "ahead" | "head" | "worktree" | "uncounted" | "noCommits">>,
   s: Pick<SessionSummary, "branches" | "readiness"> | undefined,
   queueOf: (branch: string) => (QueueExtra & { row?: QueueRow }) | undefined,
 ): BranchState[] {
@@ -264,10 +268,12 @@ export function sessionBranches(
     });
   });
   // The chat's own reading of the branch is there: the recorded one says nothing more.
+  // It can't tell a gone worktree's empty branch from one with work, which the project's read can.
+  if (row.noCommits) for (const b of tracked) if (b.branch === row.branch && b.stage === "done") b.stage = "other";
   if (!row.branch || inputs.some((w) => w.branch === row.branch)) return tracked;
   const q = queueOf(row.branch);
   const queued = q?.row ? branchStateOf(row.branch, q.row, { position: q.position, landedAt: q.landedAt ?? row.mergedAt, worktree: row.worktree ?? undefined, commit: row.head }) : null;
-  return [recordedBranchState({ branch: row.branch, state: row.state, merged: row.merged, mergedAt: row.mergedAt, target: row.target, dirty: row.dirty, ahead: row.ahead, uncounted: row.uncounted }, queued), ...tracked];
+  return [recordedBranchState({ branch: row.branch, state: row.state, merged: row.merged, mergedAt: row.mergedAt, target: row.target, dirty: row.dirty, ahead: row.ahead, uncounted: row.uncounted, noCommits: row.noCommits }, queued), ...tracked];
 }
 
 /** The ids of the sessions the sidebar's Needs you lists (§app.session-list/needs-you), among `sessions`. */

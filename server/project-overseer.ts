@@ -35,7 +35,7 @@ import {
 import type { CodingWorktreeHold, OverseerState } from "../shared/protocol";
 import { noteBuildMerged } from "./build-merged";
 import { type AskedBy, noteAsked } from "./asked-by";
-import { adoptWorktree, askGapAgain, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, landedAsRecorded, newBuildSessionId, noteBuildSettled, noteBuildStarted, probeBuild, readBuild, readBuilds, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
+import { adoptWorktree, askGapAgain, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, landedAsRecorded, newBuildSessionId, noteBuildSettled, noteBuildStarted, pagePass, probeBuild, readBuild, readBuilds, removedEmpty, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
 import { acquireChatHandle, BusyError, chatHandle, closeChat, isSessionBusy, onAgentSettled, onAgentStarted, declOfTool, registerSpecialHost, serverToolCall, serveTools, type SessionMarks, specialComposersChanged } from "./chat-handle";
 import type { ChatStreamTrip } from "../shared/chat-runtime";
 import type { HEntry, ToolSpec } from "../shared/harness";
@@ -392,6 +392,7 @@ export function setWorktreeReaderForTest(fn: typeof readWorktree | null): void {
 async function codingWorktrees(projectId: string, root: string, repo?: Awaited<ReturnType<typeof gitRootOf>>): Promise<CodingWorktree[]> {
   const titles = readSessionTitles();
   const top = (r => ("reason" in r ? root : r.top))(repo ?? (await gitRootOf(root)));
+  const pass = pagePass();
   const out = await readCodingPass(readBuilds(projectId), {
     // A `later` build adopts the worktree its session made on this read too (one run in a terminal never tells Sova its turn ended).
     adopt: async (b) => (b.later && (await adoptWorktree(projectId, buildSid(projectId, b.sessionId), b.sessionId)) ? (readBuild(projectId, b.sessionId) ?? b) : b),
@@ -409,7 +410,7 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
       // One git couldn't give is no answer to share: the list looks for itself, on its own time.
       if (!w.unread) noteBuildMerged(r.sessionId, merged, Date.now(), w.token);
       // Git's facts reach the statechart (its tree and branch states) as the page reads them.
-      await probeBuild(projectId, buildSid(projectId, r.sessionId), r, w).catch(() => {});
+      await probeBuild(projectId, buildSid(projectId, r.sessionId), r, w, { pass }).catch(() => {});
       return {
         ...common,
         branch: row.worktree.branch,
@@ -422,6 +423,7 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
         // or removal with its branch (landedAsRecorded), only when the branch is gone: one git can't read may hold more.
         merged,
         ...(w.inTarget ? { inTarget: true as const } : {}),
+        ...(!merged && (w.branch ? !w.unread && !w.uncounted && w.ahead === 0 && w.unmerged === 0 : removedEmpty(projectId, r.sessionId)) ? { noCommits: true as const } : {}),
         ...(!w.branch && !w.unread ? { branchGone: true } : {}),
         ...(r.merged && w.branch && !w.merged && w.unmerged > 0 ? { newSinceMerge: w.unmerged } : {}),
         ahead: w.ahead,

@@ -549,6 +549,12 @@ export function commonDirOfTree(dir: string): string | undefined {
   return layout && layout !== "gone" ? layout.commonDir : undefined;
 }
 
+/** A checkout's own git dir (a linked worktree's HEAD and its log are there), read without Git. */
+export function gitDirOfTree(dir: string): string | undefined {
+  const layout = plainLayout(dir);
+  return layout && layout !== "gone" ? layout.gitDir : undefined;
+}
+
 /** A worktree's index, HEAD and branch ref as stat stamps, read without Git: any commit, add,
  * checkout or branch switch there changes it (§app/idle-git-cache). "gone" for a missing folder;
  * null when its Git layout can't be named. */

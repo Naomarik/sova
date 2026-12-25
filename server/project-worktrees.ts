@@ -199,6 +199,8 @@ export interface WorktreeReading {
   uncounted?: true;
   /** With `uncounted`: git says the target lacks commits it holds, however many. */
   lacks?: true;
+  /** Its target was deleted or renamed: it is in no target, and can't be merged into one. */
+  noTarget?: true;
   /** Git couldn't say whether it is merged, or there at all: `merged` false is no answer, nor is `branch` (false where
       the repository itself can't be read, so that the record decides). */
   unread?: true;
@@ -206,7 +208,7 @@ export interface WorktreeReading {
   error?: string;
 }
 
-type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged" | "inTarget" | "head" | "uncounted" | "lacks" | "unread" | "error">;
+type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged" | "inTarget" | "head" | "uncounted" | "lacks" | "noTarget" | "unread" | "error">;
 /** The refs part of each worktree's last reading, kept while the ref files it was read from stand:
     the project page re-reads every coding session's worktree on each poll. Dirty is read every time. */
 const refReadings = new Map<string, { token: string; value: RefsPart; until?: number }>();
@@ -263,6 +265,7 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git, again = fa
     const probe = await probeTarget(ask, cwd, w).catch((err: Error) => (failed(err.message), null));
     if (!probe) value.unread = value.uncounted = true;
     else if (probe === "no target") {
+      value.noTarget = true;
       // Deleted or renamed: that is an answer, and nothing can be merged into it. Its name still tells a branch that only
       // took it in from one with commits.
       const empty = sha !== w.base && (await onlyFollowed(ask, { cwd, branch: w.branch, base: w.base, tip: sha, targets: [w.target] }).catch((err: Error) => (failed(err.message), false)));
@@ -465,6 +468,11 @@ export async function removeWorktree(w: WorktreeRecord, root: string, git: Git =
   const reflog = commonDir ? keptReflog(commonDir, w.branch) : undefined;
   const del = await retireBranch(git, root, { branch: w.branch, tip, onMain: false });
   if (!del.deleted) return { branchDeleted: false };
+  // A branch retireBranch couldn't read counts there as gone already: said deleted only of one git doesn't still hold,
+  // and what it held only of one git answers is gone.
+  const still = await git(["rev-parse", "--verify", "-q", `refs/heads/${w.branch}^{commit}`], root).catch(() => null);
+  if (still?.code === 0) return { branchDeleted: false };
+  if (still?.code !== 1) return { branchDeleted: true };
   // Asked after the deletion, which it can't change: all of the branch is in its target, as that just proved, so it landed
   // unless its history shows it only ever took the target in.
   const held = reflog === undefined ? undefined : await onlyFollowed(git, { cwd: root, branch: w.branch, base: w.base, tip, targets: [w.target], reflog }).then((f) => (f ? ("nothing" as const) : ("landed" as const)), () => undefined);

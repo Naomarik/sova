@@ -4,14 +4,16 @@
 import "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { Hono } from "hono";
-import { buildSetupEnded, seedBuildEffectsForTest } from "./build-loadout";
+import { askGapAgain, buildSetupEnded, seedBuildEffectsForTest } from "./build-loadout";
 import { scratchRoot } from "./test-scratch";
 import * as orgs from "./orgs";
-import { envelopeFor, hostOf } from "./org-engine";
+import { envelopeFor, hostOf, setOrgClockForTest } from "./org-engine";
+import { configureCleanup, resetCleanup } from "./worktree-cleanup";
+import { readBranch } from "./harness/pi/reader";
 import { mergeCodingWorktree, patchProjectOverseer, projectWorktrees } from "./project-overseer";
 import { registerProjectOverseerRoutes } from "./project-overseer-routes";
 import { pipelineInfo } from "./project-pipeline";
@@ -22,7 +24,7 @@ const tmp = scratchRoot("sova-gap-next-");
 const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
 const bin = join(tmp, "bin");
 mkdirSync(bin);
-const kill = (what: string) => writeFileSync(join(bin, "git"), `#!/bin/sh\n${what ? `case "$*" in ${what}) kill -9 $$;; esac\n` : ""}exec '${real}' "$@"\n`, { mode: 0o755 });
+const kill = (what: string, unless = "") => writeFileSync(join(bin, "git"), `#!/bin/sh\n${what ? `case "$*" in ${what}) ${unless} kill -9 $$;; esac\n` : ""}exec '${real}' "$@"\n`, { mode: 0o755 });
 kill("");
 const PATH = process.env.PATH;
 process.env.PATH = `${bin}:${PATH}`;
@@ -78,6 +80,9 @@ async function gap(level = "L0") {
       const t = host.trial(item, "build/start", { sessionId: "trial", title: "t" }, by("operator", true)) as { taken: boolean; refusal?: { sentence: string } };
       return t.taken ? null : t.refusal!.sentence;
     },
+    /** The Overseer's sova_correct, by the operator. */
+    recordMerge: async () => assert.ok((await host.act(`build/${project.id}/${id}`, "correct/merged", { commit: worktree.base, reason: "nothing in it is needed" }, by("operator", true), { settle: true })).taken),
+    host, item, file,
     start: () => {
       seedBuildEffectsForTest(`${id}-next`, { made: { branch: "sova/next", base: worktree.base, target: "master" } });
       return start(`${id}-next`);
@@ -87,8 +92,13 @@ async function gap(level = "L0") {
 type Gap = Awaited<ReturnType<typeof gap>>;
 const says = (why: string) => `§gap/x already has an open build ("Build it"): ${why}; a decision promoted since is built after.`;
 const MERGE_OR_REMOVE = says("merge it first, or remove its worktree if it has no commits");
-const UNSAID = says("its worktree was removed, but Git hasn't said whether its branch held commits. Open the project page to read it again, or record its merge if its branch is gone");
-const MISSING = says("its worktree folder is missing. Put the folder back (a message to its session does, if Sova cleaned it up), then remove its worktree");
+const LEFT = (why: string) => says(`its worktree was removed, but ${why}`);
+const UNSAID = LEFT("Git hasn't said what it left. Open the project page to read it again");
+const UNREAD = LEFT("Git couldn't be read. Open the project page to read it again");
+const RECORD = "ask the Project Overseer to record its merge";
+const NO_RECORD = LEFT(`Sova has no whole record of what was committed in it. If nothing in it is needed, ${RECORD}`);
+const ON = (branch: string) => `its session left commits on ${branch} that haven't landed. `;
+const MISSING = says("its worktree folder is missing. Remove its worktree on the project page");
 const others = (g: Gap) => (commit(g.root, "others.txt"), git(g.worktree.path, "merge", "-q", "master"));
 const work = (g: Gap) => commit(g.worktree.path, "mine.txt");
 
@@ -150,9 +160,9 @@ describe("no other build frees its gap", () => {
 
   // The branch state reads no-commits in all of these but the last: it starts there, and a failed read leaves it there.
   const CASES: [string, (g: Gap) => unknown, string][] = [
-    ["never read, unlanded work on it", (g) => work(g), UNSAID],
-    ["read empty, then given work", async (g) => (await g.read(), work(g)), UNSAID],
-    ["it did nothing", () => {}, UNSAID],
+    ["never read, unlanded work on it", (g) => work(g), UNREAD],
+    ["read empty, then given work", async (g) => (await g.read(), work(g)), UNREAD],
+    ["it did nothing", () => {}, UNREAD],
     ["read with unlanded work", async (g) => (work(g), await g.read()), MERGE_OR_REMOVE],
   ];
   for (const [what, shape, why] of CASES)
@@ -187,6 +197,9 @@ describe("no other build frees its gap", () => {
       }
       assert.equal(git(g.root, "branch", "--list", g.worktree.branch), "", `${what}: the branch went, as it would have`);
       const landed = what === "its own work landed";
+      // Whether anything else is left was asked of the killed git too: no answer holds it, and the next page read gives one.
+      if (!landed) assert.deepEqual([g.data().branchState, g.refusal()], ["no-commits", UNREAD], what);
+      await g.read();
       assert.deepEqual([g.data().gitEmpty, g.data().branchState], [!landed, landed ? "merged" : "no-commits"], what);
       assert.deepEqual([g.phase(), g.refusal()], [landed ? "merged" : "awaiting-build", null], what);
     }
@@ -207,7 +220,7 @@ describe("no other build frees its gap", () => {
     }
   });
 
-  test("a removal recorded before git's word was kept says nothing of it: the next good read of its branch does", async () => {
+  test("a removal recorded before its folder's history was kept: nothing says what was committed in it, until its merge is recorded", async () => {
     const g = await gap();
     // As an older Sova's effect answered.
     seedBuildEffectsForTest(g.id, { path: join(tmp, `${g.id}.jsonl`), worktreePath: g.worktree.path, made: {}, remove: { branchDeleted: false } });
@@ -218,7 +231,11 @@ describe("no other build frees its gap", () => {
     } finally {
       kill("");
     }
-    assert.deepEqual([g.data().tree, g.data().branchState, g.refusal()], ["removed", "no-commits", UNSAID]);
+    assert.deepEqual([g.data().tree, g.data().branchState, g.refusal()], ["removed", "no-commits", UNREAD]);
+    await g.read();
+    assert.equal(g.refusal(), NO_RECORD);
+    await g.recordMerge();
+    assert.equal(g.refusal(), null, "as the refusal says");
     await g.read();
     assert.equal(g.refusal(), null);
   });
@@ -252,4 +269,330 @@ describe("the replacement Sova queues itself", () => {
     await g.read();
     assert.deepEqual([held(g), g.builds(), g.phase()], [0, 1, "awaiting-build"]);
   });
+});
+
+/** The session files other chats' records are read from. */
+const chats: string[] = [];
+resetCleanup();
+configureCleanup({ summary: async () => null as never, sessionFiles: async () => chats, readBranch });
+const lines = (file: string, entries: Record<string, unknown>[]) =>
+  writeFileSync(file, [{ type: "session", version: 3, id: "s", timestamp: new Date().toISOString(), cwd: "/" }, ...entries.map((e, i) => ({ type: "custom", id: `e${i}`, parentId: i ? `e${i - 1}` : null, timestamp: new Date().toISOString(), ...e }))].map((e) => JSON.stringify(e)).join("\n") + "\n");
+const tracks = (path: string, branch: string, base: string, session = "s") => ({ customType: "worktrees", data: { version: 1, trees: [{ path, branch, base, baseBranch: "master", status: "active", session, how: "created", at: 1 }] } });
+const worker = (cwd: string, sessionFile?: string) => ({ customType: "subagents-worker-manifest", data: { v: 1, kind: "worker-manifest", workerId: "ag_1", backend: "pi", at: 1, spec: { cwd }, ...(sessionFile ? { ref: { v: 1, backend: "pi", kind: "pi-session-file", locator: sessionFile } } : {}) } });
+const wkOf = (g: Gap) => join(g.root, "..", "wk");
+const wkTree = (g: Gap) => (git(g.root, "worktree", "add", "-q", "-b", "feat/wk", wkOf(g)), wkOf(g));
+const sha = (cwd: string, at = "HEAD") => git(cwd, "rev-parse", at);
+
+describe("what the session left elsewhere holds the gap", () => {
+  const land = (g: Gap, what: string) => git(g.root, "merge", "-q", "--no-edit", what);
+  /** What the session did, and what then lands it. Returns the refusal's words for what it left. */
+  const LEFTOVERS: Record<string, (g: Gap) => [why: string, settle: () => unknown]> = {
+    "on another branch it checked out": (g) => {
+      git(g.worktree.path, "checkout", "-q", "-b", "feat/other");
+      work(g);
+      return [`${ON("feat/other")}Land them, or if they aren't needed, ${RECORD}`, () => land(g, "feat/other")];
+    },
+    "on another branch, then back on its own": (g) => {
+      git(g.worktree.path, "checkout", "-q", "-b", "feat/other");
+      work(g);
+      git(g.worktree.path, "checkout", "-q", g.worktree.branch);
+      return [`${ON("feat/other")}Land them, or if they aren't needed, ${RECORD}`, () => land(g, "feat/other")];
+    },
+    "on another branch another chat records": (g) => {
+      git(g.worktree.path, "checkout", "-q", "-b", "feat/other");
+      work(g);
+      lines(join(tmp, `${g.id}-chat.jsonl`), [tracks(join(tmp, "elsewhere"), "feat/other", g.worktree.base)]);
+      chats.push(join(tmp, `${g.id}-chat.jsonl`));
+      return [`${ON("feat/other")}Land them, or if they aren't needed, ${RECORD}`, () => land(g, "feat/other")];
+    },
+    "on no branch": (g) => {
+      git(g.worktree.path, "checkout", "-q", "--detach");
+      work(g);
+      const at = sha(g.worktree.path);
+      return [`its session left commit ${at.slice(0, 7)}, on no branch, which hasn't landed. Land it, or if it isn't needed, ${RECORD}`, () => land(g, at)];
+    },
+    "on no branch, then back on its own": (g) => {
+      git(g.worktree.path, "checkout", "-q", "--detach");
+      work(g);
+      const at = sha(g.worktree.path);
+      git(g.worktree.path, "checkout", "-q", g.worktree.branch);
+      return [`its session left commit ${at.slice(0, 7)}, on no branch, which hasn't landed. Land it, or if it isn't needed, ${RECORD}`, () => land(g, at)];
+    },
+    "on its own branch, then reset away": (g) => {
+      work(g);
+      const at = sha(g.worktree.path);
+      git(g.worktree.path, "reset", "-q", "--hard", g.worktree.base);
+      return [`its session left commit ${at.slice(0, 7)}, on no branch, which hasn't landed. Land it, or if it isn't needed, ${RECORD}`, () => land(g, at)];
+    },
+    "on a branch its own `worktree` tool made for a worker": (g) => {
+      commit(wkTree(g), "worker.txt");
+      lines(g.file, [tracks(wkOf(g), "feat/wk", g.worktree.base)]);
+      return [`${ON("feat/wk")}Land them, or delete that branch if they aren't needed`, () => land(g, "feat/wk")];
+    },
+    "on the branch of the folder a worker ran in": (g) => {
+      commit(wkTree(g), "worker.txt");
+      lines(g.file, [worker(wkOf(g))]);
+      return [`${ON("feat/wk")}Land them, or delete that branch if they aren't needed`, () => land(g, "feat/wk")];
+    },
+    "on a branch only the worker's own chat records": (g) => {
+      commit(wkTree(g), "worker.txt");
+      const own = join(tmp, `${g.id}-worker.jsonl`);
+      lines(own, [tracks(wkOf(g), "feat/wk", g.worktree.base, "w")]);
+      chats.push(own);
+      lines(g.file, [worker(g.worktree.path, own)]);
+      return [`${ON("feat/wk")}Land them, or delete that branch if they aren't needed`, () => land(g, "feat/wk")];
+    },
+    "on a worker's branch no chat records": (g) => {
+      commit(wkTree(g), "worker.txt");
+      return ["feat/wk has commits that haven't landed and no other chat records it, so they may be its session's. Land them, or delete that branch if they aren't needed", () => git(g.root, "worktree", "remove", "--force", wkOf(g)) + git(g.root, "branch", "-q", "-D", "feat/wk")];
+    },
+    "by a worker on no branch, its folder back on its branch since": (g) => {
+      const wk = wkTree(g);
+      git(wk, "checkout", "-q", "--detach");
+      commit(wk, "worker.txt");
+      const at = sha(wk);
+      git(wk, "checkout", "-q", "feat/wk");
+      lines(g.file, [worker(wk)]);
+      return [`commit ${at.slice(0, 7)}, which a worker of its session made on no branch at ${wk}, hasn't landed. Land it, or remove that folder if it isn't needed`, () => land(g, at)];
+    },
+    "by a worker on no branch, its folder still there": (g) => {
+      const wk = wkTree(g);
+      git(wk, "checkout", "-q", "--detach");
+      commit(wk, "worker.txt");
+      const at = sha(wk);
+      return [`commit ${at.slice(0, 7)}, on no branch at ${wk}, hasn't landed and no other chat records it, so it may be its session's. Land it, or remove that folder if it isn't needed`, () => git(g.root, "worktree", "remove", "--force", wk)];
+    },
+    "in a stash": (g) => {
+      writeFileSync(join(g.worktree.path, "first.txt"), "changed");
+      git(g.worktree.path, "stash", "-q");
+      return [`a stash made on ${g.worktree.branch} may hold its session's work. Commit what it holds, or drop it if it isn't needed`, () => git(g.root, "stash", "drop", "-q")];
+    },
+  };
+  for (const [what, shape] of Object.entries(LEFTOVERS))
+    test(`${what}: held, with no replacement queued, until it is settled as the refusal says`, async () => {
+      const g = await gap("L3");
+      const before = pipelineInfo(org.id, g.project.id)!.held.length;
+      const [why, settle] = shape(g);
+      await g.read();
+      await g.remove();
+      const held = () => pipelineInfo(org.id, g.project.id)!.held.length;
+      assert.deepEqual([g.refusal(), held(), g.data().gitEmpty], [LEFT(why), before, false]);
+      await g.read();
+      assert.deepEqual([g.refusal(), held()], [LEFT(why), before], "and a page read, which finds its own branch empty, changes nothing");
+      settle();
+      await g.read();
+      assert.deepEqual([g.refusal(), held()], [null, before + 1]);
+      chats.length = 0;
+    });
+
+  test("what isn't its own holds nothing: another chat's branch, one from before it, one whose history expired", async () => {
+    const g = await gap();
+    const at = (when: string, ...a: string[]) => execFileSync(real, ["-c", "user.name=T", "-c", "user.email=t@example.invalid", ...a], { cwd: g.root, env: { ...process.env, GIT_COMMITTER_DATE: when }, stdio: "ignore" });
+    for (const b of ["old", "older"]) {
+      at("2026-01-02T00:00:00Z", "checkout", "-q", "-b", b);
+      at("2026-01-02T00:00:00Z", "commit", "-q", "--allow-empty", "-m", b);
+      at("2026-01-02T00:00:00Z", "checkout", "-q", "master");
+    }
+    writeFileSync(join(g.root, ".git", "logs", "refs", "heads", "older"), "");
+    commit(wkTree(g), "theirs.txt");
+    lines(join(tmp, `${g.id}-chat.jsonl`), [tracks(wkOf(g), "feat/wk", g.worktree.base)]);
+    chats.push(join(tmp, `${g.id}-chat.jsonl`));
+    await g.remove();
+    assert.equal(g.refusal(), null);
+    chats.length = 0;
+  });
+
+  test("no whole record of the folder: held, until its merge is recorded", async () => {
+    for (const lose of [
+      (log: string) => rmSync(log),
+      (log: string) => writeFileSync(log, ""),
+      (log: string) => writeFileSync(log, readFileSync(log, "utf8").split("\n").slice(1).join("\n")),
+    ]) {
+      const g = await gap();
+      others(g);
+      lose(join(git(g.worktree.path, "rev-parse", "--absolute-git-dir"), "logs", "HEAD"));
+      await g.remove();
+      assert.equal(g.refusal(), NO_RECORD);
+      await g.read();
+      assert.equal(g.refusal(), NO_RECORD);
+      await g.recordMerge();
+      assert.equal(g.refusal(), null);
+    }
+  });
+
+  test("its session's file unreadable: held. Deleted after the removal: what it said is kept", async () => {
+    const h = await gap();
+    writeFileSync(h.file, `{"type":"custom","customType":"subagents-worker-manifest","data":`);
+    await h.remove();
+    assert.equal(h.refusal(), LEFT("its session's file couldn't be read, so its workers' branches aren't known. Open the project page to read it again"));
+    writeFileSync(h.file, "");
+    await h.read();
+    assert.equal(h.refusal(), null);
+    // Never read whole, and gone by now: nothing is left to say it.
+    rmSync(h.file);
+    await h.read();
+    assert.equal(h.refusal(), LEFT(`its session isn't on this computer, so its workers' branches aren't known. If nothing in them is needed, ${RECORD}`));
+    const g = await gap();
+    lines(g.file, [tracks(wkOf(g), "feat/wk", g.worktree.base)]);
+    const wk = wkTree(g);
+    await g.remove();
+    assert.equal(g.refusal(), null);
+    rmSync(g.file);
+    commit(wk, "worker.txt");
+    await g.read();
+    assert.equal(g.refusal(), LEFT(`${ON("feat/wk")}Land them, or delete that branch if they aren't needed`));
+  });
+
+  test("its folder deleted by hand: what was committed in it is read from git's own copy of its history", async () => {
+    for (const lost of [false, true]) {
+      const g = await gap();
+      if (lost) {
+        git(g.worktree.path, "checkout", "-q", "--detach");
+        work(g);
+      }
+      rmSync(g.worktree.path, { recursive: true });
+      await g.read();
+      assert.equal(g.refusal(), MISSING);
+      await g.remove();
+      assert.equal(g.refusal() === null, !lost, String(g.refusal()));
+    }
+  });
+
+  test("its folder made again since: the history of the first is gone, so it is held", async () => {
+    const g = await gap();
+    git(g.root, "worktree", "remove", g.worktree.path);
+    // As if some time after it was cut.
+    const log = join(g.root, ".git", "logs", "refs", "heads", g.worktree.branch);
+    writeFileSync(log, readFileSync(log, "utf8").replace(/ (\d{10}) /, (_, t) => ` ${Number(t) - 3600} `));
+    git(g.root, "worktree", "add", "-q", g.worktree.path, g.worktree.branch);
+    await g.remove();
+    assert.equal(g.refusal(), NO_RECORD);
+  });
+
+  test("its target renamed: the refusal says to bring it back, before its removal and after", async () => {
+    const g = await gap();
+    git(g.root, "branch", "-m", "master", "main");
+    await g.read();
+    assert.equal(g.refusal(), says("master is gone, so it can't be merged. Once it is back, merge it, or remove its worktree if it has no commits"));
+    await g.remove();
+    const why = LEFT("master, the branch it was to land on, is gone. Once it is back, open the project page to read it again");
+    assert.equal(g.refusal(), why);
+    await g.read();
+    assert.equal(g.refusal(), why);
+    git(g.root, "branch", "-m", "main", "master");
+    await g.read();
+    assert.equal(g.refusal(), null);
+  });
+
+  test("any one question about what it left killed: held, and the next good read says", async () => {
+    for (const one of ["*'worktree list --porcelain'*", "*committerdate*", "*'refs/heads'", "*'rev-parse --verify --quiet'*"]) {
+      const g = await gap("L3");
+      if (one === "*'refs/heads'") (others(g), wkTree(g), lines(g.file, [worker(wkOf(g))]));
+      const before = pipelineInfo(org.id, g.project.id)!.held.length;
+      try {
+        kill("*committerdate*"); // no answer at the removal, nor to a page that asks one question in vain
+        await g.remove();
+        kill(one);
+        await g.read();
+      } finally {
+        kill("");
+      }
+      assert.deepEqual([g.refusal() !== null, g.data().gitEmpty, pipelineInfo(org.id, g.project.id)!.held.length], [true, false, before], one);
+      await g.read();
+      assert.equal(g.refusal(), null, one);
+    }
+  });
+});
+
+describe("a commit made after the removal, with no page read since", () => {
+  const late = (g: Gap) => {
+    git(g.root, "checkout", "-q", g.worktree.branch);
+    commit(g.root, "late.txt");
+    git(g.root, "checkout", "-q", "master");
+  };
+  test("asked before a start, the gap refuses it", async () => {
+    const g = await gap();
+    await g.remove();
+    late(g);
+    assert.equal(g.refusal(), null, "the old answer");
+    assert.notEqual(await askGapAgain(g.project.id, g.item), null);
+    assert.equal(g.refusal(), MERGE_OR_REMOVE);
+  });
+  test("a start that comes by no server path is asked at its worktree: nothing starts", async () => {
+    const g = await gap();
+    await g.remove();
+    late(g);
+    await g.start();
+    await buildSetupEnded(g.project.id, `build/${g.project.id}/${g.id}-next`);
+    assert.match(String(g.host.data(`build/${g.project.id}/${g.id}-next`)!.notStarted), /an earlier build of its gap may have left work/);
+    assert.equal(g.refusal(), MERGE_OR_REMOVE);
+  });
+  test("a replacement already queued starts nothing when its hold ends, and no other is queued", async () => {
+    const g = await gap("L3");
+    const rows = () => pipelineInfo(org.id, g.project.id)!.held.length;
+    const before = rows();
+    await g.remove();
+    assert.equal(rows(), before + 1);
+    late(g);
+    const seen = new Set(g.host.sessions("build").map((s) => s.id));
+    try {
+      setOrgClockForTest(() => Date.now() + 11 * 60_000);
+      await g.host.fireDue();
+      const next = () => g.host.sessions("build").filter((s) => !seen.has(s.id));
+      for (let i = 0; i < 200 && !next().some((s) => s.configuration.includes("not-started")); i++) await new Promise((r) => setTimeout(r, 25));
+      assert.deepEqual(next().filter((s) => String(s.data.projectId) === g.project.id).map((s) => /may have left work/.test(String(s.data.notStarted))), [true]);
+      assert.equal(g.refusal(), MERGE_OR_REMOVE);
+      await g.read();
+      assert.equal(rows(), 0);
+    } finally {
+      setOrgClockForTest(null);
+    }
+  });
+  test("git gives no answer before a start: nothing starts, whether the build came to nothing or landed", async () => {
+    for (const landed of [false, true]) {
+      const g = await gap();
+      if (landed) (work(g), git(g.root, "merge", "-q", g.worktree.branch));
+      await g.remove();
+      assert.equal(g.refusal(), null);
+      if (landed) git(g.root, "branch", g.worktree.branch); // its branch kept
+      kill(READS);
+      try {
+        assert.notEqual(await askGapAgain(g.project.id, g.item), null);
+        await g.start();
+        await buildSetupEnded(g.project.id, `build/${g.project.id}/${g.id}-next`);
+        assert.match(String(g.host.data(`build/${g.project.id}/${g.id}-next`)?.notStarted ?? g.refusal()), /may have left work|Git couldn't be read/);
+      } finally {
+        kill("");
+      }
+      assert.equal(await askGapAgain(g.project.id, g.item), null, "read well again: free");
+    }
+  });
+  test("a landed build whose kept branch gained one: asked the same way", async () => {
+    const g = await gap();
+    work(g);
+    git(g.root, "merge", "-q", g.worktree.branch);
+    await g.remove();
+    assert.equal(g.refusal(), null);
+    git(g.root, "branch", g.worktree.branch);
+    late(g);
+    assert.notEqual(await askGapAgain(g.project.id, g.item), null);
+    assert.notEqual(g.refusal(), null);
+  });
+});
+
+test("a deletion git couldn't check: the branch is still there, so nothing says it landed or held nothing", async () => {
+  const g = await gap("L3");
+  others(g);
+  const before = pipelineInfo(org.id, g.project.id)!.held.length;
+  // The tip as retireBranch reads it, once the folder is gone.
+  kill(`*"rev-parse --verify -q refs/heads/${g.worktree.branch}"*`, `[ -e '${g.worktree.path}' ] ||`);
+  try {
+    await g.remove();
+  } finally {
+    kill("");
+  }
+  assert.notEqual(git(g.root, "branch", "--list", g.worktree.branch), "");
+  assert.deepEqual([g.data().branchDeleted, g.data().branchState], [false, "no-commits"]);
+  // Freed by the read after it, which found the branch there and empty: no claim of a deletion.
+  assert.deepEqual([g.refusal(), pipelineInfo(org.id, g.project.id)!.held.length], [null, before + 1]);
 });

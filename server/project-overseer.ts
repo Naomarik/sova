@@ -35,7 +35,7 @@ import {
 import type { CodingWorktreeHold, OverseerState } from "../shared/protocol";
 import { noteBuildMerged } from "./build-merged";
 import { type AskedBy, noteAsked } from "./asked-by";
-import { adoptWorktree, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, landedAsRecorded, newBuildSessionId, noteBuildSettled, noteBuildStarted, probeBuild, readBuild, readBuilds, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
+import { adoptWorktree, askGapAgain, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, landedAsRecorded, newBuildSessionId, noteBuildSettled, noteBuildStarted, probeBuild, readBuild, readBuilds, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
 import { acquireChatHandle, BusyError, chatHandle, closeChat, isSessionBusy, onAgentSettled, onAgentStarted, declOfTool, registerSpecialHost, serverToolCall, serveTools, type SessionMarks, specialComposersChanged } from "./chat-handle";
 import type { ChatStreamTrip } from "../shared/chat-runtime";
 import type { HEntry, ToolSpec } from "../shared/harness";
@@ -1165,6 +1165,8 @@ async function startCodingSession(
   const envelope = input.envelope ?? projectEnvelope(projectId, { by: "operator", attended: true, ...(input.via ? { via: input.via } : {}) });
   // F21: the project's builds as their runtimes stand now (a turn running, workers), so the at-once cap counts them.
   await syncProjectBuilds(projectId);
+  // What the gap's removed builds left, asked now: the refusal then says what has come since (server/session-unlanded.ts).
+  if (input.item) await askGapAgain(projectId, input.item);
   let out;
   try {
     // A gap's build starts where its layer says (`item`: it rests on the gap's promoted decisions); any other on the project.
@@ -1695,6 +1697,7 @@ export async function codeItem(projectId: string, body: ItemCodeInput, via?: "ov
   // that would take it; otherwise a plain coding session linked to the idea.
   const engine = engineOrThrow(projectId);
   const gapTarget = item?.kind === "idea" ? (gapsOf(engine, projectId)?.ideaTarget(item.id) ?? null) : null;
+  if (gapTarget) await askGapAgain(projectId, gapTarget);
   const onGap =
     gapTarget && hostOf(engine).trial(gapTarget, "build/start", { sessionId: "trial", title: "trial" }, projectEnvelope(projectId, { by: "operator", attended: true, ...(via ? { via } : {}) })).taken
       ? gapTarget

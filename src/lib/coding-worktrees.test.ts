@@ -61,7 +61,8 @@ test("gestures: which are offered", () => {
   assert.equal(offersRemove(wt()), true);
   assert.equal(offersRemove(wt({ state: "merged", merged: true })), true);
   assert.equal(offersRemove(wt({ state: "removed" })), false);
-  assert.equal(offersRemove(wt({ state: "missing" })), false);
+  assert.equal(offersRemove(wt({ state: "missing" })), true, "its build holds its gap until it is removed");
+  assert.equal(offersRemove(wt({ state: "missing", path: null })), false, "another computer's to say");
   assert.equal(offersRemove(wt({ state: "root", branch: null })), false);
 });
 
@@ -69,6 +70,8 @@ test("Remove Worktree's confirm says what becomes of the branch, by the rule tha
   const says = (over: Partial<CodingWorktree>) => removeSentence(wt({ branch: "sova/x", ...over }), "~/x").map((p) => (typeof p === "string" ? p : `[${p.code}]`)).join("");
   assert.equal(says({ state: "merged", merged: true, inTarget: true }), "The folder [~/x] and the merged branch [sova/x] go away. The session and its transcript stay.");
   assert.equal(says({ ahead: 0, inTarget: true }), "The folder [~/x] and the branch [sova/x], which has no commits of its own, go away. The session and its transcript stay.");
+  assert.equal(says({ state: "missing", ahead: 1 }), "The folder [~/x] is already gone. The branch [sova/x] keeps its commits. The session and its transcript stay.");
+  assert.equal(says({ state: "missing", ahead: 0, inTarget: true }), "The folder [~/x] is already gone. The branch [sova/x], which has no commits of its own, goes away. The session and its transcript stay.");
   // Work its target lacks; an untouched branch, which stays too; and an older server's answer, which says no more.
   for (const over of [{ ahead: 2 }, { ahead: 0 }]) assert.equal(says(over), "The folder [~/x] goes away. The branch [sova/x] keeps its commits, and the session and its transcript stay.");
 });

@@ -46,14 +46,17 @@ export function mergeNote(w: Pick<CodingWorktree, "state" | "merged" | "mergedAt
     Never on one that only took its target in: it is there already, with nothing to land; nor once that target is deleted
     or renamed, when git counts none of its own on a branch that moved. */
 export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.inTarget && !w.branchGone && !(w.ahead === 0 && !w.uncounted && !!w.head && w.head !== w.base);
-/** Remove Worktree is offered while the worktree folder is there. */
-export const offersRemove = (w: Row): boolean => w.state === "open" || w.state === "merged";
+/** Remove Worktree is offered while the worktree folder is there, and on one missing on this computer: git still lists it,
+    and its build holds its gap until it is removed. */
+export const offersRemove = (w: Row): boolean => w.state === "open" || w.state === "merged" || (w.state === "missing" && w.path !== null);
 
 /** Remove Worktree's confirm, its folder and branch marked as code. The branch goes by git's ancestry (`inTarget`), not by
     the row's word: a merged one, and one that only took its target in, which has no commits of its own to keep. */
-export function removeSentence(w: Pick<CodingWorktree, "branch"> & Partial<Pick<CodingWorktree, "merged" | "inTarget">>, folder: string): (string | { code: string })[] {
+export function removeSentence(w: Pick<CodingWorktree, "branch"> & Partial<Pick<CodingWorktree, "merged" | "inTarget" | "state">>, folder: string): (string | { code: string })[] {
   const f = { code: folder };
   const b = { code: w.branch ?? "" };
+  // The folder is gone already: only what becomes of the branch is left to say.
+  if (w.state === "missing") return ["The folder ", f, " is already gone. ", ...(w.merged || w.inTarget ? ["The branch ", b, w.merged ? ", merged, goes away." : ", which has no commits of its own, goes away."] : ["The branch ", b, " keeps its commits."]), " The session and its transcript stay."];
   if (w.merged) return ["The folder ", f, " and the merged branch ", b, " go away. The session and its transcript stay."];
   if (w.inTarget) return ["The folder ", f, " and the branch ", b, ", which has no commits of its own, go away. The session and its transcript stay."];
   return ["The folder ", f, " goes away. The branch ", b, " keeps its commits, and the session and its transcript stay."];

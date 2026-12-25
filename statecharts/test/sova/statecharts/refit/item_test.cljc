@@ -92,6 +92,8 @@
               [[[:turn-idle :tree-open :no-commits] {:tree "open" :git-empty nil} :idle "merge it first, or remove its worktree if it has no commits"]
                [[:turn-idle :tree-missing :no-commits] {:tree "missing" :git-empty nil} :idle
                 "its worktree folder is missing. Remove its worktree on the project page"]
+               [[:turn-idle :tree-missing :no-commits] {:tree "missing" :git-empty nil :git-why "its worktree folder is missing, and so is its record"} :idle
+                "its worktree folder is missing, and so is its record"]
                ;; never read, a read that failed, or saved before git's word was kept
                [nothing-states {:git-empty nil} :idle
                 "its worktree was removed, but Git hasn't said what it left. Open the project page to read it again"]

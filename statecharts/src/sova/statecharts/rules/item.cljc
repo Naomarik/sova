@@ -131,7 +131,7 @@
                 (str "its worktree was removed, but "
                   (or (not-empty git-why) "Git hasn't said what it left. Open the project page to read it again"))
                 (and empty (= "missing" tree))
-                "its worktree folder is missing. Remove its worktree on the project page"
+                (or (not-empty git-why) "its worktree folder is missing. Remove its worktree on the project page")
                 git-no-target
                 (str (or (not-empty target) "the branch it lands on") " is gone, so it can't be merged. Once it is back, merge it, or remove its worktree if it has no commits")
                 :else

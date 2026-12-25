@@ -283,7 +283,7 @@ started, "No session was started: its worktree could not be made ({line})."), `s
 `modeNotSet`), `first-prompt {prompt, branch, target}`; with no prompt, `worktree-note {text}` (the commit paragraph) when it has a branch.
 Host events: `turn/started`, `turn/ended {failed, questions?}` (`questions`: the open alignment questions the session waits on), `workers/changed {n}`, `git/probe {tree, branch,
 ahead, dirty, newSinceMerge, branchGone, empty, why, noTarget, error}` (`empty`: only of a removed build: git says its session left nothing that hasn't
-landed, on its branch or any other; `why`: what keeps it, as words; `noTarget`: its target was deleted or renamed; data
+landed, on its branch or any other; `why`: what keeps it, as words, or, of one whose folder is missing with its history, the whole reason; `noTarget`: its target was deleted or renamed; data
 `gitEmpty`, `gitWhy`, `gitNoTarget`), `worktree/adopted {branch, base, target}` (a `later` build only, in
 `tree-root` with no branch yet: the first worktree its session made itself, as the `worktree` tool named it; records
 `branch base target adoptedAt`, clears `later`, moves the tree to open and sends `worktree-note`; taken once, ignored after).

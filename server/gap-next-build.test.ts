@@ -738,9 +738,9 @@ describe("a commit made after the removal, with no page read since", () => {
     try {
       setOrgClockForTest(() => Date.now() + 11 * 60_000);
       await g.host.fireDue();
-      const next = () => g.host.sessions("build").filter((s) => !seen.has(s.id));
+      const next = () => g.host.sessions("build").filter((s) => !seen.has(s.id) && s.data.projectId === g.project.id); // other tests' holds end too
       for (let i = 0; i < 200 && !next().some((s) => s.configuration.includes("not-started")); i++) await new Promise((r) => setTimeout(r, 25));
-      assert.deepEqual(next().filter((s) => String(s.data.projectId) === g.project.id).map((s) => /may have left work/.test(String(s.data.notStarted))), [true]);
+      assert.deepEqual(next().map((s) => /may have left work/.test(String(s.data.notStarted))), [true]);
       assert.equal(g.refusal(), MERGE_OR_REMOVE);
       await g.read();
       assert.equal(rows(), 0);

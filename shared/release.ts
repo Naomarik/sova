@@ -390,3 +390,7 @@ export interface ReleaseFeed {
 
 /** The record's id shape. */
 export const RELEASE_ID = /^rl_[0-9a-z]{6,32}$/;
+
+/** A branch Sova cut for a release: `release/` and a release's own id (its start in base 36, then 8 random hex digits),
+    never merely one whose name begins with `release/`. */
+export const isReleaseBranch = (branch: string): boolean => /^release\/rl_[0-9a-z]{8}[0-9a-f]{8}$/.test(branch);

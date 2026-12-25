@@ -14,11 +14,13 @@ import * as orgs from "./orgs";
 import { envelopeFor, hostOf, setOrgClockForTest } from "./org-engine";
 import { configureCleanup, resetCleanup } from "./worktree-cleanup";
 import { readBranch } from "./harness/pi/reader";
-import { mergeCodingWorktree, patchProjectOverseer, projectWorktrees } from "./project-overseer";
+import { mergeCodingWorktree, patchProjectOverseer, projectWorktrees, removeCodingWorktree } from "./project-overseer";
 import { registerProjectOverseerRoutes } from "./project-overseer-routes";
 import { pipelineInfo } from "./project-pipeline";
 import { cutWorktree, gitRootOf } from "./project-worktrees";
 import { settled } from "./workspace-git";
+import { isReleaseBranch } from "../shared/release";
+import { newReleaseId, releaseBranchOf } from "./project-services/release";
 import { offersRemove, removeSentence } from "../src/lib/coding-worktrees";
 import { sessionBranches, sessionGroup } from "../src/lib/project-sessions";
 
@@ -390,6 +392,12 @@ describe("what the session left elsewhere holds the gap", () => {
       const at = sha(wk);
       return [`commit ${at.slice(0, 7)}, on no branch at ${wk}, hasn't landed and no other chat records it, so it may be its session's. Land it, or remove that folder if it isn't needed`, () => git(g.root, "worktree", "remove", "--force", wk)];
     },
+    "as uncommitted files in a worker's own folder": (g) => {
+      const wk = wkTree(g);
+      writeFileSync(join(wk, "worker.txt"), "not committed");
+      lines(g.file, [worker(wk)]);
+      return [`a worker of its session left uncommitted files at ${wk}. Commit and land them, or remove that folder if they aren't needed`, () => git(g.root, "worktree", "remove", "--force", wk)];
+    },
     "in a stash": (g) => {
       writeFileSync(join(g.worktree.path, "first.txt"), "changed");
       git(g.worktree.path, "stash", "-q");
@@ -428,6 +436,156 @@ describe("what the session left elsewhere holds the gap", () => {
     await g.remove();
     assert.equal(g.refusal(), null);
     chats.length = 0;
+  });
+
+  test("a folder another chat records too stays the session's when its own records name it, or its worker's chat can't be asked", async () => {
+    for (const how of ["its own record", "its worker's chat unknown", "its worker's chat gone"]) {
+      const g = await gap("L3");
+      const before = pipelineInfo(org.id, g.project.id)!.held.length;
+      const wk = wkTree(g);
+      git(wk, "checkout", "-q", "--detach"); // on no branch: only the folder says whose it is
+      commit(wk, "worker.txt");
+      const other = join(tmp, `${g.id}-chat.jsonl`);
+      lines(other, [tracks(wk, "feat/wk", g.worktree.base)]);
+      chats.push(other);
+      lines(g.file, [how === "its own record" ? tracks(wk, "feat/wk", g.worktree.base) : worker(wk, how === "its worker's chat gone" ? join(tmp, "gone.jsonl") : undefined)]);
+      await g.remove();
+      assert.match(String(g.refusal()), /on no branch at .* hasn't landed\. Land it, or remove that folder/, how);
+      assert.equal(pipelineInfo(org.id, g.project.id)!.held.length, before, how);
+      chats.length = 0;
+    }
+  });
+
+  test("a worker's commit on no branch in the main checkout holds; files there never do, and nobody is told to remove it", async () => {
+    const g = await gap();
+    lines(g.file, [worker(g.root)]);
+    git(g.root, "checkout", "-q", "--detach");
+    commit(g.root, "aside.txt");
+    const at = sha(g.root);
+    git(g.root, "checkout", "-q", "master");
+    writeFileSync(join(g.root, "first.txt"), "edited");
+    await g.remove();
+    assert.equal(g.refusal(), LEFT(`commit ${at.slice(0, 7)}, which a worker of its session made on no branch at ${g.root}, hasn't landed. Land it, or if it isn't needed, ${RECORD}`));
+    git(g.root, "checkout", "-q", "--", "first.txt");
+    land(g, at);
+    writeFileSync(join(g.root, "first.txt"), "edited");
+    await g.read();
+    assert.equal(g.refusal(), null);
+  });
+
+  test("a worker's folder is asked for uncommitted files once in 30 seconds by the page, every time by a start, and a failure holds", async () => {
+    const g = await gap("L3");
+    const before = pipelineInfo(org.id, g.project.id)!.held.length;
+    const wk = wkTree(g);
+    git(g.root, "config", "status.showUntrackedFiles", "no");
+    lines(g.file, [worker(wk)]);
+    kill("*status*", `[ "$(pwd -P)" != '${wk}' ] ||`);
+    try {
+      await g.remove();
+      assert.deepEqual([g.refusal(), pipelineInfo(org.id, g.project.id)!.held.length], [UNREAD, before], "no answer holds it");
+      const runs = join(tmp, "status.log");
+      writeFileSync(runs, "");
+      process.env.GIT_RUNS = runs;
+      kill("nothing"); // answers again
+      const asked = () => readFileSync(runs, "utf8").split("\n").filter((l) => / status .*--untracked-files=normal/.test(l)).length;
+      const n = asked();
+      for (let i = 0; i < 3; i++) (git(g.root, "branch", `s${i}`), await Promise.all([g.read(), g.read()]));
+      assert.ok(asked() - n <= 1, `${asked() - n} by the page`);
+      const m = asked();
+      writeFileSync(join(wk, "late.txt"), "not committed"); // no ref says so
+      assert.match(String(await askGapAgain(g.project.id, g.item)), /left uncommitted files/);
+      await askGapAgain(g.project.id, g.item);
+      assert.equal(asked() - m, 2, "a start each time");
+    } finally {
+      delete process.env.GIT_RUNS;
+      kill("");
+    }
+    // Its folder deleted by hand: nothing is left in it, and git still says what was committed there.
+    rmSync(wk, { recursive: true });
+    assert.equal(await askGapAgain(g.project.id, g.item), null);
+  });
+
+  test("a worker that only ran in the main checkout or another chat's folder leaves what is there theirs", async () => {
+    for (const where of ["the main checkout", "another chat's folder"]) {
+      const g = await gap();
+      const at = where === "the main checkout" ? g.root : wkTree(g);
+      writeFileSync(join(at, "first.txt"), "edited");
+      if (at === g.root) rmSync(join(g.root, ".git", "logs", "HEAD"));
+      else {
+        commit(at, "theirs.txt");
+        writeFileSync(join(at, "more.txt"), "theirs");
+        lines(join(tmp, `${g.id}-chat.jsonl`), [tracks(at, "feat/wk", g.worktree.base)]);
+        chats.push(join(tmp, `${g.id}-chat.jsonl`));
+      }
+      const own = join(tmp, `${g.id}-worker.jsonl`); // its own chat, which records no worktree
+      lines(own, []);
+      lines(g.file, [worker(at, own)]);
+      await g.remove();
+      assert.equal(g.refusal(), null, where);
+      chats.length = 0;
+    }
+  });
+
+  test("a commit from before the build that its session only looked at holds nothing; a new one it checked out does", async () => {
+    for (const old of [true, false]) {
+      const g = await gap();
+      const when = old ? "2026-01-02T00:00:00Z" : new Date().toISOString();
+      const at = execFileSync(real, ["-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit-tree", "-p", "HEAD", "-m", "aside", "HEAD^{tree}"], { cwd: g.root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: when } }).trim();
+      git(g.root, "tag", "aside", at);
+      git(g.worktree.path, "checkout", "-q", "aside");
+      git(g.worktree.path, "checkout", "-q", g.worktree.branch);
+      await g.remove();
+      assert.equal(g.refusal() === null, old, String(g.refusal()));
+    }
+  });
+
+  test("a branch another build's session made by hand holds that build's gap, not this one's, its folder there or removed", async () => {
+    for (const removed of [false, true]) {
+      const g = await gap();
+      const id = `${g.id}-other`;
+      const { worktree: w } = await cutWorktree((await gitRootOf(g.root)) as Exclude<Awaited<ReturnType<typeof gitRootOf>>, { reason: string }>, g.root, "Other");
+      writeFileSync(join(tmp, `${id}.jsonl`), "");
+      seedBuildEffectsForTest(id, { path: join(tmp, `${id}.jsonl`), worktreePath: w.path, made: { branch: w.branch, base: w.base, target: w.target } });
+      assert.ok((await g.host.act(`project/${g.project.id}`, "build/start", { sessionId: id, title: "Other", prompt: "" }, envelopeFor(org.id, g.project.id, { by: "operator", attended: true } as never), { settle: true })).taken);
+      await buildSetupEnded(g.project.id, `build/${g.project.id}/${id}`);
+      git(w.path, "checkout", "-q", "-b", "feat/by-hand");
+      commit(w.path, "other.txt");
+      if (removed) await removeCodingWorktree(g.project.id, id);
+      await g.remove();
+      assert.equal(g.refusal(), null);
+      if (removed) assert.equal(g.host.data(`build/${g.project.id}/${id}`)?.gitEmpty, false, "its own is still held");
+      // A commit no build's folder made is anyone's, a branch's tip or one below another build's.
+      git(g.root, "worktree", "add", "-q", "-b", "feat/mixed", join(g.root, "..", "mixed"));
+      commit(join(g.root, "..", "mixed"), "anyone.txt");
+      git(g.root, "worktree", "remove", join(g.root, "..", "mixed"));
+      if (!removed) {
+        git(w.path, "checkout", "-q", "feat/mixed");
+        commit(w.path, "on-top.txt");
+        await g.read();
+        assert.match(String(g.refusal()), /feat\/mixed has commits/);
+      }
+      git(g.root, "merge", "-q", "--no-edit", "feat/mixed");
+      git(g.root, "branch", "loose", git(g.root, "commit-tree", "-p", "feat/by-hand", "-m", "loose", "feat/by-hand^{tree}"));
+      await g.read();
+      assert.match(String(g.refusal()), /loose has commits/);
+    }
+  });
+
+  test("a release's own branch holds nothing; one whose name only begins like it does", async () => {
+    for (const branch of [releaseBranchOf(newReleaseId()), "release/2.0", "release/rl_mine"]) {
+      const g = await gap();
+      const at = join(g.root, "..", "rel");
+      git(g.root, "worktree", "add", "-q", "-b", branch, at);
+      commit(at, "notes.txt");
+      await g.remove();
+      assert.equal(g.refusal() === null, isReleaseBranch(branch), `${branch}: ${g.refusal()}`);
+      assert.equal(isReleaseBranch(branch), /rl_.{16}$/.test(branch), branch);
+      if (!isReleaseBranch(branch)) continue;
+      // A worker of the session's worked on it: held, and still nobody is told to delete it.
+      lines(g.file, [worker(at)]);
+      await g.read();
+      assert.equal(g.refusal(), LEFT(`${ON(branch)}Land them, or if they aren't needed, ${RECORD}`));
+    }
   });
 
   test("no whole record of the folder: held, until its merge is recorded", async () => {

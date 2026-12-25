@@ -216,7 +216,7 @@ export const RELEASE_NOTE_LABEL = "Release Note from the operator (saved on the 
 /** Who asked for a release, in words (a request's `by` is the caller's tag). */
 const askerOf = (by: string): string => (by.startsWith("assistant:") ? "the Project Assistant" : by.startsWith("project-overseer:") ? "the project's overseer" : by.startsWith("overseer:") ? "the Overseer" : by);
 const projectKey = (root: string): string => createHash("sha256").update(root).digest("hex").slice(0, 16);
-const newReleaseId = () => `rl_${Date.now().toString(36)}${randomBytes(4).toString("hex")}`;
+export const newReleaseId = () => `rl_${Date.now().toString(36)}${randomBytes(4).toString("hex")}`;
 
 function writeAtomic(file: string, data: unknown): void {
   mkdirSync(dirname(file), { recursive: true });

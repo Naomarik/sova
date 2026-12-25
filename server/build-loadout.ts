@@ -899,6 +899,18 @@ export const pagePass = (): PagePass => ({ refs: new Map(), stamps: new Map() })
 /** The last sure answer for each removed build, while what it rests on stands: the page reads every build at each poll. */
 const leftKept = new Map<string, { token: string; value: Unlanded }>();
 
+/** The commits each build's own folder made: kept with a removed one, else read from its folder's log. */
+async function madeByBuilds(projectId: string, root: string, top: string, builds: readonly BuildRow[]): Promise<Map<string, string[]>> {
+  const made = new Map<string, string[]>();
+  for (const b of builds) {
+    if (!b.worktree) continue;
+    const at = b.removed ? null : (await withWorktreePath(b, root, top))?.worktree;
+    const commits = at ? folderTrail(at, top) : trailOf(projectHost(projectId).data(buildSid(projectId, b.sessionId))?.gitTrail)?.commits;
+    if (commits?.made.length) made.set(b.sessionId, commits.made);
+  }
+  return made;
+}
+
 /** What a removed build's session left that hasn't landed (session-unlanded.ts), asked again only once a ref, a worktree
     or its session's file moved; `again`: asked now, whatever is kept (a next build is about to start on it). */
 async function leftBy(projectId: string, sid: string, row: BuildRow, w: WorktreeReading, data: Record<string, unknown>, again = false, pass: PagePass = pagePass()): Promise<Unlanded> {
@@ -925,6 +937,12 @@ async function leftBy(projectId: string, sid: string, row: BuildRow, w: Worktree
     }
     look = pass.look ??= looks.get(common)!.look;
   }
+  const all = (pass.builds ??= readBuilds(projectId));
+  const key = `made ${projectId}`;
+  // Not read: none is known to be another build's, which only holds more.
+  const made = (look?.get(key) as Promise<Map<string, string[]>> | undefined) ?? madeByBuilds(projectId, root, repo.top, all).catch(() => (look?.delete(key), new Map<string, string[]>()));
+  look?.set(key, made);
+  const othersMade = new Set([...(await made)].flatMap(([id, shas]) => (id === row.sessionId ? [] : shas)));
   const value: Unlanded =
     w.branch && (w.unread || w.uncounted)
       ? UNREAD
@@ -938,8 +956,10 @@ async function leftBy(projectId: string, sid: string, row: BuildRow, w: Worktree
           since: Date.parse(row.createdAt) || 0,
           ...(w.branch ? { own: holdsNothing(w, wt.base) } : {}),
           trail,
-          others: (pass.builds ??= readBuilds(projectId)).flatMap((b) => (b.sessionId !== row.sessionId && b.worktree ? [b.worktree.branch] : [])),
+          othersMade,
+          others: all.flatMap((b) => (b.sessionId !== row.sessionId && b.worktree ? [b.worktree.branch] : [])),
           ...(look ? { look } : {}),
+          page: !again,
         }).catch((err): Unlanded => (console.warn(`[build] ${row.sessionId}: what it left couldn't be read: ${err instanceof Error ? err.message : String(err)}`), UNREAD));
   leftKept.delete(sid);
   if (token && (value.clear || value.sure)) leftKept.set(sid, { token, value });
@@ -958,7 +978,7 @@ function trailOf(v: unknown): Trail | null {
   if (!isObj(v)) return null;
   const list = (x: unknown): string[] => (Array.isArray(x) ? x.map(String) : []);
   const c = isObj(v.commits) && Array.isArray(v.commits.made) && Array.isArray(v.commits.moved) ? v.commits : null;
-  return { own: v.own === true, commits: c && { made: list(c.made), moved: list(c.moved) }, used: isObj(v.used) ? { branches: list(v.used.branches), folders: list(v.used.folders), files: list(v.used.files) } : null };
+  return { own: v.own === true, commits: c && { made: list(c.made), moved: list(c.moved) }, used: isObj(v.used) ? { branches: list(v.used.branches), folders: list(v.used.folders), own: list(v.used.own), files: list(v.used.files) } : null };
 }
 
 /**

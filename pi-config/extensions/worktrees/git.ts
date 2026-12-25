@@ -40,7 +40,7 @@ const gitWith = (args: string[], cwd: string, env: Record<string, string> = {}):
 	});
 
 export class GitError extends Error {}
-/** Git was killed, timed out or never ran: nothing was learnt, so nothing may be kept of it. */
+/** Git was killed, timed out or never ran, or a branch's history couldn't be read: nothing was learnt, so nothing may be kept of it. */
 export class GitNoAnswer extends GitError {}
 
 /** Whether git said yes (0) or no (1); any other code is git failing, thrown: a failed question is never a no. */
@@ -557,7 +557,7 @@ export async function branchInTarget(git: Git, cwd: string, tree: Pick<TrackedWo
  * branch: merged when either has it, and `target` is the one that does (the base branch first).
  * Merged into neither, `target` is the base branch, else the main branch. An override is the only
  * target checked. Undefined: the folder, the branch or every target is gone. Throws a GitError when git couldn't say
- * (GitNoAnswer when it was killed): never "not merged".
+ * (GitNoAnswer when it was killed, or the branch's history couldn't be read): never "not merged".
  */
 export async function probeMerge(git: Git, tree: Pick<TrackedWorktree, "path" | "branch" | "base" | "baseBranch">, targetOverride?: string): Promise<MergeProbe | undefined> {
 	const cwd = existsSync(tree.path) ? tree.path : undefined;
@@ -572,7 +572,9 @@ export async function probeMerge(git: Git, tree: Pick<TrackedWorktree, "path" | 
 		const targetSha = await refSha(git, target, cwd);
 		if (!targetSha) continue;
 		const inTarget = await tipIn(git, cwd, tree.base, branchSha, targetSha);
-		if (inTarget) followed ??= await onlyFollowed(git, { cwd, branch: tree.branch, base: tree.base, tip: branchSha, targets: [tree.baseBranch, ...targets] });
+		if (inTarget) followed ??= await onlyFollowed(git, { cwd, branch: tree.branch, base: tree.base, tip: branchSha, targets: [tree.baseBranch, ...targets] }).catch((err: Error) => {
+				throw new GitNoAnswer(`the branch's history couldn't be read: ${err.message}`);
+			});
 		const merged = inTarget && !followed;
 		const probe = { target, targetSha, branchSha, merged, inTarget };
 		if (merged) return probe;

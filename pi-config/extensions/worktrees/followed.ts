@@ -87,13 +87,17 @@ async function reflogOf(git: GitRun, q: FollowedQuestion): Promise<string> {
 	let file = q.commonDir ? join(q.commonDir, "logs", "refs", "heads", q.branch) : "";
 	if (!file) {
 		const p = answered(await git(["rev-parse", "--git-path", `logs/refs/heads/${q.branch}`], q.cwd));
-		if (p.code !== 0 || !p.stdout.trim()) return "";
+		// Git not naming the file is no word that there is none.
+		if (p.code !== 0 || !p.stdout.trim()) throw new Error("git rev-parse --git-path failed");
 		file = resolve(q.cwd, p.stdout.trim());
 	}
 	try {
 		// The file itself: `git reflog show` gives no old value, and a gap (lines expired in the middle) hides there.
 		return readFileSync(file, "utf8");
-	} catch {
+	} catch (err) {
+		// There and unreadable is no more a word that there is none.
+		const { code } = err as NodeJS.ErrnoException;
+		if (code !== "ENOENT" && code !== "ENOTDIR") throw err;
 		return "";
 	}
 }
@@ -104,7 +108,7 @@ async function reflogOf(git: GitRun, q: FollowedQuestion): Promise<string> {
  * still at its start is one too. No proof is false, and git's ancestry then stands: a reflog that is missing, expired or
  * gapped never hides work, not even for a tip still at `base`, which may be recorded on top of work that landed before. Asked
  * of a branch whose tip is in its target; it says nothing of commits the target lacks. Throws
- * when git was killed.
+ * when git failed or was killed, or the reflog is there and can't be read: that is no answer, so no word may be made of it.
  */
 export async function onlyFollowed(git: GitRun, q: FollowedQuestion): Promise<boolean> {
 	const text = await reflogOf(git, q);
@@ -116,7 +120,8 @@ export async function onlyFollowed(git: GitRun, q: FollowedQuestion): Promise<bo
 	if (!targets.length) return false;
 	// Only a move onto something else asks git: the target may track a branch of another name.
 	const up = answered(await git(["for-each-ref", "--format=%(upstream)", ...targets.map((t) => `refs/heads/${t}`)], q.cwd));
+	if (up.code !== 0) throw new Error("git for-each-ref failed");
 	// A remote's branch only: a target set to track another local branch follows that branch's work, not its own upstream.
-	const upstreams = up.code === 0 ? up.stdout.split("\n").filter((u) => u.startsWith("refs/remotes/")).map(short) : [];
+	const upstreams = up.stdout.split("\n").filter((u) => u.startsWith("refs/remotes/")).map(short);
 	return rest.every((m) => upstreams.includes(m));
 }

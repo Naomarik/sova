@@ -944,7 +944,7 @@ async function leftBy(projectId: string, sid: string, row: BuildRow, w: Worktree
   look?.set(key, made);
   const othersMade = new Set([...(await made)].flatMap(([id, shas]) => (id === row.sessionId ? [] : shas)));
   const value: Unlanded =
-    w.branch && (w.unread || w.uncounted)
+    w.unread || (w.branch && w.uncounted) // unread, its branch may be there, whatever `branch` says
       ? UNREAD
       : await sessionUnlanded({
           root: repo.top,

@@ -145,7 +145,7 @@ test("a killed git gives no answer, and none is made of it: not \"not merged\", 
 		commit(f.path, "c.txt", "c\n", "c");
 		sh(r.main, "merge", "-q", "feat/cut");
 		const killing = (what: string): Git => async (a, c, e) => (a.join(" ").includes(what) ? { code: NO_ANSWER, stdout: "", stderr: "" } : runGit(a, c, e));
-		for (const what of ["refs/heads/feat/cut", "refs/heads/master", "--is-ancestor", "--git-path"]) await assert.rejects(probeMerge(killing(what), f), what === "--git-path" ? /no answer/ : GitNoAnswer, what);
+		for (const what of ["refs/heads/feat/cut", "refs/heads/master", "--is-ancestor", "--git-path"]) await assert.rejects(probeMerge(killing(what), f), GitNoAnswer, what);
 		assert.equal((await probeMerge(runGit, f))?.merged, true);
 		// Merging into the main branch: whether the branch changed drafts is never guessed.
 		const g = await createWorktree(runGit, { repoCwd: r.main, name: "drafty" });

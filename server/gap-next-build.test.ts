@@ -28,7 +28,7 @@ const tmp = scratchRoot("sova-gap-next-");
 const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
 const bin = join(tmp, "bin");
 mkdirSync(bin);
-const kill = (what: string, unless = "") => writeFileSync(join(bin, "git"), `#!/bin/sh\n${what ? `case "$*" in ${what}) ${unless} kill -9 $$;; esac\n` : ""}[ -z "$GIT_RUNS" ] || echo "$GIT_MERGE_AUTOEDIT $*" >> "$GIT_RUNS"\nexec '${real}' "$@"\n`, { mode: 0o755 });
+const kill = (what: string, unless = "", how = "kill -9 $$") => writeFileSync(join(bin, "git"), `#!/bin/sh\n${what ? `case "$*" in ${what}) ${unless} ${how};; esac\n` : ""}[ -z "$GIT_RUNS" ] || echo "$GIT_MERGE_AUTOEDIT $*" >> "$GIT_RUNS"\nexec '${real}' "$@"\n`, { mode: 0o755 });
 kill("");
 const PATH = process.env.PATH;
 process.env.PATH = `${bin}:${PATH}`;
@@ -767,7 +767,27 @@ describe("a commit made after the removal, with no page read since", () => {
       assert.equal(await askGapAgain(g.project.id, g.item), null, "read well again: free");
     }
   });
-  test("a landed build whose kept branch gained one: asked the same way", async () => {
+  test("git fails to look up a deleted branch before a start: it may be there again, with work", async () => {
+    const g = await gap();
+    others(g);
+    await g.remove();
+    assert.deepEqual([g.refusal(), git(g.root, "branch", "--list", g.worktree.branch)], [null, ""]);
+    git(g.root, "branch", g.worktree.branch);
+    late(g);
+    kill(`*"rev-parse --verify --quiet refs/heads/${g.worktree.branch}^"*`, "", "exit 128");
+    try {
+      assert.notEqual(await askGapAgain(g.project.id, g.item), null);
+      assert.equal(g.refusal(), UNREAD);
+      await g.start();
+      assert.equal(g.builds(), 1, "nothing starts");
+    } finally {
+      kill("");
+    }
+    // The page's failed reading stands a while; a start asks past it.
+    assert.notEqual(await askGapAgain(g.project.id, g.item), null);
+    assert.equal(g.refusal(), MERGE_OR_REMOVE);
+  });
+  test("a landed build whose kept branch: asked the same way", async () => {
     const g = await gap();
     work(g);
     git(g.root, "merge", "-q", g.worktree.branch);
@@ -778,6 +798,25 @@ describe("a commit made after the removal, with no page read since", () => {
     assert.notEqual(await askGapAgain(g.project.id, g.item), null);
     assert.notEqual(g.refusal(), null);
   });
+});
+
+test("git fails to name the branch's history while it is removed: a build that only took its target in isn't landed for it", async () => {
+  const g = await gap("L3");
+  others(g);
+  git(g.worktree.path, "checkout", "-q", "-b", "feat/other");
+  work(g);
+  git(g.worktree.path, "checkout", "-q", g.worktree.branch);
+  const before = pipelineInfo(org.id, g.project.id)!.held.length;
+  kill("*--git-path*logs/refs/heads*", "", "exit 128");
+  try {
+    await g.remove();
+  } finally {
+    kill("");
+  }
+  await g.read();
+  assert.notEqual(g.data().branchState, "merged");
+  assert.equal(g.refusal(), LEFT(`${ON("feat/other")}Land them, or if they aren't needed, ${RECORD}`));
+  assert.equal(pipelineInfo(org.id, g.project.id)!.held.length, before);
 });
 
 test("a deletion git couldn't check: the branch is still there, so nothing says it landed or held nothing", async () => {

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { movesSince, onlyFollowed } from "./followed.ts";
-import { type Git, probeMerge, runGit } from "./git.ts";
+import { type Git, GitNoAnswer, probeMerge, runGit } from "./git.ts";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } }).trim();
 const roots: string[] = [];
@@ -74,7 +74,7 @@ test("another remote's branch of the target's name is work: only origin's is the
 	assert.equal(await merged(r), true);
 });
 
-test("a move onto another branch is work when git can't say what the target tracks, and when it tracks a local branch", async () => {
+test("a move onto another branch is no answer when git can't say what the target tracks, and work when it tracks a local branch", async () => {
 	const r = cut();
 	const w = join(r.root, "w");
 	sh(r.wt, "worktree", "add", "-q", "-b", "feat/w", w);
@@ -83,7 +83,7 @@ test("a move onto another branch is work when git can't say what the target trac
 	land(r);
 	assert.equal(await merged(r), true, "a worker's commits fast-forwarded in");
 	const failing: Git = (args, cwd, env) => (args[0] === "for-each-ref" ? Promise.resolve({ code: 128, stdout: "", stderr: "fatal" }) : runGit(args, cwd, env));
-	assert.equal(await merged(r, failing), true, "the upstream couldn't be read: no proof");
+	await assert.rejects(merged(r, failing), GitNoAnswer, "the upstream couldn't be read: neither merged nor empty");
 	sh(r.main, "branch", "-q", "-u", "feat/w", "master");
 	assert.equal(await merged(r), true, "master set to track the worker's local branch: still the worker's commits");
 });
@@ -126,4 +126,19 @@ test("a log whose head expired proves nothing, even when a later line returns to
 	const pruned = [`${x} ${base} ${who}\treset: moving to ${base}`, `${base} ${m} ${who}\tmerge master: Fast-forward`].join("\n");
 	assert.equal(movesSince(pruned, base, m), null);
 	assert.equal(movesSince(whole, base, x), null, "the last line must end at the tip");
+});
+
+test("a history that couldn't be read is no answer, never no history: an empty branch doesn't read merged for it", async () => {
+	const r = cut();
+	commit(r.main, "two.txt");
+	sh(r.wt, "merge", "-q", "master");
+	assert.equal(await merged(r), false);
+	const failing: Git = (args, cwd, env) => (args.includes("--git-path") ? Promise.resolve({ code: 128, stdout: "", stderr: "fatal" }) : runGit(args, cwd, env));
+	await assert.rejects(merged(r, failing), GitNoAnswer, "git can't name the file");
+	// There, and not a file that can be read.
+	const log = join(r.main, ".git", "logs", "refs", "heads", "feat", "x");
+	rmSync(log);
+	assert.equal(await merged(r), true, "none kept: git's ancestry stands");
+	mkdirSync(log);
+	await assert.rejects(merged(r), GitNoAnswer);
 });

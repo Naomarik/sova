@@ -423,7 +423,7 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
         // or removal with its branch (landedAsRecorded), only when the branch is gone: one git can't read may hold more.
         merged,
         ...(w.inTarget ? { inTarget: true as const } : {}),
-        ...(!merged && (w.branch ? !w.unread && !w.uncounted && w.ahead === 0 && w.unmerged === 0 : removedEmpty(projectId, r.sessionId)) ? { noCommits: true as const } : {}),
+        ...(!merged && (w.branch ? !w.unread && !w.uncounted && w.ahead === 0 && w.unmerged === 0 : !w.unread && removedEmpty(projectId, r.sessionId)) ? { noCommits: true as const } : {}),
         ...(!w.branch && !w.unread ? { branchGone: true } : {}),
         ...(r.merged && w.branch && !w.merged && w.unmerged > 0 ? { newSinceMerge: w.unmerged } : {}),
         ahead: w.ahead,

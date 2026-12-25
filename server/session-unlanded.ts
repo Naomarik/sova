@@ -12,7 +12,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { keptReflog } from "../pi-config/extensions/worktrees/followed.ts";
-import { decodeManifestRecord, WORKER_MANIFEST_ENTRY_TYPE } from "../pi-config/extensions/subagents/worker-transcript.ts";
+import { readWorkerManifests, WORKER_MANIFEST_ENTRY_TYPE } from "../pi-config/extensions/subagents/worker-transcript.ts";
 import { type Git, runGit } from "../pi-config/extensions/worktrees/git.ts";
 import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
 import { canonical, isWithin } from "../pi-config/extensions/worktrees/state.ts";
@@ -159,13 +159,16 @@ export async function usedBy(file: string): Promise<Used> {
     if (at !== file && !existsSync(at)) continue;
     for (const line of (await readFile(at, "utf8")).split("\n")) {
       if (!line.includes(WORKER_MANIFEST_ENTRY_TYPE)) continue;
-      const e = JSON.parse(line) as { type?: unknown; customType?: unknown; data?: unknown };
-      const m = e.type === "custom" && e.customType === WORKER_MANIFEST_ENTRY_TYPE ? decodeManifestRecord(e.data) : undefined;
-      for (const ref of [m?.ref, m?.continuedFrom?.ref]) {
-        if (ref?.cwd) folders.add(canonical(ref.cwd));
-        if (ref?.kind === "pi-session-file" && isAbsolute(ref.locator)) next.push(ref.locator);
+      // One record at a time: folded, a newer one hides the folder and file an older one names.
+      const { manifests, refused } = readWorkerManifests([JSON.parse(line)]);
+      if (refused) throw new Error("a worker's record a newer Sova wrote");
+      for (const m of manifests.values()) {
+        for (const ref of [m.ref, m.continuedFrom?.ref]) {
+          if (ref?.cwd) folders.add(canonical(ref.cwd));
+          if (ref?.kind === "pi-session-file" && isAbsolute(ref.locator)) next.push(ref.locator);
+        }
+        if (m.spec?.cwd) folders.add(canonical(m.spec.cwd));
       }
-      if (m?.spec?.cwd) folders.add(canonical(m.spec.cwd));
     }
     for (const t of worktreesOf(await readBranch(at))?.trees ?? []) {
       branches.add(t.branch);

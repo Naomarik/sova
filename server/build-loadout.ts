@@ -17,7 +17,7 @@ import { projectOf, projectOverseerPaths, readPoState } from "./project-overseer
 import { buildSid, engineOf, projectHost } from "./projects/spaces";
 import type { CodingModeSwitch, ProjectCodingMode } from "../shared/project-overseer";
 import { cutWorktree, gitRootOf, holdsNothing, mayRemove, mergeBack, readWorktree, removeWorktree, worktreePathOf, type GitRoot, type WorktreeReading, type WorktreeRecord } from "./project-worktrees";
-import { folderTrail, notLanded, sessionUnlanded, type Trail, type Unlanded, UNREAD, usedBy } from "./session-unlanded";
+import { folderTrail, notLanded, sessionUnlanded, MISSING_AND_LOST, type Trail, type Unlanded, UNREAD, usedBy } from "./session-unlanded";
 import { commonDirOfTree, repoRefsToken } from "./worktrees";
 import { teardownCopyOf } from "./project-services/checkout-teardown";
 import { mainMoved } from "./project-services/on-merge";
@@ -857,9 +857,35 @@ export async function probeBuild(projectId: string, sid: string, row: BuildRow, 
   const data = host.data(sid);
   // A removed build: whether its session left nothing that hasn't landed, which frees its gap, or what keeps it.
   const left = row.removed && row.worktree && !row.merged && !w.merged && data && data.branchState !== "merged" ? await leftBy(projectId, sid, row, w, data, !!opts.again) : null;
-  const payload: Record<string, unknown> = { tree, ...(left ? { empty: left.clear, why: left.clear ? null : left.why } : {}), ...(w.noTarget || data?.gitNoTarget === true ? { noTarget: !!w.noTarget } : {}), ...(w.uncounted ? {} : { ahead: w.ahead }), ...(w.error && !w.dirty ? {} : { dirty: w.dirty }), ...(w.unread ? {} : { branchGone: !w.branch }), ...(branch ? { branch } : {}), ...(w.error ? { error: w.error } : {}) };
+  const missing = tree === "missing" && row.worktree?.path ? { why: historyLost(sid, row.worktree as WorktreeRecord, projectOf(projectId).root) ? MISSING_AND_LOST : null } : {};
+  const payload: Record<string, unknown> = { tree, ...missing, ...(left ? { empty: left.clear, why: left.clear ? null : left.why } : {}), ...(w.noTarget || data?.gitNoTarget === true ? { noTarget: !!w.noTarget } : {}), ...(w.uncounted ? {} : { ahead: w.ahead }), ...(w.error && !w.dirty ? {} : { dirty: w.dirty }), ...(w.unread ? {} : { branchGone: !w.branch }), ...(branch ? { branch } : {}), ...(w.error ? { error: w.error } : {}) };
   if (probeHeld(data, payload)) return;
   await host.act(sid, "git/probe", payload, SYSTEM);
+}
+
+const stamp = (p: string | null | undefined): string => {
+  try {
+    const st = statSync(p ?? "", { bigint: true });
+    return `${st.ino}:${st.size}:${st.mtimeNs}`;
+  } catch {
+    return "none";
+  }
+};
+
+/** Whether each missing folder's history is lost, asked again only once git's list of worktrees moved. */
+const lostKept = new Map<string, { token: string; lost: boolean }>();
+
+/** A build whose folder is missing: its history went too, so removing its worktree won't settle what it left. */
+function historyLost(sid: string, w: WorktreeRecord, root: string): boolean {
+  const common = commonDirOfTree(root);
+  const token = `${w.path}\0${w.base}\0${common ? stamp(join(common, "worktrees")) : ""}`;
+  const hit = lostKept.get(sid);
+  if (hit?.token === token) return hit.lost;
+  const lost = !folderTrail(w, root);
+  lostKept.delete(sid);
+  lostKept.set(sid, { token, lost });
+  if (lostKept.size > 512) lostKept.delete(lostKept.keys().next().value!);
+  return lost;
 }
 
 /** The last sure answer for each removed build, while what it rests on stands: the page reads every build at each poll. */
@@ -874,14 +900,6 @@ async function leftBy(projectId: string, sid: string, row: BuildRow, w: Worktree
   const trail = trailOf(data.gitTrail);
   const repo = await gitRootOf(root);
   if ("reason" in repo) return UNREAD;
-  const stamp = (p: string | null | undefined): string => {
-    try {
-      const st = statSync(p ?? "", { bigint: true });
-      return `${st.ino}:${st.size}:${st.mtimeNs}`;
-    } catch {
-      return "none";
-    }
-  };
   const common = commonDirOfTree(repo.top);
   const refs = repoRefsToken(repo.top);
   const token = refs && common ? JSON.stringify([refs, stamp(join(common, "worktrees")), stamp(join(common, "logs/refs/stash")), stamp(file), trail, w.branch, w.unread, w.uncounted, w.head]) : null;

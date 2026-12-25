@@ -431,6 +431,8 @@ export interface CodingSession {
 export interface CodingWorktree extends CodingSession {
   /** The worktree's top level when it exists on this host. */
   worktree: string | null;
+  /** Its recorded folder, sent only while it is missing (`worktree` is null then), so the page can name it. Additive. */
+  folder?: string;
   /** open: its folder is here, not merged; merged: its branch is in target (by Merge Branch or by hand);
       removed: Remove Worktree ran; missing: its folder is gone otherwise; root: it runs in the project root. */
   state: "open" | "merged" | "removed" | "missing" | "root";

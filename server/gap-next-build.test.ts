@@ -19,6 +19,7 @@ import { registerProjectOverseerRoutes } from "./project-overseer-routes";
 import { pipelineInfo } from "./project-pipeline";
 import { cutWorktree, gitRootOf } from "./project-worktrees";
 import { settled } from "./workspace-git";
+import { offersRemove, removeSentence } from "../src/lib/coding-worktrees";
 
 const tmp = scratchRoot("sova-gap-next-");
 const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
@@ -253,6 +254,26 @@ describe("no other build frees its gap", () => {
   });
 });
 
+// What the page's confirm says of a missing folder, from the row the page gets (src/lib/coding-worktrees.ts).
+test("Remove Worktree's confirm on a missing folder names it, and says what is gone already", async () => {
+  const FATE: [string, (g: Gap) => unknown, (g: Gap) => string][] = [
+    ["did nothing", () => {}, (g) => ` is already gone. The branch ${g.worktree.branch} keeps its commits. `],
+    ["took its target in", others, (g) => ` is already gone. The branch ${g.worktree.branch}, which has no commits of its own, goes away. `],
+    ["landed", (g) => (work(g), git(g.root, "merge", "-q", g.worktree.branch)), (g) => ` is already gone. The merged branch ${g.worktree.branch} goes away. `],
+    ["its branch gone too", (g) => () => git(g.root, "branch", "-q", "-D", g.worktree.branch), (g) => ` and the branch ${g.worktree.branch} are already gone. `],
+  ];
+  for (const [what, shape, says] of FATE) {
+    const g = await gap();
+    const then = shape(g);
+    assert.equal("folder" in (await g.read()).sessions[0]!, false, "sent only of a missing one");
+    git(g.root, "worktree", "remove", g.worktree.path);
+    if (typeof then === "function") then();
+    const row = (await g.read()).sessions[0]!;
+    assert.deepEqual([row.state, row.worktree, row.folder, offersRemove(row)], ["missing", null, g.worktree.path, true], what);
+    assert.equal(removeSentence(row, row.worktree ?? row.folder!).map((p) => (typeof p === "string" ? p : p.code)).join(""), `The folder ${g.worktree.path}${says(g)}The session and its transcript stay.`, what);
+  }
+});
+
 describe("the replacement Sova queues itself", () => {
   const held = (g: Gap) => pipelineInfo(org.id, g.project.id)!.held.length;
   test("coding sessions allowed: held once for the build that came to nothing, and not started", async () => {
@@ -456,6 +477,18 @@ describe("what the session left elsewhere holds the gap", () => {
       await g.remove();
       assert.equal(g.refusal() === null, !lost, String(g.refusal()));
     }
+  });
+
+  test("its folder taken with its history, as the cleanup takes it: the first refusal says both steps, and they work", async () => {
+    const g = await gap();
+    git(g.root, "worktree", "remove", g.worktree.path);
+    await g.read();
+    const both = says(`its worktree folder is missing, and so is the record of what was committed in it. Remove its worktree on the project page, then, if nothing in it is needed, ${RECORD}`);
+    assert.equal(g.refusal(), both);
+    await g.remove();
+    assert.equal(g.refusal(), NO_RECORD);
+    await g.recordMerge();
+    assert.equal(g.refusal(), null);
   });
 
   test("its folder made again since: the history of the first is gone, so it is held", async () => {

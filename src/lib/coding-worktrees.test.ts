@@ -71,6 +71,12 @@ test("Remove Worktree's confirm says what becomes of the branch, by the rule tha
   assert.equal(says({ state: "merged", merged: true, inTarget: true }), "The folder [~/x] and the merged branch [sova/x] go away. The session and its transcript stay.");
   assert.equal(says({ ahead: 0, inTarget: true }), "The folder [~/x] and the branch [sova/x], which has no commits of its own, go away. The session and its transcript stay.");
   assert.equal(says({ state: "missing", ahead: 1 }), "The folder [~/x] is already gone. The branch [sova/x] keeps its commits. The session and its transcript stay.");
+  assert.equal(says({ state: "missing", merged: true, inTarget: true }), "The folder [~/x] is already gone. The merged branch [sova/x] goes away. The session and its transcript stay.");
+  for (const merged of [false, true]) {
+    assert.equal(says({ state: "missing", merged, branchGone: true }), "The folder [~/x] and the branch [sova/x] are already gone. The session and its transcript stay.");
+    assert.equal(says({ merged, branchGone: true }), "The folder [~/x] goes away. The branch [sova/x] is already gone. The session and its transcript stay.");
+  }
+  assert.equal(removeSentence(wt({ state: "missing", worktree: null }), "").map((p) => (typeof p === "string" ? p : p.code)).join(""), "Its folder is already gone. The branch sova/build-it-abc123 keeps its commits. The session and its transcript stay.", "an older server names no folder");
   assert.equal(says({ state: "missing", ahead: 0, inTarget: true }), "The folder [~/x] is already gone. The branch [sova/x], which has no commits of its own, goes away. The session and its transcript stay.");
   // Work its target lacks; an untouched branch, which stays too; and an older server's answer, which says no more.
   for (const over of [{ ahead: 2 }, { ahead: 0 }]) assert.equal(says(over), "The folder [~/x] goes away. The branch [sova/x] keeps its commits, and the session and its transcript stay.");

@@ -51,14 +51,21 @@ export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state =
 export const offersRemove = (w: Row): boolean => w.state === "open" || w.state === "merged" || (w.state === "missing" && w.path !== null);
 
 /** Remove Worktree's confirm, its folder and branch marked as code. The branch goes by git's ancestry (`inTarget`), not by
-    the row's word: a merged one, and one that only took its target in, which has no commits of its own to keep. */
-export function removeSentence(w: Pick<CodingWorktree, "branch"> & Partial<Pick<CodingWorktree, "merged" | "inTarget" | "state">>, folder: string): (string | { code: string })[] {
+    the row's word: a merged one, and one that only took its target in, which has no commits of its own to keep. What is
+    gone already is said so. */
+export function removeSentence(w: Pick<CodingWorktree, "branch"> & Partial<Pick<CodingWorktree, "merged" | "inTarget" | "state" | "branchGone">>, folder: string): (string | { code: string })[] {
   const f = { code: folder };
   const b = { code: w.branch ?? "" };
-  // The folder is gone already: only what becomes of the branch is left to say.
-  if (w.state === "missing") return ["The folder ", f, " is already gone. ", ...(w.merged || w.inTarget ? ["The branch ", b, w.merged ? ", merged, goes away." : ", which has no commits of its own, goes away."] : ["The branch ", b, " keeps its commits."]), " The session and its transcript stay."];
-  if (w.merged) return ["The folder ", f, " and the merged branch ", b, " go away. The session and its transcript stay."];
-  if (w.inTarget) return ["The folder ", f, " and the branch ", b, ", which has no commits of its own, go away. The session and its transcript stay."];
+  const stay = "The session and its transcript stay.";
+  if (w.state === "missing") {
+    if (w.branchGone) return [...(folder ? ["The folder ", f] : ["Its folder"]), " and the branch ", b, ` are already gone. ${stay}`];
+    const fate = w.merged ? ["The merged branch ", b, " goes away. "] : w.inTarget ? ["The branch ", b, ", which has no commits of its own, goes away. "] : ["The branch ", b, " keeps its commits. "];
+    // An older server doesn't send a missing folder's name.
+    return [...(folder ? ["The folder ", f, " is already gone. "] : ["Its folder is already gone. "]), ...fate, stay];
+  }
+  if (w.branchGone) return ["The folder ", f, " goes away. The branch ", b, ` is already gone. ${stay}`];
+  if (w.merged) return ["The folder ", f, " and the merged branch ", b, ` go away. ${stay}`];
+  if (w.inTarget) return ["The folder ", f, " and the branch ", b, `, which has no commits of its own, go away. ${stay}`];
   return ["The folder ", f, " goes away. The branch ", b, " keeps its commits, and the session and its transcript stay."];
 }
 

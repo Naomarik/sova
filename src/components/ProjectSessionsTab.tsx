@@ -285,7 +285,7 @@ export function SessionsTab(props: {
     );
     const [listing, setListing] = createSignal(false);
     createEffect(on(armed, (a) => !a && setListing(false)));
-    const folder = () => (row().worktree ? tildePath(row().worktree!, home()) : "");
+    const folder = () => tildePath(row().worktree ?? row().folder ?? "", home());
     const gestures = () => rowGestures(row(), po().worktrees.fresh());
     const facts = () => (row().facts && row().state !== undefined ? (row() as CodingRow & CodingWorktree) : null);
     /** The project's own third line: who started it, never the project's name (this page is the project). */

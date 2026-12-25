@@ -119,6 +119,8 @@ const RECORD = "ask the Project Overseer to record its merge";
 /** Read again, it may answer. */
 export const UNREAD = no("Git couldn't be read. Open the project page to read it again", false);
 const NO_TRAIL = no(`Sova has no whole record of what was committed in it. If nothing in it is needed, ${RECORD}`);
+/** For a folder missing with its history, said whole before the worktree is removed: the removal alone settles nothing. */
+export const MISSING_AND_LOST = `its worktree folder is missing, and so is the record of what was committed in it. Remove its worktree on the project page, then, if nothing in it is needed, ${RECORD}`;
 /** The one place that says what a build removed before Sova kept such a record (no trail at all) counts as: unknown. */
 export const REMOVED_BEFORE_RECORDS: Unlanded = NO_TRAIL;
 const short = (sha: string): string => sha.slice(0, 7);

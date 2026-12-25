@@ -417,6 +417,7 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
         base: row.worktree.base,
         target: row.worktree.target,
         state: r.removed ? "removed" : w.state,
+        ...(!r.removed && w.state === "missing" ? { folder: row.worktree.path } : {}),
         // Git decides, on every read (a branch merged once may have new commits); the recorded merge,
         // or removal with its branch (landedAsRecorded), only when the branch is gone: one git can't read may hold more.
         merged,

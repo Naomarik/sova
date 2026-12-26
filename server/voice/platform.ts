@@ -27,7 +27,7 @@ export interface Probe {
 export type PackageManager = "pacman" | "apt" | "dnf" | "zypper" | "brew";
 
 /** What a build can be missing. Package names per manager are in PACKAGES. */
-export type Need = "cmake" | "compiler" | "make" | "tar" | "vulkan-headers" | "vulkan-dev" | "glslc" | "xcode";
+export type Need = "cmake" | "compiler" | "make" | "tar" | "vulkan-headers" | "vulkan-dev" | "glslc" | "spirv-headers" | "xcode";
 
 export interface Detection {
   os: string;
@@ -82,6 +82,10 @@ const hasVulkanIcd = (p: Probe) => ICD_DIRS.some((d) => p.list(d).some((f) => f.
 const hasVulkanHeaders = (p: Probe) => INCLUDE_DIRS.some((d) => p.exists(join(d, "vulkan", "vulkan.h")));
 /** The unversioned link cmake's FindVulkan links against (the -dev package's). */
 const hasVulkanDev = (p: Probe) => LIB_DIRS.some((d) => p.exists(join(d, "libvulkan.so")));
+/** The cmake config ggml's Vulkan build requires (find_package(SPIRV-Headers CONFIG REQUIRED)); it is
+    a package of its own, apart from the Vulkan headers and glslc. */
+const hasSpirvHeaders = (p: Probe) =>
+  ["/usr/share", "/usr/local/share", ...LIB_DIRS].some((d) => p.exists(join(d, "cmake", "SPIRV-Headers", "SPIRV-HeadersConfig.cmake")));
 const hasXcodeTools = (p: Probe) => p.exists("/Library/Developer/CommandLineTools/usr/bin/clang++") || p.exists("/Applications/Xcode.app/Contents/Developer");
 
 function deviceName(p: Probe, backend: VoiceBackend): string | undefined {
@@ -152,17 +156,19 @@ export function missingFor(p: Probe, plan: BuildPlan): Need[] {
     if (!hasVulkanHeaders(p)) need.push("vulkan-headers");
     if (!hasVulkanDev(p)) need.push("vulkan-dev");
     if (!p.which("glslc")) need.push("glslc");
+    if (!hasSpirvHeaders(p)) need.push("spirv-headers");
   }
   return need;
 }
 
 /** Package names per manager. Arch and Debian/Ubuntu were checked on real hosts; Fedora and
-    openSUSE names are from their package indexes, not a real install. */
+    openSUSE names are from their package indexes, not a real install, except openSUSE's
+    spirv-headers, which is assumed. */
 const PACKAGES: Record<Exclude<PackageManager, "brew">, Record<Exclude<Need, "xcode">, string>> = {
-  pacman: { cmake: "cmake", compiler: "base-devel", make: "base-devel", tar: "tar", "vulkan-headers": "vulkan-headers", "vulkan-dev": "vulkan-icd-loader", glslc: "shaderc" },
-  apt: { cmake: "cmake", compiler: "build-essential", make: "build-essential", tar: "tar", "vulkan-headers": "libvulkan-dev", "vulkan-dev": "libvulkan-dev", glslc: "glslc" },
-  dnf: { cmake: "cmake", compiler: "gcc-c++", make: "make", tar: "tar", "vulkan-headers": "vulkan-headers", "vulkan-dev": "vulkan-loader-devel", glslc: "glslc" },
-  zypper: { cmake: "cmake", compiler: "gcc-c++", make: "make", tar: "tar", "vulkan-headers": "vulkan-headers", "vulkan-dev": "vulkan-devel", glslc: "shaderc" },
+  pacman: { cmake: "cmake", compiler: "base-devel", make: "base-devel", tar: "tar", "vulkan-headers": "vulkan-headers", "vulkan-dev": "vulkan-icd-loader", glslc: "shaderc", "spirv-headers": "spirv-headers" },
+  apt: { cmake: "cmake", compiler: "build-essential", make: "build-essential", tar: "tar", "vulkan-headers": "libvulkan-dev", "vulkan-dev": "libvulkan-dev", glslc: "glslc", "spirv-headers": "spirv-headers" },
+  dnf: { cmake: "cmake", compiler: "gcc-c++", make: "make", tar: "tar", "vulkan-headers": "vulkan-headers", "vulkan-dev": "vulkan-loader-devel", glslc: "glslc", "spirv-headers": "spirv-headers-devel" },
+  zypper: { cmake: "cmake", compiler: "gcc-c++", make: "make", tar: "tar", "vulkan-headers": "vulkan-headers", "vulkan-dev": "vulkan-devel", glslc: "shaderc", "spirv-headers": "spirv-headers" },
 };
 const GENERIC: Record<Need, string> = {
   cmake: "cmake",
@@ -172,6 +178,7 @@ const GENERIC: Record<Need, string> = {
   "vulkan-headers": "the Vulkan headers",
   "vulkan-dev": "the Vulkan loader's development files",
   glslc: "glslc (shaderc)",
+  "spirv-headers": "SPIRV-Headers",
   xcode: "the Xcode Command Line Tools",
 };
 const INSTALL: Record<Exclude<PackageManager, "brew">, string> = {

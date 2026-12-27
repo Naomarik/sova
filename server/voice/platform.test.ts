@@ -32,7 +32,8 @@ const UBUNTU = 'PRETTY_NAME="Ubuntu 24.04 LTS"\nID=ubuntu\nID_LIKE=debian\n';
 const FEDORA = 'PRETTY_NAME="Fedora Linux 41"\nID=fedora\n';
 const TOOLS = ["cmake", "c++", "make", "tar"];
 const VULKAN_RUNTIME = ["/usr/lib/libvulkan.so.1", "/usr/share/vulkan/icd.d/radeon_icd.json"];
-const VULKAN_DEV = ["/usr/include/vulkan/vulkan.h", "/usr/lib/libvulkan.so"];
+const VULKAN_LOADER_DEV = ["/usr/include/vulkan/vulkan.h", "/usr/lib/libvulkan.so"];
+const VULKAN_DEV = [...VULKAN_LOADER_DEV, "/usr/share/cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake"];
 
 describe("os-release", () => {
   it("parses quoted and bare values", () => {
@@ -116,10 +117,10 @@ describe("plan and missing packages", () => {
   it("a Vulkan build missing glslc, headers and cmake on Arch: the pacman line", () => {
     const p = host({ osRelease: ARCH, bins: ["c++", "make", "tar"], files: VULKAN_RUNTIME });
     const needs = missingFor(p, { kind: "source", backend: "vulkan" });
-    assert.deepEqual(needs, ["cmake", "vulkan-headers", "vulkan-dev", "glslc"]);
+    assert.deepEqual(needs, ["cmake", "vulkan-headers", "vulkan-dev", "glslc", "spirv-headers"]);
     assert.deepEqual(packageCommand("linux", "pacman", needs), {
-      packages: ["cmake", "vulkan-headers", "vulkan-icd-loader", "shaderc"],
-      command: "sudo pacman -S --needed cmake vulkan-headers vulkan-icd-loader shaderc",
+      packages: ["cmake", "vulkan-headers", "vulkan-icd-loader", "shaderc", "spirv-headers"],
+      command: "sudo pacman -S --needed cmake vulkan-headers vulkan-icd-loader shaderc spirv-headers",
     });
   });
 
@@ -127,9 +128,16 @@ describe("plan and missing packages", () => {
     const p = host({ osRelease: UBUNTU, bins: [], files: VULKAN_RUNTIME });
     const needs = missingFor(p, { kind: "source", backend: "vulkan" });
     assert.deepEqual(packageCommand("linux", "apt", needs), {
-      packages: ["tar", "cmake", "build-essential", "libvulkan-dev", "glslc"],
-      command: "sudo apt-get install -y tar cmake build-essential libvulkan-dev glslc",
+      packages: ["tar", "cmake", "build-essential", "libvulkan-dev", "glslc", "spirv-headers"],
+      command: "sudo apt-get install -y tar cmake build-essential libvulkan-dev glslc spirv-headers",
     });
+  });
+
+  it("a Vulkan build with everything but SPIRV-Headers' cmake config asks for its package; a CPU build doesn't", () => {
+    const p = host({ osRelease: FEDORA, bins: [...TOOLS, "glslc"], files: [...VULKAN_RUNTIME, ...VULKAN_LOADER_DEV] });
+    const needs = missingFor(p, { kind: "source", backend: "vulkan" });
+    assert.equal(packageCommand("linux", "dnf", needs).command, "sudo dnf install -y spirv-headers-devel");
+    assert.deepEqual(missingFor(p, { kind: "source", backend: "cpu" }), []);
   });
 
   it("a complete host needs nothing; the prebuilt needs only tar", () => {

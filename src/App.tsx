@@ -392,6 +392,13 @@ export function App() {
     },
   });
   onCleanup(followListRows(listRows));
+  /** A read brought no rows (failed, or dropped): what the feed sent meanwhile lands on the rows held, its archived
+      count and its rows in one step. */
+  const landWaiting = () =>
+    batch(() => {
+      const moved = listRows.fetchFailed();
+      if (moved) setListHeld(landList(moved, listHeld(), Date.now() - ROW_STAMP_SLACK_MS));
+    });
   /** The re-read a saved list gets when no check follows it (SAVED_CHECK_MS). */
   let savedCheck: ReturnType<typeof setTimeout> | undefined;
   /** What a read brings back to `land`: its answer, and what it was sent against. */
@@ -428,8 +435,7 @@ export function App() {
         return { answer, revision, at, labels };
       } catch (err) {
         // Failed or aborted: what the feed sent meanwhile still lands on the rows held.
-        const moved = listRows.fetchFailed();
-        if (moved) setListHeld(landList(moved, listHeld(), Date.now() - ROW_STAMP_SLACK_MS));
+        landWaiting();
         throw err;
       }
     },
@@ -438,29 +444,29 @@ export function App() {
       const value = listHeld();
       if (value && revision !== archiveChanges.revision) {
         // An archive change made it stale: dropped, as always, and read again; what the feed sent meanwhile still lands.
-        const moved = listRows.fetchFailed();
-        if (moved) setListHeld(landList(moved, value, Date.now() - ROW_STAMP_SLACK_MS));
+        landWaiting();
         listReads.request();
         return;
       }
-      // A server that sends every row whatever the scope says no count: it holds them all.
-      if (answer.heldBack !== null) {
-        setArchivedLeftOut(answer.heldBack);
-        setGlanceLeftOut(answer.glance);
-      }
-      const rows = listRows.snapshot(answer.rows, answer.at, answer.heldBack === null ? "all" : "open", answer.saved);
-      // The server's saved copy, right after its start: its check comes on the feed (rows, then rows_check).
-      // Should none come (no rows socket, a lost frame), read again: by then the server answers checked.
-      if (listRows.provisional) {
-        clearTimeout(savedCheck);
-        savedCheck = setTimeout(() => listRows.provisional && listReads.request(), SAVED_CHECK_MS);
-      }
-      if (listRows.held === "all") {
-        setArchivedLeftOut(null);
-        setGlanceLeftOut(null);
-      }
-      // With the rows, in one step: a filter by a label starts on rows that carry it (lib/labels-ask).
+      // With the rows, in one step: what the list leaves out and the rows it holds are one fact (between the two, a list
+      // of archived chats alone would read as no sessions), and a filter by a label starts on rows that carry it (lib/labels-ask).
       batch(() => {
+        // A server that sends every row whatever the scope says no count: it holds them all.
+        if (answer.heldBack !== null) {
+          setArchivedLeftOut(answer.heldBack);
+          setGlanceLeftOut(answer.glance);
+        }
+        const rows = listRows.snapshot(answer.rows, answer.at, answer.heldBack === null ? "all" : "open", answer.saved);
+        // The server's saved copy, right after its start: its check comes on the feed (rows, then rows_check).
+        // Should none come (no rows socket, a lost frame), read again: by then the server answers checked.
+        if (listRows.provisional) {
+          clearTimeout(savedCheck);
+          savedCheck = setTimeout(() => listRows.provisional && listReads.request(), SAVED_CHECK_MS);
+        }
+        if (listRows.held === "all") {
+          setArchivedLeftOut(null);
+          setGlanceLeftOut(null);
+        }
         noteLabelsRead([null], labels);
         setListHeld(landList(rows, value, at));
       });

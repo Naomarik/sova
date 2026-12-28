@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 774 |
+| Routes registered | 776 |
 | Routes a catalogue entry points at | 268 |
 | Catalogue entries | 346 |
 | Class: Peer protocol | 59 |
@@ -29,7 +29,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: A card view's own calls | 5 |
 | Class: An extension's own signal | 1 |
 | Class: Middleware and fallbacks | 2 |
-| Class: Left as is, by choice | 299 |
+| Class: Left as is, by choice | 301 |
 | Class: Page plumbing | 37 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
@@ -635,7 +635,7 @@ An extension's program telling Sova that its answer for one of its places change
 | `ALL /*` | full |
 | `ALL /api/*` | full |
 
-### Left as is, by choice (299)
+### Left as is, by choice (301)
 
 Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inventory/scan.ts`). A route there that a catalogue entry points at stays a command; the rest are not pending, and a new route there needs no entry.
 
@@ -872,6 +872,8 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `PUT /api/settings/keybindings` | admin |
 | `PUT /api/settings/memory` | admin |
 | `GET /api/settings/memory/options` | sessions |
+| `GET /api/settings/model-instructions` | sessions |
+| `PUT /api/settings/model-instructions` | admin |
 | `PUT /api/settings/models` | admin |
 | `GET /api/settings/models/check/fireworks` | sessions |
 | `POST /api/settings/models/check/fireworks` | admin |

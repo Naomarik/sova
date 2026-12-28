@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "order": 15,
+      "order": 16,
       "id": "summaries.model",
       "index": "- summaries.model: Summary line's model.",
       "reference": "Summary line's model (summaries.model): Which model writes the sidebar summary, and its fallback.\nWhere: ~a/topic-outline.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Summaries.\nPropose: {setting: \"sova\", id: \"summaries.model\", value: {primary: {backend, model}, fallback: {backend, model} | null}}\nNeeds the person's approval: never\nShows: chats started after.\nSpreads: no, it stays on this computer.",
@@ -17,7 +17,7 @@
       }
     },
     {
-      "order": 16,
+      "order": 17,
       "id": "summaries.limits",
       "index": "- summaries.limits: Summary time and budget limits.",
       "reference": "Summary time and budget limits (summaries.limits): Each summarizer's timeout and spending limit, in the order of the chain.\nWhere: ~a/topic-outline.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"summaries.limits\", value: [{timeoutMs?, maxBudgetUsd?}, …], one per summarizer}\nNeeds the person's approval: never\nShows: chats started after.\nSpreads: no, it stays on this computer.",
@@ -33,7 +33,7 @@
       }
     },
     {
-      "order": 17,
+      "order": 18,
       "id": "summaries.titles",
       "index": "- summaries.titles: Session titles.",
       "reference": "Session titles (summaries.titles): Whether Sova names sessions, how often, and with which model.\nWhere: ~s/session-titles-settings.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Summaries.\nPropose: {setting: \"sova\", id: \"summaries.titles\", value: {version: 1, enabled, intervalMinutes, quietMinutes, primary, fallback}}\nNeeds the person's approval: never\nShows: the sweep's next run.\nSpreads: no, it stays on this computer.",

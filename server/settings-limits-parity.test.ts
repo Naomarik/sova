@@ -76,6 +76,7 @@ const long = (n: number) => "x".repeat(n);
 const limits = await import("../shared/overseer-limits");
 const titleLimits = await import("../shared/session-title-limits");
 const providerLimitRules = await import("../shared/provider-limits");
+const instructionRules = await import("../shared/model-instructions");
 const accountLimits = await import("../shared/account-limits");
 const { firstIssue, problemOf } = await import("../shared/form-rules");
 /** A rule's edges: the values at it (taken) and just past it (refused). */
@@ -278,6 +279,11 @@ const LIMITS: Limit[] = [
     client: (v) => providerLimits.limitsProblem({ zai: String(v) }),
     server: (v) => putStatus("/api/settings/provider-limits", { limits: { zai: v } }),
   },
+  // Each box's rule names its model and is made for it (the form's field checks it: src/lib/settings-pages/models.ts).
+  ...instructionRules.INSTRUCTION_FIELDS.map((field): Limit => {
+    const rule = instructionRules.modelInstructionsRule("mock/m1", field);
+    return { ...ruled(rule), client: (v) => problemOf(rule, v), server: (v) => putStatus("/api/settings/model-instructions", { models: { "mock/m1": { [field]: v } } }) };
+  }),
   {
     ...ruled(accountLimits.LOGIN_NAME_RULE),
     // The rename box shows exactly its rule's sentence. A label the rule takes reaches the login lookup (404 for this unknown id); one it refuses is a 400 first.

@@ -7495,7 +7495,7 @@
       ]
     },
     "create-settings": {
-      "bytes": 2909,
+      "bytes": 2931,
       "tools": [
         {
           "name": "sova_settings",
@@ -7548,6 +7548,7 @@
                   "project.claude-login",
                   "models.policy",
                   "models.limits",
+                  "models.instructions",
                   "models.default",
                   "models.providers",
                   "models.image-fallback",

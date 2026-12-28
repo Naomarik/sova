@@ -100,6 +100,7 @@ import { agentRoot, stateRoot } from "./state-root";
 import { loginContextEnv, withoutLoginContext } from "./claude-login-context";
 import { markOwned, ownedWriteReading, recentForeignWriteAgeSec } from "./write-guard";
 import { inProjectForSession } from "./skill-descent";
+import { olderChatJobOfFile } from "./chat-job";
 import { agentCpu } from "./agent-cpu";
 import type { AgentCpuHold } from "../shared/agent-cpu";
 import { cpuStillUsed, SlowStartError, START_BUDGET_MS, type SlowStartDetail } from "./chat-runtime/start-budget";
@@ -666,7 +667,9 @@ export class ChatHostRouter {
     const folderRule = special ? null : await (await import("./projects/folder-rule")).folderRuleForSession(path);
     // Whether its folder is a project's, for every kind (a special chat in its own folder): its process has no engines to ask.
     const inProject = await inProjectForSession(path, special?.cwd ?? null);
-    link.send({ t: "open", id, path, force, ...(opening ? { opening } : {}), link: origin ? { origin, token: sovaToken() } : null, served, ...(special ? { special } : {}), ...(folderRule ? { folderRule } : {}), inProject });
+    // Sova's own from before a chat's file said so (its Setup chat, a verb playbook's run…): its process has no records to ask.
+    const sovaJob = special ? null : await olderChatJobOfFile(path, sessionId);
+    link.send({ t: "open", id, path, force, ...(opening ? { opening } : {}), link: origin ? { origin, token: sovaToken() } : null, served, ...(special ? { special } : {}), ...(folderRule ? { folderRule } : {}), inProject, ...(sovaJob ? { sovaJob: true as const } : {}) });
     const f: FrameOf<"opened"> = await answer;
     if (f.ok) return f.mirror;
     if (f.refusal) throw errorOfRefusal(f.refusal);

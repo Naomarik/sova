@@ -1,6 +1,6 @@
 // Run: pnpm test -- src/lib/models-live.test.ts
 // Settings → Models' live screen factory (src/lib/models-live.ts createModelsLive), the one code the component uses:
-// its two forms, the footer join, one read per route on open, the check actions and their model-list reloads, the
+// its three forms, the footer join, one read per route on open, the check actions and their model-list reloads, the
 // Fireworks poll, Try Again, Retry on the limits banner, the Add-a-key opener and the visit's temporary state reset
 // (desk 3). Driven over a fake server with plain cells and fake timers, so breaking any live call turns a test red.
 // Time (R6): 0.3 s fresh at load 40 (plain cells, fake timers, fake server; no app import).
@@ -64,6 +64,7 @@ function fakeServer() {
     claudeFail: null as { status: number; error: string } | null,
     policyPutFail: null as { status: number; error: string } | null,
     limitsPutFail: null as { status: number; error: string } | null,
+    instructionsFail: null as { status: number; error: string } | null,
   };
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   const t: Transport = async (path, req) => {
@@ -87,6 +88,10 @@ function fakeServer() {
       }
       if (s.limitsFail) return json({ error: s.limitsFail.error }, s.limitsFail.status);
       return json(s.limits);
+    }
+    if (path === "/api/settings/model-instructions") {
+      if (s.instructionsFail) return json({ error: s.instructionsFail.error }, s.instructionsFail.status);
+      return json({ models: {} });
     }
     if (path === "/api/models") {
       if (s.modelsGate) {
@@ -175,6 +180,7 @@ const OPEN_ROUTES = [
   "/api/claude/accounts",
   "/api/models",
   "/api/settings/accounts/keys",
+  "/api/settings/model-instructions",
   "/api/settings/models",
   "/api/settings/models/check",
   "/api/settings/models/check/fireworks",
@@ -185,7 +191,7 @@ const callList = (s: { calls: Call[] }) => s.calls.map((c) => `${c.method} ${c.p
 const openReadsOnly = (s: { calls: Call[] }, paths: readonly string[], what: string): void =>
   assert.deepEqual(callList(s), paths.map((p) => `GET ${p}`).sort(), what);
 
-test("live factory: open reads both forms, the model list, both checks, Accounts' keys and Claude logins, joins both forms, and clears the last visit's temporary state", async () => {
+test("live factory: open reads its three forms, the model list, both checks, Accounts' keys and Claude logins, joins the three forms, and clears the last visit's temporary state", async () => {
   const { s, timers, joined, live } = setup();
   modelsLiveState.setQuery("old");
   modelsLiveState.setOpened(["zai"]);
@@ -194,7 +200,7 @@ test("live factory: open reads both forms, the model list, both checks, Accounts
   modelsLiveState.setChecking(true);
   modelsLiveState.setFireworksChecking(true);
   await live.open();
-  assert.deepEqual(joined, ["Models", "Request limits"]);
+  assert.deepEqual(joined, ["Models", "Request limits", "Model instructions"]);
   openReadsOnly(s, OPEN_ROUTES, "open reads each route once, GET only, none extra");
   assert.equal(modelsLiveState.query(), "");
   assert.deepEqual(modelsLiveState.opened(), []);
@@ -365,7 +371,7 @@ test("the search and opened groups are this visit's state only: set, then cleare
 
 /** Request invariants per moment: one read per route on open, none while idle, fresh read + PUT per form on save, Check Now POST + list, Try Again, Retry. */
 test("request counts: open reads each route once, idle 0, save fresh-read+PUT per form, Check Now POST+list, Try Again, Retry", async () => {
-  // The routes open reads, once each: the model list, the policy, the limits, the model check and Fireworks' status,
+  // The routes open reads, once each: the model list, the policy, the limits, the instructions, the model check and Fireworks' status,
   // plus Accounts' keys and Claude logins (the two Accounts reads the page needs).
   const { s, timers, live } = setup();
   await live.open();
@@ -425,12 +431,13 @@ test("request counts: open reads each route once, idle 0, save fresh-read+PUT pe
   assert.equal(modelsLiveState.fireworks()?.checkedAt, NOW - 1000);
 });
 
-test("Try Again after a failed read redoes every read the screen does on open: both forms failed and one form failed, once per route", async () => {
+test("Try Again after a failed read redoes every read the screen does on open: every form failed and one form failed, once per route", async () => {
   const routes = OPEN_ROUTES;
-  // Both forms failed and the whole outage took the screen's own reads with them.
+  // Every form failed and the whole outage took the screen's own reads with them.
   const both = setup();
   both.s.policyFail = { status: 500, error: "policy down" };
   both.s.limitsFail = { status: 500, error: "limits down" };
+  both.s.instructionsFail = { status: 500, error: "instructions down" };
   both.s.modelsFail = { status: 500, error: "models down" };
   both.s.checkFail = { status: 500, error: "check down" };
   both.s.fireworksGetFail = { status: 500, error: "fireworks down" };
@@ -448,17 +455,19 @@ test("Try Again after a failed read redoes every read the screen does on open: b
   both.s.calls.length = 0;
   both.s.policyFail = null;
   both.s.limitsFail = null;
+  both.s.instructionsFail = null;
   both.s.modelsFail = null;
   both.s.checkFail = null;
   both.s.fireworksGetFail = null;
   both.s.keysFail = null;
   both.s.claudeFail = null;
   // Kit's failed-read banner Try Again (components/form/page.tsx tryAgainFailed): load() on every failed form.
-  for (const f of [both.live.policyForm, both.live.limitsForm]) if (f.loadError() !== null) void f.load();
+  for (const f of [both.live.policyForm, both.live.limitsForm, both.live.instructionsForm]) if (f.loadError() !== null) void f.load();
   await until(
     () =>
       both.live.policyForm.loaded() &&
       both.live.limitsForm.loaded() &&
+      both.live.instructionsForm.loaded() &&
       modelsLiveState.models() !== null &&
       modelsLiveState.check() !== null &&
       modelsLiveState.fireworks() !== null &&
@@ -472,7 +481,7 @@ test("Try Again after a failed read redoes every read the screen does on open: b
   assert.equal(modelsLiveState.check()?.provider, "ollama-cloud");
   assert.equal(modelsLiveState.fireworks()?.provider, "fireworks");
 
-  // Only the policy form failed: Try Again still reads every open read (the limits form too), once each.
+  // Only the policy form failed: Try Again still reads every open read (the other forms too), once each.
   const one = setup();
   one.s.policyFail = { status: 500, error: "policy down" };
   await one.live.open();

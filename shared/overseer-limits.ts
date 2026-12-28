@@ -3,6 +3,7 @@
  * (server/overseer-store.ts), so the form never sends what the server refuses and both say it in
  * the same words (shared/form-rules.ts).
  */
+import { EXTRA_PROMPT_MAX } from "./extra-prompt-max";
 import type { TextRule, WholeRule } from "./form-rules";
 import type { OverseerCaps, OverseerQuickAction, WorkerChoice } from "./protocol";
 import { latestClaude } from "../pi-config/extensions/claude-code/catalog.ts";
@@ -12,7 +13,7 @@ export const QUICK_ACTIONS_MAX = 12;
 export const NOTES_MAX = 8000;
 /** Past QUICK_ACTIONS_MAX: the form and the save say this. */
 export const TOO_MANY_QUICK_ACTIONS = `There can be at most ${QUICK_ACTIONS_MAX} quick actions.`;
-export const EXTRA_PROMPT_MAX = 8000;
+export { EXTRA_PROMPT_MAX };
 
 export const CAP_KEYS = ["createPerTurn", "promptsPerTurn", "archivesPerTurn", "concurrentSessions", "explorePerTurn", "linksPerTurn", "orgWritesPerTurn", "gatherPerTurn", "extRunsPerTurn"] as const satisfies readonly (keyof OverseerCaps)[];
 

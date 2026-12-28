@@ -3,6 +3,8 @@ import { BusyError } from "../chat-handle";
 import { OrgError } from "../org-error";
 import { OVERSEER_CARD_HEADER, OVERSEER_SENDER_HEADER, overseerCard, overseerSender } from "../overseer-sender";
 import { askedBy, askedThrough } from "../asked-by";
+import { jobThrough } from "../chat-job";
+import type { ChatJob } from "../harness/state-kinds";
 import { expectVerbsTurn, mergeRun, openOnboardRun, readRuntime, RuntimeRefusal, startOnboard, startRuntimeTick } from "./runtime";
 import { freshVerbsChat, openVerbsChat, overseerVerbsStart, readVerbsChat, type OverseerVerbsStart, type VerbsDeps } from "./verbs-chat";
 import { operatorEnvelopeOf, type OperatorBy } from "./spaces";
@@ -77,7 +79,7 @@ function liveSetupDeps(app: Hono<any>, c: Context): SetupDeps {
       }
     },
     // A plain chat in the folder, made without a first message, set to the Setup chat's mode and model; nothing sent.
-    startChat: async (cwd, title, model) => plainChat(app, c, cwd, "", title, { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, model, "The Setup chat"),
+    startChat: async (cwd, title, model) => plainChat(app, c, "setup", cwd, "", title, { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, model, "The Setup chat"),
     // Out of view: drawn as one line that opens it (§app.project-setup/chat).
     note: async (path, text) => (await (await import("../chat-handle")).acquireChatHandle(path)).appendNote(SETUP_NOTE, text),
     send: async (path, text) => void (await (await (await import("../chat-handle")).acquireChatHandle(path)).deliverToAgent(text)),
@@ -103,9 +105,9 @@ async function removeEmptyRun(pid: string, sessionId: string, branch: string): P
 }
 
 /** A plain chat in `cwd`, titled and set to `mode` and the model, then sent `text` (none when empty): the Setup chat's and
-    a carry-on Project verbs chat's way to start in an earlier run's folder. `who` names it in the refusal when it can't be made; `c`: who asked for it. */
-async function plainChat(app: Hono<any>, c: Context | undefined, cwd: string, text: string, title: string, mode: import("../../shared/project-overseer").ProjectCodingMode, model?: { model: string; thinking?: string }, who = "The chat"): Promise<{ id: string; path: string }> {
-  const res = await app.request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd }) }, askedThrough(c));
+    a carry-on Project verbs chat's way to start in an earlier run's folder. `who` names it in the refusal when it can't be made; `c`: who asked for it; `job`: which of the two it is, kept in its file. */
+async function plainChat(app: Hono<any>, c: Context | undefined, job: ChatJob, cwd: string, text: string, title: string, mode: import("../../shared/project-overseer").ProjectCodingMode, model?: { model: string; thinking?: string }, who = "The chat"): Promise<{ id: string; path: string }> {
+  const res = await app.request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd }) }, jobThrough(job, askedThrough(c)));
   const json = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
   if (res.status === 500 && json?.error) throw new OrgError(json.error, 500);
   if (res.status !== 201 || !json?.id || !json.path) throw new RuntimeRefusal(`${who} didn't start: ${json?.error ?? `HTTP ${res.status}`}`, 409);
@@ -153,7 +155,7 @@ function liveVerbsDeps(app: Hono<any>, c?: Context): VerbsDeps {
     startChat: async (pid, run, cwd, text, title, model) => {
       const b = await buildData(pid, run);
       const mode = await carryOnMode(b?.data?.mode);
-      return plainChat(app, c, cwd, text, title, mode, model);
+      return plainChat(app, c, "verbs", cwd, text, title, mode, model);
     },
     archive: archiveChat,
     live: async (path) => {

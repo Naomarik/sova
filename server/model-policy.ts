@@ -3,6 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { agentRoot } from "./state-root";
 import type { ModelPolicy } from "../shared/protocol";
 import { namedModel, providerWord } from "../shared/fireworks";
+import { isModelRef } from "../shared/model-instructions";
 import { inForce } from "../shared/settings/in-force";
 import type { InForceOf } from "../shared/settings-kit/read-point";
 import { MODELS } from "../shared/settings/models";
@@ -50,7 +51,7 @@ const cleanList = (value: unknown, kind: "provider" | "model"): string[] | null 
     if (typeof entry !== "string") return null;
     const v = entry.trim().toLowerCase();
     if (!v) continue; // blank entries are nothing, not an error
-    if (kind === "provider" ? v.includes("/") : !v.includes("/")) return null;
+    if (isModelRef(v) !== (kind === "model")) return null;
     if (!out.includes(v)) out.push(v);
   }
   if (out.length > MAX_ENTRIES) return null;

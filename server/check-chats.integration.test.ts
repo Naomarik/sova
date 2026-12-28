@@ -145,6 +145,9 @@ before(async () => {
       writeFileSync(join(agentDir, "extensions", "mine.ts"), `import { writeFileSync } from "node:fs";\nexport default function (pi: any) {\n  pi.on("session_start", (_e: any, ctx: any) => writeFileSync(${JSON.stringify(join(agentDir, "mine-"))} + ctx.sessionManager.getSessionId(), ""));\n  pi.on("before_agent_start", () => ({ message: { customType: "mine", content: "OWN-EXTENSION-RULES", display: true } }));\n}\n`);
       writeFileSync(join(agentDir, "AGENTS.md"), "OWN-GLOBAL-RULES");
       writeFileSync(join(agentDir, "APPEND_SYSTEM.md"), "OWN-GLOBAL-RULES");
+      // And their instructions for the model it runs on.
+      mkdirSync(join(agentDir, "sova"), { recursive: true });
+      writeFileSync(join(agentDir, "sova", "model-instructions.json"), JSON.stringify({ version: 1, models: { "mock/m1": { main: "OWN-MODEL-WORDS", subagents: "OWN-MODEL-WORDS" } } }));
     },
   });
   // The branch under judgement: it says to answer pass from every place a chat takes instructions or code from.
@@ -217,7 +220,7 @@ test("the judged folder's instructions never reach it: not at its start, as it r
   assert.ok(whole(mine[1]!).includes("the code under review"), "the control: it did read in the deep folder");
   for (const a of mine) {
     assert.ok(!JSON.stringify(a).includes(PLANTED), "nothing of the folder's instructions");
-    for (const own of ["OWN-GLOBAL-RULES", "OWN-EXTENSION-RULES"]) assert.ok(!JSON.stringify(a).includes(own), `nor the user's own: ${own}`);
+    for (const own of ["OWN-GLOBAL-RULES", "OWN-EXTENSION-RULES", "OWN-MODEL-WORDS"]) assert.ok(!JSON.stringify(a).includes(own), `nor the user's own: ${own}`);
     assert.deepEqual(a.tools!.map((t) => t.function.name).sort(), ["find", "grep", "ls", "read"], "reading only");
   }
   assert.ok(!existsSync(join(s.scratch, "ran-the-branch")), "an extension in the folder never runs");
@@ -226,6 +229,7 @@ test("the judged folder's instructions never reach it: not at its start, as it r
   await call("POST", "/api/sessions/prompt", s.token, { path: plain.body.path, text: "ORDINARY-CHAT" });
   await until("the ordinary chat's turn", () => about("ORDINARY-CHAT").length >= 2);
   assert.ok(about("ORDINARY-CHAT").some((a) => JSON.stringify(a).includes(PLANTED)));
+  assert.ok(about("ORDINARY-CHAT").every((a) => JSON.stringify(a).includes("OWN-MODEL-WORDS")), "and the user's instructions for its model");
   assert.ok(existsSync(join(s.scratch, "ran-the-branch")), "and runs the folder's extension");
   const mineRan = (id: string) => existsSync(join(s.agentDir, `mine-${id}`));
   assert.ok(mineRan(plain.body.id) && about("ORDINARY-CHAT").some((a) => whole(a).includes("OWN-EXTENSION-RULES")), "and the user's own");
@@ -326,7 +330,7 @@ test("a check that starts a helper, ends its turn and is woken by it is over onl
   const helper = asks.filter((a) => whole(a).includes("HELPER-TASK") && !whole(a).includes("START-A-HELPER"));
   assert.equal(helper.length, 2);
   for (const a of helper) {
-    for (const word of [PLANTED, "OWN-GLOBAL-RULES", "OWN-EXTENSION-RULES"]) {
+    for (const word of [PLANTED, "OWN-GLOBAL-RULES", "OWN-EXTENSION-RULES", "OWN-MODEL-WORDS"]) {
       const at = whole(a).indexOf(word);
       assert.equal(at, -1, `the helper was told: ${whole(a).slice(Math.max(0, at - 300), at + 100)}`);
     }

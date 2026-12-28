@@ -112,10 +112,10 @@ export function checkHelperExtensions(extensions: readonly string[], own: (path:
   });
 }
 
-/** A helper's spec cut to a check chat without `remove`, at any depth: its tools, no MCP server, its marks, nothing of a
+/** A helper's spec cut to a check chat without `remove`, at any depth: its tools, no MCP server, none of the user's own words for its model, its marks, nothing of a
     worktree's own config, and no command or edit without the sandbox. Throws what can't be cut. */
 export function checkHelperSpec(given: WorkerSpec, remove: readonly Removable[]): WorkerSpec {
-  const { check: _given, mcp: _servers, ...spec } = given;
+  const { check: _given, mcp: _servers, modelInstructions: _words, ...spec } = given;
   if (spec.agentDir !== null) throw new Error("A check chat's helper never runs on a worktree's own config. Nothing was started.");
   const builtins = (spec.builtins ?? WORKER_BUILTIN_TOOLS).filter((t) => checkToolAllowed(t, remove));
   if (builtins.some((t) => !READING_TOOLS.includes(t)) && spec.flags.sandbox !== "on") throw new Error("A check chat's helper with the shell or the edit tools runs only with its sandbox On. Nothing was started.");

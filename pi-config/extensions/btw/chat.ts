@@ -9,7 +9,8 @@
  * read-only tools (read/grep/find/ls: it reads and answers, never runs or changes anything), the
  * worker marker (so Sova keeps its session out of every list), the main chat's sandbox while that is
  * on (`btwSandboxLaunch`) and `./child.ts`, which replaces the system prompt with the one the parent
- * wrote to a file: the main thread's prompt plus the aside instructions. The file lives in the thread's run directory (0700,
+ * wrote to a file: the main thread's prompt, less its host's block for that thread alone, plus the aside
+ * instructions. The file lives in the thread's run directory (0700,
  * file 0600) and goes when the chat is stopped. Node built-ins and the host's types only.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";

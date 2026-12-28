@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "order": 18,
+      "order": 19,
       "id": "decisions",
       "index": "- decisions: Decisions. Grant: It sends session content to a provider.",
       "reference": "Decisions (decisions): The opt-in classifier that flags sessions needing you. Its key is never on a card: it stays on Settings → Decisions.\nWhere: ~s/decisions.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Decisions.\nPropose: {setting: \"sova\", id: \"decisions\", value: {version: 1, jev, fallback, features, exclusions, neverSendTui}}\nNeeds the person's approval: It sends session content to a provider.\nShows: next check.\nSpreads: no, it stays on this computer.",

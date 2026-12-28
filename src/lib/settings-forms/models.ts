@@ -1,7 +1,9 @@
+import type { ModelInstructions } from "../../../shared/model-instructions";
 import type { ProviderLimits, ProviderLimitsInfo } from "../../../shared/provider-limits";
 import type { FormRead, FormSpec, ScreenForm, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import type { ScreenFormOptions } from "../settings-kit/form";
 import { MODELS } from "../../../shared/settings/models";
+import { changedInstructions, type InstructionTexts } from "../model-instructions";
 import { cacheModelPolicy, rebasePolicy, samePolicy, type ModelPolicy } from "../model-policy";
 import { modelsData, modelsLiveState } from "../models-state";
 import { limitsDraftOf, limitsOfDraft, rebaseLimits, sameLimits } from "../provider-limits";
@@ -11,12 +13,14 @@ import { readRoute, route } from "../settings-kit/http";
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(MODELS);
 
-/** Settings → Models' two staged routes: the model policy (four lists) and the request limits (a record). */
+/** Settings → Models' three staged routes: the model policy (four lists), the request limits and the instructions (a record each). */
 export const MODEL_POLICY_ROUTE = "/api/settings/models";
 export const PROVIDER_LIMITS_ROUTE = "/api/settings/provider-limits";
+export const MODEL_INSTRUCTIONS_ROUTE = "/api/settings/model-instructions";
 
 type PolicyIds = "models.providers-off" | "models.models-off" | "models.subagent-providers-off" | "models.subagent-models-off";
 type LimitIds = "models.request-limits";
+type InstructionIds = "models.instructions";
 
 /** The policy file's four lists as the two forms' values. */
 export const policyValuesOf = (p: ModelPolicy): Values<PolicyIds> => ({
@@ -115,6 +119,44 @@ export const MODELS_LIMITS_FORM: FormSpec<LimitIds> & { readonly screen: "models
   write: writeLimits,
 };
 
+/** As the limits' reads above: the read before the latest is what the draft was edited from. */
+const priorInstructions = new WeakMap<Transport, InstructionTexts>();
+const latestInstructions = new WeakMap<Transport, InstructionTexts>();
+
+async function readInstructions(t: Transport): Promise<FormRead<InstructionIds>> {
+  const { models } = await readRoute<ModelInstructions>(t, MODEL_INSTRUCTIONS_ROUTE);
+  const previous = latestInstructions.get(t);
+  if (previous) priorInstructions.set(t, previous);
+  latestInstructions.set(t, models);
+  return { values: { "models.instructions": models } };
+}
+
+/**
+ * Only the texts the person changed (PUT /api/settings/model-instructions is a patch by field), so one a linked
+ * computer's sync wrote meanwhile stays.
+ */
+async function writeInstructions(t: Transport, next: Values<InstructionIds>, fresh: FormRead<InstructionIds>): Promise<WriteAnswer<InstructionIds>> {
+  const base = priorInstructions.get(t) ?? fresh.values["models.instructions"];
+  const a = await route<ModelInstructions>(t, MODEL_INSTRUCTIONS_ROUTE, { method: "PUT", body: changedInstructions(base, next["models.instructions"]) });
+  if (!a.ok) {
+    // The draft is still an edit of `base`: the save's own read is not what the next save compares with.
+    latestInstructions.set(t, base);
+    return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
+  }
+  latestInstructions.set(t, a.body.models);
+  return { ok: true, read: { values: { "models.instructions": a.body.models } } };
+}
+
+/** Settings → Models' instructions form (the footer's "Model instructions"): each box a part of one record. */
+export const MODELS_INSTRUCTIONS_FORM: FormSpec<InstructionIds> & { readonly screen: "models" } = {
+  screen: "models",
+  label: "Model instructions",
+  save: "staged",
+  settings: ["models.instructions"],
+  read: readInstructions,
+  write: writeInstructions,
+};
+
 /**
  * The screen's form options, shared by the page and R1 (ScreenFormOptions): while the limits file can't be read
  * (a 200 carrying its error), every At once box is off with the screen's own reason, so nothing can be staged and
@@ -126,4 +168,4 @@ export const MODELS_FORM_OPTIONS: ScreenFormOptions = (spec) => {
 };
 
 /** Settings → Models' forms (shared/settings-kit/field.ts `ScreenForm`). */
-export const FORMS: readonly ScreenForm<"models">[] = [MODELS_POLICY_FORM, MODELS_LIMITS_FORM];
+export const FORMS: readonly ScreenForm<"models">[] = [MODELS_POLICY_FORM, MODELS_LIMITS_FORM, MODELS_INSTRUCTIONS_FORM];

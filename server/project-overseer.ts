@@ -147,6 +147,8 @@ import { appendHistory, recordKept, setSettingsDeps } from "./project-settings";
 import type { SettingsBy, SettingsHistoryRow } from "../shared/project-settings";
 import { putOverseerMemorySwitch } from "./memory/routes";
 import { carriedBranch, expectCarry } from "./draft-carry";
+import { expectJob } from "./chat-job";
+import type { ChatJob } from "./harness/state-kinds";
 
 /**
  * The project overseer (§app/project-overseer): one special session per project. Like the
@@ -1130,6 +1132,8 @@ async function startCodingSession(
     /** An Overseer's start (§app.project-overseer/confirm-brief): unless the operator already agreed what to build, its
         first prompt asks them to confirm the brief first (with align on in its mode). Absent: the brief as given. */
     overseerBrief?: { alreadyAgreed: boolean };
+    /** The job of Sova's own it is started for, when its build's kind doesn't say (the Setup chat's). */
+    job?: ChatJob;
     /** Whoever asked for it: its starter. Absent: nobody did just now (an overseer, the assistant), and none is recorded. */
     asked?: AskedBy;
   },
@@ -1159,6 +1163,7 @@ async function startCodingSession(
   // A Build from a conversation's draft: its worktree gets the draft when it is cut (server/draft-carry.ts).
   const carry = typeof input.extra?.conversationDraft === "string" ? input.extra.conversationDraft : null;
   if (carry) expectCarry(sessionId, project.root, carry);
+  const forgetJob = input.job ? expectJob(sessionId, input.job) : () => {};
   const envelope = input.envelope ?? projectEnvelope(projectId, { by: "operator", attended: true, ...(input.via ? { via: input.via } : {}) });
   // F21: the project's builds as their runtimes stand now (a turn running, workers), so the at-once cap counts them.
   await syncProjectBuilds(projectId);
@@ -1189,6 +1194,7 @@ async function startCodingSession(
   } catch (err) {
     if (title) setSessionTitle(sessionId, null);
     if (carry) carriedBranch(sessionId);
+    forgetJob();
     throw err;
   }
   if (out.held) {
@@ -1239,7 +1245,7 @@ export function startOnboardSession(
  * playbook region stays the Project verbs playbook's.
  */
 export function startSetupSession(projectId: string, input: { prompt: string; title: string; model: string; thinking: string; mode: ProjectCodingMode; envelope?: Envelope; asked?: AskedBy }): Promise<StartedCoding> {
-  return startCodingSession(projectId, { ...input, kind: "operator-coding" });
+  return startCodingSession(projectId, { ...input, kind: "operator-coding", job: "setup" });
 }
 
 /** Where a session runs in its worktree: the folder asked for, inside it, when it exists there. */

@@ -26,6 +26,7 @@ export const SERVER_SRC_IMPORTS: readonly string[] = [
   "src/lib/key-bindings.ts",
   "src/lib/mesh-resync.ts",
   "src/lib/message.ts",
+  "src/lib/model-names.ts",
   "src/lib/ollama-usage.ts",
   "src/lib/outside-sova.ts",
   "src/lib/perf.ts",

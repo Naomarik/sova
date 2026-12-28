@@ -459,6 +459,7 @@
    "settings:sova/session-profiles.json": "profiles",
    "settings:model-favorites.json": "models",
    "settings:model-policy.json": "models",
+   "settings:sova/model-instructions.json": "models",
    "settings:provider-limits.json": "models",
    "settings:mode.json": "modes",
    "settings:subagent-profiles.json": "workers",

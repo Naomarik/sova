@@ -67,9 +67,10 @@ test("what a spawn may ask for in a check chat, field by field", async () => {
 
 test("a helper is cut to what the check chat has, and runs no command outside a sandbox", async () => {
   const h = hosted(["workers"]);
-  await h.start({ builtins: null, mcp: { v: 1, servers: [] }, check: { remove: [] } });
+  await h.start({ builtins: null, mcp: { v: 1, servers: [] }, check: { remove: [] }, modelInstructions: "the user's" });
   assert.deepEqual(h.got[0]!.builtins, ["read", "grep", "find", "ls"]);
   assert.equal("mcp" in h.got[0]!, false);
+  assert.equal("modelInstructions" in h.got[0]!, false, "none of the user's own words for its model");
   assert.deepEqual(h.got[0]!.check, { remove: REMOVABLE.filter((r) => r !== "workers") });
   await assert.rejects(h.start({ agentDir: join(judged, ".agent") }), /worktree's own config/);
   const shell = hosted([...REMOVABLE]);

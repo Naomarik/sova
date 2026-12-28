@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "order": 8,
+      "order": 9,
       "id": "workers.priority",
       "index": "- workers.priority: Worker priority. Spreads by sync.",
       "reference": "Worker priority (workers.priority): How far workers are lowered so they don't starve the machine: 0 is not at all, 19 the lowest. SOVA_WORKER_NICE wins when it is set.\nWhere: ~s/settings.json (workerNice) (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"workers.priority\", value: a whole number, 0–19}\nNeeds the person's approval: never\nShows: next worker.\nSpreads: to the person's other computers, when sync is on.",
@@ -17,7 +17,7 @@
       }
     },
     {
-      "order": 10,
+      "order": 11,
       "id": "workers.profiles",
       "index": "- workers.profiles: Subagent profiles. Spreads by sync.",
       "reference": "Subagent profiles (workers.profiles): The named sets of worker models, and their routing, team and reviewer sections.\nWhere: ~a/subagent-profiles.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Profiles (a profile's Models part).\nPropose: {setting: \"sova\", id: \"workers.profiles\", value: the whole library, as settings.subagents.get shows it}\nNeeds the person's approval: never\nShows: each chat on that profile, from its next turn.\nSpreads: to the person's other computers, when sync is on.",
@@ -33,7 +33,7 @@
       }
     },
     {
-      "order": 11,
+      "order": 12,
       "id": "workers.default-profile",
       "index": "- workers.default-profile: Default subagent profile.",
       "reference": "Default subagent profile (workers.default-profile): Which subagent profile new chats on this device start with.\nWhere: ~a/subagent-profiles-default.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Profiles (Make Default).\nPropose: {setting: \"sova\", id: \"workers.default-profile\", value: a profile's id}\nNeeds the person's approval: never\nShows: next new chat.\nSpreads: no, it stays on this computer.",

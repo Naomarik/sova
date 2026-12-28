@@ -1,6 +1,6 @@
 /**
- * Settings → Models' live screen in one DOM-free factory (desk 2 V4; the Notifications N3 / Summaries pattern): the two
- * forms, the declared check actions, the reads on open (policy, limits, model list, both checks, Accounts' key rows
+ * Settings → Models' live screen in one DOM-free factory (desk 2 V4; the Notifications N3 / Summaries pattern): the three
+ * forms, the declared check actions, the reads on open (policy, limits, instructions, model list, both checks, Accounts' key rows
  * and Claude logins), the Check Now presses, the Fireworks check's poll and the visit's temporary state. The component
  * calls it with the page's transport, Solid cells and Accounts' opener; the tests call it with a fake server and plain
  * cells. Every write outside the forms is guarded by the visit's generation, so a late answer never lands after the
@@ -9,14 +9,15 @@
 import type { ClaudeAccountsInfo, FireworksCheckStatus, ModelCheckStatus, ModelInfo, ProviderKeysInfo } from "../../shared/protocol";
 import type { ActionBinding, FormBinding, FormSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { MODELS } from "../../shared/settings/models";
+import { rebaseInstructions, type InstructionTexts } from "./model-instructions";
 import { awaitingFirstCheck, CHECK_START_MS, checkNowBlocked } from "./fireworks-check";
 import { loadModels } from "./models";
 import { modelsData, modelsLiveState, type ModelsData } from "./models-state";
 import { joinFooter } from "./settings-draft";
-import { MODELS_LIMITS_FORM, MODELS_POLICY_FORM } from "./settings-forms/models";
+import { MODELS_INSTRUCTIONS_FORM, MODELS_LIMITS_FORM, MODELS_POLICY_FORM } from "./settings-forms/models";
 import { createAction } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
-import { createForm } from "./settings-kit/form";
+import { createForm, same } from "./settings-kit/form";
 import { readRoute, route } from "./settings-kit/http";
 
 const OLLAMA_CHECK = "/api/settings/models/check";
@@ -26,7 +27,7 @@ const FIREWORKS_CHECK = "/api/settings/models/check/fireworks";
 export interface ModelsLiveDeps {
   transport: Transport;
   cells: Cells;
-  /** Called with each of the screen's two forms (default: joinFooter, the footer's save-all and close-hold). */
+  /** Called with each of the screen's three forms (default: joinFooter, the footer's save-all and close-hold). */
   join?: (form: FormBinding<any>) => void;
   /** Read the model list (default: GET /api/models, also handed to the app's shared model-list cache). */
   readModels?: (t: Transport) => Promise<ModelInfo[]>;
@@ -47,6 +48,8 @@ export interface ModelsLiveDeps {
 export interface ModelsSource extends ModelsData {
   setQuery(q: string): void;
   toggleProvider(provider: string): void;
+  /** Open or close one model's Instructions, by its ref. */
+  toggleInstructions(ref: string): void;
   /** Press Ollama Cloud's Check Now (the declared action models.check-ollama). */
   checkOllama(): void;
   /** Press Fireworks' Check Now (the declared action models.check-fireworks). */
@@ -69,6 +72,7 @@ export interface ModelsSource extends ModelsData {
 export interface ModelsLive {
   policyForm: FormBinding<any>;
   limitsForm: FormBinding<any>;
+  instructionsForm: FormBinding<any>;
   checkOllamaAction: ActionBinding;
   checkFireworksAction: ActionBinding;
   source: ModelsSource;
@@ -83,6 +87,42 @@ export interface ModelsLive {
 /** The Fireworks check's findings as a comparable string (the poll answers whether the model list must be read again). */
 const findingsOf = (s: FireworksCheckStatus | null | undefined): string =>
   s ? JSON.stringify([s.hasKey, s.checkedAt, s.models.map((m) => [m.ref, m.state])]) : "";
+
+const WHICH_FORMS = ["policy", "limits", "instructions"] as const;
+type WhichForm = (typeof WHICH_FORMS)[number];
+
+/**
+ * The model list as read, each model that hasn't changed the very object it was: the list draws a row per object, and a
+ * check that lands while someone types in a model's Instructions must not take the box from under them.
+ */
+export function keptModels(before: readonly ModelInfo[], now: readonly ModelInfo[]): readonly ModelInfo[] {
+  const known = new Map(before.map((m) => [m.ref, m]));
+  return now.map((m) => {
+    const was = known.get(m.ref);
+    return was && same(was, m) ? was : m;
+  });
+}
+
+/**
+ * The instructions form, its load keeping only what the person changed: the kit holds the record as one value, so an
+ * edit of one model's text would else keep every other model's as it was read before (one a linked computer's sync wrote
+ * since would read as an edit, and a save would undo it).
+ */
+function keepingEdits(form: FormBinding<any>): FormBinding<any> {
+  const field = form.field("models.instructions" as never) as unknown as { value(): InstructionTexts | undefined; saved(): InstructionTexts | undefined; pick(v: InstructionTexts): void };
+  const load = form.load;
+  return Object.assign(form, {
+    load: async (): Promise<void> => {
+      const base = field.saved();
+      await load();
+      const fresh = field.saved();
+      const draft = field.value();
+      if (!base || !fresh || !draft || fresh === base || same(draft, fresh)) return;
+      const next = rebaseInstructions(draft, base, fresh);
+      if (!same(next, draft)) field.pick(next);
+    },
+  });
+}
 
 /** Settings → Models' live screen, in one factory. */
 export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
@@ -106,9 +146,11 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
   let opening = false;
   let retryScheduled = false;
   let inRetryBurst = false;
-  const retryForms = new Set<"policy" | "limits">();
+  const retryForms = new Set<WhichForm>();
   let policyForm!: FormBinding<any>;
   let limitsForm!: FormBinding<any>;
+  let instructionsForm!: FormBinding<any>;
+  const formOf = (which: WhichForm): FormBinding<any> => ({ policy: policyForm, limits: limitsForm, instructions: instructionsForm })[which];
 
   /**
    * Reads the screen's own state on open (the model list, both checks, Accounts' key rows and Claude logins). The
@@ -128,10 +170,10 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
   /**
    * Desk rule (Try Again after a failed read redoes EVERY read the screen does on open): Kit's failed-read banner
    * Try Again calls load() on every failed form. A form read that is a retry (its last read failed, outside open())
-   * schedules one burst that reads the screen again: the other form (if Kit didn't already start it in the same
+   * schedules one burst that reads the screen again: the other forms (if Kit didn't already start it in the same
    * synchronous loop) and the screen's own five reads, exactly once each.
    */
-  const scheduleRetry = (which: "policy" | "limits"): void => {
+  const scheduleRetry = (which: WhichForm): void => {
     if (inRetryBurst) return;
     retryForms.add(which);
     if (retryScheduled) return;
@@ -144,8 +186,7 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
       if (closed || g !== generation) return;
       inRetryBurst = true;
       try {
-        if (!pending.has("policy") && !policyForm.saving()) void policyForm.load();
-        if (!pending.has("limits") && !limitsForm.saving()) void limitsForm.load();
+        for (const other of WHICH_FORMS) if (!pending.has(other) && !formOf(other).saving()) void formOf(other).load();
       } finally {
         inRetryBurst = false;
       }
@@ -154,10 +195,10 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
   };
 
   /** A form's spec with its read wrapped: a failed read's Try Again starts the screen-wide re-read burst. */
-  const retrying = (base: FormSpec<any>, which: "policy" | "limits"): FormSpec<any> => ({
+  const retrying = (base: FormSpec<any>, which: WhichForm): FormSpec<any> => ({
     ...base,
     read: async (t) => {
-      const binding = which === "policy" ? policyForm : limitsForm;
+      const binding = formOf(which);
       if (!opening && !inRetryBurst && !binding.saving() && binding.loadError() !== null) scheduleRetry(which);
       return base.read(t);
     },
@@ -165,10 +206,10 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
 
   policyForm = createForm(retrying(MODELS_POLICY_FORM, "policy"), transport, cells, formOptions(MODELS_POLICY_FORM));
   limitsForm = createForm(retrying(MODELS_LIMITS_FORM, "limits"), transport, cells, formOptions(MODELS_LIMITS_FORM));
-  forms = [policyForm, limitsForm];
+  instructionsForm = keepingEdits(createForm(retrying(MODELS_INSTRUCTIONS_FORM, "instructions"), transport, cells));
+  forms = [policyForm, limitsForm, instructionsForm];
   const join = deps.join ?? joinFooter;
-  join(policyForm);
-  join(limitsForm);
+  for (const form of forms) join(form);
 
   const readModels =
     deps.readModels ??
@@ -185,7 +226,7 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
     state.setModelsLoading(true);
     try {
       const list = await readModels(transport);
-      if (g === generation) state.setModels(list);
+      if (g === generation) state.setModels(keptModels(state.models() ?? [], list));
     } catch {
       // A list that can't be read keeps whatever was shown; the checks' own lines say what they know.
     } finally {
@@ -344,6 +385,10 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
       const list = state.opened();
       state.setOpened(list.includes(provider) ? list.filter((p) => p !== provider) : [...list, provider]);
     },
+    toggleInstructions: (ref) => {
+      const list = state.instructionsOpen();
+      state.setInstructionsOpen(list.includes(ref) ? list.filter((r) => r !== ref) : [...list, ref]);
+    },
     checkOllama: () => void checkOllamaAction.press(() => Promise.resolve(false)),
     checkFireworks: () => void checkFireworksAction.press(() => Promise.resolve(false)),
     refreshFireworks: async () => {
@@ -390,6 +435,7 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
   return {
     policyForm,
     limitsForm,
+    instructionsForm,
     checkOllamaAction,
     checkFireworksAction,
     source,
@@ -402,10 +448,10 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
       resetVisit();
       opening = true;
       try {
-        // The seven reads on open: the two forms' routes (policy, limits) and the screen's five (the model list,
+        // The eight reads on open: the three forms' routes (policy, limits, instructions) and the screen's five (the model list,
         // both checks, Accounts' key rows and Claude logins). One read each, once per open (master's 6 GETs = the
         // same five route kinds plus a duplicate /api/models reload Fireworks' first read makes).
-        await Promise.all([policyForm.load(), limitsForm.load(), readScreen(g)]);
+        await Promise.all([...forms.map((form) => form.load()), readScreen(g)]);
       } finally {
         opening = false;
       }

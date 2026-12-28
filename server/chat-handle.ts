@@ -108,6 +108,7 @@ export {
   assertNotLive,
   currentLinkOrigin,
   openKindOf,
+  sovasOwnJobOfFile,
   recordConfigFailure,
   takeOpeningChoice,
   busyRefusal,

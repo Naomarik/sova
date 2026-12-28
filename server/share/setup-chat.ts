@@ -5,7 +5,7 @@ import { SHARE_PORT_DEFAULT, type FrontGuide, type PublicLinksFile, type SetupCh
 import { localRequest } from "../mesh/proxy";
 import { yourClickRefusal } from "../page-only";
 import { readPublicLinks } from "../public-links";
-import { stateRoot } from "../state-root";
+import { publicLinksFolder } from "../chat-job";
 import { accountGuide, frontGuide } from "./front";
 
 /**
@@ -117,7 +117,7 @@ export async function setupChatRoute(c: Context, deps: SetupChatDeps): Promise<R
   const model = body?.model;
   if (model !== undefined && (typeof model !== "string" || !MODEL.test(model) || model.length > 200)) return c.json({ error: 'model is "provider/model"' }, 400);
   const opt = option as SetupChatOption;
-  const dir = join(stateRoot(), "public-links-setup", opt);
+  const dir = join(publicLinksFolder(), opt);
   mkdirSync(dir, { recursive: true });
   const tmp = join(dir, `AGENTS.md.${process.pid}.tmp`);
   writeFileSync(tmp, setupBrief(opt));

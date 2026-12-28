@@ -34,7 +34,7 @@ const branch = (...e: Partial<HEntry>[]): HEntry[] => e.map((x, i) => ({ id: `e$
 const deps = (o: Partial<ContextViewDeps> = {}): ContextViewDeps => ({
   setup: async () => setup,
   held: async () => ({
-    sections: { preamble: "You are pi.", tools: "- read", rules: "- Be concise", docs: "Pi docs here", project_context: "files…", skills: "skills…", mode: "# Mode: delegate", cwd: "/w" },
+    sections: { preamble: "You are pi.", tools: "- read", rules: "- Be concise", docs: "Pi docs here", project_context: "files…", skills: "skills…", mode: "# Mode: delegate", cwd: "/w", model_instructions: "Answer in Dutch." },
     tools: [{ name: "read", description: "Read a file.", parameters: params, source: "builtin" }],
     loader: null,
   }),
@@ -60,7 +60,7 @@ test("a held chat: files and skills with switched-off rows left out, the mode, t
   // A skill is offered, not loaded: it costs its listing, far less than its file.
   assert.ok(v.skills[0]!.tokens > 0 && v.skills[0]!.tokens < 100);
   assert.deepEqual(v.mode, { id: "section:mode", label: "Mode", text: "# Mode: delegate", tokens: 4 });
-  assert.deepEqual(v.rules.map((p) => p.label), ["Preamble", "Tool list", "Rules", "Pi docs", "Working folder"]);
+  assert.deepEqual(v.rules.map((p) => p.label), ["Preamble", "Tool list", "Rules", "Pi docs", "Working folder", "Model instructions"]);
   assert.equal(v.tools.length, 1);
   assert.deepEqual(JSON.parse(v.tools[0]!.text!), { name: "read", description: "Read a file.", parameters: params });
   assert.equal(v.tools[0]!.tokens, Math.ceil(("Read a file." + JSON.stringify(params)).length / 4));

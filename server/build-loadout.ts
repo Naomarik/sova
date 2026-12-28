@@ -13,6 +13,7 @@ import { hostOf, isOrgHostOpen, onOrgChange, onOrgHostOpened, openEngineIds, typ
 import type { Envelope } from "./org-envelope";
 import { canonicalPath } from "./paths";
 import { carryOnCut } from "./draft-carry";
+import { jobKept, jobOfBuild, jobSeed } from "./chat-job";
 import { projectOf, projectOverseerPaths, readPoState } from "./project-overseer-store";
 import { buildSid, engineOf, projectHost } from "./projects/spaces";
 import type { CodingModeSwitch, ProjectCodingMode } from "../shared/project-overseer";
@@ -30,7 +31,7 @@ import { addWebSession } from "./web-sessions";
 import { worktreesOf } from "./worktrees-state";
 import { forgetBuildWorktrees, rememberBuildWorktree, rememberedBuildWorktree } from "./build-worktree-paths";
 import { markOwned } from "./write-guard";
-import { asksToConfirmBrief } from "./project-coding-mode";
+import { asksToConfirmBrief, PLAYBOOK_RUN_KINDS } from "./project-coding-mode";
 
 /**
  * A project's coding sessions (builds) on the build statechart (`build/<p>/<sid>`, design §3.8;
@@ -322,7 +323,11 @@ export const cutTreeEntry = (w: WorktreeRecord, sessionId: string, at = Date.now
 async function createBuildSession(cwd: string, sessionId: string, d: Record<string, unknown>, cut?: WorktreeRecord): Promise<string> {
   const have = buildSessionPath(sessionId);
   if (have) return have;
-  const path = await sessionMaker(cwd, sessionId, cut ? [[WORKTREES, cutTreeEntry(cut, sessionId)]] : undefined);
+  // A chat for a job of Sova's own (the Setup chat, a verb playbook's run) carries it from the start (chat-job.ts).
+  const job = jobOfBuild(sessionId) ?? (PLAYBOOK_RUN_KINDS.includes(str(d.kind)) ? "verbs" : undefined);
+  const seed: NewSessionFile["seed"] = [...(job ? [jobSeed(job)] : []), ...(cut ? [[WORKTREES, cutTreeEntry(cut, sessionId)] as const] : [])];
+  const path = await sessionMaker(cwd, sessionId, seed.length ? seed : undefined);
+  jobKept(sessionId);
   fresh.set(sessionId, path);
   let choice = { model: typeof d.model === "string" && d.model ? d.model : null, thinking: typeof d.thinking === "string" && d.thinking ? d.thinking : null };
   // A build the item statechart started itself (L3) names no model: the project's coding model, as Start coding gives it.
@@ -612,6 +617,12 @@ export function buildOfSession(sessionId: string): { engine: string; projectId: 
     }
   }
   return null;
+}
+
+/** Whether a session is a verb playbook's run, by its build's kind. */
+export function isPlaybookRun(sessionId: string): boolean {
+  const b = buildOfSession(sessionId);
+  return b !== null && PLAYBOOK_RUN_KINDS.includes(str(hostOf(b.engine).data(b.sid)?.kind));
 }
 
 /** The runtime's facts now (working, its workers) to the build's statechart, before an act that checks them. */

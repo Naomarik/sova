@@ -42,6 +42,7 @@
    "project.claude-login",
    "models.policy",
    "models.limits",
+   "models.instructions",
    "models.default",
    "models.providers",
    "models.image-fallback",

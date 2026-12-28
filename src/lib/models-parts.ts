@@ -1,9 +1,12 @@
 /**
  * Settings → Models' part specs, DOM-free: each provider/model switch is a part of one of the four policy lists, and
- * each At once box a part of the request-limits record (Kit item 93: editor-drawn per-item switches marked
+ * each At once box a part of the request-limits record, and each Instructions box a part of the instructions record (Kit item 93: editor-drawn per-item switches marked
  * `<id>#<item>`, named by filling the declared template). The editor and the tests bind these same specs.
  */
+import { namedModel } from "../../shared/fireworks";
+import { INSTRUCTION_LABEL, modelInstructionsRule, type InstructionField } from "../../shared/model-instructions";
 import { LIMIT_RULE, type ProviderLimits } from "../../shared/provider-limits";
+import { instructionOf, withInstruction, type InstructionTexts } from "./model-instructions";
 import { providerName } from "./models-view";
 
 const LIMIT_MIN = LIMIT_RULE.min;
@@ -72,6 +75,17 @@ export const limitPartSpec = (provider: string) =>
       else next[provider] = part;
       return next;
     },
+  }));
+
+/** One model's Main chat or Workers text, a part of the instructions record. `name`: the model as its row's switches name it. */
+export const instructionSpec = (ref: string, field: InstructionField, name = namedModel(ref)) =>
+  spec(`instructions#${ref}#${field}`, () => ({
+    key: `${ref}#${field}`,
+    label: `${INSTRUCTION_LABEL[field]} instructions for ${name}`,
+    kind: "text",
+    rule: modelInstructionsRule(ref, field, name),
+    read: (whole: InstructionTexts | undefined) => instructionOf(whole, ref, field),
+    toValue: (whole: InstructionTexts | undefined, text: string) => withInstruction(whole, ref, field, text),
   }));
 
 /** The whole number rule's edges the screen's At once boxes are checked by (the shared LIMIT_RULE). */

@@ -1,4 +1,5 @@
 // The owners' readers for this screen's settings.
+import { parseInstructionsFile } from "../../../shared/model-instructions";
 import { LEGACY_POLICY, parseProviderLimits, policy } from "../helpers.test.helper";
 import type { Owner, SettingId } from "../helpers.test.helper";
 
@@ -39,6 +40,15 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "models.models-off": { ...policy("disabledModels"), samples: [["openai/gpt"], ["z/b", "a/c", "A/C"], ["noslash"], [1]] },
   "models.subagent-providers-off": policy("subagentDisabledProviders"),
   "models.subagent-models-off": { ...policy("subagentDisabledModels"), samples: [["openai/gpt"], ["z/b", "a/c", "A/C"], ["noslash"], [1]] },
+  "models.instructions": {
+    store: "model-instructions",
+    pick: (s) => s.models,
+    samples: [{ "openai/gpt": { main: "Draw diagrams." } }, { "a/b": { main: "x", subagents: "y" }, "a/c": { subagents: "z" } }, { "a/b": { main: "x".repeat(8001), subagents: "kept" } }, { noslash: { main: "x" } }, {}],
+    parse: (_raw, doc) => {
+      const r = parseInstructionsFile(doc);
+      return r.ok ? r.value.models : undefined;
+    },
+  },
   "models.request-limits": {
     store: "provider-limits",
     pick: (s) => s.limits,

@@ -27,6 +27,7 @@ import { canonicalPath } from "../../paths";
 import { createFileExclusive } from "../../state-file";
 import { WORKER_MANIFEST_ENTRY_TYPE } from "../../../pi-config/extensions/subagents/worker-transcript.ts";
 import { forkCacheEntry } from "../../../pi-config/extensions/subagents/fork/cache.ts";
+import type { StateKind } from "../../../shared/harness";
 import { FANOUT_MEMBER } from "../state-kinds";
 import { stateViewOf } from "./state";
 
@@ -280,9 +281,10 @@ export function forkPrefix(doc: SourceDoc, entryId: string): PrefixPlan {
  * fresh id (its own chat home), else beside the source in its own session dir (same cwd, same host) with a fresh id and a `parentSession` header
  * pointing back at the source. Nothing is appended to the source, no runtime is opened, and no
  * model is called. The discarded SessionManager only mints the id, the header and the file
- * name; it never persists.
+ * name; it never persists. `mark`: a state record the fork must carry; written after the copied history unless that
+ * holds one of its kind already (the source's own may be told otherwise, or stand past the selected reply).
  */
-export function forkSessionFile(sourcePath: string, entryId: string, place?: (id: string) => string): ForkOutcome {
+export function forkSessionFile(sourcePath: string, entryId: string, place?: (id: string) => string, mark?: readonly [StateKind<any>, unknown]): ForkOutcome {
   let text: string;
   try {
     text = readFileSync(sourcePath, "utf8");
@@ -309,13 +311,20 @@ export function forkSessionFile(sourcePath: string, entryId: string, place?: (id
       return { ok: false, reason: "internal", message: "Could not mint the fork's session header.", status: 500 };
     if (existsSync(target)) return { ok: false, reason: "internal", message: "The fork's session file already exists.", status: 500 };
     const ids = new Set(planned.prefix.map((line) => line.entry.id));
-    let cacheEntryId: string;
-    do { cacheEntryId = randomBytes(4).toString("hex"); } while (ids.has(cacheEntryId));
+    const newId = (): string => {
+      let made: string;
+      do { made = randomBytes(4).toString("hex"); } while (ids.has(made));
+      ids.add(made);
+      return made;
+    };
+    const lastId: string | null = planned.prefix.at(-1)?.entry.id ?? null;
+    const marked = mark && !stateViewOf(planned.prefix.map((line) => line.entry)).has(mark[0]);
+    const markEntry = marked ? { type: "custom", id: newId(), parentId: lastId, timestamp: new Date().toISOString(), customType: mark[0].type, data: mark[1] } : null;
     // Read lineage from the whole source file: the selected reply can precede this fork's
     // inherited metadata, and later rewinds do not change the source's cache identity.
-    const cacheEntry = forkCacheEntry(cacheEntryId, planned.prefix.at(-1)?.entry.id ?? null, doc.header.id, doc.lines.map((line) => line.entry));
+    const cacheEntry = forkCacheEntry(newId(), markEntry?.id ?? lastId, doc.header.id, doc.lines.map((line) => line.entry));
     // Linked into place whole (server/state-file.ts): EEXIST as before, and a crash mid-write leaves no torn transcript.
-    createFileExclusive(target, `${JSON.stringify(header)}\n${planned.prefix.map((l) => l.raw).join("\n")}\n${JSON.stringify(cacheEntry)}\n`);
+    createFileExclusive(target, `${JSON.stringify(header)}\n${planned.prefix.map((l) => l.raw).join("\n")}\n${markEntry ? `${JSON.stringify(markEntry)}\n` : ""}${JSON.stringify(cacheEntry)}\n`);
     return { ok: true, path: canonicalPath(target), sessionId: header.id, cwd: doc.header.cwd };
   } catch (err) {
     return { ok: false, reason: "internal", message: err instanceof Error ? err.message : String(err), status: 500 };

@@ -213,6 +213,34 @@
     ],
     "note": "plus-menu.test.ts: Attach images alone in a Lookbook box, extension rows present or not. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
+  "§design.copy-deck/context-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "6fa442ad50b6162fc8a1e1d1c94fecd075b59e1217929d919bb105d1249c21da",
+    "wordsSha256": "76ffd56980b12dd9420bcc1cb2a67ee066f7c590f98b44a20cda5199951c32dd",
+    "files": [
+      {
+        "path": "server/context-tab.ts",
+        "state": "present",
+        "sha256": "63ace61503aaf479d89179b83e835fca099cb7ef79c9947d581477131607b6d3",
+        "oid": "a8f6b765497101df27904208b61fcd5610876a91"
+      },
+      {
+        "path": "src/components/ContextTab.tsx",
+        "state": "present",
+        "sha256": "33d39ff1157f7a6bd0c3de2390beb4b8191fbbd8cc7b1a145b0b2556b48d608d",
+        "oid": "32d801eab4192ef1ef27c27a5cfd5a039b6fa3c5"
+      },
+      {
+        "path": "src/lib/context-parts.ts",
+        "state": "present",
+        "sha256": "e6c54521311c71e2c03af0c739b3385c1ec17a175336a2cd98aa225d789aed06",
+        "oid": "1e486f53a4b247124f29888ab9216710c25ac580"
+      }
+    ],
+    "note": "The label Model instructions is in the Context tab's section labels and its unit test. Later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
+  },
   "§design.copy-deck/gallery-tab": {
     "by": "the user (Land)",
     "at": "2026-12-23T21:40:17.583Z",
@@ -1056,6 +1084,28 @@
     "wordsSha256": "231d52cdfb7b854528b9cd63b756d9e64888c1c2ef2cea868a4b9053641aa1df",
     "files": [],
     "note": "Compared the changed rows with the words in the code. A unit test has the line for the tab beside the chat and the sentence on a mode you had approved. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§design.copy-deck/settings-models": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "38fd595562140cf3a2c16003290a5a8ca4f54395af4f9ded8e247f24f69d73ee",
+    "wordsSha256": "fb1d081519d2fa9f13ec1b4c61c47960cef081ef46df8ae76c46621d84751684",
+    "files": [
+      {
+        "path": "shared/model-instructions.ts",
+        "state": "present",
+        "sha256": "3a052b17ede610b882e9fc42695761ac3458ef7f7b035d08098311cfef9ea5b8",
+        "oid": "50a489d18cdb5934d73cd2dbe7adc7265240a1d6"
+      },
+      {
+        "path": "src/components/ModelsSettings.tsx",
+        "state": "present",
+        "sha256": "ede6cbb34cbd85d88474af84e35f948fc8c4c235580db9f5b109a6991be50702",
+        "oid": "1e743168f15497e3936bfb31ad6d3b398821401c"
+      }
+    ],
+    "note": "Compared every new string at 67aa08fc5 with the screen and the shared rule, the readable Fireworks names included. At 771554f50 the second box, its mark and its sentences say Workers; the Subagents column keeps its name. Up to de56925ee, later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
   },
   "§design.copy-deck/settings-overseer": {
     "by": "the user (Land)",

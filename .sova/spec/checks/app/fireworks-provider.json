@@ -481,25 +481,25 @@
   },
   "§app.fireworks-provider/names": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "418f34f7ab0438480286cd05b3110b15d33f968c2f92fb4b360099e11cec6752",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "971d529f3ff362021b4205b2d94c52f209c0d8bfd9416fccc0e75c24a633fc01",
     "wordsSha256": "a47e805dce5910a2f42e43de28a5a22e5b4a4874de0ce442ae529e01f942c12b",
     "files": [
       {
         "path": "pi-config/extensions/btw/README.md",
         "state": "present",
-        "sha256": "23713d1f0d48fd91a650c8fe9af203cb2ee8adee24507518ce903450a707e92f"
+        "sha256": "61d0fae51ac960f730f0dd4b50dcb5dfe1bcaffed86a3c25ec5d13befe1ad0cd"
       },
       {
         "path": "pi-config/extensions/btw/btw.test.ts",
         "state": "present",
-        "sha256": "1b584954898ba5616b023603c690dba677328f813fc8d9439b7669d4f0b5e7fe"
+        "sha256": "df6d0ea88cd1cf053bc0164ccfa674a520f23642b28a31a8679c62dfe18a598f"
       },
       {
         "path": "pi-config/extensions/btw/btw.ts",
         "state": "present",
-        "sha256": "1250d5774ef9be98fb4341ed6e82c6cf200dc09eb36138cef8a1fcf852411a3a"
+        "sha256": "724473ba131b861b48d2cec85318ab8319dd74a543f7ac120ce05d72b11ac670"
       },
       {
         "path": "pi-config/extensions/explain/README.md",
@@ -549,17 +549,17 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "2d2d4a933313677ffc590b6246f31a78311801d63c7bf48efd0e2abfbc7c80bf"
+        "sha256": "614c0be7a9a946e05d4d8bddd491018a6f3a074babdefd0524634df3e8bd1489"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "150b05a7a433d66d68ec08cb0b57305137577bd2c7769d7cea66f7fbdcc1119d"
+        "sha256": "fd78f648e354395e77e34dc78783fdf9b24112f1de5122da2008e6d3aa8215fd"
       },
       {
         "path": "server/create-settings-cards.test.ts",
         "state": "present",
-        "sha256": "3ee3328700ca85a6b238fb6970b1ffab62bebf4b56cfa013fddb360e4d4a4404"
+        "sha256": "092da656a237aa80a7e26c0228f9741c7adbb4b1d4dbc5954267803a68fdb2b0"
       },
       {
         "path": "server/decide-llm.ts",
@@ -569,7 +569,7 @@
       {
         "path": "server/delegate.test.ts",
         "state": "present",
-        "sha256": "75d9bd8b67acccdcd07871173c45b54caf59b863087a741cdbfdac259b142d96"
+        "sha256": "93ad9fd35ac67a0572bcb7faafeece157999ed8ce84a8d532cbb9f26081b142e"
       },
       {
         "path": "server/delegate.ts",
@@ -579,7 +579,7 @@
       {
         "path": "server/design/coordinator.ts",
         "state": "present",
-        "sha256": "999dcadf7fffcb1625584bbbc2bddaaa319f0247d2a265a66a3df72560afdaaf"
+        "sha256": "03fd6f6dba4aeac2e75a382aa291d914de95d2192dce71cac161ac363fe71867"
       },
       {
         "path": "server/design/describe.test.ts",
@@ -589,12 +589,12 @@
       {
         "path": "server/design/describe.ts",
         "state": "present",
-        "sha256": "43552e5534d0936edb7c7b02a872aa7d7e6df8b76d2a6db18a4cef1fddd4cabc"
+        "sha256": "4efc1ac60bbd313d8f3d1be42cf9a9e806303e9549c07d1f6121ee4b4a76bf93"
       },
       {
         "path": "server/design/setup.ts",
         "state": "present",
-        "sha256": "d583997080acba7da9cd81da18a91b1988440669067c8415d5d77c46afa699fa"
+        "sha256": "fde76e642d4b0096756223398c208f5cbc28737e7abd9a71487d135245be1c17"
       },
       {
         "path": "server/fireworks/names.test.ts",
@@ -604,12 +604,12 @@
       {
         "path": "server/harness/pi/session.ts",
         "state": "present",
-        "sha256": "637f5cd078f5308d24a36785a8d8e51b3d76478a0a8ed135d28b87a3897d65c3"
+        "sha256": "05ba1551556322f5bfe050aff1a2a892e23bf802cf4b5d35b246393875aabc71"
       },
       {
         "path": "server/joined-profiles.test.ts",
         "state": "present",
-        "sha256": "fa6dddb8648792b43f86cdcb28c7db43ae8602cf9e648464b5fb99217deeac49"
+        "sha256": "cccc0751e4f9351a677ee9d754e75bca02f05ba869183ae4209a6b1e332dca27"
       },
       {
         "path": "server/joined-profiles.ts",
@@ -632,6 +632,11 @@
         "sha256": "7a9f7b82ea947e69b532bf46f413b5c6b68315c387c7cfd11ded3dcfe639ffcc"
       },
       {
+        "path": "server/model-instructions.test.ts",
+        "state": "present",
+        "sha256": "ba7f5963e3f78963934d29af705bdc6de592603f32b8f04b51a3d346c4116aff"
+      },
+      {
         "path": "server/model-policy.test.ts",
         "state": "present",
         "sha256": "0c853afede8de5b138e26667f409ceddee24db7a9c5af1e156a8d1c663d882d9"
@@ -639,17 +644,17 @@
       {
         "path": "server/model-policy.ts",
         "state": "present",
-        "sha256": "866c384a6312162b0875050d49450632afc747907a94018dc4bec747193b521b"
+        "sha256": "658d1a638ef752e2a1ebe24258a3b9988f4cff57a4432a4b834909576723e2dd"
       },
       {
         "path": "server/models.test.ts",
         "state": "present",
-        "sha256": "e989bdd5b6743fb60621df26e359a5a160b3d5d19401083d2eee692b40b95a99"
+        "sha256": "b3b8f6612b877165801cdd4429f0bcbf59e79e4b499506d1fdf8323f88e9089e"
       },
       {
         "path": "server/models.ts",
         "state": "present",
-        "sha256": "54bf8b935eb60c4b19fc4a4de0b03952a0c1e6b1213e6d0e71c3d07cd17515a6"
+        "sha256": "a93cfedac5800af95639037ae4fce0c51e23133ce7dfb587fa13aace6c174227"
       },
       {
         "path": "server/modes/engine-review.test.ts",
@@ -659,12 +664,12 @@
       {
         "path": "server/modes/engine-rules.test.ts",
         "state": "present",
-        "sha256": "bd7607021cd80e1ca2d5f024009fbe4851cb6c3edc262e01a15542ab79d06579"
+        "sha256": "e48fbf5d33f76524742a5a6e12c0aec136a733d41625c732495eedaabe0b8ae5"
       },
       {
         "path": "server/modes/engine.ts",
         "state": "present",
-        "sha256": "224dd3733f5681847ad5886dba2cd86fd19c91bebeda0f299fdf525959e49480"
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
       },
       {
         "path": "server/overseer.ts",
@@ -674,7 +679,7 @@
       {
         "path": "server/playbook-runs/env.ts",
         "state": "present",
-        "sha256": "cb32dd9e00ddcf8420b0bddd6541dc6357906c9d2bf7e990b09f96e18b906d30"
+        "sha256": "93a623a3a0c94c581d3bf8bfc7e8b0cd8fede9f3cb245b6c61b8580c986c6208"
       },
       {
         "path": "server/playbook-runs/routes.test.ts",
@@ -689,7 +694,7 @@
       {
         "path": "server/project-settings.ts",
         "state": "present",
-        "sha256": "e29090a9b4719ffcb6b38f875031d473d79b3affe8e316df1734fb0dc4ca2d0c"
+        "sha256": "7504f21ce86413ce7c88ae953def02200b0bffb552da0b2a5e3d3c0f4fb1a979"
       },
       {
         "path": "server/project-spec-ui.integration.test.ts",
@@ -714,12 +719,12 @@
       {
         "path": "server/session-autotitle.ts",
         "state": "present",
-        "sha256": "2dd73c16d8ec699b4c2ea9ebe2c5a27588fb7edbbfd298d73164f338e855e17c"
+        "sha256": "fb9b0dd8fed0271bbbbbb13f688f069cadcfe701b632ba1232540453dc826fbd"
       },
       {
         "path": "server/session-profile-routes.ts",
         "state": "present",
-        "sha256": "2fb5547e786c474b9a9d9f478452471878eb8ea766af0e2d61b88bf708d0ee28"
+        "sha256": "a297d4c82a7aba3d9f36d5814ced9e0fa450d1d6ba6613878aa3ca451fbdd930"
       },
       {
         "path": "server/session-share-designs.test.ts",
@@ -734,12 +739,12 @@
       {
         "path": "server/sova-settings.ts",
         "state": "present",
-        "sha256": "3b14f4ea5b7b8e920462d0cb7842349a7bccf12171b035e355c91707cddae705"
+        "sha256": "cf7e7a038336b94248db6c00a81148088f77ab74c371b95c688e67a08b2a6698"
       },
       {
         "path": "server/subagent-profiles.test.ts",
         "state": "present",
-        "sha256": "86378766b8ea1c289906ca9f08cb3a8f7e22ed5fe8f2dda053c32484aaaf7a38"
+        "sha256": "ed3679c82c40c772f1725fa0b911948db001cd55df117b7c51355d60bc511f7d"
       },
       {
         "path": "server/subagent-profiles.ts",
@@ -777,6 +782,11 @@
         "sha256": "9d22b3ee9bdf22e3af2d3c9a2afcdd5d8be6ef1c8653f6df7036db51c266a34a"
       },
       {
+        "path": "shared/model-instructions.ts",
+        "state": "present",
+        "sha256": "3a052b17ede610b882e9fc42695761ac3458ef7f7b035d08098311cfef9ea5b8"
+      },
+      {
         "path": "shared/model-prices/prices.ts",
         "state": "present",
         "sha256": "11bdbee2c2daf9e88f8ad00524a940b04476cb5147bd02176bc4ebe7ba48336b"
@@ -794,17 +804,17 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "76ca7c3552e492ecddd6234326ec373128e4990c1f9da3ea0d92822c9602c49f"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
       },
       {
         "path": "src/components/DesignBrief.tsx",
         "state": "present",
-        "sha256": "5b8f646294686006171f026a365bbca0a68ae40272a07a951ac560c77e0d9708"
+        "sha256": "d6a57b6e7da343a36d325b0376e108273b591016dfc7b6bc900ed8ee99847d0a"
       },
       {
         "path": "src/components/FireworksModels.tsx",
@@ -827,6 +837,11 @@
         "sha256": "e917487ed8d7a6151599cbd40ed7b69b993c3485827d33e6881b492950134967"
       },
       {
+        "path": "src/components/ModelsSettings.tsx",
+        "state": "present",
+        "sha256": "ede6cbb34cbd85d88474af84e35f948fc8c4c235580db9f5b109a6991be50702"
+      },
+      {
         "path": "src/components/OrgsView.tsx",
         "state": "present",
         "sha256": "35b29d2a95ff813e51f2b430547fb2ae9b02840873ee642f7960c5b9ff66000e"
@@ -834,12 +849,12 @@
       {
         "path": "src/components/OverseerSettings.tsx",
         "state": "present",
-        "sha256": "e20a6e64f232c8fca545148d944aabb14945c0db898d37988ad7e8627e8b9685"
+        "sha256": "8838d6e85b7aa12143ddf99b0b0a900695e91ad6c85153e318ba43bdc2dbf27d"
       },
       {
         "path": "src/components/ProfilesSettings.tsx",
         "state": "present",
-        "sha256": "f3dc63b9fed6f4272faa1c4b13ecd3f65f1925034d57a57c8371ef1b27266f48"
+        "sha256": "8d3afe2102fcf7802e824ee24cf5f24de4ec4c9a309481be2400c6f2721464b5"
       },
       {
         "path": "src/components/ProjectCostCard.tsx",
@@ -864,7 +879,7 @@
       {
         "path": "src/components/SettingsDialog.tsx",
         "state": "present",
-        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+        "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4"
       },
       {
         "path": "src/components/Sidebar.tsx",
@@ -874,7 +889,7 @@
       {
         "path": "src/components/SubagentPane.tsx",
         "state": "present",
-        "sha256": "efd2c1d9f8e9c5d0d1a9fe17ff4acbb0437bac5283992473ffd0926ebbffe4a1"
+        "sha256": "63c434056c17c43fc7c22cc97ad6c23889fd53354acebc690d1796b96310381c"
       },
       {
         "path": "src/lib/baton-told.test.ts",
@@ -909,7 +924,7 @@
       {
         "path": "src/lib/design-brief.ts",
         "state": "present",
-        "sha256": "7e1df26c06b2b5425ae48d51dbac35e708e8771e10de33a68a8aacd05d9339db"
+        "sha256": "c1967a580e14ae5fbf605ed1b8a263c8776f5e9da62fc0583d98f5a43fb9f2d5"
       },
       {
         "path": "src/lib/design-store.ts",
@@ -919,7 +934,7 @@
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "de1ba0e43de6edf1742b389d195d42e1d1019b150ae5dc972f59a2bdd2ffc33f"
+        "sha256": "8446ae96c3080354e508d197a96996eef2408e56c25ee95041bd84c438bc5a82"
       },
       {
         "path": "src/lib/effort.ts",
@@ -934,7 +949,7 @@
       {
         "path": "src/lib/format.ts",
         "state": "present",
-        "sha256": "175d97210abc0362db1958f92bada0fda5e9bdf03b4e57eaf8ce2f1dfe691e45"
+        "sha256": "052d9ea8989f5d3678c9119b051a019b3cd0a76f8e6dec2d7349498caa97da4d"
       },
       {
         "path": "src/lib/lookbook-history.ts",
@@ -972,6 +987,21 @@
         "sha256": "3b0509dfda62673eacc5c5ea1b801e2fa0da37214ccbe103cbb1716c39f5404e"
       },
       {
+        "path": "src/lib/models-instructions.test.ts",
+        "state": "present",
+        "sha256": "3ac200e719c7cc30bad2f97c123768a5c4f2c069dbccef1ab32592e5b6b6ab0d"
+      },
+      {
+        "path": "src/lib/models-parts.ts",
+        "state": "present",
+        "sha256": "755b8968de1f0b16a2bc949e6569482f6aeb2505785ce9314ebcbbdb448ebff6"
+      },
+      {
+        "path": "src/lib/models-screen.test.ts",
+        "state": "present",
+        "sha256": "ac6b563ab3f0451a46bb97917a489a06c503c08b88b2b3256a15e70382a9b42e"
+      },
+      {
         "path": "src/lib/pipeline.test.ts",
         "state": "present",
         "sha256": "500856569507aae9687b6d755ad9d41232e3cf2cf32b08eb4afed84c82a35080"
@@ -1004,7 +1034,7 @@
       {
         "path": "src/lib/subagent-editor.ts",
         "state": "present",
-        "sha256": "004e8018907b3ee785eef84b47d30521d3a8e2ddeb87fd199b8753f0fb2d99ab"
+        "sha256": "776b58efe202f920fb2581dbfc42268a880cd21a946e8bdb89e626c735b1b567"
       },
       {
         "path": "src/lib/subagent-limit.ts",
@@ -1017,7 +1047,7 @@
         "sha256": "a5c7519516fe3e8d28b829ca30d697115252d7787f1c6180ca027be2169ce581"
       }
     ],
-    "note": "Code list moved from the removed Accounts components (ProviderKeys, OpenAiAccount, AntigravityAccount) to the rebuilt Accounts modules (accounts-parts, the per-provider accounts-part-* and slices); prose checked against them at 7fc52f0bf; review screen-accounts.md (PASS at 925cf22ad after desk 4 rechecks)."
+    "note": "Compared the Instructions names, sentences and card rows at 67aa08fc5: a Fireworks model reads by its name, and two alike in one list are told apart; tests assert each. Accepted: a refusal, or a card about one model, gives only the shared name. The rest of this promise was not rechecked. Later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
   },
   "§app.fireworks-provider/refresh": {
     "by": "the user (Land)",

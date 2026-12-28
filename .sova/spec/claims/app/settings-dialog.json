@@ -316,6 +316,152 @@
       "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
     }
   },
+  "§app.settings-dialog/model-instructions": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.settings-dialog/models",
+      "§app.settings-dialog/save-bar",
+      "§chat.mode-menu/prompt-holds-across-turn-starters",
+      "§chat.create-mode/settings-cards",
+      "§app.extensions/check-chats",
+      "§app.settings-dialog/model-instructions-cost",
+      "§app.settings-dialog/model-instructions-file"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-23T13:28Z",
+      "source": "pi-session:35781f0d-f78c-42a5-9211-66f94549a4fa#fa6edb63"
+    },
+    "decisions": [
+      {
+        "id": "dec_3c53ad42-6eb8-42d9-b49d-ceb86c20f32f",
+        "ask": "When you save a change to a model's Main chat instructions, when should chats already open on that model pick it up?",
+        "chosenOption": "At each chat's next message",
+        "recommendation": "At each chat's next message",
+        "rationale": "You will tune these by editing and looking at the next reply, edits are rare, and the cost is one re-send per chat per edit, only for chats used in the last few minutes. It is also the smallest build and matches how a profile edit reaches open chats today.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T13:21:54.669Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "At each chat's next message"
+      },
+      {
+        "id": "dec_c296e098-eba0-44bf-9e35-eadc206da15d",
+        "ask": "Your example names DeepSeek Flash 4.1 Max. Max is a thinking level of DeepSeek Flash 4.1, not a separate model. Should instructions be per model, or per model and thinking level?",
+        "chosenOption": "Per model",
+        "recommendation": "Per model",
+        "rationale": "What you describe (more diagrams when explaining) is about the model's habits, not its thinking level, and one row per model keeps the screen and the rule simple. A level can be added later without changing what is saved now.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T13:21:54.669Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Per model"
+      }
+    ],
+    "code": [
+      "server/harness/pi/model-instructions.ts",
+      "server/model-instructions.ts",
+      "shared/model-instructions.ts",
+      "shared/extra-prompt-max.ts",
+      "server/chat-job.ts",
+      "server/harness/state-kinds.ts",
+      "server/chat-manager.ts",
+      "server/chat-host.ts",
+      "server/chat-runtime/host.ts",
+      "shared/chat-runtime-wire.ts",
+      "server/build-loadout.ts",
+      "server/project-overseer.ts",
+      "server/projects/chat-record.ts",
+      "server/projects/setup-chat.ts",
+      "server/projects/verbs-chat.ts",
+      "server/projects/runtime-routes.ts",
+      "server/share/setup-chat.ts",
+      "server/app.ts",
+      "server/context-tab.ts",
+      "pi-config/extensions/subagents/worker-host.ts",
+      "shared/settings/models.ts",
+      "src/components/ModelsSettings.tsx",
+      "src/components/ModelsSettings.css",
+      "src/lib/model-instructions.ts",
+      "src/lib/models-live.ts",
+      "src/lib/models-parts.ts",
+      "src/lib/models-state.ts",
+      "src/lib/settings-forms/models.ts",
+      "src/lib/settings-pages/models.ts",
+      "server/model-instructions-chat.test.ts",
+      "server/model-instructions-wire.test.ts",
+      "server/model-instructions-starts.test.ts",
+      "server/model-instructions-starts.integration.test.ts",
+      "server/model-instructions-side.integration.test.ts",
+      "server/model-instructions-cli.integration.test.ts",
+      "server/model-instructions.test.ts",
+      "server/harness/pi/contract.test.ts",
+      "server/settings-browser.integration.test.ts",
+      "server/settings-roundtrip.integration.test.ts",
+      "src/lib/models-instructions.test.ts",
+      "src/lib/models-screen.test.ts",
+      "src/lib/models-live.test.ts",
+      "src/lib/models-visit.test.ts",
+      "src/lib/models-r1.test.helper.tsx",
+      "server/session-fork-routes.ts",
+      "server/harness/pi/fork.ts",
+      "server/harness/state-kinds.test.ts",
+      "server/model-instructions-forks.integration.test.ts",
+      "server/model-instructions-starts.test.helper.ts",
+      "server/check-chat-loadout.ts",
+      "server/check-chat-helpers.test.ts",
+      "server/check-chats.integration.test.ts"
+    ],
+    "evidence": "reviewed"
+  },
+  "§app.settings-dialog/model-instructions-cost": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app.worker-restore/claude-bridge-restart"
+    ],
+    "code": [
+      "server/harness/pi/model-instructions.ts",
+      "server/antigravity/bridge.ts",
+      "server/model-instructions-wire.test.ts",
+      "server/model-instructions-cli.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-23T15:49Z",
+      "source": "pi-session:35781f0d-f78c-42a5-9211-66f94549a4fa#fa6edb63"
+    }
+  },
+  "§app.settings-dialog/model-instructions-file": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§mesh.sync/categories"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-23T13:34Z",
+      "source": "pi-session:35781f0d-f78c-42a5-9211-66f94549a4fa#fa6edb63"
+    },
+    "code": [
+      "server/model-instructions.ts",
+      "shared/model-instructions.ts",
+      "server/app.ts",
+      "server/sova-settings.ts",
+      "server/sync/docs.ts",
+      "shared/settings/stores.ts",
+      "server/model-instructions.test.ts",
+      "server/sync/docs.test.ts",
+      "server/create-settings-cards.test.ts",
+      "server/settings-proof/read-point-model-instructions.test.ts",
+      "server/settings-proof/read-points.test.helper.ts",
+      "server/settings-owners/stores/model-instructions.test.helper.ts",
+      "server/settings-readers/readers/model-instructions.test.helper.ts"
+    ],
+    "evidence": "reviewed"
+  },
   "§app.settings-dialog/models": {
     "kind": "behavior",
     "authority": "accepted",
@@ -349,7 +495,14 @@
       "src/lib/models-parts.ts",
       "src/lib/models-state.ts",
       "src/lib/models-view.ts",
-      "src/lib/settings/pages/models.ts"
+      "src/lib/settings/pages/models.ts",
+      "src/lib/settings-forms/models.ts",
+      "src/lib/settings-pages/models.ts",
+      "src/lib/models-instructions.test.ts",
+      "src/lib/models-screen.test.ts",
+      "src/lib/models-live.test.ts",
+      "src/lib/models-visit.test.ts",
+      "src/lib/models-r1.test.helper.tsx"
     ],
     "agreed": {
       "by": "naomarik",

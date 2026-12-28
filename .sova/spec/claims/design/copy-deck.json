@@ -96,7 +96,8 @@
     "evidence": "reviewed",
     "code": [
       "src/components/ContextTab.tsx",
-      "src/lib/context-parts.ts"
+      "src/lib/context-parts.ts",
+      "server/context-tab.ts"
     ]
   },
   "§design.copy-deck/context-window": {
@@ -743,7 +744,12 @@
     "authority": "accepted",
     "evidence": "reviewed",
     "about": [
-      "§app.settings-dialog/models"
+      "§app.settings-dialog/models",
+      "§app.settings-dialog/model-instructions"
+    ],
+    "code": [
+      "src/components/ModelsSettings.tsx",
+      "shared/model-instructions.ts"
     ]
   },
   "§design.copy-deck/settings-modes-delegate": {

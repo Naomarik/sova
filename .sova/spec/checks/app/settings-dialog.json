@@ -854,12 +854,387 @@
     ],
     "note": "Only the code list changed: the test and helper files of the tab. settings-kit-memory.test.ts passes."
   },
+  "§app.settings-dialog/model-instructions": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "be566ae3041abe74c0365814169bca04e0b0fe1bcc14c6667b22ef2cd75a2634",
+    "wordsSha256": "3f5251456d344f752c72ef85be20f24837c1a1b041ac16608eafc23983c2b84f",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/worker-host.ts",
+        "state": "present",
+        "sha256": "7786a088b0839c35890eaf91557469f387fe1c2a5d77d8407201e5e7219e5853"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "614c0be7a9a946e05d4d8bddd491018a6f3a074babdefd0524634df3e8bd1489"
+      },
+      {
+        "path": "server/build-loadout.ts",
+        "state": "present",
+        "sha256": "c87e3b3e061206dd8dda58cfa9de834b4c4dc3a500f772866aed6406a22ce0f0"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "61b0735d24e8d968cb23f714d8d0ed62c44f3df54d87ee2bca1de62f4185ae65"
+      },
+      {
+        "path": "server/chat-job.ts",
+        "state": "present",
+        "sha256": "7a14e17179769cf57ba9b095193f2ac22ae2b91a0cecf350d613ebecc18de501"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "fd78f648e354395e77e34dc78783fdf9b24112f1de5122da2008e6d3aa8215fd"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "732a12983e4fe279fc79032e6af358d7e5239041ef07e917b9cfb6db34e1df7b"
+      },
+      {
+        "path": "server/check-chat-helpers.test.ts",
+        "state": "present",
+        "sha256": "a2215206acab9c74ec13a9d563bd1bf0e472036f701c73ac5c62e788b4df1b8a"
+      },
+      {
+        "path": "server/check-chat-loadout.ts",
+        "state": "present",
+        "sha256": "119841b48323762b3a7da15174402864f93282cddccfbc67a321e600d8d5ce2d"
+      },
+      {
+        "path": "server/check-chats.integration.test.ts",
+        "state": "present",
+        "sha256": "5ebba09f681d4d918eaae1c70543e5aa6d72f147b399b8ceee66553b6a999193"
+      },
+      {
+        "path": "server/context-tab.ts",
+        "state": "present",
+        "sha256": "63ace61503aaf479d89179b83e835fca099cb7ef79c9947d581477131607b6d3"
+      },
+      {
+        "path": "server/harness/pi/contract.test.ts",
+        "state": "present",
+        "sha256": "af0b39fcff4e9b6f7bbe8203215b21d61609272b0c8b67a58f60d9edf9c8959f"
+      },
+      {
+        "path": "server/harness/pi/fork.ts",
+        "state": "present",
+        "sha256": "8c73610a7767918c80f4eafd7952ca3959d207774a368586a9e97e7259c67f9c"
+      },
+      {
+        "path": "server/harness/pi/model-instructions.ts",
+        "state": "present",
+        "sha256": "b106cdfa89a6abf433625ba261419da64a9c0492161b2134de876581ba19e89c"
+      },
+      {
+        "path": "server/harness/state-kinds.test.ts",
+        "state": "present",
+        "sha256": "cfe40dd0351ab9db0193d50e3de2632405df2e4532e0a64fa703dac12fbb4a3b"
+      },
+      {
+        "path": "server/harness/state-kinds.ts",
+        "state": "present",
+        "sha256": "7cc43ac318f4fb72ba9a2137ff9eb3ceb4b13e45a63344ec1dcdeabb0f6ea1ae"
+      },
+      {
+        "path": "server/model-instructions-chat.test.ts",
+        "state": "present",
+        "sha256": "2fc20ef1e1940f4b34704ee13e513d139587f46443b6988c83a11a7138466e9d"
+      },
+      {
+        "path": "server/model-instructions-cli.integration.test.ts",
+        "state": "present",
+        "sha256": "1ddbdd2368398e2395d32a94454ca9c2be63044dccf950a8b9d533dcca746682"
+      },
+      {
+        "path": "server/model-instructions-forks.integration.test.ts",
+        "state": "present",
+        "sha256": "81f17182c68e5117d3ee5fca1e044fbd024cc8afbf8b9a3eaa070c3c01470fa9"
+      },
+      {
+        "path": "server/model-instructions-side.integration.test.ts",
+        "state": "present",
+        "sha256": "64d32538a11a17888a31c6999603ba778f52c63e2db6826f44d02dc15ab21697"
+      },
+      {
+        "path": "server/model-instructions-starts.integration.test.ts",
+        "state": "present",
+        "sha256": "14c9b8c1d4547a8fb660e009cc1e59d57b9b9311ef4c21a538bf899e7cee4b0a"
+      },
+      {
+        "path": "server/model-instructions-starts.test.helper.ts",
+        "state": "present",
+        "sha256": "b06aaa0e29d5ffdbd02459a3805c704baa05a5654c40d1e31c2c76edb9a2c519"
+      },
+      {
+        "path": "server/model-instructions-starts.test.ts",
+        "state": "present",
+        "sha256": "3e377c54030adc0c78fae58f23df8c7c4bf47181c9a641838c15c41b3c6ee7ef"
+      },
+      {
+        "path": "server/model-instructions-wire.test.ts",
+        "state": "present",
+        "sha256": "cff3cf4b4fa054772d8efea023963580e696f7c764a9f45197698146369e5fd4"
+      },
+      {
+        "path": "server/model-instructions.test.ts",
+        "state": "present",
+        "sha256": "ba7f5963e3f78963934d29af705bdc6de592603f32b8f04b51a3d346c4116aff"
+      },
+      {
+        "path": "server/model-instructions.ts",
+        "state": "present",
+        "sha256": "e08be0d12dc7871f2746c157351b33e05336f1faa09f0f58147bb355b79701ac"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "69f117a35d95b206184e9fcdee1b3e4fe59cd2cd3de30774f511190b53e0f2fd"
+      },
+      {
+        "path": "server/projects/chat-record.ts",
+        "state": "present",
+        "sha256": "42aaa3b7bce194d7d5c15b0f008de0655cdfc1843b113388e3b1a44b3639a33c"
+      },
+      {
+        "path": "server/projects/runtime-routes.ts",
+        "state": "present",
+        "sha256": "accf40722580dce94d3600a031f015cadfeb57d3f93c820af2c42fb94964010c"
+      },
+      {
+        "path": "server/projects/setup-chat.ts",
+        "state": "present",
+        "sha256": "531c41ba624ff8e69fc05991a4aefcc53a6661163228147454e658002f2762ec"
+      },
+      {
+        "path": "server/projects/verbs-chat.ts",
+        "state": "present",
+        "sha256": "65079da799cb332e98b4773ab2b3719da5aefbbbfe57a854bca6ee2b1fa0bff1"
+      },
+      {
+        "path": "server/session-fork-routes.ts",
+        "state": "present",
+        "sha256": "c3cda4172f23a2faa546fe3c5b94f53a837f18f4153414c9666b9a97a4d85704"
+      },
+      {
+        "path": "server/settings-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d963db463566a7adb4b10cac1bbf035d347fda9ccaa4590612fbce1dc6e1b142"
+      },
+      {
+        "path": "server/settings-roundtrip.integration.test.ts",
+        "state": "present",
+        "sha256": "11637cd0aa86a93d6380d411c9d8ca1f6c447ab2550ed73f86e58b027ff5b555"
+      },
+      {
+        "path": "server/share/setup-chat.ts",
+        "state": "present",
+        "sha256": "35fc7cc46a807049c3d5d4035cac031cd59dba3793031192ba7b7e9bb949fcc0"
+      },
+      {
+        "path": "shared/chat-runtime-wire.ts",
+        "state": "present",
+        "sha256": "e6460056db60a02472b0067c8670d4511bfc0558b29679ca0de7a5dbda64b802"
+      },
+      {
+        "path": "shared/extra-prompt-max.ts",
+        "state": "present",
+        "sha256": "9b3b84b3ec2d8a8d1cb78bf24cacffc3a318f20502667852950c32c8212c86ea"
+      },
+      {
+        "path": "shared/model-instructions.ts",
+        "state": "present",
+        "sha256": "3a052b17ede610b882e9fc42695761ac3458ef7f7b035d08098311cfef9ea5b8"
+      },
+      {
+        "path": "shared/settings/models.ts",
+        "state": "present",
+        "sha256": "5266ca81b29151f66552a2b3c73c0d5ad705fc7a7224f6587803a97b16bcaa53"
+      },
+      {
+        "path": "src/components/ModelsSettings.css",
+        "state": "present",
+        "sha256": "e37de18e8217bc2b669a3a249f06cb34db29902cd3637396f38fa034a24a151f"
+      },
+      {
+        "path": "src/components/ModelsSettings.tsx",
+        "state": "present",
+        "sha256": "ede6cbb34cbd85d88474af84e35f948fc8c4c235580db9f5b109a6991be50702"
+      },
+      {
+        "path": "src/lib/model-instructions.ts",
+        "state": "present",
+        "sha256": "d48b90e43e20b6ec7593ac815eac5fe3428d6d119c2261cbcc17af7e3ccb84f9"
+      },
+      {
+        "path": "src/lib/models-instructions.test.ts",
+        "state": "present",
+        "sha256": "3ac200e719c7cc30bad2f97c123768a5c4f2c069dbccef1ab32592e5b6b6ab0d"
+      },
+      {
+        "path": "src/lib/models-live.test.ts",
+        "state": "present",
+        "sha256": "fdd63a00787b05e5f13df865cfe554c17829f2aafc302f8da0b1b0302c5290a0"
+      },
+      {
+        "path": "src/lib/models-live.ts",
+        "state": "present",
+        "sha256": "f90a3e0f37934930d93b02429e491950be5f2f06200efa11b38b806efb980389"
+      },
+      {
+        "path": "src/lib/models-parts.ts",
+        "state": "present",
+        "sha256": "755b8968de1f0b16a2bc949e6569482f6aeb2505785ce9314ebcbbdb448ebff6"
+      },
+      {
+        "path": "src/lib/models-r1.test.helper.tsx",
+        "state": "present",
+        "sha256": "d341c299163dded00ffe4acfac7d6280e1ccca35e3ec5cb19f24a48cada4d1a3"
+      },
+      {
+        "path": "src/lib/models-screen.test.ts",
+        "state": "present",
+        "sha256": "ac6b563ab3f0451a46bb97917a489a06c503c08b88b2b3256a15e70382a9b42e"
+      },
+      {
+        "path": "src/lib/models-state.ts",
+        "state": "present",
+        "sha256": "293307bfd41da759fc279af755d64890abc05215c1bd209487fcc29920290f63"
+      },
+      {
+        "path": "src/lib/models-visit.test.ts",
+        "state": "present",
+        "sha256": "004c42b08f6d3e19ca14c2551f4ff54cf03710b36e0d32964101dc6fcbe3e82a"
+      },
+      {
+        "path": "src/lib/settings-forms/models.ts",
+        "state": "present",
+        "sha256": "bc9cb82c9ec933865e1bcb81ee0df50246cee0d7fec2d704889105901f2e83ba"
+      },
+      {
+        "path": "src/lib/settings-pages/models.ts",
+        "state": "present",
+        "sha256": "bf8a9b6c4eccffffbf8871450c1453cf0e1cb5d42ab89401aeb00a3b2962555d"
+      }
+    ],
+    "note": "Compared with the code at 67aa08fc5: the prompt section, the worker start, who is left out, the screen and the Context tab label. Opening and forking a chat now ask one shared check, and a fork of any of Sova's own chats gets the lasting mark in its file; tests fork every kind twice, now in a file of their own, and reopen each. I ran the move's file rewrite on a marked chat and the mark stayed. No test I found moves a whole marked chat between computers. At 771554f50 the second text is labelled Workers in the shared label the screen, the refusals and the settings card use, and an extension's check chat and its helpers get neither text: neither the chat's build nor its worker host adds one, and the helper's spec drops any given. Two tests assert it, with an ordinary chat as the control. Run by the main chat on 2026-12-28 with real models (claude-opus-5-6 through the real claude program, ollama-cloud/deepseek-v4.1-flash, and earlier zai/glm-5.4), not by me: new chats, subagents, a team member and, on DeepSeek, its coordinator and monitor each followed their own text; with none saved, none did; the text was the prompt's last section in every one. In open chats Opus followed an added, changed or cleared text every time; DeepSeek and GLM were sent the right text but often kept copying their own earlier replies. The promise is about what is sent. Up to de56925ee, later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
+  },
+  "§app.settings-dialog/model-instructions-cost": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "60a5c18f031aecfe551b64dc1ec6ca46d2d28bc83fcc420211faab011d1040c1",
+    "wordsSha256": "bddcd22f27babd2f38cea96ec1a8d9f789baabb101cc39ea677c6104b9899cc5",
+    "files": [
+      {
+        "path": "server/antigravity/bridge.ts",
+        "state": "present",
+        "sha256": "fe2d3e0adc91dae76a3d42a3f1a2997b3699e66e48587c7f689b06c4fa9046cf"
+      },
+      {
+        "path": "server/harness/pi/model-instructions.ts",
+        "state": "present",
+        "sha256": "b106cdfa89a6abf433625ba261419da64a9c0492161b2134de876581ba19e89c"
+      },
+      {
+        "path": "server/model-instructions-cli.integration.test.ts",
+        "state": "present",
+        "sha256": "1ddbdd2368398e2395d32a94454ca9c2be63044dccf950a8b9d533dcca746682"
+      },
+      {
+        "path": "server/model-instructions-wire.test.ts",
+        "state": "present",
+        "sha256": "cff3cf4b4fa054772d8efea023963580e696f7c764a9f45197698146369e5fd4"
+      }
+    ],
+    "note": "Read the request check, the Antigravity instructions update, and the wire and command-line tests that assert which requests repeat earlier text. The team reports runs of real pi, a fake Claude Code and a fake Antigravity. Later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
+  },
+  "§app.settings-dialog/model-instructions-file": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "d3d26f6ad633fcdd273f664b831b3c4534896e5152ca86a8acfacc1dcdedff72",
+    "wordsSha256": "b07d18f64682dc90fa3ad86f590609ae51ac544a6bdc1c1dcf0bfd246b3fda73",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "614c0be7a9a946e05d4d8bddd491018a6f3a074babdefd0524634df3e8bd1489"
+      },
+      {
+        "path": "server/create-settings-cards.test.ts",
+        "state": "present",
+        "sha256": "092da656a237aa80a7e26c0228f9741c7adbb4b1d4dbc5954267803a68fdb2b0"
+      },
+      {
+        "path": "server/model-instructions.test.ts",
+        "state": "present",
+        "sha256": "ba7f5963e3f78963934d29af705bdc6de592603f32b8f04b51a3d346c4116aff"
+      },
+      {
+        "path": "server/model-instructions.ts",
+        "state": "present",
+        "sha256": "e08be0d12dc7871f2746c157351b33e05336f1faa09f0f58147bb355b79701ac"
+      },
+      {
+        "path": "server/settings-owners/stores/model-instructions.test.helper.ts",
+        "state": "present",
+        "sha256": "6705d6e45d28db2117b6486841db4d7159e1726809e07fca706afefaef502e7e"
+      },
+      {
+        "path": "server/settings-proof/read-point-model-instructions.test.ts",
+        "state": "present",
+        "sha256": "705e3d1b6981cd7a4087f105ce8feace6e78b718261bb05bf60cf0223cf07df8"
+      },
+      {
+        "path": "server/settings-proof/read-points.test.helper.ts",
+        "state": "present",
+        "sha256": "3d20e35447ebc8a4b061619ef04984ede5aa2f181cbe239998e4686e2f041545"
+      },
+      {
+        "path": "server/settings-readers/readers/model-instructions.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "server/sova-settings.ts",
+        "state": "present",
+        "sha256": "cf7e7a038336b94248db6c00a81148088f77ab74c371b95c688e67a08b2a6698"
+      },
+      {
+        "path": "server/sync/docs.test.ts",
+        "state": "present",
+        "sha256": "d825749f6dccc9b1b8a18bbe348450845d3b893d2889f01edba7cd5033d08b0c"
+      },
+      {
+        "path": "server/sync/docs.ts",
+        "state": "present",
+        "sha256": "afb3f7b99d493471c937c558383114a656a0bb2d0e5abd7756d9a756f91a999a"
+      },
+      {
+        "path": "shared/model-instructions.ts",
+        "state": "present",
+        "sha256": "3a052b17ede610b882e9fc42695761ac3458ef7f7b035d08098311cfef9ea5b8"
+      },
+      {
+        "path": "shared/settings/stores.ts",
+        "state": "present",
+        "sha256": "1a447a6bf1738154114e72cbd9c0a736912c0cc0d7e4732583a7a46c72df3fc7"
+      }
+    ],
+    "note": "Read the store's read, save and set-aside paths, the sync check and the settings card's check against each case; unit tests assert the damaged, unreadable, newer and partly bad cases. At 771554f50 the saved fields are still main and subagents, so the rename changes nothing in the file. The sentence on a model that leaves the list moved here from the main promise. Up to de56925ee, later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
+  },
   "§app.settings-dialog/models": {
     "by": "the user (Land)",
-    "at": "2026-12-22T17:46:34.729Z",
-    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
-    "recordSha": "895bcb9ef7c7e8b6cce8bd634fff046123f5e4e14453eacfb45a65ca02a4406a",
-    "wordsSha256": "d3ab290cb30bfc47ca2c64d96bff1bb2c81d72f5eae2ad8217e539815e19ffc8",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "d78b18d6b6f14e990259d8a1661289e874a8078232efabd91fcfcdef6e9bcdaf",
+    "wordsSha256": "ad36b38929d89cee1d7c2345c1d26e0845f88489c79b6989f675d08496dec20b",
     "files": [
       {
         "path": "pi-config/extensions/mode/align.ts",
@@ -869,7 +1244,7 @@
       {
         "path": "pi-config/extensions/mode/prompt.ts",
         "state": "present",
-        "sha256": "98fdb5dce3fc924262383bff55ededce4a2b56c6c34c68a29e55374541f59f46"
+        "sha256": "641a6f5705fc3b6b17b7873b8be72de18cdef5679bf37090f5c917035416faed"
       },
       {
         "path": "pi-config/extensions/mode/review-prompt.ts",
@@ -909,7 +1284,7 @@
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "09bcf43d86105f2d35a7d62742ae261bc2a9d99be4e83bfc9bb2328df69a27b8"
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
       },
       {
         "path": "pi-config/extensions/subagents/policy.test.ts",
@@ -934,12 +1309,12 @@
       {
         "path": "src/components/ModelsSettings.css",
         "state": "present",
-        "sha256": "0cf3949029d0303e0bea6ad15910986ebbf9015cf1e076224cabe767b43e6c0e"
+        "sha256": "e37de18e8217bc2b669a3a249f06cb34db29902cd3637396f38fa034a24a151f"
       },
       {
         "path": "src/components/ModelsSettings.tsx",
         "state": "present",
-        "sha256": "1c936309bf98e6eb065052a6d1bf8c6ddb1be508d6aed88ea07573b3701c92ae"
+        "sha256": "ede6cbb34cbd85d88474af84e35f948fc8c4c235580db9f5b109a6991be50702"
       },
       {
         "path": "src/components/SettingsDialog.tsx",
@@ -949,7 +1324,7 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "91da7de842c7e4ae23e25cd948d618edad83ae3192a66e476c4cb4397f176ebe"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/model-check.ts",
@@ -972,19 +1347,39 @@
         "sha256": "7fd42d6fb550d8c27ba53cf73e57d1decc6a7ada25aa027c2d640ff6ebb23670"
       },
       {
+        "path": "src/lib/models-instructions.test.ts",
+        "state": "present",
+        "sha256": "3ac200e719c7cc30bad2f97c123768a5c4f2c069dbccef1ab32592e5b6b6ab0d"
+      },
+      {
+        "path": "src/lib/models-live.test.ts",
+        "state": "present",
+        "sha256": "fdd63a00787b05e5f13df865cfe554c17829f2aafc302f8da0b1b0302c5290a0"
+      },
+      {
         "path": "src/lib/models-live.ts",
         "state": "present",
-        "sha256": "75ba2bda24831b2a046d505ac5ae7fee281fc2b78ef0983f4d01476aac316b79"
+        "sha256": "f90a3e0f37934930d93b02429e491950be5f2f06200efa11b38b806efb980389"
       },
       {
         "path": "src/lib/models-parts.ts",
         "state": "present",
-        "sha256": "e6279e15cae26fd57297a6243caab8d04637c074685aaff875a0df223deedbf1"
+        "sha256": "755b8968de1f0b16a2bc949e6569482f6aeb2505785ce9314ebcbbdb448ebff6"
+      },
+      {
+        "path": "src/lib/models-r1.test.helper.tsx",
+        "state": "present",
+        "sha256": "d341c299163dded00ffe4acfac7d6280e1ccca35e3ec5cb19f24a48cada4d1a3"
+      },
+      {
+        "path": "src/lib/models-screen.test.ts",
+        "state": "present",
+        "sha256": "ac6b563ab3f0451a46bb97917a489a06c503c08b88b2b3256a15e70382a9b42e"
       },
       {
         "path": "src/lib/models-state.ts",
         "state": "present",
-        "sha256": "1c71085d279d77b30920904d09d05aa224db65d6c22532c2666e657aa6e75cb6"
+        "sha256": "293307bfd41da759fc279af755d64890abc05215c1bd209487fcc29920290f63"
       },
       {
         "path": "src/lib/models-view.ts",
@@ -992,9 +1387,14 @@
         "sha256": "37d48ecebbdb275a0f393ac2cdac2350d480cff9fbe2f62e1d20ffacfe33dbaa"
       },
       {
+        "path": "src/lib/models-visit.test.ts",
+        "state": "present",
+        "sha256": "004c42b08f6d3e19ca14c2551f4ff54cf03710b36e0d32964101dc6fcbe3e82a"
+      },
+      {
         "path": "src/lib/settings-draft.test.ts",
         "state": "present",
-        "sha256": "68cfb511efb71eb6d3f131a96b6e1050a88c276fb2fc9895c7da478d16a8e6b5"
+        "sha256": "3d21133aa915fcbbdf2ca42690efff7839bd43cb4d8485f90be2dc898ae9e30c"
       },
       {
         "path": "src/lib/settings-draft.ts",
@@ -1002,12 +1402,22 @@
         "sha256": "f1f58da3cf06c3e14b2efa5482e0f1cf1db699c03d44fc8205c5df0b21bf84d5"
       },
       {
+        "path": "src/lib/settings-forms/models.ts",
+        "state": "present",
+        "sha256": "bc9cb82c9ec933865e1bcb81ee0df50246cee0d7fec2d704889105901f2e83ba"
+      },
+      {
+        "path": "src/lib/settings-pages/models.ts",
+        "state": "present",
+        "sha256": "bf8a9b6c4eccffffbf8871450c1453cf0e1cb5d42ab89401aeb00a3b2962555d"
+      },
+      {
         "path": "src/lib/settings/pages/models.ts",
         "state": "present",
         "sha256": "1acd42c13f527cfb76eeef83d25c041d0d9576f6efc1f6c582df9e55e87f9e0b"
       }
     ],
-    "note": "Compared ModelsSettings.tsx: provider switches on the row, the one off line under it. No browser run by the spec writer."
+    "note": "Compared again at 67aa08fc5 after the row's button and boxes changed how they name a model; the text still holds. The three-columns wording is older and was left as it was. Later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
   },
   "§app.settings-dialog/modes": {
     "by": "the user (Land)",

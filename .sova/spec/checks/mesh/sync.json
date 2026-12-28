@@ -1,4 +1,69 @@
 {
+  "§mesh.sync/categories": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "46585da0c97c2246e9de1ce976d087470cf6172f632dadfed963c03702773029",
+    "wordsSha256": "36db08347e4ac7c1a4bcce52e7cdd1de55667310d4b5e2ded4b6e89c21878189",
+    "files": [
+      {
+        "path": "scripts/mesh-lab/e2e/m3.test.mjs",
+        "state": "present",
+        "sha256": "650575fff6656d6cbd5c77e3434f7204cf4dd1ff6380022dc1d09e2b51d9b7c6"
+      },
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "1991caf1a0f462daa41c959cdf858d2c9cb4c8f6e60249fcc1464b0df7d60faf"
+      },
+      {
+        "path": "server/sync/docs-grants.test.ts",
+        "state": "present",
+        "sha256": "81032040097f7e8a4fb90b5f8e8ba98ec8581358f4a4a8b6e11b746f7d5b3359"
+      },
+      {
+        "path": "server/sync/docs.test.ts",
+        "state": "present",
+        "sha256": "d825749f6dccc9b1b8a18bbe348450845d3b893d2889f01edba7cd5033d08b0c"
+      },
+      {
+        "path": "server/sync/docs.ts",
+        "state": "present",
+        "sha256": "afb3f7b99d493471c937c558383114a656a0bb2d0e5abd7756d9a756f91a999a"
+      },
+      {
+        "path": "server/sync/extensions.test.ts",
+        "state": "present",
+        "sha256": "d7a70fe91c8accfdc3f4137e6b4ac911065eec440f4adc44dd531a2f57ee0fd5"
+      },
+      {
+        "path": "server/sync/extensions.ts",
+        "state": "present",
+        "sha256": "87d8ff88be44538d35c5c0e2dc768204358607bd86c12da6861677ab45069644"
+      },
+      {
+        "path": "server/sync/index.test.ts",
+        "state": "present",
+        "sha256": "53fba3dd5bb2e747e9592875a0ff9b8ae6f008c60d9e4be1ff0bc3606912f40d"
+      },
+      {
+        "path": "server/sync/index.ts",
+        "state": "present",
+        "sha256": "e65b68dbab411d9697279c777ec9bc46e2788fbe9262c4927f3057b88fcf596e"
+      },
+      {
+        "path": "server/wire-gate.ts",
+        "state": "present",
+        "sha256": "ab619162f67babdf91c0fb43a752c7e43901d3063f89e38198c5be87ab88f254"
+      },
+      {
+        "path": "shared/wire-areas.json",
+        "state": "present",
+        "sha256": "fc5ef9efa8534cd0834cfaf9354ae7c3d7d76ca052f46cd33f7407b43baba504"
+      }
+    ],
+    "note": "The instructions document is in the settings documents with its own check; a sync test covers a bad document, edits on both sides and an older peer. Later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
+  },
   "§mesh.sync/profile-documents": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",

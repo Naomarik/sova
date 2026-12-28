@@ -23,7 +23,8 @@
       "pi-config/extensions/explain/index.ts",
       "pi-config/extensions/explain/index.test.ts",
       "pi-config/extensions/explain/runs.test.ts",
-      "pi-config/extensions/explain/README.md"
+      "pi-config/extensions/explain/README.md",
+      "server/model-instructions-side.integration.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -81,7 +82,10 @@
       "src/lib/message-actions.ts",
       "src/lib/message-actions.test.ts",
       "src/components/MessageActions.tsx",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "server/chat-job.ts",
+      "server/model-instructions-starts.test.ts",
+      "server/model-instructions-forks.integration.test.ts"
     ],
     "agreed": {
       "by": "user",

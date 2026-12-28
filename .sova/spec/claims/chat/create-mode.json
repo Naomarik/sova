@@ -323,13 +323,29 @@
       "shared/settings/references/sova/screen-only/mesh.login-claim.json",
       "shared/settings/references/sova/screen-only/public-links.json",
       "shared/settings/references/sova/screen-only/updates.json",
-      "shared/settings/references/sova/screen-only/voice.json"
+      "shared/settings/references/sova/screen-only/voice.json",
+      "shared/model-instructions.ts",
+      "pi-config/extensions/mode/create/models.md"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T00:40Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
-    }
+      "at": "2026-12-23T13:28Z",
+      "source": "pi-session:35781f0d-f78c-42a5-9211-66f94549a4fa#fa6edb63"
+    },
+    "decisions": [
+      {
+        "id": "dec_447ed12a-ff6b-413b-a488-cc14850f9f4e",
+        "ask": "Asking a chat to change a model's instructions would not work as things stand. Should this be added?",
+        "chosenOption": "Add it to settings cards",
+        "recommendation": "Add it to settings cards",
+        "rationale": "You expect to be able to tell the AI to do it, and the extra work is small. Without it the request fails in a way that looks like a bug.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T13:21:54.669Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Add it to settings cards"
+      }
+    ]
   },
   "§chat.create-mode/sova-extensions": {
     "kind": "behavior",

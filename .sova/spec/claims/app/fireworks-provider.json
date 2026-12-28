@@ -292,7 +292,13 @@
       "pi-config/extensions/btw/btw.test.ts",
       "pi-config/extensions/btw/btw.ts",
       "server/modes/engine-rules.test.ts",
-      "server/project-spec-ui.integration.test.ts"
+      "server/project-spec-ui.integration.test.ts",
+      "shared/model-instructions.ts",
+      "src/lib/models-parts.ts",
+      "src/components/ModelsSettings.tsx",
+      "server/model-instructions.test.ts",
+      "src/lib/models-instructions.test.ts",
+      "src/lib/models-screen.test.ts"
     ],
     "requires": [
       "§app.project-costs/pricing",

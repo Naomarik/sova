@@ -464,7 +464,9 @@
       "src/lib/test-dom-shim.test.ts",
       "src/lib/settings-kit-169-fixture.test.helper.tsx",
       "src/lib/settings-kit-model-none-seed.test.ts",
-      "src/lib/settings/user-action-proof.test.helper.ts"
+      "src/lib/settings/user-action-proof.test.helper.ts",
+      "src/components/ModelsSettings.tsx",
+      "src/lib/models-screen.test.ts"
     ],
     "decisions": [
       {

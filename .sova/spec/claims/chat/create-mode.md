@@ -170,7 +170,9 @@ included.
 - **Sova-wide settings** are every other setting Sova keeps for itself or for this computer, checked by the
   reader that setting already has and written the way its own screen writes it. One with no screen
   takes the same path: a custom provider, the image fallback, a remote target, the machine's sandbox
-  policy, worker priority, a summary timeout. Notifications, outreach and favourites go by a card too; subscribing a
+  policy, worker priority, a summary timeout. The instructions kept for a model
+  (§app.settings-dialog/model-instructions) go by a card too, marked as a grant because they change what chats
+  and workers are told. Notifications, outreach and favourites go by a card too; subscribing a
   device, Test and pairing stay on their screens.
   A Sova-wide change and a merge queue change each go on a card of their own, never mixed with other
   edits. A link whose real path leaves the agent or state folder is refused, when proposed and at Apply.

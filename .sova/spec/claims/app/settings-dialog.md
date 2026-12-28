@@ -310,7 +310,9 @@ choose, and the transcript wouldn't say so.
 The screen is one table with three columns — Model, Enabled, Subagents — over a search field. Rows
 are providers, collapsed, with a count that answers the question the group asks (`6 of 9 on`, or
 `Off · 9 models`); opening one lists its models behind a single guide rule, one line each, the id
-alone (a Fireworks model: its name) and the full `provider/id` ref in `title`. Depth is the rule's job, not the indent's, and the
+alone (a Fireworks model: its name) and the full `provider/id` ref in `title`. A model's line also holds
+its **Instructions** button, which opens 2 text boxes under that row, and says which of the 2 has text
+(§app.settings-dialog/model-instructions). Depth is the rule's job, not the indent's, and the
 provider is on the group head, so a model row never repeats it — a list that says `openai/gpt-5.2`
 on every row of the `openai` group is a list you read twice to learn nothing. Searching matches
 provider names and full refs, and opens what it found: answering a query with a collapsed count is
@@ -340,10 +342,122 @@ refuses nothing until it's saved, and this browser's model picker follows the sa
 moment the save lands. Save reads the policy again first and applies only the entries you changed
 on top of it, so an entry the TUI or a peer's sync wrote while the form was open is kept, never
 reverted. A failed save keeps every switch where you put it and says so in an error banner:
-**Couldn't save the model policy.** {reason}. "Your saved policy is unchanged."
+**Couldn't save the model policy.** {reason}. "Your saved policy is unchanged." The models'
+instructions are staged, saved and discarded beside the switches, in a file of their own
+(§app.settings-dialog/model-instructions).
 
 While the model list or the policy loads, the panel shows skeleton rows. If the policy can't be
 read, an error banner offers Retry and touches nothing.
+
+## §app.settings-dialog/model-instructions — Instructions per model
+
+Each model row in Settings → Models can hold two texts of the user's own: **Main chat**, given to
+the chats they start and talk to on that model, and **Workers**, given to the subagents and team
+members that run on it. Each is optional and at most 8,000 characters, and an empty one adds nothing: a chat or worker
+whose model has no text for it is told exactly what it would be told without this setting. A text of
+only spaces or line breaks counts as empty: nothing is saved and nothing is added.
+
+The texts belong to one provider and model, the row's `provider/id`. The same model through 2
+providers is 2 rows, each with its own texts, and a thinking level has none of its own.
+
+**On the screen**
+
+- Each model row has an **Instructions** button (its accessible name: `Instructions for
+  openai/gpt-5.2`). It opens 2 text boxes under the row, labelled Main chat and
+  Workers, whose accessible names add the model (`Main chat instructions for openai/gpt-5.2`), a
+  Fireworks model by its readable name (§app.fireworks-provider/names). A box
+  that holds text shows its count, "{n} / 8,000"; an empty one shows none.
+- A row that has text says which, **Main chat**, **Workers** or both, without being opened. While its
+  boxes are closed, a row with unsaved text also shows the usual **Changed** mark.
+- Provider rows and the `claude-code` workers row have no button.
+- The button works while its model or provider is switched off too; the texts are used once it is on again.
+- Edits are staged like the switches (§app.settings-dialog/models): Save Changes writes them and
+  Cancel discards them. Save reads the saved texts again first and applies only the ones you
+  changed, so a text another device's sync wrote while the form was open is kept. A text over 8,000
+  characters is red with one sentence under its box, and Save waits, the footer saying "Model
+  instructions: " and the same sentence.
+- If the saved texts can't be loaded, an error banner says so and the boxes are off until they load. The
+  switches still work and save.
+- A chat in Create can propose new text on a settings card, and it is saved when the person presses
+  Apply (§chat.create-mode/settings-cards).
+
+**Who gets which text**
+
+| Who | Text |
+|---|---|
+| Every chat the user starts and talks to, whatever its provider: ordinary chats, a project's coding sessions, forks, scheduled sessions and chats the Overseer starts included | Main chat |
+| Every worker, whichever chat started it but a check chat: subagents, forked workers, team members, a team's coordinator and monitor, Claude Code workers | Workers |
+| Sova's own chats: the merge thread and its reviewers, a release's chat, the Setup chat and the other project setup playbooks, the public links setup chat, the Transport agent's chat (it prepares a device for a chat being moved), the connection agent's chat (it sets up a remote machine), the Overseer, project overseers, the Project Assistant, hand-off sessions, a Lookbook's sessions | neither |
+| An extension's check chat and its helpers, which follow only the extension's instructions (§app.extensions/check-chats) | neither |
+| One-off jobs: titles, summaries, memory, Decisions | neither |
+
+- A worker started by one of Sova's own chats gets the Workers text.
+- Sova tells its own chats apart by a mark that lasts, also when they are reopened after a restart.
+- A fork is what the chat it came from is: a fork of an ordinary chat gets the Main chat text, and a
+  fork of one of Sova's own chats is left out too.
+- A Setup chat, or another project setup playbook's chat, started before this setting existed has no
+  such mark: Sova recognises it, and marks a fork of it, from the records on the computer it runs on. One
+  whose records are gone, or that was moved or copied to another computer, counts as an ordinary chat
+  there. So does a fork of one, or of a Transport agent's chat, made before this setting existed. A
+  chat with the mark is left out on every computer.
+- The side helpers behind Explain and a compact hand-off copy their parent chat's instructions, so
+  they carry the parent's Main chat text and never a Workers text. `/btw`'s side thread
+  copies its chat's instructions without the Main chat text, and gets no Workers text
+  (§chat.slash-commands/btw-chat).
+
+**Where it sits.** The text is the last section of the chat's or worker's prompt, in a block that says
+it is the user's standing instruction for this model. What a provider sends after the whole prompt
+still follows it: the memory view in a Claude Code chat with memory on, and the tool reference an
+Antigravity chat starts with. The chat's Context tab lists it as **Model instructions**
+(§design.copy-deck/context-tab), and can cut short a text that holds its own closing tag line; the model
+still gets all of it. It replaces nothing: Sova's own
+instructions, the chat's modes, the project's instruction files, the instructions a worker's chat gave
+it, and the user's own `APPEND_SYSTEM.md` are still there, also for a worker given no instructions
+of its own.
+
+**When it applies**
+
+- **An open chat** takes a saved edit at its next turn, whoever starts that turn: the user, a worker
+  reporting back, a wake nudge or a schedule. Switching the chat to another model works the same way:
+  its next turn carries only the new model's text. No reload or restart is needed.
+- **Never mid-turn.** A turn keeps the text it started with to its end, in every request it makes
+  (§chat.mode-menu/prompt-holds-across-turn-starters), whatever is saved meanwhile.
+- **A worker** takes the text when it starts, and again when it is resumed: the text saved then for
+  the model it runs on, once, never added to the earlier one. Until then it
+  keeps what it started with, also when it is opened again after an idle stop or a Sova restart. A
+  worker started with no model at all gets no text.
+
+- §app.settings-dialog/model-instructions-cost — Instructions per model: what an edit costs an open chat
+- §app.settings-dialog/model-instructions-file — Instructions per model: the saved file
+
+## §app.settings-dialog/model-instructions-cost — Instructions per model: what an edit costs an open chat
+
+An open chat takes a changed text at its next turn (§app.settings-dialog/model-instructions). What it is sent
+again then depends on its model:
+
+- On a model that takes one prompt, its next message is sent with the whole conversation uncached,
+  once; a Claude Code chat also restarts its CLI (§app.worker-restore/claude-bridge-restart).
+- On a model that accepts instruction changes mid-conversation, and in an Antigravity chat, only the
+  new instructions are added. The one exception is on such a model, never on Antigravity: when wakes
+  start several plain replies in a row after an edit, each may send the exchange before it again, and
+  the user's next message does so a last time. The main prompt isn't sent again.
+
+## §app.settings-dialog/model-instructions-file — Instructions per model: the saved file
+
+The texts of §app.settings-dialog/model-instructions are kept with Sova's other settings on this
+computer, apart from the model policy, and sync to linked computers with the Settings category
+(§mesh.sync/categories). A text saved for a model that later leaves the list is kept, does nothing,
+and applies again if the model returns.
+
+**When the saved file can't be used,** no chat or worker is held up: each runs without the texts.
+
+- **Damaged:** the next time Settings or a settings card reads or saves the texts, the file is kept
+  aside beside its old place and the texts start empty. A chat's own read never moves it.
+- **Can't be read, saved by a newer Sova, or damaged and impossible to keep aside:** the file is left
+  alone and nothing is saved over it. Settings says the texts couldn't be loaded and keeps the boxes
+  off; a save or a settings card refused because of it gives the reason.
+- **Only some entries unusable** (an edit by hand): those are left out and the rest is used. The next
+  save keeps a copy of the file as it was first.
 
 ## §app.settings-dialog/modes — Worker rows
 

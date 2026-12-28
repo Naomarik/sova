@@ -1,15 +1,20 @@
 {
   "§chat.create-mode/settings-cards": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "cf8ab736d2b18a3a7039bc6e02de7a6a6661cfa4614c9ec5ed9865339ccc9950",
-    "wordsSha256": "773be64263a18df5a92f2f714ae0947e3dcb936cf89bd1007cd7d63dab45947b",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "e54f70bff34d51569f045eb9140609c387d7d397f8dbe5b7e407fcd55df91fc0",
+    "wordsSha256": "79b59b2ef8feff2a25ec1151d256fab4e55ad872dc2118bd426ac1d827dd5dc5",
     "files": [
       {
         "path": "pi-config/extensions/mode/create/landing.md",
         "state": "present",
         "sha256": "f15a83b61056a130403e367a30855727521267d3dc4fee8b433051da48fa5b71"
+      },
+      {
+        "path": "pi-config/extensions/mode/create/models.md",
+        "state": "present",
+        "sha256": "d49ced409967f894cb9b8bdbc4cabddc605a07fc6177f4afd0cf16ea7883af09"
       },
       {
         "path": "pi-config/extensions/mode/create/project.md",
@@ -29,12 +34,12 @@
       {
         "path": "server/create-guide-growth.json",
         "state": "present",
-        "sha256": "e7f9b75b0b048e41f32c1a0e78186b6c466422f00c73d3878f6df03d9af6c667"
+        "sha256": "ba053a37526bdbc9116909dcda961e932ac115030e83630337f11dfb052b1b5b"
       },
       {
         "path": "server/create-settings-cards.test.ts",
         "state": "present",
-        "sha256": "3ee3328700ca85a6b238fb6970b1ffab62bebf4b56cfa013fddb360e4d4a4404"
+        "sha256": "092da656a237aa80a7e26c0228f9741c7adbb4b1d4dbc5954267803a68fdb2b0"
       },
       {
         "path": "server/create-settings-run.ts",
@@ -74,7 +79,7 @@
       {
         "path": "server/mesh/index.ts",
         "state": "present",
-        "sha256": "2358b8a008fed774cf8449ecd7eccb4280a368b7670b2b2907b31ada92772aff"
+        "sha256": "1991caf1a0f462daa41c959cdf858d2c9cb4c8f6e60249fcc1464b0df7d60faf"
       },
       {
         "path": "server/mesh/lan-routes.ts",
@@ -89,12 +94,12 @@
       {
         "path": "server/modes/golden/cases/c06-create.json",
         "state": "present",
-        "sha256": "cfe8a448e5947d04b8e48dfdedc58abd52ec4a7fdfa92fbf830ddec872fcb314"
+        "sha256": "7c167d665b70ca5e63cb903297e4a36a0604ee34d4f87c5d9f12c5b7681000de"
       },
       {
         "path": "server/modes/golden/cases/c13-create-align-spec.json",
         "state": "present",
-        "sha256": "ed22ce4f97dae6c5ab900650b42d1839986b8ff359f672300fdef84c5f41ae80"
+        "sha256": "770db1d43c09ae0b6001153a7198fabbcb6739a26f31bce78ef225790d576d5a"
       },
       {
         "path": "server/project-settings-routes.ts",
@@ -109,12 +114,12 @@
       {
         "path": "server/project-settings.test.ts",
         "state": "present",
-        "sha256": "bac598e54146d6aac61b077c97ac9d2dcc8f0a4b5a33a7de5441256da7adfaf5"
+        "sha256": "dfb8323fabe8d43b6392a13cd5f38ae886bbcf2f7ec60f5e47af833515bbba47"
       },
       {
         "path": "server/project-settings.ts",
         "state": "present",
-        "sha256": "e29090a9b4719ffcb6b38f875031d473d79b3affe8e316df1734fb0dc4ca2d0c"
+        "sha256": "7504f21ce86413ce7c88ae953def02200b0bffb552da0b2a5e3d3c0f4fb1a979"
       },
       {
         "path": "server/sova-mesh-settings.ts",
@@ -129,12 +134,17 @@
       {
         "path": "server/sova-settings.ts",
         "state": "present",
-        "sha256": "3b14f4ea5b7b8e920462d0cb7842349a7bccf12171b035e355c91707cddae705"
+        "sha256": "cf7e7a038336b94248db6c00a81148088f77ab74c371b95c688e67a08b2a6698"
       },
       {
         "path": "shared/mesh-access.ts",
         "state": "present",
         "sha256": "36f2606df81ea71d342522742e7ac8883238ab5c827ce052670f861002f89d46"
+      },
+      {
+        "path": "shared/model-instructions.ts",
+        "state": "present",
+        "sha256": "3a052b17ede610b882e9fc42695761ac3458ef7f7b035d08098311cfef9ea5b8"
       },
       {
         "path": "shared/project-settings.ts",
@@ -144,7 +154,7 @@
       {
         "path": "shared/settings-reference.ts",
         "state": "present",
-        "sha256": "fc8b7bb1ae01da3b0b104a8476fec9c68a555917ebba5cc17e5c5caf024a4d7e"
+        "sha256": "2a948cc38d39d8d703a7c095ce4235c80afaa65cac00fa12e6c6bb0042e1eeaa"
       },
       {
         "path": "shared/settings/references-files.test.helper.ts",
@@ -159,77 +169,77 @@
       {
         "path": "shared/settings/references/sova/entries/agents.json",
         "state": "present",
-        "sha256": "201af96f75f9cf1110d8c3c4126b73fc58ca122fe1cd0e62d5b2427cc290f30b"
+        "sha256": "b4150eb26943fd3a06b5df88b42f9ced0cfa607c2f75e81b2ac4333b9ca0d006"
       },
       {
         "path": "shared/settings/references/sova/entries/alignment.json",
         "state": "present",
-        "sha256": "b490231b545cf03b871f259ee06025e455a9c622565a8b526352e6cabaab9b1c"
+        "sha256": "6527e5fd6abeec0490d40a8ddda1d384e49e986b56ae73675601f8df4b92a0ea"
       },
       {
         "path": "shared/settings/references/sova/entries/assistant.json",
         "state": "present",
-        "sha256": "8bd11d41727f9936bf48f5d0c9be543eff137e799c41f3d215f7617aa7dfdb58"
+        "sha256": "957b766addbbb92c8b7ea3dfcbdc0487091467a7f8f45508a0863dfe97a9a6ab"
       },
       {
         "path": "shared/settings/references/sova/entries/decisions.json",
         "state": "present",
-        "sha256": "206633d786459be84756313afcbda7ed868ddef229162f322e74a1b848e48177"
+        "sha256": "3b010c95e7f85627fa7ffcc88802db3bdb0f94bc7364ed09765332d17cde930d"
       },
       {
         "path": "shared/settings/references/sova/entries/memory.json",
         "state": "present",
-        "sha256": "cbe63dcc91cb395207fd7e2de6c3d2da861e6d2d4ddb905bb836e6dfa4f025e0"
+        "sha256": "f90ed4a2255b64e43445a02b7380fa0053ac2c9527a0c1a4873888bb3b6a0564"
       },
       {
         "path": "shared/settings/references/sova/entries/mesh.json",
         "state": "present",
-        "sha256": "a42322429ab914330289296ec98a935c9a47ce1c2b4109d3361ad2b5addee907"
+        "sha256": "a0ad753a64f21c533ed7094aaa9ece14fcc6bee7df3dd01305cb81df6702ea85"
       },
       {
         "path": "shared/settings/references/sova/entries/models.json",
         "state": "present",
-        "sha256": "39d37711c2365f006d0149e008e837464dd984ded65f4c05c63587838e5c1a29"
+        "sha256": "4788e68673875bfab75babe8caffbab65ac3129b9502d95c576df0aaaeadc45a"
       },
       {
         "path": "shared/settings/references/sova/entries/modes.json",
         "state": "present",
-        "sha256": "0003d1617f3da4857d022c2c9a8aae28ad3afada13136f906296ed90ea3c1fa3"
+        "sha256": "e866e98e3cac5ed316db3e1d40a46317a43f1f5666a324ccf9a457aa779890aa"
       },
       {
         "path": "shared/settings/references/sova/entries/notifications.json",
         "state": "present",
-        "sha256": "a4398c52387d07851cca62c2e518588f51c97da86fcf9b68697d1106e4afc2b1"
+        "sha256": "cace2201bc35d39ebf88e8df605674da9d43872ab1a1764ca345eb7b9a70c492"
       },
       {
         "path": "shared/settings/references/sova/entries/outreach.json",
         "state": "present",
-        "sha256": "2b5c619e06dce1ac2335edff6276d89753f1a14d697f0d062b2201211ba9abab"
+        "sha256": "18180e3a6e172ef6c189fc6d92416a96e8a61cee472861b51ad292c67e77632e"
       },
       {
         "path": "shared/settings/references/sova/entries/overseer.json",
         "state": "present",
-        "sha256": "5f7802c1bc52c9d9548fed0682b5dbba411aa897a1a88b17af96cbf3f1b8d077"
+        "sha256": "ff4ac92960e792233b1842d69f938275668740db0f9aef0195b6294870c0c7ac"
       },
       {
         "path": "shared/settings/references/sova/entries/remote.json",
         "state": "present",
-        "sha256": "c4ce5a04917b4ce7599a4b212064f36fe0c5bdb8acf4231059592e5d44f4e10a"
+        "sha256": "8cded2c902aa21bfddb1e0ba705131dd321f1004cee1dd2a76e9c2dac5466de6"
       },
       {
         "path": "shared/settings/references/sova/entries/sandbox.json",
         "state": "present",
-        "sha256": "e3c08a1d8b957f175acf278cde899fc2334dae6abe83e2005367842a359e89de"
+        "sha256": "163c4371ad45281b559f5c170dacf5728e5d542e223801278789b87762aaf546"
       },
       {
         "path": "shared/settings/references/sova/entries/summaries.json",
         "state": "present",
-        "sha256": "9793e52961cc697069a2a342e8bec1e4e7def3eb31a4ba2ea80dbcfaf7ad1dc5"
+        "sha256": "b8572bf45292b488bb74692f3f36cf8414b9d1b4ef57d0f23e87f7abe36f4c69"
       },
       {
         "path": "shared/settings/references/sova/entries/workers.json",
         "state": "present",
-        "sha256": "fa57f0e1f140e1642364448892855843e1e9cc1fcdfeac478c97794ecba14483"
+        "sha256": "e7e0ebcf23cb7661e28b98d6396090c1bbc5da950ce0fa24b33cb37d7a3c051b"
       },
       {
         "path": "shared/settings/references/sova/screen-only/mesh.internet-relay.json",
@@ -264,12 +274,12 @@
       {
         "path": "shared/sova-settings-reference.ts",
         "state": "present",
-        "sha256": "ad5675f6d497050b7f76427ad25e250ccb005c2e60e89188f9885bcbcd4b6cfb"
+        "sha256": "1dde74b72629d68f59353b1d0530a719930ab0aa107ee40b63d9d947c6a13ffd"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "41e1d5e2237364ce52d0e2908d50e5bb396da6c1a41532465f4913883187a853"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/SettingsChangeCard.tsx",
@@ -292,7 +302,7 @@
         "sha256": "e850e1e253736f904c6b19a58e5b0b95733aafc615e7f38255b63ba9470ff3e7"
       }
     ],
-    "note": "Code list updated to the declarations the Create chat's cards are built from (shared/settings); prose unchanged and checked at 1c6450662."
+    "note": "Compared with the card's check, prepare and write for models.instructions at 67aa08fc5; its rows and refusals now name a Fireworks model by its readable name, which the text doesn't contradict. At 771554f50 the card's rows say Workers text for the second text; this promise's words don't name it. Up to de56925ee, later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
   },
   "§chat.create-mode/sova-extensions": {
     "by": "the user (Land)",

@@ -17,7 +17,8 @@ file is one document (the subagent profile library merges profile by profile ins
 and a received document is written only if the program that reads it accepts it, atomically and
 under that program's own lock where it has one. A file that is a link into a git checkout is never
 written. **Settings** are Sova's and pi's host-wide preferences (Sova's experimental switches, new-session
-defaults, model favorites, model policy, request limits, mode defaults, the legacy Delegate and
+defaults, model favorites, model policy, the instructions kept for each model
+(§app.settings-dialog/model-instructions), request limits, mode defaults, the legacy Delegate and
 Spec settings, the `subagent-profiles.json` library, and your session profiles, Yours
 (`sova/session-profiles.json`, §chat.profiles/projects, validated with its own strict parser)), not
 anything a session's own host keeps for it (titles, groups, drafts, archive), and not paths that

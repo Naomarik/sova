@@ -61,7 +61,7 @@ restrictions in the terminal. Model favorites are read from the command palette'
 `~/.pi/agent/model-favorites.json`.
 
 Each model's **Instructions** button opens two texts of your own for that model: **Main chat**, added to
-what your own chats on it are told, and **Subagents**, added to what its workers are told. An open chat
+what your own chats on it are told, and **Workers**, added to what its workers are told. An open chat
 takes a change at its next turn. They are saved in `~/.pi/agent/sova/model-instructions.json`.
 
 ## Offers: button cards for your project's chats

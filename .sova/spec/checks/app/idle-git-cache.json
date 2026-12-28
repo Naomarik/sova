@@ -1,0 +1,47 @@
+{
+  "§app/idle-git-cache": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "fef544faa707d1628150f224988888b7dc2d1b50ea913ed50431f5f49576785f",
+    "wordsSha256": "876e0fc648e0cafbec984b8ccc0230661e2cf727005e542d119b4676083ae632",
+    "files": [
+      {
+        "path": "server/merge-queue/served-stamp.test.ts",
+        "state": "present",
+        "sha256": "6a7d3c4199a56d60fd810f0ebceb70c449e4f3d06f68514d189ab40cbd7bdd19"
+      },
+      {
+        "path": "server/merge-queue/served.ts",
+        "state": "present",
+        "sha256": "ef48431d3f42f72a155d593cd140b6a3c4e3f40806f1b7c1090bf215eeb3ae9f"
+      },
+      {
+        "path": "server/merge-readiness.integration.test.ts",
+        "state": "present",
+        "sha256": "904a43a3bc8052a9bff0cf753946c3a4b1fdb7a9b523771b929bf3550001ba3d"
+      },
+      {
+        "path": "server/merge-readiness.test.ts",
+        "state": "present",
+        "sha256": "c4cf2fcbb5d267472d6bcf2e4dce958f33ca5de4b5151d561e71d7e0e5d49c3d"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "ed649e83e82b1597c614eeb464f41146763118f1f45749837629c28e087c1f8e"
+      },
+      {
+        "path": "server/worktrees.test.ts",
+        "state": "present",
+        "sha256": "1091b12faf7fbca3dfa062452a4f2de5136ceb9f75a111092efec7c403b933dd"
+      },
+      {
+        "path": "server/worktrees.ts",
+        "state": "present",
+        "sha256": "27144a5d3d4e095c12fe604e3f5b0a6a35f198d2d273757ef789c12880d80b39"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. quietStamp includes the branch's history, and worktrees.test.ts shows an expiry with no ref moved changes it. A reviewer measured the added cost, not me: about 5 git processes more per listed chat, once per write to the repository's configuration. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  }
+}

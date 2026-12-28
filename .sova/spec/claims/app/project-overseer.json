@@ -129,7 +129,8 @@
       "§app.project-overseer/tools",
       "§chat.worktrees/tool",
       "§chat.worktrees/entry",
-      "§chat.worktrees/readiness"
+      "§chat.worktrees/readiness",
+      "§chat.worktrees/merged-state"
     ],
     "code": [
       "server/project-worktrees.ts",
@@ -187,13 +188,47 @@
       "server/merge-queue/queue.ts",
       "server/merge-queue/queue.test.ts",
       "server/session-labels.ts",
-      "server/session-labels.test.ts"
+      "server/session-labels.test.ts",
+      "server/empty-branch-labels.test.ts",
+      "server/build-probe.test.ts",
+      "pi-config/extensions/worktrees/git.ts",
+      "pi-config/extensions/worktrees/followed.ts",
+      "server/gap-next-build.test.ts",
+      "server/session-unlanded.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
-    }
+      "by": "user",
+      "at": "2026-12-24T22:24Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#2056c6fd"
+    },
+    "decisions": [
+      {
+        "id": "dec_5a455860-1aff-4b3f-897f-5527a7696a1b",
+        "ask": "If a worker's branch lands by itself and the session then only takes in master, what should the session read?",
+        "chosenOption": "No commits yet",
+        "recommendation": "No commits yet",
+        "rationale": "The other choice brings back the bug PR 43 is meant to fix.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-24T16:34:28.041Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "No commits yet"
+      },
+      {
+        "id": "dec_8de58145-8f0a-4ad7-aa9f-f86617d5b7ba",
+        "ask": "When a build session did nothing, should removing its worktree let the Project Overseer start the next build?",
+        "chosenOption": "Fix it with PR 43",
+        "recommendation": "Fix it with PR 43",
+        "rationale": "Otherwise correcting the label makes an existing dead end more common.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-24T22:22:45.609Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Fix it with PR 43"
+      }
+    ]
   },
   "§app.project-overseer/confirm-brief": {
     "kind": "behavior",
@@ -264,14 +299,21 @@
       "statecharts/test/sova/statecharts/refit/watch_decisions_build_test.cljc",
       "statecharts/test/sova/statecharts/refit/holds_test.cljs",
       "server/org-engine.ts",
-      "statecharts/src/sova/statecharts/rules/powers.cljc"
+      "statecharts/src/sova/statecharts/rules/powers.cljc",
+      "server/gap-next-build.test.ts"
     ],
     "requires": [
       "§app.project-overseer/statecharts",
       "§app.project-overseer/autonomy-levels",
       "§app.project-overseer/limits",
-      "§app.project-overseer/holds"
-    ]
+      "§app.project-overseer/holds",
+      "§app.project-overseer/gaps"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-24T22:24Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#2056c6fd"
+    }
   },
   "§app.project-overseer/files": {
     "kind": "behavior",
@@ -309,7 +351,31 @@
       "statecharts/src/sova/statecharts/item.cljc",
       "statecharts/test/sova/statecharts/refit/item_test.cljc",
       "server/project-overseer-tools-statecharts.test.ts",
-      "server/project-overseer-tools-statecharts.integration.test.ts"
+      "server/project-overseer-tools-statecharts.integration.test.ts",
+      "statecharts/src/sova/statecharts/rules/item.cljc",
+      "server/build-loadout.ts",
+      "server/gap-next-build.test.ts",
+      "server/session-unlanded.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-24T22:24Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#2056c6fd"
+    },
+    "decisions": [
+      {
+        "id": "dec_8397ad23-8911-40c5-975a-379f5b68c6d3",
+        "ask": "For empty sessions whose worktree was already removed before this change, may the next build start?",
+        "chosenOption": "Keep them blocked",
+        "recommendation": "Only when someone starts it",
+        "rationale": "It clears the old dead ends without surprise builds.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-28T17:32:46.314Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Keep them blocked"
+      }
     ]
   },
   "§app.project-overseer/holds": {
@@ -600,12 +666,18 @@
       "statecharts/test/sova/statecharts/refit/feed_golden.cljs",
       "statecharts/test/sova/statecharts/refit/feed_test.cljs",
       "server/project-overseer-tools-statecharts.test.ts",
-      "server/project-overseer-tools-statecharts.integration.test.ts"
+      "server/project-overseer-tools-statecharts.integration.test.ts",
+      "server/gap-next-build.test.ts"
     ],
     "requires": [
       "§app.project-overseer/statecharts",
       "§app.project-overseer/gaps"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-24T22:24Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#2056c6fd"
+    }
   },
   "§app.project-overseer/previews": {
     "kind": "behavior",
@@ -791,8 +863,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T16:32Z",
-      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
+      "at": "2026-12-24T16:37Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     },
     "evidence": "verified"
   },

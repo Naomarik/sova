@@ -86,7 +86,8 @@
       "server/worktree-remove-row.integration.test.ts",
       "server/worktree-retire-branches.test.ts",
       "server/cleanup-switch.ts",
-      "server/cleanup-switch.test.ts"
+      "server/cleanup-switch.test.ts",
+      "server/worktree-retire.ts"
     ],
     "requires": [
       "§chat.worktrees/merged-state",
@@ -94,8 +95,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-10T12:12Z",
-      "source": "pi-session:01a1c4f0-984c-7287-92e3-568db48c8f91#3c462a8f"
+      "at": "2026-12-24T16:39Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     }
   },
   "§chat.worktrees/dirty-freshness": {
@@ -520,7 +521,8 @@
   "§chat.worktrees/merge-card": {
     "kind": "behavior",
     "requires": [
-      "§chat.worktrees/tool"
+      "§chat.worktrees/tool",
+      "§chat.worktrees/merged-state"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -540,12 +542,13 @@
       "src/components/Thread.tsx",
       "src/lib/worktrees.ts",
       "src/app.css",
-      "pi-config/extensions/worktrees/spec-committed-drafts.test.ts"
+      "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
+      "pi-config/extensions/worktrees/followed.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T11:09Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "by": "user",
+      "at": "2026-12-24T16:37Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     }
   },
   "§chat.worktrees/merged-state": {
@@ -560,12 +563,15 @@
       "pi-config/extensions/worktrees/git.test.ts",
       "server/merge-readiness.ts",
       "server/landed-branch-agreement.integration.test.ts",
-      "server/worktrees-state.ts"
+      "server/worktrees-state.ts",
+      "pi-config/extensions/worktrees/followed.ts",
+      "server/empty-branch-labels.test.ts",
+      "pi-config/extensions/worktrees/followed.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-09T00:22Z",
-      "source": "pi-session:01a1b2f4-86c6-73d4-9fe9-b847b27035f9#e2a66e41"
+      "by": "user",
+      "at": "2026-12-24T16:37Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     }
   },
   "§chat.worktrees/newest-commit": {
@@ -616,13 +622,29 @@
       "server/merge-readiness.ts",
       "server/session-offers.ts",
       "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
-      "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts"
+      "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
+      "server/empty-branch-labels.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T11:09Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
-    }
+      "by": "user",
+      "at": "2026-12-24T16:37Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
+    },
+    "decisions": [
+      {
+        "id": "dec_e164bcbb-0e9b-4714-967e-fd7e5c5bebed",
+        "ask": "Should an empty session also stop reading Merged or Landed everywhere else: the Worktrees window, the session pane, the green ticks and the project page?",
+        "chosenOption": "Fix both places",
+        "recommendation": "Fix both places",
+        "rationale": "One session should not carry two contradictory labels.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-24T16:34:28.041Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Fix both places"
+      }
+    ]
   },
   "§chat.worktrees/pane": {
     "kind": "behavior",
@@ -677,9 +699,9 @@
       "server/ready-to-land.mark.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:22Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "user",
+      "at": "2026-12-24T16:37Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     }
   },
   "§chat.worktrees/pane-queue": {
@@ -808,7 +830,9 @@
       "server/session-summaries.snapshot.json",
       "src/lib/row-place.ts",
       "src/lib/row-card.ts",
-      "src/lib/session-row.test.ts"
+      "src/lib/session-row.test.ts",
+      "pi-config/extensions/worktrees/followed.ts",
+      "server/empty-branch-labels.test.ts"
     ],
     "requires": [
       "§chat.worktrees/entry",
@@ -819,8 +843,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T19:32Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
+      "at": "2026-12-24T16:37Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     }
   },
   "§chat.worktrees/ready-to-land": {
@@ -889,8 +913,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-10T10:52Z",
-      "source": "pi-session:01a1c4f0-984c-7287-92e3-568db48c8f91#e123a0b1"
+      "at": "2026-12-24T16:39Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     },
     "evidence": "reviewed",
     "code": [
@@ -924,7 +948,8 @@
       "server/cleanup-switch.test.ts",
       "server/index.ts",
       "server/worktree-cleanup.ts",
-      "server/worktree-cleanup.integration.test.ts"
+      "server/worktree-cleanup.integration.test.ts",
+      "pi-config/extensions/worktrees/followed.ts"
     ]
   },
   "§chat.worktrees/sandbox": {

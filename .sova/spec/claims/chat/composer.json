@@ -543,8 +543,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-10T17:50Z",
-      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
+      "at": "2026-12-24T16:37Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     },
     "code": [
       "src/components/WorktreesControl.tsx",
@@ -597,7 +597,9 @@
       "src/lib/land-all.test.ts",
       "src/components/BranchCautions.tsx",
       "shared/ready-asks.ts",
-      "server/ready-ask-browser.integration.test.ts"
+      "server/ready-ask-browser.integration.test.ts",
+      "server/insights.ts",
+      "server/session-branches.test.ts"
     ]
   },
   "§chat/composer": {

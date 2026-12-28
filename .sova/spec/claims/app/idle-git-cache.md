@@ -80,7 +80,8 @@ because sessions name the same tree.
 re-read on a timer, merged or not. Each listing still checks,
 without Git, what each of its worktrees' answers rests on besides the session:
 
-- the worktree's index, HEAD and branch ref;
+- the worktree's index, HEAD and branch ref, and the branch's own history, which expires with no ref
+  moving (§chat.worktrees/merged-state);
 - the base branch's refs (`master`, `main`, `origin/HEAD` and its target, the packed refs);
 - the remote-tracking ref of its newest merge's target (`origin/<target>`), so a push or fetch
   shows whether that merge is pushed at the next listing, or within 5 s while a window is open

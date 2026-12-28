@@ -104,6 +104,126 @@
     ],
     "note": "Compared the changed words with the code. Unit tests cover the caution; that Land All's question repeats it was read in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
+  "§chat.worktrees/cleanup": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "16a11fc3b1112525c720b863b2c2a253fb4a8b0b7cd8dd9195a232289c3b1d24",
+    "wordsSha256": "0513aa2d5df467706352290ceea9588be8b8af558253856653876a38ff159784",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "614c0be7a9a946e05d4d8bddd491018a6f3a074babdefd0524634df3e8bd1489"
+      },
+      {
+        "path": "server/archive-worktrees.test.ts",
+        "state": "present",
+        "sha256": "e8e52630b5936ab881dd7be1ac4b9c1afe6d08c3213636a226c6cc74d0b90a6f"
+      },
+      {
+        "path": "server/cleanup-dry-run.test.ts",
+        "state": "present",
+        "sha256": "eb3925addbcc1c99bee7d9ab52d4e1ed977e9b76e3bf74ddd20882e4de1a940d"
+      },
+      {
+        "path": "server/cleanup-switch.test.ts",
+        "state": "present",
+        "sha256": "8baac3548e8a5c594ab67d9ae3957c7e0d7d42f2be9f80bf6f2df74d9031b183"
+      },
+      {
+        "path": "server/cleanup-switch.ts",
+        "state": "present",
+        "sha256": "5ad43c463509155a3fc1d7c5fd401575dd4301e95e46ccc4b6b9d5076217034f"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/merge-queue/owners.ts",
+        "state": "present",
+        "sha256": "1cac674a7cbdccd2faf718fcedfcbd7c6660db82bd0864bb749d2e9f36a2a0dc"
+      },
+      {
+        "path": "server/merge-queue/scratch.ts",
+        "state": "present",
+        "sha256": "21dc9cf0b6daf53b429036e956b69e57661254209afe25c982944feb39bfe22d"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-tree-probe.test.ts",
+        "state": "present",
+        "sha256": "361fb35283719e537a05ecbd39e7550777e814e6c719711e7d72b7d1d50e1736"
+      },
+      {
+        "path": "server/merge-tree-probe.ts",
+        "state": "present",
+        "sha256": "3f9f621e89a349c3d81a97db1e6d900543740be9ade38b24c0e60cb96dc2f8c8"
+      },
+      {
+        "path": "server/removed-worktrees.ts",
+        "state": "present",
+        "sha256": "149f961a3e44c6a56e4d35c4a7509f957789007c5858994a6fcb92d00c363260"
+      },
+      {
+        "path": "server/test-wait.ts",
+        "state": "present",
+        "sha256": "64480ab1e196ea811922acf85a71850fb2d85b1e2bf8c27961e769ea8a43fa2c"
+      },
+      {
+        "path": "server/worktree-cleanup.integration.test.ts",
+        "state": "present",
+        "sha256": "5c15eb7c3ae4e9416349c0a301b63a1f9af380fe2922f883fc3b40f3cbab3710"
+      },
+      {
+        "path": "server/worktree-cleanup.test.ts",
+        "state": "present",
+        "sha256": "a582537a5667ccf1daf4f963e0ad40451ded08c4a226899e046fc1ae68b97cd1"
+      },
+      {
+        "path": "server/worktree-cleanup.ts",
+        "state": "present",
+        "sha256": "f65510db907d7c84e49db641aa01f85dbc44a716e6f90eab2b03ff42d6d0f890"
+      },
+      {
+        "path": "server/worktree-leftovers.ts",
+        "state": "present",
+        "sha256": "2e66c9e55b2f87ed98a93e6395e7dfb7b0fed06412dd07284488c415870d6f52"
+      },
+      {
+        "path": "server/worktree-remove-row.integration.test.ts",
+        "state": "present",
+        "sha256": "38d0ec20034833705d0fee33b82364c97ad8edb72a961705744045c9c33395f1"
+      },
+      {
+        "path": "server/worktree-remove.ts",
+        "state": "present",
+        "sha256": "87836a7d1e4b5564ae77ea3a67d098c02db74e60084eddb7fead60f6f543cffe"
+      },
+      {
+        "path": "server/worktree-retire-branches.test.ts",
+        "state": "present",
+        "sha256": "652b6b4c0f322c60d676cc8ff5031ddfbbb28faf5b9c387065743bfd9319154f"
+      },
+      {
+        "path": "server/worktree-retire.ts",
+        "state": "present",
+        "sha256": "adbe15d7e9d43476414f14bb9365f4a5727335906c5a365899db34bb2c678580"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7376a145ad96e912cb88ef9c9450fb8752ede457b5d5d0a93e195550ad5af9d1"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. worktree-cleanup.ts is as on master, and Remove Worktree's branch deletion asks ancestry alone (branchInTarget); project-worktrees.test.ts kills git at each step and only a kill at the ancestry check changes anything: the branch stays. worktree-retire-branches.test.ts covers timing, the row after, older entries, a partial removal and a restore. I reran none of the reviewers' removal comparisons. The project page's removal now also keeps the branch's history before deleting it, with the same checks in the same order. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
   "§chat.worktrees/land-own-word": {
     "by": "the user (Land)",
     "at": "2026-12-24T12:50:10.465Z",
@@ -239,13 +359,408 @@
     ],
     "note": "Only the list of code files changed. The reading of your go-ahead to land moved to a file of its own; the landing tests cover it. The text was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
+  "§chat.worktrees/merge-card": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "28b8b9c716f82dbe77ae64b1723c19881bca76fd6d4c64ae054dbc3f52b39baf",
+    "wordsSha256": "eae1040d6c6e8ba2f580681f76d955c20ebcb63d69e339b29f697659d3bb67bd",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/followed.ts",
+        "state": "present",
+        "sha256": "a3272f3a5032c83628d6e85fdf9404d03c3b1d08a9dce4caedfa70206a8044a6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/git.test.ts",
+        "state": "present",
+        "sha256": "db61c1458005c902ef6f1e48d830b1f40f2d7374ccb12f5bd1595d6c10d9ef16"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/git.ts",
+        "state": "present",
+        "sha256": "afc1915aa796509525e186d09753ea04834f2c3bfb07245d2333a62c6548b7c8"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/index.test.ts",
+        "state": "present",
+        "sha256": "68ad2087aa01f0a3f533904b89a698b9158c962b682fc9895dd812553e05fc4f"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/index.ts",
+        "state": "present",
+        "sha256": "962efe9378a4f5f70f611c87dafd194c40937423e55d640c94172e86f64e1dc8"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
+        "state": "present",
+        "sha256": "1890802658ce62458caf29e150a63be4e1fc89650391d6b857cf2f8d79d01239"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec.test.ts",
+        "state": "present",
+        "sha256": "7614dd46da7e6e5011904b9d66d79020ff21242a87dd7f6f5b14f2e147deede1"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec.ts",
+        "state": "present",
+        "sha256": "4e00fcc5cca472d98655ae85cb51e01704243ade181f8873fb32e6bc68891291"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/state.ts",
+        "state": "present",
+        "sha256": "ec6302cbeeec2d1125a25a974f2ae739191af051cdd007c7cd27c3c4fe5eb939"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "ba45e5424708538bf83344cbaa547b79765e18dfdd4ec3c4b07e57d59e6f9499"
+      },
+      {
+        "path": "server/worktrees-state.test.ts",
+        "state": "present",
+        "sha256": "ffb603c0bd962f448bf00fbcdda8a968bd03b9b92d9b85f3e04eb131a2479049"
+      },
+      {
+        "path": "server/worktrees-state.ts",
+        "state": "present",
+        "sha256": "b3829550b68481d1430ca775612df9df66a168df727f6a5d8fc9c09f2c96d319"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7376a145ad96e912cb88ef9c9450fb8752ede457b5d5d0a93e195550ad5af9d1"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "88339006cff230542e0b53f30b8d6ce73fc989c2f0864cd69d79052a11575b5a"
+      },
+      {
+        "path": "src/components/WorktreeMergeCard.tsx",
+        "state": "present",
+        "sha256": "524d166a588338b746e46436c3d9473e96b4055cbe1a57c08feb278296017f20"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. index.test.ts shows no merge recorded for a branch that only takes master in, nor for one already in master at the same commit whose history expires during the turn; a real commit landed later is recorded. Merges recorded wrongly before this change still read Merged, and chats on older code can record one until they reload. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
+  "§chat.worktrees/merged-state": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "f28c77df6fe843efeff2458e19de62d0f74fb2cf760f8d362dbb80e245f18a46",
+    "wordsSha256": "5753b864d7493b79c19498f2048beea646bdea04bcb95f4184ed344d9b565676",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/followed.test.ts",
+        "state": "present",
+        "sha256": "7bc377228a3339ab5e8f447dd1fa729fad5760edb986981b3ccf7187d72eeba5"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/followed.ts",
+        "state": "present",
+        "sha256": "a3272f3a5032c83628d6e85fdf9404d03c3b1d08a9dce4caedfa70206a8044a6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/git.test.ts",
+        "state": "present",
+        "sha256": "db61c1458005c902ef6f1e48d830b1f40f2d7374ccb12f5bd1595d6c10d9ef16"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/git.ts",
+        "state": "present",
+        "sha256": "afc1915aa796509525e186d09753ea04834f2c3bfb07245d2333a62c6548b7c8"
+      },
+      {
+        "path": "server/empty-branch-labels.test.ts",
+        "state": "present",
+        "sha256": "3793514faa5cba7bc4e455f914562f1f1cf6a71d3b21b04e1f08a6ebe646d769"
+      },
+      {
+        "path": "server/landed-branch-agreement.integration.test.ts",
+        "state": "present",
+        "sha256": "485639b5fd2181fcdc5aad7a0b7641f61c4822c8adde49553da445bc924294f4"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "ed649e83e82b1597c614eeb464f41146763118f1f45749837629c28e087c1f8e"
+      },
+      {
+        "path": "server/worktrees-state.ts",
+        "state": "present",
+        "sha256": "b3829550b68481d1430ca775612df9df66a168df727f6a5d8fc9c09f2c96d319"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. followed.ts is the one proof, over the whole history from the branch's making, and a history that can't be read is no answer (followed.test.ts); empty-branch-labels.test.ts holds every place to one word. On an earlier commit I ran the page's reading with a really killed branch lookup and it was right at the next look. A chat's own rows falling back to ancestry, and a move from another computer, were read, not tested. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
+  "§chat.worktrees/nothing-left": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "e9b6471d49e8b94c21039b1aae6181970474149d85e6244870c9c12226895dee",
+    "wordsSha256": "8b23cd4ec22347e4488e18bd1cb0a237dad906d5071c7c23882c9ce78023f0cd",
+    "files": [
+      {
+        "path": "server/empty-branch-labels.test.ts",
+        "state": "present",
+        "sha256": "3793514faa5cba7bc4e455f914562f1f1cf6a71d3b21b04e1f08a6ebe646d769"
+      },
+      {
+        "path": "server/landed-branch-agreement.integration.test.ts",
+        "state": "present",
+        "sha256": "485639b5fd2181fcdc5aad7a0b7641f61c4822c8adde49553da445bc924294f4"
+      },
+      {
+        "path": "server/merge-queue/history.ts",
+        "state": "present",
+        "sha256": "fb61809d656dfc32bbdb5e5f4732a9c084bedd06e0c4cb02ce241c86b41091cb"
+      },
+      {
+        "path": "server/merge-queue/queue.test.ts",
+        "state": "present",
+        "sha256": "945e5470e5dca8e890a2bb5857ede9c260955ad40860fe07a148f115bcd55c6d"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+      },
+      {
+        "path": "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
+        "state": "present",
+        "sha256": "87bc94184cbc2d6c61abb12fc9ddae9ed6855e1321be83e08948ef9624bdccf4"
+      },
+      {
+        "path": "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
+        "state": "present",
+        "sha256": "86dee96e2f6994a21cd7129b42b5712640b0623195199c8d22e7318449825432"
+      },
+      {
+        "path": "server/merge-queue/scenarios-nothing-left.integration.test.ts",
+        "state": "present",
+        "sha256": "2674c7d547afde7e831bb305b42487b588a17d18f5f31344286e29a9f30c1dbb"
+      },
+      {
+        "path": "server/merge-queue/store.ts",
+        "state": "present",
+        "sha256": "2ce4162aba65a5541afd99a3bb4ebed8e2929678bf5dbccd8df3e8333cfa4bca"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "ed649e83e82b1597c614eeb464f41146763118f1f45749837629c28e087c1f8e"
+      },
+      {
+        "path": "server/nothing-left.test.ts",
+        "state": "present",
+        "sha256": "7b47c9fa0bd409a21b73cda7ee6bd85fcb5db5e64c00b523258a2c81c1f6cfcf"
+      },
+      {
+        "path": "server/nothing-left.ts",
+        "state": "present",
+        "sha256": "d6659ae3c454bb6201faf65bbf9e0dc9540db477b2f136cd2a23929e73cd583d"
+      },
+      {
+        "path": "server/session-offers.ts",
+        "state": "present",
+        "sha256": "d2ae7a2f8ad0f6413cc99b8fe8c5e83e9f3ab4ea1da3a7bc1a779e241f420987"
+      },
+      {
+        "path": "server/spec-drafts-state.ts",
+        "state": "present",
+        "sha256": "7973872d192b5967d11126a35967b66ce96cd93c8a113e8e8cf4325b456a1270"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. nothing-left.ts is unchanged; the landed-branch-agreement case shows nothing to land, Land refused and retirement as before. Not tested: such a branch with drafts left to land. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
+  "§chat.worktrees/pane": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "e10d9c1d45a180f965b95d778f3b52e802ee863fcf636b9983e5927f9d779723",
+    "wordsSha256": "55377b4927eee0eb7bf6a132d2a26c03b368d614e1379bd4cca0dabcd8e0f013",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "614c0be7a9a946e05d4d8bddd491018a6f3a074babdefd0524634df3e8bd1489"
+      },
+      {
+        "path": "server/cleanup-switch.test.ts",
+        "state": "present",
+        "sha256": "8baac3548e8a5c594ab67d9ae3957c7e0d7d42f2be9f80bf6f2df74d9031b183"
+      },
+      {
+        "path": "server/cleanup-switch.ts",
+        "state": "present",
+        "sha256": "5ad43c463509155a3fc1d7c5fd401575dd4301e95e46ccc4b6b9d5076217034f"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f39e6d5914060a38114a3c49851645e3cee97a834d1a06606b398149145aa309"
+      },
+      {
+        "path": "server/merge-queue-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "8a92da93805eaf840ff18dc8e1e96528806de06ac0cb9536e7a645f3115626e7"
+      },
+      {
+        "path": "server/merge-queue/view.ts",
+        "state": "present",
+        "sha256": "50524567f9245f21a75faba3c920347dba82f253722539023c569947b0d4e455"
+      },
+      {
+        "path": "server/merge-queue/wire.integration.test.ts",
+        "state": "present",
+        "sha256": "0dc4291bbf397d88a3e188637c34f596436234d8c60a2aef4e7d902f7b0cf41a"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "ed649e83e82b1597c614eeb464f41146763118f1f45749837629c28e087c1f8e"
+      },
+      {
+        "path": "server/ready-to-land.mark.test.ts",
+        "state": "present",
+        "sha256": "e4ebb12b8705b3f3bdb992bc9798ce8b54f14325113a364853d726e527410421"
+      },
+      {
+        "path": "server/worktree-remove-row.integration.test.ts",
+        "state": "present",
+        "sha256": "38d0ec20034833705d0fee33b82364c97ad8edb72a961705744045c9c33395f1"
+      },
+      {
+        "path": "server/worktrees-state.test.ts",
+        "state": "present",
+        "sha256": "ffb603c0bd962f448bf00fbcdda8a968bd03b9b92d9b85f3e04eb131a2479049"
+      },
+      {
+        "path": "server/worktrees-state.ts",
+        "state": "present",
+        "sha256": "b3829550b68481d1430ca775612df9df66a168df727f6a5d8fc9c09f2c96d319"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7376a145ad96e912cb88ef9c9450fb8752ede457b5d5d0a93e195550ad5af9d1"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
+      },
+      {
+        "path": "src/components/BranchPlaceLine.tsx",
+        "state": "present",
+        "sha256": "44616d7c80ae9992e23d002b6eeefe7002974002b85c43bd47eac4f642d98dfa"
+      },
+      {
+        "path": "src/components/BranchSummary.tsx",
+        "state": "present",
+        "sha256": "25b88493d7c9732aafaef1d2b727a5fd4e8720078a7bd3e422e7964ffe641f09"
+      },
+      {
+        "path": "src/components/ReviewChanges.tsx",
+        "state": "present",
+        "sha256": "6881098178cd68478e850057340320b3f3e8d17add965ad3ca5a3d8c7f5da4b9"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "f0c31ad71048e15639ef1545563bcdd84ecca42947a7d3b7295028ef99aa083c"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793"
+      },
+      {
+        "path": "src/components/WorktreesModal.tsx",
+        "state": "present",
+        "sha256": "073e9c1bd6462bc002f52d401a206164118baa7215df5e55c95a464b5ada9dc9"
+      },
+      {
+        "path": "src/lib/branch-place.ts",
+        "state": "present",
+        "sha256": "bef140b475897038da6e589c72454a804005d906f2f6a1457a3b1fee9384c490"
+      },
+      {
+        "path": "src/lib/merge-queue-sent-back.test.ts",
+        "state": "present",
+        "sha256": "753126ace548e0d62db982c38d3ab775431118a9ef536eb35904ea76b05ddeed"
+      },
+      {
+        "path": "src/lib/merge-queue.test.ts",
+        "state": "present",
+        "sha256": "b9c2bb42e722446622e5aeb95f6bb7dd8d3119bc4a0c9c77d941737ddbe57a20"
+      },
+      {
+        "path": "src/lib/merge-queue.ts",
+        "state": "present",
+        "sha256": "a4eb1b8eee1f9dc8343ad3337b542726f7068df9bd8a95fe6019480287936499"
+      },
+      {
+        "path": "src/lib/ready-mark-row.test.ts",
+        "state": "present",
+        "sha256": "6c022a41771b80981e4ed48eb88bf14c2bc4a5b072aa4c3134febd5a8b0d6a98"
+      },
+      {
+        "path": "src/lib/ready-mark.ts",
+        "state": "present",
+        "sha256": "8ed50afc7d41f146635ae15c82c7f1badfe5cbfa53cda8f948e6791fc8adc769"
+      },
+      {
+        "path": "src/lib/worktrees-served.test.ts",
+        "state": "present",
+        "sha256": "4a36f8c8482a13ad5504fd3658dcf7dc198fdc0554143fb644f6742edf5183a3"
+      },
+      {
+        "path": "src/lib/worktrees.test.ts",
+        "state": "present",
+        "sha256": "255251afa1dfc1c2a148b07bfbf0ac37708a7f05febef19a25b82297c0ae69a8"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. The pane takes merged from probeMerge, so the chip stays Active; insights.ts gives an inherited empty branch the list's word. I opened no browser; the builder's pictures are of an earlier commit. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
   "§chat.worktrees/readiness": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "4b02e911724643207ec0ed63a830668036142be4964fa21a08661da903ebcfeb",
-    "wordsSha256": "dfe3d6f42e3a40331c3259e14c288b70fa34d721f35a00dd61cbb5ad68cea5b0",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "ce077dbc13fb4c2bb69332e10f9980ee1d5d72c5b2c8fb74d00f3981c66c2cba",
+    "wordsSha256": "779318e61e5fe46a88cb55329b6bfbc6ce75cabf6fafca0e2e14c89e1528b147",
     "files": [
+      {
+        "path": "pi-config/extensions/worktrees/followed.ts",
+        "state": "present",
+        "sha256": "a3272f3a5032c83628d6e85fdf9404d03c3b1d08a9dce4caedfa70206a8044a6"
+      },
       {
         "path": "pi-config/extensions/worktrees/safety-net.test.ts",
         "state": "present",
@@ -257,14 +772,19 @@
         "sha256": "a4d1d63629dc71d79472a0a30f9afa94aa1365714a0eb7c7d739079036cb2eac"
       },
       {
+        "path": "server/empty-branch-labels.test.ts",
+        "state": "present",
+        "sha256": "3793514faa5cba7bc4e455f914562f1f1cf6a71d3b21b04e1f08a6ebe646d769"
+      },
+      {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/landed-branch-agreement.integration.test.ts",
         "state": "present",
-        "sha256": "ece9f920de6cc91c5345052c4ab87d0b48e57b524585f8b66b0d54f1eeb9089a"
+        "sha256": "485639b5fd2181fcdc5aad7a0b7641f61c4822c8adde49553da445bc924294f4"
       },
       {
         "path": "server/merge-queue/scenarios-landed-drafts-edges.integration.test.ts",
@@ -299,7 +819,7 @@
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "04b95d9a60fa760cf8234d2c6de18cda7c7a714eca4c8eb350952cf2e48e0ff4"
+        "sha256": "ed649e83e82b1597c614eeb464f41146763118f1f45749837629c28e087c1f8e"
       },
       {
         "path": "server/nothing-left.ts",
@@ -314,7 +834,7 @@
       {
         "path": "server/removed-worktrees.ts",
         "state": "present",
-        "sha256": "4f438091fe947d99d9cb13c5ac8d8e30d74ac7aec73164161ae6c4eddde672d7"
+        "sha256": "149f961a3e44c6a56e4d35c4a7509f957789007c5858994a6fcb92d00c363260"
       },
       {
         "path": "server/restart-paths.test.ts",
@@ -324,12 +844,12 @@
       {
         "path": "server/restart-paths.ts",
         "state": "present",
-        "sha256": "b392e7de682b91acdd9b770ce70df0074116c620fa897c0b802b1b38e87a42af"
+        "sha256": "66d7816976f3fb1b6d46b644a24915265b52f2f5d7fd954ed97f3920fb1be339"
       },
       {
         "path": "server/session-branches.test.ts",
         "state": "present",
-        "sha256": "08ba6a5a8f45852372f39089bb6f4639e1dc748778d1b79311830fcefb41e23c"
+        "sha256": "ae0aa2c4add508ad6b0cb4c09ad3c88ad877bc20e9415463905c0e8133e71f4a"
       },
       {
         "path": "server/session-scan.test.ts",
@@ -339,7 +859,7 @@
       {
         "path": "server/session-scan.ts",
         "state": "present",
-        "sha256": "18ed7c552ca8026595aba95879f9394641523ed733299c1716d9baa2a264c491"
+        "sha256": "3d0ff87378248c49490cbe27e14d4d9f2d897847ee02e2b95c0194bee5f24026"
       },
       {
         "path": "server/session-summaries-saved.test.ts",
@@ -364,7 +884,7 @@
       {
         "path": "server/sessions-index.ts",
         "state": "present",
-        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
       },
       {
         "path": "server/settle-drafts.ts",
@@ -389,12 +909,12 @@
       {
         "path": "server/worktrees-state.ts",
         "state": "present",
-        "sha256": "e4f47ee66fcc6949a8506ea90e04b7fb92a73835e739ea4dcf76b6fd367f2381"
+        "sha256": "b3829550b68481d1430ca775612df9df66a168df727f6a5d8fc9c09f2c96d319"
       },
       {
         "path": "server/worktrees.ts",
         "state": "present",
-        "sha256": "822928e0610a4a831dd70916fe3eb22ea70df5c405113afda6d9e4eedee3b2f4"
+        "sha256": "27144a5d3d4e095c12fe604e3f5b0a6a35f198d2d273757ef789c12880d80b39"
       },
       {
         "path": "shared/merge-queue.ts",
@@ -404,12 +924,12 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "7376a145ad96e912cb88ef9c9450fb8752ede457b5d5d0a93e195550ad5af9d1"
       },
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "7496d9d2e72754e4af7fd6bdd094c091b932aa8dcca8d3a90f945161bc4fdac6"
+        "sha256": "987b5a2df65c5b143be74908c309dc2af80eeb3ebab56219b28bfeedaf04b359"
       },
       {
         "path": "src/lib/branch-status.test.ts",
@@ -439,7 +959,7 @@
       {
         "path": "src/lib/row-place.ts",
         "state": "present",
-        "sha256": "0e588105df986d7ba022174c98424d5eb4475ae27374f40f8a1c691206c4074a"
+        "sha256": "57cb1a7d91eb2e3c6e43b238a9d4e5e42e5981ad5576ab5f5c4b5724d9eddbf1"
       },
       {
         "path": "src/lib/session-row.test.ts",
@@ -449,20 +969,20 @@
       {
         "path": "src/lib/summary-diff.test.ts",
         "state": "present",
-        "sha256": "2a20564e476b300bca14459ce4e4376208bd0f87a4ca92a2e08048e05705a72d"
+        "sha256": "cb225b60d2dd9b5855b5330ae394209690d172109c677e49c13b16576562deac"
       },
       {
         "path": "src/lib/summary-diff.ts",
         "state": "present",
-        "sha256": "1a39b566222df7f17ec0ade0baad8e4ca992d0161da823beeef4c0cf18d00098"
+        "sha256": "fa62e2193cdee77de56d54849dafc30130c15345acc1dac947ef05a3c3093ccc"
       },
       {
         "path": "src/lib/worktrees.ts",
         "state": "present",
-        "sha256": "018cabfc16d59d12f3797b2f54f9ac9a81021814c23b984da1f11860cbda5862"
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
       }
     ],
-    "note": "Restart-pending wording follows the same rule as the merge thread: tests, test helpers and the test-only typing fixture never ask for a restart; checked against server/restart-paths.ts and server/restart-paths.test.ts at 1c6450662."
+    "note": "Compared by reading with 9f5924252. treeFacts, the branch rows and goneTreeState ask the shared proof with the recorded start; an already-merged answer from a killed git or an unread history isn't kept (session-branches.test.ts, followed.test.ts). When only the history can't be read, an empty branch can read Merged until the next reading. The 30-day expiry is simulated. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
   },
   "§chat.worktrees/ready-to-land": {
     "by": "the user (Land)",
@@ -624,17 +1144,187 @@
     ],
     "note": "Compared the changed words with the code. Tests cover that no answer, late, failed or missing, keeps a branch from Ready to land. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
+  "§chat.worktrees/retirement": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "2282a809d6b63e4b3081114909ad7b98fe39ed4726aef4166fd3dd88f81d3e95",
+    "wordsSha256": "ad7eac89854c02626f2de1034acdcdce7c38e59248331842918e86c4fbbf5bed",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/followed.ts",
+        "state": "present",
+        "sha256": "a3272f3a5032c83628d6e85fdf9404d03c3b1d08a9dce4caedfa70206a8044a6"
+      },
+      {
+        "path": "server/cleanup-switch.test.ts",
+        "state": "present",
+        "sha256": "8baac3548e8a5c594ab67d9ae3957c7e0d7d42f2be9f80bf6f2df74d9031b183"
+      },
+      {
+        "path": "server/cleanup-switch.ts",
+        "state": "present",
+        "sha256": "5ad43c463509155a3fc1d7c5fd401575dd4301e95e46ccc4b6b9d5076217034f"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/landed-branch-agreement.integration.test.ts",
+        "state": "present",
+        "sha256": "485639b5fd2181fcdc5aad7a0b7641f61c4822c8adde49553da445bc924294f4"
+      },
+      {
+        "path": "server/nothing-left.test.ts",
+        "state": "present",
+        "sha256": "7b47c9fa0bd409a21b73cda7ee6bd85fcb5db5e64c00b523258a2c81c1f6cfcf"
+      },
+      {
+        "path": "server/nothing-left.ts",
+        "state": "present",
+        "sha256": "d6659ae3c454bb6201faf65bbf9e0dc9540db477b2f136cd2a23929e73cd583d"
+      },
+      {
+        "path": "server/own-folder-guard-boot.ts",
+        "state": "present",
+        "sha256": "159efb9b3f00e3dbf151bc02f167f03e9432eca0fe9ca8a442146ead7285a8b0"
+      },
+      {
+        "path": "server/own-folder-guard.integration.fixture.ts",
+        "state": "present",
+        "sha256": "0fbc0b8d963d128fb8e86a5f5af5af040db0bd2740774efbc9acca8b2b934a47"
+      },
+      {
+        "path": "server/own-folder-guard.ts",
+        "state": "present",
+        "sha256": "ef4f4c291724f8586503a861317cdd2c06a7fcdf0517171a0df5fc12537b44c6"
+      },
+      {
+        "path": "server/tests/worktree-retire-oracle.fixture.ts",
+        "state": "present",
+        "sha256": "6858ea734b3606870526d2bab1d6677bec908f1bc5284039be1ab4c33fca59c6"
+      },
+      {
+        "path": "server/worktree-cleanup.integration.test.ts",
+        "state": "present",
+        "sha256": "5c15eb7c3ae4e9416349c0a301b63a1f9af380fe2922f883fc3b40f3cbab3710"
+      },
+      {
+        "path": "server/worktree-cleanup.ts",
+        "state": "present",
+        "sha256": "f65510db907d7c84e49db641aa01f85dbc44a716e6f90eab2b03ff42d6d0f890"
+      },
+      {
+        "path": "server/worktree-retire-branches.test.ts",
+        "state": "present",
+        "sha256": "652b6b4c0f322c60d676cc8ff5031ddfbbb28faf5b9c387065743bfd9319154f"
+      },
+      {
+        "path": "server/worktree-retire-chat.integration.test.ts",
+        "state": "present",
+        "sha256": "f41e13e33af7cc30467eae7934c342298652029e03c16ff903a69319fb16be46"
+      },
+      {
+        "path": "server/worktree-retire-deps.integration.fixture.ts",
+        "state": "present",
+        "sha256": "c8114fd2c60643ab87c16cee29b2ddbe84c0aabad40e9d558eefa54e48c403ac"
+      },
+      {
+        "path": "server/worktree-retire-gate.test.ts",
+        "state": "present",
+        "sha256": "172345e512008c6539fb4c055910f0168315e56cbec068e816d0d7e4e5f4baf4"
+      },
+      {
+        "path": "server/worktree-retire-gate.ts",
+        "state": "present",
+        "sha256": "cb33da3d8f0f15fb4aa4821183192551b844d3dc8043984881bc867b4b6618f4"
+      },
+      {
+        "path": "server/worktree-retire-kill.integration.fixture.ts",
+        "state": "present",
+        "sha256": "b168030338f4ebe411cdf4c5abdcd11d07504ab22ebb3030e4836e75e45521c3"
+      },
+      {
+        "path": "server/worktree-retire-notes.ts",
+        "state": "present",
+        "sha256": "9da2b16fa709ea5ff519055fcf72330e95db392fa33ad7e246f503b7c0eb15d7"
+      },
+      {
+        "path": "server/worktree-retire-oracle-stops-2.test.ts",
+        "state": "present",
+        "sha256": "ed2aaded703326cf9de83543a93e0cea673ac209d36c7f6465b3f3a1cb007203"
+      },
+      {
+        "path": "server/worktree-retire-oracle-stops.test.ts",
+        "state": "present",
+        "sha256": "85b2a843636b63291c5f823e3598b8c0c532b6c11a2245a80e2259fd714bcb63"
+      },
+      {
+        "path": "server/worktree-retire-oracle.test.ts",
+        "state": "present",
+        "sha256": "74b88d6092c94405ef0a680b3eb28cdacca5f38cd976267e1765759e0f5e9c1e"
+      },
+      {
+        "path": "server/worktree-retire-safety-2.integration.test.ts",
+        "state": "present",
+        "sha256": "c353159cf8f6e78611e8ac8132a5af4e3e66001d87895be6f4848ed2027bcc52"
+      },
+      {
+        "path": "server/worktree-retire-safety-3.integration.test.ts",
+        "state": "present",
+        "sha256": "783b9de76e81eb6ab15ddf579e5d7cda65b958a7d1141b276cc38a8f082a3b61"
+      },
+      {
+        "path": "server/worktree-retire-safety.integration.fixture.ts",
+        "state": "present",
+        "sha256": "bb2a4e2bf11577c56e7c94e284ab790efd89840b08ddbb1b5a1e39db08bee3df"
+      },
+      {
+        "path": "server/worktree-retire-safety.integration.test.ts",
+        "state": "present",
+        "sha256": "b949e4f6ae15f4dbd33d3b50665fd09e3fce823f69b7457baf8f8d44ad634803"
+      },
+      {
+        "path": "server/worktree-retire-summary.test.ts",
+        "state": "present",
+        "sha256": "ca4016206f10120ff13033d715dc7fe7805304044c5af0ea6fd3d63849d3cbbf"
+      },
+      {
+        "path": "server/worktree-retire-view.test.ts",
+        "state": "present",
+        "sha256": "cdee5f0c45a34afcaf4530acd7c94a20984e66650c1725f30097b0d9a906c247"
+      },
+      {
+        "path": "server/worktree-retire-view.ts",
+        "state": "present",
+        "sha256": "bdda9c9cb83680a46a324562a3daa50609ef8b151bb47d698fb22e371ed6ebc4"
+      },
+      {
+        "path": "server/worktree-retire.ts",
+        "state": "present",
+        "sha256": "adbe15d7e9d43476414f14bb9365f4a5727335906c5a365899db34bb2c678580"
+      },
+      {
+        "path": "src/components/RetirementLists.tsx",
+        "state": "present",
+        "sha256": "c78d9ea0c81201e97081150d40fb18f6a4a330308ef3f8c763f6e4d7e0c3c925"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. judge is unchanged, and a chat counts while it tracks the tree as active; no merge being recorded for such a branch, its chat holds it 10 minutes, where master let it go at once after a wrongly recorded merge (a reviewer's run, not mine). Not tested on a real install with retirement on. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
   "§chat.worktrees/tool": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
     "recordSha": "6b4e4666be8d1d6ac0cf907387ec1efc15d811cb931bf05c16860664703c5f38",
-    "wordsSha256": "80fd83277772fd3fc68bcedc8abf9727768b1a6f7ea54ee0b5fd2cb68bff29dd",
+    "wordsSha256": "5e79dd9107e3b6c8cf4e2b63d16b98fe52682bc2f596d9513db2bced76c35343",
     "files": [
       {
         "path": "pi-config/README.md",
         "state": "present",
-        "sha256": "9d3d48ebd054581dbf4c674c562dd2717934e3fd1c5434fc4c9b466222ec4934"
+        "sha256": "08e9ed0d2e465ba113904ddb8d96dc0619fde17310c44826f055ca2ece4dcb7d"
       },
       {
         "path": "pi-config/extensions/subagents/index.ts",
@@ -644,27 +1334,27 @@
       {
         "path": "pi-config/extensions/worktrees/README.md",
         "state": "present",
-        "sha256": "ca26ac1a874b2c89bcbc7aeb613010f40461637cffe288ba185c4bc808696675"
+        "sha256": "5a1d31b634c6b8311b9c4e39b7d853bb1fd9f250f093c667b21cb5350b8f8c25"
       },
       {
         "path": "pi-config/extensions/worktrees/git.test.ts",
         "state": "present",
-        "sha256": "d48461b4a00b79e05cfa26d274f6107d3f34ff8040800b81079a72b4e74e4387"
+        "sha256": "db61c1458005c902ef6f1e48d830b1f40f2d7374ccb12f5bd1595d6c10d9ef16"
       },
       {
         "path": "pi-config/extensions/worktrees/git.ts",
         "state": "present",
-        "sha256": "6a8cf02b4e07b9bc02e69d00f4f84f1f3983d9339bcb1850429d5632b15b1b62"
+        "sha256": "afc1915aa796509525e186d09753ea04834f2c3bfb07245d2333a62c6548b7c8"
       },
       {
         "path": "pi-config/extensions/worktrees/index.test.ts",
         "state": "present",
-        "sha256": "9ef3aea7ef235c6de02e8586ec8f40513e58427426fbddaa182b3666a4349533"
+        "sha256": "68ad2087aa01f0a3f533904b89a698b9158c962b682fc9895dd812553e05fc4f"
       },
       {
         "path": "pi-config/extensions/worktrees/index.ts",
         "state": "present",
-        "sha256": "d6096cd6a71c5e3521cf1e272e6e766d76b6e694e249deb0145a1775c0ac59a6"
+        "sha256": "962efe9378a4f5f70f611c87dafd194c40937423e55d640c94172e86f64e1dc8"
       },
       {
         "path": "pi-config/extensions/worktrees/land-word.ts",
@@ -704,7 +1394,7 @@
       {
         "path": "pi-config/extensions/worktrees/own-drafts.ts",
         "state": "present",
-        "sha256": "a3ab34b4b5611fb115124c773f6f427ce008da43160b714052a12f44a7abbb92"
+        "sha256": "6d6ec81d6d5d3bad90ef507efd52eadb7ddee0a2237201e2f8c3ba1086eacd40"
       },
       {
         "path": "pi-config/extensions/worktrees/served.test.ts",
@@ -759,7 +1449,7 @@
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+        "sha256": "ed649e83e82b1597c614eeb464f41146763118f1f45749837629c28e087c1f8e"
       },
       {
         "path": "server/ready-to-land.mark.test.ts",
@@ -777,7 +1467,7 @@
         "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
       }
     ],
-    "note": "Only the list of code files changed. The reading of your go-ahead to land moved to a file of its own; the landing tests cover it. The text was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "Compared by reading with 9f5924252. mergeWorktree refuses when git can't say whether the branch changed drafts, and git.test.ts shows nothing merged; that an earlier docs or set-aside commit stays was read, not tested. Known existing gap, on master already and left for a separate fix: a git killed while the tool works out which branch is the main one makes it merge as into any other branch, which can carry drafts; the promise doesn't claim the refusal there. I reproduced the two halves apart, not through the tool. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
   },
   "§chat.worktrees/worktree-config": {
     "by": "the user (Land)",

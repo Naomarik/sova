@@ -1061,7 +1061,8 @@ them. A row shows:
   and a real new commit ends it and brings back the branch's own reading with Land. A landed entry with
   no reading of the branch (the Overseer's rows) stays Landed; with real newer commits it keeps its "{n}
   newer commit not included" line, and Land where the queue serves the repository. With no queue entry to speak for it, a
-  branch with nothing left reads Merged;
+  branch with nothing left reads Merged, or No commits yet when it never had a commit of its own
+  (§chat.worktrees/merged-state), an inherited one included, by the session list's last reading;
 - on a live row (ready, uncommitted, in the queue or waiting), its commits ahead of the target's
   head, lines added and removed, and when the branch last changed (its head commit's committer
   date, relative to now: "2h ago", "yesterday", "3d ago", then the day, "Nov 2", after a week; the

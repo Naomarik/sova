@@ -886,10 +886,10 @@
   },
   "§chat.composer/worktrees-control": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
-    "recordSha": "64e6fe4769eca051e3b5c88622545785e12594d6589699f1b2bf2a596ea3b18b",
-    "wordsSha256": "77081cd0962bc26a80f9e81d2c48f24551fc848c300f6057db31fdc157fc799e",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "e4ca51ccf48970fccdc8d92750d3f9b6901b9b62d81d863fd68eb319b04149a4",
+    "wordsSha256": "d7383edc730e2c65003001837819d021d67cb904291faa3895241416359564fb",
     "files": [
       {
         "path": "public/icons/check-double.svg",
@@ -902,9 +902,14 @@
         "sha256": "7cfc91d0b7715c49a30317d9d23c72629f0a4d6111e152274dd8e375e541dab4"
       },
       {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f39e6d5914060a38114a3c49851645e3cee97a834d1a06606b398149145aa309"
+      },
+      {
         "path": "server/landed-branch-agreement.integration.test.ts",
         "state": "present",
-        "sha256": "ece9f920de6cc91c5345052c4ab87d0b48e57b524585f8b66b0d54f1eeb9089a"
+        "sha256": "485639b5fd2181fcdc5aad7a0b7641f61c4822c8adde49553da445bc924294f4"
       },
       {
         "path": "server/merge-queue-strict-ui.integration.test.ts",
@@ -947,6 +952,11 @@
         "sha256": "1f4a732bcc1e53486662d49e6aa7073887708e0acafb0cfd57b21a07b0e8d5b2"
       },
       {
+        "path": "server/session-branches.test.ts",
+        "state": "present",
+        "sha256": "ae0aa2c4add508ad6b0cb4c09ad3c88ad877bc20e9415463905c0e8133e71f4a"
+      },
+      {
         "path": "server/spec-drafts-state.ts",
         "state": "present",
         "sha256": "7973872d192b5967d11126a35967b66ce96cd93c8a113e8e8cf4325b456a1270"
@@ -959,7 +969,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+        "sha256": "7376a145ad96e912cb88ef9c9450fb8752ede457b5d5d0a93e195550ad5af9d1"
       },
       {
         "path": "shared/ready-asks.ts",
@@ -994,7 +1004,7 @@
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
       },
       {
         "path": "src/components/LandAll.tsx",
@@ -1089,7 +1099,7 @@
       {
         "path": "src/lib/merge-queue.ts",
         "state": "present",
-        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+        "sha256": "a4eb1b8eee1f9dc8343ad3337b542726f7068df9bd8a95fe6019480287936499"
       },
       {
         "path": "src/lib/merge-standing.test.ts",
@@ -1147,7 +1157,7 @@
         "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
       }
     ],
-    "note": "Compared the changed words with the code. A browser test covers the lines on the row. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "Compared by reading with 9f5924252. treeKeyOf reads No commits yet before Merged, and session-branches.test.ts holds the list's row and the window's row for an inherited branch to that word, untouched or synced, clean, dirty or unreadable. The window reads the list's last background read, so it can lag it. Not opened in a browser by me. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
   },
   "§chat/composer": {
     "by": "the user (Land)",

@@ -889,27 +889,36 @@
     ],
     "note": "Read and compared at f1b62996c. Compared the changed rows (update button, edited built-in, new chat line) with the strings in ModeMenu.tsx, profiles-settings.ts and profile-switch.ts. Run by me at f1b62996c, passing: profiles-settings.test.ts (18), profile-switch.test.ts (16). Unchanged rows were not compared."
   },
+  "§design.copy-deck/project-coding": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
+    "wordsSha256": "9efcd618e614c3f0a771f5369583e1f7be84efdf69dcb6d8c1bf048ef5a0afed",
+    "files": [],
+    "note": "Compared by reading with 9f5924252. The refusals and confirmations match rules/item.cljc, session-unlanded.ts and removeSentence word for word; a missing folder is now named and a branch already gone said so. I opened no browser; the builder has screenshots of the confirmation from an earlier commit. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
   "§design.copy-deck/project-sessions": {
     "by": "the user (Land)",
-    "at": "2026-12-19T01:10:40.989Z",
-    "commit": "bb07fbcc90fc6ebf593c22c9565284b4792741aa",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
     "recordSha": "db079956dfbf7070eee62cab42fce2e970a1406d52ea5a2adb612cf5a6386431",
-    "wordsSha256": "196071fcb7f8ab1f5004415c1d359dd23f7a4e59ee44cecb0d692a6a2fd92e54",
+    "wordsSha256": "8e053788937ca4350e28d05a60dc78ae889d75f396275b5564924ca95c1c07e6",
     "files": [
       {
         "path": "src/components/SessionList.tsx",
         "state": "present",
-        "sha256": "86cf604a1399ef0fd4a1334f0f619a85257a96bf5d59c855274d243845e6ad14",
-        "oid": "268da5a4e4e3c26f8e10f1bf0c70474f86e1e4a0"
+        "sha256": "fe67dab1f086b58e22ef993694cf551cc595bf1b28e9fed0155c7cb86a79a941",
+        "oid": "33b35b2155b8cb85c3c44ddfcfc29dc66db71ae7"
       },
       {
         "path": "src/lib/project-sessions.ts",
         "state": "present",
-        "sha256": "720f71de9bd7096bba71846bbb1cba3616dee5d1fc48ee2952b1dc7be1bb04a3",
-        "oid": "cdb67e8bed09a8b39d48d80c54130d11b25375cc"
+        "sha256": "17c5a9ba3f29756e5edcd8b923faca0ec0c7e0bb85073bdd53615c7ca35d594d",
+        "oid": "a212f5052a1ac79cb8413850cf28b2ceb10b9a42"
       }
     ],
-    "note": "Read a41c5ca6d: BranchLines draws No branch only when quietEmpty is off; copy matches."
+    "note": "Compared by reading with 9f5924252. The landing words match recordedBranchState, Git can't read its branch included. I opened no browser. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
   },
   "§design.copy-deck/project-setup": {
     "by": "the user (Land)",

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CodingSession, CodingWorktree } from "../../shared/project-overseer";
 import type { SessionSummary } from "../../shared/protocol";
-import { codingFromList, codingModeHint, codingRows, folderNote, mergeGate, mergeNote, offersMerge, offersRemove, promotionCommitLine, READING_BRANCH, removeGate, rowGestures, startedBy, worktreeOrder } from "./coding-worktrees";
+import { codingFromList, codingModeHint, codingRows, folderNote, mergeGate, mergeNote, offersMerge, offersRemove, promotionCommitLine, READING_BRANCH, removeGate, removeSentence, rowGestures, startedBy, worktreeOrder } from "./coding-worktrees";
 
 const wt = (over: Partial<CodingWorktree> = {}): CodingWorktree => ({
   sessionId: "s1",
@@ -48,13 +48,38 @@ test("gestures: which are offered", () => {
   // Its folder deleted by hand: the branch can still be merged.
   assert.equal(offersMerge(wt({ state: "missing" })), true);
   assert.equal(offersMerge(wt({ state: "missing", merged: true })), false);
+  // It only took its target in: not merged, and nothing to merge either. With a commit of its own there is.
+  assert.equal(offersMerge(wt({ ahead: 0, inTarget: true })), false);
+  assert.equal(offersMerge(wt({ ahead: 1 })), true);
+  // Its target gone, git can't place it there, and still counts none of its own on it.
+  assert.equal(offersMerge(wt({ base: "b", head: "m", ahead: 0 })), false);
+  assert.equal(offersMerge(wt({ base: "b", head: "b", ahead: 0 })), true, "untouched, as ever");
+  assert.equal(offersMerge(wt({ base: "b", head: "m", ahead: 1 })), true);
+  assert.equal(offersMerge(wt({ base: "b", head: "m", ahead: 0, uncounted: true })), true, "not counted: it may hold work");
   // Its branch deleted: nothing left to merge.
   assert.equal(offersMerge(wt({ state: "removed", branchGone: true })), false);
   assert.equal(offersRemove(wt()), true);
   assert.equal(offersRemove(wt({ state: "merged", merged: true })), true);
   assert.equal(offersRemove(wt({ state: "removed" })), false);
-  assert.equal(offersRemove(wt({ state: "missing" })), false);
+  assert.equal(offersRemove(wt({ state: "missing" })), true, "its build holds its gap until it is removed");
+  assert.equal(offersRemove(wt({ state: "missing", path: null })), false, "another computer's to say");
   assert.equal(offersRemove(wt({ state: "root", branch: null })), false);
+});
+
+test("Remove Worktree's confirm says what becomes of the branch, by the rule that deletes it", () => {
+  const says = (over: Partial<CodingWorktree>) => removeSentence(wt({ branch: "sova/x", ...over }), "~/x").map((p) => (typeof p === "string" ? p : `[${p.code}]`)).join("");
+  assert.equal(says({ state: "merged", merged: true, inTarget: true }), "The folder [~/x] and the merged branch [sova/x] go away. The session and its transcript stay.");
+  assert.equal(says({ ahead: 0, inTarget: true }), "The folder [~/x] and the branch [sova/x], which has no commits of its own, go away. The session and its transcript stay.");
+  assert.equal(says({ state: "missing", ahead: 1 }), "The folder [~/x] is already gone. The branch [sova/x] keeps its commits. The session and its transcript stay.");
+  assert.equal(says({ state: "missing", merged: true, inTarget: true }), "The folder [~/x] is already gone. The merged branch [sova/x] goes away. The session and its transcript stay.");
+  for (const merged of [false, true]) {
+    assert.equal(says({ state: "missing", merged, branchGone: true }), "The folder [~/x] and the branch [sova/x] are already gone. The session and its transcript stay.");
+    assert.equal(says({ merged, branchGone: true }), "The folder [~/x] goes away. The branch [sova/x] is already gone. The session and its transcript stay.");
+  }
+  assert.equal(removeSentence(wt({ state: "missing", worktree: null }), "").map((p) => (typeof p === "string" ? p : p.code)).join(""), "Its folder is already gone. The branch sova/build-it-abc123 keeps its commits. The session and its transcript stay.", "an older server names no folder");
+  assert.equal(says({ state: "missing", ahead: 0, inTarget: true }), "The folder [~/x] is already gone. The branch [sova/x], which has no commits of its own, goes away. The session and its transcript stay.");
+  // Work its target lacks; an untouched branch, which stays too; and an older server's answer, which says no more.
+  for (const over of [{ ahead: 2 }, { ahead: 0 }]) assert.equal(says(over), "The folder [~/x] goes away. The branch [sova/x] keeps its commits, and the session and its transcript stay.");
 });
 
 /** The same session as the overseer read records it: no git facts. */

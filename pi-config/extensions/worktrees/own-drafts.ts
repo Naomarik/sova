@@ -10,7 +10,11 @@
 export const DRAFTS_DIR = ".sova/spec/drafts";
 export const DRAFTS_PREFIX = `${DRAFTS_DIR}/`;
 
-/** Runs git with `args` in `cwd`; never throws (a failure is a nonzero code). */
+/** The code of a git that gave no exit status: killed, timed out, cut short, or never started. No program can exit with
+ *  it, so no caller testing for an answer (1 is one: "no such branch", "not an ancestor", "they differ") takes it for one. */
+export const NO_ANSWER = -1;
+
+/** Runs git with `args` in `cwd`; never throws (a failure is a nonzero code, NO_ANSWER where git gave none). */
 export type GitRun = (args: string[], cwd: string) => Promise<{ code: number; stdout: string }>;
 
 /** A repository path under `.sova/spec/drafts/`. */

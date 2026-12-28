@@ -35,7 +35,7 @@ import {
 import type { CodingWorktreeHold, OverseerState } from "../shared/protocol";
 import { noteBuildMerged } from "./build-merged";
 import { type AskedBy, noteAsked } from "./asked-by";
-import { adoptWorktree, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, newBuildSessionId, noteBuildSettled, noteBuildStarted, probeBuild, readBuild, readBuilds, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
+import { adoptWorktree, askGapAgain, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, landedAsRecorded, newBuildSessionId, noteBuildSettled, noteBuildStarted, pagePass, probeBuild, readBuild, readBuilds, removedEmpty, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
 import { acquireChatHandle, BusyError, chatHandle, closeChat, isSessionBusy, onAgentSettled, onAgentStarted, declOfTool, registerSpecialHost, serverToolCall, serveTools, type SessionMarks, specialComposersChanged } from "./chat-handle";
 import type { ChatStreamTrip } from "../shared/chat-runtime";
 import type { HEntry, ToolSpec } from "../shared/harness";
@@ -394,6 +394,7 @@ export function setWorktreeReaderForTest(fn: typeof readWorktree | null): void {
 async function codingWorktrees(projectId: string, root: string, repo?: Awaited<ReturnType<typeof gitRootOf>>): Promise<CodingWorktree[]> {
   const titles = readSessionTitles();
   const top = (r => ("reason" in r ? root : r.top))(repo ?? (await gitRootOf(root)));
+  const pass = pagePass();
   const out = await readCodingPass(readBuilds(projectId), {
     // A `later` build adopts the worktree its session made on this read too (one run in a terminal never tells Sova its turn ended).
     adopt: async (b) => (b.later && (await adoptWorktree(projectId, buildSid(projectId, b.sessionId), b.sessionId)) ? (readBuild(projectId, b.sessionId) ?? b) : b),
@@ -406,11 +407,12 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
         // Started in a root that can't have one.
         return { ...common, branch: null, worktree: null, base: null, target: null, state: "root", merged: false, ahead: 0, dirty: false };
       }
-      const merged = w.branch && !w.error ? w.merged : w.merged || !!r.merged || !!r.branchDeleted;
+      const merged = w.branch ? w.merged : w.merged || landedAsRecorded(r);
       // The session list's Builds read the same answer (build-merged.ts): a fresh one is shared.
-      noteBuildMerged(r.sessionId, merged, Date.now(), w.token);
+      // One git couldn't give is no answer to share: the list looks for itself, on its own time.
+      if (!w.unread) noteBuildMerged(r.sessionId, merged, Date.now(), w.token);
       // Git's facts reach the statechart (its tree and branch states) as the page reads them.
-      await probeBuild(projectId, buildSid(projectId, r.sessionId), r, w).catch(() => {});
+      await probeBuild(projectId, buildSid(projectId, r.sessionId), r, w, { pass }).catch(() => {});
       return {
         ...common,
         branch: row.worktree.branch,
@@ -418,12 +420,16 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
         base: row.worktree.base,
         target: row.worktree.target,
         state: r.removed ? "removed" : w.state,
+        ...(!r.removed && w.state === "missing" ? { folder: row.worktree.path } : {}),
         // Git decides, on every read (a branch merged once may have new commits); the recorded merge,
-        // or removal with its branch (only ever a merged one), only when the branch is gone or git can't be read.
+        // or removal with its branch (landedAsRecorded), only when the branch is gone: one git can't read may hold more.
         merged,
-        ...(!w.branch ? { branchGone: true } : {}),
-        ...(r.merged && w.branch && !w.error && !w.merged && w.unmerged > 0 ? { newSinceMerge: w.unmerged } : {}),
+        ...(w.inTarget ? { inTarget: true as const } : {}),
+        ...(!merged && (w.branch ? !w.unread && !w.uncounted && w.ahead === 0 && w.unmerged === 0 : !w.unread && removedEmpty(projectId, r.sessionId)) ? { noCommits: true as const } : {}),
+        ...(!w.branch && !w.unread ? { branchGone: true } : {}),
+        ...(r.merged && w.branch && !w.merged && w.unmerged > 0 ? { newSinceMerge: w.unmerged } : {}),
         ahead: w.ahead,
+        ...(w.uncounted ? { uncounted: true as const } : {}),
         ...(w.head ? { head: w.head } : {}),
         dirty: w.dirty,
         ...(w.error ? { error: w.error } : {}),
@@ -1167,6 +1173,8 @@ async function startCodingSession(
   const envelope = input.envelope ?? projectEnvelope(projectId, { by: "operator", attended: true, ...(input.via ? { via: input.via } : {}) });
   // F21: the project's builds as their runtimes stand now (a turn running, workers), so the at-once cap counts them.
   await syncProjectBuilds(projectId);
+  // What the gap's removed builds left, asked now: the refusal then says what has come since (server/session-unlanded.ts).
+  if (input.item) await askGapAgain(projectId, input.item);
   let out;
   try {
     // A gap's build starts where its layer says (`item`: it rests on the gap's promoted decisions); any other on the project.
@@ -1698,6 +1706,7 @@ export async function codeItem(projectId: string, body: ItemCodeInput, via?: "ov
   // that would take it; otherwise a plain coding session linked to the idea.
   const engine = engineOrThrow(projectId);
   const gapTarget = item?.kind === "idea" ? (gapsOf(engine, projectId)?.ideaTarget(item.id) ?? null) : null;
+  if (gapTarget) await askGapAgain(projectId, gapTarget);
   const onGap =
     gapTarget && hostOf(engine).trial(gapTarget, "build/start", { sessionId: "trial", title: "trial" }, projectEnvelope(projectId, { by: "operator", attended: true, ...(via ? { via } : {}) })).taken
       ? gapTarget

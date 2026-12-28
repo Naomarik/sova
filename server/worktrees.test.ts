@@ -951,6 +951,8 @@ test("quietStamp: a commit, a base move, the configuration and a driver's code m
   moved("the index");
   git(wt, "commit", "-q", "-m", "c");
   moved("a commit");
+  git(wt, "reflog", "expire", "--expire=all", git(wt, "symbolic-ref", "HEAD"));
+  moved("its branch's reflog expiring, with no ref moved");
   assert.equal(ins.quietStamp(join(root, "quiet-stamp-missing")), "gone");
 });
 

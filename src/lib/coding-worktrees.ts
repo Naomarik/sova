@@ -21,7 +21,7 @@ export function codingModeHint(now: CodingModeNow): { before: string; mode: stri
 
 // ---- coding sessions and their worktrees ------------------------------------------------------------
 
-type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone">;
+type Row = Pick<CodingWorktree, "state" | "path" | "running" | "workers" | "merged" | "branchGone"> & Partial<Pick<CodingWorktree, "inTarget" | "ahead" | "uncounted" | "head" | "base">>;
 
 /** Why a gesture can't run now (the disabled reason), or null when it can. */
 export type Gate = string | null;
@@ -42,10 +42,32 @@ export function mergeNote(w: Pick<CodingWorktree, "state" | "merged" | "mergedAt
   return `${n} new commit${n === 1 ? "" : "s"} since the last merge into`;
 }
 
-/** Land is offered on a branch not yet in its target: open, or its folder gone (removed or missing) before a merge. */
-export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.branchGone;
-/** Remove Worktree is offered while the worktree folder is there. */
-export const offersRemove = (w: Row): boolean => w.state === "open" || w.state === "merged";
+/** Land is offered on a branch not yet in its target: open, or its folder gone (removed or missing) before a merge.
+    Never on one that only took its target in: it is there already, with nothing to land; nor once that target is deleted
+    or renamed, when git counts none of its own on a branch that moved. */
+export const offersMerge = (w: Row): boolean => (w.state === "open" || w.state === "removed" || w.state === "missing") && !w.merged && !w.inTarget && !w.branchGone && !(w.ahead === 0 && !w.uncounted && !!w.head && w.head !== w.base);
+/** Remove Worktree is offered while the worktree folder is there, and on one missing on this computer: git still lists it,
+    and its build holds its gap until it is removed. */
+export const offersRemove = (w: Row): boolean => w.state === "open" || w.state === "merged" || (w.state === "missing" && w.path !== null);
+
+/** Remove Worktree's confirm, its folder and branch marked as code. The branch goes by git's ancestry (`inTarget`), not by
+    the row's word: a merged one, and one that only took its target in, which has no commits of its own to keep. What is
+    gone already is said so. */
+export function removeSentence(w: Pick<CodingWorktree, "branch"> & Partial<Pick<CodingWorktree, "merged" | "inTarget" | "state" | "branchGone">>, folder: string): (string | { code: string })[] {
+  const f = { code: folder };
+  const b = { code: w.branch ?? "" };
+  const stay = "The session and its transcript stay.";
+  if (w.state === "missing") {
+    if (w.branchGone) return [...(folder ? ["The folder ", f] : ["Its folder"]), " and the branch ", b, ` are already gone. ${stay}`];
+    const fate = w.merged ? ["The merged branch ", b, " goes away. "] : w.inTarget ? ["The branch ", b, ", which has no commits of its own, goes away. "] : ["The branch ", b, " keeps its commits. "];
+    // An older server doesn't send a missing folder's name.
+    return [...(folder ? ["The folder ", f, " is already gone. "] : ["Its folder is already gone. "]), ...fate, stay];
+  }
+  if (w.branchGone) return ["The folder ", f, " goes away. The branch ", b, ` is already gone. ${stay}`];
+  if (w.merged) return ["The folder ", f, " and the merged branch ", b, ` go away. ${stay}`];
+  if (w.inTarget) return ["The folder ", f, " and the branch ", b, `, which has no commits of its own, go away. ${stay}`];
+  return ["The folder ", f, " goes away. The branch ", b, " keeps its commits, and the session and its transcript stay."];
+}
 
 export const mergeGate = (w: Row): Gate => busyGate(w);
 export const removeGate = (w: Row): Gate => busyGate(w);

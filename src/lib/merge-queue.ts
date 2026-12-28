@@ -161,7 +161,7 @@ export type QueueRowInput = Pick<SessionWorktreeInfo, "status" | "exists" | "rea
   // mergeServed: the repo is one the merge queue serves (listed, merge setup done, switched on): only then does a row
   // offer Land.
   Partial<Pick<SessionWorktreeInfo, "merge" | "mergedInto" | "gone" | "mergeStats" | "mergeServed">> &
-  Partial<Pick<WorktreeReadiness, "left" | "draftsLeft" | "removable" | "removeKeepsBranch">> & {
+  Partial<Pick<WorktreeReadiness, "left" | "noCommits" | "draftsLeft" | "removable" | "removeKeepsBranch">> & {
     queue?: RowQueueFacts;
     mergeProject?: Pick<MergeProjectInfo, "target" | "checks"> & Partial<MergeProjectInfo>;
     place?: Partial<BranchPlace>;
@@ -311,7 +311,7 @@ const SIZED: RowKey[] = ["ready", "done", "not-marked", "marked-held", "checking
 
 /** What a row's key reads: the fields of QueueRowInput the ladder below looks at, and nothing else. */
 export type RowKeyInput = Pick<QueueRowInput, "status" | "exists"> &
-  Partial<Pick<QueueRowInput, "mergedInto" | "gone" | "left">> & {
+  Partial<Pick<QueueRowInput, "mergedInto" | "gone" | "left" | "noCommits">> & {
     readiness?: Pick<NonNullable<QueueRowInput["readiness"]>, "state" | "dirtyCount" | "noCommits" | "landing"> & Partial<Pick<NonNullable<QueueRowInput["readiness"]>, "merged" | "reason" | "conflicts" | "left" | "done" | "mark" | "markHeld" | "notReady">>;
     queue?: Pick<RowQueueFacts, "state" | "commit" | "request" | "settled" | "redrafted" | "newerCommits"> & Partial<Pick<RowQueueFacts, "waitingRuling">> & Partial<Pick<StandingFacts, "decision">>;
   };
@@ -390,7 +390,7 @@ export function treeKeyOf(w: RowKeyInput): RowKey {
   const held = left !== "nothing" ? heldOf(r) : undefined;
   if (held) return held.kind === "docs" ? "checking-docs" : "marked-held";
   if (r?.dirtyCount) return "uncommitted";
-  if (r?.noCommits) return "no-commits";
+  if (r ? r.noCommits : w.noCommits) return "no-commits";
   // Stale is its own reading (merged, with uncommitted changes the row hasn't counted): it stays, with no Land.
   if (left === "nothing" && r?.state !== "stale") return "merged";
   if (!r) return "no-reading";

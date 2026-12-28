@@ -27,6 +27,7 @@ import { emitBranchMarked } from "./branch-marks";
 import { projectOfCheckout } from "./edit-ask-paths";
 import { extensionCautions, failedAnswerText, type FinishedBranch, type MarkedTree, type ReadyAsker, unanswered } from "./ready-ask";
 import type { BranchCaution } from "../shared/ready-asks";
+import { onlyFollowed } from "../pi-config/extensions/worktrees/followed.ts";
 import { isWithin } from "../pi-config/extensions/worktrees/state.ts";
 import { isAbsolute, resolve as resolvePath } from "node:path";
 import { atLineStart, BranchScan, lineHead, lineMay, toHEntry } from "./harness/pi/reader";
@@ -34,7 +35,7 @@ import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
 import { settleDraftsSoon } from "./settle-drafts";
-import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
+import { commonDirOfTree, DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, gitRunOf, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
 import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
 import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
@@ -1101,6 +1102,22 @@ async function mergePushed(card: MergeCard, cwd: string): Promise<boolean | unde
   return r.code === 0 ? true : r.code === 1 ? false : undefined;
 }
 
+type TreeStatus = NonNullable<Awaited<ReturnType<ReadinessDeps["insights"]["treeStatus"]>>>;
+
+/** Nothing of the branch is left to land (§chat.worktrees/nothing-left). */
+const nothingLeftIn = (st: Pick<TreeStatus, "merged">): boolean => st.merged === "ancestor" || st.merged === "content" || st.merged === "catch-up";
+
+/** A branch with no commit of its own, which ancestry alone would call merged: still at its base, or proved by its
+    reflog to have only taken its target in (pi-config/extensions/worktrees/followed.ts, the one proof every reading
+    shares). Reads the reflog only for a branch that moved and is in its target. */
+async function isEmptyBranch(t: TrackedWorktree, st: Pick<TreeStatus, "head" | "branch" | "merged" | "base">): Promise<boolean> {
+  if (!st.head) return false;
+  if (st.head === t.base) return true;
+  const commonDir = st.merged === "ancestor" ? commonDirOfTree(t.path) : undefined;
+  if (!commonDir) return false;
+  return onlyFollowed(gitRunOf(deps.git), { cwd: t.path, commonDir, branch: st.branch ?? t.branch, base: t.base, tip: st.head, targets: [t.baseBranch, st.base] }).catch(() => false);
+}
+
 async function treeFacts(t: TrackedWorktree, dirs: readonly string[]): Promise<TreeFacts> {
   const base = { path: t.path, branch: t.branch, tracked: t.status === "merged" ? ("merged" as const) : ("active" as const) };
   const st = await deps.insights.treeStatus(t.path).catch(() => null);
@@ -1110,9 +1127,7 @@ async function treeFacts(t: TrackedWorktree, dirs: readonly string[]): Promise<T
     if (!st?.exists && (!existsSync(t.path) || !existsSync(join(t.path, ".git")))) return { ...base, readable: false, gone: await goneWorkOf(t, dirs) };
     return { ...base, readable: false };
   }
-  // A branch with no commit of its own is never merged: ancestry alone would say it is.
-  const own = st.head !== undefined && st.head !== t.base;
-  const merged = own && (st.merged === "ancestor" || st.merged === "content" || st.merged === "catch-up");
+  const merged = nothingLeftIn(st) && st.head !== undefined && !(await isEmptyBranch(t, st));
   return {
     ...base,
     branch: st.branch ?? t.branch,
@@ -1481,11 +1496,14 @@ export const MERGED_UNPINNED_MS = 5 * 60_000;
 const mergedSeen = new Map<string, { stamp: string; at: number; v: Promise<SessionBranchRow["mergedInto"] | undefined> }>();
 function mergedByStamp(t: TrackedWorktree): Promise<SessionBranchRow["mergedInto"] | undefined> {
   const ask = deps.mergedInto!;
-  const stamp = deps.refsStamp?.(t.path, ["master", "main", ...(t.baseBranch ? [t.baseBranch] : []), t.branch].map((b) => `refs/heads/${b}`)) ?? null;
+  // Its reflog and the repository's configuration too: what proves a branch only followed its target (followed.ts).
+  const stamp = deps.refsStamp?.(t.path, [...["master", "main", ...(t.baseBranch ? [t.baseBranch] : []), t.branch].map((b) => `refs/heads/${b}`), `logs/refs/heads/${t.branch}`, "config"]) ?? null;
   const key = `${t.path}\0${t.branch}\0${t.base}\0${t.baseBranch ?? ""}`;
   const hit = mergedSeen.get(key);
   if (hit && hit.stamp === (stamp ?? "") && deps.now() - hit.at < (stamp === null ? MERGED_UNPINNED_MS : MERGED_BACKSTOP_MS)) return hit.v;
   const v = ask(t);
+  // A git that was killed said nothing: the next look asks again.
+  v.catch(() => mergedSeen.get(key)?.v === v && mergedSeen.delete(key));
   mergedSeen.delete(key);
   mergedSeen.set(key, { stamp: stamp ?? "", at: deps.now(), v });
   if (mergedSeen.size > 5000) mergedSeen.delete(mergedSeen.keys().next().value!);
@@ -1496,6 +1514,9 @@ function mergedByStamp(t: TrackedWorktree): Promise<SessionBranchRow["mergedInto
 export interface BranchReading {
   row: SessionBranchRow;
   root?: string;
+  /** No commit of its own and its folder read clean: an empty leftover (isEmptyLeftover), for a tree no readiness of this
+      chat's covers. Absent with uncommitted files, or when they couldn't be read. Never sent. */
+  leftover?: true;
 }
 
 /**
@@ -1516,7 +1537,9 @@ export async function computeBranches(s: Pick<SessionSummary, "id">, facts: Pick
       const q = exists && deps.branchFields ? await deps.branchFields(t.path, t.branch).catch(() => null) : null;
       // The shared answer, read as readiness reads it, for a row no readiness of this chat's covers too.
       const st = exists ? await deps.insights.treeStatus(t.path).catch(() => null) : null;
-      const noneLeft = !!st && (st.merged === "ancestor" || st.merged === "content" || st.merged === "catch-up");
+      const noneLeft = !!st && nothingLeftIn(st);
+      // Said for a row no readiness of this chat's covers too: nothing left because nothing was ever its own.
+      const empty = noneLeft && st!.ahead === 0 && t.status === "active" && (await isEmptyBranch(t, st!));
       const undrafted = noneLeft ? await Promise.resolve(deps.drafts(t.path)).catch(() => undefined) : undefined;
       const place = await deps.branchPlace?.(t.path).catch(() => undefined);
       const row: SessionBranchRow = {
@@ -1527,10 +1550,11 @@ export async function computeBranches(s: Pick<SessionSummary, "id">, facts: Pick
         ...(shared ? { sharedWith: shared } : {}),
         ...(merged ? { mergedInto: merged } : {}),
         ...(q?.fields ?? {}),
+        ...(empty ? { noCommits: true as const } : {}),
         ...(noneLeft ? (undrafted?.length ? { left: "drafts" as const, draftsLeft: undrafted.length } : { left: "nothing" as const, ...(await removeFieldsOf(t.path)) }) : {}),
         ...(place ? { place } : {}),
       };
-      return q?.root ? { row, root: q.root } : { row };
+      return { row, ...(q?.root ? { root: q.root } : {}), ...(empty && st!.dirty === false ? { leftover: true as const } : {}) };
     }),
   );
 }
@@ -2017,6 +2041,8 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
     const reading = hit!.branches?.find((b) => b.row.path === t.path);
     // Read, and left out of the rows: a main checkout, attached before that was refused.
     if (hit!.branches && !reading) return [];
+    // An inherited empty leftover, by the same test: uncommitted files, or none read, still hold the ask.
+    if (!own && reading?.leftover) return [];
     const row = reading ? joinBranches([reading], deps.queueNow)[0] : undefined;
     const began = reading?.root ? deps.queueBegan?.(reading.root, t.branch) : undefined;
     return [{
@@ -2026,6 +2052,9 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
     }];
   });
 }
+
+/** Whether the session list's row for a tree says it has no commit of its own, from the last background read. */
+export const emptyBranchRow = (sessionPath: string, treePath: string): boolean => !!cache.get(sessionPath)?.branches?.some((b) => b.row.path === treePath && b.row.noCommits);
 
 /** Trees whose Git inputs were stamped (the idle read-out's bound for the watch's file-system calls). */
 let watchTrees = 0;

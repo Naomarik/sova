@@ -61,11 +61,89 @@
         open (build p 1 [:turn-idle :unmerged] :title "Build §gap/invoicing")
         ask {:by "operator" :session-id "c9"}]
     (is (h/in? open sid :idle))
-    (is (= "§gap/invoicing already has an open build (\"Build §gap/invoicing\"): merge it or remove its worktree first; a decision promoted since is built after."
+    (is (= "§gap/invoicing already has an open build (\"Build §gap/invoicing\"): merge it first, or remove its worktree if it has no commits; a decision promoted since is built after."
            (h/refusal (decision open "d2" "promoted") sid :build/start ask)))
     (is (= "§gap/invoicing has no promoted decision to build yet." (h/refusal (start) sid :build/start ask)) "nothing promoted: as before")
     (is (nil? (h/refusal (-> (build p 1 [:turn-idle :merged] :title "Build §gap/invoicing") (decision "d2" "promoted")) sid :build/start ask))
         "merged: a new build for the newer decision may start")))
+
+;; A build whose worktree was removed and whose branch git read as holding nothing holds its gap no longer. Every fact it
+;; rests on is taken away once, and the gap must then stay held.
+(def nothing {:title "Build it" :tree "removed" :branch-state "no-commits" :git-empty true :workers 0})
+(def nothing-states [:turn-idle :tree-removed :no-commits])
+(defn built [x n states ex] (h/send! x sid :link/moved {:from (str "build/pr1/c" n) :statechart "build" :states (into [:build] states)
+                                                        :exported (merge {:decisions ["d1"] :created-at n} ex)}))
+(defn promoted [level] (-> (start) (watch-at level) (baton 1 [:done] :decisions ["d1"]) (decision "d1" "promoted")))
+
+(deftest a-build-that-came-to-nothing-frees-its-gap
+  (let [p   (promoted "L0")
+        ask {:by "operator" :session-id "c9"}
+        no  (fn [x] (h/refusal x sid :build/start ask))
+        says (fn [why] (str "§gap/invoicing already has an open build (\"Build it\"): " why "; a decision promoted since is built after."))]
+    (testing "removed, and git read no commits: the gap waits for a build again, and the next one starts"
+      (let [x (built p 1 nothing-states nothing)]
+        (is (h/in? x sid :awaiting-build))
+        (is (nil? (no x)))
+        (is (h/in? (h/send! x sid :build/start ask) sid :build-starting))))
+    (testing "its last turn failed: the same"
+      (is (h/in? (built p 1 [:turn-failed :tree-removed :no-commits] nothing) sid :awaiting-build)))
+    (testing "any one fact missing holds it, and the refusal says what that build needs"
+      (doseq [[states ex phase why]
+              [[[:turn-idle :tree-open :no-commits] {:tree "open" :git-empty nil} :idle "merge it first, or remove its worktree if it has no commits"]
+               [[:turn-idle :tree-missing :no-commits] {:tree "missing" :git-empty nil} :idle
+                "its worktree folder is missing. Remove its worktree on the project page"]
+               [[:turn-idle :tree-missing :no-commits] {:tree "missing" :git-empty nil :git-why "its worktree folder is missing, and so is its record"} :idle
+                "its worktree folder is missing, and so is its record"]
+               ;; never read, a read that failed, or saved before git's word was kept
+               [nothing-states {:git-empty nil} :idle
+                "its worktree was removed, but Git hasn't said what it left. Open the project page to read it again"]
+               [nothing-states {:git-empty false} :idle
+                "its worktree was removed, but Git hasn't said what it left. Open the project page to read it again"]
+               [nothing-states {:git-empty false :git-why "feat/other holds commits that haven't landed"} :idle
+                "its worktree was removed, but feat/other holds commits that haven't landed"]
+               [[:turn-idle :tree-removed :unmerged] {:branch-state "unmerged" :git-empty false :git-no-target true :target "dev"} :idle
+                "dev is gone, so it can't be merged. Once it is back, merge it, or remove its worktree if it has no commits"]
+               [[:turn-idle :tree-removed :unmerged] {:branch-state "unmerged"} :idle "merge it first, or remove its worktree if it has no commits"]
+               [[:turn-idle :tree-removed :new-since-merge] {:branch-state "new-since-merge" :merged {:at 1 :commit "c"}} :idle "merge it first, or remove its worktree if it has no commits"]
+               [[:working :tree-removed :no-commits] {} :working "it is still at work, so wait for it to finish"]
+               [nothing-states {:workers 1} :working "it is still at work, so wait for it to finish"]
+               [[:turn-failed :tree-open :no-commits] {:tree "open" :git-empty nil} :failed "merge it first, or remove its worktree if it has no commits"]]]
+        (let [x (built p 1 states (merge nothing ex))]
+          (is (h/in? x sid phase) (str states ex))
+          (is (= (says why) (no x)) (str states ex)))))
+    (testing "a merge recorded: landed, not nothing"
+      (is (h/in? (built p 1 nothing-states (assoc nothing :merged {:at 1 :commit "c"})) sid :merged)))
+    (testing "its decisions aren't covered by it: beside a landed build of another decision the gap still waits for one"
+      (let [x (-> p (decision "d2" "promoted")
+                  (built 1 [:turn-idle :merged] {:decisions ["d1"]})
+                  (built 2 nothing-states (assoc nothing :decisions ["d2"])))]
+        (is (h/in? x sid :awaiting-build))
+        (is (nil? (no x)))))
+    (testing "its kept branch gains a commit later, or its session works again: it holds the gap again"
+      (let [x (built p 1 nothing-states nothing)]
+        (is (h/in? (built x 1 [:turn-idle :tree-removed :unmerged] (assoc nothing :branch-state "unmerged" :git-empty false)) sid :idle))
+        (is (h/in? (built x 1 [:working :tree-removed :no-commits] nothing) sid :working))))))
+
+(deftest a-replacement-is-queued-once-for-each-build-that-came-to-nothing
+  (let [starts (fn [x] (filter #(= :build/start (:event %)) (drives x)))
+        x      (promoted "L3")
+        one    (built x 1 [:turn-idle :tree-open :no-commits] {:tree "open" :branch-state "no-commits"})]
+    (is (= 1 (count (starts one))) "the first build is the drive's own")
+    (let [gone (built one 1 nothing-states nothing)]
+      (is (= [["d1"] ["d1"]] (map #(get-in % [:data :decisions]) (starts gone))) "its replacement, for the same decisions")
+      (is (apply distinct? (map #(get-in % [:data :session-id]) (starts gone))))
+      (is (= 2 (count (starts (-> gone (built 1 nothing-states nothing) (watch-at "L3") (decision "d1" "promoted" :ex {:statement "again"}))))) "once, whatever moves after")
+      (testing "while it is there no other is queued; when it comes to nothing too, one more"
+        (let [two (built gone 2 [:turn-idle :tree-open :no-commits] {:tree "open" :branch-state "no-commits"})]
+          (is (= 2 (count (starts two))))
+          (is (= 3 (count (starts (built two 2 nothing-states nothing))))))))
+    (testing "coding sessions not allowed: nothing is queued, and the gap says why"
+      (let [off (built (promoted "L2") 1 nothing-states nothing)]
+        (is (empty? (starts off)))
+        (is (h/in? off sid :awaiting-build))
+        (is (some? (get-in (h/data off sid) [:drive-off "codingStart"])))))
+    (testing "one git has not vouched for queues nothing"
+      (is (= 1 (count (starts (built one 1 nothing-states (dissoc nothing :git-empty)))))))))
 
 (deftest follows-a-superseding-winner
   ;; server-6's syn-conflict-two-gaps: a settle answers with another gap's decision; this item follows it

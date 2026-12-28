@@ -5,12 +5,13 @@
 // session's plain git, or by hand) reads merged, never in progress. Git by argv, read-only.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { onlyFollowed } from "../pi-config/extensions/worktrees/followed.ts";
 import { isWithin, type TrackedWorktree } from "../pi-config/extensions/worktrees/state.ts";
 import { stateRoot } from "./state-root";
 import { mergeTreeOid, trialMergeTree } from "./merge-tree-probe";
 import { codeLeft, landingRecordsAt, queueTargetAt, trialNoOp } from "./nothing-left";
 import { hasLiveGit } from "./worktree-remove";
-import { execGit, type GitRunner } from "./worktrees";
+import { execGit, gitRunOf, type GitRunner } from "./worktrees";
 
 /** One removal Sova's cleanup made. */
 export interface RemovedWorktree {
@@ -21,6 +22,9 @@ export interface RemovedWorktree {
   tip: string;
   /** `leftover`: its only commits past the target were merges, or a folder left behind with its branch gone. */
   merged: "ancestor" | "content" | "leftover" | "empty";
+  /** Its branch never held a commit of its own, whatever `merged` says: what its row reads, and nothing else. A branch
+      that only took its target in is removed when and as a finished one is (`merged`), and landed nothing. */
+  noCommits?: true;
   branchDeleted: boolean;
   at: number;
   /** The branch it landed on, when known: what a message would bring it back fresh from. */
@@ -76,6 +80,9 @@ export function heldPartialEntry(entries: readonly RemovedWorktree[], at: string
   const e = newestCovering(entries, at);
   return e?.retired && e.partial && !e.backAt && !e.restoredAt && !folderGone(e.path) && !hasLiveGit(e.path) ? e : null;
 }
+
+/** The entry says the branch held no commit of its own. */
+export const saidEmpty = (e: Pick<RemovedWorktree, "merged" | "noCommits">): boolean => e.merged === "empty" || !!e.noCommits;
 
 /** The newest this many entries are kept. */
 export const LEDGER_MAX = 2000;
@@ -228,11 +235,11 @@ const goneFlights = new Map<string, Promise<GoneState>>();
  * A tracked worktree whose folder is gone: merged when git, read from one of `dirs` (the session's
  * folder, its other trees still there) or a folder beside it (`besideGone`), in the same repository (the recorded base is there and the
  * branch descends from it), finds the branch in the branch the project's queue lands on, else master, else main, after at
- * least one commit of its own; empty when the branch is still at its base. Else the ledger: Sova's
+ * least one commit of its own; empty when the branch is still at its base, or only ever took its target in. Else the ledger: Sova's
  * cleanup removed it (and perhaps deleted its branch). Else null: unknown.
  */
 export async function goneTreeState(
-  t: Pick<TrackedWorktree, "path" | "branch" | "base">,
+  t: Pick<TrackedWorktree, "path" | "branch" | "base" | "baseBranch">,
   dirs: readonly string[],
   opts: { git?: GitRunner; now?: number; ledger?: () => readonly RemovedWorktree[] } = {},
 ): Promise<GoneState> {
@@ -252,7 +259,7 @@ export async function goneTreeState(
   return flight;
 }
 
-async function readGoneState(t: Pick<TrackedWorktree, "path" | "branch" | "base">, dirs: readonly string[], git: GitRunner, ledger: () => readonly RemovedWorktree[]): Promise<GoneState> {
+async function readGoneState(t: Pick<TrackedWorktree, "path" | "branch" | "base" | "baseBranch">, dirs: readonly string[], git: GitRunner, ledger: () => readonly RemovedWorktree[]): Promise<GoneState> {
   let value: GoneState = null;
   for (const cwd of [...new Set([...dirs, ...besideGone(t.path)])]) {
     if (!cwd || !existsSync(cwd)) continue;
@@ -264,7 +271,7 @@ async function readGoneState(t: Pick<TrackedWorktree, "path" | "branch" | "base"
     // The branch the setting kept, still where it retired: what its landing said stands, however the target has moved.
     const kept = [...ledger()].reverse().find((e) => e.path === t.path && e.branch === t.branch);
     if (kept?.branchKept && kept.tip === sha && !kept.backAt && !kept.restoredAt) {
-      value = kept.merged === "empty" ? "empty" : "merged";
+      value = saidEmpty(kept) ? "empty" : "merged";
       break;
     }
     if (sha === t.base) {
@@ -289,7 +296,8 @@ async function readGoneState(t: Pick<TrackedWorktree, "path" | "branch" | "base"
     const lineage = await git(["merge-base", "--is-ancestor", t.base, sha], { cwd });
     if (lineage.code !== 0) continue; // not this branch's history: another repository's same name
     const inMain = await git(["merge-base", "--is-ancestor", sha, main], { cwd });
-    if (inMain.code === 0) value = "merged";
+    // A branch that only took its target in did no work, here as while its folder was there (followed.ts).
+    if (inMain.code === 0) value = (await onlyFollowed(gitRunOf(git), { cwd, ...(commonDir ? { commonDir } : {}), branch: t.branch, base: t.base, tip: sha, targets: [t.baseBranch, mainName] }).catch(() => false)) ? "empty" : "merged";
     else if (inMain.code === 1) {
       // The one answer (§chat.worktrees/nothing-left): a gone folder's branch reads as a live one's would.
       const answer = await codeLeft({ git, cwd, head: sha, target: { name: mainName, oid: main }, landings: commonDir ? landingRecordsAt(commonDir, t.branch) : undefined, trial: commonDir ? () => trialNoOp(git, { top: cwd, gitDir: commonDir, commonDir, target: main, head: sha }) : undefined });
@@ -300,7 +308,7 @@ async function readGoneState(t: Pick<TrackedWorktree, "path" | "branch" | "base"
   }
   if (value === null) {
     const removed = [...ledger()].reverse().find((e) => e.path === t.path && e.branch === t.branch);
-    if (removed) value = removed.merged === "empty" ? "empty" : "merged";
+    if (removed) value = saidEmpty(removed) ? "empty" : "merged";
   }
   return value;
 }

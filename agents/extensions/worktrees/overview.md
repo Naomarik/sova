@@ -11,7 +11,7 @@ and each merge becomes a card.
 ## What lives here
 
 - [`README.md`](../../../pi-config/extensions/worktrees/README.md).
-- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts landing.integration.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs`.
+- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts landing.integration.test.ts served.test.ts mark.test.ts own-drafts.test.ts followed.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs`.
 
 ## What Sova relies on
 
@@ -27,6 +27,15 @@ and each merge becomes a card.
   commit; else a refusal kind `detached | on-base-branch | no-history | no-base`) and
   `REVIEW_LIMITS` (git timeout, file cap, patch and untracked caps). `server/git-diff.ts` and
   show-changes' `git.ts` both import them (§chat.changes/endpoint, §chat.changes/show-changes-tool).
+- `git.ts` `runGit`: a git killed, timed out or never started answers `NO_ANSWER` (-1, own-drafts.ts), never 1, which is
+  git's own "no" to several questions. `probeMerge`, `branchInTarget` and `defaultTarget` throw on it; keep nothing made of it.
+- `followed.ts` (builtins only, git through a passed runner): `onlyFollowed`, the one proof that a branch holds no commit
+  of its own though its head moved past its base: its whole reflog, every move onto its target by name or that target's
+  upstream. `probeMerge` uses it (`merged` is what a label or a merge record reads, `inTarget` git's ancestry alone;
+  deleting a branch asks `branchInTarget`, which never reads the proof), and so does every reading of the server that says merged: `server/project-worktrees.ts`,
+  `merge-readiness.ts`, `removed-worktrees.ts`, `worktree-retire.ts` (the ledger's `noCommits`, worked
+  out once a removal is decided; `worktree-cleanup.ts` never asks it). Labels only: no removal and no branch deletion may rest on it. A kept answer resting on it stamps the
+  branch's reflog and the repository's `config` too: a reflog expires with no ref moving.
 - `own-drafts.ts` (builtins only, git through a passed runner): which spec drafts are a branch's own (`ownDrafts`:
   carried uncommitted, or added or changed since it left the target; never a draft the target already has, even one
   the branch edits) and which conflicts a landing resolves itself (`draftsOnly`, `nonDraftConflicts`: draft files
@@ -103,4 +112,5 @@ its restart.
 - `served.ts`'s file shape or name: its writer (`server/merge-queue/served.ts`) in the same branch.
 - `mark.ts`'s route or shapes: the server's mark route in the same branch.
 - `spec.ts`: [modes/spec](../../modes/spec/overview.md) (its MODE.md row).
+- `followed.ts`: `server/empty-branch-labels.test.ts`, which holds every place that says merged to one answer.
 - `own-drafts.ts` or `set-aside.ts`: the merge queue's use of it (`server/merge-queue/`) in the same branch.

@@ -1,4 +1,4 @@
-import { buildSessionPath, withWorktreePath, type StatechartBuildRow } from "./build-loadout";
+import { buildSessionPath, landedAsRecorded, withWorktreePath, type StatechartBuildRow } from "./build-loadout";
 import { followRows, sessionRowChanged } from "./list-generation";
 import { readWorktreeRefs, worktreeRefsToken, type WorktreeRecord } from "./project-worktrees";
 import { idlePeriod, noteTimerWork } from "./idle-readout";
@@ -6,7 +6,7 @@ import { idlePeriod, noteTimerWork } from "./idle-readout";
 /**
  * Whether a project's coding session (a build) is merged, for the session list's `org.finished`
  * (§app.organizations/org-sessions): the project page's own answer — git's while the branch exists
- * and can be read, else the recorded merge or the branch's removal — read in the background, so a
+ * (one it can't read is not merged: it may hold new commits), else the recorded merge or the branch's removal — read in the background, so a
  * listing never waits on git. Git is asked only when the branch's or its target's ref files moved
  * since the last answer (a stat of Git's own ref files, worktrees.ts gitRefsStamp), so an unmoved branch
  * costs a few stats and no Git run; refs that can't be stamped (a reftable store), and a read that
@@ -40,8 +40,6 @@ const located = new Map<string, { row: Located; root: string; recorded: boolean 
 /** Counters for the idle read-out: Git reads started, and stamp checks that found nothing moved. */
 export const buildMergedStats = { reads: 0, unmoved: 0, locates: 0 };
 
-const recorded = (row: Pick<StatechartBuildRow, "merged" | "branchDeleted">): boolean => !!row.merged || !!row.branchDeleted;
-
 /** What the list shows for the build now. */
 const shown = (sessionId: string, rec: boolean): boolean => known.get(sessionId)?.merged ?? rec;
 
@@ -61,10 +59,10 @@ function readNow(loc: Located, root: string, token: string | null, now: number):
   reading.add(id);
   buildMergedStats.reads++;
   noteTimerWork("build merged read");
-  const rec = recorded(loc);
+  const rec = landedAsRecorded(loc);
   void reader(loc, root)
     .then(
-      (r) => settle(id, r.branch && !r.error ? r.merged : r.merged || rec, now, token, rec, !!r.error),
+      (r) => settle(id, r.branch ? r.merged : r.merged || rec, now, token, rec, !!r.error),
       () => settle(id, rec, now, token, rec, true),
     )
     .finally(() => reading.delete(id));
@@ -82,7 +80,7 @@ function check(loc: Located, root: string, now: number): void {
 export function buildMerged(row: StatechartBuildRow, root: string | null, now = Date.now()): boolean {
   const w = row.worktree;
   if (!w) return false; // it runs in the project root: nothing to merge
-  const rec = recorded(row);
+  const rec = landedAsRecorded(row);
   if (root && !reading.has(row.sessionId)) {
     const loc = located.get(row.sessionId);
     if (loc && loc.row.worktree.branch === w.branch && loc.root === root) {

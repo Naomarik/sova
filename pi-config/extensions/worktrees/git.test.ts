@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createWorktree, forkPoint, GitError, inspectWorktree, landedStats, mergedReviewBase, mergeStats, mergeWorktree, probeMerge, REVIEW_LIMITS, reviewBase, runGit } from "./git.ts";
+import { createWorktree, forkPoint, type Git, GitError, GitNoAnswer, inspectWorktree, landedStats, mergedReviewBase, mergeStats, mergeWorktree, probeMerge, REVIEW_LIMITS, reviewBase, runGit } from "./git.ts";
+import { NO_ANSWER } from "./own-drafts.ts";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } }).trim();
 
@@ -128,6 +129,30 @@ test("probeMerge: a branch with no commits beyond its base is not merged", async
 		commit(f.path, "e.txt", "e\n", "e");
 		assert.equal(await forkPoint(runGit, f.path, "feat/empty", "master"), f.base);
 		assert.equal(await probeMerge(runGit, { ...f, path: join(r.root, "missing") }), undefined);
+	} finally {
+		r.done();
+	}
+});
+
+test("a killed git gives no answer, and none is made of it: not \"not merged\", not \"no drafts changed\"", async () => {
+	const r = repo();
+	try {
+		// The shell git starts kills the git that started it, as a time limit would.
+		assert.equal((await runGit(["-c", "alias.die=!kill -9 $PPID", "die"], r.main)).code, NO_ANSWER);
+		assert.equal((await runGit(["rev-parse", "--verify", "-q", "refs/heads/nope"], r.main)).code, 1, "the control: git's own no");
+		assert.equal((await runGit(["status"], join(r.root, "missing"))).code, NO_ANSWER, "never started");
+		const f = await createWorktree(runGit, { repoCwd: r.main, name: "cut" });
+		commit(f.path, "c.txt", "c\n", "c");
+		sh(r.main, "merge", "-q", "feat/cut");
+		const killing = (what: string): Git => async (a, c, e) => (a.join(" ").includes(what) ? { code: NO_ANSWER, stdout: "", stderr: "" } : runGit(a, c, e));
+		for (const what of ["refs/heads/feat/cut", "refs/heads/master", "--is-ancestor", "--git-path"]) await assert.rejects(probeMerge(killing(what), f), GitNoAnswer, what);
+		assert.equal((await probeMerge(runGit, f))?.merged, true);
+		// Merging into the main branch: whether the branch changed drafts is never guessed.
+		const g = await createWorktree(runGit, { repoCwd: r.main, name: "drafty" });
+		commit(g.path, "d.txt", "d\n", "d");
+		const before = sh(r.main, "rev-parse", "master");
+		await assert.rejects(mergeWorktree(killing("diff --quiet"), { tree: { path: g.path, branch: "feat/drafty" }, target: "master", targetDrafts: true } as Parameters<typeof mergeWorktree>[1]), GitNoAnswer);
+		assert.equal(sh(r.main, "rev-parse", "master"), before, "nothing was merged");
 	} finally {
 		r.done();
 	}

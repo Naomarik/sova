@@ -149,7 +149,8 @@
       "pi-config/extensions/worktrees/set-aside.test.ts",
       "server/merge-queue/queue-strict.test.ts",
       "shared/project-contract.ts",
-      "src/lib/merge-queue-client.ts"
+      "src/lib/merge-queue-client.ts",
+      "pi-config/extensions/worktrees/land-word.ts"
     ]
   },
   "§app.merge-queue/back-in-line": {
@@ -341,7 +342,9 @@
       "server/merge-queue/reviewer.ts",
       "shared/fixed-names.ts",
       "server/merge-queue/owners.ts",
-      "server/merge-queue/owners.test.ts"
+      "server/merge-queue/owners.test.ts",
+      "shared/quiet-chats.ts",
+      "server/quiet-chats-sites.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -1723,7 +1726,8 @@
       "server/merge-queue/scenarios-review-kit.integration.test.ts",
       "server/merge-queue/testing/harness.ts",
       "server/merge-queue/run-known.integration.test.ts",
-      "server/merge-queue/queue.test.ts"
+      "server/merge-queue/queue.test.ts",
+      "server/sealed-start.ts"
     ],
     "evidence": "verified"
   },
@@ -2281,7 +2285,8 @@
       "server/merge-queue/scenarios-shapes.integration.test.ts",
       "server/merge-queue/checks.test.ts",
       "server/merge-queue/queue-land-how.test.ts",
-      "src/components/MergeQueueFieldEditors.tsx"
+      "src/components/MergeQueueFieldEditors.tsx",
+      "pi-config/extensions/worktrees/land-word.ts"
     ],
     "agreed": {
       "by": "user",

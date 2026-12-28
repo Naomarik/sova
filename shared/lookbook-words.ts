@@ -29,6 +29,8 @@ export interface LookbookRow {
   note?: string;
   /** sova: the note is Sova sending a page back to be fixed. */
   fix?: true;
+  /** The sender's key of the waiting message this row became (DesignWaiting.key), while the server remembers it. */
+  key?: string;
 }
 
 /** The line a person's words carry, saying where they wrote them. */
@@ -83,6 +85,8 @@ const REFINE = /^Refine your page\.\n\n([\s\S]*?)\n\n(Open it with design_look a
 const FIX = /^Your page didn't land, so nobody can see it yet \(fix /;
 const FRESH = "This is your page so far, as you last delivered it:\n\n";
 const PARENT = /(^|\n\n)Design ([A-Z]+), a page to draw from:\n\n/g;
+/** What Sova adds after a message's words: the pictures sent with it (server/design/pictures.ts), an image left out. */
+const ADDED = /^(?:PICTURES WITH THIS MESSAGE: |PICTURES: |\[[^\n]* wasn't added: )/;
 const OUTLINE = "\n\nOutline of the existing screen (";
 
 /** A designer's first message without the pages it draws from: their code is never shown, only which. */
@@ -117,9 +121,16 @@ export function designMessageRow(text: string, ctx: { first: boolean; sends: Loo
   const refine = REFINE.exec(text);
   if (refine) return { from: "you", where: "refine", words: refine[1]!, note: `Refine your page.\n\n${refine[2]!}` };
   if (FIX.test(text)) return { from: "sova", fix: true, note: text };
-  const i = ctx.sends.findIndex((s) => s.text === text);
+  // The words alone, else the words with what Sova put after them: the pictures it was sent with, one it couldn't take.
+  let i = ctx.sends.findIndex((s) => s.text === text);
+  if (i < 0) i = ctx.sends.findIndex((s) => s.text !== undefined && ADDED.test(s.text ? (text.startsWith(`${s.text}\n\n`) ? text.slice(s.text.length + 2) : "") : text));
   if (i < 0) return null;
   const [s] = ctx.sends.splice(i, 1);
+  const added = s!.text === text ? "" : text.slice(s!.text!.length).trim();
+  if (added && s!.by !== "server") {
+    const words = s!.text!;
+    return s!.by === "coordinator" ? { from: "coordinator", words, note: added } : { from: "you", where: s!.by === "main" ? "main" : "chat", words, note: added };
+  }
   if (s!.by === "coordinator") return { from: "coordinator", words: text };
   if (s!.by === "server") return { from: "sova", ...(s!.via === "fix" ? { fix: true as const } : {}), note: text };
   return { from: "you", where: s!.by === "main" ? "main" : "chat", words: text };

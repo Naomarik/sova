@@ -74,7 +74,7 @@ test("white space alone is no text: typing it changes nothing, and it removes a 
 
 test("a text over 8,000 characters stays in its box, says why in the server's words, and nothing is sent", async () => {
   const { s, form, box } = await screen();
-  const said = { main: `${A}'s Main chat instructions can be at most 8,000 characters.`, subagents: `${A}'s Subagents instructions can be at most 8,000 characters.` };
+  const said = { main: `${A}'s Main chat instructions can be at most 8,000 characters.`, subagents: `${A}'s Workers instructions can be at most 8,000 characters.` };
   for (const field of ["main", "subagents"] as const) {
     box(A, field).input("x".repeat(8_000));
     assert.equal(box(A, field).problem(), null, "8,000 fits");

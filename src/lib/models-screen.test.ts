@@ -316,7 +316,7 @@ test("Instructions: a model's row has the button and says which texts it has, cl
   const closed = render(live);
   assert.equal((closed.match(/data-item="models\.instructions#open"/g) ?? []).length, 1, "1 model listed, 1 button: none on a provider's row or Claude Code's");
   assert.match(closed, /aria-label="Instructions for ollama-cloud\/known" aria-expanded="false"/);
-  assert.match(row(), /Main chat Subagents Instructions/);
+  assert.match(row(), /Main chat Workers Instructions/);
   assert.ok(!closed.includes("<textarea"), "closed, no box is drawn");
 
   // Off, for everyone or for subagents: the button and the texts stay.
@@ -332,7 +332,7 @@ test("Instructions: a model's row has the button and says which texts it has, cl
   // White space alone is no text: the mark goes with the text.
   live.instructionsForm.part("models.instructions" as never, instructionSpec("ollama-cloud/known", "main") as never).input("  \n ");
   live.source.toggleInstructions("ollama-cloud/known");
-  assert.match(row(), /known Subagents Changed Instructions/, "closed with an unsaved change, the row says so");
+  assert.match(row(), /known Workers Changed Instructions/, "closed with an unsaved change, the row says so");
 });
 
 test("Instructions: a model id with a space keeps its button on its boxes, and each box on its hint, its sentence and its count", async () => {
@@ -387,7 +387,7 @@ test("Instructions: a Fireworks model's button, boxes, group and sentence say th
     assert.ok(row.includes(`Enable ${name}<`), `its switch says ${name}`);
     assert.equal(row.split(`aria-label="Instructions for ${name}"`).length - 1, 2, `the button and the group say ${name}`);
     const text = row.replace(/<[^>]*>/g, "");
-    for (const which of ["Main chat", "Subagents"]) assert.ok(text.includes(`${which} instructions for ${name}`), `the ${which} box says ${name}`);
+    for (const which of ["Main chat", "Workers"]) assert.ok(text.includes(`${which} instructions for ${name}`), `the ${which} box says ${name}`);
     assert.ok(text.includes(`${name}'s Main chat instructions can be at most 8,000 characters.`), `the sentence says ${name}`);
     assert.ok(row.includes(`id="models-instructions-${encodeURIComponent(ref)}"`));
     if (name !== ref) assert.ok(!text.includes("accounts/") && !/aria-label="[^"]*accounts\//.test(row), "no long id is read or shown");

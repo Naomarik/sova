@@ -4,7 +4,7 @@ import type { TranscriptItem } from "../../shared/protocol";
 import type { DesignRecord, DesignSetup } from "../../shared/design";
 import { waitingSentence } from "../../shared/provider-limits";
 import type { LiveTool } from "./live";
-import { designFold, liveDesignCalls, newestDesignRows, normalizeDesignCard } from "./design-rows";
+import { designCardTargets, designFold, liveDesignCalls, newestDesignRows, normalizeDesignCard } from "./design-rows";
 import { designEffortWord, designModelName, effortAllMissing, effortForAll, effortLabel, leftOutLine, leftOutSentence, modelsSummary, setEffort, setEffortAll } from "./design-ui";
 import { batchLine, briefTitle, lookbookTitle, canShuffle, designSections, pairsLine, setCombine, shufflePairs, tickedLine, toggleLayout, searchModels, sectionSummary, designFixLine, designCanOpen, designHoldEnds, designIsBusy, designMeta, designOpenFollowsLive, designNoteLine, designUnchangedLine, designStatusWord, designQueuedLine, designReadsQueued, designWait, designWaitLine, designCanStop, designCanStartAgain, designsShown, designsRemoved, moveCoordinator, parentsLine, setupBlocked, setupCount, setupSummary, statusCounts, toggleDirection, toggleGroup, toggleModel } from "./design-ui";
 
@@ -330,10 +330,26 @@ test("a design's chip says what its session is doing", () => {
   assert.equal(word({ status: "writing", readingSkill: true, live: { version: 1, chars: 10 } }), "Writing");
   assert.equal(word({ workerState: "working" }), "Working", "a refine with no page yet");
   assert.equal(word({ status: "failed" }), "Failed");
-  assert.equal(word({ workerState: "working", delivery: { state: "queued", key: "k", at: "" } }), "Queued", "a queued message says so first");
+  assert.equal(word({ workerState: "working", waiting: [{ state: "undelivered", key: "j", at: "", text: "", where: "chat", by: "user" }, { state: "queued", key: "k", at: "", text: "", where: "chat", by: "user" }] }), "Queued", "a queued message says so first");
   assert.equal(designIsBusy({ ...rec("A", "ready"), workerState: "working" }), true);
   assert.equal(designIsBusy(rec("A", "ready")), false);
   assert.equal(designIsBusy(rec("A", "queued")), false);
+});
+
+test("a thinking design's chip says for how long, from its first full minute, until its page is on the tile", () => {
+  const began = Date.parse("2026-12-23T12:00:00.000Z");
+  const d: DesignRecord = { ...rec("A", "writing"), thinking: true, thinkingSince: new Date(began).toISOString() };
+  const word = (over: Partial<DesignRecord>, after: number) => designStatusWord({ ...d, ...over }, undefined, began + after);
+  assert.equal(word({}, 59_999), "Thinking");
+  assert.equal(word({}, 60_000), "Thinking · 1 min");
+  assert.equal(word({}, 7.9 * 60_000), "Thinking · 7 min");
+  assert.equal(word({}, 75 * 60_000), "Thinking · 75 min");
+  assert.equal(word({}, -5 * 60_000), "Thinking", "a clock behind the server's");
+  assert.equal(word({ thinkingSince: undefined }, 7 * 60_000), "Thinking", "a record that never said when");
+  const v = { n: 1, at: "", note: { layout: "", sections: "", type: "", color: "" } } as unknown as DesignRecord["versions"][number];
+  assert.equal(word({ versions: [v] }, 7 * 60_000), "Thinking", "a page is on the tile");
+  assert.equal(word({ live: { version: 1, chars: 3 } }, 7 * 60_000), "Thinking", "a page is being written");
+  assert.equal(designStatusWord(d), "Thinking", "with no clock, the word alone");
 });
 
 test("a design being fixed says why and how many tries, and counts as work going on", () => {
@@ -380,6 +396,15 @@ test("one card per run: only each run's newest successful call draws it", () => 
 test("a design call that names no run, fails, or belongs to another tool never takes the card", () => {
   const items = [call("1"), result("1", { designCard: { runId: "a" } }), call("2"), result("2", {}), call("3"), result("3", { designCard: { runId: "a" } }, true), call("4", "other"), result("4", { designCard: { runId: "a" } })];
   assert.deepEqual([...newestDesignRows(items)], ["1"]);
+});
+
+test("a run's card is found in light rows too, at its newest call; rows that name no run can't say", () => {
+  const light = (id: string, designRun?: string, isError = false) => ({ id: `r-${id}`, kind: "tool-result", toolCallId: `c-${id}`, tool: designRun ? { designRun } : {}, facts: { tool: { isError } } }) as unknown as TranscriptItem;
+  const items = [call("1"), light("1", "a"), call("2"), light("2", "b"), call("3"), light("3", "a"), call("4"), light("4"), call("5"), light("5", undefined, true)];
+  assert.deepEqual([...designCardTargets(items)!], [["a", { rowId: "3", callId: "c-3" }], ["b", { rowId: "2", callId: "c-2" }]]);
+  assert.deepEqual([...newestDesignRows(items)].sort(), ["2", "3"], "the very rows the thread draws a card on");
+  assert.equal(designCardTargets([call("1"), light("1")]), null, "an older host");
+  assert.deepEqual([designCardTargets([])!.size, designCardTargets([call("1"), light("1", undefined, true)])!.size, designCardTargets([call("1", "bash"), light("1")])!.size], [0, 0, 0], "no card, and nothing left unsaid");
 });
 
 test("a streaming turn's own call takes the card from the settled row", () => {

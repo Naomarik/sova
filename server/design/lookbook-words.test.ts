@@ -89,6 +89,22 @@ test("a fresh session from the stored page: its page isn't shown, and the messag
   assert.ok(!row.note!.includes("<html"));
 });
 
+test("what Sova adds for attached images reads as its note; the same words typed by a person stay theirs", () => {
+  const line = "[The user added an image of their own: a1. Their descriptions follow when they're ready.]";
+  const typed = `Why does it say this?\n\n${line}`;
+  // The Creative Director's: Sova's line stands outside the person's fence, theirs inside it.
+  assert.deepEqual(coordinatorMessageRow(`${userWords("box", "like this")}\n\n${line}`), { from: "you", where: "box", words: "like this", note: line });
+  assert.deepEqual(coordinatorMessageRow(userWords("box", typed)), { from: "you", where: "box", words: typed });
+  assert.deepEqual(coordinatorMessageRow(`${userWords("box", "")}\n\n${line}`), { from: "you", where: "box", words: "", note: line }, "images alone are still the person's message");
+  // A design's: the words are told by what the history says was sent.
+  const legend = "PICTURES WITH THIS MESSAGE: 1, in the order attached.\n- Picture 1: a1, a page image.";
+  const refused = "[/tmp/b.png wasn't added: It isn't an image.]";
+  const read = (sent: string, text: string) => designMessageRow(text, { first: false, sends: sends({ by: "user", via: "chat", text: sent }) });
+  assert.deepEqual(read("like this", `like this\n\n${refused}\n\n${legend}`), { from: "you", where: "chat", words: "like this", note: `${refused}\n\n${legend}` });
+  assert.deepEqual(read("", legend), { from: "you", where: "chat", words: "", note: legend });
+  assert.deepEqual(read(`like this\n\n${legend}`, `like this\n\n${legend}`), { from: "you", where: "chat", words: `like this\n\n${legend}` });
+});
+
 const userRow = (id: string, text: string): TranscriptItem => ({ id, kind: "user", text }) as TranscriptItem;
 
 test("only the session files a chat's Lookbook names read this way, and a tail counts its brief once", () => {

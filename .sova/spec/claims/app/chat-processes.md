@@ -607,7 +607,7 @@ A worker's or a hidden chat's settings, its extensions and MCP servers, and the 
 - **Trust.** A worker trusts its project's local files as every Sova chat does.
 - **MCP servers.** A worker or team member gets only the servers its parent named, and a hidden
   chat gets none (§app.mcp/who-gets).
-- **Archiving or deleting the parent** stops its workers and their background jobs, and cancels
+- **Archiving or deleting the parent** stops its workers, any they started themselves, and their background jobs, and cancels
   their wake nudges (§app.background-jobs/stopping, §chat.wake-nudges/archive).
 - **Design sessions, the design coordinator and describing helpers.** The server starts these three
   kinds itself, from a chat's Lookbook card, with no `agent_spawn` and no parent's loadout: a design

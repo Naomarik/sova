@@ -239,7 +239,8 @@ export function piShell(session: () => AgentSession, sandbox: () => SandboxSeen)
           },
           // In zsh with the user's setup; `resolved` stays what the confinement accepts, the one text pi hands it.
           zsh ? [zsh, "-c", zshCommand(resolved)] : [shell.shell, ...shell.args, resolved],
-          { env: zsh ? zshEnv() : undefined },
+          // Its environment on an fd (confinedOperations writes it): never on the runner's command line.
+          { env: zsh ? zshEnv() : undefined, secretFd: 3, envOnFd: true },
         );
         if (!ready.ok) return { refused: `The sandbox couldn't be prepared, so nothing ran: ${ready.error}`, why: "sandbox" };
         prepared = ready.value;

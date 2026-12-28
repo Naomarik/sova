@@ -23,7 +23,12 @@
       "src/components/ComposerMenu.tsx",
       "src/lib/plus-menu.ts",
       "src/lib/photo-resize.ts",
-      "src/lib/photo-resize.test.ts"
+      "src/lib/photo-resize.test.ts",
+      "src/components/ComposerTools.tsx",
+      "src/components/ComposerAttachments.tsx",
+      "src/components/DesignCoordinator.tsx",
+      "src/components/DesignSetupControls.tsx",
+      "shared/design-assets.ts"
     ],
     "agreed": {
       "by": "user",
@@ -89,7 +94,9 @@
       "src/components/Lightbox.tsx",
       "src/design/base.css",
       "src/components/ImageStrip.tsx",
-      "src/lib/ui-state.ts"
+      "src/lib/ui-state.ts",
+      "src/components/SessionGallery.tsx",
+      "server/gallery-tab.integration.test.ts"
     ]
   },
   "§chat.images/path-attachments": {

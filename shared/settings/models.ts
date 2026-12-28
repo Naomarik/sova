@@ -131,7 +131,7 @@ export const MODELS = screen("models", {
     save: "staged",
     followers: [
       { context: "open-chats", when: "next-turn", note: "the Main chat text of the model the user's own chat runs on; Sova's own chats get none", by: ["server/harness/pi/model-instructions.ts"] },
-      { context: "workers", when: "next-worker", note: "the Subagents text of the model the worker runs on, taken as it starts or is resumed", by: ["server/chat-manager.ts"] },
+      { context: "workers", when: "next-worker", note: "the Workers text of the model the worker runs on, taken as it starts or is resumed", by: ["server/chat-manager.ts"] },
       { context: "teams", when: "next-worker", note: "the same text for a team's coordinator, monitor and members", by: ["server/chat-manager.ts"] },
     ],
   }),

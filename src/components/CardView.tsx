@@ -135,7 +135,7 @@ export default function CardView(props: { card: CardInfo; ctx: CardControls }) {
           card: () => props.card,
           canAct: () => props.ctx.canAct(),
           setState: (v) => props.ctx.setViewState(props.card.id, v),
-          stage: (t) => props.ctx.stage(t),
+          stage: (t) => props.ctx.stage(t, true),
           answerNow: (v) => props.ctx.answerNow(props.card, v),
           pick: (v, text) => props.ctx.pick(props.card, { value: v, text }),
           run,

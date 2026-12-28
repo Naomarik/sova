@@ -855,7 +855,7 @@ describe("sandbox on sova_set_session and sova_create_session (§app.overseer/to
   type State = "off" | "subagents" | "on";
   /** Sessions `a` and `b` with a sandbox each; the route sets it as the extension would. `card`: the
       items of the card whose click opened this turn (null: none did). */
-  function harness(o: { states?: Record<string, State | null>; card?: { kind: "session"; id: string }[] | null; attended?: boolean; permit?: boolean; defaultState?: State; created?: object } = {}) {
+  function harness(o: { states?: Record<string, State | null>; card?: { kind: "session"; id: string }[] | null; attended?: boolean; permit?: boolean; defaultState?: State; created?: object; mode?: object; modeStatus?: number } = {}) {
     const states = new Map<string, State | null>(Object.entries(o.states ?? { a: "subagents", b: "on" }) as [string, State | null][]);
     const calls: { path: string; body: any }[] = [];
     const summary = (id: string) => ({ id, path: `/s/${id}.jsonl`, title: `Session ${id}`, cwd: "/w" }) as SessionSummary;
@@ -876,6 +876,7 @@ describe("sandbox on sova_set_session and sova_create_session (§app.overseer/to
           states.set(m[1]!, body.state);
           return Response.json({ outcome: "command", sandbox: info(body.state) });
         }
+        if (path.startsWith("/api/mode") && o.mode) return Response.json(o.mode, { status: o.modeStatus ?? 200 });
         return Response.json({ ok: true });
       },
       overseerId: () => "ov",
@@ -1001,6 +1002,17 @@ describe("sandbox on sova_set_session and sova_create_session (§app.overseer/to
     await h.run("sova_create_session", { cwd: "/w", project_modes: ["release-check"] });
     await h.run("sova_set_session", { session: "a", project_modes: [] });
     assert.deepEqual(h.calls.filter((c) => c.path.startsWith("/api/mode")).map((c) => c.body), [{ projectModes: ["release-check"] }, { projectModes: [] }]);
+    // A turn-on that approved an extension's mode did it for every chat, and says so.
+    const kits = harness({ mode: { mode: "normal", minorModes: [], projectModes: ["look"], approvedNow: ["look"] } });
+    const again = "If other chats had look on, this approval turns it on again there.";
+    for (const [tool, args] of [["sova_create_session", { cwd: "/w" }], ["sova_set_session", { session: "a" }]] as const) assert.equal((await kits.run(tool, { ...args, project_modes: ["look"] })).split("\n").at(-1), again);
+    // Refused for another mode, that approval holds all the same.
+    const half = harness({ mode: { error: "\"plain\" wasn't turned on.", approvedNow: ["look"] }, modeStatus: 409 });
+    for (const [tool, args] of [["sova_create_session", { cwd: "/w" }], ["sova_set_session", { session: "a" }]] as const) {
+      const said = await half.run(tool, { ...args, project_modes: ["look", "plain"] });
+      assert.match(said, /^ERROR: .*"plain" wasn't turned on\./s);
+      assert.ok(said.endsWith(again), said);
+    }
     const bad = harness();
     assert.match(await bad.run("sova_create_session", { cwd: "/w", project_modes: ["Bad"] }), /^ERROR: Not a project mode name: Bad\. No session was created\.$/);
     assert.match(await bad.run("sova_create_session", { host: "peer", cwd: "/w", project_modes: ["x"] }), /^ERROR: project_modes can't be given with host\. No session was created\.$/);

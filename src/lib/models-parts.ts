@@ -77,7 +77,7 @@ export const limitPartSpec = (provider: string) =>
     },
   }));
 
-/** One model's Main chat or Subagents text, a part of the instructions record. `name`: the model as its row's switches name it. */
+/** One model's Main chat or Workers text, a part of the instructions record. `name`: the model as its row's switches name it. */
 export const instructionSpec = (ref: string, field: InstructionField, name = namedModel(ref)) =>
   spec(`instructions#${ref}#${field}`, () => ({
     key: `${ref}#${field}`,

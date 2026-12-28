@@ -69,14 +69,14 @@ const flow = (shows: readonly string[], add: Parameters<ExtensionsLive["setAdd"]
   });
 
 /** The review panel's states all show its frame and the parts they name. */
-const REVIEW_FRAME = ["extensions.approve#review-keys", "extensions.approve#description", "extensions.approve#folder", "extensions.approve#runs", "extensions.approve#page", "extensions.approve#key", "extensions.approve#cards", "extensions.approve#drawings", "extensions.approve#commands", "extensions.approve#overseer", "extensions.approve#places", "extensions.approve#chats", "extensions.approve#records", "extensions.approve#rules", "extensions.approve#left-out", "extensions.approve#no-service-manager"];
+const REVIEW_FRAME = ["extensions.approve#review-keys", "extensions.approve#description", "extensions.approve#folder", "extensions.approve#runs", "extensions.approve#page", "extensions.approve#key", "extensions.approve#cards", "extensions.approve#drawings", "extensions.approve#commands", "extensions.approve#overseer", "extensions.approve#places", "extensions.approve#modes", "extensions.approve#chats", "extensions.approve#records", "extensions.approve#asks", "extensions.approve#rules", "extensions.approve#left-out", "extensions.approve#no-service-manager"];
 /** Offered in the review of an install or an approval, never of a chosen folder. */
 const REVIEW_DEV = "extensions.approve#dev-mode";
 
 export const EXTENSIONS_STATES: R1States = {
   "extensions.installed#empty": snap(["frame:extensions#empty", "extensions.add#start"], "empty"),
   "extensions.installed#other-computer": snap(["extensions.installed#other-computer", "extensions.installed#row", "extensions.installed#running"], "through"),
-  "extensions.installed#when-it-applies": snap(["extensions.installed#when-it-applies", "extensions.installed#row", "extensions.installed#running"], "when-it-applies"),
+  "extensions.installed#when-it-applies": snap(["extensions.installed#when-it-applies", "extensions.installed#modes", "extensions.installed#row", "extensions.installed#running"], "when-it-applies"),
   "extensions.installed#not-usable": snap(["extensions.installed#not-usable", "extensions.installed#row", "extensions.installed#status", "extensions.remove"], "not-usable"),
   "extensions.installed#folder-not-found": snap(["extensions.installed#folder-not-found", "extensions.installed#row", "extensions.installed#status", "extensions.choose-folder", "extensions.remove"], "folder-not-found"),
   "extensions.installed#needs-newer": snap(["extensions.installed#needs-newer", "extensions.installed#row", "extensions.installed#status", "extensions.installed#restart-sova", "extensions.remove"], "needs-newer"),
@@ -88,9 +88,9 @@ export const EXTENSIONS_STATES: R1States = {
   "extensions.installed#waiting": snap(["extensions.installed#waiting", "extensions.installed#row", "extensions.installed#status", "extensions.approve#open", "extensions.remove"], "waiting"),
   "extensions.installed#changed": snap(["extensions.installed#changed", "extensions.installed#row", "extensions.installed#status", "extensions.approve#open", "extensions.installed#log", "extensions.remove"], "changed"),
   "extensions.installed#off": snap(["extensions.installed#off", "extensions.installed#row", "extensions.installed", "extensions.remove"], "off"),
-  "extensions.installed#stopped": snap(["extensions.installed#stopped", "extensions.installed#row", "extensions.installed#status", "extensions.installed", "extensions.link-trust", "extensions.program", "extensions.installed#log", "extensions.remove"], "stopped"),
-  "extensions.installed#starting": snap(["extensions.installed#starting", "extensions.installed#row", "extensions.installed", "extensions.link-trust", "extensions.installed#log", "extensions.remove"], "starting"),
-  "extensions.installed#running": snap(["extensions.installed#running", "extensions.installed#row", "extensions.installed", "extensions.link-trust", "extensions.program#restart", "extensions.installed#log", "extensions.remove"], "running"),
+  "extensions.installed#stopped": snap(["extensions.installed#stopped", "extensions.installed#row", "extensions.installed#status", "extensions.installed", "extensions.link-trust", "extensions.edits", "extensions.program", "extensions.installed#log", "extensions.remove"], "stopped"),
+  "extensions.installed#starting": snap(["extensions.installed#starting", "extensions.installed#row", "extensions.installed", "extensions.link-trust", "extensions.edits", "extensions.installed#log", "extensions.remove"], "starting"),
+  "extensions.installed#running": snap(["extensions.installed#running", "extensions.installed#row", "extensions.installed", "extensions.link-trust", "extensions.edits", "extensions.program#restart", "extensions.installed#log", "extensions.remove"], "running"),
   "extensions.dev-mode#on": snap(["extensions.dev-mode", "extensions.dev-mode#chip", "extensions.dev-mode#line", "extensions.dev-mode#last-edit", "extensions.installed#row", "extensions.link-trust"], "developing"),
   "extensions.dev-mode#unedited": snap(["extensions.dev-mode", "extensions.dev-mode#chip", "extensions.dev-mode#last-edit"], "developing-unedited"),
   "extensions.installed#other-computers": snap(["extensions.installed#other-computers", "frame:extensions#empty"], "other-computers"),
@@ -133,7 +133,7 @@ export const EXTENSIONS_STATES: R1States = {
   ),
   // Kept LAST: R1 renders the page again after the named states, over a fresh screen with no standing (the screen
   // before any list answer, the add flow closed), like the closed state that was the last named state.
-  "extensions.installed#closed": state(["extensions.installed", "extensions.link-trust"], () => {}),
+  "extensions.installed#closed": state(["extensions.installed", "extensions.link-trust", "extensions.edits"], () => {}),
 };
 
 /** Views and editors over the one R1 screen: the kit's own read / reading / read-failed renders see its standing. */

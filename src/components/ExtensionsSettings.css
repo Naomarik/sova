@@ -35,5 +35,7 @@
 .exts-picked { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
 .exts-asks { margin: 0; }
 .exts-asks dd { margin: 0; }
+/* One mode and the lines of what it runs read as one block, apart from the next mode. */
+.exts-mode + .exts-mode { margin-top: var(--space-3); }
 
 .exts-others { margin: 0; padding: 0; list-style: none; }

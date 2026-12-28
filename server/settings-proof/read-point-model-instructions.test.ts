@@ -91,7 +91,7 @@ const SHOW_ONLY: Record<string, string> = { "server/app.ts": "the row's own GET"
 const NAMES_FILE: Record<string, string> = {
   "server/sync/docs.ts": "the mesh's document list names the synced file; its reader's own check judges it",
 };
-/** Whose text each place reads: a chat's run its Main chat text, a worker's start its Subagents text. */
+/** Whose text each place reads: a chat's run its Main chat text, a worker's start its Workers text. */
 const TEXT_OF: Record<string, string> = { "server/harness/pi/model-instructions.ts": "mainTextFor", "server/chat-manager.ts": "subagentTextFor" };
 
 describe("the instructions have one read point", () => {

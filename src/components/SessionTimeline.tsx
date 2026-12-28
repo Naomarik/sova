@@ -28,7 +28,7 @@ import { Icon } from "./ui";
 
 const DRAWER = "(max-width: 1279px)";
 /** Below the column band the pane is a drawer over the transcript, so a jump would land behind it. */
-const isDrawer = () => window.matchMedia(DRAWER).matches;
+export const isDrawer = () => window.matchMedia(DRAWER).matches;
 
 /**
  * The Timeline tab: one time axis for the whole session, newest first. Every user message is a

@@ -45,7 +45,7 @@ describe("opened again from its file, in a new process", () => {
     });
 });
 
-test("a worker has the Subagents text, whoever started it: an ordinary chat, the Setup chat or the connection agent", async () => {
+test("a worker has the Workers text, whoever started it: an ordinary chat, the Setup chat or the connection agent", async () => {
   for (const kind of ["a new chat", "the Setup chat", "the connection agent"]) {
     const task = `work-for-${kind.replaceAll(" ", "-")}`;
     const hit = await type(paths.get(kind)!, `[[call:agent_ops ${JSON.stringify({ op: "spawn", agents: [{ prompt: task }] })}]]`, `${kind}'s worker`, () => requests.find((r) => r.said.trimStart().startsWith(task)));
@@ -53,7 +53,7 @@ test("a worker has the Subagents text, whoever started it: an ordinary chat, the
   }
 });
 
-test("a team a chat starts: its member, its coordinator and its monitor each have the Subagents text of the model they run on, last", async () => {
+test("a team a chat starts: its member, its coordinator and its monitor each have the Workers text of the model they run on, last", async () => {
   const from = requests.length;
   // The helper profile's own choices for the two Sova adds: Claude Code, on Opus and Haiku.
   const role = (r: string) => `Your role: ${r}`;

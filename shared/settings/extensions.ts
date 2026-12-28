@@ -5,6 +5,8 @@
  *   cards; open chats keep the cards they started with. Each host keeps its own: the mesh only lists a peer's.
  * - Link trust (extension-link-trust.json): which extensions may add and widen links to other computers with no
  *   dialog, each trust tied to the approval it was given under (approving again turns it off).
+ * - Edits (extension-edits.json): which extensions you don't let refuse an agent's edit; letting them is part of approving
+ *   one that asks to.
  * - Development mode (extension-dev.json): the extensions whose folder's edits go live without a review, until it is
  *   turned off. While it is on, link trust is off.
  * - Approvals, keys and programs are the loader's own records, changed by the buttons below.
@@ -29,8 +31,8 @@ export const EXTENSIONS = screen("extensions", {
       {
         context: "extensions",
         when: "at-once",
-        note: "its page, chips and commands, its key, and the calls it makes back",
-        by: ["server/app.ts", "server/extension-keys.ts", "server/commands-routes.ts", "server/extension-sender.ts", "server/extension-description.ts"],
+        note: "its page, chips and commands, its key, the calls it makes back, and whether it is asked before an agent's edit and about a finished branch",
+        by: ["server/app.ts", "server/extension-keys.ts", "server/commands-routes.ts", "server/extension-sender.ts", "server/extension-description.ts", "server/extension-read-again.ts", "server/edit-ask-live.ts", "server/ready-ask-live.ts", "server/extension-edits.ts"],
       },
       {
         context: "extensions",
@@ -38,6 +40,13 @@ export const EXTENSIONS = screen("extensions", {
         note: "who started a chat and who typed each message: recorded while an active extension's offers name senders, asked of the cached active list on the hot path (never a file read), and the memo follows every whole read of the active list: the key sync reads it whole every 3 s (server/extension-keys.ts SYNC_MS = 3000) while anything is installed or a key is held, at once when an approval moves what is active, and at once when the manifest file changes while idle (nothing installed, no key held); off when nothing is installed",
         by: ["server/session-senders.ts"],
       },
+      {
+        context: "open-chats",
+        when: "at-once",
+        note: "the minor modes it brings: every call of their tools, commands and hooks asks the list, in chats and running helpers; their instructions and the tools a chat offers follow from its next turn; each call also asks whether the extension has a program its tool can be given the address of",
+        by: ["server/modes/extension-modes.ts", "server/modes/tool-launch.ts"],
+      },
+      { context: "extensions", when: "at-once", note: "its running check chats stop when it is turned off or removed: the check chats' own watch looks every second while one runs", by: ["server/check-chats-routes.ts"] },
       { context: "overseer", when: "at-once", note: "the extension commands the Overseer may call", by: ["server/overseer-ext-tools.ts", "server/overseer.ts"] },
       {
         context: "mesh",
@@ -60,6 +69,21 @@ export const EXTENSIONS = screen("extensions", {
     save: "immediate",
     followers: [{ context: "mesh", when: "next-proposal", note: "a trusted extension's proposal to add or widen a link needs no dialog; one already waiting keeps its dialog", by: ["server/mesh/index.ts"] }],
   }),
+  "extensions.edits": setting<Record<string, unknown>>({
+    id: "extensions.edits",
+    kind: "composite",
+    label: "Let it refuse edits",
+    words: ["refuse edits", "agent's edit", "Allow Once", "Refused by"],
+    // The extensions switched off; none is: one you approved that asks to refuse edits may.
+    default: {},
+    ownerParse: true,
+    store: "extension-edits",
+    key: "off",
+    save: "immediate",
+    followers: [
+      { context: "open-chats", when: "at-once", note: "whether that extension is asked before an agent's edit in any chat, helper or team member; a refusal already in a chat stays", by: ["server/edit-ask-live.ts"] },
+    ],
+  }),
   "extensions.dev-mode": setting<Record<string, unknown>>({
     id: "extensions.dev-mode",
     kind: "composite",
@@ -75,8 +99,8 @@ export const EXTENSIONS = screen("extensions", {
       {
         context: "extensions",
         when: "at-once",
-        note: "an edit to its folder is accepted without a review, new requests included; its program runs the edit only from the next reload",
-        by: ["server/extension-loader.ts"],
+        note: "an edit to its folder is accepted without a review, new requests included; its program runs the edit only from the next reload, and a tool, command or hook of a mode you had approved waits the moment the edit takes to be accepted",
+        by: ["server/extension-loader.ts", "server/modes/extension-modes.ts"],
       },
       { context: "open-chats", when: "next-message", note: "a chat working in its folder has the extension_dev tool, to reload it and read its state and log; without one in the mode no chat has it", by: ["server/extension-dev-tool.ts"] },
       { context: "mesh", when: "at-once", note: "it can't be let to link computers without asking meanwhile", by: ["server/extension-link-trust.ts"] },

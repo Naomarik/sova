@@ -1668,6 +1668,11 @@ export function registerSubagents(
 			if (denied) throw new Error(spawnRefusal(denied));
 			return claudeOnPi(spec);
 		});
+		// A parent Sova holds to limits: what it may not ask for is refused before any of it is read or resolved.
+		for (const spec of request.specs.map(withoutRetiredWeb)) {
+			const refused = workerHost?.current()?.refuses?.(spec);
+			if (refused) throw new Error(refused);
+		}
 		/** A worker's session-qualified id: the sandbox's owner of its scope. */
 		const workerKey = (id: string) => `${sessionDirKey(ctx.sessionManager.getSessionId?.(), unsavedSessionKey).slice(0, 112)}-${id}`;
 		const total = specs.reduce((sum, s) => sum + (s.count ?? 1), 0);
@@ -1838,8 +1843,10 @@ export function registerSubagents(
 			// Spec on: a code-writing worker gets the brief (below) and the census hook; a worktree-config worker
 			// has them from its mode slot, and a remote one runs its tools elsewhere.
 			const specWorker = specOn && !remote && !treeConfig && writesCode(tools);
-			// Its project modes' tools (PROJECT_TOOLS_WORKER_EXTENSION): the parent's copies, for a worker that has bash.
-			const projectToolsFile = modes?.projectModes?.length && !remote && !treeConfig && tools.includes("bash") ? writeWorkerToolsFile(agentDir(), modes.projectModes) : undefined;
+			// Its project modes' tools (PROJECT_TOOLS_WORKER_EXTENSION): the parent's copies, for a worker that has bash. One
+			// without gets no tools, only the copies that name an owner, so it hears when that owner takes the mode away.
+			const projectCopies = remote || treeConfig ? [] : tools.includes("bash") ? (modes?.projectModes ?? []) : (modes?.projectModes ?? []).filter((copy) => copy.owner).map((copy) => ({ ...copy, tools: [] }));
+			const projectToolsFile = projectCopies.length > 0 ? writeWorkerToolsFile(agentDir(), projectCopies) : undefined;
 			const sources = [MARKER_EXTENSION, PROVIDER_LIMITS_EXTENSION, MODEL_LEVELS_EXTENSION, ...(remote ? [REMOTE_EXTENSION] : []), ...(treeConfig?.modeExtension ? [treeConfig.modeExtension] : []), ...(specWorker ? [SPEC_WORKER_EXTENSION] : []), ...(projectToolsFile ? [PROJECT_TOOLS_WORKER_EXTENSION] : []), ...(own ?? [])];
 			const modeFlags = treeConfig?.modeExtension ? { major: "normal", ...(specOn ? { minor: "spec" } : {}) } : undefined;
 			// The sandbox's answer for a pi worker: its extension and flags (the parent's scope while on; in a

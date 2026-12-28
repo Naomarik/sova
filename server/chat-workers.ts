@@ -9,16 +9,16 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node
 import { join } from "node:path";
 import { isNoAnswer, NO_ANSWER, type WorkerCursor, type WorkerFeedFrame, type WorkerHost, type WorkerKind, type WorkerRef, type WorkerSpec, type WorkerStart, type WorkerState } from "../shared/chat-runtime";
 import type { FrameOf } from "../shared/chat-runtime-wire";
-import type { HEntry } from "../shared/harness";
 import { CRASH_RESUME_TEXT } from "./auto-resume";
 import { acquireChatHandle } from "./chat-handle";
 import { isArchived } from "./archived-sessions";
+import { checkHelperSpec, removals } from "./check-chat-loadout";
 import { writeStoreAtomic } from "./state-file";
 import type { RemoteChatHandle } from "./chat-handle-remote";
 import type { ChatDeath } from "./chat-runtime/supervisor";
 import { crashResumeOn, crashSkip } from "./chat-runtime/crash";
 import type { InflightMarker } from "./chat-runtime/inflight";
-import { joinedText, toHEntry } from "./harness/pi/reader";
+import { sessionHolds } from "./session-holds";
 import { createWorkerSession } from "./harness/pi/worker-session";
 import { placedByParent } from "./chat-homes/place";
 import { homeOf, membersFromRegistry, registerHomeMember, reloadHome, setHelperRecordSource } from "./chat-homes/records";
@@ -115,32 +115,6 @@ function sizeOf(path: string): number {
   } catch {
     return 0;
   }
-}
-
-/** Whether a user message holding `task.text` was written to session file `path` after `task.from`. */
-function sessionHolds(path: string, task: { text: string; from: number }): boolean {
-  // An empty task matches any message: never taken for one. A file shorter than at the start was
-  // rewritten: what follows `from` is no record of this start (the key still dedupes on a live process).
-  if (!task.text.trim()) return false;
-  let tail: string;
-  try {
-    const bytes = readFileSync(path);
-    if (bytes.length < task.from) return false;
-    tail = bytes.subarray(task.from).toString("utf8");
-  } catch {
-    return false;
-  }
-  for (const line of tail.split("\n")) {
-    if (!line.includes('"user"')) continue;
-    let h: HEntry | null;
-    try {
-      h = toHEntry(JSON.parse(line));
-    } catch {
-      continue; // a partial last line
-    }
-    if (h?.kind === "user" && joinedText(h, { sep: "", images: false }).includes(task.text)) return true;
-  }
-  return false;
 }
 
 /** The death text (§app.chat-processes/worker-crash): how it ended, then its last output. */
@@ -407,7 +381,10 @@ export class WorkerRegistry {
     return p;
   }
 
-  private async startNew(req: WorkerStart): Promise<WorkerRef> {
+  private async startNew(asked: WorkerStart): Promise<WorkerRef> {
+    // A helper of a check chat's helper has the check's limits too, by its parent's own record.
+    const check = this.live.get(asked.spec.parent.sessionId)?.rec.spec.check;
+    const req = check ? { ...asked, spec: checkHelperSpec(asked.spec, removals(check.remove)) } : asked;
     // A team member created with its role and no task (§app.teams/briefing): its record and session
     // file exist, but nothing runs until its first instruction — a new chat's shape, not a worker's.
     const waitsForBrief = req.task === null && req.waitingForBrief === true;
@@ -595,12 +572,18 @@ export class WorkerRegistry {
     }
   }
 
-  /** Stop every worker of parent session `parentSessionId` (it was archived or deleted). */
+  /** Stop every worker under parent session `parentSessionId` (it was archived or deleted), at any depth: a level at a
+      time, so one that is still running can't start another behind the walk. */
   async stopAllOf(parentSessionId: string, reason: string): Promise<void> {
     this.wakeFor(parentSessionId);
-    // Every report still waiting to open the parent, an ended worker's included.
-    for (const l of this.live.values()) if (l.rec.parent.sessionId === parentSessionId) this.cancelSettle(l);
-    await Promise.all([...this.live.values()].filter((l) => l.rec.parent.sessionId === parentSessionId && l.rec.state !== "ended").map((l) => this.stop(l.rec.chatId, reason)));
+    const seen = new Set<string>([parentSessionId]);
+    for (let level = [parentSessionId]; level.length; ) {
+      const mine = [...this.live.values()].filter((l) => level.includes(l.rec.parent.sessionId) && !seen.has(l.rec.chatId));
+      // Every report still waiting to open the parent, an ended worker's included.
+      for (const l of mine) this.cancelSettle(l), seen.add(l.rec.chatId);
+      await Promise.all(mine.filter((l) => l.rec.state !== "ended").map((l) => this.stop(l.rec.chatId, reason)));
+      level = mine.map((l) => l.rec.chatId);
+    }
   }
 
   /** The keeper's view of worker chat `chatId`, if it is one. */

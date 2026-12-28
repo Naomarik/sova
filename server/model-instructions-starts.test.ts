@@ -43,7 +43,7 @@ after(async () => {
 });
 assert.equal(saveModelInstructions({ models: { [MODEL]: { main: "TEXT-FOR-MAIN-CHATS", subagents: "TEXT-FOR-SUBAGENTS" } } }).status, 200);
 
-/** How often each text is in the prompt of the next request the chat of `path` makes: [Main chat, Subagents]. */
+/** How often each text is in the prompt of the next request the chat of `path` makes: [Main chat, Workers]. */
 async function textsIn(path: string): Promise<[number, number]> {
   const chat = await acquireChat(path, true);
   for (let i = 0; i < 400 && chat.harness.isRunning(); i++) await new Promise((r) => setTimeout(r, 25)); // its start's own message

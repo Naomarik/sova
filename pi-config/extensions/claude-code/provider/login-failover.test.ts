@@ -161,6 +161,14 @@ test("a limit before anything streamed moves the turn to the next login and answ
 	assert.equal((next.at(-1) as any).outcome, "success");
 });
 
+test("thinking progress before a limit is no answer: the turn still moves to the next login", { timeout: 8000 }, async (t) => {
+	const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+	const s = setup(t, (login) => login === A ? [{ type: "system", subtype: "thinking_tokens" }, ...LIMIT(resetsAt)] : ANSWER("hello from B"));
+	const frames = await collect(s.bridge.runTurn(request([user("hi")])));
+	assert.equal((frames.at(-1) as any).outcome, "success");
+	assert.ok(texts(frames).includes("hello from B"));
+});
+
 test("a chat from before login ids keeps labelled entries; a new one names logins by id (§app.claude-logins/login-ids)", { timeout: 8000 }, async (t) => {
 	const resetsAt = Math.floor(Date.now() / 1000) + 3600;
 	const s = setup(t, (login) => login === A ? LIMIT(resetsAt) : ANSWER("hello from B"));

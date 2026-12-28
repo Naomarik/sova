@@ -159,6 +159,66 @@
     ],
     "note": "Added that a Decisions save drops the 3 s memo; checked against server/decide-routes.ts and server/overseer.ts at 1c6450662, test server/decisions-attention-memo.test.ts."
   },
+  "§app.overseer/auto-resume": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "dd4f1b74d28d7608f2aac8cc553a419840fa85fdfb5540bc90ba243663cc659a",
+    "wordsSha256": "ac046932d632e11605b485d413023c00999cb08a296d4aa2538438b25963de91",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/auto-resume.test.ts",
+        "state": "present",
+        "sha256": "7731665ae9f5659c34df0d92310dfd60e9f476a9c152998066cf7c48f90b5aaf"
+      },
+      {
+        "path": "server/auto-resume.ts",
+        "state": "present",
+        "sha256": "9187d258c3b993961999516df4e1634783cdd5a2ae40b275a9f7237de90f12b2"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "34eeb62a7ecb5dfc15c113fa9e327050c75ec7e4b255985913b09d42dcf2a2e0"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/overseer-store.ts",
+        "state": "present",
+        "sha256": "605c5a7ae180ad14cb73f2cd5151f9f21815f5dbe0da3e4aeae631c69dac9b10"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "8838d6e85b7aa12143ddf99b0b0a900695e91ad6c85153e318ba43bdc2dbf27d"
+      }
+    ],
+    "note": "Compared the changed words with the code. A unit test covers that a check chat is passed over. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§app.overseer/caps": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",
@@ -481,15 +541,15 @@
   },
   "§app.overseer/tools": {
     "by": "the user (Land)",
-    "at": "2026-12-23T08:19:13.238Z",
-    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
-    "recordSha": "5fcd9e6999417afe2b0fb005adf36aff2465f29280b36846645f7c28e9135636",
-    "wordsSha256": "c696e1fce1a2356fae3e7e2988417ad39c9e9a0f2fbab3e7333dcc943ecbf4e9",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "e2b419c554b27d52119fd9b7327b1393838de4a2d312eb90c0ffe379e6f93784",
+    "wordsSha256": "66b9a4541a4277bdacb064fc1e7287c7927ed30684b2186db5c623cfa1c341ff",
     "files": [
       {
         "path": "server/agent-loadouts.snapshot.json",
         "state": "present",
-        "sha256": "6e895808793869f472391cff446253eb560b71e2b14c9bda0a342b289ab10d07"
+        "sha256": "d0c99652d5818fbcb4778439c1af41c04cc6cb35e3f343604a3232117b723f1b"
       },
       {
         "path": "server/agent-loadouts.test.ts",
@@ -499,7 +559,7 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/archive-worktrees.test.ts",
@@ -514,7 +574,7 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
       },
       {
         "path": "server/default-start.ts",
@@ -524,12 +584,12 @@
       {
         "path": "server/harness/pi/golden/special-model-view.json",
         "state": "present",
-        "sha256": "866b7436fc724257d7e81d58a9669160c41e787755d6a748fa5c7329a6ea8ee2"
+        "sha256": "c3b9b63b26181ee4e481e81e39a654ce3ecb761f1b3115799f63eb7d84ffd629"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/outreach/unit.ts",
@@ -624,12 +684,12 @@
       {
         "path": "server/overseer-tools.test.ts",
         "state": "present",
-        "sha256": "b98a46d985a69580ce4bb6685c1ce8d9e9f75e476540e9047e05643157edb2f2"
+        "sha256": "65febb0834319b99ad9782f02b0a6d41ee9b175f5544cb0eb27b9c6f760a25b5"
       },
       {
         "path": "server/overseer-tools.ts",
         "state": "present",
-        "sha256": "0bab0004ffd4d56e34ab202f2455127ec0305b8f6c4eebb141cd8cbbe22a91d4"
+        "sha256": "a1732327ea503b76360c5923a8113c621201a72bcb6fd81faa92c68d481a80bf"
       },
       {
         "path": "server/overseer-whatsapp.ts",
@@ -679,7 +739,7 @@
       {
         "path": "server/sessions-index.ts",
         "state": "present",
-        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
       },
       {
         "path": "server/share/tunnel/account-token.test.ts",
@@ -697,9 +757,14 @@
         "sha256": "0715fc3ab1b9d50662bd4b8aee3ccb5dcd5a9526174f88cd77380a26c67a6217"
       },
       {
+        "path": "shared/project-modes.ts",
+        "state": "present",
+        "sha256": "b264f1bc48387e47ea69bb3e5200ec19dc757d1020200bec99bf2a436ef7cd67"
+      },
+      {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "bf588173f3874e2af84c14e0bc4b3fa99fba49770b757cb26f30d517489305a8"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       },
       {
         "path": "src/components/ProfileCards.tsx",
@@ -707,6 +772,6 @@
         "sha256": "6353c74a63a0e2ce32a9166ecadc6ef89446d48977a3939d7651e211c502d199"
       }
     ],
-    "note": "Read at 3a3c8c544: sova_create_session's profile checks, createWebSession and startOnDefault, the peer body's byOverseer, and the create that is refused after the session is made when its profile can't be set. By tests: whole default for local and peer starts, unknown and unapproved refused first (session-fork-routes, session-profile-cards, session-profiles-runtime). Only the profile passages were reviewed; a real start on an older peer was not run. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
+    "note": "Compared the changed words with the code. Unit tests cover the answer when an extension's mode is turned on, and after a refusal. Not tried: a real Overseer doing it. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

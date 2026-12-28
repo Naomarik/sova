@@ -249,6 +249,8 @@ export function createVoiceInput(target: VoiceTarget): VoiceControl {
     const env = captureSupported();
     const why = unsupportedReason(env);
     if (why) {
+      // A toast is drawn behind a modal view: there the strip above the box says it.
+      if (target.input()?.closest("dialog")) return fail(why, false);
       toast(why);
       target.announce(why);
       return;
@@ -362,7 +364,9 @@ export function VoiceButton(props: { voice: VoiceControl }) {
         </Show>
       </button>
       <Show when={v.sheetOpen()}>
-        <Portal>
+        {/* Over a modal view (the Lookbook's chats, its request editor) the sheet goes inside it: outside, it would be
+            drawn behind it and take no press. */}
+        <Portal mount={button.closest("dialog") ?? document.body}>
           <VoiceSheet onClose={() => {
             v.closeSheet();
             button.focus();

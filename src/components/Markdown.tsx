@@ -1,6 +1,6 @@
-import { createEffect, createMemo, createSignal, lazy, on, onCleanup, useContext } from "solid-js";
+import { createEffect, createMemo, createSignal, ErrorBoundary, lazy, on, onCleanup, useContext } from "solid-js";
 import type { TmpAttachment } from "../../shared/protocol";
-import { renderMarkdown, type RenderedMarkdown, type RenderedVisual } from "../lib/markdown";
+import { renderMarkdown, type OutsideSova, type RenderedMarkdown, type RenderedVisual } from "../lib/markdown";
 import { activatePathChip } from "../lib/path-attachments";
 import { sessionIndexVersion } from "../lib/session-links";
 import { announce, openLightbox, toast } from "../lib/ui-state";
@@ -14,6 +14,23 @@ import { linkKeyOf, linkMenu, mountLinkMenu } from "./LinkContextMenu";
 /** A chat's own drawing kind's figure (DrawingView.tsx), loaded the first time one draws. */
 const DrawingView = lazy(() => import("./DrawingView"));
 
+/** A drawing that threw while drawing, as its source (the code block a fence that doesn't parse gets). */
+function UndrawnSource(props: { kind: string; body: string }) {
+  return (
+    <>
+      <div class="md-code md-vis-source">
+        <div class="md-code-head">
+          <span class="md-code-lang">{`vis ${props.kind}`}</span>
+        </div>
+        <pre>
+          <code>{props.body}</code>
+        </pre>
+      </div>
+      <p class="md-vis-error">{`Couldn't draw this vis ${props.kind} block, so here is its source.`}</p>
+    </>
+  );
+}
+
 /**
  * An assistant-text body rendered as markdown. The HTML comes only from
  * renderMarkdown, which escapes all model text (markdown-it html:false). While `streaming`, the
@@ -21,8 +38,10 @@ const DrawingView = lazy(() => import("./DrawingView"));
  * unhighlighted code block. `attachments` turns those /tmp image paths in prose into chips.
  * The HTML reaches the DOM one top-level block at a time (vis/hydrate.tsx): unchanged blocks, and
  * the `vis` drawings mounted in them, survive each streaming frame.
+ * `outside` (never changes): drawn on an extension's page by the drawing module (src/drawing/drawing.tsx), where a
+ * drawing that throws falls back to its source, since the page around it isn't Sova's.
  */
-export function Markdown(props: { text: string; streaming?: boolean; attachments?: TmpAttachment[] }) {
+export function Markdown(props: { text: string; streaming?: boolean; attachments?: TmpAttachment[]; outside?: OutsideSova }) {
   const jumpToCard = useCardJump();
   // The chat's own drawing kinds, from its snapshot (§chat.transcript-cards/drawing-kinds); none outside a chat.
   const cards = useContext(CardContext);
@@ -30,7 +49,7 @@ export function Markdown(props: { text: string; streaming?: boolean; attachments
   // What the kinds are, as a value: the store fills its array in place (reconcile), so the array
   // itself never changes and a reply drawn before the kinds arrived would keep them unknown.
   const ownKey = createMemo(() => JSON.stringify(own() ?? []));
-  const [rendered, setRendered] = createSignal<RenderedMarkdown>(renderMarkdown(props.text, !!props.streaming, props.attachments, own()));
+  const [rendered, setRendered] = createSignal<RenderedMarkdown>(renderMarkdown(props.text, !!props.streaming, props.attachments, own(), props.outside));
   let frame = 0;
   onCleanup(() => cancelAnimationFrame(frame));
   createEffect(
@@ -42,13 +61,13 @@ export function Markdown(props: { text: string; streaming?: boolean; attachments
         if (!streaming) {
           cancelAnimationFrame(frame);
           frame = 0;
-          setRendered(renderMarkdown(text, false, attachments, own()));
+          setRendered(renderMarkdown(text, false, attachments, own(), props.outside));
           return;
         }
         if (frame) return; // one parse per frame; the latest text wins
         frame = requestAnimationFrame(() => {
           frame = 0;
-          setRendered(renderMarkdown(props.text, !!props.streaming, props.attachments, own()));
+          setRendered(renderMarkdown(props.text, !!props.streaming, props.attachments, own(), props.outside));
         });
       },
       { defer: true },
@@ -65,7 +84,13 @@ export function Markdown(props: { text: string; streaming?: boolean; attachments
     patcher ??= createMarkdownPatcher(el, (ph, v) =>
       render(() => {
         const o = v.own;
-        return o && cards ? <DrawingView decl={o.decl} drawing={o.drawing} fence={v.fence} body={v.body} session={() => cards.session()} /> : <Visual kind={v.kind} spec={v.spec} fence={v.fence} body={v.body} />;
+        return o && cards ? <DrawingView decl={o.decl} drawing={o.drawing} fence={v.fence} body={v.body} session={() => cards.session()} /> : props.outside ? (
+          <ErrorBoundary fallback={<UndrawnSource kind={v.kind} body={v.body} />}>
+            <Visual kind={v.kind} spec={v.spec} fence={v.fence} body={v.body} />
+          </ErrorBoundary>
+        ) : (
+          <Visual kind={v.kind} spec={v.spec} fence={v.fence} body={v.body} />
+        );
       }, ph),
     );
     patcher.patch(r);
@@ -106,7 +131,7 @@ export function Markdown(props: { text: string; streaming?: boolean; attachments
       const host = document.createElement("div");
       host.className = "md-code-rendered";
       block.appendChild(host);
-      const dispose = render(() => <Markdown text={source} />, host);
+      const dispose = render(() => <Markdown text={source} outside={props.outside} />, host);
       drawn.set(block, () => {
         dispose();
         host.remove();

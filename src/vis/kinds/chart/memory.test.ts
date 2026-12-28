@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderMarkdown } from "../../../lib/markdown";
+import { setOutsideSova } from "../../../lib/outside-sova";
 import { fenceKey, recallChoice, rememberChoice, resetChoiceMemory } from "./memory";
 
 const pick = (view: string, more: Partial<{ log: boolean; sort: boolean; pct: boolean }> = {}) => ({ view, log: false, sort: false, pct: false, ...more });
@@ -83,5 +84,23 @@ test("keeps the newest 200 drawings, and a storage that throws still serves the 
   } finally {
     delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
     resetChoiceMemory();
+  }
+});
+
+test("on an extension's page a choice is kept in memory only: Sova's stored list is neither read nor written", () => {
+  const st = fakeStorage();
+  const sova = JSON.stringify({ a: pick("line") });
+  st.data.set("sova.vis.chart-views", sova);
+  try {
+    resetChoiceMemory();
+    setOutsideSova();
+    assert.equal(recallChoice("a"), undefined);
+    rememberChoice("a", pick("parts"));
+    assert.deepEqual(recallChoice("a"), pick("parts"));
+    assert.deepEqual([...st.data], [["sova.vis.chart-views", sova]]);
+  } finally {
+    setOutsideSova(false);
+    resetChoiceMemory();
+    st.done();
   }
 });

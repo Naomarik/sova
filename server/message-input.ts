@@ -2,6 +2,7 @@
 // (§app.message-labels/labelling). Pure over what the file's reader gave, so a reload reads
 // the same answer as the moment it was sent: nothing here is held in memory by a chat.
 
+import { pickLine } from "../pi-config/extensions/worktrees/land-word.ts";
 import type { HEntry } from "../shared/harness";
 import type { TranscriptItem } from "../shared/protocol";
 import { isOwnInput, sendersOf } from "../shared/senders";
@@ -17,12 +18,18 @@ export type InputAction = "playbook" | "review" | "picks" | "command" | "no-word
 // playbookTurnText, src/lib/align-review.ts reviewRequestMessage, src/lib/align-picks.ts acceptAllMessage,
 // goAheadMessage and picksMessage, shared/transcript-cards.ts cardPickLine.
 const PLAYBOOK_RE = /^Playbook: .+ — .+\nEvery relative path in this playbook is relative to that directory; read its files as the playbook directs\.\n/;
-const REVIEW_RE = /^al_\d+: run the adversarial \w+ review now \(align review, phase \w+\), whatever the rule says\.$/;
-const ACCEPT_ALL_RE = /^al_\d+: go with your recommendations for every open question, and go ahead\.$/;
-const GO_AHEAD_RE = /^al_\d+: go ahead\.$/;
+// Those about an alignment or a card are read after its "al_3:" or "cd_4:" (land-word.ts pickLine).
+const REVIEW_RE = /^ run the adversarial \w+ review now \(align review, phase \w+\), whatever the rule says\.$/;
+const ACCEPT_ALL_RE = /^ go with your recommendations for every open question, and go ahead\.$/;
+const GO_AHEAD_RE = /^ go ahead\.$/;
 /** A slash command that left a message in the chat, as the file keeps it. */
 const COMMAND_RE = /^(?:\/[a-z][\w:-]*(?:\s|$)|<skill\b)/i;
-const PICK_LINE_RE = /^(?:al_\d+: (?:take your recommendation on [^\n]+\.(?: My answers: [^\n]+\.)?|my answers: [^\n]+\.)|cd_\d+: [^\n]+\.)$/;
+const ALIGN_PICKS_RE = /^ (?:take your recommendation on [^\n]+\.(?: My answers: [^\n]+\.)?|my answers: [^\n]+\.)$/;
+const CARD_PICK_RE = /^ [^\n]+\.$/;
+const isPick = (line: string): boolean => {
+  const p = pickLine(line);
+  return !!p && (p.id.startsWith("cd_") ? CARD_PICK_RE : ALIGN_PICKS_RE).test(p.says);
+};
 
 /**
  * The button behind a message, read from its words; null when the user typed it. A picks line with words of the
@@ -33,10 +40,13 @@ export function inputActionOf(text: string): InputAction | null {
   const t = text.trim();
   if (COMMAND_RE.test(t)) return "command";
   if (PLAYBOOK_RE.test(t)) return "playbook";
-  if (REVIEW_RE.test(t)) return "review";
-  if (ACCEPT_ALL_RE.test(t) || GO_AHEAD_RE.test(t)) return "picks";
+  const whole = pickLine(t);
+  if (whole?.id.startsWith("al_")) {
+    if (REVIEW_RE.test(whole.says)) return "review";
+    if (ACCEPT_ALL_RE.test(whole.says) || GO_AHEAD_RE.test(whole.says)) return "picks";
+  }
   const lines = t.split("\n").filter((l) => l.trim());
-  return lines.length > 0 && lines.every((l) => PICK_LINE_RE.test(l.trim())) ? "picks" : null;
+  return lines.length > 0 && lines.every((l) => isPick(l.trim())) ? "picks" : null;
 }
 
 /** Characters a label is judged on, the same as the turn card's excerpt (§app.decisions/asks-user). */

@@ -1,4 +1,5 @@
 import type { HEntry } from "../../shared/harness";
+import { isQuietChat } from "../../shared/quiet-chats";
 import type { GoAhead } from "../../pi-config/extensions/worktrees/landing.ts";
 import { canonical } from "../../pi-config/extensions/worktrees/state.ts";
 import { readBranch } from "../harness/pi/reader";
@@ -20,6 +21,7 @@ export interface CheckedChat {
   cwd?: string;
   workerSession?: true;
   queueChat?: unknown;
+  checkChat?: unknown;
 }
 
 export interface TypedCheckDeps {
@@ -34,7 +36,7 @@ export interface TypedCheckDeps {
   markedDone?(session: string, worktree: string, branch: string, commit: string): Promise<boolean>;
 }
 
-type ChatFound = { ok: true; chat: CheckedChat; history: HEntry[] } | { ok: false; why: "no session" | "worker" | "queue chat" };
+type ChatFound = { ok: true; chat: CheckedChat; history: HEntry[] } | { ok: false; why: "no session" | "worker" | "queue chat" | "check chat" };
 
 /** The record's chat and its active branch; refused when none is found, a worker's or a queue chat's. */
 async function chatOfRecord(deps: TypedCheckDeps, session: string | undefined): Promise<ChatFound> {
@@ -42,7 +44,7 @@ async function chatOfRecord(deps: TypedCheckDeps, session: string | undefined): 
   const chat = await deps.chatOf(session).catch(() => undefined);
   if (!chat) return { ok: false, why: "no session" };
   if (chat.workerSession) return { ok: false, why: "worker" };
-  if (chat.queueChat) return { ok: false, why: "queue chat" };
+  if (isQuietChat(chat)) return { ok: false, why: chat.queueChat ? "queue chat" : "check chat" };
   try {
     return { ok: true, chat, history: await deps.history(chat.path) };
   } catch {
@@ -122,7 +124,7 @@ function liveDeps(git: Git): TypedCheckDeps {
       const { sessionPathOfId, listedSessionAt } = await import("../sessions-index");
       const path = await sessionPathOfId(id);
       const row = path ? await listedSessionAt(path) : undefined;
-      return row ? { path: row.path, ...(row.cwd ? { cwd: row.cwd } : {}), ...(row.workerSession ? { workerSession: true as const } : {}), ...(row.queueChat ? { queueChat: row.queueChat } : {}) } : undefined;
+      return row ? { path: row.path, ...(row.cwd ? { cwd: row.cwd } : {}), ...(row.workerSession ? { workerSession: true as const } : {}), ...(row.queueChat ? { queueChat: row.queueChat } : {}), ...(row.checkChat ? { checkChat: row.checkChat } : {}) } : undefined;
     },
     history: (path) => readBranch(path),
     worktreeOf: (root, branch) => worktreeOfBranch(git, root, branch),

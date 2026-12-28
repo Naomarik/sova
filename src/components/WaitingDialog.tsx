@@ -6,8 +6,8 @@ import { Chip, Icon, trapFocus } from "./ui";
 import type { WaitingSource } from "./WaitingBadge";
 
 /**
- * The Waiting on you dialog (§chat.composer/waiting-dialog): the chat's open option cards, then its
- * open alignments, each a bordered card. An offer card's buttons are the card's own (OfferActions),
+ * The Waiting on you dialog (§chat.composer/waiting-dialog): the chat's open option cards, then the extensions' cards
+ * that wait for an answer, then its open alignments, each a bordered card. An offer card's buttons are the card's own (OfferActions),
  * so a press answers the card in the chat; an alignment only offers Show in Chat. Escape, the
  * backdrop and the close button close it, and focus goes back to the badge.
  */
@@ -17,7 +17,8 @@ export function WaitingDialog(props: { source: WaitingSource; onClose(): void })
   const overseer = () => [...props.source.overseerCards].reverse();
   const aligns = () => waitingAlignments(props.source.aligns);
   const cardCount = () => offers().length + overseer().length;
-  const total = () => cardCount() + aligns().length;
+  const extensionCards = () => newestFirst(props.source.extensionCards ?? []);
+  const total = () => cardCount() + extensionCards().length + aligns().length;
   /** Close first, then jump, so the jump's scroll and highlight land on a thread nothing covers. */
   const show = (jump: () => void) => {
     props.onClose();
@@ -95,6 +96,33 @@ export function WaitingDialog(props: { source: WaitingSource; onClose(): void })
                       </div>
                       <div class="waiting-item-foot">
                         <button type="button" class="button button-sm waiting-show" onClick={() => show(() => props.source.jumpOverseerCard(card))}>
+                          Show in Chat
+                        </button>
+                      </div>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </section>
+          </Show>
+          <Show when={extensionCards().length > 0}>
+            <section class="waiting-group" aria-labelledby={`${id}-extensions`}>
+              <h3 class="waiting-group-label" id={`${id}-extensions`}>
+                Extension cards
+              </h3>
+              <ul class="waiting-list">
+                <For each={extensionCards()}>
+                  {(card) => (
+                    <li class="card waiting-item" data-waiting-card={card.id}>
+                      <div class="waiting-item-head">
+                        <span class="text-mono waiting-item-id">{card.id}</span>
+                        <h4 class="waiting-item-title" title={card.title}>
+                          {card.title}
+                        </h4>
+                      </div>
+                      <p class="waiting-item-note">From {card.from}</p>
+                      <div class="waiting-item-foot">
+                        <button type="button" class="button button-sm waiting-show" onClick={() => show(() => props.source.jumpExtensionCard?.(card.id))}>
                           Show in Chat
                         </button>
                       </div>

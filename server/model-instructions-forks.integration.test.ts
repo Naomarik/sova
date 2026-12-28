@@ -44,7 +44,7 @@ async function forksOf(path: string): Promise<string[]> {
   const first = await fork(path);
   return [first, await fork(first)];
 }
-/** How often each of these chats' next request has the Main chat text and the Subagents text. */
+/** How often each of these chats' next request has the Main chat text and the Workers text. */
 const textsOf = (all: string[], what: string) => Promise.all(all.map(async (p, i) => { const system = await promptOf(p, `${what} (${i + 1})`); return [count(system, MAIN), count(system, SUB)]; }));
 /** Sova's own that the route forks for nobody, each with its words. */
 const NEVER_FORKED: Record<string, RegExp> = {

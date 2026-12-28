@@ -35,9 +35,10 @@ export function wordsAreAddress(text: string, href: string): boolean {
 /**
  * The rows for one link. Open in Sova's Profile only in Sova's app window on this computer, where
  * Open Link goes to the user's browser; Copy Link Text only when the words aren't the address.
+ * `outside`: on an extension's page, where Open Link is a new tab wherever Sova is shown.
  */
-export function linkMenuRows(link: LinkTarget, appWindow: boolean): LinkMenuRow[] {
-  const rows: LinkMenuRow[] = [{ id: "open", label: "Open Link", description: "In your browser" }];
+export function linkMenuRows(link: LinkTarget, appWindow: boolean, outside = false): LinkMenuRow[] {
+  const rows: LinkMenuRow[] = [{ id: "open", label: "Open Link", description: outside ? "In a new tab" : "In your browser" }];
   if (appWindow) rows.push({ id: "profile", label: "Open in Sova's Profile", description: "Without your browser's sign-ins" });
   rows.push({ id: "copy", label: "Copy Link" });
   if (!wordsAreAddress(link.text, link.href)) rows.push({ id: "copy-text", label: "Copy Link Text" });

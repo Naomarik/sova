@@ -148,3 +148,44 @@ test("the Overseer's own turn-on counts as approval; a body can't claim to be it
   assert.deepEqual(approvalsOf(repo, "rel2").map((a) => a.by), ["overseer"]);
   assert.ok(existsSync(approvalsFile()));
 });
+
+// The approval is stored before the switch, and holds whatever the switch does next.
+test("a switch refused after it approved an extension's mode is still refused, and every other chat and the caller hear of the approval", async () => {
+  const kit = join(dir, "the-kit");
+  mkdirSync(join(kit, "modes/look"), { recursive: true });
+  writeFileSync(join(kit, "sova-extension.json"), JSON.stringify({ version: 1, id: "kit", title: "The Kit", needsContract: "1.30", modes: ["modes/look"] }));
+  writeFileSync(join(kit, "modes/look/MODE.md"), "---\ndescription: Look\n---\nLook first.\n");
+  const loader = await import("./extension-loader");
+  const r = await loader.reviewFolder(kit);
+  assert.ok(r.ok);
+  await loader.installFolder(kit, r.review.version);
+  const { chatHandles } = await import("./chat-handle");
+  const [path, other] = [await newChat(), await newChat()];
+  let heard = 0;
+  await app.request(`/api/mode?path=${encodeURIComponent(other)}`);
+  Object.assign(chatHandles().find((h) => h.mirror.chatId === other)!, { pushExtensionModes: () => heard++ });
+  const chat = await acquireChat(path);
+  const hash = (await get(path)).projectMinors!.find((m) => m.id === "look")!.toolsHash!;
+
+  // The other mode is edited between the check and the switch.
+  const handle = (chat as unknown as { modesHandle: { setMinor(...a: unknown[]): void } }).modesHandle;
+  const setMinor = handle.setMinor;
+  handle.setMinor = (...a) => {
+    mode("plain", "---\ndescription: Edited as it was turned on\n---\nSay hello first.\n");
+    setMinor(...a);
+  };
+  const body = { projectModes: ["look", "plain"], approve: [{ id: "look", hash }] };
+  let res = await post(path, body);
+  handle.setMinor = setMinor;
+  assert.equal(res.status, 409);
+  let said = (await res.json()) as { error: string; approvedNow?: string[] };
+  assert.match(said.error, /"plain" wasn't turned on/);
+  assert.deepEqual(approvalsOf("ext:kit", "look").map((a) => a.hash), [hash], "the approval holds");
+  assert.deepEqual({ told: said.approvedNow, heard }, { told: ["look"], heard: 1 });
+
+  // Refused again with nothing newly approved: nobody is told anything.
+  res = await post(path, { ...body, projectModes: ["look", "nope"] });
+  assert.equal(res.status, 409);
+  said = (await res.json()) as typeof said;
+  assert.deepEqual({ told: said.approvedNow, heard }, { told: undefined, heard: 1 });
+});

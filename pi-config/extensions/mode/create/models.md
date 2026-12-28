@@ -16,12 +16,12 @@ Sign-ins never pass through you: name the screen or the command, and the person 
 
 ## Instructions for a model
 
-- Change: the person's own standing instructions for one model: Main chat for the chats they talk to on it, Subagents for the workers that run on it, each up to 8,000 characters.
+- Change: the person's own standing instructions for one model: Main chat for the chats they talk to on it, Workers for the subagents and team members that run on it, each up to 8,000 characters.
 - Lives: `<agent dir>/sova/model-instructions.json`.
 - Approves: the person, by Apply and Approve, or by Save Changes.
 - By: Card or Screen. Card `models.instructions`, whose value names only the models and texts that change; an empty text removes one. Screen: Settings → Models, Instructions on the model's row.
 - Live: an open chat's next turn, and workers started or resumed after. Sova's own chats, the merge thread and the Overseer among them, get neither text. Reaches their other computers with sync on.
-- Check: the model's row in Settings → Models says Main chat, Subagents or both.
+- Check: the model's row in Settings → Models says Main chat, Workers or both.
 
 ## Requests at once
 

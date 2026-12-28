@@ -3,6 +3,7 @@ import { createSignal, createUniqueId, Show, useContext, type JSX } from "solid-
 import { answerOf, raiserText, trustAskBody, type CardAnswerValue, type CardInfo } from "../../shared/transcript-cards";
 import { checkCardData, letterIndex, type ChecklistCard, type DataCardKind, type QuestionCard } from "../../shared/view-cards";
 import { CardContext, type CardControls } from "../lib/card-controls";
+import { cardHeading } from "../lib/card-heading";
 import type { KindViewProps } from "../lib/transcript-kinds";
 import CardView from "./CardView";
 import { CardErrorBox } from "./TranscriptKind";
@@ -48,7 +49,7 @@ function Revision(props: { card: CardInfo }) {
     <details class="disclosure transcript-card-revision">
       <summary class="disclosure-summary">
         <Icon name="chevron-right" small class="icon-twist" />
-        <span class="disclosure-label">{titleOf(props.card)}</span>
+        <span class="disclosure-label">{cardHeading(props.card)}</span>
         <span class="disclosure-preview">· revision {props.card.revision ?? 1}</span>
       </summary>
       <div class="disclosure-body">
@@ -59,11 +60,6 @@ function Revision(props: { card: CardInfo }) {
     </details>
   );
 }
-
-const titleOf = (c: CardInfo): string => {
-  const t = (c.data as { title?: unknown } | null)?.title;
-  return typeof t === "string" && t.trim() ? t : c.title;
-};
 
 /** Why an extension's card can't draw. */
 const extensionDownWords = (title: string, down: "off" | "blocked" | null): string =>
@@ -127,7 +123,7 @@ function ViewFrame(props: { card: CardInfo; children: JSX.Element }) {
     <section class="card data-card data-card-view" aria-labelledby={titleId}>
       <div class="card-head">
         <h3 class="card-title" id={titleId}>
-          {titleOf(props.card)}
+          {cardHeading(props.card)}
         </h3>
       </div>
       <div class="card-body data-card-view-body">{props.children}</div>

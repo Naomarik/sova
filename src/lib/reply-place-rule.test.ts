@@ -22,8 +22,8 @@ test("a delivered message's strip is drawn only by the reply place", () => {
   assert.deepEqual(using("ReplyPlaceView"), ["components/Thread.tsx"]);
   assert.deepEqual(using("ReplySlot"), ["components/ReplyPlace.tsx"], "what extensions add is drawn only in the place");
   // MessageActions: the place's built-ins, and the one Remove under a message still in the queue
-  // (drawn by the user kind's live view, the running turn's message row).
-  assert.deepEqual(using("MessageActions"), ["components/LiveKinds.tsx", "components/ReplyPlace.tsx"]);
+  // (drawn by the user kind's live view, the running turn's message row, and by a Lookbook chat's waiting rows).
+  assert.deepEqual(using("MessageActions"), ["components/DesignWaiting.tsx", "components/LiveKinds.tsx", "components/ReplyPlace.tsx"]);
   const live = files.find((x) => x.f === "components/LiveKinds.tsx")!.src;
   assert.equal(count(live, /<MessageActions[\s>]/g), 1);
   assert.match(live, /<MessageActions label="Actions for your queued message"/);

@@ -77,7 +77,11 @@
     "EXT-073": { "kind": "state", "text": "Development chip, beside the title while the mode is on — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.dev-mode#chip" },
     "EXT-074": { "kind": "option", "text": "“Turn on development mode”, unticked, in the review at Install and at Approve, not from Choose Folder — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.approve#dev-mode" },
     "EXT-075": { "kind": "state", "text": "Its line while an edit waits for a reload or the description can't be used — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.dev-mode#line" },
-    "EXT-076": { "kind": "fact", "text": "“Last edit {time}.”, or “No edits yet.”, while the mode is on — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.dev-mode#last-edit" }
+    "EXT-076": { "kind": "fact", "text": "“Last edit {time}.”, or “No edits yet.”, while the mode is on — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.dev-mode#last-edit" },
+    "EXT-077": { "kind": "fact", "text": "“Modes” names each mode the extension brings, what it runs with each command line, and one another mode of its name replaces — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.approve#modes" },
+    "EXT-078": { "kind": "fact", "text": "The modes an installed extension brings, on its row — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.installed#modes" },
+    "EXT-079": { "kind": "warning", "text": "The moments Sova asks it at: refusing an agent's edits, reporting on a finished branch — saves: n/a; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.approve#asks" },
+    "EXT-080": { "kind": "control", "text": "“Let {title} refuse edits” on a row that is on and asks to; disabled while busy — saves: at once; kept: computer; src/components/ExtensionsSettings.tsx", "to": "extensions.edits" }
   },
   "dropped": {}
 }

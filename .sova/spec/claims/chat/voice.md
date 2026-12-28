@@ -19,7 +19,12 @@ no live partials.
 The session composer and the group composer (§workspace.groups/the-group-composer) each carry one
 mic button in `.composer-row`: in the session composer it is the row's first child, immediately
 left of the `plus` trigger; in the group composer it follows the row's `×` and its `All {n}
-members` chip (§workspace.groups/send-all-mode). It is a ghost `.button-icon`, 44×44 at every width, with `mic.svg`.
+members` chip (§workspace.groups/send-all-mode). As the user decided, three Lookbook boxes carry the same button at
+the left of their input, beside their image `+`: the Creative Director's chat, each design's chat
+(§chat.design-mode/chat-with) and the Setup card's What Do You Want to Design editor
+(§chat.design-mode/setup-card). It is a ghost `.button-icon`, 44×44 at every width, with `mic.svg`.
+Those three boxes sit in a dialog, so there the setup sheet opens over the dialog and `Esc` closes only
+the sheet, giving focus back to the mic, and why a browser can't record shows in the strip.
 
 ```html
 <button class="button button-icon button-ghost voice-button" type="button"

@@ -38,6 +38,271 @@
       ]
     }
   },
+  "§app.extensions/approved-start": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "180b170ed878141093e2b9b3bd9d88f64d3a9b767099338ebbe2c51cf53b2f7a",
+    "wordsSha256": "fbb0062c4b34467ff4292f59fac4bb2f111f315317715865843bcd541df92db4",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/extension-approved-start.integration.test.ts",
+        "state": "present",
+        "sha256": "61f70f340a1085b877a3b5d534486bfb0f2c34d79dfea238dcec941919e32e31"
+      },
+      {
+        "path": "server/extension-fingerprint.ts",
+        "state": "present",
+        "sha256": "d8e11de6d8c6942ebac601dc2056fc67c1cd564df5901d11f7791d4d56b500ac"
+      },
+      {
+        "path": "server/extension-gate.ts",
+        "state": "present",
+        "sha256": "30eed58eca2ef12385b0c9b5f6283ac5fb7d4bf8cc73efb557e3b9d6059599f6"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-program.ts",
+        "state": "present",
+        "sha256": "ab41abd6c68edaf5e90f9b15e589fcf06c04a86f0b3e8a04ddfca32b23c4e9a2"
+      },
+      {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
+      }
+    ],
+    "note": "Compared the whole text with the code. Integration tests with real programs cover an edit while the old program stops, while the new one reads its files and after it answered, and a restart of Sova in between. Only read in the code: a file first read after Sova last looked. An independent reviewer looked at how a program starts; what was fixed then was checked again, except the last three fixes to the code, which only the main chat read. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/asker": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "c4e12eb12420e3b70a77479421de7646a1f233736357baf8292d4802b09639ee",
+    "wordsSha256": "7d096bc88d835c3e98c32d71b65fa9d3a8cf0d6b1bc62a4dd9729253b4287bb3",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/chat-router-up.test.helper.ts",
+        "state": "present",
+        "sha256": "b55148a0d1fdbba796aa7ba97d7c51d6ef1204c82d0a9faeb0c59c75abb05f68"
+      },
+      {
+        "path": "server/extension-asker.integration.test.ts",
+        "state": "present",
+        "sha256": "79ad3d5f7a8d56048dbee8104ddea9b53f652d2c321fb7b676d2a1acce42b6f8"
+      },
+      {
+        "path": "server/extension-asker.test.ts",
+        "state": "present",
+        "sha256": "cb302b3fc3020458e319f1a06e482a9edd4adf21e0bcbb6d59edf10a0623c167"
+      },
+      {
+        "path": "server/extension-asker.ts",
+        "state": "present",
+        "sha256": "9e68b3d78b758c0233f0dff7628b26ad994d82e0e74fd57067a20a6d1dd54bd7"
+      },
+      {
+        "path": "server/extension-pass-chat.integration.test.ts",
+        "state": "present",
+        "sha256": "95b24faebb88cd9f7599a380f9006047c5c4e7cda5a7c81ebcf2b96ee82f0d22"
+      },
+      {
+        "path": "server/extension-sender.ts",
+        "state": "present",
+        "sha256": "2794eb818fd5fb89d220c10389d29ed28998c63f8367435ed01752bd93b1f652"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
+      },
+      {
+        "path": "server/session-senders.ts",
+        "state": "present",
+        "sha256": "0acda26238cdce542b0b0ba572ce26f9adce26d184440faa2ecaf0bc28b65f79"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
+      }
+    ],
+    "note": "Compared the whole text with the code. Tests cover each word, a word the caller sends itself, and a real chat process. Not tried: a team member, a helper of a helper. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/author-check": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "cc20ee2f321e14f87977fa31643ed648e11dde5922853cf490da95833fd38dff",
+    "wordsSha256": "53ce794d1d3ac23ad4bdabc7f3e959478215e9b5f1655fbf35a0d6ae6e719b01",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "scripts/extension-check.integration.test.ts",
+        "state": "present",
+        "sha256": "6e0c4867e6222ff6779e054471742bdcc18e6cd075f1600f9247bdd1fcc3c39f"
+      },
+      {
+        "path": "scripts/extension-check.mjs",
+        "state": "present",
+        "sha256": "f93d03f002ee850be5a53bb32ae2d6e89cbc274679a860d6a95113888bacf4af"
+      },
+      {
+        "path": "scripts/extension-check.test.helper.ts",
+        "state": "present",
+        "sha256": "c0f24c2511e9482618ba0e48997d4afd7acd2d6f37af64d4fb4b761cd8255fe4"
+      },
+      {
+        "path": "scripts/extension-check.test.ts",
+        "state": "present",
+        "sha256": "dd31456cc4c7d85c67b7b9cb694b70fe0d8ad345a79d33155cb5901a8c05e92f"
+      },
+      {
+        "path": "scripts/extension-check/copies.mjs",
+        "state": "present",
+        "sha256": "0e2aa9ffbddb33f841ed72b38de467f15a6215692f30ed4efaed76c457b0e969"
+      },
+      {
+        "path": "scripts/extension-check/main.mjs",
+        "state": "present",
+        "sha256": "32c8cd78870a2170510c2ceda02403ea6fb8f8ea0c943f59441d2241b053cbf6"
+      },
+      {
+        "path": "scripts/extension-check/places.mjs",
+        "state": "present",
+        "sha256": "78616911994a734ab82153c7ed9f82f87518f358b36ded5578ba507a302a495f"
+      },
+      {
+        "path": "scripts/extension-check/read.mjs",
+        "state": "present",
+        "sha256": "2ac85296415538f47421f46a6efaeeb8cd63d2b28151989e653508502ac6eba8"
+      },
+      {
+        "path": "scripts/extension-check/run.mjs",
+        "state": "present",
+        "sha256": "dcd150c692275cfb52a92b9dc27e1aea8533ea1809590d36169b6964e7cc22d7"
+      },
+      {
+        "path": "server/extension-folder.ts",
+        "state": "present",
+        "sha256": "6bf585b863e483f720b9fc2554bb2ddc10159acfe1eacaf38498b37d159b7290"
+      },
+      {
+        "path": "server/extension-program-word.ts",
+        "state": "present",
+        "sha256": "61232334649932fe746b6743ec6206b2ece1a6a78239d8f2329850a0117ce9b9"
+      },
+      {
+        "path": "shared/commands-ext.test.ts",
+        "state": "present",
+        "sha256": "c5a51a6c7cec08e803f9e416ebdc787220b0512a96ef9649a61f8ddcf556761d"
+      },
+      {
+        "path": "shared/commands-ext.ts",
+        "state": "present",
+        "sha256": "549c08f4c0be2e72c8c0301a0da680829fc0a3c47d68ddc0b062ab0801a506ba"
+      }
+    ],
+    "note": "Compared the whole text with the code. The check's own unit and integration tests run it on extensions they write themselves: what it reads, runs, says and its exit codes. It says Ready for two of the repository's samples, client-tabs and new-session-tab. Not tried: an extension written by someone else. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/author-check-start": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "cab08cea0591da64d58564396ff0015984eca7ab3cc514e61eca51b050f3e116",
+    "wordsSha256": "b294aad8ced25bb776c79a9b5d38d438a5c27c6f12f36937d4ed80e018767b67",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "scripts/extension-check.integration.test.ts",
+        "state": "present",
+        "sha256": "6e0c4867e6222ff6779e054471742bdcc18e6cd075f1600f9247bdd1fcc3c39f"
+      },
+      {
+        "path": "scripts/extension-check.test.helper.ts",
+        "state": "present",
+        "sha256": "c0f24c2511e9482618ba0e48997d4afd7acd2d6f37af64d4fb4b761cd8255fe4"
+      },
+      {
+        "path": "scripts/extension-check.test.ts",
+        "state": "present",
+        "sha256": "dd31456cc4c7d85c67b7b9cb694b70fe0d8ad345a79d33155cb5901a8c05e92f"
+      },
+      {
+        "path": "scripts/extension-check/copies.mjs",
+        "state": "present",
+        "sha256": "0e2aa9ffbddb33f841ed72b38de467f15a6215692f30ed4efaed76c457b0e969"
+      },
+      {
+        "path": "scripts/extension-check/main.mjs",
+        "state": "present",
+        "sha256": "32c8cd78870a2170510c2ceda02403ea6fb8f8ea0c943f59441d2241b053cbf6"
+      },
+      {
+        "path": "scripts/extension-check/places.mjs",
+        "state": "present",
+        "sha256": "78616911994a734ab82153c7ed9f82f87518f358b36ded5578ba507a302a495f"
+      },
+      {
+        "path": "scripts/extension-check/run.mjs",
+        "state": "present",
+        "sha256": "dcd150c692275cfb52a92b9dc27e1aea8533ea1809590d36169b6964e7cc22d7"
+      }
+    ],
+    "note": "Compared the whole text with the code. Tests cover programs that name a real place and aren't started, the ways a path can be written, each limit, and projects in which no landing check is run. Not tried: macOS, whose folders the code treats apart. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/author-guide": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "9f299cfb587d74cb8c9de5f8c9a1d36609dfa4592b542a10e89dd7b6debc0b5f",
+    "wordsSha256": "783da98b57024d6199fa2993f189651dbb6636235c2a967f2ee34c023f64382d",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      }
+    ],
+    "note": "Read docs/customization.md against each point: each is in the guide. The decision is kept as you made it: an extension chooses a card, its tab or both. Whether an author gets by with the guide alone was not tried on this version. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§app.extensions/card-status": {
     "by": "the user (Land)",
     "at": "2026-12-23T13:24:31.685Z",
@@ -103,22 +368,362 @@
     ],
     "note": "At 6f80e51e4, compared with the code by reading. The chip read in ExtensionCards.tsx. No browser run by me."
   },
-  "§app.extensions/dev-mode": {
+  "§app.extensions/check-chat-end": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "8d776a9a8d6759ddd6f87237e142fe0c7b3aaf65c56630a95de1e00b9c96d0bb",
-    "wordsSha256": "50bac4d5cc7474207524ac92497b42c165b6becbb0b3965a4f0f14f99bd3e939",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "5beeaae9f90dddad6cb9409f33661c9df666e1d0ad0ce88c03895e0815c62e20",
+    "wordsSha256": "48f67b512b5e8ab1a00d00a9634654888902122c21af9c86e5b958e6a8d7b0ee",
     "files": [
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/check-chats-routes.ts",
+        "state": "present",
+        "sha256": "c3db12d8584cd10ad72567746f481afcce95af856c405cd4f088941e6c34c7ec"
+      },
+      {
+        "path": "server/check-chats.integration.test.ts",
+        "state": "present",
+        "sha256": "dda2168b6e4bba4582c157b397881bc30ba1d314857c306af23f1d5ff8b62547"
+      },
+      {
+        "path": "server/check-chats.test.ts",
+        "state": "present",
+        "sha256": "c373f8d6d7b61956df0b3733a00eca1e62a25cf9061ee5172619f5a25fc802c8"
+      },
+      {
+        "path": "server/check-chats.ts",
+        "state": "present",
+        "sha256": "2f13299d91d9c7020f16e4c59cd0b9c9d865de95572000690bf58c5a08cfa829"
+      },
+      {
+        "path": "server/events.test.ts",
+        "state": "present",
+        "sha256": "5875934d1eb83e1ea23ab56302e32f68d482df55ee7cd8dc9564cdf1145eccdc"
+      },
+      {
+        "path": "server/events.ts",
+        "state": "present",
+        "sha256": "815616e4a84ffa0a8636cd83a7678a1250edda3caf386ea6f38d68dcfb4c5b49"
+      },
+      {
+        "path": "server/session-scan.ts",
+        "state": "present",
+        "sha256": "3d0ff87378248c49490cbe27e14d4d9f2d897847ee02e2b95c0194bee5f24026"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
+      },
+      {
+        "path": "shared/check-chats.ts",
+        "state": "present",
+        "sha256": "fb6007f4ed762fed89d080d1658ade648478e6883081420bff20f6101719d064"
+      }
+    ],
+    "note": "Compared the whole text with the code. Integration tests end checks by an answer, a failure, a stop and a time limit on a scripted clock, with a restart in between. Not tried: a check that really runs to its limit. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/check-chats": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "745451f0dd2c108a7001c0e96958880056572ad5ce6db1c184c529a2dacd41e5",
+    "wordsSha256": "5bde1d54f6283ec7a5a81eb208bdf33681a2908a29915ec6327cff26d341a352",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-host.ts",
+        "state": "present",
+        "sha256": "465dffd881d0505d6ee00616a44912b2c9dfa5eef2507aea98b1700e3d22fd6c"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/auto-resume.test.ts",
+        "state": "present",
+        "sha256": "7731665ae9f5659c34df0d92310dfd60e9f476a9c152998066cf7c48f90b5aaf"
+      },
+      {
+        "path": "server/auto-resume.ts",
+        "state": "present",
+        "sha256": "9187d258c3b993961999516df4e1634783cdd5a2ae40b275a9f7237de90f12b2"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "34eeb62a7ecb5dfc15c113fa9e327050c75ec7e4b255985913b09d42dcf2a2e0"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/chat-workers.test.ts",
+        "state": "present",
+        "sha256": "b163de052d913dbf624d3184aa5f21b31a339e2f4c040d31c60f3e9350fc4908"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "f4420863ee330dfcf007e346e9d066d261c11a2c2746107a495d160e29e460a2"
+      },
+      {
+        "path": "server/check-chat-helpers.test.ts",
+        "state": "present",
+        "sha256": "22ebb0ed497a643cc824e28bac1846d0930f0cbc6213e7cc8c87b7ddd3a7c39a"
+      },
+      {
+        "path": "server/check-chat-loadout.ts",
+        "state": "present",
+        "sha256": "7956e67e37a735b48e3f2dea76f3fccabb25eff78b4a3479dc76fac3b1ba72ab"
+      },
+      {
+        "path": "server/check-chats-routes.ts",
+        "state": "present",
+        "sha256": "c3db12d8584cd10ad72567746f481afcce95af856c405cd4f088941e6c34c7ec"
+      },
+      {
+        "path": "server/check-chats.integration.test.ts",
+        "state": "present",
+        "sha256": "dda2168b6e4bba4582c157b397881bc30ba1d314857c306af23f1d5ff8b62547"
+      },
+      {
+        "path": "server/check-chats.test.ts",
+        "state": "present",
+        "sha256": "c373f8d6d7b61956df0b3733a00eca1e62a25cf9061ee5172619f5a25fc802c8"
+      },
+      {
+        "path": "server/check-chats.ts",
+        "state": "present",
+        "sha256": "2f13299d91d9c7020f16e4c59cd0b9c9d865de95572000690bf58c5a08cfa829"
+      },
+      {
+        "path": "server/commands-inventory/scan.ts",
+        "state": "present",
+        "sha256": "162b27e410881925fa4dc144ae8a05424ff04a5549381c70d6b56bcc006b0d83"
+      },
+      {
+        "path": "server/edit-ask-with-ext-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "85f6cd46ec27c5e946e79f9694cfd4f073c768124bdbb0be0e37aa618228d841"
+      },
+      {
+        "path": "server/events.test.ts",
+        "state": "present",
+        "sha256": "5875934d1eb83e1ea23ab56302e32f68d482df55ee7cd8dc9564cdf1145eccdc"
+      },
+      {
+        "path": "server/events.ts",
+        "state": "present",
+        "sha256": "815616e4a84ffa0a8636cd83a7678a1250edda3caf386ea6f38d68dcfb4c5b49"
+      },
+      {
+        "path": "server/extension-cards.test.ts",
+        "state": "present",
+        "sha256": "26c91d8d5246bda57d2bae5c37fa30f41302d87a790a59b664f2fc964320856e"
+      },
+      {
+        "path": "server/harness/pi/mcp.integration.test.ts",
+        "state": "present",
+        "sha256": "409f9575e4608bd8abafbf6f33fe740251c22ddb6be2ff54048c7734c91eb9bf"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "f651de0b03478fe17d1603d8cbe493d6fabb5da2f5533eaa6a00089212d53319"
+      },
+      {
+        "path": "server/harness/pi/own-code.ts",
+        "state": "present",
+        "sha256": "f08c38655df4e58dbeadc5f44f0f785c808e7df28ed307cd866e50604b5bba11"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/quiet-chats-sites.test.ts",
+        "state": "present",
+        "sha256": "d1897745adf23d2e7eca4707d5bb1cc303f5e02b358d727e7259ed6dcbe9dfb8"
+      },
+      {
+        "path": "server/schedule-routes.ts",
+        "state": "present",
+        "sha256": "49923fa61b82cba80dd79de1830767f369ad384b449051e284e27bfbaeead1d2"
+      },
+      {
+        "path": "server/sealed-start.ts",
+        "state": "present",
+        "sha256": "8f806b8de471c2d66bafdeb33bf1ea5484cec23100770875bb023fd361a30522"
+      },
+      {
+        "path": "server/session-fork-routes.test.ts",
+        "state": "present",
+        "sha256": "a10878c114bbb43008e532bd828cedaa48795238d5729ef83912d39ae6ecffbf"
+      },
+      {
+        "path": "server/session-fork-routes.ts",
+        "state": "present",
+        "sha256": "58a5b677f66d2d705fe47ff5a06ed7df4b2936e1685d6ade4d99479ed10cc051"
+      },
+      {
+        "path": "server/session-offers.test.ts",
+        "state": "present",
+        "sha256": "d09aae5c9351c19a95d7be449ef09284cbcf246dc4f8ceaf0137a391bef75c2f"
+      },
+      {
+        "path": "server/session-offers.ts",
+        "state": "present",
+        "sha256": "d2ae7a2f8ad0f6413cc99b8fe8c5e83e9f3ab4ea1da3a7bc1a779e241f420987"
+      },
+      {
+        "path": "server/session-prompt.ts",
+        "state": "present",
+        "sha256": "a996c2e9938dc9cc15f3a881144cf40292c794b5aa8e8833427186a48174329a"
+      },
+      {
+        "path": "server/session-scan.ts",
+        "state": "present",
+        "sha256": "3d0ff87378248c49490cbe27e14d4d9f2d897847ee02e2b95c0194bee5f24026"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
+      },
+      {
+        "path": "shared/check-chats.ts",
+        "state": "present",
+        "sha256": "fb6007f4ed762fed89d080d1658ade648478e6883081420bff20f6101719d064"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
+      },
+      {
+        "path": "shared/profiles.ts",
+        "state": "present",
+        "sha256": "17c7110db921864eb76467498cb2fe4c863d408a1057530403382a59c79bbcf7"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "shared/quiet-chats.ts",
+        "state": "present",
+        "sha256": "7ed8fe29bf5783e48144ce176a8d542dd6af778a4d04c80b1c7506e9b0ab3c22"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/palette.ts",
+        "state": "present",
+        "sha256": "a860b9337099d0b8409e45450735a8684c30ba9c2bcd351620f0484f9bb2fc58"
+      }
+    ],
+    "note": "Compared the whole text with the code. Tests cover what a check may do and is told, its helpers, the lists it stays out of, and an edit in it that another extension is asked about. A new test covers that it is offered no extension's card and that raising one in it is refused. Not tried: a check that really runs to its limit, a public share. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/design-css": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "6a77a5eb0595d0865d03b019c4ce75035095f9672ac18b2a9b01ee5a34b8554c",
+    "wordsSha256": "580f12d05c3e8b3939999a9a39ffbf55888e483959d0e1933389e4b0f4441c71",
+    "files": [
+      {
+        "path": "public/sw.js",
+        "state": "present",
+        "sha256": "7c0be77f90c153ea5f5089c4947afe569dfdd94d5d735f6b0ada2833f0de2cca"
+      },
+      {
+        "path": "scripts/drawing-module.ts",
+        "state": "present",
+        "sha256": "596a38e7449c5ba4f8e46d185cbe9e1c5a4527ad09eb330b2f3f6dcb720102b8"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/drawing-module-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "0ae2d2de7d8a31f7f8c92f497a0054c445d7a38c91ddcbf76356be1dc5d07a00"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/spa-assets.test.ts",
+        "state": "present",
+        "sha256": "74f8039a3d80cb3e72f309d609e3606a26702c300a05605684320642810294ff"
+      },
+      {
+        "path": "vite.config.ts",
+        "state": "present",
+        "sha256": "6ab3ab688c6774a4ad023735b570f18d11e8d42de158566a48f7423a5e2b6365"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover the added files and that any other name is not found. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/dev-mode": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "ee8a123feb21d3a26581efdaeb7875a82f2253c7d479a96bb254bede2ab47428",
+    "wordsSha256": "2c6594189c128e84496904768669705948314cf1047e646f5aba46349676958b",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/extension-approved-start.integration.test.ts",
+        "state": "present",
+        "sha256": "61f70f340a1085b877a3b5d534486bfb0f2c34d79dfea238dcec941919e32e31"
       },
       {
         "path": "server/extension-dev-program.integration.test.ts",
         "state": "present",
-        "sha256": "bc45d500316b80db78df0226cf9eb04f30e2926dbfb2bafd05d86bee520dcaa8"
+        "sha256": "8fd87f69407cbe453745abdba74a9346f39e365cbe3c988459e3eeac781677cb"
       },
       {
         "path": "server/extension-dev.test.ts",
@@ -128,32 +733,37 @@
       {
         "path": "server/extension-dev.ts",
         "state": "present",
-        "sha256": "cba40900a0da719958a48d62c817f0c77cc547a1cc05ca6997afe1f4de5ac5b6"
+        "sha256": "b8cfd3e6116b8f77d9eaf807f50fa75d8b52e73180acd6af9d271f5a85eaef0a"
       },
       {
         "path": "server/extension-gate.ts",
         "state": "present",
-        "sha256": "6fcbee160a2e9172ad67432575dc219b793e3a78ef44bafa6dc6ad18151ee797"
+        "sha256": "30eed58eca2ef12385b0c9b5f6283ac5fb7d4bf8cc73efb557e3b9d6059599f6"
       },
       {
         "path": "server/extension-loader.ts",
         "state": "present",
-        "sha256": "c025dc0403ff2bc01476056178120972b5e00d98cbd95650957d49475f989c7e"
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
       },
       {
         "path": "server/extension-routes.ts",
         "state": "present",
-        "sha256": "b620d4fc8e1d52c2e66da07f6bcd49a3e185c6afeb633fc414d7280d665983d2"
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
       },
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "7beea8fc9a92e43369c8e2d19fb1ef4ef2584c4b514eef461305fd49a3cac4cb"
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
+      },
+      {
+        "path": "server/modes/extension-modes-dev.integration.test.ts",
+        "state": "present",
+        "sha256": "8d092abde3bffa10e13867aea161033925348b618a3df5abe1edd3e5177967a0"
       },
       {
         "path": "server/page-only.ts",
         "state": "present",
-        "sha256": "dddbff8726249edc68658feb007a051a675b550c11f6a7350e35c130bdeb37ac"
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
       },
       {
         "path": "server/settings-owners/stores/extension-dev.test.helper.ts",
@@ -163,12 +773,12 @@
       {
         "path": "server/settings-proof/read-point-extension-dev.test.ts",
         "state": "present",
-        "sha256": "4c935e9edd23f6a892b86badfb7191994a4f1b70866520f5e7446887d4e057fd"
+        "sha256": "207859e62905a37e3358203e873105383abfe770f3d4bff6aa4f663e64ea435e"
       },
       {
         "path": "server/settings-proof/read-points.test.helper.ts",
         "state": "present",
-        "sha256": "26bb047bf5f583b37fc4c28f69833be55724605a72b65fd4b9511d8f37c616ad"
+        "sha256": "b1b3158442433782f18d3876dc921c68f0b5bfafaa67ba94fde89c2dd1339a58"
       },
       {
         "path": "server/settings-readers/readers/extension-dev.test.helper.ts",
@@ -178,32 +788,37 @@
       {
         "path": "shared/extension-loader.ts",
         "state": "present",
-        "sha256": "1a91c4350963adfaf87ae882ddd28db3cb5f597d97fc666bd63beae2c37daffa"
+        "sha256": "36957dd176815f48e299ce67db66b11cdc44c90659f4c50bc9a6da5734749306"
       },
       {
         "path": "shared/settings/extensions.ts",
         "state": "present",
-        "sha256": "02756d6700fa52d61731324bf4825234939edb5a6b8163bc6157c5e640d87966"
+        "sha256": "3993dc8f79c5cc8039c4068369ce856b35be4bd4b5d17ff5017a93a2f89c2772"
       },
       {
         "path": "shared/settings/stores.ts",
         "state": "present",
-        "sha256": "504e5223d80153cfa602aac51dcd280235910cf5e8650130272579a7f49ad94b"
+        "sha256": "92b06eafbe520973bb204b8547651182eb0c56bb68ffb95e06e6187ceea23093"
       }
     ],
-    "note": "At 155a52140, compared by reading. Only two sentences changed, on how the AI looks at the page: compared with the tool's description and the Create guide. That is an instruction to the AI, not a block. The rest stands on the reading at 6f80e51e4, and of it only the reload path was read again."
+    "note": "Compared the changed words with the code. Integration tests cover an edit that newly refuses agents' edits, one to a mode you approved, one no approval can cover, and how a program starts. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. An independent reviewer looked at how a program starts; what was fixed then was checked again, except the last three fixes to the code, which only the main chat read. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/dev-page": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "e369a2e953331c8d58311ca7408f48e0b54359594073d196eab6bebc45f12b49",
-    "wordsSha256": "4dbbc9e5fc7aca4acde05bcac861cde2911b1ae896d139027bf6ef5b83d0bb46",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "8c0df6e4a3aaa81a5cb767bcb170cfb1018433a004b20b60a903ae49c1cfbf8b",
+    "wordsSha256": "cd697195217310b97ca4d52a4455c9e8b2d75780da8a54b90871ded21ff48df4",
     "files": [
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/extension-dev-tab-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "99cec9840757267dc3a0171f0163cf5a6df3abcf0e4ed9f202741eeacfe604ee"
       },
       {
         "path": "server/extension-dev.test.ts",
@@ -213,17 +828,17 @@
       {
         "path": "server/extension-dev.ts",
         "state": "present",
-        "sha256": "cba40900a0da719958a48d62c817f0c77cc547a1cc05ca6997afe1f4de5ac5b6"
+        "sha256": "b8cfd3e6116b8f77d9eaf807f50fa75d8b52e73180acd6af9d271f5a85eaef0a"
       },
       {
         "path": "server/extension-routes.ts",
         "state": "present",
-        "sha256": "b620d4fc8e1d52c2e66da07f6bcd49a3e185c6afeb633fc414d7280d665983d2"
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
       },
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "8f38255801c1528647f0d9dc7196527ee47fbf13b9c8b9ef1fbc1e27faed8d99"
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
       },
       {
         "path": "src/components/ExtensionCards.tsx",
@@ -233,7 +848,7 @@
       {
         "path": "src/components/ExtensionView.tsx",
         "state": "present",
-        "sha256": "a47dc6ee702620b691247c15cb16d46a848bfd48094f09650b0b4ecede850be9"
+        "sha256": "35e45540291351b5d56c7d227dd498b46b68d9aae6272ac0dbc06ef684efd8f7"
       },
       {
         "path": "src/components/ListTopView.tsx",
@@ -241,14 +856,24 @@
         "sha256": "a08f447ac4b2e29cd8b060bf2e6da56e9f6c29e01015b56e10d20a0957cca99b"
       },
       {
+        "path": "src/components/SessionExtTab.tsx",
+        "state": "present",
+        "sha256": "912a191fd6236fee1c5430686570f6f4ed1d8285ce4ade4b6ac31e0c12a586e4"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793"
+      },
+      {
         "path": "src/extensions.css",
         "state": "present",
-        "sha256": "cf77d68316d7bcc196c96d1b768cdec0f70214ca7c26770cfa3aa22566d28b14"
+        "sha256": "dc55021dc358b31c17d6f394693c965a01cbc7a30958c95166692740f06fff85"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "709ba826083e4426fb32c748fe76b20b9d4e70468c5f17699df8affec8de3e1c"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       },
       {
         "path": "src/lib/ext-follow.browser.test.ts",
@@ -258,7 +883,7 @@
       {
         "path": "src/lib/ext-follow.ts",
         "state": "present",
-        "sha256": "bcfd7f64375a48d653ff92db5c1c80b601d722c00b127b72ffe695944ea73b47"
+        "sha256": "a8d4e1d639fc1d8d4a116adce7ea068a35920f37fa48201a7e08ef7d583f4ac8"
       },
       {
         "path": "src/lib/ext-frame.ts",
@@ -268,20 +893,30 @@
       {
         "path": "src/lib/extension-reloads.browser.test.ts",
         "state": "present",
-        "sha256": "dabb53cd4ebf986505119b7a531ceeab4f7edaa910d41341daf13fe504cd93b4"
+        "sha256": "c17e207aa60823283657311011792226382f57db8d9367c1924777a3ed0a1533"
       },
       {
         "path": "src/lib/extension-reloads.ts",
         "state": "present",
-        "sha256": "8547901c6305b2e2e2624aa33e464de40239fdb80f9e8a168e1d7df1e89b02b5"
+        "sha256": "d876c6d76603269774684a54e58eef31032b043c3644b5ba3bf7f1ed2da5311a"
       },
       {
         "path": "src/lib/reply-slot.ts",
         "state": "present",
         "sha256": "187ff48cc4ff02af45bc0e9adf22245586abe81a6a7c7926d13128e5ad6d6112"
+      },
+      {
+        "path": "src/lib/session-ext-tab.browser.test.ts",
+        "state": "present",
+        "sha256": "539f01f25ef95ea1d5684bb787f79924e2a182591d1fc07b35558c0046aa12a5"
+      },
+      {
+        "path": "src/lib/session-ext-tab.ts",
+        "state": "present",
+        "sha256": "5ca86b0ee93c462b7cacc3231fd35a95460931b0f56ea17ef61779300387e70c"
       }
     ],
-    "note": "At 155a52140, compared by reading. Read ext-frame's refresh (the document reloads at its own address) and ext-follow, and the docs on keeping one's place. That the view and half-typed text survive is up to each extension's page; I did not watch a refresh in a browser. The rest is unchanged since 6f80e51e4."
+    "note": "Compared the changed words with the code. Browser tests cover that typed text survives an accepted edit until the reload, and that the tab beside the chat counts among a reload's pages. Only read in the code: an edit that adds or takes away the tab. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/dev-tool": {
     "by": "the user (Land)",
@@ -378,72 +1013,597 @@
     ],
     "note": "At 155a52140, compared with the code by reading. Read the full diff from 6f80e51e4 to 15f0ba012: reload, startNow and reloadLog in the loader, the tool's answers and description, both drivers' runLogs, look.mjs. The tool's unit and integration tests, extension-dev-program and the driver tests passed: changed code or command past the limit, Stop and Turn Off winning, a crash loop then its fix, the run-before log, a chat and a worker finding the script. Test results are the runner's record of a pass on identical code, not a fresh run by me. I ran look.mjs on local test pages with Chromium: a picture, a click inside the frame, and both refusals (no frame; a control outside it) with no picture. Not run by me against a real Sova page, nor on macOS."
   },
-  "§app.extensions/folder": {
+  "§app.extensions/drawings": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "af09af781f79c37fbc6bbcfacd066ac39f198979b96a188f86c6d1afca909cc7",
-    "wordsSha256": "4761d866a86b798954b885dbd36020f840ca30aba2a6231dcd1495dac3c0d7d5",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "decfd3a2daf5745afdca19cf60a5e1e6c858361938ec171f7cfe148e45918c71",
+    "wordsSha256": "32544f22fff00f35ef9ac64c38158b31831db74ba86ca29034d453a3d5ff0074",
     "files": [
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "scripts/drawing-module.ts",
+        "state": "present",
+        "sha256": "596a38e7449c5ba4f8e46d185cbe9e1c5a4527ad09eb330b2f3f6dcb720102b8"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/drawing-module-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "0ae2d2de7d8a31f7f8c92f497a0054c445d7a38c91ddcbf76356be1dc5d07a00"
+      },
+      {
+        "path": "server/spa-assets.test.ts",
+        "state": "present",
+        "sha256": "74f8039a3d80cb3e72f309d609e3606a26702c300a05605684320642810294ff"
+      },
+      {
+        "path": "src/components/LinkContextMenu.css",
+        "state": "present",
+        "sha256": "198b9e450c913b6af5c813f34930f65c453f2ebbd8bd9eaed571f9debe98fe55"
+      },
+      {
+        "path": "src/components/LinkContextMenu.tsx",
+        "state": "present",
+        "sha256": "ac8f40c4dfc6d6706ec204b776890269fada08042d1532b18534623807339c37"
+      },
+      {
+        "path": "src/components/Markdown.tsx",
+        "state": "present",
+        "sha256": "e10c73d6b3c97901f425481cae017da3676e00118bcd9d45521767686badda92"
+      },
+      {
+        "path": "src/components/PageRegions.tsx",
+        "state": "present",
+        "sha256": "08f6cef8559cd3c71e52d1c17c767d4668e50880567ca6bd95ac56154588f990"
+      },
+      {
+        "path": "src/drawing/drawing.css",
+        "state": "present",
+        "sha256": "9fe1d8f68ead01246c6edbba73ebaab7d0fd233068a6a49b5f8906ad4e69b9a6"
+      },
+      {
+        "path": "src/drawing/drawing.tsx",
+        "state": "present",
+        "sha256": "55afde4af589ee13a4bd1d70b04c7950fe5ef955d22be00034f3eb4639e45156"
+      },
+      {
+        "path": "src/drawing/left-out.test.ts",
+        "state": "present",
+        "sha256": "81977b9abeee8b528d278a4b36f7bccd730508bb13afafeb149567e84be36875"
+      },
+      {
+        "path": "src/drawing/left-out.ts",
+        "state": "present",
+        "sha256": "ccd9685f4d315bd92c818f78d7c994cae8554aa1be2d369d1cec6e3853b9ee6c"
+      },
+      {
+        "path": "src/lib/link-menu.test.ts",
+        "state": "present",
+        "sha256": "f117f5a6315cfdde0800197fd004b39151584bc1215b93a3bebffb65269bbac2"
+      },
+      {
+        "path": "src/lib/link-menu.ts",
+        "state": "present",
+        "sha256": "4c3f5a851ad041f0fbbb40e7f05416d7ce69c5c9a796a5e3825c276e9e77e613"
+      },
+      {
+        "path": "src/lib/link-open.ts",
+        "state": "present",
+        "sha256": "820ca35634909b5cefd301d04e2d338d850957d65deae862f6bc19e71821e5ee"
+      },
+      {
+        "path": "src/lib/markdown.ts",
+        "state": "present",
+        "sha256": "36ef7a3570919666897ec8183703f05691bbcdfac051d08b008392495587f3c6"
+      },
+      {
+        "path": "src/lib/outside-sova.ts",
+        "state": "present",
+        "sha256": "f28b630f9dec0cf13351d830f93077505e2a901a9945919108fe018af48fe7ee"
+      },
+      {
+        "path": "src/vis/kinds/chart/memory.test.ts",
+        "state": "present",
+        "sha256": "88687be70b26fc4f0563dbfa5ead71aa2f2c7656c163a928616bd12f42fd891b"
+      },
+      {
+        "path": "src/vis/kinds/chart/memory.ts",
+        "state": "present",
+        "sha256": "cb01f27bd3f495fdf5d966ef2697545bb2696da979bb4697cbaed80d38260fe8"
+      },
+      {
+        "path": "src/vis/kinds/frame/height.ts",
+        "state": "present",
+        "sha256": "bb5e02bacee6ba99616af89b1f7664d37011319ba311f3b41596fd0bc744e04f"
+      },
+      {
+        "path": "vite.config.ts",
+        "state": "present",
+        "sha256": "6ab3ab688c6774a4ad023735b570f18d11e8d42de158566a48f7423a5e2b6365"
+      }
+    ],
+    "note": "Compared the whole text with the code. Browser tests draw every kind on a page and in a chat, at phone and desktop width, light and dark, and cover the link menu and that nothing is written to Sova's storage. Not tried: copying a drawing as a picture from an extension's page. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/edit-ask": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "957df504e0eed6f95f9479a1e85343eef7512e80ebaaf356f5e2677015b646a6",
+    "wordsSha256": "e82b66998ab047dd9b12ceaec35934e77b9966f4b90ffc2e12fae65df196962d",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/chat-handle-remote.ts",
+        "state": "present",
+        "sha256": "3e0c7ee96bacededfc2e50c62ee71a324c7515711d74d71b23e8d09e23fdbcd7"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "34eeb62a7ecb5dfc15c113fa9e327050c75ec7e4b255985913b09d42dcf2a2e0"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "aed9a5bba31301f637dfa4c2c34b456d14f1797fc99d04820d586ee50f90e91a"
+      },
+      {
+        "path": "server/chat-runtime/mirror.ts",
+        "state": "present",
+        "sha256": "c1f29cc68fd83b6b9a35987a71fb7163ccde57a47ced687d9edda0bf3ae9d985"
+      },
+      {
+        "path": "server/edit-ask-live.ts",
+        "state": "present",
+        "sha256": "6a0615b2b2aec517c3fea4cdb5184d0c7beec5ff3bd2ac2590dbf92a7502aedc"
+      },
+      {
+        "path": "server/edit-ask-paths.ts",
+        "state": "present",
+        "sha256": "6ad98d0ab5c2af1c9888a46582100a36038abd7bc31eab8babd72e74e953cc35"
+      },
+      {
+        "path": "server/edit-ask-port.ts",
+        "state": "present",
+        "sha256": "0817247739e21f4e4ce55a0a8b7bed2931af5cb32faf1e8ac01cea0d0142bd54"
+      },
+      {
+        "path": "server/edit-ask-with-ext-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "85f6cd46ec27c5e946e79f9694cfd4f073c768124bdbb0be0e37aa618228d841"
+      },
+      {
+        "path": "server/edit-ask.integration.fixture.ts",
+        "state": "present",
+        "sha256": "6ba3dbee742850e95869c19a114fceabd42f60a68f35055f9957a3aa3cc1f03f"
+      },
+      {
+        "path": "server/edit-ask.integration.test.ts",
+        "state": "present",
+        "sha256": "54bcb6f230ca619ec3fa33fc6230a1e209976b01f509bd25734cbce69bfa74d7"
+      },
+      {
+        "path": "server/edit-ask.test.ts",
+        "state": "present",
+        "sha256": "a7e2e983a68ed0a45063f26b8077bf4ebb06bd9f6a7e7cdd5d57b85b8f41bf26"
+      },
+      {
+        "path": "server/edit-ask.ts",
+        "state": "present",
+        "sha256": "fc942868d34e0ac77aaf56e43cdd07ebbe1eea9486b698dc02d7f28df8f91f68"
+      },
+      {
+        "path": "server/extension-asks.test.ts",
+        "state": "present",
+        "sha256": "d43ba734c4aed3249ac161a30daef73827febbd18b2c35d06735cbf67f17a0b2"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/harness/pi/edit-ask.test.ts",
+        "state": "present",
+        "sha256": "1663dab204282e2362c6cf5c0624e27b30a3893d3d58d15d45d8fef7fa842a92"
+      },
+      {
+        "path": "server/harness/pi/edit-ask.ts",
+        "state": "present",
+        "sha256": "f1a86d0cf83667e633618ac733d74a06c2c74cf350c1ab69cd908c8968f3e5d2"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "server/modes/registry.ts",
+        "state": "present",
+        "sha256": "3e58235dd28818e30dbd827cf8bcfe0c746b53fcecb457f91a78f51a793805bb"
+      },
+      {
+        "path": "shared/chat-runtime-wire.ts",
+        "state": "present",
+        "sha256": "fa226d50d2a73b0dccfdfb0cb7e36bbfc93a3da47677923822cd228ec7be87f6"
+      },
+      {
+        "path": "shared/chat-runtime.ts",
+        "state": "present",
+        "sha256": "003b6bae1b8dd89918c19b838dacd271be4b2f712b589e98206435701cea2b5c"
+      },
+      {
+        "path": "shared/edit-asks.ts",
+        "state": "present",
+        "sha256": "20e5ebfddf909fa4ce7588299102b2b9c61d9726cd4c4e965f97d4c5bff06468"
+      },
+      {
+        "path": "shared/extension-asks.ts",
+        "state": "present",
+        "sha256": "cbc4a31b42e7007570411a240134f55942933f199d2bd89678a9b8351e6e8aff"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
+      },
+      {
+        "path": "src/components/EditMarks.tsx",
+        "state": "present",
+        "sha256": "c3e5c3306751702deac1e89b7d480bfa229913a17e188b2b352a3c62c1654ceb"
+      },
+      {
+        "path": "src/components/ExtensionsSettings.tsx",
+        "state": "present",
+        "sha256": "2700882658dc8e9f3aee9799f2ac9097ccbd49ead3b5d28f5dec602083b64eb3"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "53eb0bed16c7dd810654661d5952fa8384657db208f6f7c5027321211cf8b0a9"
+      }
+    ],
+    "note": "Compared the whole text with the code. Integration tests run it in ordinary, Claude, Antigravity (new on this branch), helper, sandboxed helper and team member chats, with stand-in models, and with a restart of Sova during a question. The words that name kinds of chats leave Antigravity out, but \"whatever its model\" covers it. Not tried: a disk that ignores case. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/edit-refused": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "d4b92a17c0aca116e4bc82b625d3a8537a9d98d92e2d874fc7753ca0de1f0459",
+    "wordsSha256": "8c25dd01d7ab27561190f09ba6edf9e7dd4c5895a8d0243eecfe28724780ed6f",
+    "files": [
+      {
+        "path": "server/chat-homes/records.ts",
+        "state": "present",
+        "sha256": "8eee75639653187ab89fe8f568f27b7cc490553ce6b67193f753b522d436fdf5"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "34eeb62a7ecb5dfc15c113fa9e327050c75ec7e4b255985913b09d42dcf2a2e0"
+      },
+      {
+        "path": "server/edit-allow-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "a97e53d42b8142029be6a45145ab99481738225f5b97b551f9657232f352703f"
+      },
+      {
+        "path": "server/edit-ask-browser.test.helper.ts",
+        "state": "present",
+        "sha256": "526a1824049e665e194a12f7f9ffae493fcf7525ddabdd1c8cb7a68d03efbbf3"
+      },
+      {
+        "path": "server/edit-ask-live.ts",
+        "state": "present",
+        "sha256": "6a0615b2b2aec517c3fea4cdb5184d0c7beec5ff3bd2ac2590dbf92a7502aedc"
+      },
+      {
+        "path": "server/edit-ask.integration.test.ts",
+        "state": "present",
+        "sha256": "54bcb6f230ca619ec3fa33fc6230a1e209976b01f509bd25734cbce69bfa74d7"
+      },
+      {
+        "path": "server/edit-ask.test.ts",
+        "state": "present",
+        "sha256": "a7e2e983a68ed0a45063f26b8077bf4ebb06bd9f6a7e7cdd5d57b85b8f41bf26"
+      },
+      {
+        "path": "server/edit-ask.ts",
+        "state": "present",
+        "sha256": "fc942868d34e0ac77aaf56e43cdd07ebbe1eea9486b698dc02d7f28df8f91f68"
+      },
+      {
+        "path": "server/edit-marks.ts",
+        "state": "present",
+        "sha256": "363e24662cf510c46c159b459fd247df3a63a3661450f23df398d8fd4dbfabb4"
+      },
+      {
+        "path": "server/extension-edits.ts",
+        "state": "present",
+        "sha256": "9894b3d4fe24a564cc10ef1beda7e565aa4de4ba16f16eb172d5c0ffdf2ffeff"
+      },
+      {
+        "path": "server/extension-loader.test.ts",
+        "state": "present",
+        "sha256": "d33145f91d90faf968f50920a6a0a1206d61a9cb5cec81244f1c8256b89732be"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
+      },
+      {
+        "path": "server/extension-update-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f90bbdc2afe81d936f966e2a1cc5d8d5a9664288e63bb3d71b88a15066538ac9"
+      },
+      {
+        "path": "server/harness/pi/edit-ask.test.ts",
+        "state": "present",
+        "sha256": "1663dab204282e2362c6cf5c0624e27b30a3893d3d58d15d45d8fef7fa842a92"
+      },
+      {
+        "path": "server/harness/pi/edit-ask.ts",
+        "state": "present",
+        "sha256": "f1a86d0cf83667e633618ac733d74a06c2c74cf350c1ab69cd908c8968f3e5d2"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
+      },
+      {
+        "path": "server/settings-owners/stores/extension-edits.test.helper.ts",
+        "state": "present",
+        "sha256": "71f360524cf3a4cda780442d4ee4dbf4c3c9d6c15d8f25bb2fee6cd24fdb6d47"
+      },
+      {
+        "path": "server/settings-proof/read-point-extension-edits.test.ts",
+        "state": "present",
+        "sha256": "b5f1808306e6a3743fc1a0cf36e5ef11dec687dec4cdb733c6697d11fbfd6c5f"
+      },
+      {
+        "path": "server/settings-readers/readers/extension-edits.test.helper.ts",
+        "state": "present",
+        "sha256": "63282dd7832b2411d705d0bd1cc4068907ad4d21053949e6ab0670bf9ffcd8ea"
+      },
+      {
+        "path": "shared/edit-asks.ts",
+        "state": "present",
+        "sha256": "20e5ebfddf909fa4ce7588299102b2b9c61d9726cd4c4e965f97d4c5bff06468"
+      },
+      {
+        "path": "shared/settings/extensions.ts",
+        "state": "present",
+        "sha256": "3993dc8f79c5cc8039c4068369ce856b35be4bd4b5d17ff5017a93a2f89c2772"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "21107dc1037b61855c775e1fb4abb572955fea025828e09deade2605736c8595"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/EditMarks.tsx",
+        "state": "present",
+        "sha256": "c3e5c3306751702deac1e89b7d480bfa229913a17e188b2b352a3c62c1654ceb"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "86febaae8af6e4ec7efa1f4f40637bfcfeb7bd2638d32ea33f1fbfe91d854e6b"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "88339006cff230542e0b53f30b8d6ce73fc989c2f0864cd69d79052a11575b5a"
+      },
+      {
+        "path": "src/components/ToolCard.tsx",
+        "state": "present",
+        "sha256": "daddc2f5db6c041aee310b108c639d85008f3977dcf90648e50071948552ebfc"
+      },
+      {
+        "path": "src/components/WatchView.tsx",
+        "state": "present",
+        "sha256": "356b47ebbf06b139eeacffc47d6dae1d7740aa70e1de41f2d141cf61186e7188"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/edit-marks.browser.test.ts",
+        "state": "present",
+        "sha256": "b3503f1e9b0391112d4f20ffbea8cab4cce024a9e8686ec8a1e9c7884542a3cd"
+      },
+      {
+        "path": "src/lib/edit-marks.ts",
+        "state": "present",
+        "sha256": "a7d43c1da48e4bf83c6f2827d43f9b3470b0b1897645f99d81eb93f87826c6b0"
+      },
+      {
+        "path": "src/lib/extensions-parts.ts",
+        "state": "present",
+        "sha256": "49321b5c705644fbcdc4c42ab2165d88a86432c3d6e8543219e8dec343445317"
+      },
+      {
+        "path": "src/lib/helper-refusal-row.ts",
+        "state": "present",
+        "sha256": "484b09ab389ed4e2b1a74896a15ac82a882481c3039b017d30a870281d79f5fd"
+      },
+      {
+        "path": "src/lib/transcript-kinds.ts",
+        "state": "present",
+        "sha256": "c8d29f98434c64783376e26df9fad57e5d268de0a3c7214d3059454135f271d6"
+      }
+    ],
+    "note": "Compared the whole text with the code. Tests cover Allow Once and who may press it, the late press, an allowance that waits, and the row in a browser at desktop and phone width. A new test covers that your choice not to let an extension refuse edits outlives an update, a new folder, and off and on, and that Remove forgets it. Known limit: the refusal an agent reads doesn't mention Allow Once. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/folder": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "c75ff2a2dd3558e2f7b6b384a4b07abdacf7ee2326a28e4169c34162d572309d",
+    "wordsSha256": "d2a088282992cfebaede06d4d30434f130be4d94f7f396e2660f9e8f55b935f9",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
       },
       {
         "path": "pi-config/extensions/mode/create/extensions.md",
         "state": "present",
-        "sha256": "5cf4178dd2fba147fcca18edc8a766d1fc189aaa0897848f15997e59f2211149"
+        "sha256": "6cbd190a9f18703b90a35f7ce4d13941bb667c25025f36527f8b787e520b6f54"
+      },
+      {
+        "path": "server/extension-asks.test.ts",
+        "state": "present",
+        "sha256": "d43ba734c4aed3249ac161a30daef73827febbd18b2c35d06735cbf67f17a0b2"
       },
       {
         "path": "server/extension-description.ts",
         "state": "present",
-        "sha256": "de6015375f410799eb65f67c7294f91f9956242d63eb32306e54aa2ddf749cba"
+        "sha256": "57cdd21d005ba50164518df29c1fe36a3f281c14d7b75fd435e3f36a4c44b73f"
+      },
+      {
+        "path": "server/extension-folder.ts",
+        "state": "present",
+        "sha256": "6bf585b863e483f720b9fc2554bb2ddc10159acfe1eacaf38498b37d159b7290"
       },
       {
         "path": "server/extension-loader.test.ts",
         "state": "present",
-        "sha256": "17d865b6288810eeea4e638c6b331d3f3a0003c22e3e312136297e95afeda852"
+        "sha256": "d33145f91d90faf968f50920a6a0a1206d61a9cb5cec81244f1c8256b89732be"
       },
       {
         "path": "server/extension-views.ts",
         "state": "present",
-        "sha256": "39a905cb0c0129c2e02ac5fa60804b35ad6f902b1f6ee603eca48749a48478a6"
+        "sha256": "914ba7df04d4048a4d052ebf1595b3a648d99d17500a9fdda24372647b2329b6"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "shared/commands-ext.ts",
+        "state": "present",
+        "sha256": "549c08f4c0be2e72c8c0301a0da680829fc0a3c47d68ddc0b062ab0801a506ba"
+      },
+      {
+        "path": "shared/extension-asks.ts",
+        "state": "present",
+        "sha256": "cbc4a31b42e7007570411a240134f55942933f199d2bd89678a9b8351e6e8aff"
       },
       {
         "path": "shared/extension-loader.ts",
         "state": "present",
-        "sha256": "1a91c4350963adfaf87ae882ddd28db3cb5f597d97fc666bd63beae2c37daffa"
+        "sha256": "36957dd176815f48e299ce67db66b11cdc44c90659f4c50bc9a6da5734749306"
       },
       {
         "path": "shared/extension-offers.ts",
         "state": "present",
-        "sha256": "d2750ae376d41b7e8515e69f33ea865978e731b5f6d23c420db2bbe88bd92e48"
+        "sha256": "fbff34657db542a23f115c974fbcc5c21c5adb0b45a16e3d8a68c5bd460d81e1"
       }
     ],
-    "note": "At 155a52140, compared by reading. startProgram hands the driver the extension's folder as the working folder, and the docs and the guide say the same. The example already named backend/server.mjs. The rest was not re-verified."
+    "note": "Compared the changed words with the code. Unit tests cover the modes and questions a description can name, links that lead out, and each reason a command is left out. Not tried: that an older Sova refuses such a description. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/list": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "d6d5a123ed557c276a23e39d4cb242b23e657e18c942224fb18cf8fdea7dd5ef",
-    "wordsSha256": "6c987778fd1bb560918e5e3c8c52c69ce3c5cf4be2710ab8a89d8a4283bb54b7",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "34050422a7d9ebaa16711362886929e34d44c3ee45fa819a5d1b79bc51b34c03",
+    "wordsSha256": "bcb193f5c25d6980f14a5e8b91cc0e7435912f0bc835949f0ae87b47e545dd00",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/edit-ask-browser.test.helper.ts",
+        "state": "present",
+        "sha256": "526a1824049e665e194a12f7f9ffae493fcf7525ddabdd1c8cb7a68d03efbbf3"
       },
       {
         "path": "server/extension-dev.ts",
         "state": "present",
-        "sha256": "cba40900a0da719958a48d62c817f0c77cc547a1cc05ca6997afe1f4de5ac5b6"
+        "sha256": "b8cfd3e6116b8f77d9eaf807f50fa75d8b52e73180acd6af9d271f5a85eaef0a"
+      },
+      {
+        "path": "server/extension-gate.ts",
+        "state": "present",
+        "sha256": "30eed58eca2ef12385b0c9b5f6283ac5fb7d4bf8cc73efb557e3b9d6059599f6"
       },
       {
         "path": "server/extension-loader.test.ts",
         "state": "present",
-        "sha256": "17d865b6288810eeea4e638c6b331d3f3a0003c22e3e312136297e95afeda852"
+        "sha256": "d33145f91d90faf968f50920a6a0a1206d61a9cb5cec81244f1c8256b89732be"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
       },
       {
         "path": "server/extension-offers.integration.test.ts",
@@ -451,27 +1611,32 @@
         "sha256": "2aa798345c628837eee9104ed10b7ae1f758db2824e1330fe7af3ff4b62a6d9f"
       },
       {
+        "path": "server/extension-update-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f90bbdc2afe81d936f966e2a1cc5d8d5a9664288e63bb3d71b88a15066538ac9"
+      },
+      {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "7beea8fc9a92e43369c8e2d19fb1ef4ef2584c4b514eef461305fd49a3cac4cb"
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "27c2f751e1a953a68fcaa5cae381ad9be5c9441808231d800148baf21f504915"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "709ba826083e4426fb32c748fe76b20b9d4e70468c5f17699df8affec8de3e1c"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. The item's `dev` (last reload, reason, missing files) read in listExtensions and tested, with every other item unchanged."
+    "note": "Compared the changed words with the code. A browser test covers an update that reaches an open page. Known limit, read in the code: if an old program won't stop during an update, the list can show the new version while the old one answers. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/list-top": {
     "by": "the user (Land)",
@@ -795,35 +1960,45 @@
   },
   "§app.extensions/loader": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "f4dcf6ec30c918683a994e4ce5b75fe55d9acbfeee7707027883f14053b99509",
-    "wordsSha256": "68d29c2a5ee8fc5004350a5878532c017d05a0e4a14a863023fe5e06d435e83c",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "1e2f6f6a0658f9f8ba4d935bf5dd266b775adfbe255d7de71c4a91a1da20ca08",
+    "wordsSha256": "672b226d7a3adfd7e9362ed82c461bf5da2a929aed4cd243e345cb73a3e71e0b",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "cee5adbea4848695f165a9a4297715ddb366cad622d216e50a1007bf9325591a"
+        "sha256": "2868eecdc967801cfc976c0f19856d880d3a1ced8e6af0706be419f4210d8ac8"
       },
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools-approval.ts",
+        "state": "present",
+        "sha256": "a20711a5767a6c869cd297e4755953d45aa84652e259194cf85e8776a651a7a3"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
       },
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "a91022012f849f12398358b24a2f5021720cd3cfb078727260fc121e10e17e4f"
+        "sha256": "b8b422d64247206b5b718d36c62fff5d6125ac9014188ce504ba74b46eb1d589"
       },
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "b746056ccfad456b94e07f67b0633c963787e5011daf7cabc90a287234fcb6b4"
+        "sha256": "162b27e410881925fa4dc144ae8a05424ff04a5549381c70d6b56bcc006b0d83"
+      },
+      {
+        "path": "server/extension-approved-start.integration.test.ts",
+        "state": "present",
+        "sha256": "61f70f340a1085b877a3b5d534486bfb0f2c34d79dfea238dcec941919e32e31"
       },
       {
         "path": "server/extension-dev.test.ts",
@@ -833,7 +2008,7 @@
       {
         "path": "server/extension-dev.ts",
         "state": "present",
-        "sha256": "cba40900a0da719958a48d62c817f0c77cc547a1cc05ca6997afe1f4de5ac5b6"
+        "sha256": "b8cfd3e6116b8f77d9eaf807f50fa75d8b52e73180acd6af9d271f5a85eaef0a"
       },
       {
         "path": "server/extension-doors.test.ts",
@@ -843,17 +2018,17 @@
       {
         "path": "server/extension-fingerprint.ts",
         "state": "present",
-        "sha256": "83f65314b70f676be40c54ed9cf00fd3c79b912732bda688d0ebb391148187e2"
+        "sha256": "d8e11de6d8c6942ebac601dc2056fc67c1cd564df5901d11f7791d4d56b500ac"
       },
       {
         "path": "server/extension-gate.ts",
         "state": "present",
-        "sha256": "6fcbee160a2e9172ad67432575dc219b793e3a78ef44bafa6dc6ad18151ee797"
+        "sha256": "30eed58eca2ef12385b0c9b5f6283ac5fb7d4bf8cc73efb557e3b9d6059599f6"
       },
       {
         "path": "server/extension-keys.ts",
         "state": "present",
-        "sha256": "3bbfb54097723b680a22084ee1841d3f9f49f4c8cf051fde7405f3bd3c1b801b"
+        "sha256": "b9e1a5f39fd64d76bffa5d81db7e2acf81124539f367ee60539e017ca2fef22c"
       },
       {
         "path": "server/extension-link-trust.test.ts",
@@ -866,19 +2041,29 @@
         "sha256": "4004c346c19521200da348bd5cfb0fddce9668adb8f3bed8a2d99cc1c29ad04a"
       },
       {
+        "path": "server/extension-loader-refusal.ts",
+        "state": "present",
+        "sha256": "cc69f6238989a5688b4c1d083e9453ad1ce956bef94caa117cf190fc722914e4"
+      },
+      {
         "path": "server/extension-loader.integration.test.ts",
         "state": "present",
-        "sha256": "63dd0bd215c38dc321b1b10e0ecf3c2f41af0f34aac6012b38aae5c5170e8ea3"
+        "sha256": "165533c673a5c0060e2efd133945020d9069ffadf675962bb6f30d612dd79de3"
       },
       {
         "path": "server/extension-loader.test.ts",
         "state": "present",
-        "sha256": "17d865b6288810eeea4e638c6b331d3f3a0003c22e3e312136297e95afeda852"
+        "sha256": "d33145f91d90faf968f50920a6a0a1206d61a9cb5cec81244f1c8256b89732be"
       },
       {
         "path": "server/extension-loader.ts",
         "state": "present",
-        "sha256": "c025dc0403ff2bc01476056178120972b5e00d98cbd95650957d49475f989c7e"
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-mode-approvals.ts",
+        "state": "present",
+        "sha256": "7059c0f9606877eb32fc3c8882b8db0565d7f5d90cc991df5c3329eb86018403"
       },
       {
         "path": "server/extension-program-named.integration.test.ts",
@@ -893,32 +2078,47 @@
       {
         "path": "server/extension-program.ts",
         "state": "present",
-        "sha256": "aaf9d10756966735ef16c5a923dd474268565815ec81a8f69032c81c1ba62e46"
+        "sha256": "ab41abd6c68edaf5e90f9b15e589fcf06c04a86f0b3e8a04ddfca32b23c4e9a2"
       },
       {
         "path": "server/extension-routes.ts",
         "state": "present",
-        "sha256": "b620d4fc8e1d52c2e66da07f6bcd49a3e185c6afeb633fc414d7280d665983d2"
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
       },
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "7beea8fc9a92e43369c8e2d19fb1ef4ef2584c4b514eef461305fd49a3cac4cb"
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/mesh/access.ts",
         "state": "present",
-        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+        "sha256": "e7df045046aa4bfe120d913a2b32b54331111e0274365b261c919e091f35ec52"
+      },
+      {
+        "path": "server/modes/extension-modes-dev.integration.test.ts",
+        "state": "present",
+        "sha256": "8d092abde3bffa10e13867aea161033925348b618a3df5abe1edd3e5177967a0"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
       },
       {
         "path": "server/page-only.ts",
         "state": "present",
-        "sha256": "dddbff8726249edc68658feb007a051a675b550c11f6a7350e35c130bdeb37ac"
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
       },
       {
         "path": "server/testing/hermetic-server.ts",
@@ -928,15 +2128,15 @@
       {
         "path": "server/transcript-cards.ts",
         "state": "present",
-        "sha256": "660ebb4262dfe84929022d722f6e21fa6dcc9b3f464c57abd518f8a944c96dc1"
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
       },
       {
         "path": "src/components/TranscriptCard.tsx",
         "state": "present",
-        "sha256": "b98ae0e22b314e8c2d80bcce5a1d9baeea4fe6792745b5ba4709ce5dfa0bc7cf"
+        "sha256": "557401142db674c2461978ea139e815e40c81eb0cd81317318ff07fe4dbb26c2"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. Read mergedEntry, approve, install, Choose Folder, forget, the pass and the routes for the changed lines only. Loader-side dev tests passed. The rest of the promise is unchanged and was not re-verified."
+    "note": "Compared the changed words with the code. Integration tests cover approving, a new folder, off and on, Remove, a file that changes as a program starts, and an approval that can't be saved. Only read in the code: what is left when Sova dies between two writes. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. An independent reviewer looked at how a program starts; what was fixed then was checked again, except the last three fixes to the code, which only the main chat read. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/login-reservations": {
     "by": "the user (Land)",
@@ -988,17 +2188,117 @@
     ],
     "note": "Read starterFor and noteStartedBy in session-senders.ts, server/login-reservations.ts and the guide's section. Tests: login-reservations.test.ts 'the same with an extension installed but stopped…', 'a session made by a session…', 'a copy of a session is its copier's…', 'off: no record…'; asked-by.test.ts (who a session Sova starts on request reads as started by); session-senders.test.ts (asked by an extension alone, one that can't be recorded still starts) and its integration test; login-reservations-plain-script.integration; commands-routes.test.ts (24). By reading only: with no record, a chat made by a chat still reads operator. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a. Not verified: a real Claude login, two real computers, a tailnet link or macOS; the tests use Sovas on one machine and a stand-in claude. The Mac's real run was on an earlier build, c3824ae22."
   },
+  "§app.extensions/name-badge": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "ee716df5742cd03a8859cef995143e09b974b6deeaf062fbbd27304beeb4961d",
+    "wordsSha256": "00cbfca19ed279d2a43e98330a75012ba1f795245bca3ce6620e78dfab53aad6",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/align-state.ts",
+        "state": "present",
+        "sha256": "4735231eb0dee58167b5b5b6443f9dbda93d4f669c4968940be47cb4cb61d2d7"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/check-chats.integration.test.ts",
+        "state": "present",
+        "sha256": "dda2168b6e4bba4582c157b397881bc30ba1d314857c306af23f1d5ff8b62547"
+      },
+      {
+        "path": "server/check-chats.ts",
+        "state": "present",
+        "sha256": "2f13299d91d9c7020f16e4c59cd0b9c9d865de95572000690bf58c5a08cfa829"
+      },
+      {
+        "path": "server/extension-doors.test.ts",
+        "state": "present",
+        "sha256": "406f5214b51cfb0985022ba9b8f9700614b8752b7b8f572f9821266c34621724"
+      },
+      {
+        "path": "server/extension-openings.integration.test.ts",
+        "state": "present",
+        "sha256": "3af5f9d2b3ac94cfcb544e876bba82866ba707d88085f31f794fed5384b6357a"
+      },
+      {
+        "path": "server/extension-sender.ts",
+        "state": "present",
+        "sha256": "2794eb818fd5fb89d220c10389d29ed28998c63f8367435ed01752bd93b1f652"
+      },
+      {
+        "path": "server/merge-queue-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "8a92da93805eaf840ff18dc8e1e96528806de06ac0cb9536e7a645f3115626e7"
+      },
+      {
+        "path": "server/owner-request-chat.test.ts",
+        "state": "present",
+        "sha256": "d82049a4c5a384fbbf0e927846fb82d2180df5af762eed9d9681a1525835ced2"
+      },
+      {
+        "path": "server/owner-request-chat.ts",
+        "state": "present",
+        "sha256": "3676659b6749155b939a7f3d61ca8df4a26342d884df599306b64e60ebfb693d"
+      },
+      {
+        "path": "server/session-prompt.ts",
+        "state": "present",
+        "sha256": "a996c2e9938dc9cc15f3a881144cf40292c794b5aa8e8833427186a48174329a"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
+      },
+      {
+        "path": "shared/profiles.ts",
+        "state": "present",
+        "sha256": "17c7110db921864eb76467498cb2fe4c863d408a1057530403382a59c79bbcf7"
+      },
+      {
+        "path": "shared/senders.ts",
+        "state": "present",
+        "sha256": "66fbf15f5e17a5a169435a161eddfd4d5b2a33fff24dbe19662c793ab3726f5f"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "21107dc1037b61855c775e1fb4abb572955fea025828e09deade2605736c8595"
+      },
+      {
+        "path": "src/components/MessageRows.tsx",
+        "state": "present",
+        "sha256": "da914a1e5a54b6a697db4f52702dfbd0db2950e10d63408f1142da15fbfca1ff"
+      },
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "d1c4ff5dde98553732fa50e7bb15cd51dd5962da1e95af550b4b013fd0120b31"
+      }
+    ],
+    "note": "Compared the changed words with the code. An integration test covers that a check chat's instructions carry the extension's name. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
   "§app.extensions/new-session-tab": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "e76df3e3d9d593d1dc54e0051ab274d1d56880412d654bd2d4dd280c7fc9271e",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "23b2dd131f2bca5b235fca7b472ad44355b4b16b0daa51d49154d17af9587fcc",
     "wordsSha256": "a874e20e2bb26bf9f1b02ba55f1436ccb37c96604909e3f0f88cf451b08dfc03",
     "files": [
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
       },
       {
         "path": "examples/extensions/new-session-tab/README.md",
@@ -1028,7 +2328,7 @@
       {
         "path": "server/extension-offers.test.ts",
         "state": "present",
-        "sha256": "9ee5ec978d72a1623e95cff7516eec8bd2ec04227dabd8adf0598ba8ab4c42fb"
+        "sha256": "c02c4967797d0ae0199a769a35ffc255ad8cce1332919537834fa8d89693173c"
       },
       {
         "path": "server/new-session-tab-browser.integration.test.ts",
@@ -1038,12 +2338,12 @@
       {
         "path": "shared/extension-contract.ts",
         "state": "present",
-        "sha256": "5b3a443edb886f37cd1294cb7b465f7a8d4c530eb8a7473e4fa51d84eedea226"
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
       },
       {
         "path": "shared/extension-offers.ts",
         "state": "present",
-        "sha256": "d2750ae376d41b7e8515e69f33ea865978e731b5f6d23c420db2bbe88bd92e48"
+        "sha256": "fbff34657db542a23f115c974fbcc5c21c5adb0b45a16e3d8a68c5bd460d81e1"
       },
       {
         "path": "shared/mesh-id.ts",
@@ -1053,17 +2353,22 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "27c2f751e1a953a68fcaa5cae381ad9be5c9441808231d800148baf21f504915"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       },
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "8f38255801c1528647f0d9dc7196527ee47fbf13b9c8b9ef1fbc1e27faed8d99"
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
       },
       {
         "path": "src/components/ExtensionView.tsx",
         "state": "present",
-        "sha256": "a47dc6ee702620b691247c15cb16d46a848bfd48094f09650b0b4ecede850be9"
+        "sha256": "35e45540291351b5d56c7d227dd498b46b68d9aae6272ac0dbc06ef684efd8f7"
+      },
+      {
+        "path": "src/lib/ext-ask.ts",
+        "state": "present",
+        "sha256": "af41ef395e24b3bfac74f8f8f96dc22a986a4db6146ff5a9f048a3b525ccb7dc"
       },
       {
         "path": "src/lib/ext-route.test.ts",
@@ -1076,6 +2381,11 @@
         "sha256": "76f308de021cefbfa69bee2005f58d5274faa6babca8b667ed63f1add058c17a"
       },
       {
+        "path": "src/lib/ext-tab-id.ts",
+        "state": "present",
+        "sha256": "5643677d14a289524e6604dcfcd5043ba43f371fc6a86386bc3ceb963c4e6ced"
+      },
+      {
         "path": "src/lib/ns-ext-tab.test.ts",
         "state": "present",
         "sha256": "60f65334168dda72de5cc36a95b1d4b7226fa8bcb0998d46908bcc3a8cddb782"
@@ -1083,7 +2393,7 @@
       {
         "path": "src/lib/ns-ext-tab.ts",
         "state": "present",
-        "sha256": "c8f40c9a3aa062cc38aa6584f51067d9e60f3e34ff835661c678b526028bd167"
+        "sha256": "3b5bcf8bbf3486818586bdc404e4d16451e8c016d4edc7aa8b7e1937d63cb151"
       },
       {
         "path": "src/lib/start-session-sova.ts",
@@ -1101,19 +2411,154 @@
         "sha256": "288dc10551d20cdf41e474fae451db893b2df7d1ea0e1bb2f1b95b8a06319faa"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. A reload clears the place's misses and mute (ns-ext-tab); extension-reloads.browser.test.ts passed."
+    "note": "Only the list of code files changed. The question to the extension moved to files shared with the tab beside the chat; the moved code keeps the same limits and rules. The text was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
-  "§app.extensions/offers": {
+  "§app.extensions/not-you": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
-    "recordSha": "c4dd877d539e4368c620711ccc824396418e6b56a24127322ce67ae5f567a656",
-    "wordsSha256": "8bdce3996e3f62fb47d7eaee1f0ae8d5890a0d1aa75871e0552732b2be9b2fb4",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "04d14873826f0252388aa5fd4c49a2116a04dcf4b98018b46427efb837351591",
+    "wordsSha256": "d985af8498f797cb2797ff141af6fae3a9c4e597d17f0c06bc4213edd488455b",
+    "files": [
+      {
+        "path": "agents/server/commands/overview.md",
+        "state": "present",
+        "sha256": "47811d49050ac67da9425d72752ea2172fbf496bc6e1f09ae4e699fd28c3a647"
+      },
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/check-chats.integration.test.ts",
+        "state": "present",
+        "sha256": "dda2168b6e4bba4582c157b397881bc30ba1d314857c306af23f1d5ff8b62547"
+      },
+      {
+        "path": "server/extension-cards.test.ts",
+        "state": "present",
+        "sha256": "26c91d8d5246bda57d2bae5c37fa30f41302d87a790a59b664f2fc964320856e"
+      },
+      {
+        "path": "server/extension-doors.test.ts",
+        "state": "present",
+        "sha256": "406f5214b51cfb0985022ba9b8f9700614b8752b7b8f572f9821266c34621724"
+      },
+      {
+        "path": "server/extension-doors.ts",
+        "state": "present",
+        "sha256": "f38dc72f73b1a22cc6863a6cecb0cf56b184bb2589f8e09189d727c16ba2b28f"
+      },
+      {
+        "path": "server/extension-link-trust.test.ts",
+        "state": "present",
+        "sha256": "dafb9fba60ad67b3502d9da46f91c29ae8d63cd4d28f68cf08f8d170e35dba35"
+      },
+      {
+        "path": "server/extension-openings.integration.test.ts",
+        "state": "present",
+        "sha256": "3af5f9d2b3ac94cfcb544e876bba82866ba707d88085f31f794fed5384b6357a"
+      },
+      {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
+      },
+      {
+        "path": "server/session-prompt.ts",
+        "state": "present",
+        "sha256": "a996c2e9938dc9cc15f3a881144cf40292c794b5aa8e8833427186a48174329a"
+      },
+      {
+        "path": "server/transcript-cards-routes.ts",
+        "state": "present",
+        "sha256": "50268414a68c688686157f32842ab454c872f16e5436b3f07ce363af09a53663"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
+      },
+      {
+        "path": "shared/quiet-chats.ts",
+        "state": "present",
+        "sha256": "7ed8fe29bf5783e48144ce176a8d542dd6af778a4d04c80b1c7506e9b0ab3c22"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover the start of a check chat with a key, and that a key still can't write in one or give an ordinary chat its first words. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/offered-text": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "029c00761f9ec88a15abef110eaa65f8cc65de7b46d275d7c3a4621427f6bf30",
+    "wordsSha256": "e8218e4903bbfd1921c41c1ef8af26d895dda150627d75d671c02d36dbc86375",
     "files": [
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "4bcd02225731775d63a88a891f46533332e887226fbf9305656c68fd80e3c180"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/land-word.ts",
+        "state": "present",
+        "sha256": "fd5165e2c1ffac3259540451719dc7dce6aa57f9b074794758f8b9a2794fee70"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/landing.test.ts",
+        "state": "present",
+        "sha256": "25cfbe99be83934c601d40697ce9c80f97b3baa8c466096e5eda3c3e45f59c31"
+      },
+      {
+        "path": "server/pick-line-landing.test.ts",
+        "state": "present",
+        "sha256": "d0d408ac8bbb91c841992d4f493aa9d6d4dc7cce83dfe185e75372aa23bc9e19"
+      },
+      {
+        "path": "src/lib/card-view-host.test.ts",
+        "state": "present",
+        "sha256": "6552717ba4697548b87d6e0a1507b81de880795b5044190bc6fcd980ed03f410"
+      },
+      {
+        "path": "src/lib/card-view-host.ts",
+        "state": "present",
+        "sha256": "ef34722771faa243afda929f09b65be76d70fc5f729c011ac24ec080a3ef3582"
+      },
+      {
+        "path": "src/lib/offered-text.ts",
+        "state": "present",
+        "sha256": "4ecb57998feae0aeeed51bdb7e6c6a0e84ddca810eddf1351c00c6bdf6389011"
+      }
+    ],
+    "note": "Compared the whole text with the code. Unit tests cover what a card's view may put in the box and the reason it is told. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/offers": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "c4dd877d539e4368c620711ccc824396418e6b56a24127322ce67ae5f567a656",
+    "wordsSha256": "548288b4bef16a233e3bf67df2e9191f4d703fd63d4d79287760a8be198dc64f",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
       },
       {
         "path": "server/extension-labels-older-sova.test.ts",
@@ -1133,57 +2578,57 @@
       {
         "path": "server/extension-offers.test.ts",
         "state": "present",
-        "sha256": "9ee5ec978d72a1623e95cff7516eec8bd2ec04227dabd8adf0598ba8ab4c42fb"
+        "sha256": "c02c4967797d0ae0199a769a35ffc255ad8cce1332919537834fa8d89693173c"
       },
       {
         "path": "server/extension-views.ts",
         "state": "present",
-        "sha256": "39a905cb0c0129c2e02ac5fa60804b35ad6f902b1f6ee603eca48749a48478a6"
+        "sha256": "914ba7df04d4048a4d052ebf1595b3a648d99d17500a9fdda24372647b2329b6"
       },
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "671ae59445d79f8f5a57c8f18afdff208cc222d096088e7c35921626361092b6"
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
       },
       {
         "path": "shared/commands-ext.ts",
         "state": "present",
-        "sha256": "b5e7186b61ca1eeb4c223a8ac7453f1bd35b2a60d0d437cdd423cf763ec4e0dc"
+        "sha256": "549c08f4c0be2e72c8c0301a0da680829fc0a3c47d68ddc0b062ab0801a506ba"
       },
       {
         "path": "shared/extension-offers.ts",
         "state": "present",
-        "sha256": "d2750ae376d41b7e8515e69f33ea865978e731b5f6d23c420db2bbe88bd92e48"
+        "sha256": "fbff34657db542a23f115c974fbcc5c21c5adb0b45a16e3d8a68c5bd460d81e1"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       }
     ],
-    "note": "Read shared/extension-offers.ts offersOf (labels in SCREEN_PLACES, unknown names still dropped alone) at e5fc393d9; server/extension-labels-older-sova.test.ts runs master a814c3b4's description reader on the guide's own example: accepted, labels left out ('1 of its screens'), this branch takes it, needsContract 1.26 and a new key are refused; server/extension-offers.test.ts updated; passes per core-builder."
+    "note": "Compared the changed words with the code. Unit tests cover the list of places and that an unknown one is left out alone. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/page": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
     "recordSha": "f04a696c9cc589e0a5cb427f11d1e82d07aa7ada7761c9baefb2442a8f06235a",
-    "wordsSha256": "b2b24161add07fa55d0fb0be5f5d4c713e2ffd139036d6bc2e7addd08328bfe5",
+    "wordsSha256": "2eda572198e97036fdc1cea68b09455de3ef0807a2ab844d7eb6865d63da35b2",
     "files": [
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "8f38255801c1528647f0d9dc7196527ee47fbf13b9c8b9ef1fbc1e27faed8d99"
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
       },
       {
         "path": "src/components/ExtensionView.tsx",
         "state": "present",
-        "sha256": "a47dc6ee702620b691247c15cb16d46a848bfd48094f09650b0b4ecede850be9"
+        "sha256": "35e45540291351b5d56c7d227dd498b46b68d9aae6272ac0dbc06ef684efd8f7"
       },
       {
         "path": "src/extensions.css",
         "state": "present",
-        "sha256": "cf77d68316d7bcc196c96d1b768cdec0f70214ca7c26770cfa3aa22566d28b14"
+        "sha256": "dc55021dc358b31c17d6f394693c965a01cbc7a30958c95166692740f06fff85"
       },
       {
         "path": "src/lib/ext-route.test.ts",
@@ -1201,44 +2646,189 @@
         "sha256": "0eaaeace5af2342f2f2d6c83d1e9f618a96284e850850a6148d2ae0bab9c8c94"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. Read the page head, the frame and the 3 s and 15 s list polls. Some sentences were shortened with no change of meaning; their behaviour was not re-verified."
+    "note": "Compared the changed words with the code. The switch that hides the tab, and its words, were read in the code. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
-  "§app.extensions/program": {
+  "§app.extensions/page-badge": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "985e2d3b9f38dec3d722620a66a4c8778ea85c24b39413443fcc0b89594c3e7d",
-    "wordsSha256": "cfb485243bf291f02e1c770e49e111d1b32dce0cbf9952ab5cb428b761871ddd",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "8030181900c546e041520316b6fa8ab2e4f53bb84dcc574085ddc8695d2c9733",
+    "wordsSha256": "c3f489b98813ea3900d0073d930ae27680af1e32d7416f01456ca464c1a50b7e",
     "files": [
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/create-mode-chat.test.ts",
+        "state": "present",
+        "sha256": "d2ae4f3d1c6359d607e75e515e0aa4fc4fa72c99f4bdc0493168bb946ee67237"
+      },
+      {
+        "path": "server/extension-doors.ts",
+        "state": "present",
+        "sha256": "f38dc72f73b1a22cc6863a6cecb0cf56b184bb2589f8e09189d727c16ba2b28f"
+      },
+      {
+        "path": "server/extension-openings.integration.test.ts",
+        "state": "present",
+        "sha256": "3af5f9d2b3ac94cfcb544e876bba82866ba707d88085f31f794fed5384b6357a"
+      },
+      {
+        "path": "server/extension-sender.ts",
+        "state": "present",
+        "sha256": "2794eb818fd5fb89d220c10389d29ed28998c63f8367435ed01752bd93b1f652"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "11170671353fbe2c0e1cf52424d52f140033d210e33e3f9aaae4e5cd94e297a5"
+      },
+      {
+        "path": "server/session-prompt.ts",
+        "state": "present",
+        "sha256": "a996c2e9938dc9cc15f3a881144cf40292c794b5aa8e8833427186a48174329a"
+      }
+    ],
+    "note": "Compared the changed words with the code. Tests cover that a request from an extension's page can't change a chat's mode. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/plus-menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "c797efb9eabee6a5f9e1a9264011fae426aa1fd1d23953299f210a549c7a1b0a",
+    "wordsSha256": "72090a89fe6fd715d371044dcb7ceaff6f1355afeff95251a44f1e5e17d5e7a6",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/extension-description.ts",
+        "state": "present",
+        "sha256": "57cdd21d005ba50164518df29c1fe36a3f281c14d7b75fd435e3f36a4c44b73f"
+      },
+      {
+        "path": "server/extension-offers-menu.test.ts",
+        "state": "present",
+        "sha256": "5507ebe3ea7ebbb88ddd427abf0a24a2b2f8f1cc41deee26a751ae5f4b15e7a1"
+      },
+      {
+        "path": "server/extension-update-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f90bbdc2afe81d936f966e2a1cc5d8d5a9664288e63bb3d71b88a15066538ac9"
+      },
+      {
+        "path": "server/message-box-extensions-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "1ac1a40721e0696da51e0f89cb56aab6d8cfeadf1c3d74dddd121e5869331196"
+      },
+      {
+        "path": "shared/extension-loader.ts",
+        "state": "present",
+        "sha256": "36957dd176815f48e299ce67db66b11cdc44c90659f4c50bc9a6da5734749306"
+      },
+      {
+        "path": "shared/extension-offers.ts",
+        "state": "present",
+        "sha256": "fbff34657db542a23f115c974fbcc5c21c5adb0b45a16e3d8a68c5bd460d81e1"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "6cfcd0187c216163a6a713bdca863c2c9e42b78ec3f9bc48a3deba56726090b8"
+      },
+      {
+        "path": "src/components/ExtensionsSettings.tsx",
+        "state": "present",
+        "sha256": "2700882658dc8e9f3aee9799f2ac9097ccbd49ead3b5d28f5dec602083b64eb3"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "53eb0bed16c7dd810654661d5952fa8384657db208f6f7c5027321211cf8b0a9"
+      },
+      {
+        "path": "src/lib/menu-place.test.ts",
+        "state": "present",
+        "sha256": "6f9d86ce51bd38f6e960bf573d138d07866ee59034dec9ab3a1fd2ea4d3dbbd7"
+      },
+      {
+        "path": "src/lib/menu-place.ts",
+        "state": "present",
+        "sha256": "46d9c07626055ae8dc5c1076c835c9623c46cb34191b81f9998377f0396eaef9"
+      },
+      {
+        "path": "src/lib/plus-menu.test.ts",
+        "state": "present",
+        "sha256": "6e015a65698ed48d8b8d745b3c4cb77d03255c112a180041718b17aeb4b02d46"
+      },
+      {
+        "path": "src/lib/plus-menu.ts",
+        "state": "present",
+        "sha256": "3159c98f849e64d4b3cb62927129bcddef5ffd46e589eb12ba26e401645d23db"
+      }
+    ],
+    "note": "Compared the whole text with the code. Unit tests cover the order, the limit of 8 and the names Sova keeps; browser tests open the menu and run a row. A new browser test covers that the row stays while the extension reads Changed, goes when it is off and comes back with it. You decided to keep these rows. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/program": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "0ba8269b84491ba72936fee00295734741f55a1c80a2d8b9b7aa62df261d4cd6",
+    "wordsSha256": "73973cbfe41efeb9192f3480b080ecc49eb6c6cf43cab8f5eb3e28be82701d8d",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/extension-approved-start.integration.test.ts",
+        "state": "present",
+        "sha256": "61f70f340a1085b877a3b5d534486bfb0f2c34d79dfea238dcec941919e32e31"
       },
       {
         "path": "server/extension-dev-program.integration.test.ts",
         "state": "present",
-        "sha256": "bc45d500316b80db78df0226cf9eb04f30e2926dbfb2bafd05d86bee520dcaa8"
+        "sha256": "8fd87f69407cbe453745abdba74a9346f39e365cbe3c988459e3eeac781677cb"
       },
       {
         "path": "server/extension-fingerprint.ts",
         "state": "present",
-        "sha256": "83f65314b70f676be40c54ed9cf00fd3c79b912732bda688d0ebb391148187e2"
+        "sha256": "d8e11de6d8c6942ebac601dc2056fc67c1cd564df5901d11f7791d4d56b500ac"
+      },
+      {
+        "path": "server/extension-keys.ts",
+        "state": "present",
+        "sha256": "b9e1a5f39fd64d76bffa5d81db7e2acf81124539f367ee60539e017ca2fef22c"
       },
       {
         "path": "server/extension-loader.integration.test.ts",
         "state": "present",
-        "sha256": "63dd0bd215c38dc321b1b10e0ecf3c2f41af0f34aac6012b38aae5c5170e8ea3"
+        "sha256": "165533c673a5c0060e2efd133945020d9069ffadf675962bb6f30d612dd79de3"
       },
       {
         "path": "server/extension-loader.test.ts",
         "state": "present",
-        "sha256": "17d865b6288810eeea4e638c6b331d3f3a0003c22e3e312136297e95afeda852"
+        "sha256": "d33145f91d90faf968f50920a6a0a1206d61a9cb5cec81244f1c8256b89732be"
       },
       {
         "path": "server/extension-loader.ts",
         "state": "present",
-        "sha256": "c025dc0403ff2bc01476056178120972b5e00d98cbd95650957d49475f989c7e"
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
       },
       {
         "path": "server/extension-program-named.integration.test.ts",
@@ -1251,6 +2841,11 @@
         "sha256": "d25a878c2bbbd301f97b7e2611a71863512a5306055576d8c2b51b10612e915f"
       },
       {
+        "path": "server/extension-program-word.ts",
+        "state": "present",
+        "sha256": "61232334649932fe746b6743ec6206b2ece1a6a78239d8f2329850a0117ce9b9"
+      },
+      {
         "path": "server/extension-program.test.ts",
         "state": "present",
         "sha256": "dc1c6070a11ab9bb3776508ca9357afbabb1eaf8f4eb199e8bb67cece61516fd"
@@ -1258,7 +2853,7 @@
       {
         "path": "server/extension-program.ts",
         "state": "present",
-        "sha256": "aaf9d10756966735ef16c5a923dd474268565815ec81a8f69032c81c1ba62e46"
+        "sha256": "ab41abd6c68edaf5e90f9b15e589fcf06c04a86f0b3e8a04ddfca32b23c4e9a2"
       },
       {
         "path": "server/extension-reads-chats.test.ts",
@@ -1271,7 +2866,87 @@
         "sha256": "a123992044b40f67e27e0b2649336957b52535e7bb8c8c2166ce1de22a45328d"
       }
     ],
-    "note": "At 155a52140, compared with the code by reading. Read reload's limit check, startNow and watchProgram, whose own limit is unchanged. extension-dev-program.integration.test.ts passed, covering the limit for unchanged code and a fix past it. Test results are the runner's record of a pass on identical code, not a fresh run by me. Three other sentences were shortened with no change of meaning; the rest was not re-verified since 6f80e51e4."
+    "note": "Compared the changed words with the code. Integration tests with real programs cover the start. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. An independent reviewer looked at how a program starts; what was fixed then was checked again, except the last three fixes to the code, which only the main chat read. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/read-again": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "117dcdfd7ab1abac95bb5a47550b253b9631ffca5ddf9032ade9ff129e2e6cac",
+    "wordsSha256": "4d4bcf1adfa5da03fe6365e983f298c154237cf0f1202c531123d6a7d7a9222c",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/commands-inventory/scan.ts",
+        "state": "present",
+        "sha256": "162b27e410881925fa4dc144ae8a05424ff04a5549381c70d6b56bcc006b0d83"
+      },
+      {
+        "path": "server/extension-read-again.test.ts",
+        "state": "present",
+        "sha256": "efcab49a143c6a4b3d06df561570a9abcb518f99572e3ffc4789c58db083e042"
+      },
+      {
+        "path": "server/extension-read-again.ts",
+        "state": "present",
+        "sha256": "52839e382a08a6c7ed78adbae2f1488b59669b405019fbe7650a426c97e3a50d"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/session-tab-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "06790376eaddc7107c4b6c5f66ebcd49421222a5a4dfe0164ca6afecf4ef277e"
+      },
+      {
+        "path": "shared/extension-read-again.ts",
+        "state": "present",
+        "sha256": "cde01406580f1fc21b242d6b9704c10c49028290eae83c40d9e0583db7e3907d"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/lib/read-again.test.ts",
+        "state": "present",
+        "sha256": "ce8b3100401138c8eb5a872af3832d13bc4264cb8c50cc257e11675be7869403"
+      },
+      {
+        "path": "src/lib/read-again.ts",
+        "state": "present",
+        "sha256": "7328b5a3f3e0322f4a771378fada99bc1b71df2b512e7b164c0aef64327f7c62"
+      },
+      {
+        "path": "src/lib/session-ext-tab.browser.test.ts",
+        "state": "present",
+        "sha256": "539f01f25ef95ea1d5684bb787f79924e2a182591d1fc07b35558c0046aa12a5"
+      },
+      {
+        "path": "src/lib/session-ext-tab.ts",
+        "state": "present",
+        "sha256": "5ca86b0ee93c462b7cacc3231fd35a95460931b0f56ea17ef61779300387e70c"
+      },
+      {
+        "path": "src/lib/session-feed.ts",
+        "state": "present",
+        "sha256": "77b402b31b1b3bf1c3c283a6f7e12ea98ff65d0210430d416da5fad2a15d2b93"
+      }
+    ],
+    "note": "Compared the whole text with the code. Tests cover who may ask, what is refused, the limit per minute and that asks close together count as one. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/reads-chats": {
     "by": "the user (Land)",
@@ -1347,6 +3022,226 @@
       }
     ],
     "note": "At 6f80e51e4, compared with the code by reading. mergedEntry now drops `reads`; tests cover a dropped key at an approval and in development mode. The rest is unchanged and was not re-verified."
+  },
+  "§app.extensions/ready-ask": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "ffa938b7fcd65a988ee7fe73a88f15d3add68f6a12474a5efac5e3e7ce8432a5",
+    "wordsSha256": "56e3c10b33b921f0f41d9e1999427716ee3126f9d1d7b9703e68c4e59a8d5d49",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/branch-marks.ts",
+        "state": "present",
+        "sha256": "37bb1b89ff289879a82d624f5ad2f9aeca7d2766c3977f5eabeb2275bc04e5fb"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "ca48807d4da2630d44190a037a83ecb0fe3f6cda8aa37f08a627f86ae7c4f112"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/merge-queue/card-note.ts",
+        "state": "present",
+        "sha256": "3318746aafc9fad9961d165cdbe71d0c9e27b418b2bbad526ef516de54e6279f"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "4c7f37373faa0890d7ac61e44a257ee8f28d69cd24a381d83421370875b13207"
+      },
+      {
+        "path": "server/ready-ask-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "1f4a732bcc1e53486662d49e6aa7073887708e0acafb0cfd57b21a07b0e8d5b2"
+      },
+      {
+        "path": "server/ready-ask-live.ts",
+        "state": "present",
+        "sha256": "863e8fcd6ee7dadbb8018b9d86c59e143a7f1d8defd5309f7324b5dad9739479"
+      },
+      {
+        "path": "server/ready-ask-turn.test.ts",
+        "state": "present",
+        "sha256": "8be55a52cbb876ce2997bf25ca14b0842d91ec2e7506a3de94b8ff2ce72ae256"
+      },
+      {
+        "path": "server/ready-ask.integration.test.ts",
+        "state": "present",
+        "sha256": "18fb4543cf664072341eb6b001170e0aed6eb81f13c8f434fa08d4655e77ae6f"
+      },
+      {
+        "path": "server/ready-ask.marks.test.ts",
+        "state": "present",
+        "sha256": "f53134e0c5e10ab04f158a58b4f1dee40a67d63107e2e0f8daec2d13715c4441"
+      },
+      {
+        "path": "server/ready-ask.test.ts",
+        "state": "present",
+        "sha256": "14ec36042124000b15894beb442a1c9b617e16bd31bcd13321a778786f4344d3"
+      },
+      {
+        "path": "server/ready-ask.ts",
+        "state": "present",
+        "sha256": "ef38372e9a5509df12e73b38e56d1e4c31bec3d6533ef710dd5cd8a414f216ca"
+      },
+      {
+        "path": "server/ready-to-land.ts",
+        "state": "present",
+        "sha256": "b4d91f44c190cc04ca21b09f62ced1388b16e1f6e3eb9e57b761dceb3be70e33"
+      },
+      {
+        "path": "server/transcript-cards-note.ts",
+        "state": "present",
+        "sha256": "b20daab83a1b8a4801af9fc7346050e23342ef2e21f7629d60a9e477d6765af3"
+      },
+      {
+        "path": "shared/extension-asks.ts",
+        "state": "present",
+        "sha256": "cbc4a31b42e7007570411a240134f55942933f199d2bd89678a9b8351e6e8aff"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "shared/ready-asks.ts",
+        "state": "present",
+        "sha256": "80104e3681491702d4908ddf9717b28dd985983244fde8a6c102e7aff0846d13"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
+      },
+      {
+        "path": "src/components/BranchCautions.tsx",
+        "state": "present",
+        "sha256": "97c60c171b25dfff99f537005df64713c03ac3ebc21451e599b93f03be6534f1"
+      },
+      {
+        "path": "src/components/LandAll.tsx",
+        "state": "present",
+        "sha256": "d75867a0d41d0f36a82bacbe1180e17d0d097427e602fd97287627c6419f2fe2"
+      },
+      {
+        "path": "src/components/MergeQueueTab.tsx",
+        "state": "present",
+        "sha256": "46b565678713fde54c29765aed30e348992ae98400f0987efc2165f0e7df4229"
+      },
+      {
+        "path": "src/components/SessionList.tsx",
+        "state": "present",
+        "sha256": "fe67dab1f086b58e22ef993694cf551cc595bf1b28e9fed0155c7cb86a79a941"
+      },
+      {
+        "path": "src/components/WorktreesModal.tsx",
+        "state": "present",
+        "sha256": "073e9c1bd6462bc002f52d401a206164118baa7215df5e55c95a464b5ada9dc9"
+      },
+      {
+        "path": "src/components/session-list.css",
+        "state": "present",
+        "sha256": "fbdf88aac7d261d11e82812d019d347fe398527ce452f36255ca40a084f9acc9"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "53eb0bed16c7dd810654661d5952fa8384657db208f6f7c5027321211cf8b0a9"
+      },
+      {
+        "path": "src/lib/land-all.ts",
+        "state": "present",
+        "sha256": "011beaf9b4a270e3d89de4c36a3f48ef69db510aea97c7493c0d569d45a3af08"
+      },
+      {
+        "path": "src/lib/open-extension-tab.ts",
+        "state": "present",
+        "sha256": "bc18d112bd5495420db8706377bb33f7d944be4a13ff856c593f7f8c5da0e63d"
+      },
+      {
+        "path": "src/lib/project-sessions.ts",
+        "state": "present",
+        "sha256": "d4af82aca46fd51884dc21249b9ae7ca74ed5b76e9875c50f2b631cd9ebe1a77"
+      },
+      {
+        "path": "src/lib/ready-mark.test.ts",
+        "state": "present",
+        "sha256": "72b30c62f265d42b892b95762768458a392d153fd7bca973ea31c1e675d2d972"
+      },
+      {
+        "path": "src/lib/ready-mark.ts",
+        "state": "present",
+        "sha256": "8ed50afc7d41f146635ae15c82c7f1badfe5cbfa53cda8f948e6791fc8adc769"
+      },
+      {
+        "path": "src/lib/session-ext-tab-open.test.ts",
+        "state": "present",
+        "sha256": "9ae4a4b209c6a947314e986fe648ce3f9b7f42140d5e512618a4ae39dbece7a1"
+      },
+      {
+        "path": "src/lib/session-ext-tab.ts",
+        "state": "present",
+        "sha256": "5ca86b0ee93c462b7cacc3231fd35a95460931b0f56ea17ef61779300387e70c"
+      },
+      {
+        "path": "src/lib/worktrees.ts",
+        "state": "present",
+        "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
+      }
+    ],
+    "note": "Compared the whole text with the code. Tests cover each answer, a late, failed or missing one, the note to the chat, and the lines in a browser. Known limit, older than this branch: after a stop that isn't the Stop button, a failure note can be read twice. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/records-on-update": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "e33d762bd8dd98dc8bdf787194b5075d7c8bd527e461f92e06eb3e24b18195db",
+    "wordsSha256": "5a04a5b2a31cd41da0e37c151c896c2295544c00ee335d17bdce2096f4a35d08",
+    "files": [
+      {
+        "path": "server/extension-keys.ts",
+        "state": "present",
+        "sha256": "b9e1a5f39fd64d76bffa5d81db7e2acf81124539f367ee60539e017ca2fef22c"
+      },
+      {
+        "path": "server/extension-loader.test.ts",
+        "state": "present",
+        "sha256": "d33145f91d90faf968f50920a6a0a1206d61a9cb5cec81244f1c8256b89732be"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-program.ts",
+        "state": "present",
+        "sha256": "ab41abd6c68edaf5e90f9b15e589fcf06c04a86f0b3e8a04ddfca32b23c4e9a2"
+      }
+    ],
+    "note": "Compared the whole text with the code. A unit test finds the data folder as it was; that nothing else copies or changes it was read in the code. Not tried: an extension that really changes the form of its records. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/row-chips": {
     "by": "the user (Land)",
@@ -1475,10 +3370,10 @@
   },
   "§app.extensions/serving": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "9254469622e80053a3df6f4fcac9b7449c653ca1e0b840a1947789058fdd922f",
-    "wordsSha256": "2049b573cc0809ee67141e342b25e82ed1a2c3af591addacb5f84dd483355e92",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "2af67b8698b31cdc0723b1b69bbc632e4bbe7c84493647216b53ba922b4ef2b1",
+    "wordsSha256": "e4b75f82a081820e1b503695b7ef9a8740863205f19bdfbc1cfa9f1eb6a5c2ce",
     "files": [
       {
         "path": "public/sw.js",
@@ -1488,17 +3383,27 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
+        "sha256": "b68365c18fcf7955342f2b1a651f4bb47ca0c1048d5b862531b052e4bcdad982"
+      },
+      {
+        "path": "server/extension-asker.integration.test.ts",
+        "state": "present",
+        "sha256": "79ad3d5f7a8d56048dbee8104ddea9b53f652d2c321fb7b676d2a1acce42b6f8"
+      },
+      {
+        "path": "server/extension-asker.ts",
+        "state": "present",
+        "sha256": "9e68b3d78b758c0233f0dff7628b26ad994d82e0e74fd57067a20a6d1dd54bd7"
       },
       {
         "path": "server/extension-keys.ts",
         "state": "present",
-        "sha256": "3bbfb54097723b680a22084ee1841d3f9f49f4c8cf051fde7405f3bd3c1b801b"
+        "sha256": "b9e1a5f39fd64d76bffa5d81db7e2acf81124539f367ee60539e017ca2fef22c"
       },
       {
         "path": "server/extension-loader.integration.test.ts",
         "state": "present",
-        "sha256": "63dd0bd215c38dc321b1b10e0ecf3c2f41af0f34aac6012b38aae5c5170e8ea3"
+        "sha256": "165533c673a5c0060e2efd133945020d9069ffadf675962bb6f30d612dd79de3"
       },
       {
         "path": "server/extensions.integration.test.ts",
@@ -1513,25 +3418,255 @@
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "7beea8fc9a92e43369c8e2d19fb1ef4ef2584c4b514eef461305fd49a3cac4cb"
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/ws.ts",
         "state": "present",
-        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+        "sha256": "b3c394a57f36e38b2b65e5257b6ec583abbcc8d02258fd14ff61eec58a02fd1d"
       },
       {
         "path": "vite.config.ts",
         "state": "present",
-        "sha256": "186cdcdf67b7747b46ee9ae29239a770f57ee9f14ffc8c575fa9160636aa46fd"
+        "sha256": "6ab3ab688c6774a4ad023735b570f18d11e8d42de158566a48f7423a5e2b6365"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. A page edit is served without reading Changed (extension-dev.test.ts). Rest unchanged, not re-verified."
+    "note": "Compared the changed words with the code. An integration test covers that a program is told who asks, by Sova and not by the caller. Not tried: a public share. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/session-menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "a160070d444c9313cf476040addeddb4c28289d3c8dcf3c05db4fe6cfd159fdf",
+    "wordsSha256": "18488a502371206c966b0fe348884ee3820e951de51a2a339ca278268dd64720",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "scenarios/session-menu.json",
+        "state": "present",
+        "sha256": "f1029046bce82d63931c2b5c4697011cc18a0781fcd7dd5cd98921d196633f6e"
+      },
+      {
+        "path": "server/extension-offers-menu.test.ts",
+        "state": "present",
+        "sha256": "5507ebe3ea7ebbb88ddd427abf0a24a2b2f8f1cc41deee26a751ae5f4b15e7a1"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
+      },
+      {
+        "path": "shared/extension-offers.ts",
+        "state": "present",
+        "sha256": "fbff34657db542a23f115c974fbcc5c21c5adb0b45a16e3d8a68c5bd460d81e1"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/components/MenuPlace.tsx",
+        "state": "present",
+        "sha256": "8e9641215745d7f24016cfd5c0d23aaa6c69978f21b70220e335c0f6f7430c58"
+      },
+      {
+        "path": "src/components/SessionRowMenu.tsx",
+        "state": "present",
+        "sha256": "d6bc076a61ae055de2f5f5a57ba8130faadcfa1b4579ff70faa5418bceb82a2b"
+      },
+      {
+        "path": "src/lib/menu-place-rule.test.ts",
+        "state": "present",
+        "sha256": "bc77b87db45e1f8b30882c4c0714522b0e5951ecd617a7b3dfc9460f7f5c5a62"
+      },
+      {
+        "path": "src/lib/menu-place.test.ts",
+        "state": "present",
+        "sha256": "6f9d86ce51bd38f6e960bf573d138d07866ee59034dec9ab3a1fd2ea4d3dbbd7"
+      },
+      {
+        "path": "src/lib/menu-place.ts",
+        "state": "present",
+        "sha256": "46d9c07626055ae8dc5c1076c835c9623c46cb34191b81f9998377f0396eaef9"
+      },
+      {
+        "path": "src/lib/session-row-menu.snapshot.json",
+        "state": "present",
+        "sha256": "161a23dbf79e9df7bba04258bf361c006a4b321d4fb01823f20b729c47cb7b85"
+      },
+      {
+        "path": "src/lib/session-row-menu.test.ts",
+        "state": "present",
+        "sha256": "b5e74274f5eab81e476a4a9631ebc2c9cb94dcd6c4816d9f468a3301f66d9664"
+      }
+    ],
+    "note": "Compared the changed words with the code. Unit tests cover both menus and a menu Sova doesn't know. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/session-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "c8403246e78db2289bf10412513bd30a529cbae5c93190341ae28d565b3ddf94",
+    "wordsSha256": "87b034cc723b4263e5432b99cd2ca6e9a8d2a9ca7823baf2a70505756305a4e1",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/edit-ask-browser.test.helper.ts",
+        "state": "present",
+        "sha256": "526a1824049e665e194a12f7f9ffae493fcf7525ddabdd1c8cb7a68d03efbbf3"
+      },
+      {
+        "path": "server/extension-dev-tab-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "99cec9840757267dc3a0171f0163cf5a6df3abcf0e4ed9f202741eeacfe604ee"
+      },
+      {
+        "path": "server/extension-gate.ts",
+        "state": "present",
+        "sha256": "30eed58eca2ef12385b0c9b5f6283ac5fb7d4bf8cc73efb557e3b9d6059599f6"
+      },
+      {
+        "path": "server/extension-update-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f90bbdc2afe81d936f966e2a1cc5d8d5a9664288e63bb3d71b88a15066538ac9"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
+      },
+      {
+        "path": "server/session-tab-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "06790376eaddc7107c4b6c5f66ebcd49421222a5a4dfe0164ca6afecf4ef277e"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
+      },
+      {
+        "path": "shared/extension-offers.ts",
+        "state": "present",
+        "sha256": "fbff34657db542a23f115c974fbcc5c21c5adb0b45a16e3d8a68c5bd460d81e1"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
+      },
+      {
+        "path": "src/components/BranchCautions.tsx",
+        "state": "present",
+        "sha256": "97c60c171b25dfff99f537005df64713c03ac3ebc21451e599b93f03be6534f1"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "35e45540291351b5d56c7d227dd498b46b68d9aae6272ac0dbc06ef684efd8f7"
+      },
+      {
+        "path": "src/components/SessionExtTab.tsx",
+        "state": "present",
+        "sha256": "912a191fd6236fee1c5430686570f6f4ed1d8285ce4ade4b6ac31e0c12a586e4"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793"
+      },
+      {
+        "path": "src/extensions.css",
+        "state": "present",
+        "sha256": "dc55021dc358b31c17d6f394693c965a01cbc7a30958c95166692740f06fff85"
+      },
+      {
+        "path": "src/lib/ext-ask.ts",
+        "state": "present",
+        "sha256": "af41ef395e24b3bfac74f8f8f96dc22a986a4db6146ff5a9f048a3b525ccb7dc"
+      },
+      {
+        "path": "src/lib/ext-tab-id.ts",
+        "state": "present",
+        "sha256": "5643677d14a289524e6604dcfcd5043ba43f371fc6a86386bc3ceb963c4e6ced"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "53eb0bed16c7dd810654661d5952fa8384657db208f6f7c5027321211cf8b0a9"
+      },
+      {
+        "path": "src/lib/ns-ext-tab.ts",
+        "state": "present",
+        "sha256": "3b5bcf8bbf3486818586bdc404e4d16451e8c016d4edc7aa8b7e1937d63cb151"
+      },
+      {
+        "path": "src/lib/open-extension-tab.ts",
+        "state": "present",
+        "sha256": "bc18d112bd5495420db8706377bb33f7d944be4a13ff856c593f7f8c5da0e63d"
+      },
+      {
+        "path": "src/lib/pane-tabs.test.ts",
+        "state": "present",
+        "sha256": "05f7fb592842459c67a93a17668f990a759c24444b8fa63a60bc9d38f6973313"
+      },
+      {
+        "path": "src/lib/pane-tabs.ts",
+        "state": "present",
+        "sha256": "15b9f979652bae81b5527cabd5c555f1a233876661056bd61fbb8ac587ca55dd"
+      },
+      {
+        "path": "src/lib/read-again.ts",
+        "state": "present",
+        "sha256": "7328b5a3f3e0322f4a771378fada99bc1b71df2b512e7b164c0aef64327f7c62"
+      },
+      {
+        "path": "src/lib/session-ext-tab-open.test.ts",
+        "state": "present",
+        "sha256": "9ae4a4b209c6a947314e986fe648ce3f9b7f42140d5e512618a4ae39dbece7a1"
+      },
+      {
+        "path": "src/lib/session-ext-tab-rule.test.ts",
+        "state": "present",
+        "sha256": "147944b6cde56be003b12b8eb7100132e17521a7d760f42c8500b75a7966485a"
+      },
+      {
+        "path": "src/lib/session-ext-tab.browser.test.ts",
+        "state": "present",
+        "sha256": "539f01f25ef95ea1d5684bb787f79924e2a182591d1fc07b35558c0046aa12a5"
+      },
+      {
+        "path": "src/lib/session-ext-tab.ts",
+        "state": "present",
+        "sha256": "5ca86b0ee93c462b7cacc3231fd35a95460931b0f56ea17ef61779300387e70c"
+      },
+      {
+        "path": "src/lib/session-feed.ts",
+        "state": "present",
+        "sha256": "77b402b31b1b3bf1c3c283a6f7e12ea98ff65d0210430d416da5fad2a15d2b93"
+      }
+    ],
+    "note": "Compared the whole text with the code. Browser tests cover the tab, its messages, a kept tab, a late answer, off, hidden, phone width, an archived chat and an update in an open page. Not tried: several panes side by side, a screen reader, a linked computer's chat. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/shown-labels": {
     "by": "the user (Land)",
@@ -1688,30 +3823,135 @@
     ],
     "note": "At 6f80e51e4, compared with the code by reading. A reload clears the place's misses and mute (label-show-page); extension-reloads.browser.test.ts passed."
   },
-  "§app.extensions/trust": {
+  "§app.extensions/tool-address": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "0257f0ddaad599edc93c5ac5c616dae32737a5195e5a1096990d3774890eb5ae",
-    "wordsSha256": "b4de3b256f057428575ccc3e4251a93255346c9f5564ec575df3fe1a3ee53c54",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "e30de347b624a2ef4d26d8a46f652131ded81b40efefabb62d1e47299f33c513",
+    "wordsSha256": "523c8775439b18c1859fddc5159caeb7d9340173d2c298242d165f6c3000c480",
     "files": [
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-tools.ts",
+        "state": "present",
+        "sha256": "19bd7eaa690e54d58fe9403e6e84ab76d9ec4c5c10afc65cd109e99b6d692873"
+      },
+      {
+        "path": "server/auth.ts",
+        "state": "present",
+        "sha256": "af26707608705ce835fd34b86af33d210164bafe6b17a8895d1c08f600d32cfd"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "05b7cf3b6d58e660d7364bfae092abe8fbad27537e210793ff149fa85d59fa4d"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "34eeb62a7ecb5dfc15c113fa9e327050c75ec7e4b255985913b09d42dcf2a2e0"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "aed9a5bba31301f637dfa4c2c34b456d14f1797fc99d04820d586ee50f90e91a"
+      },
+      {
+        "path": "server/command-audit.ts",
+        "state": "present",
+        "sha256": "3a31fd87606b38c3c4f37f630161d38e5370e7d07b7a934133429dae2dc8c470"
+      },
+      {
+        "path": "server/extension-asker.integration.test.ts",
+        "state": "present",
+        "sha256": "79ad3d5f7a8d56048dbee8104ddea9b53f652d2c321fb7b676d2a1acce42b6f8"
+      },
+      {
+        "path": "server/extension-asker.ts",
+        "state": "present",
+        "sha256": "9e68b3d78b758c0233f0dff7628b26ad994d82e0e74fd57067a20a6d1dd54bd7"
+      },
+      {
+        "path": "server/extension-pass-chat.integration.test.ts",
+        "state": "present",
+        "sha256": "95b24faebb88cd9f7599a380f9006047c5c4e7cda5a7c81ebcf2b96ee82f0d22"
+      },
+      {
+        "path": "server/extension-pass-port.ts",
+        "state": "present",
+        "sha256": "99c28bce36994920a4c3103661381535bab82ab1529794f54268be9c903966dc"
+      },
+      {
+        "path": "server/extension-pass.test.ts",
+        "state": "present",
+        "sha256": "7917ad6a0b47c00c4a0d19c1ef66dfed417b7657d00d7e464e67d07e6605e301"
+      },
+      {
+        "path": "server/extension-pass.ts",
+        "state": "present",
+        "sha256": "3cd37b50ccd485260132a0981edf0ab314621509cc40ae3b0d1edb6e723d8521"
+      },
+      {
+        "path": "server/modes/tool-launch.integration.test.ts",
+        "state": "present",
+        "sha256": "d093dbbef5cc5c7623d1fd6748566435e1aaec24fdf3dc399aa6b35f77f159e8"
+      },
+      {
+        "path": "server/modes/tool-launch.ts",
+        "state": "present",
+        "sha256": "117fd66052f8dede1a2054134195b85a929cbdd37dc3ec493f5804897ae5e96d"
+      },
+      {
+        "path": "shared/chat-runtime-wire.ts",
+        "state": "present",
+        "sha256": "fa226d50d2a73b0dccfdfb0cb7e36bbfc93a3da47677923822cd228ec7be87f6"
+      }
+    ],
+    "note": "Compared the whole text with the code. Tests cover that a pass opens only its own extension's address and ends with the process that asked for it, also with real chat processes. Not tried: a team member, a helper of a helper, a public share. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.extensions/trust": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "6d6f3a1e2a5a8640f4f0531da9dbb358262003ed5f10198509022ba3f3ad59dd",
+    "wordsSha256": "2f47a7d78d2267a216fae33de89e82d6662a7054483a5379f386f26983faf010",
+    "files": [
+      {
+        "path": "AGENTS.md",
+        "state": "present",
+        "sha256": "965404d627d8601699c227e36ef6631f8098cbac87a27be7d4948933aa6879f0"
+      },
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
       },
       {
         "path": "server/extension-keys.ts",
         "state": "present",
-        "sha256": "3bbfb54097723b680a22084ee1841d3f9f49f4c8cf051fde7405f3bd3c1b801b"
+        "sha256": "b9e1a5f39fd64d76bffa5d81db7e2acf81124539f367ee60539e017ca2fef22c"
       },
       {
         "path": "src/components/ExtensionView.tsx",
         "state": "present",
-        "sha256": "a47dc6ee702620b691247c15cb16d46a848bfd48094f09650b0b4ecede850be9"
+        "sha256": "35e45540291351b5d56c7d227dd498b46b68d9aae6272ac0dbc06ef684efd8f7"
+      },
+      {
+        "path": "src/components/SessionExtTab.tsx",
+        "state": "present",
+        "sha256": "912a191fd6236fee1c5430686570f6f4ed1d8285ce4ade4b6ac31e0c12a586e4"
+      },
+      {
+        "path": "src/lib/session-ext-tab-rule.test.ts",
+        "state": "present",
+        "sha256": "147944b6cde56be003b12b8eb7100132e17521a7d760f42c8500b75a7966485a"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. The waiver matches the loader's accept path. The rest was not re-verified."
+    "note": "Compared the changed words with the code. A unit test finds every place that shows an extension's page and allows exactly the three named here. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   },
   "§app.extensions/views": {
     "by": "the user (Land)",
@@ -1803,54 +4043,144 @@
     ],
     "note": "At 6f80e51e4, compared with the code by reading. codeStillApproved accepts the edit before a view build. extension-views-changed.integration.test.ts passed for the ordinary case; the build reports seeing a card's view redraw in the mode, not repeated here."
   },
-  "§app/extensions": {
+  "§app.extensions/whole-folder-approval": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "09a7278089539345a99dd6f3bb3affaa314eabc7c61816409b5351cdd5cce9d0",
-    "wordsSha256": "a35bf95674e8101c10c2a6169910cd27943315956b62b40a1b05aca47235f420",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "32023ad0b155e9230512d49a513fbc3ed28e26d4970439d6bd652c38d110b290",
+    "wordsSha256": "f3a00b14000ae75e86711ebc04a2b5f38f04573f7fcd42787082e008f1d1cfd0",
     "files": [
-      {
-        "path": "agents/extensions/overview.md",
-        "state": "present",
-        "sha256": "ee4b238826a9c2266bf6146f71956f462479eb460d65ebc0881ea7a72a2474d1"
-      },
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "41f71022dbf08cc124686249570f7e23cbe19de7ed49dfcd5493ec3ebaa7d265"
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
       },
       {
-        "path": "server/extension-keys.ts",
+        "path": "pi-config/extensions/mode/project-discovery.ts",
         "state": "present",
-        "sha256": "3bbfb54097723b680a22084ee1841d3f9f49f4c8cf051fde7405f3bd3c1b801b"
+        "sha256": "63b7d226f28be1ce87da73f30f6088d105c5ff81442423326ff43843705e9e31"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-format.ts",
+        "state": "present",
+        "sha256": "850581303a8b8bf9b4945e12201f1a9286fac2df5e08be7a02a87a7791a7b86d"
+      },
+      {
+        "path": "server/extension-dev.ts",
+        "state": "present",
+        "sha256": "b8cfd3e6116b8f77d9eaf807f50fa75d8b52e73180acd6af9d271f5a85eaef0a"
+      },
+      {
+        "path": "server/extension-fingerprint.ts",
+        "state": "present",
+        "sha256": "d8e11de6d8c6942ebac601dc2056fc67c1cd564df5901d11f7791d4d56b500ac"
+      },
+      {
+        "path": "server/extension-folder.ts",
+        "state": "present",
+        "sha256": "6bf585b863e483f720b9fc2554bb2ddc10159acfe1eacaf38498b37d159b7290"
+      },
+      {
+        "path": "server/extension-gate.ts",
+        "state": "present",
+        "sha256": "30eed58eca2ef12385b0c9b5f6283ac5fb7d4bf8cc73efb557e3b9d6059599f6"
+      },
+      {
+        "path": "server/extension-loader.integration.test.ts",
+        "state": "present",
+        "sha256": "165533c673a5c0060e2efd133945020d9069ffadf675962bb6f30d612dd79de3"
       },
       {
         "path": "server/extension-loader.ts",
         "state": "present",
-        "sha256": "c025dc0403ff2bc01476056178120972b5e00d98cbd95650957d49475f989c7e"
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
+      },
+      {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "e701312ba402fa5f69c6dda694fdf2f6451b561e58826b452a817bfc163a8605"
+      },
+      {
+        "path": "server/modes/extension-modes-dev.integration.test.ts",
+        "state": "present",
+        "sha256": "8d092abde3bffa10e13867aea161033925348b618a3df5abe1edd3e5177967a0"
+      },
+      {
+        "path": "server/modes/extension-modes.integration.test.ts",
+        "state": "present",
+        "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/extension-modes.ts",
+        "state": "present",
+        "sha256": "8ca0f86fa5aee479d5fd0384e4aa56a564504e4caa3efa10b05d443f86f05be7"
+      },
+      {
+        "path": "src/lib/extensions-screen.test.ts",
+        "state": "present",
+        "sha256": "ba879b97cad1ebcc46a12a83e152245b378d477902a6464aab0d6afe31da598e"
+      },
+      {
+        "path": "src/lib/extensions-screen.ts",
+        "state": "present",
+        "sha256": "f3cf1e152b26c07fbc26c299688760c5b946e6e18055eb933f510ebc083a8ca1"
+      },
+      {
+        "path": "src/lib/extensions-states.test.helper.ts",
+        "state": "present",
+        "sha256": "f250ad1fc0ad49b2ec5a306ad17b1f46260e6edfdd0e936fff3de020d8166217"
+      }
+    ],
+    "note": "Compared the whole text with the code. Integration tests cover links that lead out, files edited to the same size and time, an edit during a call, and what an edit in development mode may not do. Not tried: a slow disk. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. An independent reviewer looked at how a program starts; what was fixed then was checked again, except the last three fixes to the code, which only the main chat read. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app/extensions": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "09a7278089539345a99dd6f3bb3affaa314eabc7c61816409b5351cdd5cce9d0",
+    "wordsSha256": "4047b73c25771e287953dadb103d84ce84cfb2e747422e8dfb29b2eac9ed781a",
+    "files": [
+      {
+        "path": "agents/extensions/overview.md",
+        "state": "present",
+        "sha256": "e29f1c982ee13364f4d94a7a356bf20025e302d7172aabc8fc9f499d49e44e17"
+      },
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "b77adbba861aa4f2cf9f40066a0430eab8fac4427d5fb3813570f240428642c8"
+      },
+      {
+        "path": "server/extension-keys.ts",
+        "state": "present",
+        "sha256": "b9e1a5f39fd64d76bffa5d81db7e2acf81124539f367ee60539e017ca2fef22c"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "b37311d39e1955bc404aac0bbfd8ca489db3a49e90ddc546c36a5fb95d747eb1"
       },
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "7beea8fc9a92e43369c8e2d19fb1ef4ef2584c4b514eef461305fd49a3cac4cb"
+        "sha256": "b53c9a6f3249f78a41e77c242804415e804969993ce102a5e2b54ee854111443"
       },
       {
         "path": "shared/extension-contract.ts",
         "state": "present",
-        "sha256": "5b3a443edb886f37cd1294cb7b465f7a8d4c530eb8a7473e4fa51d84eedea226"
+        "sha256": "8db96ba0ba9aa462216fa59c817502c4f488fad55d8ed053c432ef2762674667"
       },
       {
         "path": "shared/extension-offers.ts",
         "state": "present",
-        "sha256": "d2750ae376d41b7e8515e69f33ea865978e731b5f6d23c420db2bbe88bd92e48"
+        "sha256": "fbff34657db542a23f115c974fbcc5c21c5adb0b45a16e3d8a68c5bd460d81e1"
       },
       {
         "path": "src/components/ExtensionView.tsx",
         "state": "present",
-        "sha256": "a47dc6ee702620b691247c15cb16d46a848bfd48094f09650b0b4ecede850be9"
+        "sha256": "35e45540291351b5d56c7d227dd498b46b68d9aae6272ac0dbc06ef684efd8f7"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. One pointer sentence to development mode; the rest was not re-verified."
+    "note": "Compared the changed words with the code. No version number is named here any more. An independent reviewer looked at development mode together with approvals, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
   }
 }

@@ -54,7 +54,8 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
   chat/                 meta.json (title, Sova name, alias, tags, group, archive mark, scratch mark, origin) ·
                         seen.json (last seen) ·
                         signals.json (signals, outcomes, worker checks, triage, follow-ups) ·
-                        memory/ · attachments/ · cards/ · offers/
+                        memory/ · attachments/ · cards/ · offers/ ·
+                        edits/ (edits an extension refused or didn't check, §app.extensions/edit-refused)
   sessions/             <ts>_<id>.jsonl: every conversation of the chat, side by side
   workers/<id>.json     the server's record of each worker
   teams/<lead id>/      the mailbox of the teams the chat, or one of its helpers, leads

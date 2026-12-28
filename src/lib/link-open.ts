@@ -13,14 +13,16 @@
 import { isLoopbackHost } from "../../shared/loopback-host";
 import { inPeerChat, routeHere } from "./link-networks";
 import type { LinkRoute } from "./link-reach";
+import { outsideSova } from "./outside-sova";
 import { announce, toast } from "./ui-state";
 
 /** Sova's app window on this computer: a loopback page that isn't a browser tab. No way to ask (`matches` null): a tab. */
 export const isAppWindowOf = (hostname: string, matches: ((query: string) => boolean) | null): boolean =>
   isLoopbackHost(hostname) && !!matches && !matches("(display-mode: browser)");
 
+/** Never on an extension's page, wherever it is shown: only Sova's own page may hand a link over, so there a link is an ordinary new tab. */
 export const isAppWindow = (): boolean =>
-  typeof window !== "undefined" && isAppWindowOf(location.hostname, typeof window.matchMedia === "function" ? (q) => window.matchMedia(q).matches : null);
+  !outsideSova() && typeof window !== "undefined" && isAppWindowOf(location.hostname, typeof window.matchMedia === "function" ? (q) => window.matchMedia(q).matches : null);
 
 /** The little of an anchor the rule reads. */
 export interface AnchorLike {
@@ -111,13 +113,15 @@ const peerAt = (a: unknown): boolean => typeof (a as Element | null)?.closest ==
  * The window's one listener for outside-link clicks. In Sova's app window it hands each to the browser;
  * anywhere else it takes only a link whose working address differs from what is written (a phone on
  * Tailscale or a trusted network, or main Sova's own link, which opens in the Sova the page is in) and
- * opens that instead. Installed once.
+ * opens that instead. Installed once. The drawing module (src/drawing/drawing.tsx) puts it on the element it draws
+ * into instead: the other links of an extension's page are its own.
  */
-export function installOutsideLinkClicks(win: Window = window, routeOf: RouteOf = routeHere): void {
-  const w = win as Window & { __sovaOutsideLinks?: true };
+export function installOutsideLinkClicks(win: Pick<Window, "addEventListener"> | HTMLElement = window, routeOf: RouteOf = routeHere): void {
+  const w = win as { __sovaOutsideLinks?: true };
   if (w.__sovaOutsideLinks) return;
   w.__sovaOutsideLinks = true;
-  const onClick = (e: MouseEvent) => {
+  const onClick = (event: Event) => {
+    const e = event as MouseEvent;
     // Bubbling on the window, last: a click a gesture's echo or an in-app handler already took stays taken.
     if (!e.isTrusted || e.defaultPrevented || e.altKey) return;
     if (e.type === "click" ? e.button !== 0 : e.button !== 1) return;

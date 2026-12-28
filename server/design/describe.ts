@@ -227,6 +227,16 @@ function hiddenSpec(parent: DesignParent, workerId: string, model: string, syste
   return { kind: DESCRIBER_WORKER_KIND, parent: { sessionId: parent.sessionId, path: parent.path, workerId }, cwd: readDesigns(parent.sessionId).cwd ?? agentRoot(), model, thinking: "low", builtins: [], extensions: loaded.extensions, flags: loaded.flags ?? {}, appendSystemPrompt: system, env: {}, agentDir: null, lowered: true };
 }
 
+/** The hidden sessions at work, by chat id: each one's quiet time started afresh. */
+const atWork = new Map<string, () => void>();
+/** A session says it is thinking (its chat process's own sign, never on the worker feed): a sign of life. False when it
+    is none of these. */
+export function describerThinks(chatId: string): boolean {
+  const heard = atWork.get(chatId);
+  heard?.();
+  return !!heard;
+}
+
 /** Start a hidden session and hear how its turn ends. Its file lives in the chat's design folder and goes with it. */
 async function runHidden(host: WorkerHost, parent: DesignParent, a: { workerId: string; model: string; system: string; task: string; images: NonNullable<WorkerStart["images"]> }): Promise<HiddenRun> {
   const ref = await host.start({ key: `${DESCRIBER_WORKER_KIND}:${parent.sessionId}:${a.workerId}`, spec: hiddenSpec(parent, a.workerId, a.model, a.system), session: { new: { dir: join(designDirOf(parent.sessionId), "describers") } }, task: a.task, images: a.images });
@@ -236,6 +246,7 @@ async function runHidden(host: WorkerHost, parent: DesignParent, a: { workerId: 
   let off: () => void = () => {};
   const done = (why: string | null): void => {
     clearTimeout(quiet);
+    atWork.delete(ref.chatId);
     off();
     finish(why);
   };
@@ -245,6 +256,7 @@ async function runHidden(host: WorkerHost, parent: DesignParent, a: { workerId: 
     quiet.unref?.();
   };
   heard();
+  atWork.set(ref.chatId, heard);
   off = host.watch(ref.chatId, null, (f: WorkerFeedFrame) => {
     if (f.t === "event" || (f.t === "state" && f.state.status === "running")) heard();
     if (f.t === "state" && f.state.lastSettled) {

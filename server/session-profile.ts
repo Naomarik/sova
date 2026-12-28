@@ -47,6 +47,7 @@ export function profileField(d: ProfileEntryData | null | undefined): SessionPro
     ...(p.custom ? {} : { source: sourceOf(p) }),
     ...(p.project ? { project: p.project } : {}),
     ...(p.projectName ? { projectName: p.projectName } : {}),
+    ...(p.extension ? { extension: p.extension } : {}),
     ...(p.custom ? { custom: true as const } : {}),
     ...(!p.custom && isCapabilityNeutral(p) ? { neutral: true as const } : {}),
     ...(d?.by ? { by: d.by } : {}),

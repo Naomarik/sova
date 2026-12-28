@@ -355,7 +355,8 @@ export function mcpExtension(hooks: McpExtensionHooks): { name: string; factory:
         const prepared = await prepareSessionCommand(
           { agentDir: agentRoot(), cwd: at, sessionId, ...(sandbox.scope?.worktreeRoots ? { worktreeRoots: sandbox.scope.worktreeRoots } : {}), ...(sandbox.scope?.parent ? { parent: sandbox.scope.parent as ParentScope } : {}) },
           argv,
-          { env: ready.entry.env ?? {} },
+          // Its environment, its saved secrets too, on an fd (StdioServer writes it): never on the runner's command line.
+          { env: ready.entry.env ?? {}, secretFd: 3, envOnFd: true },
         );
         if (!prepared.ok) throw new Error(`the sandbox can't run it: ${prepared.error}`);
         return { ...confinedLaunch(prepared.value, argv, ready.entry.env), sandboxed: true, cwd: at, values: ready.values };

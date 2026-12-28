@@ -338,7 +338,7 @@ export interface ProfileSaveRequest {
 export type ProfileWriteAnswer = ProfilesListing & { savedKey?: string };
 
 /** The profile a session keeps: the whole profile plus where it came from. */
-export type SnapshotProfile = Profile & { source?: ProfileSource; project?: string; projectName?: string; builtin?: boolean; custom?: boolean };
+export type SnapshotProfile = Profile & { source?: ProfileSource; project?: string; projectName?: string; builtin?: boolean; custom?: boolean; /** A check chat's extension, by id (shared/quiet-chats.ts); only Sova's own start writes it. */ extension?: string };
 
 /** `customType` of the session's own profile entry (whole snapshot, newest on the branch wins). */
 export const PROFILE_ENTRY = "sova-profile";

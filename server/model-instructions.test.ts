@@ -122,7 +122,7 @@ describe("a value the save can't take is refused whole", () => {
     const most = "x".repeat(8000);
     assert.equal((await put({ [A]: { main: most, subagents: most } })).status, 200);
     assert.equal(mainTextFor(A), most);
-    for (const [field, words] of [["main", "Main chat"], ["subagents", "Subagents"]] as const)
+    for (const [field, words] of [["main", "Main chat"], ["subagents", "Workers"]] as const)
       assert.deepEqual(await put({ [A]: { [field]: `${most}x` } }), { status: 400, body: { error: `${A}'s ${words} instructions can be at most 8,000 characters.` } });
   });
 
@@ -139,7 +139,7 @@ describe("a value the save can't take is refused whole", () => {
     ["an unknown field", `{"models": {${good}, "${A}": {"mian": "x"}}}`, new RegExp(`^${A} has no "mian"`)],
     ["a prototype field", `{"models": {${good}, "${A}": {"__proto__": {"main": "x"}}}}`, new RegExp(`^${A} has no "__proto__"`)],
     ["a number for a text", `{"models": {${good}, "${A}": {"main": 3}}}`, new RegExp(`^${A}'s Main chat instructions must be text`)],
-    ["null for a text", `{"models": {${good}, "${A}": {"subagents": null}}}`, new RegExp(`^${A}'s Subagents instructions must be text`)],
+    ["null for a text", `{"models": {${good}, "${A}": {"subagents": null}}}`, new RegExp(`^${A}'s Workers instructions must be text`)],
     ...["", "gpt-5.2", "__proto__", "constructor", "toString"].map(
       (ref): [string, string, RegExp] => [`the model ${JSON.stringify(ref)}`, `{"models": {${good}, ${JSON.stringify(ref)}: {"main": "x"}}}`, /isn't a model/],
     ),
@@ -217,7 +217,7 @@ test("a refusal names a Fireworks model as a person reads it; what is saved and 
   const US = "fireworks/accounts/fireworks/routers/glm-5p3-us";
   for (const [entry, error] of [
     [{ main: "x".repeat(8_001) }, "GLM 5.3 (US)'s Main chat instructions can be at most 8,000 characters."],
-    [{ subagents: 3 }, "GLM 5.3 (US)'s Subagents instructions must be text."],
+    [{ subagents: 3 }, "GLM 5.3 (US)'s Workers instructions must be text."],
     [{ style: "x" }, 'GLM 5.3 (US) has no "style" instructions; there are only main and subagents.'],
     ["text", "GLM 5.3 (US)'s instructions must be { main, subagents }, each a text."],
   ] as [unknown, string][]) assert.deepEqual(await put({ [US]: entry } as never), { status: 400, body: { error } });

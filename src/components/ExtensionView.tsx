@@ -18,6 +18,7 @@ import { ListTopContext } from "../lib/list-top-door";
 import { listTopOff, listTopPolicy } from "../lib/list-top-page";
 import { cardLineMuted, cardLineOff, cardPolicy } from "../lib/card-place";
 import { nsTabMuted, nsTabOff, nsTabPolicy } from "../lib/ns-ext-tab";
+import { sessionTabMuted, sessionTabOff, sessionTabPolicy } from "../lib/session-ext-tab";
 import { labelShowMuted, labelShowOff, labelShowPolicy } from "../lib/label-show-page";
 import { Icon } from "./ui";
 import { BUSY_RESULT, type StartRequest, type StartResult, startResultMessage, waitForStartAck } from "../lib/start-session";
@@ -285,6 +286,9 @@ export function ExtensionView(props: {
                 <Show when={offersPlace(info().offers, "new-session") && !nsTabOff(info().id) && nsTabMuted(info().id)}>
                   <span>Hidden in New Session until you reload: what it sent broke Sova's rules for it.</span>
                 </Show>
+                <Show when={offersPlace(info().offers, "session-tab") && !sessionTabOff(info().id) && sessionTabMuted(info().id)}>
+                  <span>Hidden in the session pane until you reload: what it sent broke Sova's rules for it.</span>
+                </Show>
                 <Show when={offersPlace(info().offers, "labels") && !labelShowOff(info().id) && labelShowMuted(info().id)}>
                   <span>Its labels are hidden on sessions until you reload: what it sent broke Sova's rules for them.</span>
                 </Show>
@@ -339,6 +343,12 @@ export function ExtensionView(props: {
         <Show when={offersPlace(props.info?.offers, "new-session")}>
           <button type="button" class="button button-sm button-ghost" onClick={() => nsTabPolicy.setOff(props.id, !nsTabOff(props.id))}>
             {nsTabOff(props.id) ? "Show in New Session" : "Hide in New Session"}
+          </button>
+        </Show>
+        {/* The same switch for its tab in the session pane (lib/session-ext-tab), only for one that adds one. */}
+        <Show when={offersPlace(props.info?.offers, "session-tab")}>
+          <button type="button" class="button button-sm button-ghost" onClick={() => sessionTabPolicy.setOff(props.id, !sessionTabOff(props.id))}>
+            {sessionTabOff(props.id) ? "Show in Session Pane" : "Hide in Session Pane"}
           </button>
         </Show>
         {/* Its transcript cards' trust (§chat.transcript-cards/trust), only for one that declares cards. */}

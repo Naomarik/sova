@@ -4,7 +4,8 @@
 pi's sandbox extension (`pi-config/extensions/sandbox`) confines what an agent's **tools** do to
 the machine: the `bash` tool runs inside an OS sandbox, and the file tools (`read`, `write`,
 `edit`, `ls`, `find`, `grep`) check every path against the same policy. In a Sova chat, a command
-you run from the message box in shell mode is confined as its `bash` is (§chat.shell-mode/running).
+you run from the message box in shell mode is confined as its `bash` is
+(§chat.shell-mode/running), and a mode's own tools run confined too (§chat.sandbox/mode-tools).
 The agent process itself
 is not confined; the server and every worker keep their own state writable. Each
 session's sandbox is in one of three states, **Off**, **Subagents only** or **On**
@@ -442,6 +443,8 @@ A Claude Code worker is a pi worker on the Claude Code provider
 no built-in tools, and every tool it calls is pi's, confined per call like any pi worker's. The
 same holds for a session whose model is Claude (the chat provider).
 
+The tools of the modes a worker gets run under its confinement too (§chat.sandbox/mode-tools).
+
 A worker's MCP servers (§app.mcp/who-gets) follow §app.mcp/sandbox: a worker under the session's
 sandbox runs its command servers inside it and has no address servers, and a worker under write-only
 confinement runs its command servers under that same confinement.
@@ -452,6 +455,42 @@ Any worker whose enforcement is `partial` refuses to start unattended unless the
 Every worker, confined or not and at any depth, shares the top-level chat's shared folder
 (§chat.sandbox/shared-folder): a confined one gets it as a writable root whatever else its scope
 is narrowed to.
+
+## §chat.sandbox/mode-tools — A mode's tools run inside the sandbox
+
+A tool a mode brings (§chat.mode-menu/project-modes: a project's, yours or an extension's) runs in a confined chat or
+worker under that same confinement, as a `bash` command there would, but for its temporary folder (below). It is never refused for the sandbox, and never
+runs outside it.
+
+- **Under On,** in the chat and in its workers: the filesystem, hidden paths, network and environment of
+  §chat.sandbox/what-on-enforces, or the worker's narrower scope, plus the tool's own `SOVA_` variables. It reads
+  its mode's folder like any other, and writes only where the sandbox lets `bash` write.
+- **In a write-only worker** (§chat.worktrees/workers), ordinary helpers in a tracked worktree among them: it writes
+  only where that worker can, with the host's network, as the worker's own commands do.
+- **Its temporary folder is its own.** Wherever it is confined, each call gets an empty one, `/tmp` on Linux and `$TMPDIR` anywhere, which
+  goes when the call ends. It isn't the one `bash` has there, so neither finds a file the other left in it: a file
+  passed between them belongs in the chat's folder.
+- **When the sandbox can't run,** the tool runs nothing and says so, as every confined tool does
+  (§chat.sandbox/fail-closed). The sandbox's own checks run at every call.
+- **Its files are looked at twice.** Once when the call comes, and again when the sandbox is ready, right before the program starts:
+  if the mode's files, or its extension's, are no longer what you approved by then, nothing runs and the call says so.
+- **When it can't be told whether it ran.** Output that reads like the sandbox's own runner failing proves nothing, since a tool
+  can print the same. Such a call counts as failed, keeps its exit code and output, and says that the tool may also have run, in part
+  or in full, so check what it changed before calling it again. It never says the tool didn't run.
+- **Its time limit** starts once the sandbox is ready. Past it, everything the tool started is killed at once, without the 2
+  seconds an unconfined tool gets to finish. What the sandbox refused is said after the tool's error output.
+- **A tool that needs its extension's program** (§app.extensions/tool-address) reaches it from an unconfined chat or
+  worker and from a write-only worker. Under On it can't: every host port is cut off, Sova's included. It is given no
+  address there. When a tool of an extension that has a program exits non-zero, times out or can't start there (a sandbox that
+  can't start included), its result ends with "This chat's sandbox is on, so its tools can't reach the extension's program. If that is why this
+  failed, ask the user to turn the sandbox off." No other tool's result gets that line.
+- **Why a write-only worker may reach it,** when an address MCP server stays off there (§app.mcp/sandbox): you
+  approved this extension and its mode, the address leads only to that one extension, and Sova tells its program
+  that a helper is asking.
+- **Commands and hooks** of a mode still run nothing while the chat's sandbox is On
+  (§chat.mode-menu/project-mode-commands, §chat.mode-menu/project-mode-hooks).
+- **No modes, no tools.** A worker on its worktree's own agent dir gets no project, personal or extension mode, as
+  before (§chat.worktrees/worktree-config), and the authors' guide says so.
 
 ## §chat.sandbox/shared-folder — The chat's shared folder
 

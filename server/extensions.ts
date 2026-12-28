@@ -13,18 +13,20 @@ import { declaredCommands, offersOf } from "../shared/extension-offers";
 import { extCommandsFrom, extOverseerKeys, type ExtCommandEntry } from "../shared/commands-ext";
 import { EXTENSION_CONTRACT } from "../shared/extension-contract";
 import { stateRoot } from "./state-root";
+import { type AskMoment, ASKER_HEADER, askMomentsOf, SOVA_ASKS } from "../shared/extension-asks";
 import { contractTooNew, parseContract } from "../shared/extension-loader";
-import { approvalOf, codeReadingOf, entryHash, trustDecided } from "./extension-gate";
+import { approvalOf, codeReadingOf, entryApproved, entryHash, trustDecided, versionMark } from "./extension-gate";
 import { devLineOf, devRecordFor, setListedFolder } from "./extension-dev";
+import { contractWords, EXTENSION_ID_RE, plainTitle, TITLE_MAX, validExtensionId } from "./extension-folder";
 import { viewOffersOf } from "./extension-views";
 import { isExtensionKey, sovaToken } from "./auth";
 import { inForce } from "../shared/settings/in-force";
 import type { InForceOf } from "../shared/settings-kit/read-point";
 import { EXTENSIONS } from "../shared/settings/extensions";
 
-export const contractWords = (): string => `1.${EXTENSION_CONTRACT}`;
+export { contractWords, EXTENSION_ID_RE, plainTitle, TITLE_MAX, validExtensionId };
 
-// The generic extension host (ext-contract-v1.26: the chat labels it names shown on session rows and in the open session's header, `screens: ["labels"]`, v1.26; controls at the top of the session list and `slow` on a health check that timed out, v1.25; logins reserved for groups of computers, v1.24; a tab in New Session and the messages that start a session from it or the page, v1.23; chat labels, the list place's people and who typed each message, v1.22; an extension that reads chats, its `chat` events and a chat's usage, v1.21; the folder, the list Sova writes and the program it runs,
+// The generic extension host (ext-contract-v1.34: what it says of a finished branch, `asks: ["ready"]`, server/ready-ask.ts, v1.34; quiet check chats started with its key, server/check-chats-routes.ts, v1.33; the moments at which Sova asks it something, `asks`, shared/extension-asks.ts, v1.32; the minor modes it brings, `modes`, server/modes/extension-modes.ts, v1.30; rows in the message box's + menu, a command's `menu: "composer"`, src/lib/plus-menu.ts, v1.29; Sova's text and drawings on its page, `/design/drawing.js`, src/drawing/drawing.tsx, v1.28; a tab in the session pane, `screens: ["session-tab"]`, src/lib/session-ext-tab.ts, and an extension asking for a place to be read again, server/extension-read-again.ts, v1.27; the chat labels it names shown on session rows and in the open session's header, `screens: ["labels"]`, v1.26; controls at the top of the session list and `slow` on a health check that timed out, v1.25; logins reserved for groups of computers, v1.24; a tab in New Session and the messages that start a session from it or the page, v1.23; chat labels, the list place's people and who typed each message, v1.22; an extension that reads chats, its `chat` events and a chat's usage, v1.21; the folder, the list Sova writes and the program it runs,
 // server/extension-loader.ts, v1.20; v1.15 plus each backend's own key, server/extension-keys.ts, and a command's optional `menu` key, src/lib/menu-place.ts, v1.16; card types and drawing kinds in chat transcripts, server/extension-views.ts, v1.17; a command's `overseer`, `description` and `job` keys, §app.overseer/extension-commands, v1.18). An extension is a static UI (`dist`) plus a
 // loopback HTTP backend (`api`), each optional, named in a manifest Settings → Extensions writes (a hand
 // edit waits for approval). Everything that acts reads the active entries; only that screen reads every entry.
@@ -45,9 +47,6 @@ export interface ExtensionEntry {
   changed?: true;
 }
 
-export const EXTENSION_ID_RE = /^[A-Za-z0-9._-]+$/;
-/** An id that can name a unit and a folder: never a path. */
-export const validExtensionId = (id: string): boolean => EXTENSION_ID_RE.test(id) && id !== "." && id !== "..";
 /** An icon name becomes a `url(/icons/<name>.svg)` in a style attribute: nothing but a plain name. */
 const ICON_RE = /^[a-z0-9-]+$/;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
@@ -87,17 +86,11 @@ function checkApi(api: unknown): string | null {
   return null;
 }
 
-/** An extension's title, at most this many characters. */
-export const TITLE_MAX = 80;
-/** One line, no control character (U+2028/U+2029 and NEL among them), at most TITLE_MAX: it is written
-    into the Overseer's prompt and into lines Sova writes around an extension's text. */
-export const plainTitle = (t: string): boolean => t.length <= TITLE_MAX && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(t);
-
 /** One manifest record → an entry, or the reason it is dropped. Unknown keys are ignored. `offers`
     is what its `commands` and `screens` validly declare (shared/extension-offers.ts), absent when
     nothing; it is kept apart from the entry, which is also what the mesh publishes to peers, so
     only this host's own list ever carries it. */
-export function validateExtension(raw: unknown): { entry: ExtensionEntry; offers?: ExtensionOffers } | { error: string } {
+export function validateExtension(raw: unknown): { entry: ExtensionEntry; offers?: ExtensionOffers; moments?: AskMoment[] } | { error: string } {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { error: "entry is not an object" };
   const r = raw as Record<string, unknown>;
   if (typeof r.id !== "string" || !validExtensionId(r.id)) {
@@ -121,9 +114,10 @@ export function validateExtension(raw: unknown): { entry: ExtensionEntry; offers
   const { offers: base, dropped } = offersOf(r.id, r);
   // Its card types and drawing kinds (v1.17), each checked on its own against its dist.
   const views = viewOffersOf(entry, r);
-  for (const why of [...dropped, ...views.dropped]) warnOnce(`${r.id}: left out ${why}`);
+  const asked = askMomentsOf(r);
+  for (const why of [...dropped, ...views.dropped, ...asked.dropped]) warnOnce(`${r.id}: left out ${why}`);
   const offers = base || views.offers.cards || views.offers.drawings ? { ...(base ?? {}), ...views.offers } : null;
-  return offers ? { entry, offers } : { entry };
+  return { entry, ...(offers ? { offers } : {}), ...(asked.moments.length ? { moments: asked.moments } : {}) };
 }
 
 /** The active entries, in manifest order. A missing file is no extensions; a malformed
@@ -203,7 +197,7 @@ export function installedIdsForKeys(): string[] | null {
   return manifestEntries()?.map((m) => m.entry.id) ?? null;
 }
 
-type Valid = { entry: ExtensionEntry; offers?: ExtensionOffers; commands?: unknown; folder?: unknown };
+type Valid = { entry: ExtensionEntry; offers?: ExtensionOffers; moments?: AskMoment[]; commands?: unknown; folder?: unknown };
 
 /** Where one entry on the list stands. `active`: everything that acts reads it. */
 export type ListedState = "not-usable" | "folder-not-found" | "needs-newer" | "waiting" | "changed" | "off" | "on";
@@ -283,7 +277,7 @@ function stateOf(raw: Record<string, unknown>, id: string): Pick<ListedExtension
     const approval = approvalOf(id);
     if (!approval) return { state: "waiting", active: false };
     // An edited record is no longer what you approved: its new declarations and address never go live.
-    if (approval.entry !== entryHash(raw)) return { state: "waiting", active: false, approvedBefore: true };
+    if (!entryApproved(approval, entryHash(raw))) return { state: "waiting", active: false, approvedBefore: true };
     if (reading?.code !== undefined && reading.code !== approval.code) return { state: "changed", active: !off };
   }
   return off ? { state: "off", active: false } : { state: "on", active: true };
@@ -407,7 +401,7 @@ async function probe(entry: ExtensionEntry): Promise<Health> {
   // No program: nothing to ask.
   if (!entry.api) return { status: "ok" };
   try {
-    const res = await fetch(`${entry.api}/api/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
+    const res = await fetch(`${entry.api}/api/health`, { headers: { ...SOVA_ASKS }, signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
     await res.body?.cancel();
     return res.ok ? { status: "ok" } : { status: "down", error: `health check answered HTTP ${res.status}` };
   } catch (err) {
@@ -415,7 +409,27 @@ async function probe(entry: ExtensionEntry): Promise<Health> {
   }
 }
 
+/** Programs being stopped so that the version just approved can start, and by how many approvals at once. */
+const replacing = new Map<string, number>();
+/**
+ * An approved version's program takes the old one's place: until the returned function is called, this extension reads as
+ * not answering. So a page never takes the old program's answer for the new version's.
+ */
+export function replacingProgram(id: string): () => void {
+  replacing.set(id, (replacing.get(id) ?? 0) + 1);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    const left = replacing.get(id)! - 1;
+    if (left) replacing.set(id, left);
+    else replacing.delete(id);
+    clearHealthOf(id);
+  };
+}
+
 function health(entry: ExtensionEntry): Promise<Health> {
+  if (replacing.has(entry.id)) return Promise.resolve({ status: "down", error: "its new version is starting" });
   const key = `${entry.id}\n${entry.api}`;
   const hit = healthCache.get(key);
   if (hit && Date.now() - hit.at < HEALTH_TTL_MS) return hit.health;
@@ -434,7 +448,10 @@ export const clearHealthOf = (id: string): void => {
 export async function listExtensions(): Promise<ExtensionInfo[]> {
   const local = await Promise.all(
     readManifest().map(async ({ entry: e, offers, folder }) => {
+      // Read with the list, before the wait: a version approved meanwhile isn't said of the old one's health.
+      const version = process.env.SOVA_EXTENSIONS_FILE ? undefined : versionMark(e.id);
       const info: ExtensionInfo = { id: e.id, title: e.title, ...(await health(e)) };
+      if (version) info.version = version;
       if (e.description) info.description = e.description;
       if (e.icon) info.icon = e.icon;
       if (offers) info.offers = offers;
@@ -557,10 +574,20 @@ const AUTH_COOKIE_RE = /^sova_token(_|$)/;
  * never hands a backend the secret that marks a request as the Overseer's.
  */
 export const OVERSEER_PROXY_HEADERS = ["x-sova-overseer", "x-sova-overseer-card"] as const;
+/** What a card's press or view command carries in-process (server/extension-sender.ts CARD_SENDER_HEADER, CARD_RUN_HEADER):
+    both hold a secret that would let a backend send under any name, so neither reaches one. */
+export const CARD_PROXY_HEADERS = ["x-sova-card-sender", "x-sova-card-run"] as const;
+
+/** Drop what the caller sent under that name, `_` for `-` included: a CGI-style backend reads both as one variable. */
+function setAsker(headers: Headers, asker: string): void {
+  for (const name of [...headers.keys()]) if (name.toLowerCase().replaceAll("_", "-") === ASKER_HEADER) headers.delete(name);
+  headers.set(ASKER_HEADER, asker);
+}
+
 export function stripSovaCredentials(headers: Headers): void {
   headers.delete("x-sova-token");
   headers.delete("x-sova-caller"); // a chat's key (§app.command-audit/keys) never reaches a backend
-  for (const h of OVERSEER_PROXY_HEADERS) headers.delete(h);
+  for (const h of [...OVERSEER_PROXY_HEADERS, ...CARD_PROXY_HEADERS]) headers.delete(h);
   const authorization = headers.get("authorization");
   // The token, or any extension's key (§app.extensions/backend-key): one backend never gets another's.
   if (authorization !== null && (authorization.includes(sovaToken()) || authorization.split(/[\s,]+/).some(isExtensionKey))) headers.delete("authorization");
@@ -582,7 +609,7 @@ export function stripSovaCredentials(headers: Headers): void {
  * that can't be reached is a 502. Node's fetch gives up connecting after 10 s; there is no read
  * timeout of ours, so a streamed body runs as long as the backend keeps it open.
  */
-export async function proxyExtension(c: Context, entry: ExtensionEntry, tail: string): Promise<Response> {
+export async function proxyExtension(c: Context, entry: ExtensionEntry, tail: string, asker: string): Promise<Response> {
   if (!entry.api) return c.json({ error: "This extension has no program" }, 404);
   const incoming = new URL(c.req.url);
   const headers = new Headers(c.req.raw.headers);
@@ -592,6 +619,7 @@ export async function proxyExtension(c: Context, entry: ExtensionEntry, tail: st
   stripSovaCredentials(headers);
   if (host) headers.set("X-Forwarded-Host", host);
   headers.set("X-Sova-Origin", sovaOrigin());
+  setAsker(headers, asker);
   try {
     return await proxy(`${entry.api}${tail}${incoming.search}`, { raw: c.req.raw, headers });
   } catch (err) {
@@ -645,7 +673,7 @@ function mirrorClose(to: WebSocket, code: number, reason: Buffer): void {
  * backend that is down answers the browser with a 502 and no WebSocket ever opens. Frames pass
  * both ways untouched (text stays text, binary stays binary).
  */
-export function upgradeExtensionSocket(req: IncomingMessage, socket: Duplex, head: Buffer, id: string, tail: string, search: string): void {
+export function upgradeExtensionSocket(req: IncomingMessage, socket: Duplex, head: Buffer, id: string, tail: string, search: string, asker: string): void {
   const entry = findExtension(id);
   if (!entry) {
     refuse(socket, 404, { error: "Unknown extension" });
@@ -655,7 +683,7 @@ export function upgradeExtensionSocket(req: IncomingMessage, socket: Duplex, hea
     refuse(socket, 404, { error: "This extension has no program" });
     return;
   }
-  const headers: Record<string, string> = { "X-Sova-Origin": sovaOrigin() };
+  const headers: Record<string, string> = { "X-Sova-Origin": sovaOrigin(), [ASKER_HEADER]: asker };
   if (req.headers.host) headers["X-Forwarded-Host"] = req.headers.host;
   proxySocket(req, socket, head, extensionSocketUrl({ ...entry, api: entry.api }, tail, search), headers, {
     onError: (err) => {

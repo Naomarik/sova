@@ -37,6 +37,11 @@ export function trustValueOf(info: ExtensionsInstalled): Record<string, unknown>
   return Object.fromEntries(info.rows.flatMap((r) => (r.linkTrust === true ? [[r.key, true] as const] : [])));
 }
 
+/** The rows not let refuse edits: what the form's read holds for `extensions.edits`. */
+export function editsValueOf(info: ExtensionsInstalled): Record<string, unknown> {
+  return Object.fromEntries(info.rows.flatMap((r) => (r.edits === false ? [[r.key, true] as const] : [])));
+}
+
 /** The rows in Development mode: what the form's read holds for `extensions.dev-mode`. */
 export function devValueOf(info: ExtensionsInstalled): Record<string, unknown> {
   return Object.fromEntries(info.rows.flatMap((r) => (r.dev?.on ? [[r.key, true] as const] : [])));
@@ -53,6 +58,7 @@ export function trustInForceOf(info: ExtensionsInstalled): InForce<Record<string
 export const valuesOf = (info: ExtensionsInstalled): Values<Ids> => ({
   "extensions.installed": installedValueOf(info),
   "extensions.link-trust": trustValueOf(info),
+  "extensions.edits": editsValueOf(info),
   "extensions.dev-mode": devValueOf(info),
 });
 const readOf = (info: ExtensionsInstalled): FormRead<Ids> => ({ values: valuesOf(info), inForce: { "extensions.link-trust": trustInForceOf(info) } });
@@ -78,9 +84,10 @@ async function read(t: Transport): Promise<FormRead<Ids>> {
 }
 
 /**
- * One immediate write of the screen's three composites: each extension whose switch changed is turned on or off
+ * One immediate write of the screen's composites: each extension whose switch changed is turned on or off
  * (POST /api/extensions/:id/on|off), each whose link trust changed is set (POST /api/extensions/:id/link-trust
- * { on }) and each whose Development mode changed too (POST /api/extensions/:id/dev { on }), then the list is read again and its answer is the form's new saved state. A refusal stops there, in the
+ * { on }), each whose say over edits changed is set (POST /api/extensions/:id/edits { on }) and each whose Development mode
+ * changed too (POST /api/extensions/:id/dev { on }), then the list is read again and its answer is the form's new saved state. A refusal stops there, in the
  * server's words, naming the setting it belonged to and whether an earlier press of this write had landed.
  */
 async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
@@ -92,6 +99,11 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
     ...trustChanges(next["extensions.link-trust"], fresh.values["extensions.link-trust"]).map((c) => ({
       setting: "extensions.link-trust" as const,
       run: () => route<unknown>(t, extPath(c.id, "/link-trust"), { method: "POST", body: { on: c.on } }),
+    })),
+    // The value holds the ones switched off.
+    ...trustChanges(next["extensions.edits"], fresh.values["extensions.edits"]).map((c) => ({
+      setting: "extensions.edits" as const,
+      run: () => route<unknown>(t, extPath(c.id, "/edits"), { method: "POST", body: { on: !c.on } }),
     })),
     ...trustChanges(next["extensions.dev-mode"], fresh.values["extensions.dev-mode"]).map((c) => ({
       setting: "extensions.dev-mode" as const,
@@ -108,12 +120,12 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   return { ok: true, read: readOf(info) };
 }
 
-/** Settings → Extensions' one immediate form: the installed list's switches, the link-trust ones and Development mode's. */
+/** Settings → Extensions' one immediate form: the installed list's switches, the link-trust ones, the edits ones and Development mode's. */
 export const EXTENSIONS_FORM: FormSpec<Ids> & { readonly screen: "extensions" } = {
   screen: "extensions",
   label: "Extensions",
   save: "immediate",
-  settings: ["extensions.installed", "extensions.link-trust", "extensions.dev-mode"],
+  settings: ["extensions.installed", "extensions.link-trust", "extensions.edits", "extensions.dev-mode"],
   read,
   write,
 };

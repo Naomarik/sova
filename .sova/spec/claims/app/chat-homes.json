@@ -126,7 +126,8 @@
       "server/chat-homes/records.test.ts",
       "server/state-stores.test.ts",
       "server/scratch-sessions.ts",
-      "server/sessions-index.ts"
+      "server/sessions-index.ts",
+      "server/edit-marks.ts"
     ]
   },
   "§app.chat-homes/lifetime": {

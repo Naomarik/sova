@@ -416,7 +416,9 @@
       "server/overseer-search-index.test.ts",
       "server/archived-sessions.ts",
       "server/drafts.ts",
-      "server/archive-compress/at-archive.test.ts"
+      "server/archive-compress/at-archive.test.ts",
+      "server/session-file-route.ts",
+      "server/session-file-route.test.ts"
     ],
     "requires": [
       "§app.session-list/archive-compression",
@@ -1044,7 +1046,9 @@
       "src/lib/needs-you.test.ts",
       "server/sessions-index.ts",
       "server/scratch-delete.test.ts",
-      "src/lib/new-session.ts"
+      "src/lib/new-session.ts",
+      "shared/quiet-chats.ts",
+      "server/quiet-chats-sites.test.ts"
     ],
     "agreed": {
       "by": "user",

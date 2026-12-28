@@ -560,7 +560,7 @@ describe("a Sova-wide card", () => {
     const d = await propose("models.instructions", { models: { [A]: { main: "Draw diagrams." }, [B]: { subagents: "Be brief." } } });
     assert.deepEqual(rows(d), [
       [`Model instructions: ${A}'s Main chat text`, "old", "Draw diagrams."],
-      [`Model instructions: ${B}'s Subagents text`, "none", "Be brief."],
+      [`Model instructions: ${B}'s Workers text`, "none", "Be brief."],
     ]);
     assert.deepEqual((d.card.grants as { what: string }[]).map((g) => g.what), ["It changes what chats and workers on a model are told"]);
     assert.deepEqual(readModelInstructions().models[A], { main: "old", subagents: "kept" }, "nothing applies before the click");
@@ -595,7 +595,7 @@ describe("a Sova-wide card", () => {
     assert.deepEqual(rows.map((r) => r.label), [
       "Model instructions: GLM 5.3 (US)'s Main chat text",
       "Model instructions: GLM 5.3 · models/glm-5p3's Main chat text",
-      "Model instructions: GLM 5.3 · routers/glm-5p3's Subagents text",
+      "Model instructions: GLM 5.3 · routers/glm-5p3's Workers text",
     ]);
     assert.equal(rows[0]!.field, `models.instructions.models.${US}.main`);
     assert.equal((await apply(card)).status, 200);

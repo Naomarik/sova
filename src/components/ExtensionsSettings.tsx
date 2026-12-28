@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch, type JSX } from "solid-js";
 import type { ExtensionAsks, ExtensionReview, ExtensionRow } from "../../shared/extension-loader";
 import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
-import { devPart, onLabel, onPart, trustLabel, trustPart } from "../lib/extensions-parts";
+import { devPart, editsPart, onLabel, onPart, trustLabel, trustPart } from "../lib/extensions-parts";
 import {
   countLine,
   EXT_CARDS_NOTE,
@@ -9,6 +9,7 @@ import {
   EXT_DEV_CHIP,
   EXT_DEV_LINE,
   EXT_DEV_TICK,
+  EXT_EDITS_HINT,
   EXT_KEY_LINE,
   EXT_NO_MANAGER,
   EXT_NONE,
@@ -20,10 +21,16 @@ import {
   EXT_TRUST,
   found,
   lastEditLine,
+  modeLine,
+  modeRuns,
+  momentLines,
   placeLines,
+  PLUS_ROWS_WORDS,
   rowActions,
+  rowModesLine,
   rulesLine,
   runsLine,
+  shadowedNote,
   stateTone,
   STATE_WORD,
   throughWords,
@@ -59,7 +66,7 @@ function StateChip(props: { state: ExtensionRow["state"] }) {
 }
 
 /** The ids of the settings one card draws a switch of. */
-type CardSettings = "extensions.installed" | "extensions.link-trust" | "extensions.dev-mode";
+type CardSettings = "extensions.installed" | "extensions.link-trust" | "extensions.edits" | "extensions.dev-mode";
 
 /** One installed extension card (EXT-046…EXT-071): its name and folder, state, switches, toolbar and confirm. */
 function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: string | null; through?: string; now: number; part: EditorProps<CardSettings>["part"]; field: FieldBinding<unknown[]> }) {
@@ -106,6 +113,11 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
               <CopyButton label="Copy Path" text={() => r().folder ?? ""} onCopy={(t) => copyText(t, "Path copied.")} />
             </p>
           </Show>
+          <Show when={r().modes?.length}>
+            <p class="field-hint" data-item="extensions.installed#modes">
+              {rowModesLine(r().modes!)}
+            </p>
+          </Show>
           <Show when={r().line}>
             <p class={r().state === "not-usable" || r().state === "stopped" || r().state === "folder-not-found" ? "field-error" : "field-hint"} data-item="extensions.installed#status">
               {r().line}
@@ -145,6 +157,11 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
             label={trustLabel(r().title)}
             copy={{ hint: "It may then add or widen links to other computers, full access included, with no dialog." }}
           />
+        </div>
+      </Show>
+      <Show when={r().edits !== undefined && !props.through}>
+        <div class="exts-card-switch" data-item="extensions.edits">
+          <SwitchRow field={props.part("extensions.edits", editsPart(r()))} copy={{ hint: EXT_EDITS_HINT }} />
         </div>
       </Show>
       <Show when={!props.through && actions().length}>
@@ -326,6 +343,7 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
   const r = () => at().review;
   const a = (): ExtensionAsks => r().asks;
   const places = () => placeLines(a().screens);
+  const moments = () => momentLines(a().moments);
   const heading = () => reviewTitle(at().mode, r().title);
   const confirmMark = () => (at().mode === "approve" ? "extensions.approve#confirm" : at().mode === "folder" ? "extensions.choose-folder#confirm" : "extensions.add#confirm");
   return (
@@ -396,6 +414,9 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
             <Show when={a().commands?.length}>
               <AskRow part="commands" term="Commands">
                 {a().commands!.join(", ")}
+                <Show when={a().plusMenu}>
+                  <div>{PLUS_ROWS_WORDS}</div>
+                </Show>
               </AskRow>
             </Show>
             <Show when={a().overseer?.length}>
@@ -408,6 +429,27 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
                 <For each={places()}>{(l) => <div>{l}</div>}</For>
               </AskRow>
             </Show>
+            <Show when={a().modes?.length}>
+              <AskRow part="modes" term="Modes">
+                <For each={a().modes}>
+                  {(m) => (
+                    <div class="exts-mode">
+                      <div>{modeLine(m)}</div>
+                      <For each={modeRuns(m)}>
+                        {(x) => (
+                          <div>
+                            {x.name}: <span class="text-mono">{x.command}</span>
+                          </div>
+                        )}
+                      </For>
+                      <Show when={m.shadowed}>
+                        <div>{shadowedNote(m.id)}</div>
+                      </Show>
+                    </div>
+                  )}
+                </For>
+              </AskRow>
+            </Show>
             <Show when={a().readsChats}>
               <AskRow part="chats" term="Chats">
                 {EXT_READS_CHATS}
@@ -416,6 +458,11 @@ function ReviewStep(props: { source: ExtensionsViewSource }) {
             <Show when={a().records?.includes("senders")}>
               <AskRow part="records" term="Records">
                 {EXT_RECORDS_SENDERS}
+              </AskRow>
+            </Show>
+            <Show when={moments().length}>
+              <AskRow part="asks" term="Sova asks it">
+                <For each={moments()}>{(l) => <div>{l}</div>}</For>
               </AskRow>
             </Show>
             <Show when={r().needs}>
@@ -559,7 +606,7 @@ function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<C
   const info = () => p.source.answer();
   const rows = () => info()?.rows ?? [];
   const homeOf = () => info()?.home ?? home();
-  const busy = () => rowReading(field) || rowReading(p.fields["extensions.link-trust"]);
+  const busy = () => rowReading(field) || rowReading(p.fields["extensions.link-trust"]) || rowReading(p.fields["extensions.edits"]);
   // One card per extension, kept while it is listed: a new state, or an edit in Development mode, never takes the
   // focus, an open question or a log's place away.
   const keys = createMemo(() => rows().map((r) => r.key), [] as string[], { equals: (a, b) => a.length === b.length && a.every((k, i) => k === b[i]) });
@@ -576,21 +623,24 @@ function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<C
       <span class="visually-hidden" id="exts-installed-name">Turn on</span>
       <div class="form-stack" role="group" data-item="extensions.link-trust" aria-labelledby="exts-link-trust-name" aria-busy={busy() ? "true" : undefined}>
         <span class="visually-hidden" id="exts-link-trust-name">Let it link computers without asking</span>
-        <Show when={info()}>
-          <Show when={rows().length}>
-            <p class="exts-count" role="status">
-              {countLine(rows())}
-            </p>
-            <div class="form-list">
-              <For each={keys()}>
-                {(key) => {
-                  const row = createMemo<ExtensionRow>((was) => rows().find((r) => r.key === key) ?? was, rows().find((r) => r.key === key)!);
-                  return <Card source={props.source} row={row()} home={homeOf()} through={info()?.through} now={now()} part={p.part} field={field} />;
-                }}
-              </For>
-            </div>
+        <div class="form-stack" role="group" data-item="extensions.edits" aria-labelledby="exts-edits-name" aria-busy={busy() ? "true" : undefined}>
+          <span class="visually-hidden" id="exts-edits-name">Let it refuse edits</span>
+          <Show when={info()}>
+            <Show when={rows().length}>
+              <p class="exts-count" role="status">
+                {countLine(rows())}
+              </p>
+              <div class="form-list">
+                <For each={keys()}>
+                  {(key) => {
+                    const row = createMemo<ExtensionRow>((was) => rows().find((r) => r.key === key) ?? was, rows().find((r) => r.key === key)!);
+                    return <Card source={props.source} row={row()} home={homeOf()} through={info()?.through} now={now()} part={p.part} field={field} />;
+                  }}
+                </For>
+              </div>
+            </Show>
           </Show>
-        </Show>
+        </div>
       </div>
     </div>
   );

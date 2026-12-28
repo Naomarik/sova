@@ -1,7 +1,7 @@
 {
   "families": {
     "overseer": {
-      "bytes": 97658,
+      "bytes": 97862,
       "tools": [
         {
           "name": "sova_attention",
@@ -448,7 +448,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools. Never with host."
+                "description": "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools; one an extension brings is then approved in every chat, so if others had it on, it is on again there. Never with host."
               },
               "title": {
                 "type": "string",
@@ -560,7 +560,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools. Never with host."
+                "description": "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools; one an extension brings is then approved in every chat, so if others had it on, it is on again there. Never with host."
               }
             },
             "required": [
@@ -2999,7 +2999,7 @@
       ]
     },
     "overseer+copies": {
-      "bytes": 103443,
+      "bytes": 103647,
       "tools": [
         {
           "name": "sova_attention",
@@ -3446,7 +3446,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools. Never with host."
+                "description": "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools; one an extension brings is then approved in every chat, so if others had it on, it is on again there. Never with host."
               },
               "title": {
                 "type": "string",
@@ -3558,7 +3558,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools. Never with host."
+                "description": "The session project's own minor modes to have on (ids from its checkout's .sova/minor-modes/), its whole set; [] turns them all off. Your turn-on approves a mode's tools; one an extension brings is then approved in every chat, so if others had it on, it is on again there. Never with host."
               }
             },
             "required": [

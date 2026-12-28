@@ -128,9 +128,21 @@ export interface ProjectModeSnapshot {
 	sha: string;
 	/**
 	 * The approval hash: sha256 hex over the declared tools, commands and hooks and every file in the mode folder but
-	 * MODE.md (toolsHashInput); "" when the mode declares none of the three.
+	 * MODE.md (toolsHashInput); "" when the mode declares none of the three. In a copy with an `owner` MODE.md counts
+	 * too, and it is never "".
 	 */
 	toolsHash: string;
+	/**
+	 * Present only when something else brings the mode: the id of the extension that does, never its folder. Such a copy
+	 * is no permission by itself: every run asks the host who the owner is now (project-tools.ts ProjectToolOptions.owned),
+	 * and one that can't be asked runs nothing.
+	 */
+	owner?: ProjectModeOwner;
+}
+
+/** Who brings a mode that is neither the checkout's nor the user's own folder's. */
+export interface ProjectModeOwner {
+	ext: string;
 }
 
 /** Why a folder under .sova/minor-modes/ is not a usable mode. */
@@ -197,8 +209,8 @@ export function projectModeBlock(id: string, dir: string, body: string): string 
 }
 
 /** What a snapshot's sha digests: everything the chat keeps of the mode but its folder path. */
-export function snapshotShaInput(snapshot: Pick<ProjectModeSnapshot, "text" | "description" | "workers" | "tools" | "toolsHash" | "commands" | "hooks">): string {
-	// Commands and hooks only when declared, so every copy made before they existed keeps its sha.
+export function snapshotShaInput(snapshot: Pick<ProjectModeSnapshot, "text" | "description" | "workers" | "tools" | "toolsHash" | "commands" | "hooks" | "owner">): string {
+	// Commands, hooks and an owner only when there are any, so every copy made before they existed keeps its sha.
 	return JSON.stringify(
 		canonical({
 			text: snapshot.text,
@@ -208,6 +220,7 @@ export function snapshotShaInput(snapshot: Pick<ProjectModeSnapshot, "text" | "d
 			toolsHash: snapshot.toolsHash,
 			...(snapshot.commands?.length ? { commands: snapshot.commands } : {}),
 			...(snapshot.hooks?.length ? { hooks: snapshot.hooks } : {}),
+			...(snapshot.owner ? { owner: snapshot.owner } : {}),
 		}),
 	);
 }
@@ -286,7 +299,7 @@ function checkArgv(command: unknown, label: string, field: string): string[] {
 	if (!program.startsWith("./") && !/^[A-Za-z0-9._+-]+$/.test(program)) throw new ModeFileError(`${label}: ${field}[0] must be a program name or a ./path in the mode folder`);
 	// A tool runs only code from its own folder (covered by approval) or a program of the machine (a bare name):
 	// any argument naming a path must be a `./` path inside the mode folder.
-	for (const arg of command as string[]) if (arg.includes("/") && !isFolderPath(arg)) throw new ModeFileError(`${label}: "${arg}" must be a ./path inside the mode folder (a tool can't run files from elsewhere in the project)`);
+	for (const arg of command as string[]) if (arg.includes("/") && !isFolderPath(arg)) throw new ModeFileError(`${label}: ${saidName(arg)} must be a ./path inside the mode folder (a tool can't run files from elsewhere in the project)`);
 	return [...(command as string[])];
 }
 
@@ -418,6 +431,26 @@ export function isProjectModeSnapshot(value: unknown): value is ProjectModeSnaps
 		(value.hooks === undefined || Array.isArray(value.hooks)) &&
 		typeof value.text === "string" &&
 		typeof value.sha === "string" &&
-		typeof value.toolsHash === "string"
+		typeof value.toolsHash === "string" &&
+		(value.owner === undefined || (isRecord(value.owner) && typeof value.owner.ext === "string" && value.owner.ext !== ""))
 	);
+}
+
+/** Most characters the name of a file, folder or link takes where it is said, its quotes counted. */
+export const SAID_NAME_MAX = 80;
+/** What breaks a line, draws nothing or turns the text around it: controls, format characters (bidirectional marks,
+    zero-width and tag characters), line separators, private-use and unassigned ones, and letters and marks left blank. */
+const UNSEEN = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]+/gu;
+const DOUBLE_QUOTES = /["\u201c-\u201f\u2033\u2036\u00ab\u00bb\uff02]/gu;
+
+/**
+ * The name of a file, folder or link as it is said to a model or on screen. Whoever made the file chose its name, so it
+ * could read as a sentence of Sova's own: it is one line in quotes, a quote inside it single so it can't end them, with
+ * nothing unseen in it, and a long one loses its middle, so the end that tells files apart stays.
+ */
+export function saidName(name: string): string {
+	const plain = [...name.replace(UNSEEN, " ").replace(/\s+/gu, " ").trim().replace(DOUBLE_QUOTES, "'")];
+	const room = SAID_NAME_MAX - 2;
+	const head = Math.floor((room - 1) / 2);
+	return `"${(plain.length <= room ? plain : [...plain.slice(0, head), "…", ...plain.slice(-(room - 1 - head))]).join("")}"`;
 }

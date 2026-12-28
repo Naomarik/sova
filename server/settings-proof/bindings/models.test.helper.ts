@@ -634,7 +634,7 @@ const INSTRUCTIONS: SettingBinding<Texts> = {
   save: (v, env) => saveInstructions(env, v),
   malformed: [
     { body: { models: { [PROOF_PI_BASE]: { main: "x".repeat(8001) } } }, error: `${PROOF_PI_BASE}'s Main chat instructions can be at most 8,000 characters.`, send: (b, env) => env.request("/api/settings/model-instructions", json("PUT", b)) },
-    { body: { models: { [PROOF_PI_BASE]: { subagents: 3 } } }, error: `${PROOF_PI_BASE}'s Subagents instructions must be text.`, send: (b, env) => env.request("/api/settings/model-instructions", json("PUT", b)) },
+    { body: { models: { [PROOF_PI_BASE]: { subagents: 3 } } }, error: `${PROOF_PI_BASE}'s Workers instructions must be text.`, send: (b, env) => env.request("/api/settings/model-instructions", json("PUT", b)) },
   ],
   prepare: async (env) => {
     // A turn whose request fails ends at once, on the model the chats open on.

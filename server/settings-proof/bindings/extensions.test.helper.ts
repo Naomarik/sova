@@ -22,6 +22,20 @@ const PAGE = "<!doctype html><title>Proof Extension</title>";
 const CARD = { name: "ask", title: "Ask", when: "When stuck.", draws: "question", answer: "at-once", toolkit: 1 };
 const CARD_TYPE = `${ID}.ask`;
 
+/** The mode it brings, with one tool. */
+const MODE = "proof-mode";
+const MODE_FOLDER = `modes/${MODE}`;
+const MODE_TOOL = { name: "say", description: "Say", params: { type: "object" }, command: ["sh", "-c", "echo said"], timeoutS: 5 };
+/** What a call of that mode's tool is told in a chat that has it on, approved by you: "runs", or why not. */
+async function modeCall(): Promise<string> {
+  const { ownedToolRun, extensionApprovalRoot, discoverExtensionModes } = await import("../../modes/extension-modes");
+  const { recordApproval } = await import("../../project-mode-approvals");
+  const now = discoverExtensionModes().find((e) => e.ext === ID)?.modes[0];
+  if (now) recordApproval(extensionApprovalRoot(ID), MODE, now.toolsHash, "user");
+  const at = await ownedToolRun({ id: MODE, owner: { ext: ID }, toolsHash: now?.toolsHash ?? "" }, MODE_TOOL, "say", false);
+  return "refusal" in at ? at.refusal.replace(/^.*?wasn't run: /, "") : "runs";
+}
+
 /** An extension's folder: its description and its page, no program. Outside the agent dir, as a user's folder is. */
 let root: string | undefined;
 function folderOf(name: string, title = TITLE): string {
@@ -29,7 +43,9 @@ function folderOf(name: string, title = TITLE): string {
   const folder = join(root, name);
   mkdirSync(join(folder, "dist"), { recursive: true });
   writeFileSync(join(folder, "dist", "index.html"), PAGE);
-  writeFileSync(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: ID, title, needsContract: "1.20", page: "dist", cards: [CARD], records: ["senders"] }));
+  writeFileSync(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: ID, title, needsContract: "1.30", page: "dist", cards: [CARD], records: ["senders"], modes: [MODE_FOLDER] }));
+  mkdirSync(join(folder, MODE_FOLDER), { recursive: true });
+  writeFileSync(join(folder, MODE_FOLDER, "MODE.md"), `---\ndescription: Proof\ntools: ${JSON.stringify([MODE_TOOL])}\n---\nProof.\n`);
   return folder;
 }
 
@@ -279,6 +295,12 @@ const INSTALLED = {
             observe: async (h: unknown, e: ProofEnv) => (h as (env: ProofEnv) => Promise<SenderTiming>)(e),
           },
         },
+        {
+          seam: "server/check-chats-routes.ts checkChatsRunFor (asked by the check chats' watch at each look, every second while one runs; server/check-chats.test.ts holds what a no does): whether its running check chats go on",
+          observe: async () => (await import("../../check-chats-routes")).checkChatsRunFor(ID),
+          expect: (v: Entry[]) => v.some((e) => e.id === ID && !e.off),
+          opened: { none: "a running check chat holds no answer: its watch asks again at each look" },
+        },
       ],
       "new-chats": {
         // A chat's cards are its snapshot, taken at its start: one started after the change offers the extension's card
@@ -288,12 +310,22 @@ const INSTALLED = {
         expect: (v: Entry[]) => v.some((e) => e.id === ID && !e.off),
         opened: { take: aStartedChat, observe: (h) => offersCard(h as Chat) },
       },
-      "open-chats": {
+      "open-chats": [{
+        seam: "server/modes/extension-modes.ts ownedToolRun (asked at every call by the mode engine and a helper's tool slot): whether a call of its mode's tool runs, in a chat that has the mode on",
+        observe: modeCall,
+        // Off the list it has no title left, only its id.
+        expect: (v: Entry[]) => {
+          const e = v.find((x) => x.id === ID);
+          return e && !e.off ? "runs" : `the extension ${e ? TITLE : ID} is off, so its mode ${MODE} no longer applies.`;
+        },
+        // The chat's own registered tool: it holds the extension's id and asks again at each call.
+        opened: { take: async () => modeCall, observe: (h) => (h as () => Promise<string>)() },
+      }, {
         seam: "GET /api/session-cards → server/transcript-cards-routes.ts → transcript-cards.ts sessionCardsAt: whether a chat started while it was on lists the extension as off or gone, so its earlier cards say so",
         observe: (env) => oldCards(env, oldChat),
         expect: (v: Entry[]) => (!v.some((e) => e.id === ID) ? "no longer installed" : v.some((e) => e.id === ID && e.off) ? "turned off" : "drawn"),
         opened: { none: "the chat looked at is itself one from before every save; a page holds no answer, it asks the route again (its cards' poll, src/lib/card-controls.ts)" },
-      },
+      }],
       // An extension offers the Overseer a command only with a program to answer it: proven in the integration tier.
       overseer: { provenIn: PROGRAM_PROOF, by: "server/overseer.ts" },
       mesh: [{
@@ -470,6 +502,34 @@ const LINK_TRUST: SettingBinding<Record<string, unknown>> = {
   places: { mesh: { provenIn: PROGRAM_PROOF, by: "server/mesh/index.ts" } },
 };
 
+/** An extension that asks to refuse edits, as an entry of the list naming a program of the person's own. */
+const GUARD = "proof-guard";
+/**
+ * Let it refuse edits, saved as its switch saves it (off, so no list read probes a program: the choice stands either way)
+ *  (POST /api/extensions/:id/edits { on }), on an extension that asks
+ * to, approved from the list first. Its place is who a chat's edit is asked of: editGuards, read at each edit.
+ */
+const EDITS: SettingBinding<Record<string, unknown>> = {
+  values: [{ [GUARD]: true }, {}],
+  prepare: async (env) => {
+    const { extensionsFile } = await import("../../extensions");
+    const doc = existsSync(extensionsFile()) ? (JSON.parse(readFileSync(extensionsFile(), "utf8")) as { version: 1; extensions: Entry[] }) : { version: 1 as const, extensions: [] };
+    if (doc.extensions.some((e) => e.id === GUARD)) return;
+    const entry = { id: GUARD, title: "Proof Guard", api: "http://127.0.0.1:1", asks: ["edit"], needsContract: "1.32", off: true };
+    writeFileSync(extensionsFile(), JSON.stringify({ ...doc, extensions: [...doc.extensions, entry] }));
+    await ok(await env.request(`/api/extensions/${GUARD}/approve`, json("POST", { version: await reviewed(env, { id: GUARD }) })), "Approve");
+  },
+  save: (v, env) => env.request(`/api/extensions/${GUARD}/edits`, json("POST", { on: !(GUARD in v) })),
+  places: {
+    "open-chats": {
+      seam: "server/edit-ask-live.ts editGuards: the extensions a chat's edit is asked of, read at each edit",
+      observe: async () => (await import("../../edit-ask-live")).editGuards().some((g) => g.id === GUARD),
+      expect: (v) => !(GUARD in v),
+      opened: { none: "an edit asks the server each time; a chat holds only whether anything is to be asked" },
+    },
+  },
+};
+
 /**
  * Development mode, saved as its switch saves it (POST /api/extensions/:id/dev { on }), the extension installed again
  * first: on, as approved now. Each place makes its own act, and leaves the extension as it found it.
@@ -530,5 +590,6 @@ export const EXTENSIONS_BINDINGS = {
   "extensions.remove": REMOVE,
   "extensions.program": PROGRAM,
   "extensions.link-trust": LINK_TRUST,
+  "extensions.edits": EDITS,
   "extensions.dev-mode": DEV_MODE,
 };

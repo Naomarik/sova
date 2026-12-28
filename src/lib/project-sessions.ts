@@ -2,6 +2,7 @@
 // (Needs you, Working, Ready to land, Idle, Old, Landed), each row saying its branches' landing state in words.
 // Pure: no Solid, no DOM, so the rules run under the unit runner.
 
+import type { BranchCaution } from "../../shared/ready-asks";
 import type { AttentionDigest, SessionSummary } from "../../shared/protocol";
 import type { CodingRow } from "./coding-worktrees";
 import { LANDED_KEYS, ordinal, queueRow, type QueueRow, type QueueRowInput } from "./merge-queue";
@@ -153,8 +154,8 @@ export interface BranchState {
   tone: BranchTone;
   /** Stuck: what holds it ("Needs a fix: the last check failed"); held: what holds it ("2 uncommitted files."). */
   why?: string;
-  /** Ready: its chat's failing check reading, which no longer holds it: a caution line, repeated in Land's confirm. */
-  caution?: string;
+  /** Ready: what is said beside the word and holds nothing (lib/ready-mark cautionsOf), repeated in Land's confirm. */
+  cautions?: BranchCaution[];
   /** Ready: the promises its files carry that were checked before it, one line more in Land's confirm (§chat.composer/land-confirm). */
   spec?: string;
   /** Landed: when, ISO, when known. */
@@ -178,7 +179,7 @@ export function branchStateOf(branch: string, row: QueueRow, extra: { position?:
     const land = row.action === "land" && extra.worktree ? { land: { worktree: extra.worktree, ...(extra.commit ? { commit: extra.commit } : {}), ...(extra.target ? { target: extra.target } : {}) } } : {};
     // Where the queue doesn't serve the repo (unlisted, not set up, switched off) a marked branch reads Done, never
     // Ready to land: nothing there lands through a queue.
-    return { branch, stage: "ready", word: row.label, tone: "success", ...land, ...(row.mark?.caution ? { caution: row.mark.caution } : {}), ...(row.mark?.spec ? { spec: row.mark.spec } : {}) };
+    return { branch, stage: "ready", word: row.label, tone: "success", ...land, ...(row.mark?.cautions ? { cautions: row.mark.cautions } : {}), ...(row.mark?.spec ? { spec: row.mark.spec } : {}) };
   }
   // Marked done, one named thing holds it: its own words, never In progress or Not marked done.
   if (k === "marked-held" || k === "checking-docs") {

@@ -43,7 +43,7 @@ function textFor(ref: string, field: InstructionField): string {
 }
 /** The Main chat text saved for "provider/modelId", or "" when it has none. */
 export const mainTextFor = (ref: string): string => textFor(ref, "main");
-/** The Subagents text saved for "provider/modelId", or "" when it has none. */
+/** The Workers text saved for "provider/modelId", or "" when it has none. */
 export const subagentTextFor = (ref: string): string => textFor(ref, "subagents");
 
 export type InstructionsOutcome = { status: 200; body: ModelInstructions } | { status: 400 | 409; body: { error: string } };

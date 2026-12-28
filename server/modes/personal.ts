@@ -16,9 +16,23 @@ import { checkoutRootOf, readProjectMode } from "../../pi-config/extensions/mode
 import { projectRootOfModeDir } from "../../pi-config/extensions/mode/project-tools.ts";
 import type { ProjectModeListing, ProjectModeProblem, ProjectModeSnapshot } from "../../shared/project-modes";
 import { chatStateRoot } from "../state-root";
+import { extensionApprovalRoot, extensionMarkOf } from "./extension-modes";
 
 /** The personal modes folder: `<state root>/minor-modes`. Read per call (tests move the agent dir). */
 export const personalModesDir = (): string => join(chatStateRoot(), "minor-modes");
+
+/** The folder names there, usable or broken: each keeps its id (§chat.mode-menu/personal-modes). No file is read. */
+export function personalModeNames(dir: string = personalModesDir()): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .filter((name) => !name.startsWith("."))
+      .sort();
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Every personal mode, read now: usable modes and broken folders, each sorted by folder name, under the
@@ -27,17 +41,7 @@ export const personalModesDir = (): string => join(chatStateRoot(), "minor-modes
  */
 export function discoverPersonalModes(dir: string = personalModesDir()): ProjectModeListing {
   const listing: ProjectModeListing = { root: dir, name: "", modes: [], problems: [] };
-  let names: string[];
-  try {
-    names = readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .filter((name) => !name.startsWith("."))
-      .sort();
-  } catch {
-    return listing;
-  }
-  for (const name of names) {
+  for (const name of personalModeNames(dir)) {
     const read = readProjectMode(dir, name);
     if ("kind" in read) listing.problems.push(read);
     else listing.modes.push(read);
@@ -88,9 +92,11 @@ export function isPersonalId(listing: ProjectModeListing, id: string): boolean {
 
 /**
  * The key a mode's approvals are kept under: the personal folder for a personal mode (approved once, for every
- * project), else the chat's checkout. Null when the listing has no root for it.
+ * project), the extension's name for one it brings, else the chat's checkout. Null when the listing has no root for it.
  */
 export function approvalRootFor(listing: ProjectModeListing, id: string): string | null {
+  const brought = extensionMarkOf(listing, id);
+  if (brought) return extensionApprovalRoot(brought.ext);
   return isPersonalId(listing, id) ? (listing as MergedModeListing).personalRoot : listing.root;
 }
 
@@ -110,6 +116,16 @@ export function approvalRootOfDir(dir: string, personalDir: string = personalMod
   if (isPersonalDir(dir, personalDir)) return resolve(personalDir);
   const root = projectRootOfModeDir(dir);
   return checkoutRootOf(root) ?? root;
+}
+
+/** The key a saved copy's approvals are kept under: its owner's name when it has one, else by its folder. */
+export function approvalRootOfCopy(copy: Pick<ProjectModeSnapshot, "dir" | "owner">): string {
+  return copy.owner ? extensionApprovalRoot(copy.owner.ext) : approvalRootOfDir(copy.dir);
+}
+
+/** The project root a saved copy's programs are given: an extension's mode works in the chat's checkout, as a personal one does. */
+export function projectRootForCopy(copy: Pick<ProjectModeSnapshot, "dir" | "owner">, cwd: string): string {
+  return copy.owner ? (checkoutRootOf(cwd) ?? cwd) : projectRootForDir(copy.dir, cwd);
 }
 
 /**

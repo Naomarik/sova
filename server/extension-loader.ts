@@ -6,27 +6,34 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { approvalOf, approvedIds, codeReadingOf, entryHash, forgetApproval, forgetCodeReading, migrateTrust, recordApproval, restoreApproval, setCodeReading, versionOf, type ExtensionApproval } from "./extension-gate";
-import { codeFoldersOf, codeHash, codeHashNow, codeSig, codeSigNow, programFoldersOf } from "./extension-fingerprint";
+import { approvalOf, approvedIds, changeSaid, codeReadingOf, entryHash, filesChanged, forgetApproval, forgetApprovedFiles, forgetCodeReading, keepApprovedFiles, migrateTrust, OWN_FILES, recordApproval, restoreApproval, setCodeReading, versionOf, type ExtensionApproval } from "./extension-gate";
+import { cantApprove, codeFoldersOf, codeHash, codeHashNow, codeRead, codeSig, codeSigNow, programFoldersOf, sizesAndTimes, type CodeFiles } from "./extension-fingerprint";
+import { SOVA_ASKS } from "../shared/extension-asks";
 import { readsChats, type ExtensionInspect, type ExtensionReloadResult, type ExtensionReview, type ExtensionRowDev } from "../shared/extension-loader";
 import { asksOf, readDescription } from "./extension-description";
 import { extensionKeys, realClock, SYNC_MS, wakeExtensionKeys } from "./extension-keys";
-import { clearHealthOf, contractWords, extensionHealth, extensionsFile, listedExtension, listedExtensions, tellPeersOfExtensions, validExtensionId, type ListedExtension } from "./extensions";
+import { clearHealthOf, contractWords, extensionHealth, extensionsFile, listedExtension, listedExtensions, replacingProgram, tellPeersOfExtensions, validExtensionId, type ListedExtension } from "./extensions";
 import { chatsDirForExtensions, removeExtensionFolders } from "./extension-chats";
-import { extensionDataDir, forgetRanCode, forgetStartNotesForTest, freePort, keepRanCode, ProgramNotFound, programRunLog, programStatus, programUnits, ranCodeOf, runsAsStarted, startProgram, startStamp, stopProgram, type ProgramSpec } from "./extension-program";
+import { extensionDataDir, forgetRanCode, forgetStartNotesForTest, freePort, keepRanCode, noteUntouched, ProgramNotFound, programRunLog, programStatus, programUnits, ranCodeOf, runsAsStarted, startNoteOf, startProgram, startStamp, stopProgram, type ProgramSpec } from "./extension-program";
 import { releaseViewWaiters } from "./card-views";
 import { cardOwnersChanged, closeCardsOfExtension, drawingOwner, setCardsTrusted } from "./transcript-cards";
 import { forgetLinkTrust } from "./extension-link-trust";
-import { bumpDevRev, devExtensions, devModeOffered, devModeOn, devPagesOf, devRecordFor, devRecordOf, devStoreRefusal, forgetDevMode, noteDevChange, noteListedFolders, recordDevMode, setDevLine } from "./extension-dev";
+import { editAsks, editsAskedChanged } from "./edit-ask-live";
+import { forgetReadyAnswers, readyAskersChanged, readyProgramStarted } from "./ready-ask-live";
+import { forgetEditsSwitch } from "./extension-edits";
+import { LoaderRefusal } from "./extension-loader-refusal";
+import { extensionApprovalRoot, modeFoldersOf, readExtensionModeInSteps } from "./modes/extension-modes";
+import { approvalsOf } from "./project-mode-approvals";
+import { forgetModeApprovals, modeVersions, moveModeApprovals } from "./extension-mode-approvals";
+import { bumpDevRev, devExtensions, devModeOffered, devModeOn, devPagesOf, devRecordFor, devRecordOf, devStoreRefusal, forgetDevMode, noteDevChange, noteDevRefusal, noteListedFolders, recordDevMode, setDevLine } from "./extension-dev";
 
-export class LoaderRefusal extends Error {
-  constructor(message: string, readonly status: 400 | 404 | 409, readonly code?: string) {
-    super(message);
-  }
-}
+export { LoaderRefusal };
 
 const named = (): boolean => !!process.env.SOVA_EXTENSIONS_FILE;
 const CHANGED = "This extension changed since you looked. Check what it asks for, then approve it again.";
+/** CHANGED, naming what changed when that is known, and where a file it writes itself belongs. */
+const changedWords = (what: string | null): string =>
+  what === null ? CHANGED : `This extension changed since you looked. What changed: ${what}. Check what it asks for, then approve it again. ${OWN_FILES}`;
 const skipDir = (raw: Record<string, unknown>) => (typeof raw.id === "string" && validExtensionId(raw.id) ? extensionDataDir(raw.id) : undefined);
 
 // ---- the list ------------------------------------------------------------------------------------
@@ -96,6 +103,8 @@ function activeMoved(): void {
   wakeExtensionKeys();
   tellPeersOfExtensions();
   cardOwnersChanged();
+  editsAskedChanged();
+  readyAskersChanged();
   noteLastActive();
   wakePass();
 }
@@ -107,7 +116,7 @@ const hasRun = (raw: Record<string, unknown>): boolean => Array.isArray(raw.run)
 /** The record approved for `described`, over the one on the list: its keys replaced, others kept, its port kept. */
 function mergedEntry(described: Record<string, unknown>, was: Record<string, unknown> | undefined): Record<string, unknown> {
   const out: Record<string, unknown> = { ...(was ?? {}) };
-  for (const k of ["description", "icon", "dist", "run", "programFolder", "commands", "screens", "cards", "drawings", "records", "reads", "needsContract"]) delete out[k];
+  for (const k of ["description", "icon", "dist", "run", "programFolder", "commands", "screens", "cards", "drawings", "reads", "records", "modes", "asks", "needsContract"]) delete out[k];
   Object.assign(out, described);
   if (!hasRun(described)) {
     // A program it no longer names: the port goes too. A hand-written `api` with no `run` stays what it was.
@@ -116,13 +125,73 @@ function mergedEntry(described: Record<string, unknown>, was: Record<string, unk
   return out;
 }
 
+type ModeVersions = Awaited<ReturnType<typeof modeVersions>>;
+
+/**
+ * Everything one approval writes, or nothing: when one of the writes fails, those before it are put back, exactly as they
+ * were. Another process reads each file by itself, so the order counts. The modes' approvals come first: a chat never sees
+ * the new code approved and its mode not (§chat.mode-menu/extension-mode-updates). The list comes last: an entry is never
+ * live under an older approval. Putting back goes the other way round. So wherever Sova dies in it, what is approved is
+ * what was, or the very versions this approval is of.
+ */
+function writeApproval(raw: Record<string, unknown>, v: Pick<ExtensionApproval, "version" | "entry" | "code" | "sig">, modes: ModeVersions, { carries = carriesModes(raw.id as string), moved = true, listed = true } = {}): void {
+  const id = raw.id as string;
+  const was = approvalOf(id);
+  const putModesBack = moveModeApprovals(id, modes, carries);
+  try {
+    if (moved) recordApproval(id, { version: v.version, entry: v.entry, code: v.code, sig: v.sig });
+    if (listed) putEntry(raw);
+  } catch (err) {
+    try {
+      if (moved && was) restoreApproval(id, was);
+      else if (moved) forgetApproval(id);
+    } finally {
+      putModesBack();
+    }
+    throw err;
+  }
+}
+
+/** Your own approval of an entry. */
+function approveEntry(raw: Record<string, unknown>, v: Awaited<ReturnType<typeof versionOfRaw>>, modes: ModeVersions, carries?: boolean): void {
+  const id = raw.id as string;
+  writeApproval(raw, v, modes, { carries });
+  keepApprovedFiles(id, v.version, v.files);
+  setCodeReading(id, { sig: v.sig, code: v.code });
+}
+
 /** What Review shows of an entry on the list, or of a folder: its record as it would be approved, and that version. */
-export async function versionOfRaw(raw: Record<string, unknown>): Promise<{ version: string; entry: string; code: string; sig: string }> {
+export async function versionOfRaw(raw: Record<string, unknown>): Promise<{ version: string; entry: string; code: string; sig: string; files: CodeFiles }> {
   const folders = codeFoldersOf(raw, skipDir(raw));
   const sig = await codeSig(folders);
-  const code = await codeHash(folders);
+  const { code, files } = await codeRead(folders);
   const entry = entryHash(raw);
-  return { version: versionOf(entry, code), entry, code, sig };
+  return { version: versionOf(entry, code), entry, code, sig, files };
+}
+
+/** The files each extension's last Review read, so a refused approval can name what changed since. */
+const reviewed = new Map<string, { version: string; files: CodeFiles }>();
+
+/** What changed in an extension's code since you approved it, for its row: read once for each state the pass sees. */
+const changes = new Map<string, { key: string; what: Promise<ReturnType<typeof changeSaid>> }>();
+export function changedSinceApproved(l: ListedExtension): Promise<ReturnType<typeof changeSaid>> {
+  const id = l.valid!.entry.id;
+  const key = `${approvalOf(id)?.version}\0${codeReadingOf(id)?.sig}`;
+  const had = changes.get(id);
+  if (had?.key === key) return had.what;
+  const what = codeRead(codeFoldersOf(l.raw, skipDir(l.raw))).then((now) => changeSaid(id, now));
+  changes.set(id, { key, what });
+  return what;
+}
+
+/** The version an approval is about to record: refused when it isn't the one Review showed, or can't be approved at all. */
+async function versionToApprove(raw: Record<string, unknown>, shown: unknown): ReturnType<typeof versionOfRaw> {
+  const v = await versionOfRaw(raw);
+  const cant = cantApprove(v.code);
+  if (cant) throw new LoaderRefusal(cant, 409, "invalid");
+  if (shown === v.version) return v;
+  const looked = reviewed.get(raw.id as string);
+  throw new LoaderRefusal(changedWords(looked?.version === shown ? filesChanged(looked!.files, v.files) : null), 409, "changed");
 }
 
 /** Review's reading of an entry on the list: a folder's re-read description, or the hand-written record as it stands. */
@@ -166,29 +235,88 @@ const stops = new Map<string, number>();
 const stopsOf = (id: string): number => stops.get(id) ?? 0;
 const noteStop = (id: string): void => void stops.set(id, stopsOf(id) + 1);
 
+/** How long a started program is asked ten times a second whether it answers; after that, once a second. */
+const START_SOON_MS = 5_000;
+
+/** The answer the row calls Running: it has read its files. One that says it isn't ready may still read them. */
+const answered = (api: string): Promise<boolean> =>
+  fetch(`${api}/api/health`, { headers: { ...SOVA_ASKS }, signal: AbortSignal.timeout(1500) }).then(
+    (r) => (void r.body?.cancel(), r.ok),
+    () => false,
+  );
+
+/** Every covered file's size and times, its change time too: no edit puts that back, a rename into place neither. */
+const timesOf = (raw: Record<string, unknown>): Promise<string> => codeSig({ ...codeFoldersOf(raw, skipDir(raw)), brings: true });
+
+/**
+ * A program reads its files some time after its process starts, which no check before the start covers. So once it first
+ * answers, however late, they are looked at one time: untouched since before the start, it runs the code it was started
+ * as, and the note of its start says so. Without that a Changed row says it may run the changed code (changedLine). It
+ * ends when the program is down or was started again. For the row's words only: nothing waits for this, and it stops and
+ * starts nothing.
+ */
+async function settleStart(raw: Record<string, unknown>): Promise<void> {
+  const id = raw.id as string;
+  const note = startNoteOf(id);
+  if (named() || !note || note.untouched) return;
+  for (const soon = Date.now() + START_SOON_MS; !(await answered(raw.api as string)); ) {
+    const late = Date.now() > soon;
+    await new Promise((done) => setTimeout(done, late ? 1000 : 100));
+    if (startNoteOf(id) !== note || (late && !isUp(await programStatus(id)))) return;
+  }
+  // A note an older Sova made has no times: the code still being what you approved is what there is to go by.
+  const same = note.files !== undefined ? note.files === (await timesOf(raw)) : !devModeOn(id) && approvalOf(id)?.code === (await versionOfRaw(raw)).code;
+  if (same) noteUntouched(id, note);
+}
+const settleLater = (raw: Record<string, unknown>): void => void settleStart(raw).catch((err: unknown) => console.warn(`[extensions] ${raw.id}: its files weren't looked at after its start: ${(err as Error).message}`));
+
+/** Programs a start left down because a file changed while the old one stopped, and the code it found then. */
+const changedInStop = new Map<string, string>();
+/** Said of that code only: edited since, it is an ordinary change. */
+export const changedAsItStopped = (id: string): boolean => changedInStop.has(id) && changedInStop.get(id) === codeReadingOf(id)?.code;
+
 /** Whether it started one. `you`: your own click, as it stood then (stopsOf); absent, not yours. `only`: start this program code and no other (the pass, in Development mode). */
 async function startNow(raw: Record<string, unknown>, restart: boolean, you?: number, only?: string): Promise<boolean> {
   const id = raw.id as string;
+  const replaces = restart && isUp(await programStatus(id));
   if (restart) await stopProgram(id);
+  changedInStop.delete(id);
   if (you !== undefined) {
     if (you !== stopsOf(id)) return false;
     stopped.delete(id);
     recentStarts.delete(id);
   }
-  // Read before the start, so a save during it is never taken for the code that runs.
+  // Both read before the start, so a save during it is never taken for the code that runs; the times first, so they cover the reading too.
+  const files = named() ? undefined : await timesOf(raw);
   const code = await programCodeOf(raw);
   if (only !== undefined && code !== only) return false;
   noteStart(id);
   const was = tried.get(id);
   tried.set(id, { code, again: (was?.code ?? ranCodeOf(id)?.code) === code });
   const spec = specOf(raw);
+  // Outside Development mode only what you approved starts, read here whoever read it before: the old program's stop can take seconds.
+  const approved = async (): Promise<boolean> => {
+    if (named() || devModeOn(id)) return true;
+    const now = await versionOfRaw(raw);
+    const a = approvalOf(id);
+    if (a?.code === now.code && a.entry === now.entry) return true;
+    setCodeReading(id, { sig: now.sig, code: now.code });
+    if (replaces) changedInStop.set(id, now.code);
+    return false;
+  };
   try {
-    const started = await startProgram(spec);
+    const started = await startProgram(spec, approved, files);
     if (started) keepRanCode(id, { code, ...(spec.chatsDir ? { readsChats: true as const } : {}) });
-    // One left running as it was: this code hasn't been tried.
+    // One left running as it was, or not what you approved: this code hasn't been tried.
     else if (was) tried.set(id, was);
     else tried.delete(id);
     notFound.delete(id);
+    // What it covers may have changed with it.
+    editAsks().stale(id, undefined, true);
+    if (started) {
+      readyProgramStarted(id);
+      settleLater(raw);
+    }
     return started;
   } catch (err) {
     if (!(err instanceof ProgramNotFound)) throw err;
@@ -224,6 +352,10 @@ export async function codeStillApproved(id: string): Promise<boolean> {
   return code === a.code;
 }
 
+/** Whether approving this extension carries its modes' approvals: only while you have it approved (a named list counts).
+    Without that, one still kept is from before a Remove, written back by a chat that was saving another meanwhile. */
+const carriesModes = (id: string): boolean => named() || approvalOf(id) !== undefined;
+
 /** An address for a program that has none: its own port, once. Whichever way an entry is approved. */
 async function givePort(raw: Record<string, unknown>): Promise<void> {
   if (hasRun(raw) && typeof raw.api !== "string") raw.api = `http://127.0.0.1:${await freePort()}`;
@@ -238,7 +370,8 @@ async function stopIfRunning(id: string): Promise<void> {
 /** What an approval does to the program: the version with one starts, unless it's off; one with none stops the old one. */
 function settleProgram(raw: Record<string, unknown>): Promise<void> {
   if (!hasRun(raw)) return stopIfRunning(raw.id as string);
-  return raw.off === true ? Promise.resolve() : startIfProgram(raw, true);
+  if (raw.off === true) return Promise.resolve();
+  return startIfProgram(raw, true).finally(replacingProgram(raw.id as string));
 }
 
 /** Your own start, restart or approval: it clears a stop and the count of recent starts. */
@@ -254,7 +387,7 @@ export async function reviewFolder(folder: string, self?: string): Promise<Exten
   if (self !== undefined && d.described.entry.id !== self) return { ok: false, reason: `This folder describes ${d.described.entry.id}, not ${self}.` };
   const raw = mergedEntry(d.described.entry, listedExtension(d.described.entry.id)?.raw);
   delete raw.off;
-  return { ok: true, review: await reviewOf(raw, d.described.needs, d.described.leftOut) };
+  return reviewOf(raw, d.described.needs, d.described.leftOut);
 }
 
 /** Review, of an entry on the list (Waiting for You, Changed). */
@@ -264,25 +397,46 @@ export async function reviewEntry(id: string): Promise<ExtensionInspect> {
   const c = candidateOf(l);
   if (!c.ok) return c;
   const needs = typeof c.raw.needsContract === "string" ? c.raw.needsContract : undefined;
-  return { ok: true, review: await reviewOf(c.raw, needs, c.leftOut) };
+  return reviewOf(c.raw, needs, c.leftOut);
 }
 
-async function reviewOf(raw: Record<string, unknown>, needs: string | undefined, leftOut: string[] | undefined): Promise<ExtensionReview> {
+async function reviewOf(raw: Record<string, unknown>, needs: string | undefined, leftOutIn: string[] | undefined): Promise<ExtensionInspect> {
   const id = raw.id as string;
   const title = typeof raw.title === "string" && raw.title ? raw.title : id;
+  const { version, code, files } = await versionOfRaw(raw);
+  const cant = cantApprove(code);
+  if (cant) return { ok: false, reason: cant };
+  reviewed.set(id, { version, files });
   const stated = asksOf(raw, id, title);
-  return {
+  const leftOut = [...(leftOutIn ?? stated.leftOut)];
+  // What only a whole reading of a mode's folder shows, in steps: too large, a link that leads outside.
+  if (stated.asks.modes) {
+    const broken = new Set<string>();
+    for (const rel of modeFoldersOf(raw)) {
+      const read = await readExtensionModeInSteps(id, raw.folder as string, rel);
+      if (!("kind" in read) || broken.has(read.id) || !stated.asks.modes.some((m) => m.id === read.id)) continue;
+      broken.add(read.id);
+      leftOut.push(`the mode ${read.id}: ${read.error}`);
+    }
+    // Approving an update carries the modes you approved; adding one, or approving one for the first time, approves none.
+    const had = (mode: string) => !!listedExtension(id) && carriesModes(id) && approvalsOf(extensionApprovalRoot(id), mode).length > 0;
+    const modes = stated.asks.modes.filter((m) => !broken.has(m.id)).map((m) => (had(m.id) ? { ...m, approved: true as const } : m));
+    if (modes.length) stated.asks.modes = modes;
+    else delete stated.asks.modes;
+  }
+  const review: ExtensionReview = {
     id,
     title,
     ...(typeof raw.description === "string" ? { description: raw.description } : {}),
     ...(typeof raw.folder === "string" ? { folder: raw.folder } : {}),
-    version: (await versionOfRaw(raw)).version,
+    version,
     asks: stated.asks,
     ...(needs ? { needs } : {}),
     has: contractWords(),
-    leftOut: leftOut ?? stated.leftOut,
+    leftOut,
     ...(hasRun(raw) ? { noServiceManager: true } : {}),
   };
+  return { ok: true, review };
 }
 
 /** Install and Turn On: from the folder Review read, at the version Review showed. Nothing runs before this. */
@@ -293,13 +447,12 @@ export async function installFolder(folder: string, version: unknown, dev = fals
   const was = listedExtension(d.described.entry.id);
   const raw = mergedEntry(d.described.entry, was?.raw);
   delete raw.off;
-  const v = await versionOfRaw(raw);
-  if (version !== v.version) throw new LoaderRefusal(CHANGED, 409, "changed");
+  const modes = await modeVersions(raw.id as string, raw);
+  const v = await versionToApprove(raw, version);
   await givePort(raw);
-  // Approved first: the entry is never live under an older approval.
-  recordApproval(raw.id as string, { version: v.version, entry: v.entry, code: v.code, sig: v.sig });
-  setCodeReading(raw.id as string, { sig: v.sig, code: v.code });
-  putEntry(raw);
+  if (!was) editAsks().forget(raw.id as string);
+  // Still on the list: an update by its folder. Not on it: nothing was approved before (Remove forgot it).
+  approveEntry(raw, v, modes, was ? undefined : false);
   settleDevMode(raw, dev);
   const started = settleProgram(raw);
   activeMoved();
@@ -314,15 +467,14 @@ export async function approveExtension(id: string, version: unknown, dev = false
   if (!l) throw new LoaderRefusal("No such extension.", 404);
   const c = candidateOf(l);
   if (!c.ok) throw new LoaderRefusal(c.reason, 409, "invalid");
-  const v = await versionOfRaw(c.raw);
-  if (version !== v.version) throw new LoaderRefusal(CHANGED, 409, "changed");
+  // Read before the version it is checked against: a file changed in between makes the versions differ, or a hash nothing has.
+  const modes = await modeVersions(id, c.raw);
+  const v = await versionToApprove(c.raw, version);
   const raw = { ...c.raw };
   await givePort(raw);
-  recordApproval(id, { version: v.version, entry: v.entry, code: v.code, sig: v.sig });
+  approveEntry(raw, v, modes);
   // A trust to link computers without asking was for the version approved before: approving again turns it off.
   forgetLinkTrust(id);
-  setCodeReading(id, { sig: v.sig, code: v.code });
-  putEntry(raw);
   settleDevMode(raw, dev);
   const started = settleProgram(raw);
   activeMoved();
@@ -337,14 +489,12 @@ export async function chooseFolder(id: string, folder: string, version: unknown)
   if (!d.ok) throw new LoaderRefusal(d.reason, 400, "invalid");
   if (d.described.entry.id !== id) throw new LoaderRefusal(`This folder describes ${d.described.entry.id}, not ${id}.`, 400, "invalid");
   const raw = mergedEntry(d.described.entry, l.raw);
-  const v = await versionOfRaw(raw);
-  if (version !== v.version) throw new LoaderRefusal(CHANGED, 409, "changed");
+  const modes = await modeVersions(id, raw);
+  const v = await versionToApprove(raw, version);
   await givePort(raw);
-  recordApproval(id, { version: v.version, entry: v.entry, code: v.code, sig: v.sig });
+  approveEntry(raw, v, modes);
   // A trust to link computers without asking was for the version approved before: approving again turns it off.
   forgetLinkTrust(id);
-  setCodeReading(id, { sig: v.sig, code: v.code });
-  putEntry(raw);
   forgetDevMode(id);
   const started = settleProgram(raw);
   activeMoved();
@@ -422,7 +572,20 @@ async function forget(id: string, deleteData = false): Promise<void> {
   const real = validExtensionId(id);
   if (real) await stopOne(id);
   forgetApproval(id);
+  forgetApprovedFiles(id);
+  reviewed.delete(id);
+  changes.delete(id);
+  try {
+    forgetModeApprovals(id);
+  } catch (err) {
+    console.warn(`[extensions] ${id}: its modes' approvals weren't forgotten: ${(err as Error).message}`);
+  }
   forgetLinkTrust(id);
+  forgetEditsSwitch(id);
+  editAsks().forget(id);
+  editsAskedChanged();
+  forgetReadyAnswers(id);
+  readyAskersChanged();
   forgetDevMode(id);
   forgetDevNotes(id);
   forgetCodeReading(id);
@@ -431,6 +594,7 @@ async function forget(id: string, deleteData = false): Promise<void> {
   notFound.delete(id);
   recentStarts.delete(id);
   tried.delete(id);
+  changedInStop.delete(id);
   absent.delete(id);
   if (!real) return;
   forgetRanCode(id);
@@ -653,6 +817,8 @@ export async function loaderPass(): Promise<void> {
       } else await watchProgram(id);
       if (devModeOn(id)) await readWaiting(id);
     }
+    editsAskedChanged();
+    readyAskersChanged();
     const words = activeWords(after);
     if (words !== lastActive) {
       lastActive = words;
@@ -687,6 +853,7 @@ export function startExtensionLoader(): () => void {
         const folders = codeFoldersOf(l.raw, skipDir(l.raw));
         const entry = entryHash(l.raw);
         const code = codeHashNow(folders);
+        if (cantApprove(code) !== null) continue; // It waits for a review, which says why.
         out[l.valid.entry.id] = { version: versionOf(entry, code), entry, code, sig: codeSigNow(folders), at: new Date().toISOString() };
       }
       return out;
@@ -710,6 +877,8 @@ export function startExtensionLoader(): () => void {
   const list = listedExtensions() ?? [];
   known = new Set(list.flatMap((l) => (l.valid ? [l.valid.entry.id] : [])));
   noteLastActive();
+  editsAskedChanged();
+  readyAskersChanged();
   extensionKeys.sync();
   void reconcileUnits();
 
@@ -759,7 +928,11 @@ async function reconcileUnits(): Promise<void> {
     const on = new Set(list.filter((l) => l.active && hasRun(l.raw)).map((l) => l.valid!.entry.id));
     for (const id of await programUnits()) if (!on.has(id)) await stopOne(id);
     for (const l of list) {
-      if (l.valid && l.state === "on") await watchProgram(l.valid.entry.id);
+      if (l.valid && l.state === "on") {
+        // One Sova left before it had looked at its files; a start here makes a note of its own.
+        if (hasRun(l.raw) && typeof l.raw.api === "string") settleLater(l.raw);
+        await watchProgram(l.valid.entry.id);
+      }
       if (l.valid && devModeOn(l.valid.entry.id)) await readWaiting(l.valid.entry.id);
     }
   } catch (err) {
@@ -775,11 +948,12 @@ export function resetLoaderForTest(): void {
   startedAt.clear();
   recentStarts.clear();
   tried.clear();
+  changedInStop.clear();
   absent.clear();
   known = new Set();
   lastActive = "";
   passing = false;
-  for (const m of [ranReading, unusable, leftOutOf, waitingOf]) m.clear();
+  for (const m of [ranReading, unusable, leftOutOf, waitingOf, uncovered]) m.clear();
   droppedProgram.clear();
   forgetStartNotesForTest();
 }
@@ -802,6 +976,7 @@ function forgetDevNotes(id: string): void {
   waitingOf.delete(id);
   droppedProgram.delete(id);
   ranReading.delete(id);
+  uncovered.delete(id);
 }
 
 function needDevOffered(): void {
@@ -843,18 +1018,25 @@ export async function setDevMode(id: string, on: boolean): Promise<void> {
 /** Off: the last version accepted stays approved, and its program runs that version, as after any approval. */
 async function endDevMode(id: string): Promise<void> {
   const was = devModeOn(id);
-  if (was) await acceptEdits(id, true).catch((err: unknown) => console.warn(`[extensions] ${id}: its last edit wasn't accepted: ${(err as Error).message}`));
+  // An edit there at the switch that its program wasn't started with: it runs what is approved now, or, edited again meanwhile, nothing.
+  let due = false;
+  if (was) {
+    const took = await acceptEdits(id, true).then(
+      () => true,
+      (err: unknown) => (console.warn(`[extensions] ${id}: its last edit wasn't accepted: ${(err as Error).message}`), false),
+    );
+    const l = listedExtension(id);
+    due = took && l?.state === "on" && hasRun(l.raw) && ranCodeOf(id)?.code !== (await programCodeOf(l.raw));
+  }
   forgetDevMode(id);
   forgetDevNotes(id);
   if (!was) return;
   wakePass();
   await oneAtATime(id, async () => {
     const l = listedExtension(id);
-    if (!l || l.state !== "on" || stopped.has(id) || heldForMove.has(id)) return;
+    if (!l?.active || stopped.has(id) || heldForMove.has(id)) return;
     if (!hasRun(l.raw)) return isUp(await programStatus(id)) ? stopProgram(id) : undefined;
-    if (ranCodeOf(id)?.code === (await programCodeOf(l.raw))) return;
-    if (approvalOf(id)?.code !== (await versionOfRaw(l.raw)).code) return;
-    await startNow(l.raw, true).catch((err: unknown) => console.warn(`[extensions] ${id}: start failed: ${(err as Error).message}`));
+    if (due) await startNow(l.raw, true).catch((err: unknown) => console.warn(`[extensions] ${id}: start failed: ${(err as Error).message}`));
   });
 }
 
@@ -878,6 +1060,27 @@ function acceptEdits(id: string, reloading = false): Promise<void> {
   return run;
 }
 
+/** The last reading of a description that asks for what no approval can cover: its entry, its files' sizes and times, why. */
+const uncovered = new Map<string, { entry: string; sig: string; code: string }>();
+/** What accepting this entry would record, `a` being what is approved now: hashed only when its sizes and times moved. The modes come first, as in Approve. */
+async function readToAccept(id: string, raw: Record<string, unknown>, a: ExtensionApproval): Promise<{ modes: Awaited<ReturnType<typeof modeVersions>>; sig: string; entry: string; code: string; files: CodeFiles | null }> {
+  const modes = await modeVersions(id, raw);
+  const folders = codeFoldersOf(raw, skipDir(raw));
+  const sig = await codeSig(folders);
+  const entry = entryHash(raw);
+  const was = codeReadingOf(id);
+  const known = entry !== a.entry ? undefined : a.sig === sig ? a.code : was?.sig === sig ? was.code : undefined;
+  // A description no approval can cover isn't the entry on the list, so its reading is kept apart: every pass comes to it.
+  const refused = uncovered.get(id);
+  if (refused?.entry === entry && refused.sig === sig) return { modes, sig, entry, code: refused.code, files: null };
+  // One read before that isn't what is approved is read again for its files' names, but not one no approval can hold.
+  if (known !== undefined && (known === a.code || cantApprove(known) !== null)) return { modes, sig, entry, code: known, files: null };
+  const read = await codeRead(folders);
+  if (entry !== a.entry && cantApprove(read.code) !== null) uncovered.set(id, { entry, sig, code: read.code });
+  else if (entry !== a.entry) uncovered.delete(id);
+  return { modes, sig, entry, ...read };
+}
+
 async function acceptNow(id: string, reloading: boolean): Promise<void> {
   // A save while its files are read is read again; one that never settles waits for the next pass.
   for (let tries = 0; tries < 5; tries++) {
@@ -886,17 +1089,21 @@ async function acceptNow(id: string, reloading: boolean): Promise<void> {
     if (!l?.valid || !a || !devModeOn(id)) return;
     if (!isFolder(l.raw.folder as string)) return setCodeReading(id, { sig: "", missing: true });
     const c = candidateOf(l);
-    const raw: Record<string, unknown> = { ...(c.ok ? c.raw : l.raw) };
-    const drops = c.ok && !hasRun(c.raw) && hasRun(l.raw) && !reloading && isUp(await programStatus(id));
+    let raw: Record<string, unknown> = { ...(c.ok ? c.raw : l.raw) };
+    let drops = c.ok && !hasRun(c.raw) && hasRun(l.raw) && !reloading && isUp(await programStatus(id));
     // What to do about a program is the last good description's to say: it named none, and now it goes.
     if (!c.ok && reloading && droppedProgram.has(id)) for (const k of ["run", "programFolder", "api"]) delete raw[k];
     if (drops) for (const k of ["run", "programFolder", "api"]) if (l.raw[k] !== undefined) raw[k] = l.raw[k];
     await givePort(raw);
-    const folders = codeFoldersOf(raw, skipDir(raw));
-    const sig = await codeSig(folders);
-    const entry = entryHash(raw);
-    const was = codeReadingOf(id);
-    const code = entry === a.entry && a.sig === sig ? a.code : entry === a.entry && was?.sig === sig && was.code ? was.code : await codeHash(folders);
+    let { modes, sig, entry, code, files } = await readToAccept(id, raw, a);
+    let bad = c.ok ? undefined : c.reason;
+    if (cantApprove(code) !== null && c.ok && entry !== entryHash(l.raw)) {
+      // Asking for a mode brings the whole folder's rules, which it doesn't pass: that description can't be used, and the last good one stays.
+      bad = cantApprove(code)!;
+      raw = { ...l.raw };
+      drops = false;
+      ({ modes, sig, entry, code, files } = await readToAccept(id, raw, a));
+    }
 
     // Read again after the last wait: a Turn Off, a Remove, an approval or another save may have come in between.
     const now = listedExtension(id);
@@ -907,32 +1114,42 @@ async function acceptNow(id: string, reloading: boolean): Promise<void> {
     if (again.ok !== c.ok || (again.ok && c.ok && entryHash(again.raw) !== entryHash(c.raw))) continue;
     if (entryHash(now.raw) !== a.entry && entry !== a.entry) return;
 
+    // No approval holds code that can't be covered whole (cantApprove), Development mode's neither: it reads Changed until it can.
+    const cant = cantApprove(code);
+    if (cant !== null) {
+      setCodeReading(id, { sig, code });
+      unusable.set(id, cant);
+      setDevLine(id, cant);
+      return;
+    }
     if (now.raw.off === true) raw.off = true;
     else delete raw.off;
     const moved = entry !== a.entry || code !== a.code;
-    if (moved) recordApproval(id, { version: versionOf(entry, code), entry, code, sig });
+    // An edit accepted is an update approved: it carries the modes you had approved and no other (§chat.mode-menu/extension-mode-updates).
+    // Asked at each reading: a mode's own folder counts files the extension's code doesn't.
     const rewritten = entryHash(now.raw) !== entry || now.raw.api !== raw.api;
-    if (rewritten) {
-      try {
-        putEntry(raw);
-      } catch (err) {
-        restoreApproval(id, a);
-        // The entry it can't write is the last good one, still live: the row and a reload say why.
-        unusable.set(id, (err as Error).message);
-        setDevLine(id, descriptionLine((err as Error).message));
-        throw err;
-      }
+    try {
+      writeApproval(raw, { version: versionOf(entry, code), entry, code, sig }, modes, { moved, listed: rewritten });
+    } catch (err) {
+      // The entry on the list is the last good one, still live: the row and a reload say why.
+      unusable.set(id, (err as Error).message);
+      setDevLine(id, descriptionLine((err as Error).message));
+      // By the entry still on the list, as a mode's call reads it: this one may bring no mode, which covers other files.
+      noteDevRefusal(id, { why: (err as Error).message, sig: sizesAndTimes(await codeSig(codeFoldersOf(now.raw, skipDir(now.raw)))) });
+      throw err;
     }
+    noteDevRefusal(id, undefined);
+    if (moved && files) keepApprovedFiles(id, versionOf(entry, code), files);
     setCodeReading(id, { sig, code });
     if (drops) droppedProgram.add(id);
-    else if (c.ok || !hasRun(raw)) droppedProgram.delete(id);
-    if (c.ok) {
+    else if (bad === undefined || !hasRun(raw)) droppedProgram.delete(id);
+    if (c.ok && bad === undefined) {
       unusable.delete(id);
       if (c.leftOut?.length) leftOutOf.set(id, c.leftOut);
       else leftOutOf.delete(id);
       if (moved) noteDevChange(id, typeof raw.title === "string" ? raw.title : id);
-    } else unusable.set(id, c.reason);
-    setDevLine(id, c.ok ? undefined : descriptionLine(c.reason));
+    } else unusable.set(id, bad!);
+    setDevLine(id, bad === undefined ? undefined : descriptionLine(bad));
     if (rewritten) activeMoved();
     return;
   }
@@ -961,7 +1178,8 @@ export function rowDevOf(l: ListedExtension): ExtensionRowDev | undefined {
   const waits = waitingOf.get(id);
   const reason = unusable.get(id);
   const said = [
-    ...(reason !== undefined ? [descriptionLine(reason)] : []),
+    // One that reads Changed says it on its own line.
+    ...(reason !== undefined && l.state !== "changed" ? [descriptionLine(reason)] : []),
     ...(waits?.up ? ["Its program's code changed. It runs at the next reload."] : waitsStopped(id) ? ["Its program is stopped, waiting for a reload."] : []),
   ];
   return { on: true, ...(r.lastChange ? { lastChange: r.lastChange } : {}), ...(said.length ? { line: said.join(" ") } : {}) };

@@ -36,11 +36,11 @@
       "order": 2,
       "id": "models.instructions",
       "index": "- models.instructions: Model instructions. Grant: It changes what chats and workers on a model are told. Spreads by sync.",
-      "reference": "Model instructions (models.instructions): The person's own standing instructions for a model: Main chat for the chats they talk to on it, Subagents for the workers that run on it.\nWhere: ~s/model-instructions.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Models (Instructions).\nPropose: {setting: \"sova\", id: \"models.instructions\", value: {models: {\"provider/modelId\": {main?: text, subagents?: text}}}, only the models and texts that change: each at most 8,000 characters, \"\" removes one, and what is left out stays as it is}\nNeeds the person's approval: It changes what chats and workers on a model are told.\nShows: open chats' next turn; workers started or resumed after.\nSpreads: to the person's other computers, when sync is on.",
+      "reference": "Model instructions (models.instructions): The person's own standing instructions for a model: Main chat for the chats they talk to on it, Workers for the subagents and team members that run on it.\nWhere: ~s/model-instructions.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Models (Instructions).\nPropose: {setting: \"sova\", id: \"models.instructions\", value: {models: {\"provider/modelId\": {main?: text, subagents?: text}}}, only the models and texts that change: each at most 8,000 characters, \"\" removes one, and what is left out stays as it is}\nNeeds the person's approval: It changes what chats and workers on a model are told.\nShows: open chats' next turn; workers started or resumed after.\nSpreads: to the person's other computers, when sync is on.",
       "entry": {
         "label": "Model instructions",
         "file": "~s/model-instructions.json",
-        "summary": "The person's own standing instructions for a model: Main chat for the chats they talk to on it, Subagents for the workers that run on it.",
+        "summary": "The person's own standing instructions for a model: Main chat for the chats they talk to on it, Workers for the subagents and team members that run on it.",
         "value": "{models: {\"provider/modelId\": {main?: text, subagents?: text}}}, only the models and texts that change: each at most 8,000 characters, \"\" removes one, and what is left out stays as it is",
         "grant": "It changes what chats and workers on a model are told.",
         "sync": "settings:sova/model-instructions.json",

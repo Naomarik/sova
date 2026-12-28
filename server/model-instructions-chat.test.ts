@@ -254,7 +254,7 @@ describe("a worker", () => {
     return open(path);
   }
 
-  test("the host stamps the Subagents text on a worker's start alone, never the caller's word, an old Claude id's under its catalog id", async () => {
+  test("the host stamps the Workers text on a worker's start alone, never the caller's word, an old Claude id's under its catalog id", async () => {
     save({ [A]: { main: "MAIN", subagents: "SUB" }, "claude-code-cli/claude-opus-5-6": { subagents: "CLAUDE-SUB" } });
     assert.equal((await stamped(spec())).modelInstructions, "SUB");
     assert.equal((await stamped(spec({ modelInstructions: "FORGED" }))).modelInstructions, "SUB");
@@ -325,7 +325,7 @@ describe("a worker", () => {
       }
     });
 
-  test("a forked worker given instructions: its copy's Main chat text is gone from request 1, its Subagents text is last; with none saved, neither is there", async () => {
+  test("a forked worker given instructions: its copy's Main chat text is gone from request 1, its Workers text is last; with none saved, neither is there", async () => {
     save({ [A]: { main: "PARENT-MAIN", subagents: "SUB" } });
     const parent = await open();
     await say(parent.chat, "hi");

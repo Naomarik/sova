@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorktreeReadiness } from "../../shared/protocol";
-import { cautionLine, chatActivityNote, chatLine, checksWords, codeLine, heldOf, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
+import { type BranchCaution, cautionLineWords, cautionsForLand } from "../../shared/ready-asks";
+import { cautionsOf, cautionsTitle, chatActivityNote, chatLine, checksWords, codeLine, heldOf, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
 import { controlWords, queueRow, readyParts, readyRowLines, rowButtons, type QueueRowInput } from "./merge-queue";
 
 const SHA = "c0ffee1".padEnd(40, "0");
@@ -118,12 +119,12 @@ test("a marked branch never reads In progress, Uncommitted or Not marked done, w
 });
 
 test("the chat's failing check reading is a caution under a Ready to land row, never a state", () => {
-  assert.equal(cautionLine({}), undefined);
-  assert.equal(cautionLine({ caution: "  " }), undefined);
-  assert.equal(cautionLine({ caution: "Chat's last test run failed at 4f628f1: 1 failing file" }), "Chat's last test run failed at 4f628f1: 1 failing file.");
+  assert.deepEqual(cautionsOf({}), []);
+  assert.deepEqual(cautionsOf({ caution: "  " }), []);
+  assert.deepEqual(cautionsOf({ caution: "Chat's last test run failed at 4f628f1: 1 failing file" }), [{ state: "caution", text: "Chat's last test run failed at 4f628f1: 1 failing file." }], "an older server's reading");
   const caution = "Chat's last test run failed at c0ffee1: 1 failing file, server/a.test.ts";
   const ready = queueRow(row({ landing: { state: "ready", commit: SHA }, mark, lastCheck: { at: 1, ok: false, what: "test run" }, caution }, { mergeServed: true }));
-  assert.deepEqual([ready.key, ready.label, ready.tone, ready.reason, ready.mark?.caution, rowButtons(ready)], ["ready", "Ready to land", "success", undefined, `${caution}.`, ["Land"]]);
+  assert.deepEqual([ready.key, ready.label, ready.tone, ready.reason, ready.mark?.cautions, rowButtons(ready)], ["ready", "Ready to land", "success", undefined, [{ state: "caution", text: `${caution}.` }], ["Land"]]);
 });
 
 test("an older server's Ready to land (a landing, no mark) reads as marked at its commit, never 'not marked done'", () => {
@@ -167,6 +168,31 @@ test("a ready list row's lines: the entry's mark and blocker, its chat's checks 
   assert.deepEqual([marked.chat, marked.unchecked, marked.notReady], ["Chat: marked done at c0ffee1", "Not checked: the docs", "1 uncommitted file."]);
   // The chat's tree carries the caution: the ready row says it.
   const cautioned = readyRowLines({ branch: "a", worktree: "/a", ahead: 2, mark }, [{ ...trees[0]!, landing: { state: "ready", commit: SHA }, caution: "Chat's last test run failed at c0ffee1" }])!;
-  assert.equal(cautioned.caution, "Chat's last test run failed at c0ffee1.");
+  assert.deepEqual(cautioned.cautions, [{ state: "caution", text: "Chat's last test run failed at c0ffee1." }]);
   assert.equal(readyRowLines({ branch: "a", worktree: "/a", ahead: 1, draftsOnly: 2 }, trees), undefined, "only drafts: their own line");
+});
+
+test("what an extension says is a line after Sova's own, each answer in its own words; no answer moves the row or its Land", () => {
+  const from = { id: "guard", title: "Guard" };
+  const own: BranchCaution = { state: "caution", text: "Chat's last test run failed at c0ffee1" };
+  const said: [BranchCaution, string, boolean][] = [
+    [{ from, state: "pass", text: "4 promises hold" }, "Guard: passed · 4 promises hold", false],
+    [{ from, state: "running", text: "2 of 4 done" }, "Guard: still running · 2 of 4 done", false],
+    [{ from, state: "fail", text: "1 promise is broken" }, "Guard: failed · 1 promise is broken", true],
+    [{ from, state: "unsure", text: "the judge disagreed" }, "Guard: unsure · the judge disagreed", true],
+    [{ from, state: "couldnt-run", text: "no browser" }, "Guard: couldn't run · no browser", true],
+    [{ from, state: "unchecked", text: "it's off" }, "Guard: not checked, it's off.", false],
+    [{ from, state: "unsaid", text: "c0ffee1" }, "Guard: nothing said yet for c0ffee1.", false],
+  ];
+  const plain = queueRow(row({ landing: { state: "ready", commit: SHA }, mark }, { mergeServed: true }));
+  for (const [c, line, warn] of said) {
+    const w = cautionLineWords(c);
+    assert.deepEqual([w.lead + w.rest, w.warn], [line, warn]);
+    assert.equal(/passed/.test(line), c.state === "pass", "only pass reads as passed");
+    const r = queueRow(row({ landing: { state: "ready", commit: SHA }, mark, caution: own.text, cautions: [own, c] }, { mergeServed: true }));
+    assert.deepEqual([r.key, r.label, r.tone, r.reason, rowButtons(r)], [plain.key, plain.label, plain.tone, plain.reason, rowButtons(plain)], c.state);
+    assert.deepEqual(r.mark?.cautions, [{ ...own, text: `${own.text}.` }, c]);
+    assert.deepEqual(cautionsForLand([own, c]), c.state === "pass" ? [own] : [own, c], "Land's confirm repeats all but a passed one");
+  }
+  assert.equal(cautionsTitle({ cautions: [own, said[2]![0], said[5]![0]] }), "Chat's last test run failed at c0ffee1. Guard: failed · 1 promise is broken. Guard: not checked, it's off.");
 });

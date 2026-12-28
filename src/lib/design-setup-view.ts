@@ -2,6 +2,7 @@
     browser-conditions tests drive it. */
 import { createEffect, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js";
 import type { DesignChatView, DesignSetup } from "../../shared/design";
+import type { UploadResult } from "../../shared/protocol";
 import type { DesignStore } from "./design-store";
 import type { DesignRunView } from "./design-ui";
 
@@ -147,7 +148,14 @@ export interface SetupOpenState {
   toggle(id: string): void;
   /** The request's editor text while it is open (null closed), and where its cursor was: kept with the rest, so a
       card drawn again while you type opens its editor again with your words. */
-  request: { text: Accessor<string | null>; setText(text: string | null): void; caret: [number, number] | null };
+  request: {
+    text: Accessor<string | null>;
+    setText(text: string | null): void;
+    caret: [number, number] | null;
+    /** Images attached in the editor, uploaded but not the run's until Save. */
+    images: Accessor<UploadResult[]>;
+    setImages(list: UploadResult[]): void;
+  };
 }
 
 const kept = new Map<string, SetupOpenState>();
@@ -163,6 +171,7 @@ export function setupOpenState(key: string, modelsOpen = false): SetupOpenState 
   const [models, setModels] = createSignal(modelsOpen);
   const [opened, setOpened] = createSignal<ReadonlySet<string>>(new Set());
   const [text, setText] = createSignal<string | null>(null);
+  const [images, setImages] = createSignal<UploadResult[]>([]);
   const state: SetupOpenState = {
     models,
     setModels,
@@ -173,7 +182,7 @@ export function setupOpenState(key: string, modelsOpen = false): SetupOpenState 
         if (!next.delete(id)) next.add(id);
         return next;
       }),
-    request: { text, setText: (t) => setText(t), caret: null },
+    request: { text, setText: (t) => setText(t), caret: null, images, setImages: (list) => setImages(list) },
   };
   kept.set(key, state);
   return state;

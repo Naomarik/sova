@@ -1,5 +1,5 @@
 // Instructions per model (Settings → Models): two texts of the user's own for one provider and model, Main chat for
-// the chats they talk to on it and Subagents for the workers that run on it. The wire types and the one check the
+// the chats they talk to on it and Workers for the subagents and team members that run on it. The wire types and the one check the
 // form and the save share, so both refuse the same text in the same words. In their own file, as
 // shared/provider-limits.ts is: these are one computer's settings, never part of what hosts match on. Pure, no DOM.
 //
@@ -33,7 +33,7 @@ export interface ModelInstructionsPatch {
 
 export const INSTRUCTIONS_MAX = EXTRA_PROMPT_MAX;
 /** Each field's name on the screen. */
-export const INSTRUCTION_LABEL: Record<InstructionField, string> = { main: "Main chat", subagents: "Subagents" };
+export const INSTRUCTION_LABEL: Record<InstructionField, string> = { main: "Main chat", subagents: "Workers" };
 
 /** One box's rule: measured as typed, never trimmed, so the count, the form and the save agree. `name`: the model as the
     place that shows the sentence names it, when its list tells two alike apart. */

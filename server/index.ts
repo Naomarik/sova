@@ -88,6 +88,12 @@ import { onCardNews, setCardsDispatch } from "./transcript-cards";
 import { setSovaPort } from "./extensions";
 import { startExtensionKeys } from "./extension-keys";
 import { startExtensionLoader } from "./extension-loader";
+import { onReadAgain, readAgainFeed, setReadAgainAsks } from "./extension-read-again";
+import { declaresAsk, editAsks } from "./edit-ask-live";
+import { onBranchMarked } from "./branch-marks";
+import { readyAskers, readyAsks } from "./ready-ask-live";
+import { resumeCheckChats } from "./check-chats-routes";
+import { onCheckEnded } from "./check-chats";
 import { startUpdates } from "./updates/routes";
 import { decisionRuntime } from "./decide-runtime";
 import { watchDecisionProviders } from "./decide-availability";
@@ -285,6 +291,8 @@ export const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, (i
   void reconcileProjectServices();
   // The merge queue: its verbs, its queues recovered, the typed "land it" door (server/merge-queue/wire.ts).
   void startMergeQueue({ request: internalRequest }).catch((err) => console.error("[merge-queue] start failed:", err instanceof Error ? err.message : err));
+  // Extensions' check chats a previous server left running are watched again (server/check-chats.ts).
+  void resumeCheckChats().catch((err) => console.error("[check-chats] resume failed:", err instanceof Error ? err.message : err));
   // Finished branches and folders retire by themselves, on the real server only (§chat.worktrees/retirement).
   startRetirement();
   // Updates: the daily check, on the schedule updates.json keeps across restarts.
@@ -295,6 +303,16 @@ export const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, (i
   void startFireworks().catch((err) => console.error("[fireworks] start failed:", err instanceof Error ? err.message : err));
   // A new Claude model reaches every open page with no restart (§app.claude-code-provider/catalog).
   onClaudeModelsChanged(() => publishFeed({ type: "claude_models_changed" }));
+  // An edit was refused, allowed or went unchecked: a page showing that chat reads it again (§app.extensions/edit-refused).
+  editAsks().onNews((sessions) => publishFeed({ type: "edit_marks_changed", sessions }));
+  // An extension's answer for a place changed: every open page that draws it asks again (§app.extensions/read-again).
+  onReadAgain((r) => {
+    if (r.place === "asks.edit" && "project" in r) editAsks().stale(r.extension, r.project);
+    else if (r.place === "asks.edit") editAsks().stale(r.extension);
+    else if (r.place === "asks.ready") void readyAsks().askAgain(r.extension, "project" in r ? r.project : undefined);
+    const frame = readAgainFeed(r);
+    if (frame) publishFeed(frame);
+  });
   // Claude Code's own model table: read when its program file changes, and remembered for every process.
   startClaudeTableCheck();
 }) as Server;
@@ -318,6 +336,9 @@ onSessionArchived((sessionId) => void stopWorkersOf(sessionId, "its parent was a
 setWorkerStopper(stopWorkersOf);
 // Archiving or deleting a chat cancels its wake nudges for good, its workers' too (§chat.wake-nudges/archive).
 onSessionArchived(cancelChatWakes);
+// An Allow Once nobody used ends with the chat (§app.extensions/edit-refused).
+onSessionArchived((id) => editAsks().archived(id));
+setReadAgainAsks((id, ask) => declaresAsk(id, ask === "asks.edit" ? "edit" : "ready"));
 // Archiving or deleting a chat stops its background jobs and its workers' (§app.background-jobs/stopping);
 // stopping a worker stops its own.
 onSessionArchived((sessionId) => void stopJobsOf([sessionId, ...workerChatsOf(sessionId)], "archive").then(() => sweepJobs()).catch(() => {}));
@@ -379,6 +400,8 @@ const events = startEvents({
   onAttention: onAttentionNotified,
   onCard: onCardNews,
   onLabelled,
+  onBranchMarked,
+  onCheckEnded,
   holdFeed: () => sessionFeed()?.add(() => {}) ?? null,
   isHosted: (path) => chatHandle(path) !== undefined,
   idOf,
@@ -532,6 +555,10 @@ onTagsChanged(() => nudgeMarks());
 configureReadiness({
   followUps: new MergeFollowUps(mergeFollowUpDeps()),
   terminal: (s) => terminalSession(s, !!chatHandle(s.path)),
+  // What extensions say of finished branches (§app.extensions/ready-ask): lines beside the word, never part of it.
+  readyAskers,
+  askReady: (t, commit, missing) => void (missing ? readyAsks().askMissing(t, commit, missing) : readyAsks().ask(t, commit)),
+  quietNote: (session, text, of) => void readyAsks().tell(session, of, text),
 });
 
 // Register the Claude Code provider now rather than when the user first opens a session, so its

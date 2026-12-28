@@ -195,7 +195,7 @@ describe("Settings in a browser: typing, an invalid box, a real save, a reload",
       assert.ok(((await button.boundingBox())?.height ?? 0) >= 44);
       await button.focus();
       await page.keyboard.press("Enter");
-      for (const which of ["Main chat", "Subagents"]) {
+      for (const which of ["Main chat", "Workers"]) {
         const at = await dialog().getByRole("textbox", { name: `${which} instructions for ${STAND_IN_MODEL}`, exact: true }).boundingBox();
         assert.ok(at && at.x >= 0 && at.x + at.width <= 390 && at.y > (await button.boundingBox())!.y, `${which}: ${JSON.stringify(at)}`);
       }

@@ -56,11 +56,12 @@ export function acceptFiles(files: File[], pendingCount: number, pasted = false)
   return { accepted, rejected };
 }
 
-/** One accepted file made ready to upload: smaller when the rule says so, then held to the size limit.
+/** One accepted file made ready to upload: smaller when the rule says so, then held to the size limit (`max`, a
+    message box's own; 5 MB in a chat).
     Never rejects. */
-export async function prepareAccepted(a: AcceptedFile): Promise<{ blob: Blob; resized: boolean } | { reason: string }> {
-  const out = await shrinkForAttach(a.file, MAX_IMAGE_BYTES);
-  return out.blob.size > MAX_IMAGE_BYTES ? { reason: "Over 5 MB" } : out;
+export async function prepareAccepted(a: AcceptedFile, max = MAX_IMAGE_BYTES): Promise<{ blob: Blob; resized: boolean } | { reason: string }> {
+  const out = await shrinkForAttach(a.file, max);
+  return out.blob.size > max ? { reason: `Over ${max / (1024 * 1024)} MB` } : out;
 }
 
 /** Stored paths whose picture was made smaller before upload, for the chip's note. Kept for the page's

@@ -2066,8 +2066,9 @@ replaced by `.sidebar-region-note`, which names only the places below that hold 
 sessions outside your projects. The archive below has the rest." while the Archive shows; "No
 sessions outside your projects. Scratch below has the rest." when only Scratch (§app.session-list/scratch) does,
 since a scratch session is never in the Archive; "No sessions outside your projects." when neither
-does. The archive is also forced open (case 1 below). Emptied by an extension's filter, it says
-that instead, and nothing is forced open (§app.session-list/extension-filter).
+does. With only archived sessions the list reads the same way: "Folders · 0" with its note, and the
+Archive below with its count, closed until you open it, never the 0-sessions screen (§app.session-list/states).
+Emptied by an extension's filter, Folders says that instead (§app.session-list/extension-filter).
 
 **Folders open/closed state.** Folders is a native `<details>`, **open by default**, like Projects:
 the whole summary row toggles it and the chevron rotates. A collapse is remembered for the tab in
@@ -2084,17 +2085,17 @@ key (prefix `t`, §app.session-list/content-rules).
 **Archive open/closed state.**
 
 - It's a native `<details>`, **collapsed by default**. The whole 44px summary row toggles it,
-  and the chevron rotates 90° when open.
+  and the chevron rotates 90° when open. Neither depends on Folders: with "Folders · 0" the Archive
+  still starts closed, and its heading still opens and closes it.
 - Remember the user's choice in `sessionStorage["sova:archive-open"]` (`"1"`/`"0"`), read on
   load and written on `toggle`. It lasts for the browser session, not across restarts.
-- It opens automatically, **without** changing the stored choice, when:
-  1. Folders is empty (otherwise the sidebar would show nothing but a closed strip);
+- It opens by itself, **without** changing the stored choice, only when:
+  1. a search query is non-empty (§app.session-list/search);
   2. you move to a session in the archive (a click, a link, a notification, or
      loading the page on it), or the open session moves into it (archived while open), so its
      `aria-current` row is visible: opened once for that visit, then yours to close, and a
      collapse you make while on that session stays shut through every refresh until you open it
-     or move to a session again;
-  3. a search query is non-empty (see Search).
+     or move to a session again.
 
   When the condition ends, it goes back to the stored choice. Case 2 never closes under the user
   while they're on that session, and never reopens over their collapse either.
@@ -2246,8 +2247,10 @@ computer; a peer's row stays in Folders). It is deliberately **not** folded into
 `isMainThread`, which the Organizations region, the Overseer page and the Agents board still read.
 A server or mesh peer that sends no `org` leaves the session ordinary, exactly as it is listed today.
 
-The toolbar's hidden count (`{n} sessions`, `{visible} of {total} sessions`) counts every session the pane
-draws once — org sessions included, the Overseer's never — so the number always matches the list.
+The toolbar's hidden count (`{n} sessions`, `{visible} of {total} sessions`) counts once every session the
+pane lists — org sessions included, the Overseer's never — and the archived ones the list hasn't read
+yet, which have no row and only the Archive's head counts. What a search or a filter makes of both
+numbers: §app.session-list/search, "Count".
 
 ## §app.session-list/scratch — Scratch sessions: throwaway chats you delete by hand
 
@@ -2995,6 +2998,12 @@ record whose transcript is gone.
   `{total} sessions` when the query is empty, but it is **never printed**: it stays in the DOM,
   visually hidden at rest and while searching alike, as the field's `aria-describedby` and the
   polite live region that speaks the filtered count. The line shows no resting session total.
+  `{total}` takes in the archived sessions the list hasn't read yet, so with only 3 archived ones it
+  says "3 sessions". So does `{visible}`, as the Archive's head counts them, except under a search,
+  which reads them first, or a host filter that leaves them out. While a person is chosen in the foot's
+  menu, nobody knows yet whether the unread ones that pass the host filter are that person's, so both
+  numbers leave those out until they are read: "0 of 2 sessions", always the same numbers as "0 of 2
+  sessions match this filter." (§app.session-list/states), with a peer chosen in the host filter too.
 - **One toolbar line, every width.** Below the brand row the pane carries exactly one toolbar
   row, unfolded and folded alike: the **search field** on the left, always on screen, taking the
   room the button leaves (placeholder "Title, folder, or tag", with its Clear Search `×` while
@@ -3047,7 +3056,7 @@ anything an extension draws, and no extension can change or remove them.
   until the list was read with its label.
 - **Every region follows it**: Recent, the spine's tiles, Groups, Automations, Projects, Folders, Scratch,
   Organizations and the Archive. Where a region would then say something untrue, it says what is so:
-  - Folders, emptied by it: "No folder sessions match this filter.", and the Archive isn't opened for that;
+  - Folders, emptied by it: "No folder sessions match this filter.";
   - a group: "4 sessions outside this filter." when emptied, "4 more outside this filter." under the rows it
     still lists. Deleting the group still names and counts every session in it;
   - Folders' and Projects' "of {total}" counts what was there before the filter;
@@ -3106,10 +3115,10 @@ field and the Overseer split button (§app.session-list/search).
 | Loading (first fetch, after 300ms) | 6 × `<div class="skeleton skeleton-row">` inside `.sidebar-list`, separated by `--space-2`. Put `aria-busy="true"` on the `nav`. Nothing appears before 300ms |
 | Still loading (no list yet, a read running for 8 s) | The placeholder rows give way to `<div class="empty sidebar-still-loading" role="status">`: title "Still loading…", body the live fact: "{n} KB received so far." (MB past 1024 KB, one decimal) while the answer arrives, "Waiting for the server to answer." before its first byte. `aria-busy` stays on the `nav`. It leaves when the list lands, or for Error when the read fails (§app.session-list/list-reads) |
 | Error (no list yet) | Only while this window has never held a list: once rows are on screen, a failed or hung read never shows it, and the window tries again quietly (§app.session-list/list-reads). `.banner.banner-error` at `--space-3` inset, with `alert-circle`. Title: "Couldn't read your sessions." Body: when the server didn't answer (the read hung three times, the connection failed, or a gateway answered 502, 503 or 504 for it), "The server didn't answer in time. Check it's running, then retry." when the server answered with an error of its own (a 401, a 500), "Nothing in `~/.pi/agent/sessions` or your chats folder was changed. Check the server is running, then retry." Either way the reason follows, muted: "(no answer after 3 tries)", "(The Sova server isn't reachable.)", "(503 Service Unavailable)", or the server's own error. `.banner-action`: `<button class="button button-sm">Retry</button>` |
-| Empty (0 sessions on disk) | `.empty`. Title: "0 sessions in `{dir}`.", `{dir}` the sessions folder of the server's own agent dir (`GET /api/sessions/dir`), with the home folder as `~` (`~/.pi/agent/sessions` on a default host); once the chats folder exists (`GET /api/chats-folder`), "0 sessions in `{dir}` or `{chats folder}`.", the chats folder written the same way, since the chats made since chat homes are kept there; until the server has said, "0 sessions yet." Body: "Start one here, or run `pi` in a terminal. It'll show up in this list." One `.empty-action`: `New Session` (secondary) |
+| Empty (0 sessions on disk) | `.empty`. Title: "0 sessions in `{dir}`.", `{dir}` the sessions folder of the server's own agent dir (`GET /api/sessions/dir`), with the home folder as `~` (`~/.pi/agent/sessions` on a default host); once the chats folder exists (`GET /api/chats-folder`), "0 sessions in `{dir}` or `{chats folder}`.", the chats folder written the same way, since the chats made since chat homes are kept there; until the server has said, "0 sessions yet." Body: "Start one here, or run `pi` in a terminal. It'll show up in this list." One `.empty-action`: `New Session` (secondary). Archived sessions count as sessions here, those the list hasn't read yet included: with only archived ones this never shows, whatever the host filter names, and with no filter the list shows "Folders · 0" and the closed Archive (§app.session-list/regions-top-and-archive) |
 | No matches | `.empty`. Title: "0 of 48 match “{query}”." Body: "We search titles, folders, models, and tags." Action: `<button class="button">Clear Search</button>` |
 | No matches, but some outside an extension's filter (§app.session-list/extension-filter) | `.empty`. Title: "0 matches for “{query}” in this filter." Body: "3 matches outside it." (1: "1 match outside it.") Action: `Show All` |
-| No search, and a filter leaves nothing (an extension's, the host filter, the person menu) | `.empty`. Title: "0 of 48 sessions match this filter." No body and no Clear Search: nothing was searched |
+| No search, and a filter leaves nothing (an extension's, the host filter, the person menu) | `.empty`. Title: "0 of 48 sessions match this filter." No body and no Clear Search: nothing was searched. While archived sessions the list hasn't read yet pass the host filter, they stand in the Archive and this doesn't show; where the host filter names a peer, this computer's count in the total. When the person menu or an extension's filter narrows the list too, nobody knows yet whether the unread ones pass, so the title counts only the others |
 
 ## §app.session-list/tokens — Tokens
 
@@ -3517,7 +3526,9 @@ link still gets its list:
   worker's own session and an archived chat that isn't live, unless an organization or a project owns
   it (`inOpenScope` in `src/lib/summary-diff.ts`). The Archive's count adds the archived rows the
   server says it left out (`X-Sova-Archived-Count`, then each frame's `archived`), so "Archive · {n}"
-  counts every archived session before they are read; the overview's "{n} sessions across {f}
+  counts every archived session before they are read. The rows and that count change together, from a
+  read and from a frame alike, so a list of archived sessions alone never passes through "0 sessions"
+  (§app.session-list/states). The overview's "{n} sessions across {f}
   folders" adds the main threads and folders it left out (`X-Sova-Archived-Glance`, each frame's
   `glance`). Every read after the first says `again=1`. The first read also says it may take the
   saved list (`saved=1`), which the server gives only right after a start

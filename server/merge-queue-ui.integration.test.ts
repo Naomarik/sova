@@ -556,6 +556,29 @@ for (const width of [1280, 390]) {
       await o.ctx.close();
     });
 
+    test("an archived session leaves the Sessions tab, its group and count with it; its branch stays on the Merge Queue tab with Land", async () => {
+      const view = viewOf({ ready: [{ branch: "sova/fix-cart", worktree: "/w/.worktrees/sova-fix-cart", commit: sha("8"), ahead: 2, session: CODING.id, sessionArchived: true }] });
+      const o = await open(width, `#/projects/${PID}`, { view, sessions: [SESSION, { ...codingReady(true), archived: true }, CODING_B] });
+      const { page } = o;
+      const tab = page.locator(".psess");
+      // Its neighbour is listed with git's facts, so the branch read that knows the archived one too has landed.
+      await tab.locator(".psess-row", { hasText: "Fix the badge" }).getByText("2 commits ahead").waitFor({ timeout: 20_000 });
+      assert.equal(await tab.locator(".psess-row").count(), 1);
+      assert.doesNotMatch(await words(tab), /Fix the cart|Ready to land|1 ready/);
+      await shot(page, `${width}-project-archived-off`);
+      await page.evaluate((h) => (location.hash = h), `#/projects/${PID}/merge-queue`);
+      const ready = page.locator('.mq-tab [data-branch="sova/fix-cart"]');
+      await ready.getByRole("button", { name: "Land sova/fix-cart", exact: true }).waitFor();
+      await o.ctx.close();
+
+      // Every session archived: the tab's own empty line, never a blank page.
+      const none = await open(width, `#/projects/${PID}`, { view, sessions: [SESSION, { ...codingReady(true), archived: true }, { ...CODING_B, archived: true }] });
+      await none.page.locator(".psess .orgs-empty").waitFor({ timeout: 20_000 });
+      assert.equal(await none.page.locator(".psess-row").count(), 0);
+      await shot(none.page, `${width}-project-archived-all`);
+      await none.ctx.close();
+    });
+
     test("a Ready to land branch's name opens its summary: the Worktrees window's own row beside it; any other branch's name is plain", async () => {
       // The chat's own row for the branch, as its Worktrees window reads it (GET /api/insights/session).
       const cartRow = wt("sova/fix-cart", {

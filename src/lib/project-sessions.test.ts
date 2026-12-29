@@ -15,8 +15,10 @@ import {
   opensSummary,
   sessionBranches,
   sessionGroup,
+  sessionMarks,
   startedWords,
   shownBranches,
+  waitsOnYou,
   type BranchStage,
   type SessionFacts,
   type SessionGroupKey,
@@ -46,17 +48,21 @@ const STAGE_LISTS: BranchStage[][] = [
 ];
 const TIMES = [0, NOW, NOW - OLD_DAYS * DAY + 1, NOW - OLD_DAYS * DAY, NOW - 30 * DAY];
 const ALL: SessionFacts[] = [];
-for (const needsYou of [false, true]) for (const working of [false, true]) for (const stages of STAGE_LISTS) for (const lastActive of TIMES) ALL.push({ needsYou, working, stages, lastActive });
+for (const needsYou of [false, true]) for (const working of [false, true]) for (const stages of STAGE_LISTS) for (const lastActive of TIMES) for (const archived of [false, true]) ALL.push({ needsYou, working, stages, lastActive, archived });
 
-test("a session lists in the first group, in the list's order, whose condition holds", () => {
+test("a session lists in the first group, in the list's order, whose condition holds; an archived one only where it needs you or works", () => {
   assert.deepEqual(GROUP_ORDER, ["needs-you", "working", "ready", "idle", "old", "landed"]);
   // The precedence differs from the display order: Landed beats Old and Idle, Old beats Idle.
   const order: SessionGroupKey[] = ["needs-you", "working", "ready", "landed", "old", "idle"];
-  const expected = (f: SessionFacts) => order.find((k) => HOLDS[k](f))!;
+  const expected = (f: SessionFacts) => (f.archived ? order.slice(0, 2) : order).find((k) => HOLDS[k](f)) ?? null;
   assert.equal(ALL.filter((f) => sessionGroup(f, NOW) !== expected(f)).length, 0);
   // The check catches a grouping that lets working beat Needs you.
   const broken = (f: SessionFacts, now: number) => (f.working ? "working" : sessionGroup(f, now));
   assert.ok(ALL.filter((f) => broken(f, NOW) !== expected(f)).length > 0);
+  // And one that hides an archived session from Ready to land alone, or from every group but Landed.
+  const unarchived = (f: SessionFacts) => sessionGroup({ ...f, archived: false }, NOW);
+  const hides: ((k: SessionGroupKey | null) => boolean)[] = [(k) => k === "ready", (k) => k === "ready" || k === "idle" || k === "old"];
+  for (const hidden of hides) assert.ok(ALL.some((f) => (f.archived && hidden(unarchived(f)) ? null : unarchived(f)) !== expected(f)));
 });
 
 test("Old starts at exactly OLD_DAYS without activity; an unknown time is never old", () => {
@@ -88,6 +94,51 @@ test("groups come in the list's order, empty ones left out; Ready to land by sta
       ["idle", ["idle-new", "idle-old"]],
     ],
   );
+});
+
+test("archived sessions leave the groups and their counts; a group of archived ones alone is left out", () => {
+  type S = { id: string } & SessionFacts;
+  const s = (id: string, over: Partial<S>): S => ({ id, needsYou: false, working: false, stages: [], lastActive: NOW, ...over });
+  const items = [
+    s("ready", { stages: ["ready"] }),
+    s("ready-archived", { stages: ["ready"], archived: true }),
+    s("stuck-archived", { stages: ["stuck"], archived: true }),
+    s("idle-archived", { archived: true }),
+    s("landed", { stages: ["landed"] }),
+    s("landed-archived", { stages: ["landed"], archived: true }),
+    s("blocked-archived", { stages: ["ready"], needsYou: true, archived: true }),
+    s("working-archived", { stages: ["landed"], working: true, archived: true }),
+  ];
+  assert.deepEqual(
+    groupSessions(items, (x) => x, NOW).map((g) => [g.key, g.items.map((i) => i.id), groupCount(g.key, g.items.map((i) => i.stages))]),
+    [
+      ["needs-you", ["blocked-archived"], "1 waiting on you"],
+      ["working", ["working-archived"], "1 session"],
+      ["ready", ["ready"], "1 ready"],
+      ["landed", ["landed"], "1 session"],
+    ],
+  );
+  assert.deepEqual(groupSessions(items.filter((i) => i.archived && !i.needsYou && !i.working), (x) => x, NOW), []);
+});
+
+test("whether a session is archived is the session list's word where it holds it, else the project's reading", () => {
+  const row = (archived?: true, over = {}) => ({ running: false, workers: 0, ...(archived ? { archived } : {}), ...over });
+  const s = (archived: boolean, over = {}) => ({ archived, busy: false, live: null, ...over });
+  // Archived a moment ago, or unarchived: the project's reading is still the old one.
+  assert.equal(sessionMarks(row(), s(true)).archived, true);
+  assert.equal(sessionMarks(row(true), s(false)).archived, false);
+  assert.equal(sessionMarks(row(true), undefined).archived, true);
+  assert.equal(sessionMarks(row(), undefined).archived, false);
+  // An archived session still works while its turn or a worker of its runs, from whichever read places it.
+  for (const works of [s(true, { busy: true }), s(true, { workers: { working: 1, total: 1 } })]) assert.equal(sessionMarks(row(true), works).working, true);
+  for (const works of [{ running: true }, { workers: 1 }]) assert.equal(sessionMarks(row(true, works), undefined).working, true);
+  assert.equal(sessionMarks(row(true, { running: true }), s(true)).working, false, "the list says it stopped");
+});
+
+test("with no digest, an archived session never waits on you", () => {
+  const asks = { busy: false, align: { openQuestions: 2 } } as Parameters<typeof waitsOnYou>[0];
+  assert.equal(waitsOnYou(asks), true);
+  assert.equal(waitsOnYou({ ...asks, archived: true }), false);
 });
 
 test("Ready to land's count names each session once, by its best stage", () => {

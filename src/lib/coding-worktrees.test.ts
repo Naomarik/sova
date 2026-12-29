@@ -141,6 +141,9 @@ test("rows: the session list's before any read, the recorded ones after, git's f
   // A `later` row adopted in the branch read: its branch is git's read's.
   const adopted = codingRows([rec({ branch: null, later: true })], [], [wt({ branch: "feat/pay", later: undefined })])[0]!;
   assert.deepEqual([adopted.branch, adopted.later], ["feat/pay", undefined]);
+  // The branch read is the older one: the recorded row says whether it is archived, both ways.
+  assert.equal(codingRows([rec({ archived: true })], [], [wt()])[0]!.archived, true);
+  assert.equal(codingRows([rec()], [], [wt({ archived: true })])[0]!.archived, undefined);
 });
 
 test("gates: another host, then the session, then its workers", () => {

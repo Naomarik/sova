@@ -420,6 +420,8 @@ export interface CodingSession {
   running: boolean;
   /** Its workers running now. */
   workers: number;
+  /** The session is archived on this host. Absent: it isn't, or an older server's answer. Additive. */
+  archived?: true;
   createdAt: string;
   /** Since ext-contract-v1.26: the chat labels this computer holds for it that the request named (`labels=`, as the
       session list reads them), so a project's Sessions tab shows them on a row the page's list doesn't hold. Absent:

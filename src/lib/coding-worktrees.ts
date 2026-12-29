@@ -115,7 +115,8 @@ export function codingFromList(list: readonly SessionSummary[] | undefined, proj
 /**
  * The rows the card lists, newest first: the recorded ones (the overseer read, else the session list's), each with
  * its branch read's facts once they arrive. The recorded row's working state and title are the fresher; the
- * branch read's own branch, target and adoption win once it has them (a `later` row adopts there). A row only the
+ * branch read's own branch, target and adoption win once it has them (a `later` row adopts there); so is its archive
+ * mark, set or gone. A row only the
  * branch read knows (started since) is listed too.
  */
 export function codingRows(recorded: readonly CodingSession[] | undefined, fromList: readonly CodingSession[], trees: readonly CodingWorktree[] | undefined): CodingRow[] {
@@ -125,7 +126,7 @@ export function codingRows(recorded: readonly CodingSession[] | undefined, fromL
     const t = byId.get(r.sessionId);
     byId.delete(r.sessionId);
     // The record's labels (the overseer read's, lib/label-show) ride along: the branch read carries none.
-    return t ? { ...t, running: r.running, workers: r.workers, title: r.title || t.title, ...(r.labels ? { labels: r.labels } : {}), facts: true } : { ...r, facts: false };
+    return t ? { ...t, running: r.running, workers: r.workers, archived: r.archived, title: r.title || t.title, ...(r.labels ? { labels: r.labels } : {}), facts: true } : { ...r, facts: false };
   });
   if (recorded) for (const t of byId.values()) out.push({ ...t, facts: true });
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

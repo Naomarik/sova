@@ -402,6 +402,46 @@ test("a takeover chat's first tool result touching a draft with an agreed list c
   }
 });
 
+test("a takeover chat whose cwd is outside its tracked worktree hands over on a relative draft path there", async () => {
+  const root = mkdtempSync(join(scratch, "draft-touch-wt-"));
+  try {
+    const main = join(root, "main");
+    const wt = join(root, "wt");
+    mkdirSync(join(wt, ".sova/spec/drafts/feat"), { recursive: true });
+    mkdirSync(join(main, ".sova/spec/drafts/feat"), { recursive: true });
+    writeFileSync(join(wt, ".sova/spec/drafts/feat/agreed.md"), "- A1. You said (ab12cd34): \"x\".\n");
+    writeFileSync(join(main, ".sova/spec/drafts/feat/draft.json"), "{}\n");
+    const worktreeEntry = {
+      type: "custom",
+      customType: "worktrees",
+      data: { version: 1, trees: [{ path: wt, branch: "feat", base: "abc1234", status: "active", session: "s1", how: "attached", at: Date.now() }] },
+    } satisfies Entry;
+    const textOf = (r: { content?: { text?: string }[] } | undefined) => (r?.content ?? []).map((b) => b.text ?? "").join("\n");
+    const call = (p: ReturnType<typeof fakePi>, command: string, result = "") =>
+      p.fire("tool_result", { toolCallId: "t1", toolName: "bash", input: { command }, content: [{ type: "text", text: result }] }) as Promise<{ content?: { text?: string }[] } | undefined>;
+
+    const attached = fakePi([worktreeEntry], { cwd: main });
+    await attached.start();
+    await attached.mode("spec on");
+    const variable = textOf(await call(attached, `W="${wt}"; cd "$W"; ls .sova/spec/drafts/feat`));
+    assert.match(variable, /Writing procedure \(once; also at [^)]*WRITING\.md\):/);
+    assert.match(variable, /Agreed list procedure \(once; also at [^)]*AGREED\.md\):/);
+    assert.equal(await call(attached, `W="${wt}"; cd "$W"; ls .sova/spec/drafts/feat`), undefined, "once");
+
+    const relative = fakePi([worktreeEntry], { cwd: main });
+    await relative.start();
+    await relative.mode("spec on");
+    assert.match(textOf(await call(relative, "true", "?? .sova/spec/drafts/feat/agreed.md\n")), /Agreed list procedure/, "a relative result path under the tracked worktree");
+
+    const detached = fakePi([], { cwd: main });
+    await detached.start();
+    await detached.mode("spec on");
+    assert.equal(await call(detached, `W="${wt}"; cd "$W"; ls .sova/spec/drafts/feat`), undefined, "no tracked worktree: the variable cannot resolve");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // ── Hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────────────────────────────
 
 /** An alignment agreed and set implementing, as the chat's tool records it: two questions, both answered. */

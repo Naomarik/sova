@@ -579,6 +579,68 @@ test("a main chat's first touch of a draft holding an agreed list hands over WRI
 	}
 });
 
+test("a takeover chat outside a worktree hands over on a relative draft path in input or result text; the call's folders and tracked worktrees are bases", async () => {
+	mkdirSync(scratchRoot, { recursive: true });
+	const root = mkdtempSync(join(scratchRoot, "spec-bases-"));
+	const main = join(root, "main");
+	const wt = join(root, "wt");
+	const wt2 = join(root, "wt2");
+	try {
+		const put = (at: string, rel: string, text: string) => {
+			mkdirSync(dirname(join(at, rel)), { recursive: true });
+			writeFileSync(join(at, rel), text);
+		};
+		const git = (at: string, ...args: string[]) =>
+			assert.equal(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-C", at, ...args]).status, 0, args.join(" "));
+		put(main, "README.md", "r\n");
+		git(main, "init", "-q", "-b", "master");
+		git(main, "add", "-A");
+		git(main, "commit", "-qm", "base");
+		git(main, "worktree", "add", "-q", "-b", "feat", wt);
+		git(main, "worktree", "add", "-q", "-b", "other", wt2);
+		put(wt, ".sova/spec/drafts/spec-agreed/agreed.md", "- A1. You said (ab12cd34): \"x\".\n");
+		put(main, ".sova/spec/drafts/spec-agreed/draft.json", "{}\n");
+		put(wt2, ".sova/spec/drafts/plain/draft.json", "{}\n");
+
+		const call = (command: string, opts: { resultText?: string; worktreePaths?: string[] } = {}) =>
+			touchesListedDraft({ cwd: main, toolName: "bash", input: { command }, ...opts });
+		const firstThree: [string, string][] = [
+			[`cd ${wt} && cat .sova/spec/drafts/spec-agreed/agreed.md`, ""],
+			[`cd ${wt} && find .sova/spec/drafts -name agreed.md`, ".sova/spec/drafts/spec-agreed/agreed.md\n"],
+			[`git -C ${wt} status --short --ignored`, "?? .sova/spec/drafts/spec-agreed/agreed.md\n"],
+		];
+		for (const [command, resultText] of firstThree) {
+			assert.equal(await call(command, { resultText }), true, `without tracked worktrees: ${command}`);
+			assert.equal(await call(command, { resultText, worktreePaths: [wt] }), true, `with tracked worktrees: ${command}`);
+		}
+		const variable = `W="${wt}"; cd "$W"; ls .sova/spec/drafts/spec-agreed`;
+		assert.equal(await call(variable), false, "the variable form needs the tracked worktree");
+		assert.equal(await call(variable, { worktreePaths: [wt] }), true, "the variable form resolves against the tracked worktree");
+
+		// Two trees where the same draft exists and only the worktree's holds agreed.md; a second worktree holds neither.
+		assert.equal(await call(`git -C ${wt} status --short --ignored`, { resultText: "?? .sova/spec/drafts/spec-agreed/agreed.md\n", worktreePaths: [wt2, wt] }), true, "the listed tree is checked after unlisted ones");
+		assert.equal(await call(`git -C ${wt2} status --short --ignored`, { resultText: "?? .sova/spec/drafts/plain/draft.json\n", worktreePaths: [wt2, wt] }), false, "a draft without an agreed list: nothing");
+		assert.equal(await touchesListedDraft({ cwd: main, toolName: "read", input: { path: ".sova/spec/drafts/spec-agreed/agreed.md" }, worktreePaths: [wt] }), true, "a relative read path under the tracked worktree");
+
+		// Repeated names are deduplicated before any file is looked at; unique names are capped.
+		const repeated = Array.from({ length: 20_000 }, () => ".sova/spec/drafts/plain").join(" ");
+		let exists = 0;
+		const counting: SpecIO = { ...localIO, exists: (p) => (exists++, localIO.exists(p)) };
+		const started = Date.now();
+		assert.equal(await touchesListedDraft({ cwd: main, toolName: "bash", input: { command: `echo ${repeated}` }, worktreePaths: [wt] }, counting), false);
+		const elapsed = Date.now() - started;
+		assert.ok(exists <= 2, `deduplicated: ${exists} exists calls`);
+		assert.ok(elapsed < 2000, `bounded cost: ${elapsed} ms`);
+		let manyExists = 0;
+		const countingMany: SpecIO = { ...localIO, exists: (p) => (manyExists++, localIO.exists(p)) };
+		const many = Array.from({ length: 500 }, (_, i) => `.sova/spec/drafts/plain${i}`).join(" ");
+		assert.equal(await touchesListedDraft({ cwd: main, toolName: "bash", input: { command: `echo ${many}` }, worktreePaths: [wt] }, countingMany), false);
+		assert.ok(manyExists <= 128, `capped unique names: ${manyExists} exists calls`);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
 test("readsProcedure, workerFirst and procedureToldIn: a self-read, a worker's order, and what a session's history shows since its last compaction", () => {
 	assert.ok(readsProcedure("read", { path: "/h/.pi/agent/extensions/spec/WRITING.md" }));
 	assert.ok(readsProcedure("Read", { file_path: "WRITING.md" }));

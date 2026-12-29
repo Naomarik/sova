@@ -154,10 +154,14 @@ writer**).
   an `align` go-ahead, or a main chat's first tool call whose input or result
   text names `.sova/spec/drafts/<name>` (or the drafts folder itself), when
   that draft holds an agreed list (`agreed.md`), or that runs the draft tool on
-  the named draft (with its `--root`) or the `spec` tool with that `draft`
+  the named draft (with its `--root`, resolved under those bases) or the `spec` tool with that `draft`
   argument, hands it over once (`CensusHook.takeProcedure`,
   `touchesListedDraft`) unless the agent read it itself; a plain path match is
-  the whole search, so naming a path by accident only hands it over early. The
+  the whole search, so naming a path by accident only hands it over early. A
+  relative path is tried under the call's folders (its cwd, `cd`, `git -C`,
+  `--root` and an edit's folder) and every active worktree the chat tracks,
+  deduplicated and capped, so a takeover chat in the main checkout finds a
+  draft in its attached worktree. The
   draft touch is a main chat's alone, does nothing for a draft without an
   agreed list or once `AGREED.md` was read or the procedure handed, and
   nothing with spec off. A

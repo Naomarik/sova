@@ -28,6 +28,8 @@ export interface ModeBranch {
   /** Whether the branch shows this procedure told since its last compaction: the writing procedure, or the `file` named (spec-guard.ts procedureToldIn). */
   procedureTold(file?: string): boolean;
   bashCommands(): string[];
+  /** Paths of the active worktrees this chat tracks (worktrees/state.ts activeTrees): bases for a relative draft path. */
+  worktreePaths(): string[];
   /** Where a spec `agree` run now says its go-ahead came from (spec-agree.ts), for this branch. */
   setAgreeSource(specOn: boolean): void;
 }

@@ -1314,6 +1314,12 @@ export class ModeEngine {
     } catch {
       commands = [];
     }
+    let worktreePaths: string[] = [];
+    try {
+      worktreePaths = ctx.branch.worktreePaths();
+    } catch {
+      worktreePaths = [];
+    }
     const { text: census, failure, procedure } = await this.specCensus.after({
       id: event.toolCallId,
       cwd: ctx.cwd(),
@@ -1324,6 +1330,7 @@ export class ModeEngine {
       commands,
       sessionStart: ctx.sessionStartedAt(),
       resultText: toolText(event.content),
+      ...(worktreePaths.length ? { worktreePaths } : {}),
     });
     writeLanded(this.env[LANDED_FILE_ENV], this.specCensus.snapshot());
     const text = [forbidden, driftNote(event.toolName, event.input, event.content), census, failure].filter(Boolean).join("\n");

@@ -13,7 +13,8 @@
  * - **The writing procedure** (CensusHook.takeProcedure): the session's first note of any kind carries
  *   `$core/../WRITING.md` once, unless the agent read it first; a compaction re-arms it. A chat's, never a
  *   worker's, is followed by `$core/../AGREED.md` under the same rules. A chat's first call whose input or
- *   result text names a listed draft's path, or runs the draft tool or `spec` tool on one, carries both.
+ *   result text names a listed draft's path (relative to the call's folders or a tracked worktree), or runs
+ *   the draft tool or `spec` tool on one, carries both.
  *
  * Plain node: builtins only, erasable TypeScript only, no pi types — the mode extension's hooks
  * (index.ts) and the Claude Code workers' hook script (subagents) import the same code. Everything that
@@ -435,6 +436,8 @@ export interface CensusCall {
 	sessionStart?: string;
 	/** The tool result's text, for the draft-path search (a listing can show a draft path). */
 	resultText?: string;
+	/** Active worktrees the chat tracks (worktree extension): extra bases for a relative draft path. */
+	worktreePaths?: readonly string[];
 	/** Evidence commits the write guard already said were rewritten, on this call. */
 	orphansSaid?: readonly string[];
 }
@@ -559,12 +562,6 @@ function draftPathOf(path: string): { root: string; name?: string } | undefined 
 	return DRAFT_NAME_RE.test(name) ? { root, name } : undefined;
 }
 
-async function draftTouchAtPath(path: string, io: SpecIO): Promise<boolean> {
-	const found = draftPathOf(path);
-	if (!found) return false;
-	return found.name === undefined ? anyListedDraftAt(found.root, io) : listedDraftAt(found.root, found.name, io);
-}
-
 const resolvePath = (path: string, base: string): string => (path.startsWith("/") ? path : join(base, path));
 
 /** Every string in a tool's input or result, joined: the plain draft-path search's text. */
@@ -578,19 +575,21 @@ export function toolText(value: unknown): string {
 const PATH_CHAR = /[A-Za-z0-9._/~-]/;
 const DRAFT_PATH_RE = /\.sova\/spec\/drafts(?:\/([a-z0-9][a-z0-9_-]{0,63}))?(?![a-z0-9_-])/g;
 
-/** Resolved paths for every `.sova/spec/drafts…` occurrence in text; the drafts folder alone stands for any draft. */
-function draftPathsIn(text: string, cwd: string): string[] {
-	const out: string[] = [];
+/** Unique `.sova/spec/drafts…` path tokens in text as written; the drafts folder alone stands for any draft. */
+const DRAFT_PATH_CAP = 64;
+function draftPathsIn(text: string): string[] {
+	const seen = new Set<string>();
 	for (const m of text.matchAll(DRAFT_PATH_RE)) {
 		let start = m.index!;
 		while (start > 0 && PATH_CHAR.test(text[start - 1]!)) start--;
-		out.push(resolvePath(text.slice(start, m.index! + m[0].length), cwd));
+		seen.add(text.slice(start, m.index! + m[0].length));
+		if (seen.size >= DRAFT_PATH_CAP) break;
 	}
-	return out;
+	return [...seen];
 }
 
-/** A draft-tool run's `--root`, draft names (positional or `--draft`), and whether it names no draft (the whole project). */
-function draftToolTarget(args: readonly string[], cwd: string): { root: string; names: string[]; whole: boolean } {
+/** A draft-tool run's draft names (positional or `--draft`), its `--root` resolved under each base, and whether it names no draft (the whole project). */
+function draftToolTarget(args: readonly string[], bases: readonly string[]): { roots: string[]; names: string[]; whole: boolean } {
 	const names: string[] = [];
 	let root: string | undefined;
 	for (let i = 0; i < args.length; i++) {
@@ -603,26 +602,62 @@ function draftToolTarget(args: readonly string[], cwd: string): { root: string; 
 		else if (word.startsWith("--draft=")) names.push(word.slice(8));
 	}
 	if (args[0] && !args[0].startsWith("-")) names.push(args[0]);
-	return { root: resolvePath(root ?? ".", cwd), names: [...new Set(names)], whole: names.length === 0 };
+	const raw = root ?? ".";
+	const roots = raw.startsWith("/") ? [raw] : [...new Set(bases.map((base) => resolvePath(raw, base)))];
+	return { roots, names: [...new Set(names)], whole: names.length === 0 };
 }
 
-async function bashTouchesListedDraft(command: string, cwd: string, io: SpecIO): Promise<boolean> {
+async function bashTouchesListedDraft(command: string, bases: readonly string[], io: SpecIO): Promise<boolean> {
 	for (const run of draftToolRuns(command)) {
-		const { root, names, whole } = draftToolTarget(run.args, cwd);
-		if (whole ? await anyListedDraftAt(root, io) : (await Promise.all(names.map((n) => listedDraftAt(root, n, io)))).some(Boolean)) return true;
+		const { roots, names, whole } = draftToolTarget(run.args, bases);
+		for (const root of roots) {
+			if (whole ? await anyListedDraftAt(root, io) : (await Promise.all(names.map((n) => listedDraftAt(root, n, io)))).some(Boolean)) return true;
+		}
 	}
 	return false;
 }
 
-/** Whether a tool call touches a draft holding an agreed list: a draft path in its input or result text, or the draft tool or spec tool on it. */
-export async function touchesListedDraft(call: Pick<CensusCall, "cwd" | "toolName" | "input" | "resultText">, io: SpecIO = localIO): Promise<boolean> {
+/** Bases a relative draft path may sit under: the call's folders (callDirs) and the chat's tracked worktrees. */
+function draftBases(call: Pick<CensusCall, "cwd" | "toolName" | "input" | "worktreePaths">): string[] {
+	const bases = [...callDirs(call), ...(call.worktreePaths ?? [])];
+	return [...new Set(bases.filter((base) => typeof base === "string" && base.length > 0))];
+}
+
+/**
+ * Whether a tool call touches a draft holding an agreed list: a draft path in its input or result text, or the
+ * draft tool or spec tool on it. A relative path is tried under each base: the call's folders (cwd, cd, git -C,
+ * --root, an edit's folder) and the chat's tracked worktrees; paths and draft folders already checked are skipped.
+ */
+export async function touchesListedDraft(
+	call: Pick<CensusCall, "cwd" | "toolName" | "input" | "resultText" | "worktreePaths">,
+	io: SpecIO = localIO,
+): Promise<boolean> {
 	const input = (call.input ?? {}) as Record<string, unknown>;
-	for (const path of draftPathsIn(`${toolText(call.input)}\n${call.resultText ?? ""}`, call.cwd)) if (await draftTouchAtPath(path, io)) return true;
+	const bases = draftBases(call);
+	const checkedPaths = new Set<string>();
+	const checkedDrafts = new Set<string>();
+	const check = async (path: string): Promise<boolean> => {
+		if (checkedPaths.has(path)) return false;
+		checkedPaths.add(path);
+		const found = draftPathOf(path);
+		if (!found) return false;
+		const key = `${found.root}\0${found.name ?? ""}`;
+		if (checkedDrafts.has(key)) return false;
+		checkedDrafts.add(key);
+		return found.name === undefined ? anyListedDraftAt(found.root, io) : listedDraftAt(found.root, found.name, io);
+	};
+	for (const raw of draftPathsIn(`${toolText(call.input)}\n${call.resultText ?? ""}`)) {
+		if (raw.startsWith("/")) {
+			if (await check(raw)) return true;
+			continue;
+		}
+		for (const base of bases) if (await check(resolvePath(raw, base))) return true;
+	}
 	if (call.toolName === SPEC_TOOL_NAME && typeof input.draft === "string" && input.draft) {
 		const root = typeof input.root === "string" && input.root ? resolvePath(input.root, call.cwd) : call.cwd;
 		if (await listedDraftAt(root, input.draft, io)) return true;
 	}
-	if (call.toolName.toLowerCase() === "bash" && typeof input.command === "string") return bashTouchesListedDraft(input.command, call.cwd, io);
+	if (call.toolName.toLowerCase() === "bash" && typeof input.command === "string") return bashTouchesListedDraft(input.command, bases, io);
 	return false;
 }
 

@@ -8,6 +8,7 @@ import { readFileSync, realpathSync, utimesSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { comparePromise } from "./spec-comparison";
+import { implementationDigest } from "./spec-review";
 import {
   MANIFEST, SPEC_HISTORY, assistant, call, git, gitIdentity, isoAgo, NOW, repo, result, seen, sessionText, specHarness, stateEntry, until, user, write, type Opened,
 } from "./session-spec-tab-browser.test.helper";
@@ -43,7 +44,7 @@ const h = specHarness({
     const saved = (id: string) => ({ id, entries: [user(isoAgo(60), "Put the cart rules right.")], trees: [] as object[] });
     const landing = saved(ID), others = saved(OTHER);
     /** One branch as a chat leaves it: a commit, a draft made with the project's own tool, its recorded change. */
-    const branch = async ({ id: session, entries, trees }: ReturnType<typeof saved>, name: string, on: string, o: { commit: string; noted: boolean; marked: boolean }, at: number) => {
+    const branch = async ({ id: session, entries, trees }: ReturnType<typeof saved>, name: string, on: string, o: { commit: string; noted: boolean; marked: boolean; reviewed?: boolean }, at: number) => {
       const made = join(work, "trees", name);
       git(shop, ["worktree", "add", "-q", "-b", on, made]);
       const path = realpathSync(made), id = `§app.cart/${name}`, draft = `cart-${name}`;
@@ -53,6 +54,15 @@ const h = specHarness({
       const tool = (...args: string[]) => execFileSync(process.execPath, [DRAFT_TOOL, ...args, "--root", path, "--write", "--json"], { encoding: "utf8", stdio: "pipe" });
       tool("new", draft);
       const file = join(path, `.sova/spec/drafts/${draft}/spec/claims/app/cart.md`);
+      const review = async (on: string | undefined, outcome: string, at: number) => {
+        const v = (await comparePromise(path, on, id))!, files = [`src/${name}.ts`], callId = `review-${name}-${outcome}`;
+        entries.push(
+          call(isoAgo(at), callId, "spec_review", { id, outcome, ...(on ? { draft: on } : {}) }), result(isoAgo(at), callId, "spec_review", "Saved."),
+          stateEntry(isoAgo(at), SPEC_HISTORY, { kind: "review", root: path, ...(on ? { draft: on } : {}), id, title: v.title, revision: v.revision, callId, outcome, reason: "Read the code.", files, digest: await implementationDigest(path, files), at: NOW - at * 60_000 }),
+        );
+      };
+      // First the official words were found out of date; the draft then settles it.
+      if (o.reviewed) await review(undefined, "stale", at + 1);
       write(file, readFileSync(file, "utf8").replace(OLD(name), NEW(name)));
       if (o.noted) tool("evidence", draft, "--id", id, "--by", "the chat", "--verification", "Read its code.", "--note");
       const v = (await comparePromise(path, draft, id))!;
@@ -61,11 +71,12 @@ const h = specHarness({
         call(isoAgo(at), `edit-${name}`, "edit", { path: file, edits: [{ oldText: OLD(name), newText: NEW(name) }] }), result(isoAgo(at), `edit-${name}`, "edit", "Edited."),
         stateEntry(isoAgo(at), SPEC_HISTORY, { kind: "change", root: path, draft, id, title: v.title, revision: v.revision, callId: `edit-${name}`, change: v.change, before: v.before, after: v.after, pin: v.pin, at: NOW - at * 60_000 }),
       );
+      if (o.reviewed) await review(draft, "updated", at - 1);
       trees.push({ path, branch: on, base, baseBranch: "master", status: "active", session, how: "created", at: NOW + trees.length });
       if (o.marked) marks[`${session}\n${path}`] = { branch: on, commit: git(path, ["rev-parse", "HEAD"]).trim(), at: Date.now(), explicit: true };
       return path;
     };
-    tree = await branch(landing, "total", BRANCH, { commit: "Tax in the cart total", noted: true, marked: true }, 50);
+    tree = await branch(landing, "total", BRANCH, { commit: "Tax in the cart total", noted: true, marked: true, reviewed: true }, 50);
     // Another chat's: the queue writes to a chat whose marked branch can't land, and the landing chat must stay idle.
     // Marked done, but a file was left uncommitted, so it can't land; and one still being worked on.
     const held = await branch(others, "empty", "feat/empty-cart", { commit: "Say an empty cart is empty", noted: true, marked: true }, 40);
@@ -108,7 +119,8 @@ test("a landing while the chat is idle and its Spec tab is open shows as Landed 
   await h.openSpec(o);
   const row = o.page.locator(`#session-spec article[data-promise="${PROMISE}"]`);
   await row.waitFor();
-  assert.equal(await row.getAttribute("data-state"), "never", "not landed yet");
+  assert.equal(await row.getAttribute("data-state"), "checked", "not landed yet; the review before the draft is answered");
+  assert.equal(await o.page.locator("#session-spec .spec-needs li").count(), 0);
   await chipsAre(o, { [BRANCH]: "Ready to land" });
   const saved = readFileSync(chat, "utf8");
 
@@ -128,6 +140,7 @@ test("a landing while the chat is idle and its Spec tab is open shows as Landed 
   assert.equal(readFileSync(chat, "utf8").slice(saved.length), "", "the landing wrote nothing into the chat");
 
   await until("the open tab says Landed by itself", async () => (await row.getAttribute("data-state")) === "landed" && /landed/i.test(await seen(row)), 15_000);
+  assert.equal(await o.page.locator("#session-spec .spec-needs li").count(), 0, "landing the new words doesn't bring the first review back");
   await chipsAre(o, { [BRANCH]: "Landed" });
   assert.equal(readFileSync(chat, "utf8").slice(saved.length), "", "and the chat was still idle");
   await h.shot(o.page, "spec-landed-while-idle");

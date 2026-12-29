@@ -176,7 +176,7 @@ const fleetOf = (n: number): Promises => Object.fromEntries(Array.from({ length:
 
 export interface World {
   harbor: string; fleet: string;
-  chats: Record<"states" | "n25" | "n26" | "n34" | "off" | "offEarlier" | "offGap" | "on" | "two" | "gone" | "detached" | "reverted" | "old" | "folder", string>;
+  chats: Record<"states" | "n25" | "n26" | "n34" | "off" | "offEarlier" | "offGap" | "on" | "two" | "gone" | "detached" | "reverted" | "old" | "folder" | "answered", string>;
   /** Rows of the states chat a Needs you button must land on. */
   rows: { deck: string; crew: string; safe: string };
   trees: Record<string, string>;
@@ -315,6 +315,33 @@ export async function harborWorld({ agentDir, work }: { agentDir: string; work: 
     return JSON.stringify(j);
   }).join("\n"));
 
+  // ---- a review of the official promise that asked for a decision, then what came after it
+  const answeredTree = trees.answered = worktree(harbor, at("harbor-answered"), "feat/answered"), besideTree = trees.beside = worktree(harbor, at("harbor-beside"), "feat/beside");
+  const answered = chat(harbor).spec(true).trees({ path: answeredTree, branch: "feat/answered", base }, { path: besideTree, branch: "feat/beside", base });
+  const reply = new Draft(answeredTree, "reply", HARBOR);
+  const asks = (c: Chat, name: string, tree = answeredTree) => c.review({ root: tree }, name, "stale", "The official wording was already wrong.");
+  const settles = async (c: Chat, name: string) => { await c.change(reply, name, more(name)); await c.review(reply, name, "updated", "The new wording matches the code."); };
+  for (const name of ["deck", "fuel", "rope", "mast", "helm"]) { await asks(answered, name); await settles(answered, name); }
+  answered.card("al_1", 1, [{ q: "q1", spec: "fuel" }]);
+  await answered.change(reply, "mast", { body: "The page shows no mast at all." });
+  await answered.change(reply, "helm", HARBOR.helm!);
+  await asks(answered, "sail");
+  await answered.change(reply, "sail", more("sail"));
+  await answered.review(reply, "sail", "disagreement", "Only motor trips can be booked.");
+  await settles(answered, "safe");
+  await asks(answered, "safe");
+  await asks(answered, "port");
+  await answered.review(reply, "port", "unchanged", "The words can stay."); // the draft never touched this one
+  await asks(answered, "deck", besideTree);
+  const asker = chat(answeredTree, { worker: true, from: answered.clock - 1 }), settler = chat(answeredTree, { worker: true, from: answered.clock - 20 });
+  await asks(asker, "crew");
+  await settles(settler, "crew");
+  answered.clock = settler.clock - 1;
+  answered.finished(asker, 1);
+  answered.finished(settler, 2);
+  answered.say("The answers are in.").save(); asker.save(); settler.save();
+  write(join(answeredTree, "src/rope.ts"), "export const at = 'moved';\n");
+
   // A folder Git knows nothing of: there is no branch to name.
   write(join(work, "notes", ".sova/spec/manifest.json"), MANIFEST);
   write(join(work, "notes", ".sova/spec", CLAIM), doc(HARBOR));
@@ -327,6 +354,6 @@ export async function harborWorld({ agentDir, work }: { agentDir: string; work: 
     harbor, fleet, trees, rows: { deck, crew, safe },
     answer: () => { main.card("al_1", 3, [{ q: "q1", spec: "sail", decided: true }, { q: "q2" }, { q: "q3", spec: "safe" }]); main.save(); },
     check34: later.get(34)!,
-    chats: { states: main.path, n25, n26, n34, off: off.path, offEarlier: offEarlier.path, offGap: offGap.path, on: on.path, two: two.path, gone: gone.path, detached: detached.path, reverted: reverted.path, old: old.path, folder: folder.path },
+    chats: { states: main.path, n25, n26, n34, off: off.path, offEarlier: offEarlier.path, offGap: offGap.path, on: on.path, two: two.path, gone: gone.path, detached: detached.path, reverted: reverted.path, old: old.path, folder: folder.path, answered: answered.path },
   };
 }

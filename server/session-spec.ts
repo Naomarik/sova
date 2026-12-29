@@ -86,7 +86,7 @@ async function checkOf(facts: Fact[], current: PromiseComparison | undefined, de
 
 /** Keep history even when a checkout is gone. Today's files can invalidate a review, not
  * manufacture a past edit. Select a recorded version matching the checkout where possible. */
-async function draftOf(group: Group, id: string, draft: string | undefined, facts: Fact[], events: SpecActivity[], deps: Deps, session: string, landing: ReturnType<Deps['landings']>): Promise<{ wire: SpecDraft; review?: Fact }> {
+async function draftOf(group: Group, id: string, draft: string | undefined, facts: Fact[], events: SpecActivity[], deps: Deps, session: string, landing: ReturnType<Deps['landings']>): Promise<{ wire: SpecDraft; review?: Fact; reverted: boolean }> {
   const current = facts.some(f => f.allowed) ? await deps.compare(group.root, draft, id).catch(() => undefined) : undefined;
   const version = facts.filter(f => f.event.revision === current?.revision).at(-1) ?? facts.at(-1);
   const same = facts.filter(f => f.event.revision === version?.event.revision).reverse();
@@ -103,6 +103,10 @@ async function draftOf(group: Group, id: string, draft: string | undefined, fact
   // The proof is this version's. A draft that moved on since has something unlanded again.
   const moved = !!current && version?.event.revision !== current.revision;
   const proof = group.project && change && session && !moved ? await landing(group.project.root, session, change.event).catch(() => 'unreadable' as const) : 'unknown';
+  // Words equal to the baseline also read as reverted in a draft that never touched them, so a change must be on
+  // record. Without its baseline a draft can't say; what was recorded for this version still can.
+  const now = current && current.change !== 'unknown' ? current.change : edit?.change;
+  const reverted = now === 'reverted' && facts.some(f => f.event.kind === 'change');
   const by = (kinds: SpecActivity['kind'][]) => [...new Set(events.filter(e => kinds.includes(e.kind)).map(e => e.actor))];
   const authors = by(['change', 'updating']);
   const workers = (authors.length ? authors : by(['review', 'intent'])).filter(actor => actor !== 'Chat');
@@ -117,6 +121,7 @@ async function draftOf(group: Group, id: string, draft: string | undefined, fact
       reason: reason?.kind === 'intent' ? reason.reason : undefined,
     },
     review,
+    reverted,
   };
 }
 
@@ -411,12 +416,23 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         if (fact) history.push(fact);
         histories.set(event.draft, history);
       }
-      const drafts: SpecDraft[] = [];
-      let decision: Fact | undefined;
+      const reviewed = new Map<string | undefined, number>();
+      for (const [i, event] of events.entries()) if (event.kind === 'review') reviewed.set(event.draft, i);
+      const answers: Awaited<ReturnType<typeof draftOf>>[] = [];
       for (const [draft, history] of histories) {
         const touched = events.filter(e => e.draft === draft);
-        const { wire: d, review } = await draftOf(group, row.id, draft, history, touched, deps, session, landing);
-        if (touched.some(e => e.kind === 'updating')) d.updating = true;
+        const answer = await draftOf(group, row.id, draft, history, touched, deps, session, landing);
+        if (touched.some(e => e.kind === 'updating')) answer.wire.updating = true;
+        answers.push(answer);
+      }
+      // A review of the official promise gives way to a later one of the same promise in a draft that stands:
+      // that is where it was answered. It stays in the history, whose order decides which came later.
+      const answered = answers.some(({ wire, reverted }) => wire.draft !== undefined && !reverted
+        && (reviewed.get(wire.draft) ?? -1) > (reviewed.get(undefined) ?? Infinity));
+      const drafts: SpecDraft[] = [];
+      let decision: Fact | undefined;
+      for (const { wire: d, review } of answers) {
+        if (d.draft === undefined && answered) continue;
         if (d.outcome === 'stale' || d.outcome === 'disagreement') decision = review;
         drafts.push(d);
         const { before, after, reason, ...status } = d;

@@ -111,6 +111,38 @@ test("an answered question gives its place back to the review; a refresh keeps f
   await close(o);
 });
 
+test("a decision asked of the official promise is over once a later review in a draft settles it, and stays in the history", async () => {
+  const o = await open("answered");
+  const { page } = o;
+  assert.deepEqual((await page.locator(".spec-needs li").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()), [
+    // Its draft was put back as it was: nothing answers the first review any more.
+    "feat/answered The helm is shown in a photo The promise's words were already out of date. Show in Chat",
+    // Only the draft's own review asks.
+    "feat/answered A trip can be sailed or motored What was built differs from the promise. Show in Chat",
+    // Asked again, after the draft's review.
+    "feat/answered A safety talk comes first The promise's words were already out of date. Show in Chat",
+    // The same promise in another worktree, where nobody answered.
+    "feat/beside A boat shows its deck plan The promise's words were already out of date. Show in Chat",
+    // The question stands by itself: the review it would have taken over is answered.
+    "feat/answered Fuel is counted in the price A question in the chat is waiting for your answer · al_1 · q1 Show in Chat",
+  ]);
+  const block = (branch: string) => page.locator(`#session-spec .spec-work[data-branch="${branch}"]`);
+  const states = async (branch: string) => Object.fromEntries(await block(branch).locator("article[data-promise]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-promise")!.split("/")[1], e.getAttribute("data-state")])));
+  assert.deepEqual(await states("feat/answered"), { helm: "decision", sail: "decision", safe: "decision", mast: "words", rope: "code", deck: "checked", fuel: "checked", port: "checked", crew: "checked" });
+  assert.deepEqual(await states("feat/beside"), { deck: "decision" });
+  assert.equal(await row(page, "port").locator(".spec-id .chip").textContent(), "Review", "a draft that never touched it wasn't put back");
+  // One worker asked, another settled it: the row is the second one's.
+  assert.match(await seen(row(page, "crew")), /By Worker 2/);
+  assert.doesNotMatch(await seen(row(page, "crew")), /Worker 1/);
+  await row(page, "crew").locator(".spec-toggle").click();
+  const opened = row(page, "crew").locator(".spec-detail");
+  await opened.locator(".spec-history").waitFor();
+  const text = await seen(opened);
+  assert.match(text, /Stale wording, decision needed[\s\S]*Reviewed update/, "both reviews, in order");
+  assert.doesNotMatch(text, /Decision needed/, "and no draft that still asks");
+  await close(o);
+});
+
 test("25 changed promises are one plain list; 26 are paged and filtered", async () => {
   const few = await open("n25");
   assert.equal((await rows(few.page)).length, 25);

@@ -209,6 +209,8 @@ export function SessionPane(props: {
           changed={props.insight.changed}
           rewound={props.rewound?.path === props.path ? props.rewound.changed : undefined}
           workers={workers()}
+          worktrees={props.insight.data?.worktrees ?? []}
+          onClose={props.onClose}
         />
       </Suspense>
     ),

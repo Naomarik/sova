@@ -98,7 +98,23 @@ numbers or names in a promise you agreed to without a new agreement, promotion p
 
 ## Finishing
 
-Before landing, the chat or its spec writer compares the affected promises with the implementation. It updates approved wording, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
+Before landing, the chat or its spec writer compares the affected promises with the implementation. It updates approved wording, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision. **No wording change needed** means someone checked, not just that the words stayed the same. These reviews neither promote a draft nor block landing.
+
+**Session detail → Spec** shows how far that has come, on one page:
+
+1. **Needs you**, only when something does: a promise whose review asks for your decision, or an open
+   question that names a promise. **Show in Chat** goes to the place where you answer it.
+2. One block for each branch the chat worked on, with a line such as "6 promises changed, 4 checked."
+   and its promises, each marked **New**, **Changed** or **Removed**. Those that need a decision come
+   first, then those that need checking, then **Checked**, then **Landed**. An edit after a check says
+   which: **Words changed since its check** or **Code changed since its check**. Open a promise for its
+   wording before and after, the author's reason when given, and its history. Past 25 promises, filters
+   and **Show More** appear.
+3. **Read, not changed**: the promises the chat or its workers only read.
+4. Notes on activity that is missing and lookups that failed.
+
+With spec off, the tab says so and still lists what the chat read or changed earlier. It follows the
+chat, its workers and the branch's landing by itself, and changes nothing.
 
 Once the agent stops editing, its next tool call carries one more line, the
 **unread** line. It names the claims the agent's own changed files land in that the agent hasn't read

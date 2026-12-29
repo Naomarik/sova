@@ -48,14 +48,14 @@ test("a real Spec writer's intent and explicit outcome survive draft cleanup on 
     assert.ok(found, JSON.stringify(view.gaps));
     return found;
   };
-  assert.equal((await status()).checked, true);
+  assert.equal((await status()).check, 'current');
   const baseline = join(w.cwd, path, 'base/manifest.json');
   for (const damage of ['missing', 'corrupt']) {
     if (damage === 'missing') rmSync(baseline);
     else writeFileSync(baseline, '{');
     const reopened = await status();
     assert.equal(reopened.status, 'unavailable');
-    assert.equal(reopened.checked, false, `${damage} draft baseline`);
+    assert.equal(reopened.check, 'unknown', `${damage} draft baseline`);
     assert.equal(reopened.outcome, undefined);
     const summary = await readSessionSpec(saved);
     assert.ok(summary.read === 'ok');
@@ -64,11 +64,11 @@ test("a real Spec writer's intent and explicit outcome survive draft cleanup on 
     assert.equal(detail.events.find(e => e.kind === 'review')?.outcome, 'updated');
   }
   writeFileSync(baseline, manifest);
-  assert.equal((await status()).checked, true);
+  assert.equal((await status()).check, 'current');
   writeFileSync(join(w.cwd, "src/app"), "changed");
-  assert.equal((await status()).checked, false);
+  assert.equal((await status()).check, 'code');
   rmSync(join(w.cwd, path), { recursive: true });
-  assert.equal((await status()).checked, false);
+  assert.equal((await status()).status, 'unavailable');
   const history = readSpecHistory(stateView(await readBranch(saved)));
   assert.deepEqual(history.map(e => e.kind), ["change", "intent", "review"]);
   assert.ok(history[2]?.kind === "review" && history[2].outcome === "updated");

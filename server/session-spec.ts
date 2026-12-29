@@ -1,14 +1,16 @@
 // A projection of local, active-branch evidence. Neither a project-wide scan nor a draft
 // listing can establish that a session touched a promise.
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
-import { canonical } from '../pi-config/extensions/worktrees/state.ts';
+import { canonical, isWithin } from '../pi-config/extensions/worktrees/state.ts';
 import type { HEntry } from '../shared/harness';
 import type { SessionSummary } from '../shared/protocol';
-import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecDraft, SpecLookupWarning, SpecRead } from '../shared/session-spec';
+import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecCheck, SpecDraft, SpecLookupWarning, SpecRead } from '../shared/session-spec';
 import { branchWorkers } from './insights';
 import { stateView } from './harness/state-view';
-import { SPEC_HISTORY, WORKER_SESSION } from './harness/state-kinds';
+import { savedChatMode } from './mode-state';
+import { MODE, SPEC_HISTORY, WORKER_SESSION, WORKTREES } from './harness/state-kinds';
 import { resolveSessionPath } from './paths';
 import { folderMatcher } from './project-folder';
 import { listProjects } from './projects/spaces';
@@ -16,13 +18,15 @@ import { currentPromiseTitles } from './projects/spec';
 import { actorKind, EDIT_TOOLS, liveSources, specCommandCalls, type SessionRecord } from './spec-activity';
 import { entryFacts } from './worker-marks';
 import { draftDir, specRootFor, SPEC_CODING_TOOL } from './spec-coding-tool';
-import { comparePromise } from './spec-comparison';
+import { comparePromise, type PromiseComparison } from './spec-comparison';
 import { readSpecHistory, type SpecHistoryEvent } from './spec-history';
 import { createLandingReader } from './spec-landing';
-import { isReviewCurrent } from './spec-review';
+import { implementationStanding } from './spec-review';
+import { branchFacts } from './session-spec-branch';
+import { needsOf, openPromiseQuestions, type DecisionReview } from './session-spec-needs';
 import { object, passageReader } from './session-spec-reads';
 import { pendingDraftIds } from './spec-draft-capture';
-
+import { targetOfCwd } from './targets';
 
 type Project = { id: string; name: string; root: string };
 export const liveSessionSpec = {
@@ -30,11 +34,14 @@ export const liveSessionSpec = {
   projects: (): Project[] => listProjects({ icons: false }),
   titles: currentPromiseTitles,
   compare: comparePromise,
-  review: isReviewCurrent,
+  review: implementationStanding,
   landings: createLandingReader,
+  mode: savedChatMode,
 };
 type Deps = typeof liveSessionSpec;
-type Fact = { event: SpecHistoryEvent; allowed: boolean };
+type Fact = { event: SpecHistoryEvent; allowed: boolean; actor: string; /** Its call's row in the opened chat. */ rowId?: string };
+/** A worker's finish message in the opened chat. */
+type Finish = { worker: string; rowId: string; at?: string };
 interface Row {
   wire: SessionSpecRow;
   events: SpecActivity[];
@@ -42,10 +49,17 @@ interface Row {
 }
 interface Group {
   root: string;
+  /** The chat's own place, still there or not; false for a root it had no business in. */
+  worked: boolean;
   project?: Project;
+  /** The branch the chat's worktree record names, for a folder that is gone. */
+  recorded?: string;
+  /** Actors who can't read this root any more. */
+  refused: Set<string>;
   wire: SessionSpecGroup;
   rows: Map<string, Row>;
 }
+const UNAVAILABLE = 'A spec source is unavailable.';
 const key = (...parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24);
 const iso = (ms: number) => Number.isFinite(ms) && Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString() : undefined;
 const time = (h: HEntry) => iso(Date.parse(h.at ?? '')) ?? ('sentAt' in h ? iso(h.sentAt ?? NaN) : undefined);
@@ -55,13 +69,26 @@ const draftName = (name: unknown) => {
   try { draftDir(name); return name; } catch { return; }
 };
 
+/** Today's files can put a review out of date, never bring one back. The newest review speaks alone:
+ * an older one that still fits doesn't overrule it. */
+async function checkOf(facts: Fact[], current: PromiseComparison | undefined, deps: Deps): Promise<{ check: SpecCheck; review?: Fact }> {
+  const review = facts.filter(f => f.event.kind === 'review').at(-1);
+  if (review?.event.kind !== 'review') return { check: 'never' };
+  if (!current || current.status === 'unavailable' || !review.allowed) return { check: 'unknown' };
+  if (review.event.revision !== current.revision) {
+    // A revision also moves with the promise's record. Only the wording kept for that version can say the words did.
+    const reviewed = facts.find(f => f.event.kind === 'change' && f.event.revision === review.event.revision)?.event;
+    return { check: reviewed?.kind === 'change' && reviewed.after !== current.after ? 'words' : 'unknown' };
+  }
+  const check = await deps.review(review.event);
+  return check === 'current' ? { check, review } : { check };
+}
+
 /** Keep history even when a checkout is gone. Today's files can invalidate a review, not
  * manufacture a past edit. Select a recorded version matching the checkout where possible. */
-async function draftOf(group: Group, id: string, draft: string | undefined, facts: Fact[], deps: Deps, session: string, landing: ReturnType<Deps['landings']>): Promise<SpecDraft> {
+async function draftOf(group: Group, id: string, draft: string | undefined, facts: Fact[], events: SpecActivity[], deps: Deps, session: string, landing: ReturnType<Deps['landings']>): Promise<{ wire: SpecDraft; review?: Fact }> {
   const current = facts.some(f => f.allowed) ? await deps.compare(group.root, draft, id).catch(() => undefined) : undefined;
-  const last = facts.at(-1);
-  const relevant = current ? facts.filter(f => f.event.revision === current.revision) : [];
-  const version = relevant.at(-1) ?? last;
+  const version = facts.filter(f => f.event.revision === current?.revision).at(-1) ?? facts.at(-1);
   const same = facts.filter(f => f.event.revision === version?.event.revision).reverse();
   const change = same.find(f => f.event.kind === 'change');
   const edit = change?.event.kind === 'change' ? change.event : undefined;
@@ -72,23 +99,29 @@ async function draftOf(group: Group, id: string, draft: string | undefined, fact
       && e.before === edit.before && e.after === edit.after)
     : undefined;
   const reason = same.find(f => f.event.kind === 'intent')?.event;
-  const reviewed = relevant.reverse().find(f => f.event.kind === 'review' && f.allowed)?.event;
-  const review = reviewed?.kind === 'review' && current && current.status !== 'unavailable'
-    && await deps.review(reviewed, current.revision).catch(() => false) ? reviewed : undefined;
-  const proof = group.project && change && session ? await landing(group.project.root, session, change.event).catch(() => 'unreadable' as const) : 'unknown';
+  const { check, review } = await checkOf(facts, current, deps);
+  // The proof is this version's. A draft that moved on since has something unlanded again.
+  const moved = !!current && version?.event.revision !== current.revision;
+  const proof = group.project && change && session && !moved ? await landing(group.project.root, session, change.event).catch(() => 'unreadable' as const) : 'unknown';
+  const by = (kinds: SpecActivity['kind'][]) => [...new Set(events.filter(e => kinds.includes(e.kind)).map(e => e.actor))];
+  const authors = by(['change', 'updating']);
+  const workers = (authors.length ? authors : by(['review', 'intent'])).filter(actor => actor !== 'Chat');
   return {
-    draft, change: wording?.kind === 'change' ? wording.change : edit?.change,
-    status: relevant.length ? current!.status : 'unavailable',
-    landing: proof,
-    checked: !!review && (review.outcome === 'unchanged' || review.outcome === 'updated'), outcome: review?.outcome,
-    before: edit?.before, after: edit?.after,
-    reason: reason?.kind === 'intent' ? reason.reason : undefined,
+    wire: {
+      draft, change: wording?.kind === 'change' ? wording.change : edit?.change,
+      status: current?.status ?? 'unavailable',
+      landing: proof,
+      check, outcome: review?.event.kind === 'review' ? review.event.outcome : undefined,
+      ...(workers.length ? { workers } : {}),
+      before: edit?.before, after: edit?.after,
+      reason: reason?.kind === 'intent' ? reason.reason : undefined,
+    },
+    review,
   };
 }
 
-function recordFact(row: Row, actor: string, fact: Fact) {
-  const { event } = fact;
-
+function recordFact(row: Row, fact: Fact) {
+  const { event, actor } = fact;
   const activity: SpecActivity = { kind: event.kind, actor, draft: event.draft, at: iso(event.at) };
   if (event.kind === 'change') activity.change = event.change;
   else activity.reason = event.reason;
@@ -122,11 +155,12 @@ function mergeActors(events: SpecActivity[]): SpecActivity[] {
   return merged;
 }
 
-function scanActor(record: SessionRecord, summary: SessionSummary, actor: string, groups: Map<string, Group>, gaps: Set<string>, warnings: SpecLookupWarning[], projectAt: (root: string) => Project | undefined) {
+function scanActor(record: SessionRecord, summary: SessionSummary, actor: string, groups: Map<string, Group>, gaps: Set<string>, warnings: SpecLookupWarning[], projectAt: (root: string) => Project | undefined, opened: boolean) {
   const cwd = record.header?.cwd ?? summary.cwd;
   const state = stateView(record.branch);
   const warn = (message: string) => gaps.add(`${actor}: ${message}`);
   if (record.torn) warn('Part of the saved history could not be read.');
+  const trees = state.latest(WORKTREES)?.data.trees ?? [];
   const roots = new Map<unknown, { group: Group; allowed: boolean }>();
   function place(requested: unknown) {
     const known = roots.get(requested);
@@ -139,18 +173,27 @@ function scanActor(record: SessionRecord, summary: SessionSummary, actor: string
         allowed = true;
       }
     } catch { /* The original folder may be gone or no longer allowed. */ }
-    if (!allowed) warn('A spec source is unavailable.');
-    const groupKey = key(allowed ? 'root' : `unavailable:${summary.path}`, root || '');
+    // A worktree this actor worked in, since removed or dropped: its record still names the project, the
+    // branch and the landing. Read none of its spec. A folder that never was there isn't a removed worktree.
+    const at = root && canonical(root);
+    const tree = at ? trees.filter(t => isWithin(at, canonical(t.path))).sort((a, b) => b.path.length - a.path.length)[0] : undefined;
+    const home = tree ? canonical(tree.path) : at && cwd && !targetOfCwd(cwd) && isWithin(at, canonical(cwd)) ? canonical(cwd) : undefined;
+    const worked = allowed || (!!home && (at === home || !existsSync(home)));
+    if (worked) root = at;
+    else warn(UNAVAILABLE);
+    const groupKey = key(worked ? 'root' : `unavailable:${summary.path}`, root || '');
     let group = groups.get(groupKey);
     if (!group) {
-      const project = allowed ? projectAt(root) : undefined;
+      const project = worked ? projectAt(root) : undefined;
       const wire = {
         key: groupKey, projectKey: project ? key(project.id) : groupKey, project: project?.name || 'Outside a project',
-        worktree: allowed ? basename(root) : 'Source unavailable', rows: [],
+        worktree: worked ? basename(root) : 'Source unavailable', rows: [],
       };
-      group = { root, project, wire, rows: new Map() };
+      group = { root, worked, project, refused: new Set(), wire, rows: new Map() };
       groups.set(groupKey, group);
     }
+    if (tree) group.recorded = tree.branch;
+    if (worked && !allowed) group.refused.add(actor);
     const value = { group, allowed };
     roots.set(requested, value);
     return value;
@@ -170,14 +213,14 @@ function scanActor(record: SessionRecord, summary: SessionSummary, actor: string
   const refs = new Set<string>();
   const read = passageReader();
   const results = new Map<string, HEntry>();
-  const calls = new Map<string, { name: string; args: Record<string, unknown>; entry: HEntry }>();
+  const calls = new Map<string, { name: string; args: Record<string, unknown>; entry: HEntry; block: number }>();
   // Only the first matching result after the call counts. A different tool sharing its
   // id cannot turn a missing result into a return (even for a mixed shell command).
   for (const h of record.branch) {
     for (const ref of entryFacts(h).refs) refs.add(ref);
     if (h.kind === 'tool-result' && h.callId && h.tool && calls.get(h.callId)?.name === h.tool && !results.has(h.callId)) results.set(h.callId, h);
-    if (h.kind === 'assistant') for (const b of h.blocks) {
-      if (b.type === 'toolCall' && !calls.has(b.id)) calls.set(b.id, { name: b.name, args: object(b.arguments), entry: h });
+    if (h.kind === 'assistant') for (const [block, b] of h.blocks.entries()) {
+      if (b.type === 'toolCall' && !calls.has(b.id)) calls.set(b.id, { name: b.name, args: object(b.arguments), entry: h, block });
     }
   }
   const history = readSpecHistory(state);
@@ -234,9 +277,11 @@ function scanActor(record: SessionRecord, summary: SessionSummary, actor: string
     }
     if (h.kind === 'state' && h.key === SPEC_HISTORY.type) {
       const event = readSpecHistory(stateView([h]))[0];
-      if (!event || !calls.has(event.callId)) { warn('Part of the saved history could not be read.'); continue; }
+      const call = event && calls.get(event.callId);
+      if (!call) { warn('Part of the saved history could not be read.'); continue; }
       const { group, allowed } = place(event.root);
-      recordFact(rowFor(group, event.id, event.title), actor, { event, allowed });
+      const rowId = opened && call.entry.id ? `${call.entry.id}:${call.block}` : undefined;
+      recordFact(rowFor(group, event.id, event.title), { event, allowed, actor, rowId });
     }
   }
   for (const [kind, count] of counts) {
@@ -267,6 +312,9 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const privateValues = new Set<string>();
   const queue = [path];
   let session = '';
+  let isWorker = false;
+  let own: SessionRecord = { header: null, branch: [], torn: false };
+  const workerAt = (ref: string) => resolveSessionPath(ref.includes('/') ? ref : summaries.find(s => s.id === ref)?.path);
   for (const [index, file] of queue.entries()) {
     const record = await deps.readSession(file).catch(() => null);
     if (!record?.header) {
@@ -298,12 +346,27 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
       if (first < 0) gaps.add(`${actor}: the fork boundary is unavailable.`);
       branch = first < 0 ? [] : branch.slice(first);
     }
-    const refs = scanActor({ ...record, branch }, summary, actor, groups, gaps, warnings, projectAt);
+    if (!index) {
+      own = { ...record, branch };
+      isWorker = actor === 'Worker';
+    }
+    const refs = scanActor({ ...record, branch }, summary, actor, groups, gaps, warnings, projectAt, !index);
     for (const ref of refs) {
-      const worker = ref.includes('/') ? resolveSessionPath(ref) : resolveSessionPath(summaries.find(s => s.id === ref)?.path);
+      const worker = workerAt(ref);
       const owner = summaries.find(s => s.path === worker)?.workerOf;
       if (!worker || (owner && owner.path !== file)) gaps.add(`${actor}: a worker record is unavailable.`);
       else if (!queue.includes(worker)) queue.push(worker);
+    }
+  }
+  const landing = deps.landings();
+  // A removed worktree whose folder was named by hand no longer says whose it was. The queue's record still can.
+  for (const group of groups.values()) {
+    if (group.project || !group.worked || existsSync(group.root)) continue;
+    const changes = [...group.rows.values()].flatMap(row => [...row.facts.values()]).filter(f => f.event.kind === 'change');
+    for (const project of projects) for (const f of changes) {
+      if (group.project || await landing(project.root, session, f.event).catch(() => 'unreadable') !== 'landed') continue;
+      group.project = project;
+      Object.assign(group.wire, { projectKey: key(project.id), project: project.name });
     }
   }
   // Redact known local identifiers even when repeated in wording or a review reason. Don't
@@ -316,16 +379,27 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const tokens = [...privateValues].filter(v => v.length > 1).sort((a, b) => b.length - a.length);
   const clean = (value: string) => tokens.reduce((text, token) => text.replaceAll(token, '[private]'), value);
   const titles = new Map<string, Map<string, string>>();
-  const landing = deps.landings();
+  const titlesOf = async (project: Project) => {
+    const known = titles.get(project.id) ?? await deps.titles(project.root).catch(() => { gaps.add('Current promises could not be read.'); return new Map<string, string>(); });
+    titles.set(project.id, known);
+    return known;
+  };
+  const finishes = own.branch.flatMap((h): Finish[] => entryFacts(h).refs.flatMap(ref => {
+    const index = queue.indexOf(workerAt(ref) ?? '');
+    return index > 0 && h.id ? [{ worker: `Worker ${index}`, rowId: h.id, at: time(h) }] : [];
+  }));
+  /** Where a review can be found in the opened chat: its own call, else the first word its worker finished with after it. */
+  const placeOf = (f: Fact) => f.rowId ?? finishes.find(n => n.worker === f.actor && (n.at ?? '') >= (iso(f.event.at) ?? '~'))?.rowId;
+  const reviews: DecisionReview[] = [];
   const output: SessionSpecGroup[] = [];
   for (const group of groups.values()) {
     if (!group.rows.size) continue;
     const { project, wire } = group;
     wire.project = clean(wire.project);
     wire.worktree = clean(wire.worktree);
-    if (detail === undefined && project && !titles.has(project.id)) {
-      titles.set(project.id, await deps.titles(project.root).catch(() => { gaps.add('Current promises could not be read.'); return new Map(); }));
-    }
+    if (group.worked) Object.assign(wire, branchFacts(group.root, group.recorded));
+    if (wire.branch) wire.branch = clean(wire.branch);
+    const official = detail === undefined && project ? await titlesOf(project) : undefined;
     for (const { wire: row, events: recorded, facts } of group.rows.values()) {
       if (detail !== undefined && row.key !== detail) continue;
       const events = mergeActors(recorded);
@@ -338,9 +412,12 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         histories.set(event.draft, history);
       }
       const drafts: SpecDraft[] = [];
+      let decision: Fact | undefined;
       for (const [draft, history] of histories) {
-        const d = await draftOf(group, row.id, draft, history, deps, session, landing);
-        if (events.some(e => e.draft === draft && e.kind === 'updating')) d.updating = true;
+        const touched = events.filter(e => e.draft === draft);
+        const { wire: d, review } = await draftOf(group, row.id, draft, history, touched, deps, session, landing);
+        if (touched.some(e => e.kind === 'updating')) d.updating = true;
+        if (d.outcome === 'stale' || d.outcome === 'disagreement') decision = review;
         drafts.push(d);
         const { before, after, reason, ...status } = d;
         row.drafts.push(status);
@@ -357,19 +434,35 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         }
         return { read: 'ok', events, drafts };
       }
-      if (project && titles.get(project.id)?.has(row.id)) {
-        row.title ||= titles.get(project.id)?.get(row.id);
+      if (project && official?.has(row.id)) {
+        row.title ||= official.get(row.id);
         row.projectId = project.id;
       }
       if (row.title) row.title = clean(row.title);
       wire.rows.push(row);
+      if (decision?.event.kind === 'review') {
+        reviews.push({
+          id: row.id, title: row.title, row: row.key, group: wire.key, outcome: decision.event.outcome as DecisionReview['outcome'],
+          rowId: placeOf(decision), ...(decision.actor === 'Chat' ? {} : { worker: decision.actor }),
+        });
+      }
     }
-    const rank = (row: SessionSpecRow) => row.drafts.length ? 0 : row.read === 'match' ? 2 : 1;
-    wire.rows.sort((a, b) => rank(a) - rank(b));
-    const duplicates = output.filter(g => g.worktree === wire.worktree || g.worktree.startsWith(`${wire.worktree} · `));
-    if (duplicates.length) wire.worktree += ` · ${duplicates.length + 1}`;
+    // A cleaned-up worktree whose every change landed is missing nothing.
+    if (wire.rows.some(row => row.drafts.some(d => d.landing !== 'landed'))) for (const actor of group.refused) gaps.add(`${actor}: ${UNAVAILABLE}`);
     output.push(wire);
   }
   if (detail !== undefined) return { read: 'not-read', why: 'This promise is not in the saved history.' };
-  return { read: 'ok', groups: output, gaps: [...gaps], warnings };
+  const questions = openPromiseQuestions(own.branch);
+  const home = questions.length && own.header?.cwd ? projectAt(own.header.cwd) : undefined;
+  const named = home ? await titlesOf(home) : undefined;
+  const needs = needsOf(reviews, questions, id => {
+    const rows = output.flatMap(group => group.rows.filter(row => row.id === id).map(row => ({ group: group.key, row: row.key, title: row.title, worked: row.drafts.length > 0 })));
+    const worked = rows.filter(row => row.worked);
+    return worked.length ? worked : rows;
+  }, key, id => { const title = named?.get(id); return title && clean(title); });
+  const state = stateView(own.branch);
+  // A lost line may be the newest mode. A worker starts in modes of its own, not in the default.
+  const mode = own.torn || (isWorker && !state.latest(MODE)) ? undefined : deps.mode(state);
+  const spec = !mode ? 'unknown' : mode.minorModes.includes('spec') ? 'on' : 'off';
+  return { read: 'ok', spec, needs, groups: output, gaps: [...gaps], warnings };
 }

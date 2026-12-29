@@ -54,13 +54,13 @@ export async function implementationDigest(root: string, files: string[]): Promi
   return hash.digest("hex");
 }
 
-/** Caller must first resolve the same id and draft in this actor's allowed root. */
-export async function isReviewCurrent(review: SpecReview, revision: string): Promise<boolean> {
-  if (!revision || revision !== review.revision) return false;
+/** Whether the reviewed files are still what the review saw. A deleted one changed; one that can't
+ * be read says nothing. Caller must first resolve the same promise in this actor's allowed root. */
+export async function implementationStanding(review: SpecReview): Promise<"current" | "code" | "unreadable"> {
   try {
-    return await implementationDigest(review.root, review.files) === review.digest;
+    return await implementationDigest(review.root, review.files) === review.digest ? "current" : "code";
   } catch {
-    return false;
+    return "unreadable";
   }
 }
 

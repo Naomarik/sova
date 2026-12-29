@@ -24,6 +24,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   auth: "server/settings-proof/read-point-auth.test.ts",
   web: "server/settings-proof/read-point-web.test.ts",
   "team-briefing-mode": "server/settings-proof/read-point-team-briefing-mode.test.ts",
+  "end-review": "server/settings-proof/read-point-end-review.test.ts",
   "search-settings": "server/settings-proof/read-point-search.test.ts",
   decisions: "server/settings-proof/read-point-decisions.test.ts",
   "public-links": "server/settings-proof/read-point-public-links.test.ts",

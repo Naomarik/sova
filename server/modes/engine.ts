@@ -59,6 +59,7 @@ import { NO_HELPER_PROFILE_FLAG, OFF_PROFILE_ID, pickableHelpers, profilesReader
 import { readConnectedAccounts } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
 import { AGREED_STATE_ENV, AgreedWatch } from "../../pi-config/extensions/mode/agreed-watch.ts";
 import { AGREED_PROCEDURE_FILE, CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
+import { endReviewOn } from "../../pi-config/extensions/mode/end-review.ts";
 import {
   activeOf,
   DEFAULT_MODES,
@@ -270,7 +271,7 @@ export class ModeEngine {
     this.stateFile = join(opts.agentDir, "mode.json");
     this.active = activeOf(loadState(this.stateFile));
     this.readProfiles = profilesReader(opts.agentDir);
-    this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole });
+    this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole, endReview: () => endReviewOn(this.opts.agentDir) });
 
     port.on(WORKER_ROLE_EVENT, (data) => {
       if ((data as { version?: unknown } | null)?.version === 1) this.workerRole = true;
@@ -506,6 +507,7 @@ export class ModeEngine {
       true,
       true,
       this.remoteTarget === undefined,
+      endReviewOn(this.opts.agentDir),
     );
     return this.port.flag(REPLY_SHAPE_OFF_FLAG) === true ? blocks : withReplyShape(blocks);
   }
@@ -542,7 +544,7 @@ export class ModeEngine {
     const worker = this.workerRole;
     const note = worker
       ? buildModeNote(workerMinorModes(this.told), workerMinorModes(this.active.minorModes), { head: workerMinorModes(head), guides: this.guides }, null, true)
-      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.remoteTarget === undefined);
+      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.remoteTarget === undefined, endReviewOn(this.opts.agentDir));
     const instruction = this.writerInstruction();
     const routeNote =
       !worker && this.active.minorModes.includes("spec") && !head.includes("spec") && !note?.guides.includes("spec") && this.toldWriter !== instruction

@@ -1,5 +1,5 @@
 ---
-watches: ["pi-config/extensions/spec/**", "pi-config/extensions/mode/spec*.ts", "pi-config/extensions/mode/spec-mode.md", "pi-config/extensions/mode/agreed-watch.ts", "pi-config/extensions/subagents/spec-brief.ts", "pi-config/extensions/worktrees/spec.ts"]
+watches: ["pi-config/extensions/spec/**", "pi-config/extensions/mode/spec*.ts", "pi-config/extensions/mode/spec-mode.md", "pi-config/extensions/mode/agreed-watch.ts", "pi-config/extensions/mode/end-review.ts", "pi-config/extensions/subagents/spec-brief.ts", "pi-config/extensions/worktrees/spec.ts"]
 alsoUpdate: ["pi-config/extensions/spec/docs/CHANGELOG.md"]
 ---
 # spec
@@ -46,7 +46,7 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
 - **Nothing kept beside a draft can hold a landing by what it says.** No reading of a draft for landing or readiness
   opens `agreed.md`, `first-wording/` or `reports/`; in the draft tool only `first-wording` and `reworded` open the
   first two, and readiness before the done mark only checks that `reports/check.md` exists and is non-empty when spec
-  mode is on and a listed draft holds both the agreed list and its first wording. They never count as uncommitted
+  mode and End review are on and a listed draft holds both the agreed list and its first wording. They never count as uncommitted
   files in any project, tracked, staged, modified or untracked, with or without an ignore file (`core/porcelain.mjs`).
   Which files are a draft's own, and which are kept beside it (`agreed.md`, `first-wording/`, `reports/`):
   `worktrees/draft-files.ts` (worktrees guide).

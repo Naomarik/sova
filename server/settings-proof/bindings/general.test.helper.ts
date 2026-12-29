@@ -21,6 +21,7 @@ import { workerNice } from "../../../pi-config/extensions/subagents/priority.ts"
 import { writeWorkerNice } from "../../web-settings";
 import { UPDATES_ACTIONS, UPDATES_BINDINGS } from "./updates.test.helper";
 import { MOVE_CHATS } from "./chats-folder.test.helper";
+import { endReviewOn } from "../../../pi-config/extensions/mode/end-review.ts";
 
 const done = () => new Response("{}");
 /**
@@ -698,6 +699,27 @@ const GENERAL_SETTINGS = {
     save: (v: "all" | "one", env) => env.request("/api/settings/team-briefing-mode", json("PUT", { mode: v })),
     places: {
       teams: { provenIn: "server/settings-proof/receiver-subagents-teams.test.ts", by: "pi-config/extensions/subagents/index.ts" },
+    },
+  },
+  "general.end-review": {
+    // Saved as its row saves it: PUT /api/settings/end-review with the switch's value.
+    values: [false, true],
+    save: (v: boolean, env) => env.request("/api/settings/end-review", json("PUT", { on: v })),
+    places: {
+      "open-chats": [
+        {
+          seam: "server/modes/engine.ts modeBlock and CensusHook.takeProcedure (endReviewOn(agentDir)): the chat's agreed-list paragraph and AGREED.md hand-over follow End review, read afresh at each use",
+          observe: async (env) => endReviewOn(env.agentDir),
+          expect: (v: boolean) => v,
+          opened: { none: "the chat's next prompt and hand-over read the switch afresh through endReviewOn; nothing keeps a copy across a save" },
+        },
+        {
+          seam: "server/merge-readiness.ts markBranch (endReviewOn() with spec mode on): whether the done mark requires a non-empty reports/check.md",
+          observe: async (env) => endReviewOn(env.agentDir),
+          expect: (v: boolean) => v,
+          opened: { none: "the done mark reads the switch afresh through endReviewOn; nothing keeps a copy across a save" },
+        },
+      ],
     },
   },
   "general.worker-priority": {

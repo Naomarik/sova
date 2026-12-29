@@ -94,7 +94,7 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
-        "mode": "@656eb06abe70475f"
+        "mode": "@32b247dcd0daecb1"
        },
        "toolsAdded": "@715d23cce418f243"
       },
@@ -289,7 +289,7 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
-       "mode": "@656eb06abe70475f"
+       "mode": "@32b247dcd0daecb1"
       },
       "toolsAdded": "@e77deb1ce7c7afde"
      }
@@ -395,7 +395,7 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
-        "mode": "@656eb06abe70475f"
+        "mode": "@32b247dcd0daecb1"
        },
        "toolsAdded": "@715d23cce418f243"
       },
@@ -589,7 +589,7 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
-       "mode": "@656eb06abe70475f"
+       "mode": "@32b247dcd0daecb1"
       },
       "toolsAdded": "@e77deb1ce7c7afde"
      }
@@ -695,7 +695,7 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
-        "mode": "@656eb06abe70475f"
+        "mode": "@32b247dcd0daecb1"
        },
        "toolsAdded": "@715d23cce418f243"
       },
@@ -844,7 +844,7 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
-       "mode": "@656eb06abe70475f"
+       "mode": "@32b247dcd0daecb1"
       },
       "toolsAdded": "@e77deb1ce7c7afde"
      }

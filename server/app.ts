@@ -143,6 +143,7 @@ import { subagentProfilesInfo, requireSubagentProfile, restoreReplacedProfiles, 
 import { saveSpecSettings, specInfo, specOptions } from "./spec-settings";
 import { saveTeamDefaults, teamDefaultsInfo, teamOptions } from "./team-defaults";
 import { saveTeamBriefingMode, teamBriefingModeInfo } from "./briefing-mode";
+import { endReviewInfo, saveEndReview } from "./end-review";
 import { providerLimitsInfo, providerWaiting, saveProviderLimits } from "./provider-limits";
 import { modelInstructionsInfo, saveModelInstructions } from "./model-instructions";
 import { modelDenial, readModelPolicy, writeModelPolicy } from "./model-policy";
@@ -1490,6 +1491,19 @@ export function buildApp(deps: AppDeps) {
       return c.json({ error: 'Expected JSON body { mode: "all" | "one" }' }, 400);
     }
     const result = saveTeamBriefingMode(body);
+    return "error" in result ? c.json({ error: result.error }, 400) : c.json(result);
+  });
+  // Settings → General's End review (end-review.json, server/end-review.ts): a normal switch, on by default, read by
+  // the chat's prompt, hand-over and done mark afresh.
+  app.get("/api/settings/end-review", (c) => c.json(endReviewInfo()));
+  app.put("/api/settings/end-review", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Expected JSON body { on: true | false }" }, 400);
+    }
+    const result = saveEndReview(body);
     return "error" in result ? c.json({ error: result.error }, 400) : c.json(result);
   });
 

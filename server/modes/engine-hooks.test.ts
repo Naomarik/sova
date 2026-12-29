@@ -5,7 +5,7 @@
 // project minor modes (the kept copy, the mid-chat note, removed and broken modes, the worker hand-off). Project
 // tools that run a program are engine-project-tools.integration.test.ts's; the other rules, engine-rules.test.ts's.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -15,7 +15,7 @@ const { CREATE_INSTRUCTIONS } = await import("../../pi-config/extensions/mode/cr
 const { ALIGN_NUDGE_MESSAGE } = await import("../../pi-config/extensions/mode/align.ts");
 const { MODE_NOTE_TYPE } = await import("../../pi-config/extensions/mode/state.ts");
 const { PROJECT_SNAPSHOT_TYPE } = await import("../../pi-config/extensions/mode/project-format.ts");
-const { SPEC_AGREED_PARAGRAPH } = await import("../../pi-config/extensions/mode/prompt.ts");
+const { SPEC_AGREED_PARAGRAPH, SPEC_AGREED_PARAGRAPH_OFF } = await import("../../pi-config/extensions/mode/prompt.ts");
 
 const lastActive = (entries: Entry[]) => (entries.filter((e) => e.customType === "mode").at(-1)?.data as { active?: { mode: string; lastMode?: string } }).active;
 
@@ -518,4 +518,58 @@ test("q9: spec_review is a spec-mode tool: absent with spec off, added on spec o
     await off.start("resume");
     assert.ok(!off.activeTools().includes("spec_review"), "reopened with spec off: absent");
   });
+});
+
+test("al_4 End review off: the spec paragraph and the agreed-list hand-over tell the chat not to run the end check or show a differences card; on is the default", async () => {
+  const file = join(agentDir, "end-review.json");
+  try {
+    rmSync(file, { force: true });
+    await inSova(async () => {
+      const on = fakePi([]);
+      await on.start();
+      await on.mode("spec on");
+      const onText = (await on.prompt()) ?? "";
+      assert.ok(onText.includes(SPEC_AGREED_PARAGRAPH), "default on: the on paragraph");
+      assert.ok(!onText.includes(SPEC_AGREED_PARAGRAPH_OFF), "default on: never the off one");
+
+      writeFileSync(file, JSON.stringify({ version: 1, on: false }));
+      const off = fakePi([]);
+      await off.start();
+      await off.mode("align on");
+      await off.mode("spec on");
+      const offText = (await off.prompt()) ?? "";
+      assert.ok(offText.includes(SPEC_AGREED_PARAGRAPH_OFF), "off: the off paragraph");
+      assert.ok(!offText.includes(SPEC_AGREED_PARAGRAPH), "off: never told to run the end check and card");
+      assert.match(offText, /do not run an end check or show a differences card; compare affected promises with the code through `spec_review` instead/);
+      const align = off.tools.get("align")!;
+      const run = (ops: unknown[]) => align.execute("c", { ops }, undefined, undefined, off.ctx).then((r) => r.content[0]!.text);
+      await run([{ op: "create", title: "Export", summary: "Add CSV export.", questions: [{ topic: "Format", ask: "Which?", spec: "§files/export", recommendation: { choice: "CSV", why: "plain" } }] }]);
+      const handover = await run([{ op: "decide", q: "q1", decision: "CSV", basis: "stated" }, { op: "status", to: "implementing" }]);
+      assert.match(handover, /End review is off on this computer: do not run the end check and do not show a differences card; compare affected promises with the code through `spec_review` instead\./);
+      assert.match(handover, /Agreed list procedure \(once; also at [^)]*AGREED\.md\):/, "the agreed list procedure still runs");
+
+      // The list, its first wording, and the worker hand-out are untouched by the switch: a draft with a list still hands
+      // its lines and changed promise to a worker, and its report file is still made beside the draft.
+      const { C, LIST, put, tree } = await import("../../pi-config/extensions/subagents/tests/agreed-tree.ts");
+      const { startHandout } = await import("../../pi-config/extensions/subagents/agreed-handout.ts");
+      const t = tree({ "feature-off": { list: LIST, claims: { "a/b.md": C } } });
+      put(join(t.dirOf("feature-off"), "first-wording/claims/a/b.md"), C);
+      const hand = startHandout({ roots: [t.root], worker: { name: "b", writes: true }, brief: "§a.b/c" });
+      assert.match(hand.standing, /What the user decided, word for word/);
+      assert.match(hand.standing, /A1\. You said \(ab0114b6\)/);
+      assert.match(hand.brief ?? "", /Words of c/);
+      assert.ok(existsSync(t.reportsOf("feature-off")), "the worker's report is still kept beside the draft");
+      assert.ok(existsSync(join(t.dirOf("feature-off"), "first-wording/claims/a/b.md")), "the first wording stays untouched");
+
+      rmSync(file, { force: true });
+      const back = fakePi([]);
+      await back.start();
+      await back.mode("spec on");
+      const backText = (await back.prompt()) ?? "";
+      assert.ok(backText.includes(SPEC_AGREED_PARAGRAPH), "a missing file reads as on again");
+      assert.ok(!backText.includes(SPEC_AGREED_PARAGRAPH_OFF));
+    });
+  } finally {
+    rmSync(file, { force: true });
+  }
 });

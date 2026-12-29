@@ -117,6 +117,21 @@ export const PAGE = {
       ],
     },
     {
+      id: "end-review",
+      title: "Spec",
+      items: [
+        {
+          row: "general.end-review",
+          copy: {
+            hint: "An independent worker checks the result against what you agreed before the branch is marked done, and shows you a card of differences.",
+            byState: {
+              off: "Off, the branch is marked done without the end check or differences card; the agreed list, first wording, worker hand-out and worker reports still run.",
+            },
+          },
+        },
+      ],
+    },
+    {
       id: "agents-cpu",
       title: "Agents' CPU",
       items: [

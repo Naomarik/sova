@@ -130,6 +130,31 @@ export const GENERAL = screen("general", {
       },
     ],
   }),
+  "general.end-review": setting<boolean>({
+    id: "general.end-review",
+    kind: "switch",
+    label: "End review",
+    words: ["end review", "end check", "differences card", "check report", "spec review", "independent worker"],
+    default: true,
+    ownerParse: true,
+    store: "end-review",
+    key: "on",
+    save: "staged",
+    followers: [
+      {
+        context: "open-chats",
+        when: "at-once",
+        note: "the chat's next hand-over, prompt and done mark read it afresh: on, the end check and differences card; off, no check report is required and the chat is not told to run the end check or show a differences card",
+        by: ["server/modes/engine.ts"],
+      },
+      {
+        context: "open-chats",
+        when: "at-once",
+        note: "the done mark refuses only while End review is on: the chat's own mode has spec on and a draft holding both an agreed list and its first wording has no non-empty reports/check.md",
+        by: ["server/merge-readiness.ts"],
+      },
+    ],
+  }),
   "general.context-approval": setting<boolean>({
     id: "general.context-approval",
     kind: "switch",

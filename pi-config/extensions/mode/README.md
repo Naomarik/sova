@@ -778,6 +778,18 @@ independent of Delegate:
   rendered as Delegate renders a profile with no worker. The paragraph is the
   session's alone: a worker is never offered a writer (see **Workers**).
 
+## End review
+
+`~/.pi/agent/end-review.json` (`end-review.ts`) is the normal per-computer **End review** switch, on
+by default (Settings → General → Spec). It stores `{ "version": 1, "on": boolean }`; a missing,
+old, unreadable or unknown-version file reads as on, and only a stored `false` turns it off. It covers
+only the end check and its differences card: on, the prompt paragraph, agreed-list hand-over and done
+mark ask for the check report (`reports/check.md`) and card as written; off, the done gate is skipped,
+the paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and hand-over tell the chat not to run the end check or
+show a differences card and to compare affected promises through `spec_review`. The agreed list, first
+wording, worker hand-out and worker reports still run. A change is read afresh at the next hand-over,
+prompt and done mark, without a restart.
+
 ## Project minor modes
 
 A project can ship minor modes of its own: `<checkout>/.sova/minor-modes/<id>/MODE.md`, where the

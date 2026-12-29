@@ -1047,11 +1047,14 @@ export class CensusHook {
 	/** The same for the agreed list's procedure, which only a chat is handed. */
 	private agreedTold = false;
 
-	constructor(options: { io?: SpecIO; core: () => string; worker?: boolean | (() => boolean) }) {
+	private readonly endReview: () => boolean;
+
+	constructor(options: { io?: SpecIO; core: () => string; worker?: boolean | (() => boolean); endReview?: () => boolean }) {
 		this.io = options.io ?? localIO;
 		this.core = options.core;
 		const worker = options.worker;
 		this.worker = typeof worker === "function" ? worker : () => worker === true;
+		this.endReview = options.endReview ?? (() => true);
 	}
 
 	/** A new session (or a switch to another): nothing seen yet; `told` and `agreedTold` are what its history shows (procedureToldIn, per file). */
@@ -1095,7 +1098,12 @@ export class CensusHook {
 			const text = await read(procedurePath(core));
 			notes.push(procedureNote(core, worker, () => text));
 		}
-		if (agreed) notes.push(agreedProcedureNote(core, await read(agreedProcedurePath(core))));
+		if (agreed) {
+			const text = await read(agreedProcedurePath(core));
+			const off = "End review is off on this computer: do not run the end check and do not show a differences card; compare affected promises with the code through `spec_review` instead. The agreed list, first wording, worker hand-out and worker reports still run.";
+			if (text !== undefined && text.trim()) notes.push(agreedProcedureNote(core, `${this.endReview() ? "" : `${off}\n\n`}${text}`));
+			else notes.push(`${agreedProcedureNote(core, text)}${this.endReview() ? "" : ` ${off}`}`);
+		}
 		return notes.join("\n\n");
 	}
 

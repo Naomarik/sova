@@ -2,7 +2,7 @@
 // and a listed draft also holds its first wording. Kept-beside files never count as uncommitted (§tools.spec-agreed/never-lands).
 // Git is faked; the drafts are real files under a throwaway folder.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -201,5 +201,36 @@ test("q5: kept-beside files never count as uncommitted at the done mark, whateve
     assert.match(no.body.ok ? "" : no.body.error, /1 uncommitted file/);
   } finally {
     done();
+  }
+});
+
+test("al_4: End review off skips the gate; a missing, old, unreadable or unknown-version file reads as on", async () => {
+  const file = join(agentDir, "end-review.json");
+  try {
+    for (const [label, body, want] of [
+      ["no file", null, 409],
+      ["not json", "not json", 409],
+      ["version 2", JSON.stringify({ version: 2, on: false }), 409],
+      ["unknown field", JSON.stringify({ version: 1, on: false, later: true }), 409],
+      ["stored on", JSON.stringify({ version: 1, on: true }), 409],
+      ["stored off", JSON.stringify({ version: 1, on: false }), 200],
+    ] as const) {
+      if (body === null) rmSync(file, { force: true });
+      else writeFileSync(file, body);
+      const k = rig({ spec: true });
+      try {
+        draftAt(k.st.tree, "d", { first: true });
+        const answer = await k.mark();
+        assert.equal(answer.status, want, `${label}: ${JSON.stringify(answer.body)}`);
+        if (want === 200) assert.equal(k.store.mark(SID, k.st.tree)?.commit, HEAD, label);
+        else assert.equal(k.store.mark(SID, k.st.tree), undefined, label);
+        assert.ok(existsSync(join(k.st.tree, ".sova/spec/drafts/d/first-wording/claims/a/top.md")), `${label}: first wording still there`);
+      } finally {
+        done();
+      }
+    }
+  } finally {
+    rmSync(file, { force: true });
+    assert.equal(existsSync(file), false);
   }
 });

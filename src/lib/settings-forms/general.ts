@@ -2,7 +2,7 @@ import type { AgentCpuState } from "../../../shared/agent-cpu";
 import { BRANCH_RULE } from "../../../shared/branch-name";
 import { problemOf } from "../../../shared/form-rules";
 import type { ContextApprovalSetting } from "../../../shared/approvals";
-import type { TeamBriefingModeInfo, UpdatesSettings, UpdatesState, WebSettings } from "../../../shared/protocol";
+import type { EndReviewInfo, TeamBriefingModeInfo, UpdatesSettings, UpdatesState, WebSettings } from "../../../shared/protocol";
 import { GENERAL } from "../../../shared/settings/general";
 import type { FormRead, FormSpec, FormStatus, PartSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import type { ScreenFormOptions } from "../settings-kit/form";
@@ -68,6 +68,7 @@ const CPU = "/api/settings/agent-cpu";
 const UPDATES = "/api/updates";
 const UPDATES_SETTINGS = "/api/updates/settings";
 const TEAM_BRIEFING_MODE = "/api/settings/team-briefing-mode";
+const END_REVIEW = "/api/settings/end-review";
 
 // ---- Sidebar and transcript: this browser's four preferences (immediate; localStorage only, no server) ----------
 
@@ -263,6 +264,30 @@ export const TEAM_BRIEFING_FORM: FormSpec<BriefingIds> & { readonly screen: "gen
   },
 };
 
+// ---- Spec: End review (end-review.json, the mode extension's normal setting) --------------------------------
+
+type EndReviewIds = "general.end-review";
+
+const endReviewValues = (info: EndReviewInfo): Values<EndReviewIds> => ({ "general.end-review": info.on !== false });
+
+/**
+ * End review: on by default, a normal per-computer switch, staged with the footer and saved to the mode extension's own
+ * file through PUT /api/settings/end-review (§app.settings-dialog/end-review). It covers only the end check and its
+ * differences card; the agreed list, first wording, worker hand-out and worker reports still run when it is off.
+ */
+export const END_REVIEW_FORM: FormSpec<EndReviewIds> & { readonly screen: "general" } = {
+  screen: "general",
+  label: "End review",
+  save: "staged",
+  settings: ["general.end-review"],
+  read: async (t) => ({ values: endReviewValues(await readRoute<EndReviewInfo>(t, END_REVIEW)) }),
+  async write(t, next) {
+    const a = await route<EndReviewInfo>(t, END_REVIEW, { method: "PUT", body: { on: next["general.end-review"] } });
+    if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
+    return { ok: true, read: { values: endReviewValues(a.body) } };
+  },
+};
+
 /**
  * The forms' own options, as the screen and the render check make each form: Agents' CPU is disabled with its reason
  * when this computer can't limit the agents' CPU (the GET/PUT answer's `available` and `why`).
@@ -310,6 +335,12 @@ export const GENERAL_WORDS = Object.assign(
         saveFailed: "Couldn't save how the coordinator briefs.",
         saveUnchanged: "Your saved choice is unchanged.",
       };
+    case "End review":
+      return {
+        readFailed: "Couldn't read End review.",
+        saveFailed: "Couldn't save End review.",
+        saveUnchanged: "Your saved setting is unchanged.",
+      };
     default:
       return { readFailed: "Couldn't read this browser's settings." };
   }
@@ -319,4 +350,4 @@ export const GENERAL_WORDS = Object.assign(
 
 
 /** Settings → General's forms (shared/settings-kit/field.ts `ScreenForm`): browser prefs, host switches, CPU, Updates. */
-export const FORMS: readonly ScreenForm<"general">[] = [UPDATES_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, TEAM_BRIEFING_FORM, AGENT_CPU_FORM];
+export const FORMS: readonly ScreenForm<"general">[] = [UPDATES_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, TEAM_BRIEFING_FORM, END_REVIEW_FORM, AGENT_CPU_FORM];

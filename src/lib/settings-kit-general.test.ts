@@ -12,7 +12,7 @@ import type { FieldBinding, FormBinding, PartSpec, Transport } from "../../share
 import { announcement, unannounce } from "./ui-state";
 import { noteAgentCpu } from "./general-state";
 import { repairRecentCount } from "./recent";
-import { AGENT_CPU_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, GENERAL_FORM_OPTIONS, UPDATES_FORM, updatesBodyOf } from "./settings-forms/general";
+import { AGENT_CPU_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, END_REVIEW_FORM, GENERAL_FORM_OPTIONS, UPDATES_FORM, updatesBodyOf } from "./settings-forms/general";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { gatedForms } from "./settings-draft";
@@ -202,9 +202,9 @@ test("the browser preferences save at once in this browser's storage; a count th
   assert.equal(items.get("sova:row-hover-card"), "true");
 });
 
-test("General has two footer forms, How the coordinator briefs and Updates, made by the kit; the immediate forms never join it", () => {
+test("General has three footer forms, End review, How the coordinator briefs and Updates, made by the kit; the immediate forms never join it", () => {
   const mine = gatedForms().filter((f) => f.tab === "general");
-  assert.deepEqual(mine.map((f) => f.label), ["How the coordinator briefs", "Updates"]);
+  assert.deepEqual(mine.map((f) => f.label), ["End review", "How the coordinator briefs", "Updates"]);
   assert.ok(mine.every((f) => f.kit === true));
 });
 
@@ -250,6 +250,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
     if (path === "/api/settings/context-approval") return Response.json({ allowWithoutAsking: true });
     if (path === "/api/settings/agent-cpu") return Response.json({ available: true, why: null, cores: 8, maxCores: null, inForce: null });
     if (path === "/api/settings/team-briefing-mode") return Response.json({ mode: "all", file: "/agent/team-briefing-mode.json" });
+    if (path === "/api/settings/end-review") return Response.json({ on: true, file: "/agent/end-review.json" });
     return new Response("no route", { status: 404 });
   };
   const html = (f: () => unknown) =>
@@ -261,6 +262,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
     { label: "Context files and skills", form: CONTEXT_FORM, readFailed: "Couldn't read this setting.", readUnchanged: "Nothing was changed." },
     { label: "Agents' CPU", form: AGENT_CPU_FORM, readFailed: "Couldn't read this setting.", readUnchanged: "Nothing was changed." },
     { label: "Updates", form: UPDATES_FORM, readFailed: "Couldn't read this machine's update settings.", readUnchanged: "Nothing was changed. Close and open Settings to try again." },
+    { label: "End review", form: END_REVIEW_FORM, readFailed: "Couldn't read End review.", readUnchanged: "Nothing was changed." },
   ];
   for (const c of check) {
     const forms: FormBinding<any>[] = [];
@@ -282,7 +284,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
   // Several failed forms draw the page's one banner, titled with the page's words and saying each unique unchanged sentence once,
   // never the server's raw error text (Kit item 118).
   {
-    const failed = new Set<unknown>([CHAT_HOMES_FORM, CONTEXT_FORM, AGENT_CPU_FORM, UPDATES_FORM]);
+    const failed = new Set<unknown>([CHAT_HOMES_FORM, CONTEXT_FORM, AGENT_CPU_FORM, UPDATES_FORM, END_REVIEW_FORM]);
     const forms: FormBinding<any>[] = [];
     for (const spec of FORMS.general) {
       const t: Transport = async (path) => (failed.has(spec) ? new Response(JSON.stringify({ error: "boom" }), { status: 500 }) : ok(path));

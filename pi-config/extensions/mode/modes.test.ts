@@ -25,6 +25,7 @@ import {
 	WORKER_CARD_PARAGRAPH,
 	statusLabel,
 	SPEC_AGREED_PARAGRAPH,
+	SPEC_AGREED_PARAGRAPH_OFF,
 	withReplyShape,
 	WORKER_PROMPTS,
 	WORKER_PROMPTS_BRIEFED,
@@ -558,8 +559,8 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	const words = short.split(/\s+/).length;
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
-	assert.match(writing, /`spec_review`: `begin` per §id before comparing; report `unchanged`, `updated`, `stale` or `disagreement`/);
-	assert.match(writing, /Update only approved changes, or differences shown per `AGREED\.md`\. Already stale\? Ask before rewriting\. Falls short of agreed behavior\? Surface it for decision, never silently weaken the promise\./);
+	assert.match(writing, /With spec on, use `spec_review` \(only then\): `begin` per §id before comparing; report `unchanged`, `updated`, `stale` or `disagreement`/);
+	assert.match(writing, /Update only approved changes or card differences\. Stale\? Ask before rewriting\. Falls short of agreed behavior\? Surface it for decision, never silently weaken the promise\./);
 	assert.ok(procedureWords <= 1290, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
 	// A decision rewrites the promise it changes where it lives (§tools.spec/rewrite-in-place); with the kept check
 	// keeping what a landing verified, the procedure no longer has the chat label a record's evidence by hand
@@ -843,6 +844,8 @@ const piOffering = (...ids: string[]): Discovery => ({ models: ids.map((id) => (
 test("the agreed list's paragraph: once, right after the spec block, in the prompt and in a mid-chat note; never with spec off, for a worker, or where the chat's tools run on another machine", () => {
 	const words = SPEC_AGREED_PARAGRAPH.split(/\s+/).length;
 	assert.ok(words <= 150, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
+	const wordsOff = SPEC_AGREED_PARAGRAPH_OFF.split(/\s+/).length;
+	assert.ok(wordsOff <= 150, `the off paragraph rides every turn too (${wordsOff} words)`);
 	assert.match(SPEC_AGREED_PARAGRAPH, /`\$core\/\.\.\/AGREED\.md`/);
 	const count = (text: string | undefined) => (text ?? "").split(SPEC_AGREED_PARAGRAPH).length - 1;
 	const spec = buildMinorPrompt("spec");

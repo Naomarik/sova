@@ -67,16 +67,20 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
 3b. **The agreed list's procedure.** In a chat, `AGREED.md` follows the writing procedure in the same tool
    result, headed `Agreed list procedure (once; also at <path>)`, with the same pointer when the file is
    missing. A compaction re-arms both. The list, first wording, worker hand-out and reports are the chat's to
-   do; Sova enforces the end check before the done mark: when spec mode is on, a listed draft holding both
-   `agreed.md` and `first-wording/` (not official, and not documentation-only) must have a non-empty
-   `reports/check.md` (existence and size only, never read; `server/merge-readiness.ts`), and drafts
-   without both, documentation-only drafts, work exempt from drafts and chats with spec off mark done as
-   before. The chat waits while any card question is unanswered, until every question is answered, the
+   do; Sova enforces the end check before the done mark: when spec mode and End review are on, a listed
+   draft holding both `agreed.md` and `first-wording/` (not official, and not documentation-only) must have
+   a non-empty `reports/check.md` (existence and size only, never read; `server/merge-readiness.ts`), and
+   drafts without both, documentation-only drafts, work exempt from drafts and chats with spec off or End
+   review off mark done as before. The chat waits while any card question is unanswered, until every question is answered, the
    user explicitly says to go ahead with what they answered (the rest stay open), or the user asks to land
    or lands. A bare land applies no answer: open differences promise what was built and, in one sentence,
    what was agreed and **not settled yet** (an agreed stamp stays, shown older than the text), never
    accepted and no decision recorded; answers given before an explicit go-ahead are applied, a change
-   fixed and rechecked. The card never holds the mark, readiness or Land.
+   fixed and rechecked. The card never holds the mark, readiness or Land. All of this is governed by the
+   normal per-computer **End review** setting (`end-review.json`, `mode/end-review.ts`, on by default):
+   off, the done gate is skipped, the prompt paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and the hand-over say not
+   to run the end check or show a differences card, and the affected promises are compared through `spec_review`;
+   the list, first wording, hand-out and reports still run.
 4. **Census while working.** After each tool call (bash included), `CensusHook` compares `git status`.
    - Tools that cannot write are skipped by name (`CENSUS_SKIP_TOOLS`). A skipped call doesn't move the
      baseline.

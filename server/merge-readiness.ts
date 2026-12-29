@@ -36,6 +36,7 @@ import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
 import { checkRequiredDrafts } from "../pi-config/extensions/spec/core/agreed.mjs";
+import { endReviewOn } from "../pi-config/extensions/mode/end-review.ts";
 import { settleDraftsSoon } from "./settle-drafts";
 import { commonDirOfTree, DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, gitRunOf, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
 import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
@@ -1457,7 +1458,7 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
     const { readBranch } = await import("./harness/pi/reader");
     const { chatModeOf } = await import("./mode-state");
     const specOn = chatModeOf(stateViewOf(await readBranch(s.path).catch(() => []))).minorModes.includes("spec");
-    if (specOn) {
+    if (specOn && endReviewOn()) {
       const missing = checkRequiredDrafts(tree.path).filter((name) => {
         try {
           const st = lstatSync(join(tree.path, ".sova/spec/drafts", name, "reports", "check.md"));

@@ -8,7 +8,7 @@ import { GENERAL } from "../../shared/settings/general";
 import type { WholeRule } from "../../shared/form-rules";
 import type { Action } from "../../shared/settings/declare";
 import { BRANCH_PART, GENERAL_FORM_OPTIONS, GENERAL_WORDS, releaseTagChoices, TAG_PART } from "../lib/settings-forms/general";
-import { agentCpuForm, browserForm, chatHomesForm, contextForm, teamBriefingForm, updatesForm } from "../lib/general-draft";
+import { agentCpuForm, browserForm, chatHomesForm, contextForm, endReviewForm, teamBriefingForm, updatesForm } from "../lib/general-draft";
 import { agentCpuInfo } from "../lib/general-state";
 import { coresWord, driftLine, firstCeiling, MERGE_QUEUE_HINT } from "../lib/agent-cpu";
 import { cancelChatsFolderMove, moveChatsFolder, previewChatsFolder } from "../lib/api";
@@ -1272,7 +1272,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
   };
 }
 
-const SCREEN = screenOver([updatesForm, browserForm, chatHomesForm, contextForm, teamBriefingForm, agentCpuForm], pageTransport);
+const SCREEN = screenOver([updatesForm, browserForm, chatHomesForm, contextForm, teamBriefingForm, endReviewForm, agentCpuForm], pageTransport);
 
 /** General's own parts, by the page's view names. */
 export const GENERAL_VIEWS = SCREEN.views;
@@ -1300,6 +1300,7 @@ export function openGeneral(): () => void {
   void chatHomesForm.load();
   void contextForm.load();
   void teamBriefingForm.load();
+  void endReviewForm.load();
   void agentCpuForm.load();
   let gone = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1339,7 +1340,7 @@ export function GeneralPanel() {
   return (
     <PageView
       page={PAGE}
-      forms={[updatesForm, browserForm, chatHomesForm, contextForm, teamBriefingForm, agentCpuForm]}
+      forms={[updatesForm, browserForm, chatHomesForm, contextForm, teamBriefingForm, endReviewForm, agentCpuForm]}
       words={GENERAL_WORDS}
       views={GENERAL_VIEWS}
       editors={GENERAL_EDITORS}

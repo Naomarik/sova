@@ -42,6 +42,11 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
     expect: (doc) => workerNiceOf(doc),
     samples: [0, 1, 19],
   },
+  "general.end-review": {
+    store: "end-review",
+    pick: (s) => s.on,
+    parse: (raw) => (typeof raw === "boolean" ? raw : undefined),
+  },
   "general.context-approval": {
     store: "context-approval",
     pick: (s) => s.allowWithoutAsking,

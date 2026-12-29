@@ -195,6 +195,7 @@ function state(shows: readonly string[], fx: Fx) {
 
 const updatesForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Updates")!;
 const browserForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Sidebar and transcript")!;
+const endReviewForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "End review")!;
 const pickSource = (source: { kind: string; branch?: string; tag?: string }) => (forms: readonly FormBinding<any>[]) =>
   updatesForm(forms).field("general.update-source" as never).pick(source as never);
 
@@ -206,6 +207,14 @@ const BACK_STATE = checked(
 );
 
 export const GENERAL_STATES = {
+  // ---- Spec -----------------------------------------------------------------------------------------------------
+  "end review off": state(["general.end-review#off"], {
+    edit: (forms) => {
+      const f = endReviewForm(forms).field("general.end-review" as never);
+      f.pick(false as never);
+    },
+  }),
+
   // ---- Sidebar and transcript ----------------------------------------------------------------------------------
   "recent repaired": state(["general.recent-count#repair"], {
     edit: (forms) => {

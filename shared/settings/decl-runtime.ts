@@ -106,6 +106,7 @@ export const STORE_SHAPES = {
   "session-titles": { place: "host" },
   align: { place: "computer", sync: { category: "settings" } },
   "team-briefing-mode": { place: "computer" },
+  "end-review": { place: "computer" },
   push: { place: "host" },
   "push-devices": { place: "host" },
   "model-policy": { place: "computer", sync: { category: "settings" } },

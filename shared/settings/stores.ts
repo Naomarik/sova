@@ -58,6 +58,7 @@ export const STORES = {
   "session-titles": s({ file: "~s/session-titles-settings.json", place: "host", owner: "server/session-titles-settings.ts", internal: ["version"], requires: { version: 1 } }),
   align: s({ file: "~a/mode-align.json", place: "computer", owner: "server/align-settings.ts", sync: { category: "settings", doc: "settings:mode-align.json" }, internal: ["version"], requires: { version: 1 } }),
   "team-briefing-mode": s({ file: "~a/team-briefing-mode.json", place: "computer", owner: "pi-config/extensions/subagents/briefing.ts", internal: ["version"], requires: { version: 1 } }),
+  "end-review": s({ file: "~a/end-review.json", place: "computer", owner: "pi-config/extensions/mode/end-review.ts", internal: ["version"], requires: { version: 1 } }),
   push: s({ file: "~s/push.json", place: "host", owner: "server/push-store.ts", internal: ["version"] }),
   "push-devices": s({ file: "~s/push-subscriptions.json", place: "host", owner: "server/push-store.ts" }),
   "model-policy": s({ file: "~a/model-policy.json", place: "computer", owner: "server/model-policy.ts", sync: { category: "settings", doc: "settings:model-policy.json" }, internal: ["version"], requires: { version: 1 } }),

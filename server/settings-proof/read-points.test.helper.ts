@@ -59,6 +59,7 @@ import { webInForce } from "../web-settings";
 import { searchInForce } from "../web/local-service";
 import { agentRoot, stateRoot } from "../state-root";
 import { briefingModeInForce } from "../../pi-config/extensions/subagents/briefing.ts";
+import { endReviewInForce } from "../../pi-config/extensions/mode/end-review.ts";
 import { keyboardSetsInForce } from "../keybindings";
 
 export const READ_POINTS: ReadPoints = {
@@ -74,6 +75,8 @@ export const READ_POINTS: ReadPoints = {
   "search-settings": { by: "server/web/local-service.ts#searchInForce", read: () => searchInForce() },
   // Settings → General's How the coordinator briefs, owned by the subagents extension that reads it when a team is created.
   "team-briefing-mode": { by: "pi-config/extensions/subagents/briefing.ts#briefingModeInForce", read: (): InForceOf<"general.briefing-mode"> => briefingModeInForce(agentRoot()) },
+  // Settings → General's End review, owned by the mode extension that the engine and done mark read.
+  "end-review": { by: "pi-config/extensions/mode/end-review.ts#endReviewInForce", read: (): InForceOf<"general.end-review"> => endReviewInForce(agentRoot()) },
   // Every setting of decisions.json.
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
   // Where links open, this host's gateway, the Cloudflare Account and the ingress port: one fresh read of the file.

@@ -1241,6 +1241,8 @@ export interface PlaybookCatalog {
 //                                   the mode extension's strict parse, align-settings.ts)
 // GET /api/settings/team-briefing-mode -> TeamBriefingModeInfo
 // PUT /api/settings/team-briefing-mode -> TeamBriefingModeInfo (400 bad body: `{ mode: "all" | "one" }`)
+// GET /api/settings/end-review -> EndReviewInfo
+// PUT /api/settings/end-review -> EndReviewInfo (400 bad body: `{ on: true | false }`)
 // ---------------------------------------------------------------------------
 /** Sova's own settings, stored in <agentDir>/sova/settings.json (server/web-settings.ts).
     Nothing outside Sova reads this file, so it is not a cross-process contract the way the
@@ -1297,6 +1299,14 @@ export type BriefingMode =
     file has no saved value. `file`: its path for the screen's footnote. */
 export interface TeamBriefingModeInfo {
   mode: BriefingMode;
+  file: string;
+}
+
+/** GET/PUT /api/settings/end-review: the normal setting **End review** (`<agent dir>/end-review.json`,
+    pi-config/extensions/mode/end-review.ts). A missing, old, unreadable or unknown-version file reads as on; only a
+    stored off turns it off. Covers only the end check and its differences card. `file`: its path for the screen's footnote. */
+export interface EndReviewInfo {
+  on: boolean;
   file: string;
 }
 

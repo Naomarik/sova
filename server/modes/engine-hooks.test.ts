@@ -387,18 +387,41 @@ test("worker card is standard: an implementing alignment rides every worker even
     await p.start();
     await p.mode("align on");
     await agreedPlan(p);
-    const last = p.workerEvents.at(-1) as { minorModes: string[]; prompt?: string; card?: string; plan?: { id: string; title: string } };
+    const last = p.workerEvents.at(-1) as { minorModes: string[]; prompt?: string; card?: string; coordinatorCard?: string; plan?: { id: string; title: string } };
     assert.deepEqual(last.minorModes, [], "the card is not a mode: no worker-scope mode, and none listed");
     assert.equal("prompt" in last, false, "nothing of the chat's modes reaches a worker here");
     const card = last.card ?? "";
     assert.ok(card.startsWith("# The plan this chat is implementing"), card);
     assert.ok(card.includes("- q1 Format: CSV"), "the decision, not the option list");
-    assert.ok(!card.includes("JSON") && !card.includes("too slow"), "never an option or a turned-down alternative");
+    assert.ok(card.includes("Turned down: do not build these:") && card.includes("Copy by hand"), "the standalone slice names what was turned down");
+    assert.ok(!card.includes("JSON"), "never an option");
+    const whole = last.coordinatorCard ?? "";
+    assert.ok(whole.startsWith("# The plan this chat is implementing"), whole);
+    assert.ok(whole.includes("You hold it for the team and do not build it"), "the coordinator's whole card has T6's opening");
+    assert.ok(whole.includes("Options offered (none is open; the question is decided): a. CSV (plain); b. JSON (nested). Taken: a"), "the coordinator sees the options and the recorded choice");
     assert.deepEqual(last.plan, { id: "al_1", title: "Export settings" }, "the row's mark names the plan");
     assert.equal(readFileSync(oldFile, "utf8"), JSON.stringify({ version: 1, on: false }), "the old file is untouched");
   } finally {
     rmSync(oldFile, { force: true });
   }
+});
+
+test("worker card: a plan the chat names by id in a prompt or objective attaches as reference only, on the discovery question before a start", async () => {
+  const p = fakePi([]);
+  await p.start();
+  await p.mode("align on");
+  const align = p.tools.get("align")!;
+  await align.execute("c", { ops: [{ op: "create", title: "Earlier plan", summary: "Decided but not being built.", questions: [{ topic: "Format", ask: "Which?", recommendation: { choice: "CSV", why: "plain" } }] }] }, undefined, undefined, p.ctx);
+  await align.execute("c", { ops: [{ op: "decide", q: "q1", decision: "CSV" }] }, undefined, undefined, p.ctx);
+  assert.equal((p.workerEvents.at(-1) as { card?: string }).card, undefined, "a confirmed plan attaches nothing automatically");
+  p.emit("mode:worker-discover", { version: 1, named: ["al_1"] });
+  const last = p.workerEvents.at(-1) as { card?: string; coordinatorCard?: string };
+  assert.ok(last.card?.startsWith("# A plan the chat named, for reference only: not a build instruction\n\nThe chat named this plan for your work."), last.card);
+  assert.ok(last.card?.includes('- q1 Format: CSV'));
+  assert.ok(last.coordinatorCard?.startsWith("# A plan the chat named, for reference only: not a build instruction"), "the coordinator's whole card carries the reference too");
+  assert.ok(last.coordinatorCard?.includes("Status: confirmed"));
+  p.askWorkerModes();
+  assert.equal((p.workerEvents.at(-1) as { card?: string }).card, undefined, "a start that names no plan carries none of the earlier reference");
 });
 
 test("worker card: an align call republishes the card for the next worker, and a chat with no plan publishes none", async () => {

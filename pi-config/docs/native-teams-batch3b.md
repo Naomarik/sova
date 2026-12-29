@@ -49,8 +49,7 @@ still showed batch 2's placeholder notice ("not yet available … Nothing was se
   "followUp", triggerTurn: true })` — `followUp` queues safely while streaming and
   `triggerTurn` starts the planning turn only when the parent is idle. It opens no
   overlay and uses `sendUserMessage` never.
-- The objective is control-character-stripped and capped at the 4000-char team-objective
-  limit (with an explicit truncation note), so a later `team_create` stays in bounds.
+- The objective is control-character-stripped and never cut (no length limit, no truncation note).
 - The message tells the parent agent to: plan and create the team with `team_create`
   (explicit unique role, self-contained prompt and declared `ownedPaths` per member) /
   `team_add` / `team_list` / `agent_steer` / `agent_kill` by exact ID; obey the tools and
@@ -114,8 +113,7 @@ stub (tests override it). Existing tests unaffected.
   are unchanged.
 - **Added:** "`/team <objective>` while streaming queues the identical followUp and says
   so; works without a UI" — same message options while `isIdle() === false` (triggerTurn
-  is inert while streaming), busy-notice wording, objective truncation at the
-  team-objective limit, message pins for explicit roles/ownership, obeying tools,
+  is inert while streaming), busy-notice wording, a long objective passed whole (never cut), message pins for explicit roles/ownership, obeying tools,
   no-peer-transport and wake/default-cost reporting, no `sendUserMessage`, and message
   delivery without a UI and without a notice.
 - **Added:** "team widget installs on refresh with fresh detached views, follows member

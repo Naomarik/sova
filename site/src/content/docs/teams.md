@@ -17,9 +17,13 @@ Teams aren't Delegate's alone: the agent can start one in any major mode.
 
 A team starts with:
 
-- **a name and a shared objective**, which every member is given;
-- **one role per member**, such as `api`, `web` or `checker`, each with its own task, from your chat or
-  the brief its coordinator writes and starts it (see [Team briefing](#team-briefing));
+- **a name and a shared objective**, which every member is given. Your chat writes it with what the
+  team's coordinator needs, because the coordinator has not seen your conversation: the goal, what
+  done looks like, how to check it, where to work and what must not be done; plus, when they apply,
+  your decisions and limits quoted and marked as yours, findings, attempts, what was turned down and
+  why, open questions and who decides, and files named by absolute path. There is no length limit;
+- **one role per member**, such as `api`, `web` or `checker`, named with its role alone; the team's
+  coordinator writes each member's brief and starts it (see [Team briefing](#team-briefing));
 - **declared ownership**: the files or folders each member owns. Every member is told what it owns
   and what each teammate owns. It's a plan, not a lock: members share one folder, and they keep
   out of each other's paths unless their task says otherwise.
@@ -45,12 +49,25 @@ assignment, so its handover note and a successor carry it. A member whose progra
 when its brief arrives, and the rest of the team carries on. A waiting member stays waiting across a
 restart. There is no switch: a team created before this change keeps the way it was created.
 
-**How the coordinator briefs** in Settings → General chooses whether it briefs every member at once
-in its first turn (the default, except a member waiting for an answer that would change its work) or
-one at a time as the work needs it. It is a normal setting on this computer, read when a team is
-created: a team keeps the mode it was started with, and changing the setting reaches only the next
-team you start. A computer whose old setting was on with One at a time chosen carries that choice
-over to the new setting.
+Before briefing, the coordinator reads the objective, any file it tells it to read, any plan or
+agreed list it was given, and its roster, then looks at the project only for what the briefs need
+(the files each part touches, where parts meet, how the work is checked). It asks your chat when a
+fact, limit or decision is missing or two conflict, neither what it read nor the project settles it,
+and it changes what a member does; or when the objective needs work no member can take. It never
+guesses those, and it holds only the member whose work depends on the answer. Each brief says the
+task and what done looks like, the decisions and limits that bear on it and what was turned down
+where it bears on its work, shared files and interfaces, conventions, verification, what to report
+and to whom, and its place in the order. What came from the chat is copied under **From the chat:**
+in the words given, your quotes kept. A Planning & specs or Investigation member never edits project
+files; it may write its handover note and reports in the chat's shared folder or the draft's reports
+folder. The coordinator also sees each member's kind of work and whether it is told not to edit.
+
+**How the coordinator briefs** in Settings → General chooses whether it briefs every member whose
+brief is still owed in its first turn (the default, except a member waiting for an answer that would
+change its work) or one at a time as the work needs it. It is a normal setting on this computer, read
+when a team is created: a team keeps the mode it was started with, and changing the setting reaches
+only the next team you start. A computer whose old setting was on with One at a time chosen carries
+that choice over to the new setting.
 
 **A team that builds from a list of what you agreed** is briefed by its coordinator like any new
 team, and its coordinator also divides the promises. Any tasks your chat wrote go to the coordinator,

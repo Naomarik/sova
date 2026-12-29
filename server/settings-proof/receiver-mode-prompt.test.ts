@@ -24,7 +24,7 @@ after(() => {
 
 const {
   DEFAULT_ROUTES,
-  WORKER_PROMPTS,
+  TEAM_START_INSTRUCTIONS,
   WORKER_PROMPTS_BRIEFED,
   WORKER_CARD_PARAGRAPH,
   buildDelegatePrompt,
@@ -46,10 +46,11 @@ test("team briefing is standard: the Delegate prompt always says the team's coor
     else writeFileSync(join(root, "team-briefing.json"), JSON.stringify(old));
     const text = buildDelegatePrompt(DEFAULT_ROUTES);
     assert.ok(text.includes(WORKER_PROMPTS_BRIEFED), "the briefed sentence is always there");
-    assert.ok(!text.includes(WORKER_PROMPTS), "the self-contained team sentence is gone");
-    assert.ok(composePrompt(DELEGATE, DEFAULT_ROUTES)!.includes(WORKER_PROMPTS_BRIEFED), "the composed Delegate prompt carries it");
-    assert.ok(composePrompt(DELEGATE, [])!.includes(WORKER_PROMPTS_BRIEFED), "no helper profile branch carries it too");
-    assert.ok(!composePrompt(DELEGATE, [])!.includes(WORKER_PROMPTS));
+    assert.ok(text.includes(TEAM_START_INSTRUCTIONS), "T1's team part is there too");
+    assert.ok(!text.includes("A team member gets none from your hand"), "the old unbriefed sentence is gone");
+    assert.ok(composePrompt(DELEGATE, DEFAULT_ROUTES)!.includes("When you create a team, name each member with a role and no prompt"), "the composed Delegate prompt carries the team start text (tool names folded)");
+    assert.ok(composePrompt(DELEGATE, [])!.includes("When you create a team, name each member with a role and no prompt"), "no helper profile branch carries it too");
+    assert.ok(!composePrompt(DELEGATE, [])!.includes("A team member gets none from your hand"));
   }
 });
 

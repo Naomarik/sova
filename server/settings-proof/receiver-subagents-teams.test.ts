@@ -141,7 +141,7 @@ let crews = 0;
 function briefedMode(worker: any): string {
   const text = `${String(worker?.task ?? "")}\n${String(worker?.systemPrompt ?? "")}`;
   const all = text.includes("write one brief for every member") || text.includes("brief every member whose brief is still owed");
-  const one = text.includes("brief the next when the work needs it") || text.includes("send the brief of the member whose work comes first");
+  const one = text.includes("brief the next when the work needs it") || text.includes("send the brief of the first member who can start");
   return all && !one ? "all" : one && !all ? "one" : `(neither or both: all ${all}, one ${one})`;
 }
 const createdEntry = (h: ReturnType<typeof harness>, name: string) => h.appended.find((e) => e.customType === "subagents-team-v1" && (e.data as any).op === "create" && (e.data as any).team.name === name)?.data as { team: { briefing?: string } } | undefined;

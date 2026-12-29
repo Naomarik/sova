@@ -880,30 +880,40 @@ cannot compile without deciding):
   Never the Delegate block, the align block or bridge, the vis guide, or the
   writer paragraph.
 - **Delivered over the bus** (`events.ts`), like the sandbox's state: the
-  extension emits `mode:worker` `{version: 1, minorModes, prompt?, projectModes?, card?, plan?}` whenever the
+  extension emits `mode:worker` `{version: 1, minorModes, prompt?, projectModes?, card?, coordinatorCard?, plan?}` whenever the
   session's state is resolved or switched, at `/mode sync`, and on
-  `mode:worker-discover`. It follows the active modes, not the prompt head: a
+  `mode:worker-discover` (which may carry `named: ["al_N"]` plan ids from the objective or prompt). It follows the active modes, not the prompt head: a
   minor toggle that reaches the chat only as a hidden note reaches the next
   worker whole. The
   subagents extension appends `prompt` last to each worker's system prompt at
   spawn (pi and Claude Code alike), and takes it afresh at a resume. A switch
   never reaches a running worker.
-- **The plan the chat agreed** (`align.ts` `workerCardText`): standard,
-  always on (no switch and no file), the event carries `card` — the alignments the chat is
-  `implementing`, last touched first, at most 3 in full and the rest named by id
-  and title: the title, summary, each decided question's topic and decision, the
-  steps, the technical notes and the findings, and never an option list, a
-  drawing, a recommendation, a rejected alternative, a review record or a
-  dropped question. The subagents extension appends it after `prompt`, hands a
+- **The plan the chat agreed** (`align.ts` `workerCardText`,
+  `coordinatorCardText`, `workerCardPlan`): standard, always on (no switch and
+  no file), the event carries `card` (the shortened slice for a chat's own
+  worker: title, summary, each decided question's topic and decision, open
+  ones marked open, steps, technical notes, findings and "Turned down: do not
+  build these"; never an option, drawing, recommendation's why, review or
+  dropped question), `coordinatorCard` (the whole card for a team's coordinator,
+  a sibling of `toMarkdown` with T6's opening, every field labelled, decisions
+  first, taken letter only when recorded, earlier answers and dropped
+  questions void, review blockers, no id counters) and `plan` (`{id, title}`).
+  Among implementing alignments the last touched leads, at most 3 are in full
+  and the rest named; a non-implementing plan named by id (`al_N`) in the
+  objective or prompt rides on `mode:worker-discover` `named` and is attached
+  as reference only under its own heading and opening (never a dropped plan).
+  The subagents extension appends the right one after `prompt`, hands a
   coordinated team's member one line naming its coordinator instead
-  (`workerCardHeldText`), and records `plan` (`{id, title}`) with the worker so
-  its row can name what it started from. The card is not a mode: `minorModes`
-  and the modes chip are untouched. A chat that is implementing an alignment
-  also has one paragraph of its own text say so (`WORKER_CARD_PARAGRAPH`, or
-  the Delegate+align bridge's clause in its place), because otherwise the chat
-  retypes the plan into every brief. A worker already running keeps what it
-  started with; the old Experimental `align-worker-card.json` is ignored and
-  left on disk.
+  (`workerCardHeldText`), and records `plan` with the worker so its row can
+  name what it started from. The card is not a mode: `minorModes` and the modes
+  chip are untouched. A chat that is implementing an alignment also has one
+  paragraph of its own text say so (`WORKER_CARD_PARAGRAPH`, or the
+  Delegate+align bridge's clause in its place), every main chat has T1's
+  team-start paragraph (`TEAM_START_INSTRUCTIONS`, inside Delegate's block or
+  once in a normal chat's section), and T5's paragraph names the whole card
+  for a coordinator and the shortened card for a standalone worker. A worker
+  already running keeps what it started with; the old Experimental
+  `align-worker-card.json` is ignored and left on disk.
 - **The worker role.** A worker on its worktree's own agent dir loads that
   tree's copy of this extension. The worker marker (`subagents/worker-mark.ts`,
   loaded first) answers `subagents:worker-discover`, which this extension asks

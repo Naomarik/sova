@@ -46,17 +46,26 @@ reaches both.
 - The hidden `align-state` / `align-nudge` custom messages must stay hidden in Sova (`display: false`).
 - An older session's `align-doc` custom entries are read-only.
 
-**The plan a chat hands its workers.** Standard (§chat.alignment/worker-handoff): there is no switch and no
-file. A chat building an **implementing** alignment hands it to the workers it starts: `workerCardText(docs)`
-(`align.ts`) is the slice — the title, summary, each decided question's topic and decision, the steps, the technical
-notes and the findings, last touched first, at most 3 in full and the rest named by id and title, and never an option
-list, a drawing, a recommendation, a rejected alternative, a review record or a dropped question — and
-`workerCardPlan` the `{id, title}` a worker's row names it by. The engine publishes both on `mode:worker` from
-`publishWorkerModes` (on every state change, on the discovery event, after an align call and after the alignments are
-restored at start and at `tree`), and a coordinated team's member is handed `workerCardHeldText(coordinator)` instead.
-The chat's own text always carries one paragraph (`WORKER_CARD_PARAGRAPH`, or the Delegate+align bridge's clause in its
-place). A worker already running keeps what it started with; the old Experimental file `align-worker-card.json` is
-ignored and left on disk.
+**The plan a chat hands its workers.** Standard (§chat.alignment/worker-handoff, §chat.alignment/coordinator-card):
+there is no switch and no file. A chat building an **implementing** alignment hands it to the workers it starts:
+`workerCardText(docs, named?)` (`align.ts`) is the shortened slice a single worker gets — the title, summary, each
+decided question's topic and decision (open ones marked open), the steps, the technical notes, the findings and
+"Turned down: do not build these" — last touched first, at most 3 in full and the rest named by id and title, and
+never an option, a drawing, a recommendation's why, a review record or a dropped question. `coordinatorCardText(docs,
+named?)` is the whole card a team's coordinator gets instead: a sibling renderer built from `toMarkdown`'s parts (which
+itself does not change), with the coordinator's own opening (`COORDINATOR_CARD_OPENING`), every field labelled so
+nothing unpicked, recommended, turned down or dropped reads as a decision, decisions first, taken letter only when the
+record names an option, earlier answers and dropped questions marked void, reviews with open and closed blockers, and
+the id counters left out. A non-implementing plan the chat names by id (`al_N`) in the objective or a prompt rides on
+the discovery question (`mode:worker-discover` `named`) and is attached for reference only under
+`NAMED_CARD_HEADING`/`NAMED_CARD_OPENING`; a dropped plan is never handed over. `workerCardPlan(docs, named?)` is the
+`{id, title}` a worker's row names the leading plan by. The engine publishes `card`, `coordinatorCard` and `plan` on
+`mode:worker` from `publishWorkerModes` (on every state change, on the discovery event, after an align call and after
+the alignments are restored at start and at `tree`), and a coordinated team's member is handed
+`workerCardHeldText(coordinator)` instead. The chat's own text always carries one paragraph
+(`WORKER_CARD_PARAGRAPH`, or the Delegate+align bridge's clause in its place), and every main chat carries T1's team-start
+paragraph once (`TEAM_START_INSTRUCTIONS`), outside Delegate and Create in `composePrompt`. A worker already running
+keeps what it started with; the old Experimental file `align-worker-card.json` is ignored and left on disk.
 
 **The settings file.** `mode-align.json` (agent dir) holds the Eagerness, writing style and Visuals:
 `{version: 1, style: "pm" | "simplified" | "default", visuals, eagerness?: "careful"}` (`default` is shown as
@@ -89,7 +98,8 @@ parse, a reader that reads a missing or malformed file as Project manager with V
 - The details shape, the fold or a hidden message: `normalizeAlignDetails`, the README, Sova's card and session-list
   readers, and the golden fixtures under `server/harness/pi/golden/` if a recorded shape moves.
 - The style or Visuals rules: the README's "Writing style and Visuals", Settings → Alignment, and the site pages.
-- The plan hand-off: its slice or its wording (`workerCardText`, `workerCardHeldText`,
-  `WORKER_CARD_PARAGRAPH`), and the row's mark (`WorkerInfo.plan`, §app.subagents-pane/worker-rows).
+- The plan hand-off: its slice or its wording (`workerCardText`, `coordinatorCardText`, `workerCardHeldText`,
+  `WORKER_CARD_PARAGRAPH`, `COORDINATOR_CARD_OPENING`), the named reference on the discovery question, and the row's
+  mark (`WorkerInfo.plan`, §app.subagents-pane/worker-rows).
 - With spec on too, the align call that sets an alignment implementing ends with the Agree step (`align-tool.ts`):
   keep it in step with [spec](../spec/overview.md).

@@ -22,8 +22,9 @@ test("flag off: the mode prompts and the align tool are as before the feature; n
   for (const [key, text] of Object.entries(fixture.prompt)) {
     const [mode, minors] = key.split("+");
     const state = { mode: mode as never, strict: false, minorModes: (minors ? minors.split(",") : []) as never };
-    // The master baseline predates team briefing and the plan hand-off being standard: keep its bytes with both off.
-    assert.equal(composePrompt(state, DEFAULT_ROUTES, null, state.minorModes, undefined, [], false, false) ?? null, text, `mode prompt ${key} unchanged`);
+    // The baseline's mode prompts were re-taken with team briefing and plan hand-off standard and the team-start
+    // paragraph in every main chat (T1/T5, choice 2); the align tool declaration stays the master one.
+    assert.equal(composePrompt(state, DEFAULT_ROUTES, null, state.minorModes) ?? null, text, `mode prompt ${key} unchanged`);
   }
   const off = fakePi([]);
   await off.start();

@@ -544,7 +544,7 @@ export function SubagentPane(props: {
                       </span>
                     )}
                   </Show>
-                  {/* The plan it started from, when the switch handed it one: the same quiet chip beside the modes
+                  {/* The plan it started from, when the chat handed it one: the same quiet chip beside the modes
                       (§chat.alignment/worker-handoff). Its title names the plan; the chip stays one word and an id. */}
                   <Show when={w().plan}>
                     {(p) => (
@@ -556,7 +556,7 @@ export function SubagentPane(props: {
                   <StatusChip worker={w()} member={memberOf(w())} liveSource={liveSource()} />
                   <Show when={teamOf(w())}>
                     {(t) => (
-                      <span class="chip chip-count" title={t().objective || undefined}>
+                      <span class="chip chip-count" title={capTitle(t().objective)}>
                         Team · {t().name}
                       </span>
                     )}

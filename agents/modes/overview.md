@@ -106,7 +106,9 @@ owner takes none of these paths: keep it so.
 ([subagents](../extensions/subagents/overview.md)): `mode-delegate.json` ([delegate](delegate/overview.md)),
 `mode-spec.json` ([spec](spec/overview.md)), `mode-align.json` ([align](align/overview.md)). Each is re-read at every
 turn boundary, never snapshotted into a session (align's Visuals only at session start). An old
-`align-worker-card.json` is ignored and left on disk: the plan hand-off is standard ([align](align/overview.md)).
+`align-worker-card.json` is ignored and left on disk: the plan hand-off is standard — a worker gets the shortened card
+with what was turned down, a team's coordinator the whole card, a plan the chat names by id as reference only
+([align](align/overview.md)).
 
 **Slim tools** (`slim-tools.ts`; no setting: the Experimental toggle is retired). Sova passes the extension flag
 `slim-tools` = `fold` at each start and reload of every main chat it hosts (the merge thread, reviewers and the release

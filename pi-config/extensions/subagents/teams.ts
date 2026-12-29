@@ -21,7 +21,6 @@ export const MAX_HISTORY_TEAMS = 16;
 export const MAX_TEAM_MEMBERS = 24;
 export const MAX_TEAM_ACTIONS = 50;
 export const MAX_LABEL_CHARS = 64;
-export const MAX_OBJECTIVE_CHARS = 4000;
 export const MAX_OWNED_PATHS = 32;
 export const MAX_PATH_CHARS = 512;
 const ACTION_PREVIEW_CHARS = 200;
@@ -323,7 +322,6 @@ function checkLabel(kind: string, value: unknown): string {
 function checkObjective(value: unknown): string {
 	if (typeof value !== "string" || !value.trim()) throw new Error("Team objective must not be blank.");
 	const objective = value.trim();
-	if (objective.length > MAX_OBJECTIVE_CHARS) throw new Error(`Team objective exceeds ${MAX_OBJECTIVE_CHARS} characters; put detail in a file and reference it.`);
 	if (CONTROL_EXCEPT_NEWLINE_TAB.test(objective)) throw new Error("Team objective must not contain control characters.");
 	return objective;
 }
@@ -442,10 +440,12 @@ function coordinationLines(member: HeaderMember, tooling: MemberTooling, coordin
 		if (mode !== "off")
 			return [
 				"You are this team's coordinator. You do no implementation yourself: never edit project files or do the objective's work; you assign the work, check results, unblock members and keep the team moving.",
-				`You assign the work: every member started with its role and nothing to run, and your first message to a member is its brief, which is also what starts it. Read team_roster and ${mode === "one"
-					? "send the brief of the member whose work comes first with team_steer, then brief the next when the work needs it (a report or a question can be what makes it needed). A member without its brief waits and does nothing, so never leave one waiting once its work can start."
-					: "brief every member whose brief is still owed before you route the team, sending each its brief with team_steer, so the team starts together. A member you have not briefed does nothing at all."} A brief says the task and what done looks like, the decisions that bear on it, the files and interfaces it shares and with whom, the conventions, how to verify it, what to report and to whom, and its place in the order; write it from each member's role, work kind and owned paths and from the objective. It is recorded as that member's assignment, so team_roster, its handover note and a successor carry it instead of the work being unknown.`,
-				`Never contradict an instruction the chat itself gave a member: a steer or message the chat sent a member is part of its assignment, and so is what a successor inherited from its predecessor; check team_roster before you tell a member what not to do. A member whose row says it waits for its brief has been given nothing yet: if the chat has started it, continue from what the chat said instead of briefing over it. Direct a teammate only where its assignment leaves a gap or it is blocked; if the objective seems to need work nobody was given, ask the operator with team_ask.`,
+				`You assign the work: a member that waits for its brief has nothing to run, and your first message to it is its brief, which is also what starts it. Before your first brief, read the objective, each file it tells you to read, any plan or agreed list you were given, and team_roster; then look in the project only for what the briefs need: the files each part touches, where parts meet, how the work is checked. Ask the chat with team_ask when a fact, limit or decision is missing or two of them conflict, neither what you read nor the project settles it, and it changes what a member does; or when the objective needs work no member can take. Never guess one of these, and hold only the members whose work depends on the answer.`,
+				`Then ${mode === "one"
+					? "send the brief of the first member who can start with team_steer, then brief the next when the work needs it (a report or a question can be what makes it needed). A member without its brief waits and does nothing, so never leave one waiting once its work can start."
+					: "brief every member whose brief is still owed, sending each its brief with team_steer, so the team starts together. Only a member you hold for an answer waits: brief it when the answer comes."}`,
+				`A brief says the task and what done looks like, the decisions and limits that bear on it and what was turned down where it bears on its work, the files and interfaces it shares and with whom, the conventions, how to verify it, what to report and to whom, and its place in the order. Write it from what you were given and what you found, keeping to each member's role and owned paths. Copy the limits, decisions and turned-down ideas that bear on it under "From the chat:", in the words given, user quotes kept. Name a file and the part to read rather than retype it. It is recorded as that member's assignment.`,
+				`Never contradict an instruction the chat itself gave a member: a steer or message the chat sent a member is part of its assignment, and so is what a successor inherited from its predecessor; check team_roster before you tell a member what not to do. A member whose row says it waits for its brief has been given nothing yet: if the chat has started it, continue from what the chat said instead of briefing over it. Direct a teammate only where its assignment leaves a gap or it is blocked. The split, the order and routine choices are yours to decide.`,
 				...operatorAndRest,
 			];
 		return [
@@ -481,7 +481,8 @@ export function memberHeaderLines(
 ): string[] {
 	const mark = (m: HeaderMember) => (m.duty ? ` (${m.duty})` : "");
 	// Only the coordinator is shown its teammates' assignments: it routes that work.
-	const assigned = (o: HeaderMember) => (member.duty === "coordinator" && !o.duty ? [...(coordination.agreed ? [`  ${kindText(o)}`] : []), ...assignmentLines(o, "  ")] : []);
+	const briefs = coordination.briefing !== undefined && coordination.briefing !== "off";
+	const assigned = (o: HeaderMember) => (member.duty === "coordinator" && !o.duty ? [...(briefs ? [`  ${kindText(o)}`] : []), ...assignmentLines(o, "  ")] : []);
 	return [
 		"[Team assignment from the parent Pi session]",
 		`Team: ${team.name} (${team.id})`,
@@ -556,15 +557,12 @@ export function checkStandingRoles(d: TeamDefaultsFile, members: readonly TeamMe
 export const COORDINATOR_TASK =
 	"Coordinate this team toward the objective. Check team_roster and read each teammate's assigned task: that is the work you route. Unblock it (team_steer or team_msg only where a teammate is blocked or its assignment leaves a gap; never invent, replace or cancel a task), then end your turn: teammates' reports and questions arrive here as new messages. Verify their work against their assignments, keep them moving, report milestones with team_report, and finish with the team's outcome as your final answer.";
 /**
- * Its task with the switch on (§app.teams/briefing): it is the one who assigns, so its first turn is
- * briefs. The mode changes only how many come now — every member, or the one whose work is next.
+ * A briefed team's coordinator task (one text for both briefing modes): the standing lines already say how to
+ * brief, so its first message only says to follow them, end the turn, and how to run the team afterwards.
  */
 export function coordinatorTask(briefing: TeamBriefing): string {
 	if (briefing === "off") return COORDINATOR_TASK;
-	const opening = briefing === "one"
-		? "read team_roster and send the brief of the member whose work comes first with team_steer; brief the next when the work needs it, and leave nobody waiting once its work can start"
-		: "read team_roster and write one brief for every member, sending each its brief with team_steer so the team starts together";
-	return `Coordinate this team toward the objective. Every member started with its role alone and waits for its brief: ${opening}. A brief is the task and what done looks like, the decisions that bear on it, shared files and interfaces, the conventions, how to verify, what to report and its place in the order; never contradict an instruction the chat itself gave a member. The brief you send is that member's assignment. Then end your turn: teammates' reports and questions arrive here as new messages. Verify their work against their briefs, decide what is next, keep them moving, report milestones with team_report, and finish with the team's outcome as your final answer.`;
+	return "Coordinate this team toward the objective. Follow the briefing instructions above, then end your turn: teammates' reports and questions and the chat's answers arrive here as new messages. As they arrive, verify results against assignments, decide what is next, keep the team moving, report milestones with team_report, and finish with the team's outcome as your final answer.";
 }
 /** What its task adds when the team builds from an agreed list: the division comes first, and the chat's tasks are its to divide. */
 export const agreedCoordinatorTask = (task: string, drafts: readonly string[]): string =>
@@ -629,10 +627,10 @@ export const NON_EDITING_KINDS: readonly DelegateProfileId[] = ["planning", "inv
 /** What a non-editing member (and each successor of one) is told; undefined for the kinds that edit. */
 export function noEditLine(kind: DelegateProfileId | undefined): string | undefined {
 	if (!kind || !NON_EDITING_KINDS.includes(kind)) return undefined;
-	return `Your work kind is ${DELEGATE_PROFILE_INFO[kind].label}: do not edit, create or delete project files. Read, search and run read-only commands, and report what you find and propose by message and in your final answer (your handover note is the one file you write).`;
+	return `Your work kind is ${DELEGATE_PROFILE_INFO[kind].label}: do not edit, create or delete project files. Read, search and run read-only commands, and report what you find and propose by message and in your final answer. The only files you write are your handover note and reports: one your brief or instructions name, or the full report a long final answer needs, in this chat's shared folder ($SOVA_SHARED_DIR) or this draft's reports folder.`;
 }
 
-/** A member's kind of work and whether it may edit, as the coordinator that divides the promises is shown it. */
+/** A member's kind of work and whether it may edit, as its briefing coordinator is shown it. */
 export const kindText = (m: { kind?: DelegateProfileId; readOnly?: true }): string =>
 	`Kind of work: ${m.kind ? DELEGATE_PROFILE_INFO[m.kind].label : "none named"}; ${noEditLine(m.kind) ? "told not to edit" : m.readOnly ? "has no tool that edits" : "may edit"}`;
 

@@ -42,6 +42,10 @@ import {
 	ALIGN_VISUALS_MAX,
 	ALIGN_VISUAL_FIELDS,
 	ALIGN_CARD_MAX,
+	COORDINATOR_CARD_OPENING,
+	coordinatorCardText,
+	NAMED_CARD_HEADING,
+	NAMED_CARD_OPENING,
 	workerCardHeldText,
 	workerCardPlan,
 	workerCardText,
@@ -1323,7 +1327,7 @@ function implementing(): AlignDocument[] {
 	return out.details.doc ? [out.details.doc] : [];
 }
 
-test("workerCardText: the title, summary, each decided question with its decision, the steps, the technical notes and the findings — and nothing written to choose with", () => {
+test("workerCardText: the title, summary, each decided question with its decision, the steps, the technical notes, the findings and what was turned down — and nothing written to choose with", () => {
 	const docs = implementing();
 	const text = workerCardText(docs);
 	assert.equal(
@@ -1346,27 +1350,39 @@ test("workerCardText: the title, summary, each decided question with its decisio
 			"- t1 Reuse `streamJsonl` from server/export.ts.",
 			"Findings:",
 			"- f1 The exporter lives in server/export.ts.",
+			"Turned down: do not build these:",
+			"- x1 Turned down: Client-side export. Why: too slow for big sessions",
 		].join("\n"),
 	);
-	// Every exclusion a reader could act on wrongly: the options and their trade-offs, the recommendation's why, the
-	// turn-down, the drawings, the links and the ask.
-	for (const gone of ["Collapsed", "Full", "smaller", "complete", "smaller by default", "a -> b", "chat -> file", "Client-side export", "too slow", "How much tool output?", "Tool output is most of the bytes", "because Format", "basedOn", "shapes"])
+	// Every exclusion a reader could act on wrongly: the options and their trade-offs, the recommendation's why,
+	// the drawings, the links and the ask.
+	for (const gone of ["Collapsed", "Full", "smaller", "complete", "smaller by default", "a -> b", "chat -> file", "How much tool output?", "Tool output is most of the bytes", "because Format", "basedOn", "shapes"])
 		assert.ok(!text.includes(gone), `the slice never carries ${gone}`);
 });
 
-test("workerCardText: only an implementing alignment qualifies; the switch's slice is undefined below it, so the off state (and a chat with no plan) hands over exactly today's text", () => {
-	const create = run([{ ops: [{ op: "create", title: "Import", summary: "Import a file.", questions: [{ ...Q("Format", "CSV"), options: [{ label: "CSV", tradeoff: "plain" }] }] }] }]).docs;
+test("workerCardText: only an implementing alignment qualifies automatically; a plan the chat names by id attaches as reference only, and a dropped one never does", () => {
+	const create = run([{ ops: [{ op: "create", title: "Import", summary: "Import a file.", rejected: [{ option: "Manual upload", why: "slow" }], questions: [{ ...Q("Format", "CSV"), options: [{ label: "CSV", tradeoff: "plain" }] }] }] }]).docs;
 	assert.equal(alignStatus(create[0]!), "aligning");
-	assert.equal(workerCardText(create), undefined, "aligning: nothing");
+	assert.equal(workerCardText(create), undefined, "aligning: nothing on its own");
+	const namedAligning = workerCardText(create, ["al_1"])!;
+	assert.ok(namedAligning.startsWith(`${NAMED_CARD_HEADING}\n\n${NAMED_CARD_OPENING}`), namedAligning);
+	assert.match(namedAligning, /Open \(not decided\):/);
+	assert.match(namedAligning, /- q1 Format: open \(not decided\)/);
+	assert.match(namedAligning, /- x1 Turned down: Manual upload\. Why: slow/);
+	assert.ok(!namedAligning.includes("CSV"), "even a named reference never carries the options");
 	const confirmed = run([{ ops: [{ op: "decide", q: "q1", decision: "CSV" }] }], create).docs;
 	assert.equal(alignStatus(confirmed[0]!), "confirmed");
-	assert.equal(workerCardText(confirmed), undefined, "confirmed: nothing, only the go-ahead hands it over");
+	assert.equal(workerCardText(confirmed), undefined, "confirmed: nothing on its own");
+	const namedConfirmed = workerCardText(confirmed, ["al_1"])!;
+	assert.ok(namedConfirmed.includes('- q1 Format: CSV'));
+	assert.ok(namedConfirmed.includes("Turned down: do not build these"));
 	const done = run([{ ops: [{ op: "status", to: "implementing" }, { op: "status", to: "done" }] }], confirmed).docs;
 	assert.equal(alignStatus(done[0]!), "done");
 	assert.equal(workerCardText(done), undefined, "done: nothing");
 	const dropped = run([{ ops: [{ op: "drop_alignment", reason: "not doing it" }] }], confirmed).docs;
 	assert.equal(alignStatus(dropped[0]!), "dropped");
-	assert.equal(workerCardText(dropped), undefined, "dropped: nothing");
+	assert.equal(workerCardText(dropped), undefined, "dropped: nothing, even named");
+	assert.equal(workerCardText(dropped, ["al_1"]), undefined, "a dropped plan is never handed over");
 	assert.equal(workerCardText([]), undefined, "no alignments at all");
 });
 
@@ -1384,10 +1400,121 @@ test("workerCardText: the one last touched leads, and a fourth is named by id an
 	assert.equal(text.split("Also being implemented").length - 1, 1, "one line, never one per left-out plan");
 });
 
-test("workerCardPlan: the alignment that leads the slice, and nothing when there is no slice", () => {
+test("workerCardPlan: the alignment that leads the card (implementing first, else one named by id), and nothing when there is none", () => {
 	assert.deepEqual(workerCardPlan(implementing()), { id: "al_1", title: "Session export" });
-	assert.equal(workerCardPlan(run([{ ops: [{ op: "create", title: "Import", summary: "s", questions: [Q("Format")] }] }]).docs), undefined, "confirmed/aligned only: no mark");
+	const confirmed = run([{ ops: [{ op: "create", title: "Import", summary: "s", questions: [Q("Format")] }] }]).docs;
+	assert.equal(workerCardPlan(confirmed), undefined, "confirmed only, not named: no mark");
+	assert.deepEqual(workerCardPlan(confirmed, ["al_1"]), { id: "al_1", title: "Import" }, "named by id: its mark");
 	assert.equal(workerCardPlan([]), undefined);
+});
+
+// ── The coordinator's whole card (§chat.alignment/coordinator-card) ─────────────────────────────────
+
+/** A small card with every field a record holds: decisions of each basis, history, dropped question, review, drawings. */
+function richCard(): AlignDocument[] {
+	const reviewEnv: AlignEnv = {
+		...env,
+		visuals: true,
+		review: {
+			reviewer: () => ({ use: { backend: "pi", model: "reviewer-model", effort: "high" }, via: "primary", retry: null }),
+			startText: () => "started",
+		},
+	};
+	let docs: AlignDocument[] = [];
+	const apply = (ops: unknown[]) => {
+		const out = applyAlignCall(docs, { ops }, reviewEnv);
+		if (out.details.doc) docs = [out.details.doc];
+		return out;
+	};
+	apply([{ op: "create", title: "Archive toggle", summary: "Show or hide archived chats.", findings: ["Archived chats are already sent."], approach: ["Add a header toggle.", "Filter the list."], rejected: [{ option: "A separate Archive page", why: "the user wants one list" }], technical: ["Filter in the browser."], visual: { kind: "flow", source: "list -> filter" }, questions: [
+		{ topic: "Where the toggle sits", ask: "Where should it go?", context: "The list head is always visible.", recommendation: { choice: "In Settings", why: "fewer controls" }, options: [{ label: "In the header", tradeoff: "always in view" }, { label: "In Settings", tradeoff: "out of sight" }], spec: "§app.chat-list/archive", basedOn: ["f1"], shapes: ["a1"], visual: { kind: "wireframe", source: "btn" } },
+		{ topic: "What it remembers", ask: "Survive a reload?", recommendation: { choice: "Per browser", why: "survives a reload" }, options: [{ label: "Per browser", tradeoff: "survives reload" }, { label: "Reset", tradeoff: "simplest" }] },
+		{ topic: "Bulk restore", ask: "Restore several at once?", recommendation: { choice: "Checkboxes", why: "the user picks" }, options: [{ label: "Checkboxes", tradeoff: "more to build" }, { label: "Restore all", tradeoff: "no choice" }] },
+		{ topic: "Keyboard shortcut", ask: "Which key?", recommendation: { choice: "Ctrl+K", why: "quick" }, options: [{ label: "Ctrl+K", tradeoff: "quick" }, { label: "Ctrl+Shift+K", tradeoff: "safer" }] },
+	] }]);
+	apply([{ op: "decide", q: "q1", decision: "In the header", basis: "stated", by: "user", reason: "Always in view.", reasonBy: "user" }]);
+	apply([{ op: "accept", qs: ["q2"] }]);
+	apply([{ op: "drop_question", q: "q3", reason: "not now" }]);
+	apply([{ op: "decide", q: "q4", decision: "Ctrl+K", basis: "stated", by: "user" }]);
+	apply([{ op: "reopen", q: "q4" }]);
+	apply([{ op: "decide", q: "q4", decision: "None of them", basis: "automatic", rule: "no shortcut fits", reason: "Avoid clashes." }]);
+	apply([{ op: "review", phase: "plan", state: "running", reason: "check the toggle" }]);
+	apply([{ op: "review", phase: "plan", state: "blocking", reason: "1 blocking", blockers: [{ title: "State is lost on reload", check: "reload the list" }] }]);
+	apply([{ op: "close_blocker", phase: "plan", id: "b1", by: "check", evidence: "the reload test passes" }]);
+	apply([{ op: "status", to: "implementing" }]);
+	apply([{ op: "review", phase: "diff", state: "running", reason: "check the filter" }]);
+	apply([{ op: "review", phase: "diff", state: "clear", reason: "no blocking issues", model: "pi · reviewer-model · high" }]);
+	return docs;
+}
+
+test("coordinatorCardText: the T6 opening and a whole card with every field labelled, decision first, nothing unpicked reading as a decision", () => {
+	const docs = richCard();
+	const text = coordinatorCardText(docs)!;
+	assert.ok(text.startsWith(`# The plan this chat is implementing\n\n${COORDINATOR_CARD_OPENING}`), text.slice(0, 1200));
+	assert.match(text, /^## al_1 "Archive toggle"$/m);
+	assert.match(text, /^Show or hide archived chats\.$/m);
+	assert.match(text, /^Status: implementing · all 3 decided · v\d+(?: · [A-Za-z ]+ style)? · created 2026-09-28 · last changed 2026-09-28$/m);
+	assert.ok(text.includes("Drawing of the plan (context; a decision wins over it):"));
+	assert.ok(text.includes("```vis flow"));
+	assert.ok(text.includes("- q1 Where the toggle sits. Decided: In the header"), "decision first in the question");
+	assert.match(text, /Basis: stated by the user\. Decided by: the user\. Recorded by: the chat(?: \(\S+\))?, 2026-09-28\. Decision dec_[0-9a-f-]+, about §app\.chat-list\/archive\. Reason given: Always in view\. \(by the user\)\./);
+	assert.ok(text.includes("Asked: Where should it go?"));
+	assert.ok(text.includes("Context: The list head is always visible."));
+	assert.ok(text.includes("Promise this question names: §app.chat-list/archive"));
+	assert.ok(text.includes("Options offered (none is open; the question is decided): a. In the header (always in view); b. In Settings (out of sight). Taken: a"));
+	assert.ok(text.includes("Recommended before the decision (not a decision): In Settings: fewer controls"));
+	assert.ok(text.includes("The proposal as recorded with the decision (not a decision): In Settings: fewer controls"));
+	assert.ok(text.includes("Rests on findings: f1. Shapes steps: a1"));
+	assert.ok(text.includes("Drawing for this question (context; the decision wins over it):"));
+	assert.ok(text.includes("```vis wireframe"));
+	// Accepted recommendation and automatic rule: never guessed as a decision option.
+	const q2 = text.slice(text.indexOf("- q2 "), text.indexOf("- q4 "));
+	assert.match(q2, /Basis: the user accepted the recommendation\./);
+	assert.ok(!q2.includes("Decided by:"), "no decider recorded: no claim");
+	assert.ok(q2.includes("Taken: a"), "the accepted recommendation names option a");
+	assert.ok(text.includes("Decision dec_"), "and is recorded with its id");
+	const q4 = text.slice(text.indexOf("- q4 "), text.indexOf("### Steps"));
+	assert.ok(q4.includes("Taken: not recorded; the decision above is what counts"), "a decision naming no option never guesses a letter");
+	assert.match(text, /Basis: automatic, by a rule: no shortcut fits\..*Reason given: Avoid clashes\./);
+	assert.ok(text.includes("Earlier answers, replaced and void: dec_"), "the replaced answer stays, marked void");
+	assert.ok(text.includes("Ctrl+K (stated by the user, 2026-09-28)"));
+	// Sections after the questions.
+	assert.ok(text.includes("### Steps\n- a1 Add a header toggle.\n- a2 Filter the list."));
+	assert.ok(text.includes("### Technical notes\n- t1 Filter in the browser."));
+	assert.ok(text.includes("### Findings\n- f1 Archived chats are already sent."));
+	assert.ok(text.includes("### Turned down: do not build these\n- x1 Turned down: A separate Archive page. Why: the user wants one list"));
+	// Dropped questions last, marked void, with their facts and their own labels.
+	const droppedAt = text.indexOf("### Dropped questions: not part of this plan");
+	assert.ok(droppedAt > text.indexOf("### Turned down"));
+	assert.ok(text.includes("- q3 Dropped 2026-09-28: Bulk restore. Why dropped: not now. Any answer below is void."));
+	const dropped = text.slice(droppedAt);
+	assert.ok(dropped.includes("Options offered: a. Checkboxes (more to build); b. Restore all (no choice)"));
+	assert.ok(dropped.includes("Recommended then (not a decision): Checkboxes: the user picks"));
+	assert.ok(!dropped.includes("Decided:"), "a dropped question never reads as decided");
+	// Reviews: verdict line, reviewer and date, closed blocker with check and evidence.
+	const review = text.slice(text.indexOf("### Review (findings, not decisions; the chat settles the open ones)"));
+	assert.ok(review.includes("- Plan review: 1 blocking (0 open) (pi · reviewer-model · high, 2026-09-28)"), review);
+	assert.ok(review.includes("- Closed 2026-09-28: b1 State is lost on reload. Check: reload the list. Closed by its check passing: the reload test passes"));
+	assert.ok(review.includes("- Implementation review: no blocking issues (pi · reviewer-model · high, 2026-09-28)"));
+	// Left out: the id counters are bookkeeping no screen shows.
+	assert.ok(!/next\b|"f":\d|"q":\d/.test(text));
+});
+
+test("coordinatorCardText: an open question is labelled open, a plan named by id attaches as reference only under its own heading and opening, and toMarkdown is unchanged", () => {
+	const open = run([{ ops: [{ op: "create", title: "Draft plan", summary: "Not settled.", questions: [{ ...Q("Scope", "small"), options: [{ label: "small", tradeoff: "quick" }, { label: "big", tradeoff: "complete" }] }] }] }]).docs;
+	assert.equal(coordinatorCardText(open), undefined, "nothing implementing and not named: nothing");
+	assert.ok(coordinatorCardText(open, ["al_9"]) === undefined, "an unknown id attaches nothing");
+	const named = coordinatorCardText(open, ["al_1"])!;
+	assert.ok(named.startsWith(`${NAMED_CARD_HEADING}\n\n${NAMED_CARD_OPENING}`), named);
+	assert.ok(named.includes("A question marked open is not decided."));
+	assert.ok(named.includes("- q1 Scope. Open: not decided."));
+	assert.ok(!named.includes("- q1 Scope. Decided:"), "open never reads as decided");
+	assert.ok(named.includes("Options offered (the question is open; not decided): a. small (quick); b. big (complete)"));
+	// toMarkdown keeps its own output shape byte for byte beside the sibling renderer.
+	const md = toMarkdown(open[0]!);
+	assert.ok(md.startsWith("## al_1: Draft plan"));
+	assert.ok(md.includes("**q1 · Scope** (open)"));
+	assert.ok(!md.includes("Open (not decided)"));
 });
 
 test("workerCardHeldText: a coordinated team's member is handed the coordinator's name, never the slice", () => {

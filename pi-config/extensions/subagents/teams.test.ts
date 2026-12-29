@@ -202,6 +202,22 @@ test("Sova's coordinator's orchestrator field is carried through prepare, persis
 	assert.equal(store.recordAction("ag_02", "question", "orchestrator")!.kind, "question");
 });
 
+test("a team's objective has no length limit: a long one is kept whole at creation and restores; blank and control characters are still refused", () => {
+	const store = new TeamStore();
+	const long = `Start here. ${"x".repeat(12_000)} END`;
+	const prepared = createIn(store, { name: "Long", objective: long, members: [{ role: "dev", prompt: "" }], briefing: "all" });
+	assert.equal(prepared.objective, long);
+	const members = prepared.members.map((m, i) => member(i + 1, { role: m.role, ...(m.unbriefed ? { unbriefed: true as const } : {}), ...(m.duty ? { duty: m.duty, orchestrator: true } : {}) }));
+	const entry = store.createEntry(prepared, 1, members);
+	assert.equal((entry.op === "create" ? entry.team.objective : ""), long, "the recorded objective is whole");
+	prepared.release();
+	const restored = new TeamStore();
+	restored.restoreHistory([{ type: "custom", customType: TEAM_ENTRY_TYPE, data: entry }]);
+	assert.equal(restored.adoptHistoryTeam("team_01"), true);
+	assert.equal(restored.find("team_01").objective, long, "a long saved objective restores, never silently dropped");
+	for (const bad of [" ", "", "a\u0000b"]) assert.throws(() => createIn(new TeamStore(), { name: "Bad", objective: bad, members: [{ role: "dev", prompt: "p" }] }), /objective must not be blank|control/, JSON.stringify(bad));
+});
+
 test("defaults apply only to the same backend; member fields win; pi is the default backend", () => {
 	const defaults = { backend: "claude-code", model: "opus[1m]", effort: "high", backendOptions: { permissionMode: "manual", maxBudgetUsd: 1 } };
 	assert.deepEqual(resolveMemberSpec({ role: "r", prompt: "p" }, "r", "P", defaults), {
@@ -228,7 +244,6 @@ test("create validation: labels, roles, paths, objective, uniqueness and limits"
 		[{ ...ok, name: "x".repeat(65) }, /exceeds 64/],
 		[{ ...ok, name: "team_07" }, /looks like a team ID/],
 		[{ ...ok, objective: " " }, /objective must not be blank/],
-		[{ ...ok, objective: "x".repeat(4001) }, /exceeds 4000/],
 		[{ ...ok, objective: "a\u0000" }, /control/],
 		[{ ...ok, members: [{ role: "Dev", prompt: "t" }, { role: " dev ", prompt: "t" }] }, /Duplicate role/],
 		[{ ...ok, members: [{ role: "ag_01", prompt: "t" }] }, /looks like a worker ID/],
@@ -713,45 +728,55 @@ test("a Planning & specs or Investigation successor's task says not to edit; an 
 
 import { assignmentLabel, assignmentLines, coordinatorTask, COORDINATOR_TASK } from "./teams.ts";
 
-test("coordinatorTask: off is today's task word for word; each mode says how many briefs come now", () => {
+test("coordinatorTask: off is today's task word for word; a briefed team's task is the same for both modes and repeats no briefing rule", () => {
 	assert.equal(coordinatorTask("off"), COORDINATOR_TASK);
 	const all = coordinatorTask("all");
 	const one = coordinatorTask("one");
-	assert.match(all, /read team_roster and write one brief for every member/);
-	assert.match(all, /so the team starts together/);
-	assert.doesNotMatch(all, /whose work comes first/);
-	assert.match(one, /send the brief of the member whose work comes first/);
-	assert.match(one, /brief the next when the work needs it/);
-	assert.doesNotMatch(one, /brief every member whose brief is still owed/);
-	for (const text of [all, one]) {
-		assert.match(text, /never contradict an instruction the chat itself gave a member/);
-		assert.doesNotMatch(text, /never invent, replace or cancel a task/, "the reversed rule is gone when the switch is on");
-		assert.match(text, /The brief you send is that member's assignment/);
-	}
-	assert.match(COORDINATOR_TASK, /never invent, replace or cancel a task/, "with the switch off the old rule stands, word for word");
+	assert.equal(one, all, "T4 has no mode branch");
+	assert.equal(all, "Coordinate this team toward the objective. Follow the briefing instructions above, then end your turn: teammates' reports and questions and the chat's answers arrive here as new messages. As they arrive, verify results against assignments, decide what is next, keep the team moving, report milestones with team_report, and finish with the team's outcome as your final answer.");
+	assert.doesNotMatch(all, /write one brief|whose work comes first|never contradict|The brief you send is that member's assignment/, "those rules live once in the standing lines");
+	assert.match(COORDINATOR_TASK, /never invent, replace or cancel a task/, "a legacy team keeps the old rule, word for word");
 });
 
-test("coordinator standing text: with the switch on it is told to assign, and by mode; off keeps today's words", () => {
+test("coordinator standing text: T2 and T3 for a briefed team, by mode; a legacy off team keeps today's words; kind is shown to a briefing coordinator", () => {
 	const team = { id: "team_04", name: "Auth", objective: "Fix login" };
 	const header = (briefing?: "all" | "one") => ({ coordinatorRole: "coordinator", handoff: (role: string) => `/notes/${role}.md`, defaults: defaultTeamDefaults(), ...(briefing ? { briefing } : {}) });
 	const self = { role: "coordinator", ownedPaths: [], duty: "coordinator" as const };
-	const text = (briefing?: "all" | "one") => composeMemberPrompt(team, self, [{ role: "dev", ownedPaths: [] }], "coordinate", "creation", "pi", header(briefing)).split("\n[Your task]")[0]!;
+	const text = (briefing?: "all" | "one", others: { role: string; ownedPaths: string[]; kind?: "investigation" }[] = [{ role: "dev", ownedPaths: [] as string[] }]) => composeMemberPrompt(team, self, others, "coordinate", "creation", "pi", header(briefing)).split("\n[Your task]")[0]!;
 	const off = text();
 	assert.match(off, /The main thread \(the parent session\) assigns the work/);
 	assert.match(off, /Never invent tasks, never reassign or cancel/);
 	const all = text("all");
-	assert.match(all, /You assign the work: every member started with its role and nothing to run/);
-	assert.match(all, /brief every member whose brief is still owed before you route the team/);
+	assert.match(all, /a member that waits for its brief has nothing to run/);
+	assert.match(all, /Before your first brief, read the objective, each file it tells you to read, any plan or agreed list you were given, and team_roster/);
+	assert.match(all, /Ask the chat with team_ask when a fact, limit or decision is missing or two of them conflict, neither what you read nor the project settles it, and it changes what a member does/);
+	assert.match(all, /Never guess one of these, and hold only the members whose work depends on the answer\./);
+	assert.match(all, /Then brief every member whose brief is still owed, sending each its brief with team_steer, so the team starts together\. Only a member you hold for an answer waits: brief it when the answer comes\./);
+	assert.match(all, /A brief says the task and what done looks like, the decisions and limits that bear on it and what was turned down where it bears on its work/);
+	assert.match(all, /Copy the limits, decisions and turned-down ideas that bear on it under "From the chat:", in the words given, user quotes kept\./);
 	assert.match(all, /Never contradict an instruction the chat itself gave a member/);
-	assert.doesNotMatch(all, /never invent tasks|never reassign or cancel/);
-	assert.match(all, /It is recorded as that member's assignment/);
+	assert.match(all, /The split, the order and routine choices are yours to decide\./);
+	assert.doesNotMatch(all, /never invent tasks|never reassign or cancel|ask the operator with team_ask/);
 	const one = text("one");
-	assert.match(one, /send the brief of the member whose work comes first/);
-	assert.match(one, /A member without its brief waits and does nothing/);
+	assert.match(one, /Then send the brief of the first member who can start with team_steer, then brief the next when the work needs it/);
+	assert.match(one, /A member without its brief waits and does nothing, so never leave one waiting once its work can start/);
 	assert.doesNotMatch(one, /brief every member whose brief is still owed/);
+	// Choice 4: every briefing coordinator's header shows each member's kind; a legacy off team's does not.
+	const withKind = text("all", [{ role: "dev", ownedPaths: [], kind: "investigation" }]);
+	assert.match(withKind, /- dev: none declared\n  Kind of work: Investigation; told not to edit/);
+	assert.doesNotMatch(text(), /Kind of work:/, "a legacy team is not changed");
 	// Only the coordinator block changes: a member's own standing text is the same either way.
 	const others = (briefing?: "all" | "one") => composeMemberPrompt(team, { role: "dev", ownedPaths: [] }, [self], "task", "creation", "pi", header(briefing));
-	assert.equal(others("all").replaceAll("all", "off"), others().replaceAll("all", "off"), "no other member's text mentions the mode");
+	assert.equal(others("all"), others(), "no other member's text mentions the mode");
+});
+
+test("noEditLine: T7's report sentence for both non-editing kinds, and no line for editing kinds", () => {
+	const sentence = "The only files you write are your handover note and reports: one your brief or instructions name, or the full report a long final answer needs, in this chat's shared folder ($SOVA_SHARED_DIR) or this draft's reports folder.";
+	for (const kind of ["planning", "investigation"] as const) {
+		const line = workerSuccessorTask({ oldRole: "scout", oldId: "ag_02", note: "/n.md", oldLive: false, steers: [], steersOmitted: 0, kind });
+		assert.ok(line.includes(sentence), line);
+	}
+	assert.doesNotMatch(workerSuccessorTask({ oldRole: "dev", oldId: "ag_02", note: "/n.md", oldLive: false, steers: [], steersOmitted: 0, kind: "routine" }), /The only files you write/);
 });
 
 test("assignment labels: a brief says who wrote it; a waiting member says so instead of unknown", () => {

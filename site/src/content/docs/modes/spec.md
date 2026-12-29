@@ -212,13 +212,17 @@ was first written gets it with the next instruction that names one of the promis
 
 When a team does the work, its coordinator divides the promises among the members and writes down who
 has each one before anyone builds. If nobody can take one, your chat is told why. Team briefing is
-Sova's standard way a team starts, so its coordinator also briefs each member
-([Teams](/docs/teams/#team-briefing)).
+Sova's standard way a team starts: your chat writes an objective carrying what the coordinator needs
+because it has not seen the conversation, the coordinator reads it and looks at the project, asks you
+when a fact, limit or decision is missing (holding only the member whose work depends on the answer),
+and briefs each member, with the limits and turned-down ideas that bear on its work copied under
+"From the chat:" in the words given ([Teams](/docs/teams/#team-briefing)).
 
 Each worker is asked to report on its own part, promise by promise: what it built, whether the promise is met,
 what it chose and why, and what it didn't check. A worker that can write files keeps its report beside the draft,
 in the draft folder's `reports/` directory, with the division and the check's report; they travel with the draft and
-never land.
+never land. A Planning & specs or Investigation member, which edits no project files, may write its handover note
+and reports there or in the chat's shared folder.
 
 ### When a worker stops and asks
 

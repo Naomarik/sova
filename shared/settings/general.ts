@@ -125,7 +125,7 @@ export const GENERAL = screen("general", {
       {
         context: "teams",
         when: "next-worker",
-        note: "a team created after the change: its coordinator writes every brief in its first turn (All at once) or one when the work needs it (One at a time); an existing team keeps the mode it started with",
+        note: "a team created after the change: its coordinator briefs everyone in its first turn, except a member waiting for an answer that would change its work (All at once), or one at a time as work needs it; an existing team keeps the mode it started with",
         by: ["pi-config/extensions/subagents/index.ts"],
       },
     ],

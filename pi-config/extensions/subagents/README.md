@@ -316,13 +316,16 @@ the worker (the manifest's `modes`, newest start winning; `[]` for none; project
 the built-in ones) and published in the workers snapshot (`modes`, absent for none), which Sova
 shows on the worker's view head.
 
-**The plan a chat hands over** (`§chat.alignment/worker-handoff`; the slice is the mode folder's,
-`../mode/align.ts` `workerCardText`). Standard and always on: the announcement also carries `card`
-(the alignments the chat is implementing) and `plan` (`{id, title}`).
-A chat's own worker and a team's coordinator get `card` appended after the mode text; a coordinated
+**The plan a chat hands over** (`§chat.alignment/worker-handoff`, `§chat.alignment/coordinator-card`; the texts are
+the mode folder's, `../mode/align.ts` `workerCardText` and `coordinatorCardText`). Standard and always on: the
+announcement also carries `card` (the shortened slice with "Turned down: do not build these"), `coordinatorCard` (the
+whole card for a team's coordinator) and `plan` (`{id, title}`). A chat's own worker gets `card` appended after the
+mode text; a team's coordinator gets `coordinatorCard` (or `card` if an older engine sends only that); a coordinated
 team's member gets one line naming its coordinator instead (`workerCardHeldText`); the monitor and a
-`useWorktreeConfig` worker get nothing. The plan a worker was given is recorded with it (`plan` in the
-manifest and in the workers snapshot), so Sova's row can name it.
+`useWorktreeConfig` worker get nothing. A non-implementing plan id (`al_N`) the chat names in the objective or a
+member's prompt rides on `mode:worker-discover` as `named`, and the engine attaches it as reference only under its own
+heading and opening. The plan a worker was given is recorded with it (`plan` in the manifest and in the workers
+snapshot), so Sova's row can name it.
 
 **The agreed list and its promises** (`§tools.spec-agreed/handout`; `agreed-handout.ts`, `../mode/agreed-watch.ts`).
 A worker that gets the spec block (a `useWorktreeConfig` one included; never a monitor or a remote worker), and whose
@@ -347,7 +350,17 @@ the rules and its report file.
 
 **Team briefing** (`§app.team-briefing`) is standard for every new team: `team_create` always accepts members named with
 their role alone, creates them role-only and waiting for the coordinator's brief, and records the mode it started with
-(`team.briefing`: `"all"` or `"one"`). The normal per-computer setting **How the coordinator briefs** lives in
+(`team.briefing`: `"all"` or `"one"`). Its coordinator is told to read the objective, any files it names, any plan or
+agreed list and its roster, look at the project only for what the briefs need, ask the chat with `team_ask` when a
+fact, limit or decision is missing and hold only the member whose work depends on the answer, and copy what came from
+the chat under "From the chat:" (T2/T3); its own first task is the same in both modes (T4); the chat's team-start
+paragraph (T1) is in Delegate/Create and in every other main chat once. A Planning & specs or Investigation member
+reads T7's line naming its handover note, reports in the chat's shared folder or the draft's reports folder. Every
+briefing coordinator's header and roster, and the `team_add` notice, show each non-duty member's `Kind of work: ...;
+told not to edit | has no tool that edits | may edit`; a legacy off team is not changed. The objective has no length
+limit: `checkObjective` refuses only blank or control characters at creation and restore, and `/team <objective>` is
+never cut; the Subagents pane's team chip tooltip is cut to 300 characters like the team heading's. The normal
+per-computer setting **How the coordinator briefs** lives in
 `<agent dir>/team-briefing-mode.json` (`briefing.ts`: `{version: 1, mode: "all" | "one"}`, `teamBriefingMode`, read at
 each `team_create`; the old Experimental `team-briefing.json` is read only for the mode carry-over — `on: true` with
 `mode: "one"` while the new file has no saved value — and is never written or deleted). A team recorded before this
@@ -360,7 +373,8 @@ tree holds a listed draft, `team_create` makes the team role-only as in every ne
 the computer has set), and records it (`team.agreed`, the drafts; `chatTask` on a member, the task the chat wrote). No task is sent to
 a member: they go whole to the coordinator, which gets every promise and is told to write
 `reports/division.md` in the draft's folder before any brief. Its task and `team_roster` name each member's kind of work and whether it
-may edit (`kindText`; `readOnly` on a member whose named tools edit nothing). `team_add` and a successor follow the record, not the setting.
+may edit (`kindText`; `readOnly` on a member whose named tools edit nothing); a briefing team without a list shows them too.
+`team_add` and a successor follow the record, not the setting.
 
 A project mode's tools follow only to a local pi worker that has `bash` and isn't a
 `useWorktreeConfig` worker: the parent's copies are written to a file (`PROJECT_TOOLS_FILE_ENV`)
@@ -573,8 +587,8 @@ same kind under the chat's profile at that moment; when that can't run, or the r
 kind (named with no helper profile, or saved before kinds), the successor keeps its predecessor's model and
 the handover says so. Planning & specs and Investigation members, and every successor of one,
 are told in their prompt not to edit project files. `count`, `fork`, `agentType`,
-`orchestrator` and other unknown settings are refused, naming the setting; a missing role,
-prompt, team name or objective is refused, never filled in. `defaults` takes `backend`, `model`,
+`orchestrator` and other unknown settings are refused, naming the setting; a member's prompt is
+optional on a new team (a member named with its role alone waits for its brief); a missing role, team name or objective is refused, never filled in. The objective has no length limit and is never cut. `defaults` takes `backend`, `model`,
 `effort` and `backendOptions`; any other key (`coordinator` and `monitor` included) is refused.
 Every team gets a coordinator and a monitor from Sova, so the chat names only the members who
 do the work and each team runs 2 more workers than it names; small independent jobs are cheaper

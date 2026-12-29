@@ -29,18 +29,46 @@ export interface ModeWorkerEvent {
 	 */
 	projectModes?: ProjectModeSnapshot[];
 	/**
-	 * The plan the chat hands its workers (§chat.alignment/worker-handoff), while Settings → Experimental's switch is
-	 * on and the chat is implementing an alignment: the slice a worker reads, appended to `prompt` with a blank line.
-	 * Absent when the switch is off, when nothing is being implemented, and for a worker handed only its coordinator's
-	 * name (mode/align.ts workerCardHeldText). Never a mode, and never part of `prompt`: a consumer that doesn't know
-	 * it appends exactly today's text.
+	 * The plan the chat hands a standalone worker (§chat.alignment/worker-handoff): the shortened slice (with what
+	 * was turned down and any non-implementing alignment the chat named by id for reference only), appended to
+	 * `prompt` with a blank line. Absent when nothing is being implemented and none was named, and for a worker
+	 * handed only its coordinator's name (mode/align.ts workerCardHeldText). Never a mode, and never part of
+	 * `prompt`: a consumer that doesn't know it appends exactly today's text.
 	 */
 	card?: string;
 	/**
-	 * The plan the worker was handed with `card`, so its row can name what it started from: the alignment that leads
-	 * the slice. Absent whenever `card` is. Never a mode: `minorModes` and the modes a worker is given are untouched.
+	 * The whole card a team's coordinator is handed instead of `card` (§chat.alignment/coordinator-card): every
+	 * field of each implementing alignment, labelled so nothing unpicked or turned down reads as a decision, plus
+	 * any plan the chat named by id. Absent when `card` is. Never a mode.
+	 */
+	coordinatorCard?: string;
+	/**
+	 * The plan the worker was handed with `card` or `coordinatorCard`, so its row can name what it started from: the
+	 * alignment that leads the card (the first implementing one, else the first named by id). Never a mode:
+	 * `minorModes` and the modes a worker is given are untouched.
 	 */
 	plan?: WorkerPlan;
+}
+
+/**
+ * Asked before each worker start (§chat.alignment/worker-handoff): the plan ids (`al_N`) the chat named in the
+ * objective or prompt, so the engine can attach those non-implementing alignments as reference only. Additive:
+ * an engine that doesn't know it ignores it, and the newest announcement stands.
+ */
+export interface ModeWorkerDiscoverEvent {
+	version: 1;
+	named?: string[];
+}
+
+const PLAN_ID = /^al_[1-9][0-9]*$/;
+
+/** A discovery question as a listener may trust it, or undefined for anything malformed or of another version. */
+export function parseModeWorkerDiscoverEvent(data: unknown): ModeWorkerDiscoverEvent | undefined {
+	if (typeof data !== "object" || data === null || Array.isArray(data)) return undefined;
+	const e = data as Record<string, unknown>;
+	if (e.version !== 1) return undefined;
+	const named = Array.isArray(e.named) ? e.named.filter((id): id is string => typeof id === "string" && PLAN_ID.test(id)) : undefined;
+	return { version: 1, ...(named && named.length > 0 ? { named: [...new Set(named)] } : {}) };
 }
 
 /** An alignment a worker started from: its id and its title, the two things a row names it by. */
@@ -69,15 +97,17 @@ export function parseModeWorkerEvent(data: unknown): ModeWorkerEvent | undefined
 	if (e.prompt !== undefined && (typeof e.prompt !== "string" || e.prompt.trim() === "")) return undefined;
 	// Project modes are additive: a malformed list drops itself, never the event.
 	const projects = Array.isArray(e.projectModes) && e.projectModes.every((p) => isProjectModeSnapshot(p) && isProjectModeId(p.id)) ? (e.projectModes as ProjectModeSnapshot[]) : [];
-	// The plan is additive too, and a plan with no slice to name is never published.
+	// The plan is additive too, and a plan with no card to name is never published.
 	const card = typeof e.card === "string" && e.card.trim() !== "" ? e.card : undefined;
-	const plan = card === undefined ? undefined : parseWorkerPlan(e.plan);
+	const coordinatorCard = typeof e.coordinatorCard === "string" && e.coordinatorCard.trim() !== "" ? e.coordinatorCard : undefined;
+	const plan = card === undefined && coordinatorCard === undefined ? undefined : parseWorkerPlan(e.plan);
 	return {
 		version: 1,
 		minorModes: [...(e.minorModes as string[])],
 		...(e.prompt === undefined ? {} : { prompt: e.prompt as string }),
 		...(projects.length > 0 ? { projectModes: [...projects] } : {}),
 		...(card === undefined ? {} : { card }),
+		...(coordinatorCard === undefined ? {} : { coordinatorCard }),
 		...(plan === undefined ? {} : { plan }),
 	};
 }

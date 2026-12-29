@@ -42,7 +42,7 @@ Alone: record each choice as a decision on its promise.
 
 In each worker's brief name its promises by §; Sova adds their words and list.
 
-- **Team**: its coordinator always divides promises and briefs members, whatever its briefing mode. Tasks go to it, not members; tell the user of any nobody can take.
+- **Team**: its coordinator always divides promises and briefs every member before anyone builds. Tasks go to it, not members; tell the user of any nobody can take.
 - **No team**: write `reports/division.md` beside the draft: per changed promise, workers and parts, or `nobody` and why. Each brief says its part and who has the rest.
 
 **When an agreed line can't be met or two conflict** (or a worker says `Stopped: A3`), only the user answers, as an align question (off: in reply): what can't be done, why, options.

@@ -1632,6 +1632,34 @@ hashes are not on master; they are listed only to map old references.
 - §: from the draft's changed records (al_2 q4-q10): `§tools.spec-agreed/check`, `/differences-card`, `/never-lands`, `/first-wording`, `/every-spec-chat`, `§tools/spec-agreed`; `§chat.worktrees/ready-to-land`, `/landing-specs`, `/drafts-safety-net`; `§app.spec-lookup/spec-tool`, `§app.subagents-pane/spec-tab`, `§app.organizations/project-spec`; `§tools.spec/mode-reading`, `§tools.spec/contents-view`, `§tools.spec/spec-map`, `§tools.spec/single-read`, `§tools.spec/agreed-promotion`; `§chat.composer/worktrees-control`, `§design.copy-deck/merge-queue`, `§site.docs/spec-mode` (`sova-spec.mjs foreign --base f80aa3f31 --spec .sova/spec/drafts/spec-agreed/spec`).
 - Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+**Team start instructions, the whole card for coordinators and no objective limit** (branch `feat/spec-agreed`, team start proposal; not on master yet).
+
+- Goal: 1 (decide what we build before we build it) and 4 (code and spec agree after building). Team start texts T1–T4, T7
+  are in place and read only by their own audience: the chat (T1) names each member with a role and no prompt, states what
+  the objective must carry because its coordinator has not seen the conversation, and checks it against the user's limits;
+  T1's team part also reaches every main chat outside Delegate and Create once, and the `/team` message carries its
+  unconditional line. The coordinator reads the objective, files it names, any plan or agreed list and its roster,
+  looks only for what briefs need, asks the chat with `team_ask` and holds only the members that depend on the answer,
+  copies the chat's limits, decisions and turned-down ideas under "From the chat:", and its first task has no mode branch
+  (T2–T4). Planning & Investigation members may write reports in the chat's shared folder or the draft's reports folder
+  (T7); every briefing coordinator sees each member's kind of work in its header, roster and `team_add` notice (choice 4).
+  A standalone worker gets the shortened card plus "Turned down: do not build these" (choice 5); a team's coordinator gets
+  a whole card from a new sibling renderer (`coordinatorCardText`, T6's opening, every field labelled, decisions first,
+  taken letter only when recorded, earlier answers and dropped questions void, reviews with open/closed blockers, no id
+  counters, `toMarkdown` unchanged; S2); a non-implementing plan the chat names by id attaches as reference only under
+  its own heading and opening (choice 6), with at most 3 cards in full (choice 7). The 4,000-character objective limit is
+  gone from the schema, `checkObjective` (creation and restore), `/team` truncation and docs (S1); the Subagents pane's
+  team chip tooltip is cut to 300 characters (choice 10). Dead switch flags (`teamBriefing`, `workerCard`) and their
+  duplicate texts are gone; `TEAM_START_INSTRUCTIONS` reaches normal main chats via `composePrompt`. Team tool
+  descriptions, guidelines, the objective field and the `/team` message carry the standard wording without on/off
+  phrases; tests, pinned tool definitions, the review fixture, docs/site pages and mode goldens were updated.
+- §: `+§chat.alignment/coordinator-card`, `+§app.teams/objective`; changed `§chat.alignment/worker-handoff`,
+  `§teams.defaults/coordinator-assigns`, `§teams.defaults/member-kinds`, `§app.teams/briefing`, `§app.teams/requests`,
+  `§chat.mode-menu/team-briefs`, `§chat.mode-menu/delegate-teams`, `§chat.mode-menu/workers`,
+  `§tools.spec-agreed/reports`, `§app.subagents-pane/transcript-head`, `§site.docs/teams`, `§site.docs/align`,
+  `§app.team-briefing/mode` (from the draft's changed records; `sova-spec.mjs foreign --base b2f696af6 --spec
+  .sova/spec/drafts/spec-agreed/spec`). The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.

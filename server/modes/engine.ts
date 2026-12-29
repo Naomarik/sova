@@ -20,6 +20,7 @@ import {
   looksLikeUncapturedPlan,
   marksChangeRequest,
   openDocsOf,
+  coordinatorCardText,
   reviewRequestMessage,
   workerCardPlan,
   workerCardText,
@@ -32,7 +33,7 @@ import type { AlignToolHost } from "../../pi-config/extensions/mode/align-tool.t
 import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { reviewStartText } from "../../pi-config/extensions/mode/review-prompt.ts";
 import { delegateKey, type DelegateBackend } from "../../pi-config/extensions/mode/delegate.ts";
-import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
+import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerDiscoverEvent, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
 import {
   adoptableMinorModes,
   isMinorMode,
@@ -301,7 +302,8 @@ export class ModeEngine {
   listen(): void {
     const port = this.port;
     port.on(MODE_WORKER_DISCOVER_EVENT, (data) => {
-      if ((data as { version?: unknown } | null)?.version === 1) this.publishWorkerModes();
+      const ask = parseModeWorkerDiscoverEvent(data);
+      if (ask) this.publishWorkerModes(ask.named);
     });
     port.on(MODE_DISCOVER_EVENT, () => this.publishActive());
     port.on(REMOTE_SESSION_EVENT, (data) => {
@@ -375,7 +377,7 @@ export class ModeEngine {
     this.syncHostSection();
   }
 
-  private publishWorkerModes(): void {
+  private publishWorkerModes(named: readonly string[] = []): void {
     const minors = workerMinorModes(this.active.minorModes);
     // Asked as a worker starts: one started or resumed now gets an extension's mode as it stands now, or nothing of it.
     if (!this.workerRole) this.syncOwned();
@@ -387,16 +389,19 @@ export class ModeEngine {
         });
     const projects = workerProjectModes(minors.length, copies);
     const prompt = composeWorkerPrompt(this.active, copies);
-    // The plan the chat hands its workers (§chat.alignment/worker-handoff): standard, read at every publish, so
-    // the next worker a chat starts carries it. A worker hands nothing on.
-    const card = this.workerRole ? undefined : workerCardText(this.alignDocs);
-    const plan = card === undefined ? undefined : workerCardPlan(this.alignDocs);
+    // The plan the chat hands its workers (§chat.alignment/worker-handoff; §chat.alignment/coordinator-card):
+    // standard, read at every publish, so the next worker a chat starts carries it; plans the chat named by id
+    // ride on the discovery question before each start as reference only. A worker hands nothing on.
+    const card = this.workerRole ? undefined : workerCardText(this.alignDocs, named);
+    const coordinatorCard = this.workerRole ? undefined : coordinatorCardText(this.alignDocs, named);
+    const plan = card === undefined && coordinatorCard === undefined ? undefined : workerCardPlan(this.alignDocs, named);
     const event: ModeWorkerEvent = {
       version: 1,
       minorModes: minors,
       ...(prompt === undefined ? {} : { prompt }),
       ...(projects.length > 0 ? { projectModes: projects } : {}),
       ...(card === undefined ? {} : { card }),
+      ...(coordinatorCard === undefined ? {} : { coordinatorCard }),
       ...(plan === undefined ? {} : { plan }),
     };
     try {
@@ -504,8 +509,6 @@ export class ModeEngine {
       this.headMinors(),
       this.alignOptions(this.headStyle ?? now!.style, this.headEagerness ?? now!.eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
-      true,
-      true,
       this.remoteTarget === undefined,
       endReviewOn(this.opts.agentDir),
     );

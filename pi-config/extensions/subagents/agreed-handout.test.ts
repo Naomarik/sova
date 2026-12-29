@@ -139,6 +139,7 @@ test("agreed hand-out: each worker its own report file beside the draft; the coo
 	assert.match(reader.standing, /give your report in your final answer/);
 	const divided = start(t, "x", { coordinator: true, divides: true });
 	assert.ok(divided.standing.includes(path.join(reports, "division.md")), "the division goes in the same folder");
+	assert.match(divided.standing, /It is no project file, so writing it is yours\./, "the division rule still reads true with reports beside the draft");
 	assert.ok(divided.standing.includes(divided.state.drafts["feature-x"]!.report!), "the coordinator's report too");
 	assert.match(start(t, "Write only .sova/spec/drafts/feature-x/reports/check.md").standing, /If your brief names another file for your report, or says what goes in it, do that instead\./, "the final check's worker has its own file and form");
 	assert.match(start(t, "x", { teamAsk: true }).standing, /Ask with `team_ask`/);

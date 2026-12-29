@@ -320,7 +320,7 @@ export const ringContext = (s: ContextInfo | "compacted" | null): ContextInfo | 
 
 /**
  * A native `title` kept to a readable size: cut at a word boundary near `max`, ellipsis added.
- * Tooltips have no scroll and no width of their own, so a 4000-char objective is a wall of text.
+ * Tooltips have no scroll and no width of their own, so a long team objective is a wall of text.
  */
 export function capTitle(text: string | null | undefined, max = 300): string | undefined {
   const t = text?.trim();

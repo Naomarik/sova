@@ -131,7 +131,7 @@ test("team briefing and its mode: team_create always makes role-only members, re
     // Default All at once: a role-only member is accepted, waits for its brief, and the coordinator is told to brief everyone.
     await h.call("team_create", { name: "AllTeam", objective: "ship it", members: [{ role: "dev" }] });
     assert.equal(h.workers.length, 3, "coordinator, dev and monitor start");
-    assert.ok(h.workers.some((w) => /write one brief for every member/.test(String(w.task ?? ""))), "the coordinator is told to brief every member at once");
+    assert.ok(h.workers.some((w) => /brief every member whose brief is still owed/.test(String(w.task ?? ""))), "the coordinator is told to brief every member at once");
     assert.ok(h.workers.some((w) => w.unbriefed === true), "the role-only member waits for its brief");
     const allEntry = h.appended.find((e) => e.customType === "subagents-team-v1" && (e.data as any).op === "create" && (e.data as any).team.name === "AllTeam");
     assert.equal((allEntry?.data as any).team.briefing, "all", "the team records the mode it was created with");
@@ -151,7 +151,7 @@ test("team briefing and its mode: team_create always makes role-only members, re
     assert.equal(h.workers.at(-1).unbriefed, true, "it waits for its coordinator's brief");
     // A team created now still takes a role-only member, All at once.
     await h.call("team_create", { name: "AllAgain", objective: "ship it", members: [{ role: "dev" }] });
-    assert.ok(h.workers.some((w) => /write one brief for every member/.test(String(w.task ?? ""))), "the setting is read at each create");
+    assert.ok(h.workers.some((w) => /brief every member whose brief is still owed/.test(String(w.task ?? ""))), "the setting is read at each create");
     // An old saved off file turns nothing off: team briefing is always on.
     writeFileSync(join(agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: false, mode: "one" }));
     await h.call("team_create", { name: "OldOffIgnored", objective: "ship it", members: [{ role: "dev2" }] });
@@ -166,12 +166,12 @@ test("plan hand-off (always on): a worker's prompt carries the event's card; a t
   const h = harness(agentDir);
   try {
     const CARD = "# The plan this chat is implementing\n\n1. Do the thing.";
-    // The record the chat's mode engine publishes while the switch is on.
+    // The record the chat's mode engine publishes while a plan is being implemented.
     h.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: ["align"], prompt: "MODE PROMPT", card: CARD, plan: { id: "al_1", title: "Plan" } });
     await h.call("agent_spawn", { prompt: "do it", wake: false });
     assert.equal(h.workers.at(-1).systemPrompt, `MODE PROMPT\n\n${CARD}`, "the card is appended after the mode prompt, with a blank line");
 
-    // The record with no card (switch off): the worker's prompt is exactly today's bytes.
+    // The record with no card (nothing implemented): the worker's prompt is exactly today's bytes.
     h.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: ["align"], prompt: "MODE PROMPT" });
     await h.call("agent_spawn", { prompt: "do it", wake: false });
     assert.equal(h.workers.at(-1).systemPrompt, "MODE PROMPT", "no card: prompt unchanged");

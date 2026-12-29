@@ -1230,24 +1230,29 @@ async function cmdReworded(root, o) {
   let saved = false, message = "No first wording was saved for this draft, so what was reworded since can't be told.";
   if (st) try { if (!st.isDirectory()) throw new Error("it is not a folder"); saved = (await readdir(at)).length > 0; message = saved ? null : "The first wording holds no file, so what was reworded since can't be told."; }
     catch (e) { message = `The first wording can't be read (${e.code ?? e.message}), so what was reworded since can't be told.`; }
-  const { promises, problems } = rewordedPromises(dir, saved), counts = {};
+  const { promises, problems } = rewordedPromises(dir, saved), counts = {}, replies = agreedReplies(dir);
   for (const p of promises) counts[p.state] = (counts[p.state] ?? 0) + 1;
   return { exit: 0, name: o.name, draft: draftRel(o.name), firstWording: saved ? "saved" : st ? "unreadable" : "none", ...(message ? { message } : {}), counts, promises,
-    ...(problems.length ? { problems } : {}), agreed: agreedReplies(dir) };
+    ...(problems.length ? { problems } : {}), findings: replies.findings, agreed: replies.agreed };
 }
-// The agreed list with the chat's own words behind each line. It says what is there, never whether it agrees.
+// The agreed list with the chat's own words behind each line. It says what is there, never whether it agrees, except
+// flagging a You accepted line its message was typed before the choice it cites was shown.
 function agreedReplies(dir) {
   const a = readAgreed(dir);
   if (a.state === "none") {
     // Its chat is about to write one: what the user has said so far, when the runtime says which chat this is.
     const none = `This draft has no agreed list (${AGREED_FILE})`, chat = /^pi-session:([^\s#]+)#[^\s#]+$/.exec((process.env[SOURCE_ENV] ?? "").trim())?.[1];
-    if (!chat) return { state: "none", message: `${none}, and I can't tell which chat this is (${SOURCE_ENV} names none), so the user's messages aren't listed.` };
+    if (!chat) return { findings: [], agreed: { state: "none", message: `${none}, and I can't tell which chat this is (${SOURCE_ENV} names none), so the user's messages aren't listed.` } };
     const { chatState, why, unlisted, leftOut } = repliesOf([], chatFile(chat));
-    return { state: "none", chat, chatState, message: `${none}${why ? `; ${why}` : ""}.`, unlisted, ...leftOutOf(leftOut) };
+    return { findings: [], agreed: { state: "none", chat, chatState, message: `${none}${why ? `; ${why}` : ""}.`, unlisted, ...leftOutOf(leftOut) } };
   }
-  if (a.state === "unreadable") return { state: "unreadable", message: `The agreed list can't be read: ${a.why}.` };
-  const { chatState, why, lines, unlisted, leftOut } = repliesOf(a.lines, a.chat ? chatFile(a.chat) : { missing: "the list names no chat its message ids are in" });
-  return { state: "ok", chat: a.chat, chatState, ...(why ? { message: `${why[0].toUpperCase()}${why.slice(1)}.` } : a.lines.length ? {} : { message: "The list holds no numbered line (- A1. …)." }), lines, unlisted, ...leftOutOf(leftOut) };
+  if (a.state === "unreadable") return { findings: [], agreed: { state: "unreadable", message: `The agreed list can't be read: ${a.why}.` } };
+  const { chatState, why, lines, unlisted, leftOut, early } = repliesOf(a.lines, a.chat ? chatFile(a.chat) : { missing: "the list names no chat its message ids are in" });
+  const findings = (early ?? []).map((x) => ({
+    severity: "warn", code: "agreed-typed-before-shown", id: x.line, source: x.id,
+    message: `${x.line} (${x.id}): typed before this was shown (typed ${x.typedAt}, ${x.what} shown ${x.shownAt})`,
+  }));
+  return { findings, agreed: { state: "ok", chat: a.chat, chatState, ...(why ? { message: `${why[0].toUpperCase()}${why.slice(1)}.` } : a.lines.length ? {} : { message: "The list holds no numbered line (- A1. …)." }), lines, unlisted, ...leftOutOf(leftOut) } };
 }
 function chatFile(chat) {
   const { file, at } = findSession(chat);

@@ -1709,6 +1709,11 @@ hashes are not on master; they are listed only to map old references.
   `§app.organizations/project-spec`, `§tools.spec/contents-view`, `§tools.spec/single-read`, `§tools.spec/spec-map`
   (no draft edits here; spec writers own the draft). The replay suite was not run.
 
+**Run 4 `reworded` time check: flags `You accepted` lines typed before the choice was shown** (branch `feat/spec-agreed`, not on master yet).
+
+- Goal: 4 (code and spec agree after building). For each `You accepted` line in `agreed.md`, `reworded` now compares the cited message's typed time (the session message record's `timestamp`, exposed as `typedAt`) with when the alignment or question it replies to was shown (the align tool result's doc `createdAt`/`updatedAt` or entry time, with the assistant's align tool call as fallback) and adds a `warn` finding (`code: agreed-typed-before-shown`, `id` the line) whose message names the line and message id and says `typed before this was shown` when the typed time is earlier; when either time can't be found or compared (no typed time, unknown alignment or question, ambiguous alignment) it says nothing. `core/replies.mjs` returns `early` timing entries, `sova-spec-draft.mjs` turns them into findings, `DRAFTS.md` documents `typedAt` and the finding, and `tests/agreed-list.test.mjs` covers typed before, typed after, a question shown later, an assistant-call-only session and missing times.
+- §: from the draft's changed records (Run 4 follow-up): `§tools.spec-agreed/list`, `§tools.spec-agreed/first-wording`, `§tools.spec-agreed/check`, `§site.docs/spec-mode` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.

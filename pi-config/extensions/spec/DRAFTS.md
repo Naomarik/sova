@@ -252,7 +252,7 @@ pi's sessions, as `agree` finds one):
 
 | `sources[].state` | What is there |
 |---|---|
-| `user` | A message the user typed: `at`, `text`, and `before`: the end of what the agent had last said, and the alignment `questions` it had last shown, each with its time. `undone`: the chat was rewound past it. |
+| `user` | A message the user typed: `at` (the entry's time), `typedAt` (when the message record says it was typed, when it has one), `text`, and `before`: the end of what the agent had last said, and the alignment `questions` it had last shown, each with its time. `undone`: the chat was rewound past it. |
 | `not-user` | Something else, with `by`: a wake-up, another session, a chat queue, the Overseer, the merge queue, a worker's brief, the agent itself. |
 | `not-found` | No such message or chat, or an id several entries start with (`why`). |
 | `unreadable` | The chat's file can't be read (`why`). |
@@ -263,8 +263,11 @@ chat and the newest 40; `unlistedLeftOut` (`count`, `afterFirst`, `message`) say
 before them when a line cites that first message. With no `agreed.md` yet, `agreed.state` is `none` and `unlisted` gives what the user has
 said so far in the chat `$SPEC_AGREE_SOURCE` names (`pi-session:<chat id>#…`); without it, `message` says it
 can't tell which chat. Texts are cut at 2,000 characters (`cut` says so). It says what is there, never whether the
-reply agrees. Compare the times too: a message sent seconds after a text may have been typed before it was
-read. Exit 0 whatever it finds; 2 when the draft can't be read.
+reply agrees, except timing: for each `You accepted` line, `findings` flags it `typed before this was shown`
+(code `agreed-typed-before-shown`, naming the line and message) when the cited message's typed time is before
+the alignment's creation or question time it replies to was shown in the session's align tool results; when
+either time can't be found or compared it says nothing about the timing. A line struck through is listed as
+replaced and owes nothing. Exit 0 whatever it finds; 2 when the draft can't be read.
 
 `agreed.md` reads like this; ids go in parentheses, outside the user's quoted words:
 

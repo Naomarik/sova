@@ -1,6 +1,7 @@
 // What a chat's saved conversation holds behind an agreed list's lines, for the draft tool's `reworded`: for each cited
-// message, whether the user typed it, its words, and what the agent had last said or shown before it; and the user's
-// messages no line cites. Reads one session file; Node builtins only; judges nothing and never throws.
+// message, whether the user typed it, when it was typed, its words, and what the agent had last said or shown before it;
+// and the user's messages no line cites. Also notes each `You accepted` line whose cited message was typed before the
+// alignment or question it replies to was shown. Reads one session file; Node builtins only; never throws.
 import { readFileSync } from "node:fs";
 
 export const CUT = 2000;
@@ -8,6 +9,8 @@ export const CUT = 2000;
 export const UNLISTED_MAX = 40;
 const obj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const n = (x) => x.toLocaleString("en-US");
+const msOf = (v) => (typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" && v.trim() ? (Number.isFinite(Date.parse(v)) ? Date.parse(v) : null) : null);
+const isoOf = (ms) => (ms === null ? null : new Date(ms).toISOString());
 /** At most CUT characters of a text, its start or its end, saying so when some is left out. */
 function clip(text, end = false) {
   if (text.length <= CUT) return { text };
@@ -102,35 +105,162 @@ function questionsIn(args) {
   }));
 }
 
+/** When each alignment and each of its questions was first shown, from the align tool results' doc snapshots. */
+function alignTimes(entries) {
+  const out = new Map();
+  for (const e of entries) {
+    const m = e.type === "message" ? e.message : null;
+    if (m?.role !== "toolResult" || m.toolName !== "align" || m.isError === true) continue;
+    const doc = obj(m.details) ? m.details.doc : null;
+    if (!obj(doc) || typeof doc.id !== "string" || !/^al_\d+$/.test(doc.id)) continue;
+    let a = out.get(doc.id), fresh = !a;
+    if (!a) { a = { createdAt: null, explicit: false, questions: new Map() }; out.set(doc.id, a); }
+    const entryAt = msOf(e.timestamp) ?? msOf(m.timestamp), created = msOf(doc.createdAt), updated = msOf(doc.updatedAt);
+    if (created !== null) {
+      if (!a.explicit || created < a.createdAt) { a.createdAt = created; a.explicit = true; }
+    } else if (!a.explicit && entryAt !== null && (a.createdAt === null || entryAt < a.createdAt)) a.createdAt = entryAt;
+    if (!Array.isArray(doc.questions)) continue;
+    const qAt = fresh ? (created ?? updated ?? entryAt) : (updated ?? entryAt);
+    if (qAt === null) continue;
+    for (const q of doc.questions) {
+      if (!obj(q) || typeof q.id !== "string" || !/^q\d+$/.test(q.id)) continue;
+      if (!a.questions.has(q.id)) a.questions.set(q.id, qAt);
+    }
+  }
+  return out.size ? out : alignTimesFromCalls(entries);
+}
+
+/** Fallback shown times from the assistant's align tool calls when the session holds no result doc snapshots. */
+function alignTimesFromCalls(entries) {
+  const out = new Map(), failed = new Set();
+  for (const e of entries) {
+    const m = e.type === "message" ? e.message : null;
+    if (m?.role === "toolResult" && m.isError === true && typeof m.toolCallId === "string") failed.add(m.toolCallId);
+  }
+  let nextDoc = 1;
+  for (const e of entries) {
+    const m = e.type === "message" ? e.message : null;
+    if (m?.role !== "assistant" || !Array.isArray(m.content)) continue;
+    const at = msOf(e.timestamp) ?? msOf(m.timestamp);
+    for (const c of m.content) {
+      if (c?.type !== "toolCall" || c.name !== "align" || failed.has(c.id)) continue;
+      const args = obj(c.arguments) ? c.arguments : {}, ops = Array.isArray(args.ops) ? args.ops : [args];
+      const create = ops.find((o) => obj(o) && o.op === "create");
+      if (create) {
+        const id = `al_${nextDoc++}`, a = { createdAt: at, questions: new Map(), qCount: 0 };
+        out.set(id, a);
+        for (const _q of (Array.isArray(create.questions) ? create.questions : []).filter(obj)) {
+          const qid = `q${++a.qCount}`;
+          if (at !== null) a.questions.set(qid, at);
+        }
+        continue;
+      }
+      const target = typeof args.doc === "string" && out.has(args.doc) ? args.doc : out.size === 1 ? [...out.keys()][0] : null;
+      if (!target) continue;
+      const a = out.get(target);
+      for (const o of ops) {
+        if (!obj(o) || o.op !== "add" || !Array.isArray(o.questions)) continue;
+        for (const _q of o.questions.filter(obj)) {
+          const qid = `q${++a.qCount}`;
+          if (at !== null) a.questions.set(qid, at);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** What a `You accepted` line's citation names besides the message id: alignment id(s) and question id(s), quotes ignored. */
+function acceptedTarget(text) {
+  const plain = text.replace(/"[^"]*"/g, '\"\"').replace(/“[^”]*”/g, '\"\"');
+  const m = /\bYou accepted\b[^(]*\(([^)]*)/i.exec(plain);
+  if (!m) return null;
+  const aligns = [...new Set([...m[1].matchAll(/\bal_(\d+)\b/gi)].map((x) => `al_${x[1]}`.toLowerCase()))];
+  const questions = [...new Set([...m[1].matchAll(/\b(?:questions?\s*|q)(\d+)\b/gi)].map((x) => `q${x[1]}`))];
+  return { aligns, questions };
+}
+
+/** Each not-replaced `You accepted` line whose cited user message was typed before the alignment or question it replies to was shown. */
+function typedBeforeShown(lines, aligns) {
+  const out = [];
+  for (const l of lines) {
+    if (l.kind !== "accepted" || l.state === "replaced" || !Array.isArray(l.sources)) continue;
+    const target = acceptedTarget(l.text);
+    if (!target || target.aligns.length > 1) continue;
+    let alignId = target.aligns[0] ?? null;
+    const questions = target.questions;
+    if (!alignId) {
+      if (questions.length) {
+        const ids = new Set();
+        let ok = true;
+        for (const q of questions) {
+          const found = [...aligns].filter(([, a]) => a.questions.has(q)).map(([id]) => id);
+          if (!found.length) { ok = false; break; }
+          for (const id of found) ids.add(id);
+        }
+        if (!ok || ids.size !== 1) continue;
+        alignId = [...ids][0];
+      } else if (aligns.size === 1) alignId = [...aligns.keys()][0];
+      else continue;
+    }
+    const a = aligns.get(alignId);
+    if (!a) continue;
+    let shownAt = null, what = alignId;
+    if (questions.length) {
+      const times = [];
+      for (const q of questions) {
+        const t = a.questions.get(q);
+        if (t === undefined) { times.length = 0; break; }
+        times.push(t);
+      }
+      if (!times.length) continue;
+      shownAt = Math.max(...times);
+      what = `${questions.join(", ")} of ${alignId}`;
+    } else if (a.createdAt !== null) shownAt = a.createdAt;
+    if (shownAt === null) continue;
+    for (const src of l.sources) {
+      if (src.state !== "user" || typeof src.typedAt !== "string") continue;
+      const typed = msOf(src.typedAt);
+      if (typed !== null && typed < shownAt) {
+        out.push({ line: l.id, id: src.id, typedAt: src.typedAt, shownAt: isoOf(shownAt), what });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * The replies behind `lines` (parseAgreed's), looked up in `session`: {file} | {missing: why} | {unreadable: why}.
  * `unlisted`: the user's messages on the chat's branch that no line cites, oldest first: the first they typed there (unless
  * a line cites it) and the newest UNLISTED_MAX; `leftOut`, when there are more: how many, and whether they follow that first.
- * → {chatState: "found" | "not-found" | "unreadable", why?, lines: [{id, kind, state, text, sources}], unlisted, leftOut?: {count, afterFirst}}
+ * `early`: each `You accepted` line whose cited user message was typed before its alignment or question was shown.
+ * → {chatState: "found" | "not-found" | "unreadable", why?, lines: [{id, kind, state, text, sources}], unlisted, leftOut?: {count, afterFirst}, early}
  */
 export function repliesOf(lines, session) {
-  let s = null, bad = session.file ? null : session.missing !== undefined ? { state: "not-found", why: session.missing } : { state: "unreadable", why: session.unreadable };
-  if (!bad) try { s = readSession(session.file); if (!s.entries.length) bad = { state: "unreadable", why: "the chat's saved conversation holds nothing readable" }; } catch (e) { bad = { state: "unreadable", why: `the chat's saved conversation can't be read (${e?.code ?? "error"})` }; }
+  let s = null, aligns = new Map(), bad = session.file ? null : session.missing !== undefined ? { state: "not-found", why: session.missing } : { state: "unreadable", why: session.unreadable };
+  if (!bad) try { s = readSession(session.file); if (!s.entries.length) bad = { state: "unreadable", why: "the chat's saved conversation holds nothing readable" }; else aligns = alignTimes(s.entries); } catch (e) { bad = { state: "unreadable", why: `the chat's saved conversation can't be read (${e?.code ?? "error"})` }; }
   const cited = new Set(), look = (ref) => {
     if (bad) return { id: ref, ...bad };
     const fits = s.byId.has(ref) ? [s.byId.get(ref)] : s.entries.filter((e) => e.id.toLowerCase().startsWith(ref));
     if (!fits.length) return { id: ref, state: "not-found", why: "the chat has no message with that id" };
     if (fits.length > 1) return { id: ref, state: "not-found", why: `${fits.length} entries of the chat start with that id` };
-    const e = fits[0], at = e.timestamp ?? null;
+    const e = fits[0], at = e.timestamp ?? null, typed = msOf(e.message?.timestamp);
     if (!isUserRole(e)) return { id: ref, state: "not-user", at, by: e.type === "message" ? (e.message?.role === "assistant" ? "the agent" : e.message?.role === "toolResult" ? "a tool" : `a ${e.message?.role} message`) : "the chat itself (not a message)" };
     const by = senderOf(s, e), text = clip(ownWords(contentText(e.message.content)));
     if (by) return { id: ref, state: "not-user", at, by, ...text };
     cited.add(e.id);
-    return { id: ref, state: "user", at, ...text, ...(s.on.has(e.id) ? {} : { undone: true }), before: before(s, e) };
+    return { id: ref, state: "user", at, ...(typed !== null ? { typedAt: isoOf(typed) } : {}), ...text, ...(s.on.has(e.id) ? {} : { undone: true }), before: before(s, e) };
   };
   const out = lines.map((l) => {
     const sources = l.sources.map(look);
     // A replaced line owes nothing: its ids are named, and count as cited, but nothing is said against them.
     return { id: l.id, kind: l.kind, state: l.replaced ? "replaced" : sources.length ? "cited" : "unsourced", text: l.text, sources: l.replaced ? l.sources.map((id) => ({ id })) : sources };
   });
-  if (bad) return { chatState: bad.state, why: bad.why, lines: out, unlisted: [] };
+  const early = typedBeforeShown(out, aligns);
+  if (bad) return { chatState: bad.state, why: bad.why, lines: out, unlisted: [], early: [] };
   const typed = s.chain.filter((e) => isUserRole(e) && !senderOf(s, e)), uncited = typed.filter((e) => !cited.has(e.id));
   const first = uncited.length && uncited[0] === typed[0] ? [uncited[0]] : [], rest = uncited.slice(first.length), count = Math.max(0, rest.length - UNLISTED_MAX);
   const unlisted = [...first, ...rest.slice(count)].map((e) => ({ id: e.id, at: e.timestamp ?? null, ...clip(ownWords(contentText(e.message.content))) }));
-  return { chatState: "found", lines: out, unlisted, ...(count ? { leftOut: { count, afterFirst: first.length > 0 } } : {}) };
+  return { chatState: "found", lines: out, unlisted, ...(count ? { leftOut: { count, afterFirst: first.length > 0 } } : {}), early };
 }

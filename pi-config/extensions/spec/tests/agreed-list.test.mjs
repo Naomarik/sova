@@ -240,6 +240,9 @@ const user = (id, text, more) => ({ type: "message", id, message: { role: "user"
 const agent = (id, text, ops) => ({ type: "message", id, message: { role: "assistant", content: [{ type: "text", text }, ...(ops ? [{ type: "toolCall", id: `c-${id}`, name: "align", arguments: { ops } }] : [])] } });
 const mark = (id, customType, targetId, data = {}) => ({ type: "custom", id, customType, data: { v: 1, targetId, ...data } });
 const asked = (ask) => [{ op: "create", questions: [{ topic: "T", ask, options: [{ label: "yes", tradeoff: "slow" }, { label: "no" }], recommendation: { choice: "yes", why: "w" } }] }];
+const typedUser = (id, text, typed, more) => ({ type: "message", id, message: { role: "user", content: [{ type: "text", text }], timestamp: Date.parse(typed) }, ...more });
+const alignResult = (id, doc, more) => ({ type: "message", id, message: { role: "toolResult", toolCallId: `c-${id}`, toolName: "align", content: [{ type: "text", text: "Recorded." }], details: { v: 1, changes: [{ kind: "created" }], line: "created", doc }, isError: false }, ...more });
+const alignDoc = (id, createdAt, questionIds) => ({ id, title: "Plan", summary: "What to build.", findings: [], approach: [], rejected: [], questions: questionIds.map((q, i) => ({ id: q, topic: `Topic ${i + 1}`, ask: `Question ${i + 1}?`, options: [{ label: "yes", tradeoff: "fast" }, { label: "no", tradeoff: "slow" }], recommendation: { choice: "yes", why: "simpler" } })), phase: "open", next: { f: 0, a: 0, x: 0, q: questionIds.length }, rev: 1, createdAt, updatedAt: createdAt });
 
 test("behind each agreed line: what the user typed and what they had been shown, never a machine's or another's message", () => {
   const root = project(), long = "w".repeat(2500);
@@ -267,6 +270,78 @@ test("behind each agreed line: what the user typed and what they had been shown,
   assert.deepEqual(a.unlisted.map((u) => u.id), ["aaaaaa00", "aaaaaa07"], "what was said before the first cited message shows too");
   const text = spawnSync(process.execPath, [CLI, "reworded", "feat", "--root", root], { encoding: "utf8", env: env(root) }).stdout;
   assert.match(text, /the user's messages no line cites\n.*aaaaaa00/);
+});
+
+test("reworded flags a You accepted line whose message was typed before the alignment or question it replies to was shown", () => {
+  const root = project(), shown = "2026-12-23T10:05:30.000Z";
+  chat(root, "chat-time", [
+    alignResult("dddddd01", alignDoc("al_1", shown, ["q1", "q2", "q3"]), { timestamp: shown }),
+    typedUser("aaaaaa01", "Looks right, go ahead.", "2026-12-23T10:04:00.000Z", { timestamp: "2026-12-23T10:06:00.000Z" }),
+    typedUser("aaaaaa02", "q1: yes", "2026-12-23T10:05:45.000Z", { timestamp: "2026-12-23T10:06:10.000Z" }),
+    typedUser("aaaaaa03", "q2, q3: yes", "2026-12-23T10:04:30.000Z", { timestamp: "2026-12-23T10:06:20.000Z" }),
+  ]);
+  put(root, `${DIR}/agreed.md`, [
+    "Replies are message ids in chat chat-time.",
+    "- A1. You accepted (aaaaaa01, \"Looks right, go ahead.\", replying to q1 of al_1): yes",
+    "- A2. You accepted (aaaaaa01, \"Looks right, go ahead.\", replying to the plan): yes",
+    "- A3. You accepted (aaaaaa02, \"q1: yes\", replying to question 1 of al_1): yes",
+    "- A4. You accepted (aaaaaa03, \"q2, q3: yes\", replying to q2 and q3 of al_1): yes",
+    "- ~~A5. You accepted (aaaaaa01, \"yes\", replying to q1 of al_1): old~~ (replaced by A1)",
+  ].join("\n") + "\n");
+  const out = run(root, "reworded", "feat");
+  assert.deepEqual(out.findings.filter((f) => f.message.includes("typed before this was shown")).map((f) => f.id), ["A1", "A2", "A4"]);
+  const one = out.findings.find((f) => f.id === "A1");
+  assert.match(one.message, /A1 \(aaaaaa01\): typed before this was shown/);
+  assert.match(plain(root, {}, "reworded", "feat"), /warn agreed-typed-before-shown: A1 \(aaaaaa01\): typed before this was shown/);
+  const src = Object.fromEntries(out.agreed.lines.map((l) => [l.id, l.sources[0]]));
+  assert.equal(src.A1.typedAt, "2026-12-23T10:04:00.000Z");
+  assert.equal(src.A3.typedAt, "2026-12-23T10:05:45.000Z");
+});
+
+test("reworded uses when a question was added, not the alignment's creation, for a question shown later", () => {
+  const root = project(), created = "2026-12-23T10:05:30.000Z", added = "2026-12-23T10:10:00.000Z", first = alignDoc("al_1", created, ["q1"]);
+  const later = { ...first, rev: 2, updatedAt: added, next: { f: 0, a: 0, x: 0, q: 2 }, questions: [...first.questions, { id: "q2", topic: "Topic 2", ask: "Question 2?", recommendation: { choice: "yes", why: "simpler" } }] };
+  chat(root, "chat-later", [
+    alignResult("dddddd03", first, { timestamp: created }),
+    alignResult("dddddd04", later, { timestamp: added }),
+    typedUser("aaaaaa01", "yes q2", "2026-12-23T10:09:00.000Z", { timestamp: "2026-12-23T10:11:00.000Z" }),
+    typedUser("aaaaaa02", "yes q1", "2026-12-23T10:06:00.000Z", { timestamp: "2026-12-23T10:11:10.000Z" }),
+  ]);
+  put(root, `${DIR}/agreed.md`, [
+    "Replies are message ids in chat chat-later.",
+    "- A1. You accepted (aaaaaa01, \"yes q2\", replying to q2 of al_1): yes",
+    "- A2. You accepted (aaaaaa02, \"yes q1\", replying to q1 of al_1): yes",
+  ].join("\n") + "\n");
+  const out = run(root, "reworded", "feat");
+  assert.deepEqual(out.findings.filter((f) => f.message.includes("typed before this was shown")).map((f) => f.id), ["A1"]);
+});
+
+test("reworded reads the shown time from the align tool call when no result snapshot is kept", () => {
+  const root = project(), shown = "2026-12-23T10:05:30.000Z";
+  chat(root, "chat-call-time", [
+    { ...agent("bbbbbb01", "Plan ready.", asked("Shown first?")), timestamp: shown },
+    typedUser("aaaaaa01", "yes", "2026-12-23T10:04:00.000Z", { timestamp: "2026-12-23T10:06:00.000Z" }),
+  ]);
+  put(root, `${DIR}/agreed.md`, 'Replies are message ids in chat chat-call-time.\n- A1. You accepted (aaaaaa01, "yes", replying to question 1 of al_1): yes\n');
+  const out = run(root, "reworded", "feat");
+  assert.deepEqual(out.findings.filter((f) => f.message.includes("typed before this was shown")).map((f) => f.id), ["A1"]);
+});
+
+test("reworded flags nothing when the typed time or the shown time can't be found", () => {
+  const root = project(), shown = "2026-12-23T10:05:30.000Z";
+  chat(root, "chat-notime", [
+    alignResult("dddddd02", alignDoc("al_1", shown, ["q1"]), { timestamp: shown }),
+    user("aaaaaa01", "yes"), // the message record holds no typed time
+    typedUser("aaaaaa02", "yes", "2026-12-23T10:04:00.000Z", { timestamp: "2026-12-23T10:06:00.000Z" }),
+  ]);
+  put(root, `${DIR}/agreed.md`, [
+    "Replies are message ids in chat chat-notime.",
+    "- A1. You accepted (aaaaaa01, \"yes\", replying to q1 of al_1): yes",
+    "- A2. You accepted (aaaaaa02, \"yes\", replying to q9 of al_1): yes",
+    "- A3. You accepted (aaaaaa02, \"yes\", replying to q1 of al_2): yes",
+  ].join("\n") + "\n");
+  const out = run(root, "reworded", "feat");
+  assert.deepEqual(out.findings.filter((f) => f.message.includes("typed before this was shown")), []);
 });
 
 test("the chat is looked for in a chat's home and pi's sessions; a worker's brief is no reply; what can't be looked up is said", () => {

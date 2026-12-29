@@ -45,7 +45,7 @@ computer:
 |---|---|---|---|---|
 | **Claude** | a Claude sign-in | Opus 5.6, medium | Planning on Opus 5.6 at high, or on Fable 5.2 at high [where your plan includes it](#planning-on-fable); Investigation and Routine on Opus 5.6 at medium; Complex on Opus 5.6 at high | Coordinator on Opus 5.6 at medium, monitor on Haiku 5.5 at medium |
 | **OpenAI** | an OpenAI sign-in | GPT-6.2 Sol, medium | GPT-6.2 Sol: Planning at xhigh, Investigation at low, Routine at medium, Complex at high | None chosen: both run on the chat's own model |
-| **DeepSeek** | an Ollama Cloud key | DeepSeek V4.1 Flash, high | DeepSeek V4.1 Flash: Planning at max, Investigation at low, Routine and Complex at high | Coordinator at high, monitor at low |
+| **DeepSeek** | an Ollama Cloud key | DeepSeek V4.1 Flash, high | DeepSeek V4.1 Flash: Planning and Complex at max, Investigation and Routine at high | Coordinator at high, monitor at low |
 
 Each names fixed models: a newer model doesn't move them.
 

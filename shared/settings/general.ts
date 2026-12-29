@@ -109,6 +109,27 @@ export const GENERAL = screen("general", {
       },
     ],
   }),
+  "general.briefing-mode": setting<"all" | "one">({
+    id: "general.briefing-mode",
+    kind: "choice",
+    label: "How the coordinator briefs",
+    words: ["All at once", "One at a time", "team", "coordinator", "briefs", "team briefing"],
+    choices: ["all", "one"],
+    default: "all",
+    ownerParse: true,
+    store: "team-briefing-mode",
+    key: "mode",
+    save: "staged",
+    resolves: { inherited: "the old team-briefing.json's One at a time, while its own file has no saved value" },
+    followers: [
+      {
+        context: "teams",
+        when: "next-worker",
+        note: "a team created after the change: its coordinator writes every brief in its first turn (All at once) or one when the work needs it (One at a time); an existing team keeps the mode it started with",
+        by: ["pi-config/extensions/subagents/index.ts"],
+      },
+    ],
+  }),
   "general.context-approval": setting<boolean>({
     id: "general.context-approval",
     kind: "switch",

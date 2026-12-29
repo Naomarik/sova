@@ -21,7 +21,9 @@ const declaration = (t: Tool) =>
 test("flag off: the mode prompts and the align tool are as before the feature; no /review, no review op", async () => {
   for (const [key, text] of Object.entries(fixture.prompt)) {
     const [mode, minors] = key.split("+");
-    assert.equal(composePrompt({ mode: mode as never, strict: false, minorModes: (minors ? minors.split(",") : []) as never }, DEFAULT_ROUTES, null) ?? null, text, `mode prompt ${key} unchanged`);
+    const state = { mode: mode as never, strict: false, minorModes: (minors ? minors.split(",") : []) as never };
+    // The master baseline predates team briefing and the plan hand-off being standard: keep its bytes with both off.
+    assert.equal(composePrompt(state, DEFAULT_ROUTES, null, state.minorModes, undefined, [], false, false) ?? null, text, `mode prompt ${key} unchanged`);
   }
   const off = fakePi([]);
   await off.start();

@@ -2,7 +2,7 @@ import type { AgentCpuState } from "../../../shared/agent-cpu";
 import { BRANCH_RULE } from "../../../shared/branch-name";
 import { problemOf } from "../../../shared/form-rules";
 import type { ContextApprovalSetting } from "../../../shared/approvals";
-import type { UpdatesSettings, UpdatesState, WebSettings } from "../../../shared/protocol";
+import type { TeamBriefingModeInfo, UpdatesSettings, UpdatesState, WebSettings } from "../../../shared/protocol";
 import { GENERAL } from "../../../shared/settings/general";
 import type { FormRead, FormSpec, FormStatus, PartSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import type { ScreenFormOptions } from "../settings-kit/form";
@@ -67,6 +67,7 @@ const CONTEXT = "/api/settings/context-approval";
 const CPU = "/api/settings/agent-cpu";
 const UPDATES = "/api/updates";
 const UPDATES_SETTINGS = "/api/updates/settings";
+const TEAM_BRIEFING_MODE = "/api/settings/team-briefing-mode";
 
 // ---- Sidebar and transcript: this browser's four preferences (immediate; localStorage only, no server) ----------
 
@@ -236,6 +237,32 @@ export const UPDATES_FORM: FormSpec<UpdatesIds> & { readonly screen: "general" }
   },
 };
 
+// ---- Teams: How the coordinator briefs (team-briefing-mode.json, the subagents extension's normal setting) -------
+
+type BriefingIds = "general.briefing-mode";
+
+const briefingValues = (info: TeamBriefingModeInfo): Values<BriefingIds> => ({
+  "general.briefing-mode": info.mode === "one" ? "one" : "all",
+});
+
+/**
+ * How the coordinator briefs: All at once (the default) or One at a time, staged with the footer and saved to the
+ * subagents extension's own file through PUT /api/settings/team-briefing-mode (§app/team-briefing/mode). An existing
+ * team keeps the mode it started with.
+ */
+export const TEAM_BRIEFING_FORM: FormSpec<BriefingIds> & { readonly screen: "general" } = {
+  screen: "general",
+  label: "How the coordinator briefs",
+  save: "staged",
+  settings: ["general.briefing-mode"],
+  read: async (t) => ({ values: briefingValues(await readRoute<TeamBriefingModeInfo>(t, TEAM_BRIEFING_MODE)) }),
+  async write(t, next) {
+    const a = await route<TeamBriefingModeInfo>(t, TEAM_BRIEFING_MODE, { method: "PUT", body: { mode: next["general.briefing-mode"] } });
+    if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
+    return { ok: true, read: { values: briefingValues(a.body) } };
+  },
+};
+
 /**
  * The forms' own options, as the screen and the render check make each form: Agents' CPU is disabled with its reason
  * when this computer can't limit the agents' CPU (the GET/PUT answer's `available` and `why`).
@@ -277,6 +304,12 @@ export const GENERAL_WORDS = Object.assign(
       return { readFailed: "Couldn't read this setting." };
     case "Agents' CPU":
       return { readFailed: "Couldn't read this setting." };
+    case "How the coordinator briefs":
+      return {
+        readFailed: "Couldn't read how the coordinator briefs.",
+        saveFailed: "Couldn't save how the coordinator briefs.",
+        saveUnchanged: "Your saved choice is unchanged.",
+      };
     default:
       return { readFailed: "Couldn't read this browser's settings." };
   }
@@ -286,4 +319,4 @@ export const GENERAL_WORDS = Object.assign(
 
 
 /** Settings → General's forms (shared/settings-kit/field.ts `ScreenForm`): browser prefs, host switches, CPU, Updates. */
-export const FORMS: readonly ScreenForm<"general">[] = [UPDATES_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, AGENT_CPU_FORM];
+export const FORMS: readonly ScreenForm<"general">[] = [UPDATES_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, TEAM_BRIEFING_FORM, AGENT_CPU_FORM];

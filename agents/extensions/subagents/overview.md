@@ -130,15 +130,15 @@ recognised by the `mode` folder, never by an `index.ts` in it). The announcement
 no modes, so its `useWorktreeConfig` worker gets no mode slot.
 
 **The plan a chat hands over** (§chat.alignment/worker-handoff; the mode side is [modes/align](../../modes/align/overview.md)).
-While Settings → Experimental's **Hand a chat's plan to its workers** is on, a chat implementing an alignment
-publishes it on the same `mode:worker` event as `card`, and this extension appends it after `prompt`: a chat's own
-worker and a team's coordinator get the whole slice, and a coordinated team's member gets one line naming its
-coordinator as the holder (`workerCardHeldText`, mode/align.ts) — never the slice. The plan a worker started from is
-recorded with it, in its live snapshot (`plan`) and in its durable record (`worker-transcript.ts` `WorkerManifest.plan`,
-written by `registry.ts` at publication and at a resume), so Sova's row can name it. Off, or with nothing being
-implemented, the event carries no `card` and every worker's prompt is exactly today's bytes. Each spawn asks for the event
-again (`mode:worker-discover`) before it takes its snapshot, so a save of the switch reaches the next worker; pi's bus
-calls listeners as it emits, so the engine has answered by then.
+Standard, always on: a chat implementing an alignment publishes it on the same `mode:worker` event as `card`, and this
+extension appends it after `prompt`: a chat's own worker and a team's coordinator get the whole slice, and a coordinated
+team's member gets one line naming its coordinator as the holder (`workerCardHeldText`, mode/align.ts) — never the
+slice. The plan a worker started from is recorded with it, in its live snapshot (`plan`) and in its durable record
+(`worker-transcript.ts` `WorkerManifest.plan`, written by `registry.ts` at publication and at a resume), so Sova's row
+can name it. With nothing being implemented, the event carries no `card`. Each spawn asks for the event again
+(`mode:worker-discover`) before it takes its snapshot, so a plan or mode change reaches the next worker; pi's bus calls
+listeners as it emits, so the engine has answered by then. The old Experimental file `align-worker-card.json` is
+ignored and left on disk.
 
 **The agreed hand-out** (§tools.spec-agreed/handout, /division; the README has the rules). `agreed-handout.ts` composes
 what a spec worker is given of a draft's `agreed.md` and changed promises; `mode/agreed-watch.ts` holds the per-worker

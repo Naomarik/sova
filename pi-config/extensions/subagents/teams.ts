@@ -137,7 +137,7 @@ export interface MemberSnapshot {
 interface MemberRecord extends PersistedMember {
 	last?: MemberSnapshot;
 	task?: string;
-	/** Who gave `task`: the chat at creation (absent, as it always was) or the coordinator's brief (the switch on). */
+	/** Who gave `task`: the chat at creation (absent, as it always was) or the coordinator's brief (a briefed team). */
 	taskFrom?: "main" | "coordinator";
 	steers?: string[];
 	steersOmitted?: number;
@@ -232,10 +232,10 @@ export type TeamActionSource = "parent" | "user" | "member" | "orchestrator" | "
 export interface TeamCoordination {
 	/** `<shared folder>/teams/<parent session key>/<team_id>`; each member's note is `<role slug>/handover.md` there, in a folder only that member may write. */
 	handoffDir: string;
-	/** How the team started (§app.team-briefing/mode): the switch's value at its creation, and the only mode its
+	/** How the team started (§app.team-briefing/mode): the mode recorded at its creation, and the only mode its
 	    later team_add, successors and texts use. A team with none (a team from an older record) behaves as "off". */
 	briefing?: TeamBriefing;
-	/** The drafts whose agreed list the team builds from, settled at its creation: its coordinator divides the work, whatever the switch says. */
+	/** The drafts whose agreed list the team builds from, settled at its creation: its coordinator divides the work, whatever the briefing mode. */
 	agreed?: string[];
 }
 export interface TeamAction {
@@ -357,7 +357,7 @@ export interface CoordinationHeader {
 	handoff(role: string): string;
 	/** Team defaults as read for this header (the coordinator's and monitor's standing instructions). */
 	defaults: TeamDefaultsFile;
-	/** How this team starts (§app.teams/briefing): "off" is today's way; the modes brief every member or one at a time. */
+	/** How this team starts (§app.teams/briefing): the modes brief every member or one at a time; "off" is a legacy team recorded before briefing. */
 	briefing?: TeamBriefing;
 	/** The team builds from an agreed list: its coordinator divides the promises, so it is shown each member's kind of work. */
 	agreed?: boolean;
@@ -552,7 +552,7 @@ export function checkStandingRoles(d: TeamDefaultsFile, members: readonly TeamMe
 	}
 }
 
-/** The coordinator's task with the switch off: today's words, byte for byte. */
+/** A legacy team's coordinator task (recorded without briefing): today's words, byte for byte. */
 export const COORDINATOR_TASK =
 	"Coordinate this team toward the objective. Check team_roster and read each teammate's assigned task: that is the work you route. Unblock it (team_steer or team_msg only where a teammate is blocked or its assignment leaves a gap; never invent, replace or cancel a task), then end your turn: teammates' reports and questions arrive here as new messages. Verify their work against their assignments, keep them moving, report milestones with team_report, and finish with the team's outcome as your final answer.";
 /**
@@ -1071,11 +1071,11 @@ export class TeamStore {
 			if (takenSlugs.has(slug)) throw new Error(`A role like ${role} (note folder ${roleSlug(role)}) already exists in this team (or is being added concurrently); roles are unique per team.`);
 			seen.add(key);
 			seenSlugs.set(slug, role);
-			// A member created with its role and no task (§app.teams/briefing): with the switch off, a task is still required.
+			// A member created with its role and no task (§app.teams/briefing): a legacy team without briefing still requires a task.
 			if ((typeof input.prompt !== "string" || !input.prompt.trim()) && !roleOnly)
 				throw new Error(
 					refusal === "task-from-team"
-						? `Task for ${role} must not be blank: this team started with Team briefing off; give the member its own task, or create a team with the switch on.`
+						? `Task for ${role} must not be blank: this team was created without team briefing; give the member its own task.`
 						: `Task for ${role} must not be blank.`,
 				);
 			const unbriefed = roleOnly && (typeof input.prompt !== "string" || !input.prompt.trim());
@@ -1102,7 +1102,7 @@ export class TeamStore {
 			throw new Error(`A team named ${name} already exists in this session history or is being created; team names are unique.`);
 		if (this.session.length + this.pendingTeams >= MAX_SESSION_TEAMS)
 			throw new Error(`Team limit reached (${MAX_SESSION_TEAMS} per session). Use team_add on an existing team.`);
-		const briefing = input.briefing ?? "off";
+		const briefing = input.briefing ?? "all";
 		const roleOnly = briefing !== "off";
 		const checked = this.checkMembers(input.members, new Set(), input.defaults, roleOnly);
 		if (checked.length > MAX_TEAM_MEMBERS)

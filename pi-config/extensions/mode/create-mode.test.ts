@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { orchestrates } from "./state.ts";
 import { CREATE_INSTRUCTIONS } from "./create/guide.ts";
-import { buildDelegateAlignBridge, buildDelegatePrompt, composePrompt, DEFAULT_ROUTES, statusLabel } from "./prompt.ts";
+import { buildDelegateAlignBridge, buildDelegatePrompt, composePrompt, DEFAULT_ROUTES, statusLabel, WORKER_CARD_PARAGRAPH } from "./prompt.ts";
 import { foldToolNames } from "./slim-tools.ts";
 
 test("orchestrates: Delegate and Create, and only they", () => {
@@ -24,7 +24,8 @@ test("the composed prompt is Delegate's block, the align bridge, then Create's b
 	assert.ok(at.every((i) => i >= 0), `all three are there: ${at}`);
 	assert.deepEqual([...at].sort((a, b) => a - b), at, "in that order");
 	assert.ok(!composePrompt({ mode: "create", strict: false, minorModes: [] }, DEFAULT_ROUTES)!.includes(bridge), "no bridge once align is off");
-	assert.equal(composePrompt({ mode: "normal", strict: false, minorModes: [] }, DEFAULT_ROUTES), undefined);
+	assert.equal(composePrompt({ mode: "create", strict: false, minorModes: [] }, DEFAULT_ROUTES), foldToolNames(`${buildDelegatePrompt(DEFAULT_ROUTES)}\n\n${CREATE_INSTRUCTIONS}\n\n${WORKER_CARD_PARAGRAPH}`), "Create without align: Delegate's block, Create's block, then the plan hand-off sentence after them");
+	assert.equal(composePrompt({ mode: "normal", strict: false, minorModes: [] }, DEFAULT_ROUTES), WORKER_CARD_PARAGRAPH, "a chat with no modes still gets the plan hand-off sentence");
 });
 
 test("the status line reads as Delegate's does: strict shows, and it is lit", () => {

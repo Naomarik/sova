@@ -71,7 +71,7 @@ import {
 	type MemberDuty,
 } from "./mailbox.ts";
 import { InboxStore, MAIN_THREAD, SOVA, closedByOf, hasInboxCaps, isOpen, type InboxItem, type InboxKind, type InboxParty, type SeenTag } from "./inbox.ts";
-import { teamBriefingOf } from "./briefing.ts";
+import { teamBriefingMode } from "./briefing.ts";
 import { DeliveryLanes, WakeScheduler, itemLine, steerUntilTaken, type LaneResult } from "./delivery.ts";
 import { TEAM_NOTICE_TYPE, endReason, groupReturns, returnNoticeText } from "./inbox-lifecycle.ts";
 import { describeTeamDefaults, effectiveTeamDefaults, TEAM_DEFAULT_EFFORTS, type TeamDefaultsNow, type WorkerTuple } from "./team-defaults.ts";
@@ -217,7 +217,7 @@ const TeamMemberSpec = Type.Object(
 		role: Type.String({ minLength: 1, maxLength: MAX_LABEL_CHARS, description: "Unique role within the team; also the worker name." }),
 		prompt: Type.Optional(Type.String({
 			minLength: 1,
-			description: "The member's task. Required unless Settings → Experimental's Team briefing switch is on (§app.team-briefing): then leave it out and the member is created with its role alone and waits for its coordinator's brief. With a task, a fixed team header (team, objective, each role and its owned paths) is prepended. Only a coordinator sees teammates' tasks, so say who this member works with and on what.",
+			description: "The member's task. Leave it out and the member is created with its role alone and waits for its coordinator's brief (§app.teams/briefing). With a task, a fixed team header (team, objective, each role and its owned paths) is prepended. Only a coordinator sees teammates' tasks, so say who this member works with and on what.",
 		})),
 		ownedPaths: Type.Optional(
 			Type.Array(Nonempty, { maxItems: MAX_OWNED_PATHS, description: "Optional: paths only this member edits. Shown to the team and in team_list; teammates are told to avoid them unless their task says otherwise, so leave out shared files. Advisory; not a lock." }),
@@ -306,8 +306,8 @@ export function checkTeamKeys(members: unknown, defaults?: unknown, roleOnly = f
 		const extra = Object.keys(member).find((key) => !TEAM_MEMBER_KEYS.has(key));
 		if (extra) throw new Error(memberKeyRefusal(where, extra));
 		if (member.role === undefined) throw new Error(`${where} has no role: every member needs a unique role, which Sova never makes up.`);
-		// With the briefing switch on (§app.teams/briefing) a member may be created with its role alone;
-		// a blank prompt is then no task, never a guessed one. Off, today's refusal is unchanged.
+		// Team briefing is standard (§app.teams/briefing): a member may be created with its role alone,
+		// and a blank prompt is no task, never a guessed one. roleOnly false is the old refusal, kept for callers that ask.
 		if (member.prompt === undefined && !roleOnly) throw new Error(`${where} has no prompt: give every member its own task.`);
 		if (member.extensions !== undefined && (!Array.isArray(member.extensions) || member.extensions.some((s) => typeof s !== "string" || !s.trim())))
 			throw new Error(`${where}: extensions must be a list of extension sources, e.g. ["./my-extension.ts"].`);
@@ -1728,10 +1728,9 @@ export function registerSubagents(
 		catch { worktreeSet = undefined; }
 		// The parent's worker modes as they are now: a snapshot for this batch, which a later switch never
 		// reaches. A resume takes them afresh too (the spec's raw systemPrompt never carries them).
-		// Asked for again first, as at load: what workers get reads a setting saved since the last
-		// announcement (Settings → Experimental's plan hand-off is read when a worker starts). pi's event
-		// bus calls its listeners as it emits, so Sova's engine has answered by the next line; with no one
-		// listening (a plain pi terminal) the last announcement stands, as before.
+		// Asked for again first, as at load: what workers get reads the plan and modes as they stand now
+		// (the plan hand-off is read when a worker starts). pi's event bus calls its listeners as it emits,
+		// so Sova's engine has answered by the next line; with no one listening (a plain pi terminal) the last announcement stands, as before.
 		pi.events?.emit(MODE_WORKER_DISCOVER_EVENT, { version: 1 });
 		const modesNow = modeWorker;
 		/**
@@ -3387,7 +3386,7 @@ export function registerSubagents(
 	const assignmentSection = (teamId: string): string[] => {
 		const list = teams.assignments(teamId);
 		if (!list.length) return [];
-		// The switch on, a brief the coordinator wrote is an assignment too: the heading says what it may not
+		// In a briefed team a brief the coordinator wrote is an assignment too: the heading says what it may not
 		// do instead of what it may not replace (§app.teams/briefing).
 		const agreed = teams.find(teamId).coordination?.agreed !== undefined;
 		const briefed = list.some((m) => m.taskFrom === "coordinator" || m.unbriefed === true);
@@ -3398,7 +3397,7 @@ export function registerSubagents(
 			...list.flatMap((m) => [
 				`    ${m.workerId} ${m.role}:`,
 				...(agreed ? [`      ${kindText(m)}`] : []),
-				// With the switch off a member's task came from the chat and the roster prints it as it always has:
+				// In a legacy team a member's task came from the chat and the roster prints it as it always has:
 				// the author's line appears only for a brief the coordinator wrote (§app.teams/briefing).
 				...(m.task
 					? [...(m.taskFrom === "coordinator" ? [`      ${assignmentLabel(m)}`] : []), ...assignmentText(m.task, m.role).split("\n").map((line) => `      | ${line}`)]
@@ -4525,8 +4524,8 @@ export function registerSubagents(
 		if (!routing) return teams.memberInfo(members[0]?.workerId ?? "")?.team.coordination
 			? `Could not tell a coordinator about the new member(s): ${teamId} has no live coordinator, so they report to you until one is live again (team_succeed replaces an ended one).`
 			: undefined;
-		// With the switch on a new member waits for its brief, so the coordinator is asked for it; with it off
-		// the chat already gave the member its task and the notice says what it is (§app.teams/briefing).
+		// In a briefed team a new member waits for its brief, so the coordinator is asked for it; in a legacy team
+		// recorded without briefing the chat already gave the member its task and the notice says what it is (§app.teams/briefing).
 		const roleOnly = added.every(({ m }) => m.unbriefed === true);
 		const agreed = teams.find(teamId).coordination?.agreed !== undefined;
 		const text = [
@@ -4953,12 +4952,12 @@ export function registerSubagents(
 		label: "Create Team",
 		exposure: "model-only",
 		description:
-			"Create a named team of background workers with one unique role each and a shared objective, working in one filesystem. Members (pi or claude-code) get team tools: team_msg (message a teammate by role; queued in its inbox and listed when it wakes), team_inbox (open and close its own items), team_ask (a question to the team's coordinator; the coordinator's own questions reach you as team-question messages, read after your current step, ending any agent_wait, or starting your turn when idle; answer with agent_steer). Every team gets a coordinator and a monitor from Sova, so name only the workers who do the work: the coordinator (first) runs the team — with Settings → Experimental's Team briefing on it writes each member's brief and starts it, and with the switch off it routes the task you gave each member — and it is the only member that reaches you; the monitor (last) watches context and usage; each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers (agent_spawn). A member's prompt is its task, with a fixed team header (team, objective, each role and its owned paths) in front; only the coordinator sees teammates' tasks, so say who a member works with and on what — or, with Team briefing on, leave the prompt out: the member starts with its role alone and its coordinator writes that into its brief. No member can spawn, add or stop workers. Starts all members through the same path as agent_spawn (validated before any start, rolled back together on failure) and returns exact worker IDs without waiting. Name a work kind for every member (kind: planning, investigation, routine or complex, as Delegate picks them): Sova runs it on that kind's model and effort from this chat's subagent profile, or the kind's fallback, and the result says which; a model named for a member wins, and defaults.model covers members on its backend. A member with neither a kind nor a model is refused unless the chat has no helper profile. Planning and investigation members are told not to edit. " + TEAM_LIMITS,
+			"Create a named team of background workers with one unique role each and a shared objective, working in one filesystem. Members (pi or claude-code) get team tools: team_msg (message a teammate by role; queued in its inbox and listed when it wakes), team_inbox (open and close its own items), team_ask (a question to the team's coordinator; the coordinator's own questions reach you as team-question messages, read after your current step, ending any agent_wait, or starting your turn when idle; answer with agent_steer). Every team gets a coordinator and a monitor from Sova, so name only the workers who do the work: the coordinator (first) runs the team — it writes each member's brief and starts it — and it is the only member that reaches you; the monitor (last) watches context and usage; each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers (agent_spawn). A member's prompt is its task, with a fixed team header (team, objective, each role and its owned paths) in front; only the coordinator sees teammates' tasks, so say who a member works with and on what — or leave the prompt out: the member starts with its role alone and its coordinator writes that into its brief. No member can spawn, add or stop workers. Starts all members through the same path as agent_spawn (validated before any start, rolled back together on failure) and returns exact worker IDs without waiting. Name a work kind for every member (kind: planning, investigation, routine or complex, as Delegate picks them): Sova runs it on that kind's model and effort from this chat's subagent profile, or the kind's fallback, and the result says which; a model named for a member wins, and defaults.model covers members on its backend. A member with neither a kind nor a model is refused unless the chat has no helper profile. Planning and investigation members are told not to edit. " + TEAM_LIMITS,
 		promptSnippet: "Create a team of role-based background workers who message each other",
 		promptGuidelines: [
 			"Use team_create when the user asks for a team, or when parts change the same files or interfaces, stack on each other, feed each other findings, or have a checker sending findings straight to builders.",
 			"Give every team_create and team_add member a kind (planning, investigation, routine or complex) chosen by its work, as Delegate picks a worker's kind; name a member model only when the user gave you one. A member with neither is refused unless this chat has no helper profile.",
-			"With Settings → Experimental's Team briefing on, name each member with its role, kind and ownedPaths and no prompt: the team's coordinator writes each brief and starts it, so say what the whole team is for in the objective and leave the per-member work to it. With the switch off, every member needs a self-contained prompt as before. A team keeps the mode it was created with, so a member added later follows that team's mode, not the switch as it stands now.",
+			"Name each member with its role, kind and ownedPaths and no prompt: the team's coordinator writes each brief and starts it, so say what the whole team is for in the objective and leave the per-member work to it. A team keeps the mode it was created with, so a member added later follows that team's mode.",
 			"Every team gets a coordinator and a monitor from Sova: name only the members who do the work. Each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers with agent_spawn. Only the coordinator reaches you (its completion, team-report messages that ask for nothing, team-question messages: answer one with agent_steer on that worker ID); /team defaults shows the models they run on.",
 			"team_create members share the filesystem and agree shared files and interfaces by message (team_msg). A member's team_ask goes to its coordinator, or to you while no coordinator is live. ownedPaths is optional: paths only that member edits, never shared files.",
 			"Never stop a team's coordinator or monitor while any of its members is still working (check team_list), even when the coordinator reports the objective complete; stopping them once no member is working is fine.",
@@ -4975,15 +4974,14 @@ export function registerSubagents(
 			},
 			{ additionalProperties: false },
 		),
-		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_CREATE_KEYS, teamBriefingOf(agentDir()) !== "off" || (activeCtx !== undefined && agreedTeam(activeCtx, args) !== undefined)) as never,
+		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_CREATE_KEYS, true) as never,
 		async execute(_id, raw, signal, _update, ctx) {
 			context(ctx);
 			signal?.throwIfAborted();
-			const setting = teamBriefingOf(agentDir());
-			// A team that builds from an agreed list is briefed by its coordinator whatever the switch says, all at once with it off.
+			// Team briefing is standard; the normal setting decides how many briefs the coordinator writes now (§app.team-briefing/mode).
 			const agreed = agreedTeam(ctx, raw);
-			const briefing = agreed && setting === "off" ? "all" : setting;
-			const params = readTeamArgs(raw, TEAM_CREATE_KEYS, briefing !== "off") as Omit<typeof raw, "members"> & { members: MemberList };
+			const briefing = teamBriefingMode(agentDir());
+			const params = readTeamArgs(raw, TEAM_CREATE_KEYS, true) as Omit<typeof raw, "members"> & { members: MemberList };
 			// Every team gets Sova's coordinator and monitor, on the settings read now (or the chat's own model).
 			const storeDefaults = params.defaults ?? {};
 			const subagentsForTeam = subagentsNow(ctx);
@@ -5059,7 +5057,7 @@ export function registerSubagents(
 			{ additionalProperties: false },
 		),
 		// Permissive: whether a member may be taskless is the team's recorded mode (§app.team-briefing/mode), which
-		// only prepareAdd can read, so a call is never refused here for the switch's value now.
+		// only prepareAdd can read, so a call is never refused here for the setting's value now.
 		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_ADD_KEYS, true) as never,
 		async execute(_id, raw, signal, _update, ctx) {
 			context(ctx);
@@ -5331,10 +5329,10 @@ export function registerSubagents(
 			`Objective: ${objective}`,
 			"",
 			"Plan and create a team for this objective with the team tools, then coordinate it:",
-			"- Use team_create with a short unique name, this objective, and members that each have one explicit unique role, its work kind, and declared ownedPaths for files they don't share (advisory coordination, not a lock); with Settings → Experimental's Team briefing on, no prompt — the team's coordinator writes each brief and starts it — and with it off, a self-contained prompt each. Extend later with team_add; inspect with team_list; steer or stop members with agent_steer/agent_kill by exact worker ID.",
+			"- Use team_create with a short unique name, this objective, and members that each have one explicit unique role, its work kind, and declared ownedPaths for files they don't share (advisory coordination, not a lock); no prompt — the team's coordinator writes each brief and starts it. Extend later with team_add; inspect with team_list; steer or stop members with agent_steer/agent_kill by exact worker ID.",
 			"- Obey the team tool descriptions, schemas and limits. All members share one filesystem; ownership does not protect files.",
 			`- ${TEAM_LIMITS}`,
-			"- Every team gets a coordinator and a monitor from Sova: plan only the members who do the work. Members message teammates with team_msg (this extension delivers it); their reports and team_ask questions go to the coordinator, and only the coordinator reaches you (its completion once no teammate is working, team_report messages, team-question messages: answer with agent_steer on that worker ID). Only the coordinator sees teammates' tasks: a member's prompt says who it works with and on what, and with Team briefing on the coordinator writes that into each brief from the roster. You remain the authority, and each member's final answer is its report.",
+			"- Every team gets a coordinator and a monitor from Sova: plan only the members who do the work. Members message teammates with team_msg (this extension delivers it); their reports and team_ask questions go to the coordinator, and only the coordinator reaches you (its completion once no teammate is working, team_report messages, team-question messages: answer with agent_steer on that worker ID). Only the coordinator sees teammates' tasks: a member's prompt says who it works with and on what, and the coordinator writes that into each brief from the roster. You remain the authority, and each member's final answer is its report.",
 			"- When you present the plan, report the models and their cost: each member runs on its work kind's model (below; a model you name for it wins; agent_models resolves exact IDs, including Claude's), and the team runs 2 more workers than you name (its coordinator and monitor), so small independent jobs are cheaper as separate workers with agent_spawn.",
 			...teamDefaultsPlanLines(ctx),
 			"Do not start the objective's work yourself before the team exists; the /team workspace and team_list show the roster.",

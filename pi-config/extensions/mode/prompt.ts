@@ -5,7 +5,6 @@ import { ALIGN_EAGERNESS_LABELS, ALIGN_STYLE_LABELS, type AlignEagerness, type A
 import { ALIGN_STYLE_PARAGRAPHS, ALIGN_TRIGGER_LEAD, ALIGN_TRIGGER_PARAGRAPHS, ALIGN_TRIGGER_SHARED, buildMinorPrompt, MINOR_MODES, promptedMinorModes, VIS_GUIDE_DIR, workerMinorModes, type AlignPromptOptions, type MinorMode } from "./minor.ts";
 import { agentSlotReason, routeAll, TURNED_OFF, usable, type ProfileRoute, type SlotRoute } from "./routing.ts";
 import { CREATE_INSTRUCTIONS } from "./create/guide.ts";
-import { teamBriefingOn } from "../subagents/briefing.ts";
 import { orchestrates, type Mode, type ModeState } from "./state.ts";
 import { WORKER_MODES_CAP, type ProjectModeRef, type ProjectModeSnapshot } from "./project-format.ts";
 import { foldToolNames } from "./slim-tools.ts";
@@ -56,9 +55,9 @@ function profileLine(route: ProfileRoute): string {
 const TEAM_KINDS = "Name a kind for every team member (planning, investigation, routine or complex), picked by these same rules; name a member model only when the user gave one. ";
 const TEAM_KINDS_OFF = "A team member's kind (kind: planning, investigation, routine or complex) is optional here: no profile routes it, and a member with no model runs on yours. ";
 
-/** Delegate's sentence on whose job a worker's prompt is, and the variant Settings → Experimental's team briefing switch
-    replaces it with (§app.teams/briefing): with it on, a team member starts with its role alone and its coordinator
-    writes its brief and starts it, so the chat writes no per-member prompt; a standalone worker keeps every part. */
+/** Delegate's sentence on whose job a worker's prompt is (§app.teams/briefing): team briefing is standard, so a team
+    member starts with its role alone and its coordinator writes its brief and starts it, while a standalone worker
+    keeps every part of its prompt. The old unbriefed sentence is kept for the proof of what changed. */
 export const WORKER_PROMPTS = "Worker prompts are self-contained: goal, files, conventions, verification, report-back.";
 export const WORKER_PROMPTS_BRIEFED = "Standalone workers' prompts are self-contained: goal, files, conventions, verification, report-back. A team member gets none from your hand: it starts with its role alone, and the team's coordinator writes each member's brief and starts it, so say what the team is for in the objective and leave each member's work to the coordinator.";
 
@@ -88,12 +87,10 @@ ${DELEGATE_PROFILES.map((profile) => `- ${DELEGATE_PROFILE_INFO[profile].label} 
 
 /**
  * The delegate block. No routes (the chat has no helper profile) names the kinds and keeps workers on the chat's own model.
- * `teamBriefing` is Settings → Experimental's team-briefing switch as it stands now, read here at each
- * composition (§app.teams/briefing): off, today's text word for word; on, the chat writes no team member
- * a prompt because its coordinator does. A caller may pass the value it has instead (a test, or a caller
- * that read the file once for several blocks).
+ * Team briefing is standard (§app.teams/briefing): a team member starts with its role alone and its coordinator
+ * writes its brief and starts it, so the chat writes no team member a prompt.
  */
-export function buildDelegatePrompt(routes: readonly ProfileRoute[], teamBriefing = teamBriefingOn()): string {
+export function buildDelegatePrompt(routes: readonly ProfileRoute[], teamBriefing = true): string {
 	if (routes.length === 0)
 		return DELEGATE_INSTRUCTIONS.replace("routed by the profiles below", "on this chat's own model unless there is a reason to name another")
 			.replace("Profiles — pass the backend, model and effort exactly as written:\n{PROFILES}", DELEGATE_OFF_KINDS)
@@ -113,9 +110,9 @@ export function buildDelegatePrompt(routes: readonly ProfileRoute[], teamBriefin
 export const PLANNER_VISUALS_PARAGRAPH = `Drawings: where a picture explains faster than words (a wireframe for a simple screen or a flow across screens; an html prototype for a screen beyond a simple one; a flow, state or steps for a change in behaviour), give that question, or the alignment, a "visual", at most 3 in all. In the Project manager writing style never use the code, tree or layers kinds. Before drawing a kind, read shared.md and <kind>.md in ${VIS_GUIDE_DIR} and use only that syntax.`;
 
 /**
- * The sentence a main chat gets in place of the bridge's "give implementation workers the decided questions" clause while
- * Settings → Experimental hands its plan to its workers (§chat.alignment/worker-handoff): every worker it starts already
- * carries the plan, so the chat says what to do instead of copying the plan into each brief, where a decision can drop out.
+ * The sentence a main chat gets in place of the bridge's "give implementation workers the decided questions" clause
+ * (§chat.alignment/worker-handoff): every worker it starts already carries the plan, so the chat says what to do
+ * instead of copying the plan into each brief, where a decision can drop out.
  */
 export const WORKER_CARD_PARAGRAPH = `Your workers are handed the plan you are implementing, with the decisions, the steps, the technical notes and the findings. Say what to do in each brief instead of copying the plan into it: a plan retyped by hand can lose a decision, and the worker would then carry it twice.`;
 
@@ -125,14 +122,13 @@ export const WORKER_CARD_PARAGRAPH = `Your workers are handed the plan you are i
  * relays a planning worker's report as a freeform plan. The planning worker's whole hand-off is said
  * here, once. `visuals` (the chat's, fixed at its start): the file schema carries `visual`, and the
  * worker's prompt gets the drawing paragraph, so the import brings the drawings with it. `workerCard`
- * (the Experimental switch, §chat.alignment/worker-handoff): its workers are handed the plan themselves, so
- * the clause that told the chat to give implementation workers the decided questions is superseded by
- * WORKER_CARD_PARAGRAPH.
+ * (§chat.alignment/worker-handoff): its workers are handed the plan themselves, so the clause that told the
+ * chat to give implementation workers the decided questions is superseded by WORKER_CARD_PARAGRAPH.
  */
-export function buildDelegateAlignBridge(visuals = false, workerCard = false): string {
+export function buildDelegateAlignBridge(visuals = false, workerCard = true): string {
 	const draw = visuals ? ` Visuals are on: also copy this paragraph word for word into its prompt:\n\n${PLANNER_VISUALS_PARAGRAPH}` : "";
-	// The one clause the switch supersedes: with it on, the workers are handed the plan themselves, and the chat is told
-	// so here, in the clause's place (WORKER_CARD_PARAGRAPH), so it says what to do instead of copying the plan.
+	// The clause the plan hand-off supersedes: the workers are handed the plan themselves, and the chat is told so
+	// here, in the clause's place (WORKER_CARD_PARAGRAPH), so it says what to do instead of copying the plan.
 	const handout = ` ${workerCard ? WORKER_CARD_PARAGRAPH : "Give implementation workers the decided questions (align get)."}`;
 	// When an alignment opens is said once, in the align block. The hand-off keeps the words whose cutting made the chat
 	// dig before it spawned: the shared folder every worker has, and that the planning worker does the investigating.
@@ -176,17 +172,17 @@ export function composePrompt(
 	align?: AlignPromptOptions,
 	/** The head's project mode blocks (their saved copies' text), in turn-on order: after every built-in. */
 	projectBlocks: readonly string[] = [],
-	/** Settings → Experimental hands the plan to this chat's workers (§chat.alignment/worker-handoff): the chat is told
-	    once, in the bridge in a Delegate+align chat, else in WORKER_CARD_PARAGRAPH. Off: today's bytes, untouched. */
-	workerCard = false,
-	/** Settings → Experimental's team-briefing switch as it stands now (§app.teams/briefing), read here unless passed. */
-	teamBriefing = teamBriefingOn(),
+	/** This chat hands the plan to its workers (§chat.alignment/worker-handoff): standard, so the chat is told once,
+	    in the bridge in a Delegate+align chat, else in WORKER_CARD_PARAGRAPH. */
+	workerCard = true,
+	/** Team briefing is standard (§app.teams/briefing): the Delegate block uses the briefed sentence. */
+	teamBriefing = true,
 	/** The spec block's agreed-list paragraph (SPEC_AGREED_PARAGRAPH). False only where the chat's tools run on another
 	    machine: Sova can't read its draft there (§tools/spec-agreed). */
 	agreedList = true,
 ): string | undefined {
 	const blocks: string[] = [];
-	// The switch's sentence, said once: the align bridge carries it in a Delegate chat, in place of its own clause.
+	// The plan hand-off's sentence, said once: the align bridge carries it in a Delegate chat, in place of its own clause.
 	const saidByBridge = orchestrates(state.mode) && state.minorModes.includes("align");
 	if (orchestrates(state.mode)) {
 		const delegate = buildDelegatePrompt(routes, teamBriefing);

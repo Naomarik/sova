@@ -8,7 +8,7 @@
 // Harness-neutral: the engine speaks ModePort (the runtime) and ModeCtx (one event's context), both in
 // port.ts; server/harness/pi/modes.ts wires pi's events to the methods below. The pure modules (state,
 // prompt, minor, align, routing, spec-guard, project-*) are the extension's own, imported, never copied,
-// so the old extension (the Experimental switch off) and this engine read and write the same formats.
+// so an older extension and this engine read and write the same formats.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -28,7 +28,6 @@ import {
   type AlignReviewPhase,
   type LegacyAlignDoc,
 } from "../../pi-config/extensions/mode/align.ts";
-import { alignWorkerCardOn } from "../../pi-config/extensions/mode/align-worker-card.ts";
 import type { AlignToolHost } from "../../pi-config/extensions/mode/align-tool.ts";
 import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { reviewStartText } from "../../pi-config/extensions/mode/review-prompt.ts";
@@ -358,10 +357,6 @@ export class ModeEngine {
   private specOn(): boolean {
     return hasMinor(this.active, "spec") && this.remoteTarget === undefined;
   }
-  /** Settings → Experimental's "Hand a chat's plan to its workers" as its file holds it now (off unless it says on). */
-  private workerCardOn(): boolean {
-    return alignWorkerCardOn(this.opts.agentDir);
-  }
   private censusOff(): boolean {
     return this.env.PI_SPEC_CENSUS_HOOK === "0";
   }
@@ -391,9 +386,9 @@ export class ModeEngine {
         });
     const projects = workerProjectModes(minors.length, copies);
     const prompt = composeWorkerPrompt(this.active, copies);
-    // The plan the chat hands its workers (§chat.alignment/worker-handoff): read from the Experimental switch's
-    // file at every publish, so a save reaches the next worker a chat starts. A worker hands nothing on.
-    const card = this.workerRole || !this.workerCardOn() ? undefined : workerCardText(this.alignDocs);
+    // The plan the chat hands its workers (§chat.alignment/worker-handoff): standard, read at every publish, so
+    // the next worker a chat starts carries it. A worker hands nothing on.
+    const card = this.workerRole ? undefined : workerCardText(this.alignDocs);
     const plan = card === undefined ? undefined : workerCardPlan(this.alignDocs);
     const event: ModeWorkerEvent = {
       version: 1,
@@ -508,8 +503,8 @@ export class ModeEngine {
       this.headMinors(),
       this.alignOptions(this.headStyle ?? now!.style, this.headEagerness ?? now!.eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
-      this.workerCardOn(),
-      undefined,
+      true,
+      true,
       this.remoteTarget === undefined,
     );
     return this.port.flag(REPLY_SHAPE_OFF_FLAG) === true ? blocks : withReplyShape(blocks);

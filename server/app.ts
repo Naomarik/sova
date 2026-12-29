@@ -142,6 +142,7 @@ import { delegateInfo, delegateOptions, saveDelegateSettings, type DelegateSourc
 import { subagentProfilesInfo, requireSubagentProfile, restoreReplacedProfiles, saveSubagentProfileDefault, saveSubagentProfiles } from "./subagent-profiles";
 import { saveSpecSettings, specInfo, specOptions } from "./spec-settings";
 import { saveTeamDefaults, teamDefaultsInfo, teamOptions } from "./team-defaults";
+import { saveTeamBriefingMode, teamBriefingModeInfo } from "./briefing-mode";
 import { providerLimitsInfo, providerWaiting, saveProviderLimits } from "./provider-limits";
 import { modelInstructionsInfo, saveModelInstructions } from "./model-instructions";
 import { modelDenial, readModelPolicy, writeModelPolicy } from "./model-policy";
@@ -1459,27 +1460,37 @@ export function buildApp(deps: AppDeps) {
   // The playbooks catalog with each schedule's state, and the schedules' routes (server/schedule-routes.ts).
   registerScheduleRoutes(app);
 
-  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and Experimental's switches,
-  // and the Team briefing switch and mode, whose value lives in the subagents extension's own file at the agent dir
-  // root (pi-config/extensions/subagents/briefing.ts) and is read here for the screen. GET reads the stored values,
-  // PUT replaces the known ones it carries and ignores the rest.
+  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and Experimental's switch.
+  // GET reads the stored values, PUT replaces the known ones it carries and ignores the rest (retired keys an older
+  // page names included).
   app.get("/api/settings", (c) => c.json(readWebSettings()));
   app.put("/api/settings", async (c) => {
     let body: unknown;
     try {
       body = await c.req.json();
     } catch {
-      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... }, storage?: { ... }, teamBriefing?: { ... } }" }, 400);
+      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... }, storage?: { ... } }" }, 400);
     }
     const wasAntigravity = webInForce()["experimental.antigravity"].value;
     const result = writeWebSettings(body);
     // Antigravity (Google) turned on asks agy at once (and lists its models); turned off drops them from every list.
-    // Read from the file: a save that failed part way (`partial`) may still have written it.
     const antigravity = webInForce()["experimental.antigravity"].value;
     if (antigravity !== wasAntigravity) void antigravitySwitched(antigravity);
-    // `partial`: the rest of the save was written and the plan hand-off's own file refused its key.
-    if ("error" in result) return c.json({ error: result.error, ...(result.partial ? { partial: true } : {}) }, 400);
+    if ("error" in result) return c.json({ error: result.error }, 400);
     return c.json(result);
+  });
+  // Settings → General's How the coordinator briefs (team-briefing-mode.json, server/briefing-mode.ts): a normal
+  // setting read by the subagents extension when a team is created.
+  app.get("/api/settings/team-briefing-mode", (c) => c.json(teamBriefingModeInfo()));
+  app.put("/api/settings/team-briefing-mode", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: 'Expected JSON body { mode: "all" | "one" }' }, 400);
+    }
+    const result = saveTeamBriefingMode(body);
+    return "error" in result ? c.json({ error: result.error }, 400) : c.json(result);
   });
 
   // Settings → Accounts → Antigravity (server/antigravity/status.ts): what agy answers about itself and the plan's

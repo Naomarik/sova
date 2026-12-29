@@ -66,12 +66,13 @@ function commit(store: TeamStore, name: string, roles: string[], firstWorker = 1
 }
 const running: WorkerObservation = { status: "running", processAlive: true, settled: false, finished: false };
 
-test("a task is required unless the briefing switch is on; a role alone is then a member waiting for its brief (§app.teams/briefing)", () => {
-	// readTeamArgs runs before pi's schema, so this is the refusal a taskless call gets with the switch off.
+test("a task is optional on a new team: a role alone is a member waiting for its brief (§app.teams/briefing)", () => {
+	// readTeamArgs runs before pi's schema: a taskless member is taken, only a blank role is refused.
+	const taskless = checkTeamKeys([{ role: "dev" }], undefined, true) as Record<string, unknown>[];
+	assert.deepEqual(taskless, [{ role: "dev" }], "a member may be named with its role alone");
+	// The old strict call (roleOnly false) keeps its refusal, as a caller that asks for a task per member reads it.
 	assert.throws(() => checkTeamKeys([{ role: "dev" }], undefined, false), /has no prompt: give every member its own task/);
 	assert.throws(() => checkTeamKeys([{ role: "dev" }], undefined, false), /members\[0\] \(dev\)/);
-	const taskless = checkTeamKeys([{ role: "dev" }], undefined, true) as Record<string, unknown>[];
-	assert.deepEqual(taskless, [{ role: "dev" }], "with the switch on, a member may be named with its role alone");
 	// A member with a task keeps it, in both modes.
 	assert.deepEqual(checkTeamKeys([{ role: "dev", prompt: "build" }], undefined, true), [{ role: "dev", prompt: "build" }]);
 });
@@ -104,7 +105,7 @@ test("a team created with the switch off refuses a taskless team_add naming its 
 	// The switch is on now; the team's mode is not, and the refusal says so rather than guessing.
 	assert.throws(
 		() => addTo(store, "Old", [{ role: "qa", prompt: "" }]),
-		/Task for qa must not be blank: this team started with Team briefing off; give the member its own task, or create a team with the switch on\./,
+		/Task for qa must not be blank: this team was created without team briefing; give the member its own task\./,
 	);
 	assert.equal(store.find("Old").members.length, before, "no member was added");
 	// A task is still taken, as it always was.
@@ -231,7 +232,6 @@ test("create validation: labels, roles, paths, objective, uniqueness and limits"
 		[{ ...ok, objective: "a\u0000" }, /control/],
 		[{ ...ok, members: [{ role: "Dev", prompt: "t" }, { role: " dev ", prompt: "t" }] }, /Duplicate role/],
 		[{ ...ok, members: [{ role: "ag_01", prompt: "t" }] }, /looks like a worker ID/],
-		[{ ...ok, members: [{ role: "a", prompt: "  " }] }, /Task for a must not be blank/],
 		[{ ...ok, members: [{ role: "a", prompt: "t", ownedPaths: [" "] }] }, /blank entries/],
 		[{ ...ok, members: [{ role: "a", prompt: "t", ownedPaths: ["a\nb"] }] }, /one line/],
 		[{ ...ok, members: [{ role: "a", prompt: "t", ownedPaths: Array.from({ length: 33 }, (_, i) => `p${i}`) }] }, /exceeds 32/],
@@ -827,7 +827,7 @@ test("a team keeps the mode it was created with: the record carries it, and team
 	added.release();
 	// A team created with the switch off keeps today's rule, whatever the setting says now.
 	const today = new TeamStore();
-	const offPrepared = createIn(today, { name: "Today", objective: "obj", members: [{ role: "dev", prompt: "Do it." }] });
+	const offPrepared = createIn(today, { name: "Today", objective: "obj", members: [{ role: "dev", prompt: "Do it." }], briefing: "off" });
 	const offMembers = offPrepared.members.map((m, i) => member(i + 1, { role: m.role, ...(m.duty ? { duty: m.duty, orchestrator: true } : {}) }));
 	const offEntry = { type: "custom", customType: TEAM_ENTRY_TYPE, data: today.createEntry(offPrepared, 1, offMembers) };
 	today.commitCreate(offPrepared, 1, offMembers);
@@ -837,7 +837,7 @@ test("a team keeps the mode it was created with: the record carries it, and team
 	assert.equal(again.adoptHistoryTeam(offPrepared.teamId), true);
 	assert.throws(
 		() => again.prepareAdd(offPrepared.teamId, [{ role: "qa", prompt: "" }], undefined, defaultTeamDefaults()),
-		/Task for qa must not be blank: this team started with Team briefing off/,
+		/Task for qa must not be blank: this team was created without team briefing/,
 		"a team created with the switch off still needs a task per member",
 	);
 });

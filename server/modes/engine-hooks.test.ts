@@ -5,7 +5,7 @@
 // project minor modes (the kept copy, the mid-chat note, removed and broken modes, the worker hand-off). Project
 // tools that run a program are engine-project-tools.integration.test.ts's; the other rules, engine-rules.test.ts's.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -16,7 +16,6 @@ const { ALIGN_NUDGE_MESSAGE } = await import("../../pi-config/extensions/mode/al
 const { MODE_NOTE_TYPE } = await import("../../pi-config/extensions/mode/state.ts");
 const { PROJECT_SNAPSHOT_TYPE } = await import("../../pi-config/extensions/mode/project-format.ts");
 const { SPEC_AGREED_PARAGRAPH } = await import("../../pi-config/extensions/mode/prompt.ts");
-const { readAlignWorkerCard } = await import("../../pi-config/extensions/mode/align-worker-card.ts");
 
 const lastActive = (entries: Entry[]) => (entries.filter((e) => e.customType === "mode").at(-1)?.data as { active?: { mode: string; lastMode?: string } }).active;
 
@@ -371,10 +370,6 @@ test("the agreed list's paragraph (§tools.spec-agreed/every-spec-chat): a chat 
 
 // ── Hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────────────────────────────
 
-/** The Experimental switch, where the engine reads it: `<agent dir>/align-worker-card.json`. */
-const workerCardFile = () => join(agentDir, "align-worker-card.json");
-const setWorkerCard = (on: boolean) => writeFileSync(workerCardFile(), JSON.stringify({ version: 1, on }));
-
 /** An alignment agreed and set implementing, as the chat's tool records it: two questions, both answered. */
 async function agreedPlan(p: ReturnType<typeof fakePi>) {
   const align = p.tools.get("align")!;
@@ -383,26 +378,10 @@ async function agreedPlan(p: ReturnType<typeof fakePi>) {
   await run([{ op: "accept_all" }, { op: "status", to: "implementing" }]);
 }
 
-test("worker card: with the switch off, an implementing alignment leaves the worker event exactly as today — no card, no plan, no prompt", async () => {
-  const p = fakePi([]);
-  await p.start();
-  await p.mode("align on");
-  await agreedPlan(p);
-  assert.equal(readAlignWorkerCard(agentDir).state, "absent", "no file at all");
-  assert.deepEqual(p.workerEvents.at(-1), { version: 1, minorModes: [] }, "today's event, byte for byte");
-  setWorkerCard(false);
-  try {
-    // A saved off is off too: the next align call republishes, and nothing is added.
-    const align = p.tools.get("align")!;
-    await align.execute("c", { ops: [{ op: "edit_doc", title: "Export settings" }] }, undefined, undefined, p.ctx);
-    assert.deepEqual(p.workerEvents.at(-1), { version: 1, minorModes: [] }, "off: today's event, byte for byte");
-  } finally {
-    rmSync(workerCardFile(), { force: true });
-  }
-});
-
-test("worker card: with it on, the plan rides the worker event — a card-only chat publishes it with an empty mode list, and the row's mark names the alignment", async () => {
-  setWorkerCard(true);
+test("worker card is standard: an implementing alignment rides every worker event (card and plan, no switch), and an old saved off is ignored and left on disk", async () => {
+  // An old Experimental file saying off never turns the hand-off off; it is ignored and left byte for byte.
+  const oldFile = join(agentDir, "align-worker-card.json");
+  writeFileSync(oldFile, JSON.stringify({ version: 1, on: false }));
   try {
     const p = fakePi([]);
     await p.start();
@@ -416,14 +395,27 @@ test("worker card: with it on, the plan rides the worker event — a card-only c
     assert.ok(card.includes("- q1 Format: CSV"), "the decision, not the option list");
     assert.ok(!card.includes("JSON") && !card.includes("too slow"), "never an option or a turned-down alternative");
     assert.deepEqual(last.plan, { id: "al_1", title: "Export settings" }, "the row's mark names the plan");
+    assert.equal(readFileSync(oldFile, "utf8"), JSON.stringify({ version: 1, on: false }), "the old file is untouched");
   } finally {
-    rmSync(workerCardFile(), { force: true });
+    rmSync(oldFile, { force: true });
   }
 });
 
+test("worker card: an align call republishes the card for the next worker, and a chat with no plan publishes none", async () => {
+  const p = fakePi([]);
+  await p.start();
+  await p.mode("align on");
+  assert.deepEqual(p.workerEvents.at(-1), { version: 1, minorModes: [] }, "no plan: the event is today's bytes");
+  await agreedPlan(p);
+  const align = p.tools.get("align")!;
+  await align.execute("c", { ops: [{ op: "edit_doc", title: "Export settings" }] }, undefined, undefined, p.ctx);
+  const last = p.workerEvents.at(-1) as { card?: string; plan?: { id: string } };
+  assert.ok(last.card?.includes('## al_1 "Export settings"'), "the next event carries the updated plan");
+  assert.deepEqual(last.plan, { id: "al_1", title: "Export settings" });
+});
+
 test("worker card: with spec on, the mode text and the plan are both there (the worker joins them); a restored chat publishes the card at session start", async () => {
-  setWorkerCard(true);
-  try {
+  {
     const entries: Entry[] = [];
     const a = fakePi(entries);
     await a.start();
@@ -435,13 +427,10 @@ test("worker card: with spec on, the mode text and the plan are both there (the 
     assert.ok(last.prompt?.length, "the spec block, as today");
     assert.ok(last.card?.startsWith("# The plan this chat is implementing"), "and the plan beside it");
 
-  } finally {
-    rmSync(workerCardFile(), { force: true });
   }
 });
 
 test("worker card: a chat opened on a branch that already holds an implementing alignment publishes the card at session start, before any prompt", async () => {
-  setWorkerCard(true);
   const AT = "2026-09-28T10:00:00.000Z";
   // What the chat's branch holds: the tool result that agreed and set this alignment implementing.
   const doc = {
@@ -451,20 +440,17 @@ test("worker card: a chat opened on a branch that already holds an implementing 
     phase: "implementing", next: { f: 0, a: 0, x: 0, q: 1 }, rev: 2, createdAt: AT, updatedAt: AT,
   };
   const entries: Entry[] = [{ type: "message", message: { role: "toolResult", toolName: "align", details: { v: 1, doc, changes: [], line: "q1 decided" } } }];
-  try {
+  {
     const p = fakePi(entries);
     await p.start("resume");
     const atStart = p.workerEvents.at(-1) as { card?: string; plan?: { id: string } };
     assert.ok(atStart.card?.includes('## al_1 "Export settings"'), `restored at session start: ${atStart.card}`);
     assert.deepEqual(atStart.plan, { id: "al_1", title: "Export settings" }, "and its mark");
-  } finally {
-    rmSync(workerCardFile(), { force: true });
   }
 });
 
 test("worker card: a worker's own engine publishes no card, whatever its branch holds", async () => {
-  setWorkerCard(true);
-  try {
+  {
     const entries: Entry[] = [];
     const parent = fakePi(entries);
     await parent.start();
@@ -475,8 +461,6 @@ test("worker card: a worker's own engine publishes no card, whatever its branch 
     const last = worker.workerEvents.at(-1) as { card?: string; plan?: unknown };
     assert.equal(last.card, undefined, "a worker hands nothing on");
     assert.equal(last.plan, undefined);
-  } finally {
-    rmSync(workerCardFile(), { force: true });
   }
 });
 

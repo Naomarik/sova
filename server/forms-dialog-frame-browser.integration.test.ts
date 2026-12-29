@@ -894,12 +894,12 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
 
   test("the find box reads the facts it guards entries with when it opens", async () => {
     await page.setViewportSize({ width: 900, height: 500 });
-    let briefing = true;
+    let meshOn = true;
     let counting = false;
-    const hits = { settings: 0, cpu: 0, decisions: 0 };
+    const hits = { cpu: 0, decisions: 0, links: 0, mesh: 0, meshSettings: 0, voice: 0 };
     const seenRequests: string[] = [];
     const onReq = (r: import("playwright-core").Request) => {
-      if (r.url().includes("/api/settings")) seenRequests.push(r.url().replace(s.base, ""));
+      if (r.url().includes("/api/")) seenRequests.push(r.url().replace(s.base, ""));
     };
     page.on("request", onReq);
     // Registered before the page loads, so every request is routed (never served from the page's cache); before the
@@ -910,34 +910,37 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
         hits[key]++;
         await route.fulfill({ json: body() });
       });
-    await answer(/\/api\/settings$/, "settings", () => ({ teamBriefing: { on: briefing } }));
     await answer(/\/api\/settings\/agent-cpu$/, "cpu", () => ({ available: true }));
     await answer(/\/api\/settings\/decisions$/, "decisions", () => ({ settings: {}, defaults: {}, key: { present: true, last4: "abcd", source: "file", status: "ok" } }));
+    await answer(/\/api\/public-links$/, "links", () => ({ file: { route: "quick" } }));
+    await answer(/\/api\/mesh$/, "mesh", () => ({ peers: meshOn ? [{ id: "peer", label: "peer" }] : [] }));
+    await answer(/\/api\/mesh\/settings$/, "meshSettings", () => ({ sync: { logins: true } }));
+    await answer(/\/api\/voice(\?|$)/, "voice", () => ({ state: "ready" }));
     try {
       await open("general");
       await page.locator("#settings-panel-general").getByText("Chat homes").waitFor({ timeout: 15_000 }); // General's own reads settled
       await page.waitForLoadState("networkidle");
-      assert.deepEqual(hits, { settings: 0, cpu: 0, decisions: 0 }, "facts were read before the box opened");
+      assert.deepEqual(hits, { cpu: 0, decisions: 0, links: 0, mesh: 0, meshSettings: 0, voice: 0 }, "facts were read before the box opened");
       counting = true;
       await page.keyboard.press("/");
       const box = page.locator("#settings-find-q");
       await box.waitFor({ timeout: 10_000 });
-      await until("all three facts are read when the box opens", async () => hits.settings === 1 && hits.cpu === 1 && hits.decisions === 1, 10_000, async () => `${JSON.stringify(hits)} requests ${JSON.stringify(seenRequests)} state ${JSON.stringify(await page.evaluate(() => ({ active: (document.activeElement as HTMLElement | null)?.id || (document.activeElement as HTMLElement | null)?.tagName, hidden: document.getElementById("settings-find")?.hasAttribute("hidden"), boxVisible: !!document.getElementById("settings-find-q")?.getClientRects().length })))}`);
-      await box.fill("How the coordinator briefs");
+      await until("all six facts are read when the box opens", async () => Object.values(hits).every((n) => n === 1), 10_000, async () => `${JSON.stringify(hits)} requests ${JSON.stringify(seenRequests)} state ${JSON.stringify(await page.evaluate(() => ({ active: (document.activeElement as HTMLElement | null)?.id || (document.activeElement as HTMLElement | null)?.tagName, hidden: document.getElementById("settings-find")?.hasAttribute("hidden"), boxVisible: !!document.getElementById("settings-find-q")?.getClientRects().length })))}`);
+      await box.fill("Sync subscriptions");
       const options = page.locator(".settings-find-option");
-      await until("the guarded setting is listed while Team briefing is on", async () => (await options.count()) === 1, 10_000, async () => `${await options.count()} hits; ${await page.locator(".settings-find-foot").textContent()}`);
-      assert.match((await options.first().textContent()) ?? "", /How the coordinator briefs/);
+      await until("the guarded setting is listed while the mesh is on and Logins sync", async () => (await options.count()) === 1, 10_000, async () => `${await options.count()} hits; ${await page.locator(".settings-find-foot").textContent()}`);
+      assert.match((await options.first().textContent()) ?? "", /Sync subscriptions/);
       await page.keyboard.press("Escape");
       await until("the box closes", async () => !(await box.isVisible()), 5_000);
-      briefing = false;
+      meshOn = false;
       await page.keyboard.press("/");
       await box.waitFor({ timeout: 10_000 });
-      await until("the facts are read again on the next open", async () => hits.settings === 2 && hits.cpu === 2 && hits.decisions === 2, 10_000, async () => JSON.stringify(hits));
-      await box.fill("How the coordinator briefs");
-      await until("nothing matches while Team briefing is off", async () => /Nothing matches/.test((await page.locator(".settings-find-foot").textContent()) ?? ""), 10_000, async () => (await page.locator(".settings-find-foot").textContent()) ?? "");
+      await until("the facts are read again on the next open", async () => Object.values(hits).every((n) => n === 2), 10_000, async () => JSON.stringify(hits));
+      await box.fill("Sync subscriptions");
+      await until("nothing matches while the mesh is off", async () => /Nothing matches/.test((await page.locator(".settings-find-foot").textContent()) ?? ""), 10_000, async () => (await page.locator(".settings-find-foot").textContent()) ?? "");
     } finally {
       page.off("request", onReq);
-      for (const p of [/\/api\/settings$/, /\/api\/settings\/agent-cpu$/, /\/api\/settings\/decisions$/]) await page.unroute(p);
+      for (const p of [/\/api\/settings\/agent-cpu$/, /\/api\/settings\/decisions$/, /\/api\/public-links$/, /\/api\/mesh$/, /\/api\/mesh\/settings$/, /\/api\/voice(\?|$)/]) await page.unroute(p);
     }
   });
 

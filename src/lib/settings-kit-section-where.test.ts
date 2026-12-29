@@ -21,14 +21,14 @@ const sectionStateFor = (items: readonly PageItem<Screen>[], world: { shown: (id
   sectionState({ id: "x", items } as never, world);
 
 test("item 21: a section's where is the one place every declared item with a where agrees on, else nothing", () => {
-  // experimental.antigravity: web (This host, synced with "settings"); team-briefing / briefing-mode: team-briefing (This computer, never synced).
+  // experimental.antigravity: web (This host, synced with "settings"); general.briefing-mode: team-briefing-mode (This computer, never synced).
   assert.deepEqual(sectionWhere([item({ row: "experimental.antigravity" })], never, decls), { word: "This host", place: "host", synced: false });
-  assert.deepEqual(sectionWhere([item({ row: "experimental.team-briefing" }), item({ row: "experimental.briefing-mode" })], never, decls), {
+  assert.deepEqual(sectionWhere([item({ row: "general.briefing-mode" })], never, decls), {
     word: "This computer",
     place: "computer",
     synced: false,
   });
-  assert.equal(sectionWhere([item({ row: "experimental.antigravity" }), item({ row: "experimental.team-briefing" })], never, decls), undefined, "two places don't agree");
+  assert.equal(sectionWhere([item({ row: "experimental.antigravity" }), item({ row: "general.briefing-mode" })], never, decls), undefined, "two places don't agree");
   // A probe fact that declares its where counts; one without is left out; no item with one answers nothing.
   assert.deepEqual(sectionWhere([item({ fact: "search.sources" })], never, decls), { word: "This host", place: "host", synced: false });
   assert.equal(sectionWhere([item({ fact: "accounts.claude-cli" })], never, decls), undefined);
@@ -47,18 +47,18 @@ test("item 21: a section's where is the one place every declared item with a whe
 
 test("item 21: a group's where counts its switch head and its body; a tag equal to the screen head's place is omitted", () => {
   assert.deepEqual(groupWhere("experimental.antigravity", [], never, decls), { word: "This host", place: "host", synced: false });
-  assert.deepEqual(groupWhere("experimental.team-briefing", [item({ row: "experimental.briefing-mode" })], never, decls), {
+  assert.deepEqual(groupWhere("general.briefing-mode", [item({ row: "alignment.style" })], never, decls), {
     word: "This computer",
     place: "computer",
     synced: false,
   });
-  assert.equal(groupWhere("experimental.team-briefing", [item({ row: "experimental.antigravity" })], never, decls), undefined, "the head and body disagree");
+  assert.equal(groupWhere("general.briefing-mode", [item({ row: "experimental.antigravity" })], never, decls), undefined, "the head and body disagree");
   assert.deepEqual(groupWhere(undefined, [item({ row: "experimental.antigravity" })], never, decls), { word: "This host", place: "host", synced: false });
   const head = (screen: Screen) => screenScope(screen, never, settingsList()).where;
-  // Experimental mixes places: no head where, so its tags show. Search's head says This host, so a section saying the same adds nothing.
-  assert.equal(head("experimental"), undefined);
+  // Experimental's one store is on this host, so its head says This host and a tag saying the same adds nothing.
   const host = { word: "This host", place: "host", synced: false } as const;
-  assert.equal(visibleWhere(host, head("experimental")), host);
+  assert.deepEqual(head("experimental"), host);
+  assert.equal(visibleWhere(host, head("experimental")), undefined);
   assert.equal(head("search")?.place, "host");
   assert.equal(visibleWhere(host, head("search")), undefined);
   assert.deepEqual(visibleWhere({ word: "This computer", place: "computer", synced: false }, head("search")), { word: "This computer", place: "computer", synced: false });
@@ -68,13 +68,13 @@ test("item 21: a group's where counts its switch head and its body; a tag equal 
 });
 
 test("item 21: a { switch } group's head counts as one of the section's declared items, for its state, forms and the find box", () => {
-  const items = [{ group: { switch: "experimental.team-briefing" }, items: [{ row: "experimental.briefing-mode" }] }] as unknown as PageItem<Screen>[];
-  assert.deepEqual(sectionIds(items), ["experimental.team-briefing", "experimental.briefing-mode"]);
-  assert.deepEqual(sectionShape({ id: "features", items } as never).items, [{ ids: ["experimental.team-briefing"] }, { ids: ["experimental.briefing-mode"] }]);
+  const items = [{ group: { switch: "general.chat-homes" }, items: [{ row: "general.briefing-mode" }] }] as unknown as PageItem<Screen>[];
+  assert.deepEqual(sectionIds(items), ["general.chat-homes", "general.briefing-mode"]);
+  assert.deepEqual(sectionShape({ id: "features", items } as never).items, [{ ids: ["general.chat-homes"] }, { ids: ["general.briefing-mode"] }]);
   // The section's state sees both: only the head shown keeps it, only the body shown keeps it, neither hides it.
   const world = (shown: readonly string[]) => ({ shown: (id: string) => shown.includes(id), unavailable: () => null });
-  assert.deepEqual(sectionStateFor(items, world(["experimental.team-briefing"])), {});
-  assert.deepEqual(sectionStateFor(items, world(["experimental.briefing-mode"])), {});
+  assert.deepEqual(sectionStateFor(items, world(["general.chat-homes"])), {});
+  assert.deepEqual(sectionStateFor(items, world(["general.briefing-mode"])), {});
   assert.deepEqual(sectionStateFor(items, world([])), { hidden: { because: "Not shown now." } });
 });
 

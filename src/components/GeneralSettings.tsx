@@ -8,7 +8,7 @@ import { GENERAL } from "../../shared/settings/general";
 import type { WholeRule } from "../../shared/form-rules";
 import type { Action } from "../../shared/settings/declare";
 import { BRANCH_PART, GENERAL_FORM_OPTIONS, GENERAL_WORDS, releaseTagChoices, TAG_PART } from "../lib/settings-forms/general";
-import { agentCpuForm, browserForm, chatHomesForm, contextForm, updatesForm } from "../lib/general-draft";
+import { agentCpuForm, browserForm, chatHomesForm, contextForm, teamBriefingForm, updatesForm } from "../lib/general-draft";
 import { agentCpuInfo } from "../lib/general-state";
 import { coresWord, driftLine, firstCeiling, MERGE_QUEUE_HINT } from "../lib/agent-cpu";
 import { cancelChatsFolderMove, moveChatsFolder, previewChatsFolder } from "../lib/api";
@@ -1272,7 +1272,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
   };
 }
 
-const SCREEN = screenOver([updatesForm, browserForm, chatHomesForm, contextForm, agentCpuForm], pageTransport);
+const SCREEN = screenOver([updatesForm, browserForm, chatHomesForm, contextForm, teamBriefingForm, agentCpuForm], pageTransport);
 
 /** General's own parts, by the page's view names. */
 export const GENERAL_VIEWS = SCREEN.views;
@@ -1283,9 +1283,10 @@ export const GENERAL_ACTIONS = SCREEN.actions;
 
 /**
  * Settings → General (tab id `general`, §app.settings-dialog/general): this browser's preferences, this host's
- * new-chat settings, chats folder and CPU ceiling, its server and its updates. Drawn by the Settings kit from its
- * page (src/lib/settings-pages/general.ts) over its five forms (general-draft.ts): four immediate and Updates staged
- * ("Updates" in the footer), so every control is a kit row over a field binding. Read when the tab opens.
+ * new-chat settings, chats folder, team briefing mode and CPU ceiling, its server and its updates. Drawn by the
+ * Settings kit from its page (src/lib/settings-pages/general.ts) over its six forms (general-draft.ts): four
+ * immediate and Updates and How the coordinator briefs staged, so every control is a kit row over a field binding.
+ * Read when the tab opens.
  */
 /**
  * What opening the screen reads: today's own five reads (Updates, Sova's settings, context-approval, agents' CPU, and
@@ -1298,6 +1299,7 @@ export function openGeneral(): () => void {
   void browserForm.load();
   void chatHomesForm.load();
   void contextForm.load();
+  void teamBriefingForm.load();
   void agentCpuForm.load();
   let gone = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1337,7 +1339,7 @@ export function GeneralPanel() {
   return (
     <PageView
       page={PAGE}
-      forms={[updatesForm, browserForm, chatHomesForm, contextForm, agentCpuForm]}
+      forms={[updatesForm, browserForm, chatHomesForm, contextForm, teamBriefingForm, agentCpuForm]}
       words={GENERAL_WORDS}
       views={GENERAL_VIEWS}
       editors={GENERAL_EDITORS}

@@ -23,7 +23,7 @@ import {
 import { alignFileSchema } from "./align.ts";
 import { ALIGN_INSTRUCTIONS, ALIGN_STYLE_PARAGRAPHS, ALIGN_TRIGGER_PARAGRAPHS, ALIGN_TRIGGER_SHARED, ALIGN_VISUALS_PARAGRAPH, alignInstructions, buildAlignPrompt, buildMinorPrompt, VIS_GUIDE_DIR, visToolsWanted } from "./minor.ts";
 import { alignCompactDescription } from "./align-slim.ts";
-import { buildAlignEagernessNote, buildAlignStyleNote, buildDelegateAlignBridge, buildModeNote, composePrompt, DEFAULT_ROUTES, DELEGATE_ALIGN_BRIDGE, PLANNER_VISUALS_PARAGRAPH } from "./prompt.ts";
+import { buildAlignEagernessNote, buildAlignStyleNote, buildDelegateAlignBridge, buildModeNote, composePrompt, DEFAULT_ROUTES, DELEGATE_ALIGN_BRIDGE, PLANNER_VISUALS_PARAGRAPH, WORKER_CARD_PARAGRAPH } from "./prompt.ts";
 import { MODE_NOTE_TYPE, restoreHead } from "./state.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "align-settings-"));
@@ -235,9 +235,9 @@ test("the paragraphs: Technical (\"default\") adds no text; Simplified and Proje
 
 test("composePrompt: the head's align block carries the style and Visuals; the Delegate bridge follows Visuals, never the style", () => {
 	const align = { mode: "normal" as const, strict: false, minorModes: ["align" as const] };
-	assert.equal(composePrompt(align, DEFAULT_ROUTES), ALIGN_INSTRUCTIONS, "no options: today");
-	assert.equal(composePrompt(align, DEFAULT_ROUTES, null, align.minorModes, { style: "default", visuals: false }), ALIGN_INSTRUCTIONS);
-	assert.equal(composePrompt(align, DEFAULT_ROUTES, null, align.minorModes, { style: "pm", visuals: false }), `${ALIGN_INSTRUCTIONS}\n\n${ALIGN_STYLE_PARAGRAPHS.pm}`);
+	assert.equal(composePrompt(align, DEFAULT_ROUTES), `${ALIGN_INSTRUCTIONS}\n\n${WORKER_CARD_PARAGRAPH}`, "no options: the align block then the plan hand-off sentence");
+	assert.equal(composePrompt(align, DEFAULT_ROUTES, null, align.minorModes, { style: "default", visuals: false }), `${ALIGN_INSTRUCTIONS}\n\n${WORKER_CARD_PARAGRAPH}`);
+	assert.equal(composePrompt(align, DEFAULT_ROUTES, null, align.minorModes, { style: "pm", visuals: false }), `${ALIGN_INSTRUCTIONS}\n\n${ALIGN_STYLE_PARAGRAPHS.pm}\n\n${WORKER_CARD_PARAGRAPH}`);
 	const delegate = { ...align, mode: "delegate" as const };
 	const bridgeOf = (options: { style: "default" | "simplified" | "pm"; visuals: boolean }) => {
 		const text = composePrompt(delegate, DEFAULT_ROUTES, null, delegate.minorModes, options)!;
@@ -264,8 +264,8 @@ test("composePrompt: the head's align block carries the style and Visuals; the D
 	assert.doesNotMatch(PLANNER_VISUALS_PARAGRAPH, /Writing style/, "its words never depend on the style");
 	assert.match(PLANNER_VISUALS_PARAGRAPH, /Project manager writing style never use the code, tree or layers kinds/);
 	assert.equal(PLANNER_VISUALS_PARAGRAPH.match(/Project manager/g)?.length, 1, "the ban sentence is its only style mention");
-	// Align off: no paragraph anywhere, whatever the style.
-	assert.equal(composePrompt({ ...align, minorModes: [] }, DEFAULT_ROUTES, null, [], { style: "pm", visuals: true }), undefined);
+	// Align off: no align paragraph anywhere, whatever the style (only the standard plan hand-off sentence).
+	assert.equal(composePrompt({ ...align, minorModes: [] }, DEFAULT_ROUTES, null, [], { style: "pm", visuals: true }), WORKER_CARD_PARAGRAPH);
 	// Align turned on by a note: the block it carries is written in the style now.
 	const note = buildModeNote([], ["align"], { head: [], guides: [] }, null, false, { style: "simplified", visuals: false })!;
 	assert.ok(note.text.endsWith(`${ALIGN_INSTRUCTIONS}\n\n${ALIGN_STYLE_PARAGRAPHS.simplified}`));

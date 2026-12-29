@@ -693,6 +693,13 @@ const GENERAL_SETTINGS = {
       ],
     },
   },
+  "general.briefing-mode": {
+    // Saved as its row saves it: PUT /api/settings/team-briefing-mode with the chosen word.
+    save: (v: "all" | "one", env) => env.request("/api/settings/team-briefing-mode", json("PUT", { mode: v })),
+    places: {
+      teams: { provenIn: "server/settings-proof/receiver-subagents-teams.test.ts", by: "pi-config/extensions/subagents/index.ts" },
+    },
+  },
   "general.worker-priority": {
     // Saved through the Create chat card's own writer (writeWorkerNice, what the workers.priority card's Apply calls), refusing what the declaration's rule refuses.
     values: [0, 14, 19],

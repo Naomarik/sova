@@ -58,8 +58,7 @@ import { sessionTitleInForce } from "../session-titles-settings";
 import { webInForce } from "../web-settings";
 import { searchInForce } from "../web/local-service";
 import { agentRoot, stateRoot } from "../state-root";
-import { teamBriefingInForce } from "../../pi-config/extensions/subagents/briefing.ts";
-import { alignWorkerCardInForce } from "../../pi-config/extensions/mode/align-worker-card.ts";
+import { briefingModeInForce } from "../../pi-config/extensions/subagents/briefing.ts";
 import { keyboardSetsInForce } from "../keybindings";
 
 export const READ_POINTS: ReadPoints = {
@@ -73,9 +72,8 @@ export const READ_POINTS: ReadPoints = {
   peers: { by: "server/mesh/peers.ts#meshInForce", read: () => meshInForce() },
   // Settings → Search's search-settings.json.
   "search-settings": { by: "server/web/local-service.ts#searchInForce", read: () => searchInForce() },
-  // The two files Settings → Experimental keeps beside the agent dir's root, each owned by the extension that reads it.
-  "team-briefing": { by: "pi-config/extensions/subagents/briefing.ts#teamBriefingInForce", read: (): InForceOf<"experimental.team-briefing" | "experimental.briefing-mode"> => teamBriefingInForce(agentRoot()) },
-  "align-worker-card": { by: "pi-config/extensions/mode/align-worker-card.ts#alignWorkerCardInForce", read: (): InForceOf<"experimental.plan-to-workers"> => alignWorkerCardInForce(agentRoot()) },
+  // Settings → General's How the coordinator briefs, owned by the subagents extension that reads it when a team is created.
+  "team-briefing-mode": { by: "pi-config/extensions/subagents/briefing.ts#briefingModeInForce", read: (): InForceOf<"general.briefing-mode"> => briefingModeInForce(agentRoot()) },
   // Every setting of decisions.json.
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
   // Where links open, this host's gateway, the Cloudflare Account and the ingress port: one fresh read of the file.

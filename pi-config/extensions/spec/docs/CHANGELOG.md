@@ -1597,6 +1597,35 @@ hashes are not on master; they are listed only to map old references.
   `§app.worker-restore/resume`, `§chat.sandbox/shared-folder`.
 - Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+**Team briefing and plan hand-off are standard; their Experimental switches retired** (branch `feat/spec-agreed`, al_3; not on master yet).
+
+- Goal: 1 (decide what we build before we build it) and 4 (code and spec agree after building). Team briefing is now
+  Sova's standard way every new team starts: members are created from their roles alone, wait for their coordinator's
+  brief and are started by it. One normal per-computer setting, **How the coordinator briefs** (Settings → General →
+  Teams; All at once by default, One at a time), is read when a team is created (`<agent dir>/team-briefing-mode.json`,
+  owned by the subagents extension). A team started before keeps the way it started (recorded One at a time, or a legacy
+  team recorded without briefing); an old `team-briefing.json` with `on: true` and `mode: "one"` carries over as the
+  setting's initial value, every other old file (`on: false` included) is ignored, and old files are never rewritten or
+  deleted. Plan hand-off is always on: a chat building an implementing alignment hands it to each worker it starts
+  (`workerCardText`, `workerCardPlan`, `workerCardHeldText`), and its own text carries `WORKER_CARD_PARAGRAPH` (in the
+  Delegate+align bridge's clause place) once; the old `align-worker-card.json` is ignored and left on disk. Settings →
+  Experimental keeps only Antigravity (Google); `GET /api/settings` stops returning `teamBriefing` and
+  `experimental.alignWorkerCard`, and `PUT /api/settings` drops old bodies' retired keys without error. The agreed-list
+  rule is the ordinary path (coordinator always divides and briefs). Chats and team tools no longer mention the switches;
+  prompts, tool descriptions, docs (`teams`, `align`, `spec` site pages; subagents/mode READMEs and overviews), the copy
+  deck and the shared recordings were updated.
+- §: added `§design.copy-deck/team-briefing-mode`; changed `§app/team-briefing`, `§app.team-briefing/switch`,
+  `§app.team-briefing/mode`, `§app/teams`, `§app.teams/briefing`, `§app.teams/requests`, `§app.teams/inbox-lifecycle`,
+  `§teams.defaults/coordinator`, `§teams.defaults/coordinator-assigns`, `§teams.defaults/member-kinds`,
+  `§teams.defaults/routing`, `§chat/alignment`, `§chat.alignment/worker-handoff`, `§chat.mode-menu/team-briefs`,
+  `§chat.mode-menu/workers`, `§app.settings-dialog`, `§app.settings-dialog/experimental`, `§app.settings-dialog/save-bar`,
+  `§app.claude-code-provider/always-on`, `§app.worker-restore/resume`, `§app.chat-processes/workers`,
+  `§app.subagents-pane/worker-status`, `§app.subagents-pane/transcript-states`, `§design.copy-deck/settings-experimental`,
+  `§design.copy-deck/subagents-pane`, `§design.copy-deck/subagents-view`, `§site.docs/teams`, `§site.docs/align`,
+  `§tools.spec-agreed/division` (from the draft's changed records; `sova-spec.mjs foreign --base 7f1eb0f41 --spec
+  .sova/spec/drafts/spec-agreed/spec`).
+- Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.

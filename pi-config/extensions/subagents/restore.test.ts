@@ -681,12 +681,11 @@ test("a parent with a hosted chat publishes a team's due nudges, and not a held 
 });
 
 test("briefing: after a reload a member created with its role alone still waits, and what was held for it is still held", async () => {
-	// A team created with Team briefing on, in a chat that then restarts: the member's "no instruction yet" is
+	// A team created briefed, in a chat that then restarts: the member's "no instruction yet" is
 	// on the team record and folds back, so nothing delivers its held items after the restart either (§app.teams/briefing).
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-brief-reload-"));
 	const agentDir = path.join(root, "agent");
 	fs.mkdirSync(agentDir, { recursive: true });
-	fs.writeFileSync(path.join(agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "all" }));
 	const mail = path.join(root, "mail");
 	const file = sessionFile();
 	try {

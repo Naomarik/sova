@@ -317,8 +317,8 @@ the built-in ones) and published in the workers snapshot (`modes`, absent for no
 shows on the worker's view head.
 
 **The plan a chat hands over** (`§chat.alignment/worker-handoff`; the slice is the mode folder's,
-`../mode/align.ts` `workerCardText`). While Settings → Experimental's plan hand-off is on, the
-announcement also carries `card` (the alignments the chat is implementing) and `plan` (`{id, title}`).
+`../mode/align.ts` `workerCardText`). Standard and always on: the announcement also carries `card`
+(the alignments the chat is implementing) and `plan` (`{id, title}`).
 A chat's own worker and a team's coordinator get `card` appended after the mode text; a coordinated
 team's member gets one line naming its coordinator instead (`workerCardHeldText`); the monitor and a
 `useWorktreeConfig` worker get nothing. The plan a worker was given is recorded with it (`plan` in the
@@ -345,9 +345,19 @@ every prompt, message and answer is what it was; the file and the variable are t
 later reaches a running worker with its brief, or with the next instruction that names a changed promise, together with
 the rules and its report file.
 
+**Team briefing** (`§app.team-briefing`) is standard for every new team: `team_create` always accepts members named with
+their role alone, creates them role-only and waiting for the coordinator's brief, and records the mode it started with
+(`team.briefing`: `"all"` or `"one"`). The normal per-computer setting **How the coordinator briefs** lives in
+`<agent dir>/team-briefing-mode.json` (`briefing.ts`: `{version: 1, mode: "all" | "one"}`, `teamBriefingMode`, read at
+each `team_create`; the old Experimental `team-briefing.json` is read only for the mode carry-over — `on: true` with
+`mode: "one"` while the new file has no saved value — and is never written or deleted). A team recorded before this
+change keeps its record: a team recorded without briefing (internal `"off"`) keeps assigned-task members, its old
+coordinator words and its `team_add` task requirement, and a team recorded `"one"` finishes that way. The server's
+`server/briefing-mode.ts` exposes the setting at `GET`/`PUT /api/settings/team-briefing-mode`.
+
 **A team that builds from an agreed list** (`§app.teams/briefing`, last rule). When spec is on and a named member's work
-tree holds a listed draft, `team_create` makes the team role-only whatever `team-briefing.json` says (all at once with
-it off), and records it (`team.agreed`, the drafts; `chatTask` on a member, the task the chat wrote). No task is sent to
+tree holds a listed draft, `team_create` makes the team role-only as in every new team (in the normal briefing mode
+the computer has set), and records it (`team.agreed`, the drafts; `chatTask` on a member, the task the chat wrote). No task is sent to
 a member: they go whole to the coordinator, which gets every promise and is told to write
 `reports/division.md` in the draft's folder before any brief. Its task and `team_roster` name each member's kind of work and whether it
 may edit (`kindText`; `readOnly` on a member whose named tools edit nothing). `team_add` and a successor follow the record, not the setting.

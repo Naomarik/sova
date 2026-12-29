@@ -5,9 +5,6 @@
     "server/modes/tests/cases.fixture.ts": 1,
     "shared/protocol.ts": 1
   },
-  "align-worker-card": {
-    "shared/protocol.ts": 1
-  },
   "auth": {
     "pi-config/extensions/model-levels/tests/seam.mjs": 1,
     "pi-config/extensions/sandbox/backends/darwin-seatbelt.ts": 1,
@@ -184,8 +181,8 @@
     "server/first-start.ts": 1,
     "server/sova-settings.ts": 1
   },
-  "team-briefing": {
-    "shared/protocol.ts": 4
+  "team-briefing-mode": {
+    "shared/protocol.ts": 2
   },
   "voice-settings": {
     "pi-config/extensions/claude-code/accounts.ts": 1,

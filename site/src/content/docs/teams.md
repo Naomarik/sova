@@ -19,7 +19,7 @@ A team starts with:
 
 - **a name and a shared objective**, which every member is given;
 - **one role per member**, such as `api`, `web` or `checker`, each with its own task, from your chat or
-  from the team's coordinator (see [Team briefing](#team-briefing-experimental));
+  the brief its coordinator writes and starts it (see [Team briefing](#team-briefing));
 - **declared ownership**: the files or folders each member owns. Every member is told what it owns
   and what each teammate owns. It's a plan, not a lock: members share one folder, and they keep
   out of each other's paths unless their task says otherwise.
@@ -33,28 +33,30 @@ Members start together or not at all: every member is checked first, and if one 
 keeps running. A chat runs at most 24 workers at once, idle ones and a team's coordinator and
 monitor included, and a team seats at most 24 members.
 
-## Team briefing (Experimental)
+## Team briefing
 
-With **Team briefing** on in Settings → Experimental (off by default), your chat names each member
-with its role alone, and the coordinator writes each brief. A member then starts like a new chat:
-its role, the team, what each teammate owns and its tools are its standing instructions, but it runs
-nothing, makes no model call and reads **Waiting for brief** until it is told what to do. Only a
-direct instruction starts it: the coordinator's first message to it, its brief, or your chat's own.
-A teammate's message meanwhile waits and arrives with that first instruction. The brief is recorded
-as the member's assignment, so its handover note and a successor carry it. A member whose program
-can't start says so when its brief arrives, and the rest of the team carries on. A waiting member
-stays waiting across a restart.
+Team briefing is Sova's standard way a team starts. Your chat names each member with its role alone,
+and the coordinator writes each brief. A member then starts like a new chat: its role, the team, what
+each teammate owns and its tools are its standing instructions, but it runs nothing, makes no model
+call and reads **Waiting for brief** until it is told what to do. Only a direct instruction starts
+it: the coordinator's first message to it, its brief, or your chat's own. A teammate's message
+meanwhile waits and arrives with that first instruction. The brief is recorded as the member's
+assignment, so its handover note and a successor carry it. A member whose program can't start says so
+when its brief arrives, and the rest of the team carries on. A waiting member stays waiting across a
+restart. There is no switch: a team created before this change keeps the way it was created.
 
-**How the coordinator briefs** chooses whether it briefs every member at once in its first turn (the
-default) or one at a time as the work needs it. A team keeps Team briefing on or off as it was when
-the team was created. Off, every member gets its own task and starts at once, as before.
+**How the coordinator briefs** in Settings → General chooses whether it briefs every member at once
+in its first turn (the default, except a member waiting for an answer that would change its work) or
+one at a time as the work needs it. It is a normal setting on this computer, read when a team is
+created: a team keeps the mode it was started with, and changing the setting reaches only the next
+team you start. A computer whose old setting was on with One at a time chosen carries that choice
+over to the new setting.
 
-**A team that builds from a list of what you agreed** is always briefed by its coordinator, whether
-Team briefing is on or off (see [Keeping what you agreed](/docs/modes/spec/#keeping-what-you-agreed)).
-Any tasks your chat wrote go to the coordinator, not to the members. It divides the promises, writes
-down who has each one before anyone builds, then briefs each member; until then they read **Waiting
-for brief**. With Team briefing off, it briefs them all at once. This is settled when the team is
-created, so a team you already had when the list was written stays as it was.
+**A team that builds from a list of what you agreed** is briefed by its coordinator like any new
+team, and its coordinator also divides the promises. Any tasks your chat wrote go to the coordinator,
+not to the members. It writes down who has each one before anyone builds, then briefs each member, all
+at once or one at a time as the team's mode says; until then they read **Waiting for brief**. This is
+settled when the team is created, so a team you already had when the list was written stays as it was.
 
 ## How members talk
 

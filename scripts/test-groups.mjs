@@ -87,7 +87,7 @@ export const GROUPS = [
       "pi-config/extensions/claude-code/accounts.ts",
       "shared/settings/accounts.ts",
       "server/claude-accounts.ts",
-      // And its check of Hand a chat's plan to its workers: the plan a worker starts with, asked of the chat's engine.
+      // And its check of the plan hand-off: the plan a worker starts with, asked of the chat's engine.
       "shared/settings/experimental.ts",
       "server/modes/engine*.ts",
       "pi-config/extensions/mode/align*.ts",

@@ -220,17 +220,17 @@ const PLAN_FALLBACK = routeAll(delegateDefaults(), { "claude-code": { models: [f
 
 test("composePrompt joins the delegate block and minor blocks", () => {
 	const normal = defaults();
-	assert.equal(composePrompt(normal, ALL_OK), undefined);
+	assert.equal(composePrompt(normal, ALL_OK), WORKER_CARD_PARAGRAPH, "no modes: only the standard plan hand-off sentence");
 
 	const normalAlign = withMinor(normal, "align", true);
 	const alignOnly = composePrompt(normalAlign, ALL_OK);
-	assert.equal(alignOnly, buildMinorPrompt("align"));
+	assert.equal(alignOnly, `${buildMinorPrompt("align")}\n\n${WORKER_CARD_PARAGRAPH}`);
 	assert.match(alignOnly ?? "", /^# Minor mode: align/);
 	assert.doesNotMatch(alignOnly ?? "", /# Mode: delegate/);
 
 	const delegate = composePrompt({ ...normal, mode: "delegate" }, ALL_OK);
 	// A main chat's section names its folded helper tools (agent_ops, team_ops).
-	assert.equal(delegate, foldToolNames(buildDelegatePrompt(ALL_OK)));
+	assert.equal(delegate, foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${WORKER_CARD_PARAGRAPH}`));
 
 	const both = composePrompt({ ...normalAlign, mode: "delegate" }, PLAN_FALLBACK) ?? "";
 	assert.match(both, /^# Mode: delegate/);
@@ -302,7 +302,8 @@ test("composePrompt joins the delegate block and minor blocks", () => {
 		assert.doesNotMatch(delegateBlock, /exception|alignment JSON/);
 	}
 	assert.ok(DELEGATE_ALIGN_BRIDGE.includes(ALIGN_FILE_SCHEMA), "the bridge quotes the one file schema");
-	assert.match(DELEGATE_ALIGN_BRIDGE, /Give implementation workers the decided questions \(align get\)/);
+	assert.ok(DELEGATE_ALIGN_BRIDGE.includes(WORKER_CARD_PARAGRAPH), "the bridge carries the plan hand-off paragraph in place of the old clause");
+	assert.ok(!DELEGATE_ALIGN_BRIDGE.includes("Give implementation workers the decided questions (align get)."));
 });
 
 test("vis: vis/overview.md minus its owner comments and stub kinds' lines, composed last", () => {
@@ -321,7 +322,7 @@ test("vis: vis/overview.md minus its owner comments and stub kinds' lines, compo
 	for (const [word, file] of Object.entries(VIS_KIND_FILES)) assert.equal(VIS_KINDS.includes(word), !VIS_FILES[file]!.includes("<!-- stub -->"), word);
 	const taught = (w: string) => w !== "x";
 	assert.equal(visOverview("<!-- note -->\n# A\n\n- x: hidden\n- y: shown\n- x / y: hidden too\n- y / z: shown too\n", taught), "# A\n\n- y: shown\n- y / z: shown too");
-	assert.equal(composePrompt(withMinor(withMinor(defaults(), "vis", true), "align", true), ALL_OK), `${buildMinorPrompt("align")}\n\n${vis}`);
+	assert.equal(composePrompt(withMinor(withMinor(defaults(), "vis", true), "align", true), ALL_OK), `${buildMinorPrompt("align")}\n\n${vis}\n\n${WORKER_CARD_PARAGRAPH}`);
 });
 
 test("vis_guide: the shared rules then the kind's file, for the listed kinds only", () => {
@@ -399,10 +400,10 @@ test("spec: a registered minor mode, composed after align and never bridged", ()
 	assert.match(spec, /^# Minor mode: spec\n/);
 
 	const both = withMinor(withMinor(defaults(), "spec", true), "align", true);
-	assert.equal(composePrompt(both, ALL_OK), `${align}\n\n${spec}`, "each block verbatim, align first whatever the toggle order");
-	assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), spec);
+	assert.equal(composePrompt(both, ALL_OK), `${align}\n\n${spec}\n\n${WORKER_CARD_PARAGRAPH}`, "each block verbatim, align first whatever the toggle order, then the plan hand-off sentence");
+	assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), `${spec}\n\n${WORKER_CARD_PARAGRAPH}`);
 	// Only align bridges into delegate; spec rides after the delegate block unchanged.
-	assert.equal(composePrompt({ ...defaults(), mode: "delegate", minorModes: ["spec"] }, ALL_OK), foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${spec}`));
+	assert.equal(composePrompt({ ...defaults(), mode: "delegate", minorModes: ["spec"] }, ALL_OK), foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${spec}\n\n${WORKER_CARD_PARAGRAPH}`));
 	assert.equal(
 		composePrompt({ ...defaults(), mode: "delegate", minorModes: ["align", "spec"] }, ALL_OK),
 		foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${DELEGATE_ALIGN_BRIDGE}\n\n${align}\n\n${spec}`),
@@ -683,7 +684,7 @@ test("spec: shipped task-reading argv lists contents, then delivers one passage 
 		assert.equal(scope.status, 0, scope.stderr);
 		assert.equal(joined, JSON.parse(scope.stdout).passages.find((p: { id: string }) => p.id === rule).text, "the guide's continuation argv recovers the exact passage");
 		// A main chat's block names the spec tool's reads where the guide spells the shell forms (SPEC_INSTRUCTIONS_FOLD).
-		assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), `${SPEC_INSTRUCTIONS_FOLD}\n\n${SPEC_AGREED_PARAGRAPH}`);
+		assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), `${SPEC_INSTRUCTIONS_FOLD}\n\n${SPEC_AGREED_PARAGRAPH}\n\n${WORKER_CARD_PARAGRAPH}`);
 		assert.equal(composeWorkerPrompt({ minorModes: ["spec"] }), `${guide}\n\n${SPEC_WORKER_NOTE}`, "workers inherit the same reading guide");
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
@@ -871,7 +872,7 @@ test("spec writer: a paragraph after the spec block only while spec is on and a 
 	const paragraph = buildSpecWriterPrompt(writer);
 	const specOn = withMinor(defaults(), "spec", true);
 	// On: spec block verbatim, then the paragraph — spec-mode.md itself is untouched.
-	assert.equal(composePrompt(specOn, ALL_OK, writer), foldToolNames(`${spec}\n\n${paragraph}`));
+	assert.equal(composePrompt(specOn, ALL_OK, writer), foldToolNames(`${spec}\n\n${paragraph}\n\n${WORKER_CARD_PARAGRAPH}`));
 	assert.equal(buildMinorPrompt("spec", undefined, true), readFileSync(join(dirname(fileURLToPath(import.meta.url)), "spec-mode.md"), "utf8").trimEnd());
 	// Under delegate, with align: the paragraph rides with the spec block, after everything else.
 	assert.equal(
@@ -879,13 +880,13 @@ test("spec writer: a paragraph after the spec block only while spec is on and a 
 		foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${DELEGATE_ALIGN_BRIDGE}\n\n${buildMinorPrompt("align")}\n\n${spec}\n\n${paragraph}`),
 	);
 	// Off: a writer set but spec off contributes nothing, in either major mode.
-	assert.equal(composePrompt(defaults(), ALL_OK, writer), undefined);
-	assert.equal(composePrompt(withMinor(defaults(), "align", true), ALL_OK, writer), buildMinorPrompt("align"));
-	assert.equal(composePrompt({ ...defaults(), mode: "delegate" }, ALL_OK, writer), foldToolNames(buildDelegatePrompt(ALL_OK)));
+	assert.equal(composePrompt(defaults(), ALL_OK, writer), WORKER_CARD_PARAGRAPH);
+	assert.equal(composePrompt(withMinor(defaults(), "align", true), ALL_OK, writer), `${buildMinorPrompt("align")}\n\n${WORKER_CARD_PARAGRAPH}`);
+	assert.equal(composePrompt({ ...defaults(), mode: "delegate" }, ALL_OK, writer), foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${WORKER_CARD_PARAGRAPH}`));
 	// No writer (null): today's behaviour — the session writes the spec itself.
 	assert.equal(routeWriter(specDefaults(), {}, () => null), null);
-	assert.equal(composePrompt(specOn, ALL_OK, null), spec);
-	assert.equal(composePrompt(specOn, ALL_OK), spec);
+	assert.equal(composePrompt(specOn, ALL_OK, null), `${spec}\n\n${WORKER_CARD_PARAGRAPH}`);
+	assert.equal(composePrompt(specOn, ALL_OK), `${spec}\n\n${WORKER_CARD_PARAGRAPH}`);
 	for (const block of [composePrompt(specOn, ALL_OK), composePrompt(defaults(), ALL_OK, writer) ?? ""]) assert.doesNotMatch(block ?? "", /Spec writer/);
 });
 
@@ -1113,7 +1114,7 @@ test("composePrompt takes a ModeActive, so the per-session state drives the turn
 	assert.ok(block.indexOf("# Mode: delegate") < block.indexOf(DELEGATE_ALIGN_BRIDGE), "delegate block, then the align bridge");
 	assert.match(block, /# Minor mode: align/);
 	const normal: ModeActive = { version: 1, mode: "normal", strict: true, minorModes: [] };
-	assert.equal(composePrompt(normal, ALL_OK), undefined);
+	assert.equal(composePrompt(normal, ALL_OK), WORKER_CARD_PARAGRAPH);
 });
 
 // ── Workers (§chat.mode-menu/workers) ────────────────────────────────────────
@@ -1219,9 +1220,9 @@ test("parseModeWorkerEvent keeps a v1 payload and drops everything else", () => 
 
 test("composePrompt: minor blocks follow the head's set, the delegate bridge the active align", () => {
 	const active = { mode: "normal" as const, strict: false, minorModes: ["vis"] as MinorMode[] };
-	assert.equal(composePrompt(active, DEFAULT_ROUTES, null, ["spec"]), `${buildMinorPrompt("spec")}\n\n${SPEC_AGREED_PARAGRAPH}`, "the head's blocks, not the active ones");
-	assert.equal(composePrompt(active, DEFAULT_ROUTES, null, []), undefined);
-	assert.equal(composePrompt(active, DEFAULT_ROUTES), buildMinorPrompt("vis"), "no head: the active set, as before");
+	assert.equal(composePrompt(active, DEFAULT_ROUTES, null, ["spec"]), `${buildMinorPrompt("spec")}\n\n${SPEC_AGREED_PARAGRAPH}\n\n${WORKER_CARD_PARAGRAPH}`, "the head's blocks, not the active ones");
+	assert.equal(composePrompt(active, DEFAULT_ROUTES, null, []), WORKER_CARD_PARAGRAPH);
+	assert.equal(composePrompt(active, DEFAULT_ROUTES), `${buildMinorPrompt("vis")}\n\n${WORKER_CARD_PARAGRAPH}`, "no head: the active set, as before");
 	const delegate = { mode: "delegate" as const, strict: false, minorModes: ["align"] as MinorMode[] };
 	const block = composePrompt(delegate, DEFAULT_ROUTES, null, [])!;
 	assert.ok(block.endsWith(DELEGATE_ALIGN_BRIDGE), "align on (a tool-set change anyway): the bridge is in");
@@ -1322,86 +1323,68 @@ test("vis_guide: a Sova chat's own kinds (the sova:vis-own-kinds hook) join it a
 	}
 });
 
-// ── Settings → Experimental: hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────
+// ── Plan hand-off is standard (§chat.alignment/worker-handoff) ──────────────────────────────────────────
 
-test("workerCard: off (or absent) composes exactly today's bytes in every mode; a chat is never told a word about it", () => {
-	const states = [
-		{ mode: "normal" as const, strict: false, minorModes: [] as MinorMode[] },
-		{ mode: "normal" as const, strict: false, minorModes: ["align"] as MinorMode[] },
-		{ mode: "delegate" as const, strict: false, minorModes: ["align"] as MinorMode[] },
-		{ mode: "delegate" as const, strict: false, minorModes: ["align", "vis"] as MinorMode[] },
-		{ mode: "create" as const, strict: true, minorModes: ["align", "spec"] as MinorMode[] },
-		{ mode: "delegate" as const, strict: false, minorModes: ["spec"] as MinorMode[] },
-	];
-	for (const state of states) {
-		const label = `${state.mode}+${state.minorModes.join(",")}`;
-		const today = composePrompt(state, ALL_OK);
-		if (today !== undefined) assert.ok(!today.includes(WORKER_CARD_PARAGRAPH), `${label}: no sentence when nobody says to`);
-		for (const align of [undefined, { style: "default" as const, visuals: false }, { style: "pm" as const, visuals: true }])
-			assert.equal(composePrompt(state, ALL_OK, null, state.minorModes, align, [], false), composePrompt(state, ALL_OK, null, state.minorModes, align), `${label}: an explicit off is today's bytes`);
-		for (const said of ["plan you are implementing", "Hand a chat's plan", "workers are handed", "alignWorkerCard"]) assert.ok(!(today ?? "").includes(said), `${label}: nothing about it`);
-	}
-});
-
-test("workerCard on: the sentence appears exactly once — in place of the bridge's clause in a Delegate+align chat, on its own otherwise", () => {
+test("workerCard is standard: the sentence appears exactly once in every main chat — in place of the bridge's clause in a Delegate+align chat, on its own otherwise", () => {
 	const delegate = { mode: "delegate" as const, strict: false, minorModes: ["align"] as MinorMode[] };
-	const bridge = composePrompt(delegate, ALL_OK, null, ["align"], undefined, [], true)!;
+	const bridge = composePrompt(delegate, ALL_OK)!;
 	assert.equal(bridge.split(WORKER_CARD_PARAGRAPH).length - 1, 1, "the bridge carries it, where the clause was");
 	assert.ok(!bridge.includes("Give implementation workers the decided questions (align get)."), "the clause it supersedes is gone");
 	assert.match(bridge, /never relay or retype its plan\. Your workers are handed the plan/, "in the clause's place, after the planning worker's hand-off");
 	assert.match(bridge, /carry it twice\. When the align instructions, or a later note/, "the clause's neighbours are untouched");
-	const off = composePrompt(delegate, ALL_OK, null, ["align"], undefined, [], false);
-	assert.equal(off, composePrompt(delegate, ALL_OK), "off: today's bytes, untouched");
-	assert.ok(off!.includes("Give implementation workers the decided questions (align get)."), "off: the clause is there");
 
 	// Without the bridge in the blocks (any major mode, align off), the chat gets the sentence itself, once.
 	for (const state of [
 		{ mode: "normal" as const, strict: false, minorModes: [] as MinorMode[] },
+		{ mode: "normal" as const, strict: false, minorModes: ["align"] as MinorMode[] },
 		{ mode: "normal" as const, strict: false, minorModes: ["spec"] as MinorMode[] },
 		{ mode: "delegate" as const, strict: false, minorModes: ["spec"] as MinorMode[] },
 		{ mode: "create" as const, strict: true, minorModes: [] as MinorMode[] },
+		{ mode: "delegate" as const, strict: false, minorModes: ["align", "vis"] as MinorMode[] },
 	]) {
-		const on = composePrompt(state, ALL_OK, null, state.minorModes, undefined, [], true)!;
+		const on = composePrompt(state, ALL_OK)!;
 		assert.equal(on.split(WORKER_CARD_PARAGRAPH).length - 1, 1, `${state.mode}+${state.minorModes.join(",")}: once`);
-		assert.ok(on.endsWith(WORKER_CARD_PARAGRAPH), "last, after every mode block");
+		const inBridge = (state.mode === "delegate" || state.mode === "create") && state.minorModes.includes("align");
+		if (inBridge) assert.ok(on.includes(WORKER_CARD_PARAGRAPH), `${state.mode}+${state.minorModes.join(",")}: in the bridge`);
+		else assert.ok(on.endsWith(WORKER_CARD_PARAGRAPH), `${state.mode}+${state.minorModes.join(",")}: last, after every mode block`);
 	}
 });
 
-test("workerCard on: a chat with no modes at all still gets the sentence, with no mode block around it", () => {
-	const on = composePrompt({ mode: "normal", strict: false, minorModes: [] }, ALL_OK, null, [], undefined, [], true);
+test("workerCard is standard: a chat with no modes at all is the sentence alone, and a project mode's copy still comes last", () => {
+	const on = composePrompt({ mode: "normal", strict: false, minorModes: [] }, ALL_OK, null, [], undefined, []);
 	assert.equal(on, WORKER_CARD_PARAGRAPH, "the sentence alone");
-	assert.equal(composePrompt({ mode: "normal", strict: false, minorModes: [] }, ALL_OK, null, [], undefined, [], false), undefined, "off, as today");
 	// The sentence follows every built-in mode block, and a project mode's copy still comes last.
 	const copy = "# Project minor mode: notes";
 	const state = { mode: "create" as const, strict: true, minorModes: [] as MinorMode[] };
 	const blocks = composePrompt(state, ALL_OK, null, [], undefined, [])!;
 	assert.ok(blocks.includes(CREATE_INSTRUCTIONS), "Create's block is one of them");
-	assert.equal(composePrompt(state, ALL_OK, null, [], undefined, [copy], true), `${blocks}\n\n${WORKER_CARD_PARAGRAPH}\n\n${copy}`);
+	assert.ok(blocks.endsWith(WORKER_CARD_PARAGRAPH), "the sentence follows every built-in block");
+	assert.equal(composePrompt(state, ALL_OK, null, [], undefined, [copy]), `${blocks}\n\n${copy}`, "a project mode's copy still comes last");
 });
 
-test("workerCard: the worker's own text never carries the sentence, whatever the switch says", () => {
-	for (const minorModes of [[], ["align"], ["spec"], ["align", "spec"]] as MinorMode[][])
-		assert.equal(composeWorkerPrompt({ minorModes }), composeWorkerPrompt({ minorModes }), "the worker form takes no switch");
+test("workerCard: the worker's own text never carries the sentence", () => {
+	for (const minorModes of [[], ["align"], ["spec"], ["align", "spec"]] as MinorMode[][]) {
+		const text = composeWorkerPrompt({ minorModes });
+		if (text !== undefined) assert.ok(!text.includes(WORKER_CARD_PARAGRAPH), "the worker form never carries it");
+	}
 });
-test("delegate: the team-briefing switch turns one sentence into the coordinator's job, and nothing else", () => {
-	const off = buildDelegatePrompt(DEFAULT_ROUTES, false);
-	const on = buildDelegatePrompt(DEFAULT_ROUTES, true);
-	assert.match(off, new RegExp(WORKER_PROMPTS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-	assert.doesNotMatch(off, /A team member gets none from your hand/);
-	assert.match(on, /Standalone workers' prompts are self-contained/);
-	assert.match(on, /the team's coordinator writes each member's brief and starts it/);
-	// One sentence replaced, word for word, and every other line the same: a rule over the whole block.
-	assert.equal(on.replace(WORKER_PROMPTS_BRIEFED, WORKER_PROMPTS), off);
-	// The default reads the switch at each composition, so a chat already open applies a save at its next team.
+
+test("delegate: team briefing is standard — the briefed sentence is always used, and an old saved off is ignored", () => {
+	const prompt = buildDelegatePrompt(DEFAULT_ROUTES);
+	assert.match(prompt, /Standalone workers' prompts are self-contained/);
+	assert.match(prompt, /the team's coordinator writes each member's brief and starts it/);
+	assert.ok(prompt.includes(WORKER_PROMPTS_BRIEFED));
+	assert.ok(!prompt.includes(WORKER_PROMPTS), "the old unbriefed sentence is gone");
+	// The no-helper branch carries the briefed sentence too.
+	assert.ok(buildDelegatePrompt([]).includes(WORKER_PROMPTS_BRIEFED));
 	const root = mkdtempSync(join(tmpdir(), "sova-mode-briefing-"));
 	const before = process.env.PI_CODING_AGENT_DIR;
 	try {
 		process.env.PI_CODING_AGENT_DIR = root;
-		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), off, "no file: off");
-		writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "all" }));
-		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), on, "the file is read at use, not at load");
+		writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: false, mode: "all" }));
+		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), prompt, "an old saved off changes nothing");
 		writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "one" }));
-		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), on, "the mode decides the team's first turn, not the chat's text");
+		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), prompt, "an old saved on changes nothing either");
 	} finally {
 		if (before === undefined) delete process.env.PI_CODING_AGENT_DIR;
 		else process.env.PI_CODING_AGENT_DIR = before;

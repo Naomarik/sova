@@ -1,18 +1,18 @@
 /**
- * How a team starts (§app.team-briefing): Settings → Experimental's Team briefing switch and its mode.
+ * How a team starts (§app/team-briefing): team briefing is Sova's standard way every new team starts.
  *
- * One file of its own at the agent dir's root, `team-briefing.json`, so a pi-config copy stays
- * self-contained: Sova's settings screen writes and reads it (server/web-settings.ts) and the team
- * tools read it here, at each `team_create`/`team_add`, with no server flag or session handshake. A
- * missing, unreadable or foreign-shaped file reads as off, all at once — today's way.
+ * One normal setting decides how a team's coordinator briefs, **How the coordinator briefs**: all at once
+ * (the default) or one at a time. It is saved per computer in a file of its own at the agent dir's root,
+ * `team-briefing-mode.json`, read by the subagents extension where a team is created and by Sova's server
+ * for its Settings screen, following team-defaults.json's precedent: Sova's own settings file holds
+ * nothing of it, and no pi-config module reads Sova's settings file. The two words are `all` and `one`.
  *
- * - off: `team_create` and `team_add` require a task per member, the team header is the member's
- *   first message, every member's process starts at creation, and a teammate's message can wake a
- *   new member.
- * - on, `all`: a member is created with its role and no task, and its coordinator briefs every
- *   member in its first turn (the default mode).
- * - on, `one`: the same role-only start; the coordinator briefs members one at a time, as the work
- *   needs them.
+ * The old Experimental switch's file, `team-briefing.json`, is never written, rewritten or deleted. It is
+ * read only for the mode carry-over: a computer whose old file had `on: true` and `mode: "one"` starts the
+ * normal setting at One at a time; every other old file (missing, `on: false`, `mode: "all"`, unreadable)
+ * starts it at the default All at once. Once the normal setting has its own saved value, that value is what
+ * new teams use. A team keeps the mode it started with: a team recorded before, including one recorded
+ * without briefing (the old off default, internal `"off"`), keeps its recorded behavior.
  *
  * Node built-ins only: no pi import, no Sova import (the server imports this module too, and a plain
  * pi-config copy keeps working).
@@ -21,156 +21,139 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** The file's name in the agent dir. */
+/** The old Experimental switch's file in the agent dir. Read only for the mode carry-over; never written. */
 export const BRIEFING_FILE_NAME = "team-briefing.json";
+
+/** The normal setting's file in the agent dir. */
+export const BRIEFING_MODE_FILE_NAME = "team-briefing-mode.json";
 
 /** The two briefing modes, the default first: the same words on the wire and in the file, so nothing maps them. */
 export const BRIEFING_MODES = ["all", "one"] as const;
 export type BriefingMode = (typeof BRIEFING_MODES)[number];
 
 /** The file's shape. */
-export interface TeamBriefing {
+export interface TeamBriefingModeFile {
   version: 1;
-  on: boolean;
   mode: BriefingMode;
 }
 
-/** How a team starts as the team tools read it: the switch off, or one of the modes. */
+/** How a team started as the team tools read it: a mode, or internal `"off"` for a legacy team recorded with no briefing. */
 export type TeamBriefingNow = "off" | BriefingMode;
 
 /** The pi agent dir, as pi reads it, for a caller that names none. */
 export const defaultAgentDir = (): string => process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
 
-/** The file's path for an agent dir. */
+/** The old file's path for an agent dir. */
 export const briefingPath = (agentDir: string = defaultAgentDir()): string => join(agentDir, BRIEFING_FILE_NAME);
 
-/** What a missing, unreadable or foreign-shaped file reads as: off, all at once. */
-export const defaultTeamBriefing = (): TeamBriefing => ({ version: 1, on: false, mode: BRIEFING_MODES[0] });
+/** The normal setting's path for an agent dir. */
+export const briefingModePath = (agentDir: string = defaultAgentDir()): string => join(agentDir, BRIEFING_MODE_FILE_NAME);
+
+/** What a missing, unreadable or foreign-shaped normal-setting file reads as: all at once. */
+export const defaultTeamBriefingMode = (): TeamBriefingModeFile => ({ version: 1, mode: BRIEFING_MODES[0] });
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isMode = (v: unknown): v is BriefingMode => typeof v === "string" && (BRIEFING_MODES as readonly string[]).includes(v);
-const KEYS = new Set(["version", "on", "mode"]);
+const KEYS = new Set(["version", "mode"]);
 
 /**
- * A file's contents as the setting, strictly: `version: 1`, `on` a boolean, `mode` one of BRIEFING_MODES,
- * and no other key. A mode the file leaves out is all at once; anything else is a sentence saying what
- * is wrong, never a guessed setting.
+ * A file's contents as the setting, strictly: `version: 1`, `mode` one of BRIEFING_MODES (left out, all at once),
+ * and no other key. Anything else is a sentence saying what is wrong, never a guessed setting.
  */
-export function parseTeamBriefing(value: unknown): TeamBriefing | { error: string } {
-  if (!isRecord(value)) return { error: "Expected an object { version: 1, on: boolean, mode: \"all\" | \"one\" }." };
+export function parseTeamBriefingMode(value: unknown): TeamBriefingModeFile | { error: string } {
+  if (!isRecord(value)) return { error: "Expected an object { version: 1, mode: \"all\" | \"one\" }." };
   const unknown = Object.keys(value).find((key) => !KEYS.has(key));
   if (unknown !== undefined) return { error: `Expected no unknown field "${unknown}".` };
   if (value.version !== 1) return { error: "Expected version 1." };
-  if (value.on !== undefined && typeof value.on !== "boolean") return { error: "Expected on to be a boolean." };
   if (value.mode !== undefined && !isMode(value.mode)) return { error: `Expected mode to be ${BRIEFING_MODES.map((m) => `"${m}"`).join(" or ")}.` };
-  if (value.on === undefined) return defaultTeamBriefing();
-  return { version: 1, on: value.on, mode: isMode(value.mode) ? value.mode : BRIEFING_MODES[0] };
+  return { version: 1, mode: isMode(value.mode) ? value.mode : BRIEFING_MODES[0] };
 }
 
-/** The file's own text for a setting: the one shape the reader parses, line for line. */
-export const briefingText = (setting: Pick<TeamBriefing, "on" | "mode">): string =>
-  `${JSON.stringify({ version: 1, on: setting.on === true, mode: isMode(setting.mode) ? setting.mode : BRIEFING_MODES[0] }, null, 2)}\n`;
+/** The normal setting's own text: the one shape the reader parses. */
+export const briefingModeText = (mode: BriefingMode): string =>
+  `${JSON.stringify({ version: 1, mode: isMode(mode) ? mode : BRIEFING_MODES[0] }, null, 2)}\n`;
 
 /**
  * One setting of the file as Sova's settings kit reads it (its read point's shape, written here so this module imports
- * nothing of Sova's): the value in force, what is stored (undefined: nothing, or a file the strict parse refuses) and
- * why.
+ * nothing of Sova's): the value in force, what is stored (undefined: nothing, or a file without a valid stored mode) and
+ * why, with `from` for a carried-over value.
  */
 export interface FileSettingInForce<T> {
   value: T;
-  why: "stored" | "default";
+  why: "stored" | "default" | "inherited";
   stored: T | undefined;
+  from?: string;
 }
 
-/** Settings → Experimental's two settings this file keeps, by their ids in Sova's declarations. */
-export type TeamBriefingInForce = {
-  "experimental.team-briefing": FileSettingInForce<boolean>;
-  "experimental.briefing-mode": FileSettingInForce<BriefingMode>;
+/** Settings → General's normal setting this file keeps, by its id in Sova's declarations. */
+export type TeamBriefingModeInForce = {
+  "general.briefing-mode": FileSettingInForce<BriefingMode>;
 };
 
-type FileRead = { state: "absent" | "ok" | "malformed"; file: string; doc?: unknown; parsed?: TeamBriefing; errors?: string[] };
-
-/** The file, read once: absent, a whole setting the strict parse accepts, or malformed with the reasons. Never throws. */
-function readFile(agentDir: string): FileRead {
-  const file = briefingPath(agentDir);
+const readJson = (file: string): { state: "absent" | "ok" | "malformed"; doc?: unknown } => {
   let text: string;
   try {
     text = readFileSync(file, "utf8");
   } catch {
-    return { state: "absent", file };
+    return { state: "absent" };
   }
-  let doc: unknown;
   try {
-    doc = JSON.parse(text);
+    return { state: "ok", doc: JSON.parse(text) as unknown };
   } catch {
-    return { state: "malformed", file, errors: ["The file is not valid JSON."] };
+    return { state: "malformed" };
   }
-  const parsed = parseTeamBriefing(doc);
-  if ("error" in parsed) return { state: "malformed", file, doc, errors: [parsed.error] };
-  return { state: "ok", file, doc, parsed };
-}
+};
 
-/** Each setting over one read: a field the file holds, as the strict parse reads it, else its default. */
-function inForceOf(read: FileRead): TeamBriefingInForce {
-  const d = defaultTeamBriefing();
-  const field = <K extends "on" | "mode">(key: K): FileSettingInForce<TeamBriefing[K]> => {
-    const stored = read.parsed && isRecord(read.doc) && Object.hasOwn(read.doc, key) ? read.parsed[key] : undefined;
-    return stored === undefined ? { value: d[key], why: "default", stored: undefined } : { value: stored, why: "stored", stored };
-  };
-  return { "experimental.team-briefing": field("on"), "experimental.briefing-mode": field("mode") };
-}
+/** The stored mode of the normal setting's document: a version 1 object with a mode key and a known mode; anything else holds none. */
+const storedModeOf = (doc: unknown): BriefingMode | undefined => {
+  if (!isRecord(doc) || !Object.hasOwn(doc, "mode")) return undefined;
+  const parsed = parseTeamBriefingMode(doc);
+  return "error" in parsed ? undefined : parsed.mode;
+};
 
 /**
- * The file's one read point (Sova's settings kit, rule R3): each of its settings' value in force, what is stored and
- * why, read afresh at every call. Every reader below answers through it.
+ * Whether the old Experimental file carries a deliberate One at a time choice: `version: 1`, `on: true` and
+ * `mode: "one"`. Every other old file carries nothing (§app.team-briefing/switch).
  */
-export function teamBriefingInForce(agentDir: string = defaultAgentDir()): TeamBriefingInForce {
-  return inForceOf(readFile(agentDir));
-}
+const legacyOne = (agentDir: string): boolean => {
+  const read = readJson(briefingPath(agentDir));
+  if (read.state !== "ok") return false;
+  const doc = read.doc;
+  return isRecord(doc) && doc.version === 1 && doc.on === true && doc.mode === "one";
+};
 
 /**
- * The setting as the file holds it: `state` says whether it is absent, fine or malformed (with the
- * reasons), and `value` is always a whole setting, the values in force (the default when it is not ok).
+ * The normal setting's one read point (Sova's settings kit, rule R3): its value in force, what is stored and why, read
+ * afresh at every call. The normal setting's own saved mode wins; while its file is absent, an old
+ * `team-briefing.json` that was on with One at a time carries that choice over (`inherited`); otherwise all at once.
  * Never throws, and never writes.
  */
-export function readTeamBriefing(agentDir: string = defaultAgentDir()): { state: "absent" | "ok" | "malformed"; file: string; value: TeamBriefing; errors?: string[] } {
-  const read = readFile(agentDir);
-  const now = inForceOf(read);
-  const value: TeamBriefing = { version: 1, on: now["experimental.team-briefing"].value, mode: now["experimental.briefing-mode"].value };
-  return { state: read.state, file: read.file, value, ...(read.errors ? { errors: read.errors } : {}) };
+export function briefingModeInForce(agentDir: string = defaultAgentDir()): TeamBriefingModeInForce {
+  const read = readJson(briefingModePath(agentDir));
+  if (read.state === "ok") {
+    const mode = storedModeOf(read.doc);
+    return { "general.briefing-mode": mode === undefined ? { value: "all", why: "default", stored: undefined } : { value: mode, why: "stored", stored: mode } };
+  }
+  if (read.state === "absent" && legacyOne(agentDir)) {
+    return { "general.briefing-mode": { value: "one", why: "inherited", stored: undefined, from: BRIEFING_FILE_NAME } };
+  }
+  return { "general.briefing-mode": { value: "all", why: "default", stored: undefined } };
 }
 
-/** The switch as a team's tools read it: off, or the mode the file names. THE one read at a team. */
-export function teamBriefingOf(agentDir: string = defaultAgentDir()): TeamBriefingNow {
-  const now = teamBriefingInForce(agentDir);
-  return now["experimental.team-briefing"].value ? now["experimental.briefing-mode"].value : "off";
-}
-
-/** Whether the switch is on. */
-export const teamBriefingOn = (agentDir: string = defaultAgentDir()): boolean => teamBriefingOf(agentDir) !== "off";
+/** The mode in force as the team tools read it: the normal setting, carried over from the old file when it was on. */
+export const teamBriefingMode = (agentDir: string = defaultAgentDir()): BriefingMode => briefingModeInForce(agentDir)["general.briefing-mode"].value;
 
 /**
- * The mode the file stores, whatever `on` says (`all` when the file says nothing): the screen's question
- * ("which mode will it use when it is turned back on"). For "what do I do now" call `teamBriefingOf()`,
- * so a stored "one" can never read as "all".
+ * Write the mode whole, atomically (tmp + rename in the same folder). A value outside the two words is refused, and
+ * the old `team-briefing.json` is never touched. `null` on success.
  */
-export function briefingMode(agentDir: string = defaultAgentDir()): BriefingMode {
-  return teamBriefingInForce(agentDir)["experimental.briefing-mode"].value;
-}
-
-/**
- * Write the setting whole, atomically (tmp + rename in the same folder), or refuse with the reason:
- * a file that exists and can't be read as a setting is the user's and is never overwritten.
- * `null` on success.
- */
-export function writeTeamBriefing(agentDir: string, setting: Pick<TeamBriefing, "on" | "mode">): { error: string } | null {
-  const existing = readTeamBriefing(agentDir);
-  if (existing.state === "malformed") return { error: `The file ${existing.file} can't be read (${existing.errors?.[0] ?? "unknown reason"}), so it is left as it is. Fix or remove it, then save again.` };
-  const path = briefingPath(agentDir);
+export function writeTeamBriefingMode(agentDir: string, mode: unknown): { error: string } | null {
+  if (!isMode(mode)) return { error: `Expected mode to be ${BRIEFING_MODES.map((m) => `"${m}"`).join(" or ")}.` };
+  const path = briefingModePath(agentDir);
   try {
     mkdirSync(agentDir, { recursive: true });
     const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(tmp, briefingText(setting), { mode: 0o600 });
+    writeFileSync(tmp, briefingModeText(mode), { mode: 0o600 });
     renameSync(tmp, path);
     return null;
   } catch (error) {

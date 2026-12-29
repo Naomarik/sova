@@ -202,10 +202,10 @@ test("the browser preferences save at once in this browser's storage; a count th
   assert.equal(items.get("sova:row-hover-card"), "true");
 });
 
-test("General has one footer form, Updates, made by the kit; the immediate forms never join it", () => {
+test("General has two footer forms, How the coordinator briefs and Updates, made by the kit; the immediate forms never join it", () => {
   const mine = gatedForms().filter((f) => f.tab === "general");
-  assert.deepEqual(mine.map((f) => f.label), ["Updates"]);
-  assert.equal(mine[0]!.kit, true);
+  assert.deepEqual(mine.map((f) => f.label), ["How the coordinator briefs", "Updates"]);
+  assert.ok(mine.every((f) => f.kit === true));
 });
 
 test("Agents' CPU announces the accepted ceiling, or that every core is available again, and is disabled with its reason when unsupported", async () => {
@@ -249,6 +249,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
     if (path === "/api/settings") return Response.json({ experimental: { antigravity: false }, alignment: { review: false }, storage: { chatHomes: true } });
     if (path === "/api/settings/context-approval") return Response.json({ allowWithoutAsking: true });
     if (path === "/api/settings/agent-cpu") return Response.json({ available: true, why: null, cores: 8, maxCores: null, inForce: null });
+    if (path === "/api/settings/team-briefing-mode") return Response.json({ mode: "all", file: "/agent/team-briefing-mode.json" });
     return new Response("no route", { status: 404 });
   };
   const html = (f: () => unknown) =>

@@ -187,50 +187,49 @@ test("item 118: the read-failed banner says the screen's own declared words only
 });
 
 test("item 21: a { switch } group draws the switch row once in its legend with its copy, and section/group where tags derive from the declarations", async () => {
-  const { s, t } = fakeServer({ "experimental.antigravity": false, "experimental.team-briefing": true, "experimental.briefing-mode": "all", "experimental.plan-to-workers": false });
-  const form = createForm(specOf(["experimental.antigravity", "experimental.team-briefing", "experimental.briefing-mode", "experimental.plan-to-workers"], "staged", s), t, plainCells);
+  const { s, t } = fakeServer({ "alignment.visuals": false, "alignment.eagerness": "eager", "alignment.review": false, "alignment.style": "pm" });
+  const form = createForm(specOf(["alignment.visuals", "alignment.eagerness", "alignment.review", "alignment.style"], "staged", s), t, plainCells);
   await form.load();
-  const page: Page<"experimental"> = {
-    screen: "experimental",
+  const page: Page<"alignment"> = {
+    screen: "alignment",
     sections: [
       {
         id: "features",
         title: "Features",
         items: [
           {
-            group: { switch: "experimental.team-briefing" },
-            copy: { hint: "A new team's members start with their role and nothing to do." },
+            group: { switch: "alignment.visuals" },
+            copy: { hint: "Draw a wireframe or a flow when it helps." },
             hint: "Shared line for the group.",
             items: [
               {
-                row: "experimental.briefing-mode",
-                copy: { hint: "A team keeps the order it started with.", choices: { all: { label: "All at once" }, one: { label: "One at a time" } } },
+                row: "alignment.eagerness",
+                copy: { hint: "Either way, nothing is built until you confirm a card.", choices: { eager: { label: "Eager" }, careful: { label: "Careful" } } },
               },
             ],
           },
-          { group: "Antigravity (Google)", items: [{ row: "experimental.antigravity", copy: { hint: "Antigravity switch hint.", notes: { warning: "Google can suspend access." } } }] },
-          { group: "Mixed places", items: [{ row: "experimental.antigravity" }, { row: "experimental.plan-to-workers" }] },
+          { group: "Adversarial review", items: [{ row: "alignment.review", copy: { hint: "Review switch hint.", notes: { warning: "Review warning." } } }] },
+          { group: "Mixed places", items: [{ row: "alignment.review" }, { row: "alignment.style", copy: { hint: "How the plan reads.", choices: { "default": { label: "Technical" }, simplified: { label: "Simplified" }, pm: { label: "Project manager" } } } }] },
         ],
       },
     ],
   };
   const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, rowDrawers: { group: groupDrawer.GROUP_DRAWER } }));
   const out = draw();
-  assert.equal(out.split('data-item="experimental.team-briefing"').length - 1, 1, "the switch is drawn once, in its group's legend, never also as a row inside the group");
+  assert.equal(out.split('data-item="alignment.visuals"').length - 1, 1, "the switch is drawn once, in its group's legend, never also as a row inside the group");
   const legends = [...out.matchAll(/<legend class="form-legend">([\s\S]*?)<\/legend>/g)].map((m) => m[0]);
-  const team = legends.find((l) => l.includes("experimental.team-briefing")) ?? "";
-  assert.match(team, /<div class="field form-switch row-switch" data-item="experimental\.team-briefing"[^>]*>/);
-  assert.match(team, /<span class="toggle-title">[\s\S]*Team briefing/);
-  assert.match(team, /role="switch"/);
-  assert.match(team, /A new team's members start with their role and nothing to do\./, "the switch's copy hint draws in the legend");
-  assert.match(team, /<span class="settings-scope">This computer<\/span>/, "the group's derived where tag sits beside its legend");
+  const group = legends.find((l) => l.includes("alignment.visuals")) ?? "";
+  assert.match(group, /<div class="field form-switch row-switch" data-item="alignment\.visuals"[^>]*>/);
+  assert.match(group, /<span class="toggle-title">[\s\S]*Draw when it helps/);
+  assert.match(group, /role="switch"/);
+  assert.match(group, /Draw a wireframe or a flow when it helps\./, "the switch's copy hint draws in the legend");
+  assert.match(group, /<span class="settings-scope">This computer<\/span>/, "the group's derived where tag sits beside its legend");
   assert.ok(out.includes('<p class="field-hint">Shared line for the group.</p>'), "the group's own hint stays under the legend");
-  assert.match(out, /data-item="experimental\.briefing-mode"/, "the group body draws under the head");
-  assert.match(out, /Antigravity switch hint\./);
-  assert.match(out, /Google can suspend access\./, "the row's notes draw");
-  const antigravity = legends.find((l) => l.includes("Antigravity")) ?? "";
-  assert.match(antigravity, /Antigravity \(Google\)/);
-  assert.match(antigravity, /<span class="settings-scope">This host<\/span>/);
+  assert.match(out, /data-item="alignment\.eagerness"/, "the group body draws under the head");
+  assert.match(out, /Review switch hint\./);
+  assert.match(out, /Review warning\./, "the row's notes draw");
+  const review = legends.find((l) => l.includes("Adversarial review")) ?? "";
+  assert.match(review, /<span class="settings-scope">This host<\/span>/);
   const mixed = legends.find((l) => l.includes("Mixed places")) ?? "";
   assert.ok(mixed.length > 0);
   assert.doesNotMatch(mixed, /class="settings-scope"/, "items that disagree on the place draw no tag");
@@ -518,32 +517,37 @@ test("item 184 (q14): a save that landed in part always says the reason then the
 });
 
 test("item 40b: a section whose every item is hidden draws nothing (no heading, no row, no because words); it returns when shown", async () => {
-  const { s, t } = fakeServer({ "experimental.team-briefing": false, "experimental.briefing-mode": "all" });
-  const form = createForm(specOf(["experimental.team-briefing", "experimental.briefing-mode"], "staged", s), t, plainCells);
+  const { s, t } = fakeServer({ "mesh.sync-logins": true, "mesh.subscriptions": "all" });
+  const form = createForm(specOf(["mesh.sync-logins", "mesh.subscriptions"], "staged", s), t, plainCells, { outside: (id: string) => (id === "mesh.on" ? true : undefined) });
   await form.load();
-  const page: Page<"experimental"> = {
-    screen: "experimental",
+  const page: Page<"mesh"> = {
+    screen: "mesh",
     sections: [
-      { id: "briefing", title: "Briefing", items: [{ row: "experimental.briefing-mode", copy: { choices: { all: { label: "All at once" }, one: { label: "One at a time" } } } }] },
-      { id: "other", title: "Other", items: [{ row: "experimental.team-briefing" }] },
+      { id: "subscriptions", title: "Subscriptions", items: [{ row: "mesh.subscriptions", copy: { choices: { all: { label: "All logins" }, "api-keys": { label: "API keys only" } } } }] },
+      { id: "other", title: "Other", items: [{ row: "mesh.sync-logins" }] },
     ],
   };
-  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read the test settings." } }));
-  // experimental.briefing-mode's visibleWhen (experimental.team-briefing true) doesn't hold: the section and its row vanish.
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read the test settings." }, options: { outside: (id: string) => (id === "mesh.on" ? true : undefined) } }));
+  // mesh.subscriptions' visibleWhen (mesh.sync-logins true) holds at first: its section is drawn.
+  const shown0 = draw();
+  assert.match(shown0, /data-section="subscriptions"/);
+  assert.match(shown0, /data-item="mesh\.subscriptions"/);
+  // Turn Logins off in the draft: the condition doesn't hold, the section and its row vanish.
+  form.field("mesh.sync-logins").pick(false);
   const hidden = draw();
-  assert.doesNotMatch(hidden, /data-section="briefing"/, "the hidden section's heading and body are not drawn");
-  assert.doesNotMatch(hidden, /frame:experimental#section-briefing/);
-  assert.doesNotMatch(hidden, /experimental\.briefing-mode/);
-  assert.ok(!hidden.includes("Turn on Team briefing first."), "a hidden row draws no because words");
+  assert.doesNotMatch(hidden, /data-section="subscriptions"/, "the hidden section's heading and body are not drawn");
+  assert.doesNotMatch(hidden, /frame:mesh#section-subscriptions/);
+  assert.doesNotMatch(hidden, /mesh\.subscriptions/);
+  assert.ok(!hidden.includes("Turn on Logins first."), "a hidden row draws no because words");
   assert.match(hidden, /data-section="other"/);
-  assert.match(hidden, /data-item="experimental\.team-briefing"/);
-  // Turn the switch on in the draft: the section is drawn again, its row too, still with no because words.
-  form.field("experimental.team-briefing").pick(true);
+  assert.match(hidden, /data-item="mesh\.sync-logins"/);
+  // Turn Logins on in the draft: the section is drawn again, its row too, still with no because words.
+  form.field("mesh.sync-logins").pick(true);
   const shown = draw();
-  assert.match(shown, /data-section="briefing"/);
-  assert.match(shown, /frame:experimental#section-briefing/);
-  assert.match(shown, /data-item="experimental\.briefing-mode"/);
-  assert.ok(!shown.includes("Turn on Team briefing first."), "a shown row draws no because words either");
+  assert.match(shown, /data-section="subscriptions"/);
+  assert.match(shown, /frame:mesh#section-subscriptions/);
+  assert.match(shown, /data-item="mesh\.subscriptions"/);
+  assert.ok(!shown.includes("Turn on Logins first."), "a shown row draws no because words either");
 });
 
 test("item 115: a section's when over a setting's draft hides it (equals, in, variant), even view-only or with unconditioned actions; a view item's when hides just that view", async () => {

@@ -109,8 +109,8 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    Any worker that gets the spec block, read-only ones included, and whose work tree holds a listed draft also gets the agreed hand-out: the
    list and the rules end its system prompt, the promises follow its brief. What it was given is kept in
    `<agent dir>/spec-hooks/agreed/`, named to it in `SOVA_SPEC_AGREED_FILE`, for the watch, a resume and a
-   successor. A team whose members' work tree holds a listed draft is briefed by its coordinator whatever
-   the Team briefing setting is (subagents README). With no list, a worker's prompt, brief and answer are
+   successor. A team whose members' work tree holds a listed draft is briefed by its coordinator in Sova's
+   standard team briefing (the normal briefing mode setting is in the subagents README). With no list, a worker's prompt, brief and answer are
    what they were; only that file and its variable are there.
 7. **Merge.** A recorded worktree merge names the changed files no claim maps and any draft records
    left behind.

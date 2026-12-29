@@ -27,17 +27,19 @@ const put = (text: string) => {
   writeFileSync(FILE, text);
 };
 const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
-// Every test starts with no team-briefing file: it is its own store, and one test's choice must not reach the next.
-beforeEach(() => rmSync(BRIEFING_FILE, { force: true }));
-// "Nothing switched on" by the user: the defaults (Experimental's switches off, the briefing mode all at once).
-const STORAGE_ON = { chatHomes: true };
-// Team briefing is not in this file: its own file at the agent dir root, absent reads as off and all at once.
+// Every test starts with no old team-briefing or align-worker-card file: they are ignored, and no test may see another's.
 const BRIEFING_FILE = join(agentDir, "team-briefing.json");
-const BRIEFING_OFF = { on: false, mode: "all", file: BRIEFING_FILE };
-// Every Experimental switch off: the page reads both, and each lives in its own store (below).
-const EXPERIMENTAL_OFF = { antigravity: false, alignWorkerCard: false };
-const NOTHING_ON = { experimental: EXPERIMENTAL_OFF, alignment: { review: false }, storage: STORAGE_ON, teamBriefing: BRIEFING_OFF };
-const REVIEW_ON = { experimental: EXPERIMENTAL_OFF, alignment: { review: true }, storage: STORAGE_ON, teamBriefing: BRIEFING_OFF };
+const CARD_FILE = join(agentDir, "align-worker-card.json");
+beforeEach(() => {
+  rmSync(BRIEFING_FILE, { force: true });
+  rmSync(CARD_FILE, { force: true });
+});
+// "Nothing switched on" by the user: the defaults (Experimental's one switch off).
+const STORAGE_ON = { chatHomes: true };
+// Every Experimental switch off: only Antigravity is left in the tab.
+const EXPERIMENTAL_OFF = { antigravity: false };
+const NOTHING_ON = { experimental: EXPERIMENTAL_OFF, alignment: { review: false }, storage: STORAGE_ON };
+const REVIEW_ON = { experimental: EXPERIMENTAL_OFF, alignment: { review: true }, storage: STORAGE_ON };
 
 test("a missing file reads as nothing switched on", () => {
   rmSync(FILE, { force: true });
@@ -82,60 +84,49 @@ test("{} and {experimental: {}} are accepted, and so is a body naming only keys 
   assert.deepEqual(stored().alignment, { review: false });
 });
 
-// ── Team briefing (§app/team-briefing) ───────────────────────────────────────────
+// ── Retired: Team briefing and the plan hand-off are standard; old keys and files are ignored ──
 
-test("team briefing: off and all at once by default, saved to its own file, never to this one", () => {
+test("a GET returns neither teamBriefing nor experimental.alignWorkerCard, and old saved files are ignored and left on disk", () => {
   rmSync(FILE, { force: true });
-  rmSync(BRIEFING_FILE, { force: true });
-  assert.deepEqual(readWebSettings().teamBriefing, BRIEFING_OFF);
-  const saved = writeWebSettings({ teamBriefing: { on: true } }) as WebSettings;
-  assert.deepEqual(saved.teamBriefing, { on: true, mode: "all", file: BRIEFING_FILE });
-  // The extension's file, in its own words: the same two mode values the wire names.
-  assert.deepEqual(JSON.parse(readFileSync(BRIEFING_FILE, "utf8")), { version: 1, on: true, mode: "all" });
-  assert.equal(stored().experimental.teamBriefing, undefined, "Sova's settings file holds nothing of it");
-  assert.equal(stored().experimental.teamBriefingMode, undefined);
-  // A save naming only the mode keeps the switch where it was.
-  assert.deepEqual((writeWebSettings({ teamBriefing: { mode: "one" } }) as WebSettings).teamBriefing, { on: true, mode: "one", file: BRIEFING_FILE });
-  // Off keeps the mode, unread, for when it is turned back on.
-  writeWebSettings({ teamBriefing: { on: false } });
-  assert.equal(readWebSettings().teamBriefing.on, false);
-  assert.equal(readWebSettings().teamBriefing.mode, "one");
-});
-
-test("team briefing: the file's own state is what reads: a hand-written one, a missing one, a foreign key", () => {
-  rmSync(BRIEFING_FILE, { force: true });
-  assert.deepEqual(readWebSettings().teamBriefing, BRIEFING_OFF, "absent");
   writeFileSync(BRIEFING_FILE, '{"version":1,"on":true,"mode":"one"}');
-  assert.deepEqual(readWebSettings().teamBriefing, { on: true, mode: "one", file: BRIEFING_FILE });
-  writeFileSync(BRIEFING_FILE, '{"version":1,"on":true,"mode":"one","later":"x"}');
-  const malformed = readWebSettings().teamBriefing;
-  assert.equal(malformed.on, false, "a file we cannot parse reads as off");
-  assert.equal(malformed.mode, "all");
-  assert.match(malformed.error ?? "", /unknown field "later"/);
+  const cardFile = CARD_FILE;
+  writeFileSync(cardFile, '{"version":1,"on":false}');
+  assert.deepEqual(readWebSettings(), NOTHING_ON);
+  assert.equal("teamBriefing" in readWebSettings(), false, "GET stops returning teamBriefing");
+  assert.equal("alignWorkerCard" in readWebSettings().experimental, false, "GET stops returning experimental.alignWorkerCard");
+  // A save touching another switch leaves both old files byte for byte.
+  writeWebSettings({ experimental: { antigravity: true } });
+  assert.equal(readFileSync(BRIEFING_FILE, "utf8"), '{"version":1,"on":true,"mode":"one"}', "the old team briefing file is untouched");
+  assert.equal(readFileSync(cardFile, "utf8"), '{"version":1,"on":false}', "the old plan hand-off file is untouched");
+  // A broken old file causes no error either.
   writeFileSync(BRIEFING_FILE, "{ broken");
-  assert.match(readWebSettings().teamBriefing.error ?? "", /not valid JSON/);
+  assert.deepEqual(readWebSettings().experimental, { antigravity: true });
+  assert.equal((writeWebSettings({ experimental: { antigravity: false } }) as WebSettings).experimental.antigravity, false);
 });
 
-test("team briefing: a bad value is refused, and a file it cannot read is never overwritten", () => {
+test("an old page's body naming teamBriefing or experimental.alignWorkerCard is accepted, those keys dropped without error, and the rest written", () => {
   rmSync(FILE, { force: true });
   rmSync(BRIEFING_FILE, { force: true });
-  writeWebSettings({ teamBriefing: { on: true, mode: "one" } });
-  const before = readFileSync(FILE, "utf8");
-  const briefingBefore = readFileSync(BRIEFING_FILE, "utf8");
-  assert.deepEqual(writeWebSettings({ teamBriefing: { on: "yes" } }), { error: "Expected teamBriefing.on to be a boolean" });
-  assert.deepEqual(writeWebSettings({ teamBriefing: { mode: "both" } }), { error: 'Expected teamBriefing.mode to be "all" or "one"' });
-  assert.deepEqual(writeWebSettings({ teamBriefing: [] }), { error: 'Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean }, teamBriefing?: { on?: boolean, mode?: "all" | "one" } }' });
-  assert.equal(readFileSync(FILE, "utf8"), before);
-  assert.equal(readFileSync(BRIEFING_FILE, "utf8"), briefingBefore);
-  // A malformed file: refused, with its reason, and nothing else in the same request is written either.
-  writeFileSync(BRIEFING_FILE, '{"version":1,"on":"yes"}');
-  const refused = writeWebSettings({ teamBriefing: { on: true }, experimental: { antigravity: true }, storage: { chatHomes: false } });
-  assert.ok("error" in refused);
-  assert.match((refused as { error: string }).error, /Expected on to be a boolean/);
-  assert.equal(readFileSync(BRIEFING_FILE, "utf8"), '{"version":1,"on":"yes"}');
-  assert.equal(readFileSync(FILE, "utf8"), before, "the settings file was not written");
-  assert.equal(stored().experimental?.antigravity, undefined);
-  assert.equal(existsSync(FILE), true);
+  const oldBody = { experimental: { antigravity: true, alignWorkerCard: true }, teamBriefing: { on: true, mode: "one" }, alignment: { review: true }, storage: { chatHomes: false } };
+  const saved = writeWebSettings(oldBody) as WebSettings;
+  assert.deepEqual(saved, { experimental: { antigravity: true }, alignment: { review: true }, storage: { chatHomes: false } });
+  assert.deepEqual(stored().experimental, { antigravity: true }, "neither retired key is written into this file");
+  assert.equal(existsSync(BRIEFING_FILE), false, "no old file is written");
+  assert.equal(existsSync(CARD_FILE), false, "no old plan file is written");
+  // Any shape under the retired keys is ignored, not validated.
+  for (const retired of [
+    { teamBriefing: { on: "yes" } },
+    { teamBriefing: [] },
+    { teamBriefing: null },
+    { experimental: { alignWorkerCard: "yes" } },
+    { experimental: { alignWorkerCard: null } },
+    { experimental: { alignWorkerCard: true, antigravity: false } },
+  ]) {
+    const r = writeWebSettings(retired);
+    assert.ok(!("error" in r), `old body ${JSON.stringify(retired)} is answered without error`);
+  }
+  assert.equal(stored().experimental.alignWorkerCard, undefined);
+  assert.equal(stored().teamBriefing, undefined);
 });
 
 test("a body that isn't an object, or whose parts aren't objects, is refused and changes nothing on disk", () => {
@@ -296,7 +287,7 @@ test("Antigravity (Google): off unless stored true; a write takes only a boolean
   assert.equal(readWebSettings().experimental.antigravity, false);
   for (const value of ["yes", 1, null]) assert.deepEqual(writeWebSettings({ experimental: { antigravity: value } }), { error: "Expected experimental.antigravity to be a boolean" });
   put('{"version":1,"experimental":{"slimTools":"fold"}}');
-  assert.deepEqual((writeWebSettings({ experimental: { antigravity: true } }) as WebSettings).experimental, { ...EXPERIMENTAL_OFF, antigravity: true }, "the page reads both switches; only Antigravity is this file's");
+  assert.deepEqual((writeWebSettings({ experimental: { antigravity: true } }) as WebSettings).experimental, { antigravity: true }, "only Antigravity is this file's switch");
   assert.deepEqual(stored().experimental, { slimTools: "fold", antigravity: true }, "a retired key stored earlier is left as it was");
   assert.equal(readWebSettings().experimental.antigravity, true);
   put('{"version":1,"experimental":{"antigravity":"true"}}');

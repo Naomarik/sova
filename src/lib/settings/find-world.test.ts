@@ -14,8 +14,8 @@ import { conditionsNamed, settingsWorld } from "./find-world";
 import { worldOf } from "./find-conditions";
 import { pageConditions } from "../settings-kit/section";
 
-test("the conditions the declarations name: Team briefing's switch, whether the mesh is on, Public links' route, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
-  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "mesh.on", "mesh.sync-logins", "public-links.route", "voice.status"], holds: ["agent-cpu", "jev-key-not-from-env"] });
+test("the conditions the declarations name: whether the mesh is on, whether Logins syncs, Public links' route, voice's status, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
+  assert.deepEqual(conditionsNamed(), { values: ["mesh.on", "mesh.sync-logins", "public-links.route", "voice.status"], holds: ["agent-cpu", "jev-key-not-from-env"] });
 });
 
 // The rule over every declaration, secret ones included, read here rather than through conditionsNamed: a condition no
@@ -36,11 +36,11 @@ test("item 115: a page condition's fact is named among the conditions, and the f
     sections: [
       { id: "setup", title: "Setup", when: { setting: "voice.status", in: ["not-installed", "installing"] }, items: [] },
       { id: "engine", title: "Engine", items: [{ view: "v", parts: [], when: { setting: "public-links.route", equals: "via", variant: true } }] },
-      { id: "mixed", title: "Mixed", items: [{ view: "w", parts: [], when: { setting: "experimental.team-briefing", equals: true } }] },
+      { id: "mixed", title: "Mixed", items: [{ view: "w", parts: [], when: { setting: "mesh.on", equals: true } }] },
     ],
   } as unknown as Page<Screen>;
   const named = conditionsNamed(settingsList(), { ...KIT_PAGES, voice: fixture } as never);
-  for (const id of ["voice.status", "public-links.route", "experimental.team-briefing"]) assert.ok(named.values.includes(id), `${id} is named by a page condition`);
+  for (const id of ["voice.status", "public-links.route", "mesh.on"]) assert.ok(named.values.includes(id), `${id} is named by a page condition`);
   const world = (values: Record<string, unknown>) => worldOf({ values, holds: {} }, () => undefined).world;
   assert.equal(world({ "voice.status": "installing" }).holds!({ setting: "voice.status", in: ["not-installed", "installing"] }), true);
   assert.equal(world({ "voice.status": "ready" }).holds!({ setting: "voice.status", in: ["not-installed", "installing"] }), false);
@@ -48,7 +48,7 @@ test("item 115: a page condition's fact is named among the conditions, and the f
   assert.equal(world({ "public-links.route": { via: { nodeId: "n" } } }).holds!({ setting: "public-links.route", equals: "via", variant: true }), true);
   assert.equal(world({ "public-links.route": "quick" }).holds!({ setting: "public-links.route", equals: "via", variant: true }), false);
   assert.equal(world({ "public-links.route": "quick" }).holds!({ setting: "public-links.route", in: ["quick", "account"] }), true);
-  assert.equal(world({ "experimental.team-briefing": true }).holds!({ setting: "experimental.team-briefing", equals: true }), true);
+  assert.equal(world({ "mesh.on": true }).holds!({ setting: "mesh.on", equals: true }), true);
 });
 
 test("item 11: a declaration is shown only while its condition holds and the declaration it names is shown (transitive), and a variant condition reads the variant", () => {
@@ -81,9 +81,9 @@ test("item 11: Mesh's real declarations follow the whole chain, and the hidden l
 });
 
 test("a declaration is shown while its condition's setting has the value it names, and available while its fact holds", () => {
-  const brief = "experimental.briefing-mode";
+  const brief = "mesh.subscriptions";
   const cpu = "general.agent-cpu";
-  const plain = "experimental.team-briefing";
+  const plain = "mesh.host-name";
   const cpuWhy = declOf(cpu)!.available!.because;
   const at = (values: Record<string, unknown>, holds: Record<string, boolean>) => settingsWorld({ values, holds });
   // Nothing known: the guarded ones are left out, the plain one is always in.
@@ -95,12 +95,12 @@ test("a declaration is shown while its condition's setting has the value it name
   ]);
   assert.deepEqual([none.world.shown(brief), none.world.unavailable(cpu), none.world.unavailable(plain)], [false, cpuWhy, null]);
   // A hidden one says why in its declaration's own words; one with no condition has nothing to say.
-  assert.deepEqual([none.world.hiddenBecause(brief), none.world.hiddenBecause(plain)], ["Turn on Team briefing first.", undefined]);
-  // The facts say Team briefing is on and the CPU can be limited.
-  const on = at({ "experimental.team-briefing": true }, { "agent-cpu": true });
+  assert.deepEqual([none.world.hiddenBecause(brief), none.world.hiddenBecause(plain)], ["Turn on Logins first.", undefined]);
+  // The facts say Logins sync and the CPU can be limited.
+  const on = at({ "mesh.on": true, "mesh.sync-logins": true }, { "agent-cpu": true });
   assert.deepEqual([on.visibility(brief), on.visibility(cpu)], [{ shown: true, available: true }, { shown: true, available: true }]);
-  // The other way: Team briefing off, the CPU can't be limited.
-  const off = at({ "experimental.team-briefing": false }, { "agent-cpu": false });
+  // The other way: Logins don't sync, the CPU can't be limited.
+  const off = at({ "mesh.on": true, "mesh.sync-logins": false }, { "agent-cpu": false });
   assert.deepEqual([off.visibility(brief), off.visibility(cpu)], [{ shown: false, available: true }, { shown: true, available: false }]);
 });
 

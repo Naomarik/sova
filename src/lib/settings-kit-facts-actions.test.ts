@@ -419,25 +419,49 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
 test("item 11: a fact's or button's visibleWhen is transitive: it is hidden while the declaration its condition names is itself hidden", async () => {
   const { createForm } = await import("./settings-kit/form");
   const { knowDeclarations } = await import("./settings-kit/declarations");
-  knowDeclarations({ "experimental.team-briefing": SETTINGS["experimental.team-briefing"], "experimental.briefing-mode": SETTINGS["experimental.briefing-mode"] });
+  const toggle = declareSetting<boolean>({
+    id: "general.probe-toggle",
+    kind: "switch",
+    label: "Probe toggle",
+    words: ["probe"],
+    default: false,
+    store: "updates",
+    key: "probeToggle",
+    save: "staged",
+    followers: [{ context: "updates", when: "next-check", by: ["server/updates/manager.ts"] }],
+  });
+  const mode = declareSetting<"all" | "one">({
+    id: "general.probe-mode",
+    kind: "choice",
+    label: "Probe mode",
+    words: ["probe"],
+    choices: ["all", "one"],
+    default: "all",
+    store: "updates",
+    key: "probeMode",
+    save: "staged",
+    visibleWhen: { setting: "general.probe-toggle", equals: true, because: "Turn on Probe toggle first." },
+    followers: [{ context: "updates", when: "next-check", by: ["server/updates/manager.ts"] }],
+  });
+  knowDeclarations({ "general.probe-toggle": toggle, "general.probe-mode": mode });
   const form = createForm(
     {
-      screen: "experimental",
-      label: "Experimental",
+      screen: "general",
+      label: "Probe",
       save: "staged",
-      settings: ["experimental.team-briefing", "experimental.briefing-mode"],
-      read: async () => ({ values: { "experimental.team-briefing": false, "experimental.briefing-mode": "all" } }),
+      settings: ["general.probe-toggle", "general.probe-mode"],
+      read: async () => ({ values: { "general.probe-toggle": false, "general.probe-mode": "all" } }),
       write: async () => ({ ok: false, outcome: "failed", message: "x", partial: false }),
     } as never,
     okTransport,
     plainCells,
   );
   await form.load();
-  // The condition's value holds ("all"), but experimental.briefing-mode is hidden (team briefing is off): hidden too.
+  // The condition's value holds ("all"), but general.probe-mode is hidden (the toggle is off): hidden too.
   const decl = declareAction({
     id: "general.probe-transitive",
     label: "Probe",
-    visibleWhen: { setting: "experimental.briefing-mode", equals: "all", because: "Choose All at once first." },
+    visibleWhen: { setting: "general.probe-mode", equals: "all", because: "Choose All at once first." },
     effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }],
   });
   knowDeclarations({ "general.probe-transitive": decl });
@@ -446,7 +470,7 @@ test("item 11: a fact's or button's visibleWhen is transitive: it is hidden whil
   const draw = (f: typeof form) =>
     html(() => PageView({ page: probePage, forms: [f], words: { readFailed: "x" }, actions: { "general.probe-transitive": bound } as never, rowDrawers: FACT_DRAWER }));
   assert.doesNotMatch(draw(form), /general\.probe-transitive/, "hidden while the declaration its condition names is hidden");
-  form.field("experimental.team-briefing").pick(true);
+  form.field("general.probe-toggle" as never).pick(true as never);
   assert.match(draw(form), /data-item="general\.probe-transitive"/);
 });
 

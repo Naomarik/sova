@@ -683,21 +683,20 @@ test("per-row store (mcp-servers.new-chats): generated for a seeded row through 
 
 test("item 21: drawnRows counts a { switch } group's head as a drawn row and still walks the group's body", () => {
   const page = {
-    screen: "experimental",
+    screen: "general",
     sections: [
       {
         id: "features",
         items: [
-          { group: { switch: "experimental.antigravity" }, items: [{ view: "antigravity-account", parts: [] }] },
-          { group: { switch: "experimental.team-briefing" }, items: [{ row: "experimental.briefing-mode" }] },
-          { group: "Plain", items: [{ row: "experimental.plan-to-workers" }] },
+          { group: { switch: "general.context-approval" }, items: [{ row: "general.briefing-mode" }] },
+          { group: "Plain", items: [{ row: "general.chat-homes" }] },
         ],
       },
     ],
   } as unknown as Page<Screen>;
   assert.deepEqual(
     [...drawnRows(page)].sort(),
-    ["experimental.antigravity", "experimental.briefing-mode", "experimental.plan-to-workers", "experimental.team-briefing"],
+    ["general.briefing-mode", "general.chat-homes", "general.context-approval"],
     "a switch group head is drawn by its legend row, and its body's rows are drawn too",
   );
 });

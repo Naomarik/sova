@@ -15,7 +15,7 @@ await r1Render("general", {
   rowDrawers: "GENERAL_ROW_DRAWERS",
   options: "GENERAL_FORM_OPTIONS",
   states: "GENERAL_STATES",
-  primeFrom: "release list",
+  primeFrom: "release choices",
   quietSuffixes: ["updates-dot"],
   unquoted: {
     // Each server-backed form keeps its own read-failed title when its read alone fails (proven by

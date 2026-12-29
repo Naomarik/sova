@@ -51,10 +51,9 @@ test("Experimental's own form: a save that changes Antigravity's saved value rea
   let puts = 0;
   const modelsReads: string[] = [];
   const settingsOf = () => ({
-    experimental: { antigravity: stored, alignWorkerCard: false },
+    experimental: { antigravity: stored },
     alignment: { review: false },
     storage: { chatHomes: true },
-    teamBriefing: { on: false, mode: "all", file: "/agent/team-briefing.json" },
   });
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     const u = String(url);

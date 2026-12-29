@@ -211,8 +211,9 @@ new text at its next step; the chat tells the others. A worker that was already 
 was first written gets it with the next instruction that names one of the promises.
 
 When a team does the work, its coordinator divides the promises among the members and writes down who
-has each one before anyone builds. If nobody can take one, your chat is told why. This holds whether
-[Team briefing](/docs/teams/#team-briefing-experimental) is on or off.
+has each one before anyone builds. If nobody can take one, your chat is told why. Team briefing is
+Sova's standard way a team starts, so its coordinator also briefs each member
+([Teams](/docs/teams/#team-briefing)).
 
 Each worker is asked to report on its own part, promise by promise: what it built, whether the promise is met,
 what it chose and why, and what it didn't check. A worker that can write files keeps its report beside the draft,

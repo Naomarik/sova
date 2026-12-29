@@ -32,6 +32,8 @@ to assert that those decisions have been implemented.
 | `core/checks.mjs`, `core/checks.d.mts` | The kept check (§tools.spec/kept-check): what a landing verified, kept in `checks/<area>.json` beside the records, in a file no reader takes for a record and no record's fingerprint covers |
 | `core/named-tests.mjs` | Named tests (§tools.spec/named-tests): the tests a promise names and every result a trusted runner observed for them, kept in the promise's check file, and the one derivation of what they say at a revision. It imports nothing and runs nothing |
 | `core/freshness.mjs` | Freshness (§tools.spec/freshness): each promise's own words dated against its own code from Git history, per promise, never per claim file |
+| `core/porcelain.mjs` | The one reader of `git status --porcelain` that leaves what a chat keeps beside a draft (`agreed.md`, `first-wording/`, `reports/`) out of every uncommitted count, whatever Git's tracking or ignore state |
+| `core/open-difference.mjs` | Whether a promise's prose says a difference is still open ("not settled yet", "unanswered", …), so its agreed stamp reads older than the text |
 | `core/packet.mjs` | The standalone core's bounded packet serialization and stateless navigation module |
 | `core/toc.mjs`, `core/read.mjs` | Pull: `toc`, a one-hop contents view (what, why, size per line), and `read`, one exact passage without its chain |
 | `core/fields.mjs` | The optional record fields `embeds`, `core` (the always-on frame stream, capped at 12,000 bytes), `about` and `notOwned` (what an area does not own, by owner) |

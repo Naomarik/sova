@@ -12,7 +12,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -56,10 +55,10 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
-   "align"
+   "align",
+   "spec_review"
   ],
   "entries": [
    {
@@ -112,9 +111,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@6d11bbd8cc7caebf"
+       "mode": "@1907f9e69e3b2c3e"
       },
-      "toolsAdded": "@6d8cc11ab25c5f43"
+      "toolsAdded": "@4bac824a6163233c"
      },
      {
       "role": "user",
@@ -138,10 +137,10 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
-   "align"
+   "align",
+   "spec_review"
   ],
   "entries": [
    {
@@ -163,9 +162,9 @@
       "rules": "@e389a39a8404dc13",
       "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-      "mode": "@6d11bbd8cc7caebf"
+      "mode": "@1907f9e69e3b2c3e"
      },
-     "toolsAdded": "@6a24b5c1e4079932"
+     "toolsAdded": "@73f6278834925402"
     }
    }
   ],
@@ -187,10 +186,10 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
+   "spec_review",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -294,10 +293,10 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
+   "spec_review",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -490,7 +489,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -580,6 +578,9 @@
       },
       "toolsRemoved": [
        {
+        "name": "spec_review"
+       },
+       {
         "name": "vis_guide"
        },
        {
@@ -625,7 +626,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -639,6 +639,9 @@
       "tools": "@bc13f847a3d6876e"
      },
      "toolsRemoved": [
+      {
+       "name": "spec_review"
+      },
       {
        "name": "vis_guide"
       },

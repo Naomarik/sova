@@ -23,6 +23,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
+import { isKeptBesideRepoPath } from "../spec/core/porcelain.mjs";
 const { dirname, join, relative } = posix;
 
 export const DIGEST_TAG = "[spec census]";
@@ -128,7 +129,7 @@ export function unmergedPaths(z: string): string[] {
 	for (let i = 0; i < parts.length; i++) {
 		const entry = parts[i]!;
 		if (entry.length < 4) continue;
-		if (UNMERGED.has(entry.slice(0, 2))) paths.push(entry.slice(3));
+		if (UNMERGED.has(entry.slice(0, 2)) && !isKeptBesideRepoPath(entry.slice(3))) paths.push(entry.slice(3));
 		if (entry[0] === "R" || entry[0] === "C") i++;
 	}
 	return paths;
@@ -219,7 +220,7 @@ export function parsePorcelain(z: string): string[] {
 	for (let i = 0; i < parts.length; i++) {
 		const entry = parts[i]!;
 		if (entry.length < 4) continue;
-		paths.push(entry.slice(3));
+		if (!isKeptBesideRepoPath(entry.slice(3))) paths.push(entry.slice(3));
 		if (entry[0] === "R" || entry[0] === "C") i++;
 	}
 	return paths;

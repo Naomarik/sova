@@ -754,6 +754,7 @@ export class ModeEngine {
     if (minor === "spec") this.recomputeRoutes();
     this.syncHostSection();
     if (minor === "align") this.syncAlignTool();
+    if (minor === "spec") this.syncSpecReviewTool();
     if ((minor === "vis" || minor === "align") && !this.running) this.syncVisGuideTool();
     ctx.notify(`Minor mode: ${minor} ${on ? "on" : "off"}`, "info");
     if (minor === "spec") {
@@ -1008,6 +1009,10 @@ export class ModeEngine {
   private syncAlignTool(): void {
     this.syncTool(ALIGN_TOOL, hasMinor(this.active, "align"));
   }
+  /** `spec_review` is a spec-mode tool, in the loadout only while Spec is on (§app.spec-lookup/spec-tool). */
+  private syncSpecReviewTool(): void {
+    this.syncTool("spec_review", hasMinor(this.active, "spec"));
+  }
   private syncVisGuideTool(): void {
     this.syncTool(VIS_GUIDE_TOOL_NAME, visToolsWanted(this.active.minorModes, this.alignVisuals));
   }
@@ -1098,6 +1103,7 @@ export class ModeEngine {
     this.syncAlignTool();
     this.syncVisGuideTool();
     this.syncCreateGuideTool();
+    this.syncSpecReviewTool();
     this.syncProjectTools();
     this.recomputeRoutes();
     this.syncHostSection();

@@ -847,3 +847,16 @@ test("code movement ignores a Git replacement ref for a pinned blob before and a
   git(root, "replace", "-d", pinnedOid);
   assert.equal(await moved(), "not-moved");
 });
+
+test("q8: an agreed promise whose words carry an unanswered difference reads its agreed stamp as older than the text", async () => {
+  const root = folder();
+  fixture(root, "Pear");
+  put(join(root, DEFAULT_SPEC), `claims/${path}`, `# ${top} — Bowl\n\n## ${id} — Pear\n\nBuilt as asked; what was agreed was more, and it is not settled yet.\n`);
+  const detail = await readSpecDetail(root, id, interval);
+  assert.ok(!("state" in detail));
+  assert.deepEqual(detail.promise.agreed, { by: "author", at: new Date(start).toISOString(), older: true });
+  const ordinary = folder();
+  fixture(ordinary, "Pear");
+  const plain = await readSpecDetail(ordinary, id, interval);
+  assert.ok(!("state" in plain) && plain.promise.agreed?.older === undefined, "ordinary agreed promises carry no older flag");
+});

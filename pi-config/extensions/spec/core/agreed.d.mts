@@ -41,4 +41,5 @@ export interface ListedDraft {
   agreed: Exclude<Agreed, { state: "none" }>;
 }
 export declare function listedDrafts(root: string): ListedDraft[];
+export declare function checkRequiredDrafts(root: string): string[];
 export declare function agreedStamp(root: string): string;

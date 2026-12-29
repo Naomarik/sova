@@ -37,6 +37,7 @@ import { defHashOf, deployHashOf } from "./def-hash";
 import { hostVars, servicesRoot, stateHash, tryLock } from "./store";
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
 import { assertCopyOutsideState } from "../merge-queue/copy";
+import { countUncommitted } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 
 /**
  * The deploy verbs (§app.project-services/deploy): a target of the definition's `deploy`, never an
@@ -497,7 +498,7 @@ export class Deployer {
     // Main's working tree can't ship (the checkout is fresh), but it can mislead: the operator's call.
     if (kind === "deploy") {
       const st = await this.git(["status", "--porcelain", "--untracked-files=no"], root);
-      const dirty = st.stdout.split("\n").filter(Boolean).length;
+      const dirty = countUncommitted(st.stdout, { cwd: root });
       checks.push({ id: "dirty", ok: dirty === 0, detail: dirty === 0 ? "main's tree is clean" : `main's tree has ${dirty} uncommitted change${dirty === 1 ? "" : "s"}${run.req.overrideDirty ? `; let through: "${run.req.overrideDirty}"` : ""}` });
     }
     const id = randomBytes(8).toString("hex");

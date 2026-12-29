@@ -12,7 +12,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -60,7 +59,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@cb7ae6c09fe20506"
       },
-      "toolsAdded": "@fe192c119761edc4"
+      "toolsAdded": "@3cabe1e3d1405bfc"
      },
      {
       "role": "user",
@@ -84,7 +83,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -102,7 +100,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@cb7ae6c09fe20506"
      },
-     "toolsAdded": "@13e9576ab5fd0ef8"
+     "toolsAdded": "@30c0e19ff4ccc95d"
     }
    }
   ],
@@ -121,7 +119,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "vis_guide",
@@ -222,7 +219,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "vis_guide",
@@ -273,9 +269,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
-   "team_ops"
+   "team_ops",
+   "spec_review"
   ],
   "entries": [
    {
@@ -355,6 +351,63 @@
       "sections": {
        "tools": "@1352f4279038e813"
       },
+      "toolsAdded": [
+       {
+        "name": "spec_review",
+        "description": "@f3acabfa75e56346",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "root": {
+           "type": "string"
+          },
+          "draft": {
+           "type": "string"
+          },
+          "outcome": {
+           "type": "string",
+           "enum": [
+            "begin",
+            "intent",
+            "unchanged",
+            "updated",
+            "stale",
+            "disagreement"
+           ],
+           "description": "unchanged = no wording change needed"
+          },
+          "files": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+          },
+          "version": {
+           "type": "string",
+           "description": "From begin (not needed for intent)"
+          },
+          "authored": {
+           "type": "boolean",
+           "description": "intent: true only to attest you made this exact draft change, including via shell"
+          },
+          "reason": {
+           "type": "string",
+           "maxLength": 600,
+           "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+          }
+         },
+         "required": [
+          "id",
+          "outcome"
+         ],
+         "additionalProperties": false
+        }
+       }
+      ],
       "toolsRemoved": [
        {
         "name": "vis_guide"
@@ -384,7 +437,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@1c6cbd242bdd1e94"
+        "text": "@f2f9f1b305a7b0b9"
        }
       ]
      }
@@ -401,9 +454,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
-   "team_ops"
+   "team_ops",
+   "spec_review"
   ],
   "entries": [
    {
@@ -414,6 +467,60 @@
      "sections": {
       "tools": "@1352f4279038e813"
      },
+     "toolsAdded": [
+      {
+       "name": "spec_review",
+       "description": "@f3acabfa75e56346",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "root": {
+          "type": "string"
+         },
+         "draft": {
+          "type": "string"
+         },
+         "outcome": {
+          "type": "string",
+          "enum": [
+           "begin",
+           "intent",
+           "unchanged",
+           "updated",
+           "stale",
+           "disagreement"
+          ],
+          "description": "unchanged = no wording change needed"
+         },
+         "files": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+         },
+         "version": {
+          "type": "string",
+          "description": "From begin (not needed for intent)"
+         },
+         "authored": {
+          "type": "boolean",
+          "description": "intent: true only to attest you made this exact draft change, including via shell"
+         },
+         "reason": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+         }
+        },
+        "required": [
+         "id",
+         "outcome"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ],
      "toolsRemoved": [
       {
        "name": "vis_guide"
@@ -433,7 +540,7 @@
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@1c6cbd242bdd1e94",
+    "content": "@f2f9f1b305a7b0b9",
     "display": false,
     "details": {
      "v": 1,
@@ -461,9 +568,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
-   "team_ops"
+   "team_ops",
+   "spec_review"
   ],
   "entries": [
    {
@@ -547,9 +654,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
-   "team_ops"
+   "team_ops",
+   "spec_review"
   ],
   "entries": [
    {
@@ -580,9 +687,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -709,9 +816,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -794,9 +901,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -882,9 +989,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -914,9 +1021,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -995,9 +1102,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [],

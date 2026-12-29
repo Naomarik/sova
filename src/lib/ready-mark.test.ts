@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorktreeReadiness } from "../../shared/protocol";
 import { type BranchCaution, cautionLineWords, cautionsForLand } from "../../shared/ready-asks";
+import { checkedMarkLine, checkedLine } from "../../shared/mark-line";
 import { cautionsOf, cautionsTitle, chatActivityNote, chatLine, checksWords, codeLine, heldOf, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
 import { controlWords, queueRow, readyParts, readyRowLines, rowButtons, type QueueRowInput } from "./merge-queue";
 
@@ -22,7 +23,10 @@ test("Not checked: only the chat's own words, only with a mark", () => {
 
 test("a line that says it was checked is a sentence of its own; only one that starts so", () => {
   const said = (unchecked: string) => uncheckedLine({ mark: { ...mark, unchecked } });
-  assert.equal(said("checked; 3 differences not answered"), "Checked; 3 differences not answered");
+  assert.equal(said(checkedMarkLine(3)), checkedLine(checkedMarkLine(3)));
+  assert.equal(checkedLine(checkedMarkLine(3)), "Checked; 3 differences not settled");
+  assert.equal(checkedMarkLine(1), "checked; 1 difference not settled");
+  assert.equal(checkedLine(checkedMarkLine(1)), "Checked; 1 difference not settled");
   for (const other of ["checked the docs, not mobile", "mobile; checked; the rest", "Checked nothing"]) assert.equal(said(other), `Not checked: ${other}`);
 });
 
@@ -56,14 +60,14 @@ test("one reason when not Ready: the server's first, then a code fact, then the 
 test("the chat's other work is a quiet note, never a blocker", () => {
   assert.equal(chatActivityNote(undefined), undefined);
   assert.equal(chatActivityNote({}), undefined);
-  assert.equal(chatActivityNote({ openQuestions: 4 }), "Its chat has 4 open questions on other work");
+  assert.equal(chatActivityNote({ openQuestions: 4 }), "Its chat has 4 open questions");
   assert.equal(chatActivityNote({ running: true }), "Its chat is working now");
   assert.equal(chatActivityNote({ workers: 2 }), "Its chat has 2 workers running");
-  assert.equal(chatActivityNote({ openQuestions: 1, running: true }), "Its chat is working now and has 1 open question on other work");
-  assert.equal(chatActivityNote({ running: true, workers: 2, openQuestions: 3 }), "Its chat is working now, has 2 workers running, and has 3 open questions on other work");
+  assert.equal(chatActivityNote({ openQuestions: 1, running: true }), "Its chat is working now and has 1 open question");
+  assert.equal(chatActivityNote({ running: true, workers: 2, openQuestions: 3 }), "Its chat is working now, has 2 workers running, and has 3 open questions");
   // A marked, ready branch stays Ready to land whatever its chat is doing.
   const busy = queueRow({ status: "active", exists: true, branch: "a", mergeServed: true, readiness: { path: "/a", branch: "a", state: "ready", landing: { state: "ready", commit: SHA }, mark, chat: { openQuestions: 4, running: true } } });
-  assert.deepEqual([busy.key, busy.label, busy.reason, busy.mark?.note], ["ready", "Ready to land", undefined, "Its chat is working now and has 4 open questions on other work"]);
+  assert.deepEqual([busy.key, busy.label, busy.reason, busy.mark?.note], ["ready", "Ready to land", undefined, "Its chat is working now and has 4 open questions"]);
 });
 
 /** A served or unserved branch row with its reading. */
@@ -169,7 +173,7 @@ test("the Merge Queue tab's ready list: marked branches first, the rest apart, e
 test("a ready list row's lines: the entry's mark and blocker, its chat's checks and other work", () => {
   const trees: WorktreeReadiness[] = [{ path: "/a", branch: "a", state: "ready", lastCheck: { at: 1, ok: true }, chat: { openQuestions: 2 }, mark: { commit: "old", at: 0 } }];
   const unmarked = readyRowLines({ branch: "a", worktree: "/a", ahead: 2 }, trees)!;
-  assert.deepEqual(unmarked, { chat: "Chat: not marked done", code: "Code: nothing uncommitted · 2 commits ahead · checks passed", notReady: "Not ready: its chat hasn't marked it done", note: "Its chat has 2 open questions on other work" }, "the entry speaks for the mark, not a stale reading");
+  assert.deepEqual(unmarked, { chat: "Chat: not marked done", code: "Code: nothing uncommitted · 2 commits ahead · checks passed", notReady: "Not ready: its chat hasn't marked it done", note: "Its chat has 2 open questions" }, "the entry speaks for the mark, not a stale reading");
   const marked = readyRowLines({ branch: "a", worktree: "/a", ahead: 2, mark: { ...mark, unchecked: "the docs" }, notReady: "1 uncommitted file" }, undefined)!;
   assert.deepEqual([marked.chat, marked.unchecked, marked.notReady], ["Chat: marked done at c0ffee1", "Not checked: the docs", "1 uncommitted file."]);
   // The chat's tree carries the caution: the ready row says it.

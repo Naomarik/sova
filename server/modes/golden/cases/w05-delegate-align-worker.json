@@ -13,7 +13,6 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -57,10 +56,10 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops",
-    "align"
+    "align",
+    "spec_review"
    ],
    "entries": [
     {
@@ -129,9 +128,9 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-        "mode": "@89670be9f73b1ad3"
+        "mode": "@134a30be98564cde"
        },
-       "toolsAdded": "@6d8cc11ab25c5f43"
+       "toolsAdded": "@4bac824a6163233c"
       },
       {
        "role": "user",
@@ -225,10 +224,10 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops",
-    "align"
+    "align",
+    "spec_review"
    ],
    "entries": [
     {
@@ -250,9 +249,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@89670be9f73b1ad3"
+       "mode": "@134a30be98564cde"
       },
-      "toolsAdded": "@6a24b5c1e4079932"
+      "toolsAdded": "@73f6278834925402"
      }
     }
    ],

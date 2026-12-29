@@ -13,7 +13,6 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -57,9 +56,9 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops",
+    "spec_review",
     "rel__status"
    ],
    "entries": [
@@ -187,9 +186,9 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:project>\n</cwd>",
-        "mode": "@27eb47cbb2b05b6d"
+        "mode": "@6c1845e1f5ea223f"
        },
-       "toolsAdded": "@fead22679b2de9f0"
+       "toolsAdded": "@13d5bb0ee3707c95"
       },
       {
        "role": "user",
@@ -283,9 +282,9 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops",
+    "spec_review",
     "rel__status"
    ],
    "entries": [
@@ -300,9 +299,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:project>\n</cwd>",
-       "mode": "@27eb47cbb2b05b6d"
+       "mode": "@6c1845e1f5ea223f"
       },
-      "toolsAdded": "@7c4277b46a2ad1ff"
+      "toolsAdded": "@50daf69eb231fb90"
      }
     }
    ],
@@ -375,7 +374,7 @@
         "addendum": "@6c8c8081fd747e03",
         "cwd": "<cwd>\n<ws:project>\n</cwd>"
        },
-       "toolsAdded": "@c5dfdb13db645a99"
+       "toolsAdded": "@e62b37cd88f15ed4"
       },
       {
        "role": "user",
@@ -396,8 +395,8 @@
     "write",
     "project_verbs",
     "spec",
-    "spec_review",
-    "rel__status"
+    "rel__status",
+    "spec_review"
    ],
    "entries": [
     {
@@ -413,7 +412,7 @@
        "addendum": "@6c8c8081fd747e03",
        "cwd": "<cwd>\n<ws:project>\n</cwd>"
       },
-      "toolsAdded": "@8d4cd7693b215bd9"
+      "toolsAdded": "@43df80e31c6630ac"
      }
     }
    ],

@@ -100,7 +100,7 @@ numbers or names in a promise you agreed to without a new agreement, promotion p
 
 ## Finishing
 
-Before landing, the chat or its spec writer compares the affected promises with the implementation. It updates approved wording, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision, never weakening a promise silently. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
+Before landing, the chat or its spec writer compares the affected promises with the implementation, using the `spec_review` tool (listed only while spec is on; it is not in the chat's or a worker's tool list with spec off). It updates only approved changes and differences shown on the differences card, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision, never weakening a promise silently. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
 
 Once the agent stops editing, its next tool call carries one more line, the
 **unread** line. It names the claims the agent's own changed files land in that the agent hasn't read
@@ -229,21 +229,25 @@ with what can't be done, why, and the options. Nobody else answers it for you.
 
 ### Where the result differs
 
-Before it calls the work done, the agent has it compared with your list and the promises, by a worker
-that built none of it. An agent that did the whole job alone may compare it itself, and says so.
+With **End review** on (a normal per-computer setting, on by default), before it calls the work done the
+agent has it compared with your list and the promises, by a worker that built none of it. An agent that
+did the whole job alone may compare it itself, and says so.
 
 With align on, the differences come as an ordinary alignment card, titled for example "5 places where
 this work differs from what you agreed". Each difference is one question: what was agreed, what was
-built, why, and what it costs. What you answer decides what happens:
+built, why, and what it costs. The chat waits while any question is unanswered, until every question is
+answered, you explicitly say to go ahead with what you answered (the questions left open then stay
+open), or you ask to land or land it. What you answer decides what happens:
 
 | Your answer | What happens |
 |---|---|
-| Accept it as built | The promise is rewritten to match what was built, and your decision is recorded on it. |
-| Change it to what was agreed | It goes back to be fixed, and that part is compared again. |
-| No answer | Nothing is accepted. The promise says what was built, what was agreed, and that you haven't answered. The question stays open on the card. |
+| Accept it as built | The promise is rewritten to match what was built, and your decision is recorded on it. The agreed list gets the new line. |
+| Change it to what was agreed | It goes back to be fixed, and that part is compared again by someone other than the fixer. |
+| Left open | Nothing is accepted, and no decision is recorded. The promise says what was built and, in one sentence, what was agreed and that it is not settled yet. The question stays open on the card; any agreed stamp stays, shown as older than the text. |
+| Land with the card open (any answer or none) | What was built lands and no answer is applied: no fix, no accepted decision, no promise updated beyond saying what was built and what was agreed and that it is not settled yet. The chat says plainly the answers were not applied, and the card stays open. |
 
-You can ignore the card and land: the updated spec lands with those promises saying both. You can still
-accept a difference, or ask for the change, later.
+You can ignore the card and land: the branch lands as it was before the card, with those promises
+saying both. You can still accept a difference, or ask for the change, later.
 
 The card is the whole report. Under **Findings** it also lists the small **choices made** along the
 way, the promises **reworded** since they were first written, each with why, and anything that wasn't
@@ -259,18 +263,27 @@ If the comparison couldn't run, the agent says the work was not checked, and why
 
 ### What it never does
 
-You can land at any time, with one exception (below). The agent is told to run the comparison and show
-you the differences before it marks the branch done, or to say why it couldn't compare. It doesn't
-wait for your answers: if any are missing, the branch's mark says how many, such as "Checked; 2
-differences not answered". Sova enforces none of this, and no landing reads what is kept for it. The
-agreed list, the first wording of the promises and the workers' reports (the division and the check among
-them) are kept beside the draft and never land: only the official spec does, with the decisions recorded
-on its promises.
+Land is always yours, at any time. With spec mode on and **End review** on, Sova requires a non-empty
+check report (`reports/check.md`) before the branch can be marked done only when the branch's work tree
+carries a draft holding both an agreed list and its first wording (not yet official and not
+documentation-only); it reads only that the file is there and not empty, never what it says, and never
+waits for the card's answers. Drafts without both, documentation-only drafts, work exempt from drafts,
+chats with spec off and **End review** off mark done exactly as before. The card and the chat's waiting
+never hold the mark, readiness or Land: Sova's gate, readiness, the merge queue and Land never read the
+card's answers. The agreed list, the first wording of the promises and the workers' reports (the
+division and the check among them) are kept beside the draft and never land: only the official spec
+does, with the decisions recorded on its promises.
 
-The exception is a project that keeps its spec drafts in Git. There a new agreed list or reports count as
-uncommitted files, so marking the branch done, and Land, can be refused. That ends once the agent has
-saved the first wording, which makes Git ignore these files. If the draft's folder already has an
-ignore file that doesn't cover them, the agent leaves it alone, and they still count.
+They never count as uncommitted files in any project, whether Git tracks, stages or modifies them, and
+whether or not an ignore file exists or `first-wording --write` has run. `first-wording --write` writes
+an ignore file only as a convenience for Git. A folder holding only those files and its ignore file is
+no draft. Whatever copies, sets aside, restores or recovers a draft keeps `agreed.md`, `first-wording/`
+and `reports/` byte for byte; only deleting the draft or its worktree removes them.
+
+With **End review** off (Settings, not Experimental), there is no end check, no check report
+requirement and no differences card: the chat is not told to run them and compares affected promises
+with the code through the normal `spec_review` path. The agreed list, first wording, worker hand-out of
+the list and promises, division and worker reports still run.
 
 Work that started without an agreed list finishes as it began. Work that doesn't change what the
 product does has no list, and neither does writing down what existing code already does. A chat whose

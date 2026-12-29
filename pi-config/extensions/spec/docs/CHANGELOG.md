@@ -1540,7 +1540,7 @@ hashes are not on master; they are listed only to map old references.
   how many are missing, when some are. Until a difference is answered, its promise says what was built and, in one sentence, what was
   agreed and that the user hasn't answered; it is never recorded as accepted, and the question stays open on the card.
   (The first build, 1bb104b31, waited for the answers and kept the agreed wording alone.) Sova shows
-  that line as "Checked; {n} differences not answered", without the "Not checked: " it puts before a line that doesn't
+  that line as "Checked; {n} differences not settled", without the "Not checked: " it puts before a line that doesn't
   start with "checked;". What Land allows is unchanged. `WRITING.md` now lets a promise be updated for a difference
   shown to the user as well as for an approved change, and says never to weaken one silently. The description of Sova's `spec_review`
   tool says the same; it is the one text given to a chat that also changes with spec off, since the tool is offered then too.
@@ -1626,9 +1626,22 @@ hashes are not on master; they are listed only to map old references.
   .sova/spec/drafts/spec-agreed/spec`).
 - Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+**End-of-work check, kept-beside files, the differences card and spec review** (branch `feat/spec-agreed`, al_2 q4-q10; not on master yet).
+
+- Goal: 4 (code and spec agree after building). With spec mode on, Sova refuses the done mark until every listed draft holding both the agreed list (`agreed.md`) and its first wording (`first-wording/`), not official and not documentation-only, has a non-empty `reports/check.md`; it reads only existence and size (`server/merge-readiness.ts`, `core/agreed.mjs` `checkRequiredDrafts`). Drafts begun without both, documentation-only drafts, work exempt from drafts and chats with spec off mark done as before. What a chat keeps beside a draft (`agreed.md`, `first-wording/`, `reports/`) never counts as uncommitted files in any project, tracked, staged, modified or untracked, with or without an ignore file: one porcelain reader (`core/porcelain.mjs`) filters every status count (done mark, readiness, merge queue, Land, publishing, safety net, cleanup, setup map, observations); `first-wording --write` still writes `.gitignore` for Git's convenience only. The differences card waits while any question is unanswered, until every question is answered, the user explicitly says to go ahead with what they answered (the rest stay open), or the user asks to land or lands; a bare land applies no answer and open differences say what was built and what was agreed and that it is not settled yet, with any agreed stamp shown as older than the text (`older: true` in `toc`/`read`/`map`/Spec tab, `core/open-difference.mjs`). `spec_review` is registered inactive and listed only while spec is on, for chats and workers; the mark line's count phrase lives in `shared/mark-line.ts` (`checkedMarkLine`). `AGREED.md` (still 1,000 words), the prompt paragraph, `WRITING.md` (still 1,290 words), docs and site pages were updated, and the mode recordings re-taken.
+- §: from the draft's changed records (al_2 q4-q10): `§tools.spec-agreed/check`, `/differences-card`, `/never-lands`, `/first-wording`, `/every-spec-chat`, `§tools/spec-agreed`; `§chat.worktrees/ready-to-land`, `/landing-specs`, `/drafts-safety-net`; `§app.spec-lookup/spec-tool`, `§app.subagents-pane/spec-tab`, `§app.organizations/project-spec`; `§tools.spec/mode-reading`, `§tools.spec/contents-view`, `§tools.spec/spec-map`, `§tools.spec/single-read`, `§tools.spec/agreed-promotion`; `§chat.composer/worktrees-control`, `§design.copy-deck/merge-queue`, `§site.docs/spec-mode` (`sova-spec.mjs foreign --base f80aa3f31 --spec .sova/spec/drafts/spec-agreed/spec`).
+- Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
+26. **The end check, kept-beside files and `spec_review`** (branch `feat/spec-agreed`). Copy every `core/*.mjs`
+    again, including the new `porcelain.mjs` and `open-difference.mjs`, and take `AGREED.md` and `WRITING.md`.
+    A host that counts uncommitted files from `git status --porcelain` needs `porcelain.mjs`'s filter to keep
+    `agreed.md`, `first-wording/` and `reports/` out of every count; a host that enforces the done mark reads
+    `checkRequiredDrafts` from `agreed.mjs` and only checks that `reports/check.md` exists and is non-empty.
+    `toc`/`read`/`map` items gain `agreed.older: true` when the promise's prose carries an unanswered difference.
+    `spec_review` is listed only with spec on. No command's exit codes changed.
 
 The tools are Node standard library only. Nothing is installed.
 

@@ -18,6 +18,7 @@ import { keepLocalObservations, namedTestList, observationsAt, readCheckData, re
 import { readSpecGit } from "../pi-config/extensions/spec/core/layout.mjs";
 import { stateRoot } from "./state-root";
 import { execGit, type GitRunner } from "./worktrees";
+import { countUncommitted } from "../pi-config/extensions/spec/core/porcelain.mjs";
 
 /** A test inside its file, as a promise names it: the file as a repository path, this separator, the runner's exact
  *  name. Fixed and documented; an identity is only ever built with it and compared whole, never split back. */
@@ -144,7 +145,7 @@ export async function cleanRevisionOf(checkout: string, git: GitRunner = execGit
     const sha = head.code === 0 ? head.stdout.trim() : "";
     if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) return null;
     const status = await git(["status", "--porcelain", "--untracked-files=no"], { cwd: checkout });
-    return status.code === 0 && !status.stdout.trim() ? sha : null;
+    return status.code === 0 && countUncommitted(status.stdout, { cwd: checkout }) === 0 ? sha : null;
   } catch {
     return null;
   }

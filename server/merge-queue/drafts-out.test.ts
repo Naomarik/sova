@@ -153,7 +153,7 @@ describe("what a request or push publishes (publish.ts pushedWithoutDrafts)", ()
   });
 });
 
-test("publishing a commit Land couldn't set the drafts aside on: done now an ignored agreed list and reports beside the draft never in the way; one git doesn't ignore waits as an uncommitted file", async () => {
+test("publishing a commit Land couldn't set the drafts aside on: done now an agreed list and reports beside the draft never count as uncommitted, ignored or not; another uncommitted file still waits", async () => {
   for (const ignored of [true, false]) {
     const main = repo();
     commit(main, { ".sova/spec/claims/a.md": "# a\n" }, "base");
@@ -163,6 +163,7 @@ test("publishing a commit Land couldn't set the drafts aside on: done now an ign
     sh(main, "worktree", "add", "-q", "-b", "feat", wt);
     const head = commit(wt, { [`${D}/doc/draft.json`]: "{}\n", "c.txt": "c\n" }, "feat");
     put(wt, { [`${D}/doc/agreed.md`]: "- A1. x\n", [`${D}/doc/first-wording/m`]: "first", [`${D}/doc/reports/check.md`]: "checked\n", ...(ignored ? { [`${D}/doc/.gitignore`]: "/.gitignore\n/agreed.md\n/first-wording/\n/reports/\n" } : {}) });
+    if (!ignored) put(wt, { "stray.txt": "x\n" });
     const r = await promoteDocs(realGit, main, { branch: "feat", commit: head, mergeSha: head, tip: head, runId: "mr_1", worktree: wt, base });
     if (ignored) {
       assert.equal(r.kind, "none", JSON.stringify(r));

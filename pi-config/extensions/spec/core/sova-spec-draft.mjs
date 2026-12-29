@@ -48,6 +48,7 @@ import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, promisesBetween, promisesIn, readAgreed } from "./agreed.mjs";
+import { uncommittedEntries } from "./porcelain.mjs";
 import { repliesOf } from "./replies.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
 import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
@@ -3029,8 +3030,8 @@ async function cmdMigrate(root, o) {
     if (g.git && plans.length) {
       const st = git(root, ["status", "--porcelain", "-z", "--untracked-files=all", "--", SPEC]);
       if (st.status !== 0) throw new Fail(2, "git-failed", "git status failed");
-      const dirty = st.out.split("\0").filter(Boolean);
-      if (dirty.length) throw new Fail(1, "migrate-dirty", `${SPEC} has uncommitted changes (${dirty.slice(0, 3).map((l) => l.slice(3)).join(", ")}${dirty.length > 3 ? ", …" : ""}); commit or set them aside first, so the conversion is one commit of its own; nothing was written`, { written: false });
+      const dirty = uncommittedEntries(st.out, { zero: true, cwd: root });
+      if (dirty.length) throw new Fail(1, "migrate-dirty", `${SPEC} has uncommitted changes (${dirty.slice(0, 3).map((e) => e.path).join(", ")}${dirty.length > 3 ? ", …" : ""}); commit or set them aside first, so the conversion is one commit of its own; nothing was written`, { written: false });
     }
     const printsBefore = new Map();
     for (const d of draftPlans) if (d.parts.length) printsBefore.set(d.name, await draftPrint(root, d.name));

@@ -11,6 +11,7 @@ const agentDir = mkdtempSync(join(tmpdir(), "sova-mark-readiness-"));
 process.env.PI_CODING_AGENT_DIR = agentDir; // before the modules below compute their paths
 
 import type { SessionSummary, WorktreeReadiness, WorktreeStatus } from "../shared/protocol";
+import { checkedLine, checkedMarkLine } from "../shared/mark-line";
 import type { GitResult } from "./worktrees";
 const r = await import("./merge-readiness");
 const { fileLandingStore, tellsToLand } = await import("./ready-to-land");
@@ -141,8 +142,8 @@ test("the mark's answer quotes the chat's line: as what it didn't check, or, whe
       return a.body.ok ? a.body.text : a.body.error;
     };
     assert.ok((await text("the browser tests")).includes(` Its row says what you didn't check: "the browser tests".`));
-    const checked = await text("checked; 2 differences not answered");
-    assert.ok(checked.includes(` Its row says: "Checked; 2 differences not answered".`), checked);
+    const checked = await text(checkedMarkLine(2));
+    assert.ok(checked.includes(` Its row says: "${checkedLine(checkedMarkLine(2))}".`), checked);
     assert.doesNotMatch(checked, /didn't check/);
   } finally {
     done();

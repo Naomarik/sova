@@ -19,6 +19,21 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { UpdateJob, UpdateSource, UpdateStep } from "../../shared/protocol";
 
+/** Tracked uncommitted lines, with what a chat keeps beside a draft (`agreed.md`, `first-wording/`, `reports/`) left out: this file runs as a lone copy, so the rule is repeated here. */
+const KEPT_BESIDE = /^(?:\.sova\/spec\/drafts\/[^/]+\/(?:agreed\.md|first-wording(?:\/.*)?|reports(?:\/.*)?))$/;
+function uncommittedLines(out: string): number {
+  let n = 0;
+  for (const line of out.split("\n")) {
+    if (!line.trim()) continue;
+    const rest = line.slice(3), arrow = rest.indexOf(" -> ");
+    const paths = arrow >= 0 ? [rest.slice(0, arrow).replace(/^"|"$/g, ""), rest.slice(arrow + 4).replace(/^"|"$/g, "")] : [rest.replace(/^"|"$/g, "")];
+    if (paths.every((p) => KEPT_BESIDE.test(p.replace(/^\/+/, "")))) continue;
+    n++;
+  }
+  return n;
+}
+
+
 /** The flags that keep the job's own git fetch and merge from starting git's background cleanup: a copy of
     server/git-no-background.ts's, since this file runs alone from the job's directory (a test holds them equal). */
 export const NO_BACKGROUND_CLEANUP: readonly string[] = ["-c", "maintenance.auto=false", "-c", "gc.auto=0"];
@@ -258,7 +273,7 @@ async function upgradeDeveloper(
   // A developer copy's refusals change nothing.
   const dirty = await git(["status", "--porcelain", "--untracked-files=no"]);
   if (dirty.code !== 0) return finish("failed", `git couldn't read your copy: ${lastLine(dirty.out)}. Nothing changed.`);
-  const changed = dirty.out.split("\n").filter((l) => l.trim()).length;
+  const changed = uncommittedLines(dirty.out);
   if (changed > 0) return finish("failed", `Your copy has uncommitted changes in ${changed} ${changed === 1 ? "file" : "files"}. Commit or stash them, then upgrade. Nothing changed.`);
   const head = (await git(["rev-parse", "HEAD"])).out.trim();
   if (head !== plan.from.sha) return finish("failed", `Your copy moved since the check (it's at ${head.slice(0, 7)} now). Check again. Nothing changed.`);

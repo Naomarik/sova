@@ -499,3 +499,23 @@ test("agreed list: a worker's tool result says what changed, once; a nested call
     else process.env[AGREED_STATE_ENV] = before;
   }
 });
+
+test("q9: spec_review is a spec-mode tool: absent with spec off, added on spec on, removed on spec off, restored on reopen", async () => {
+  await inSova(async () => {
+    const entries: Entry[] = [];
+    const p = fakePi(entries);
+    await p.start();
+    assert.ok(!p.activeTools().includes("spec_review"), "spec off: not listed at all");
+    await p.mode("spec on");
+    assert.ok(p.activeTools().includes("spec_review"), "spec on: listed");
+    await p.mode("spec off");
+    assert.ok(!p.activeTools().includes("spec_review"), "spec off again: removed");
+    await p.mode("spec on");
+    const reopened = fakePi(entries);
+    await reopened.start("resume");
+    assert.ok(reopened.activeTools().includes("spec_review"), "reopened with spec on: listed");
+    const off = fakePi([{ type: "custom", customType: "mode", data: { version: 1, active: { version: 1, mode: "normal", strict: false, minorModes: [] } } }]);
+    await off.start("resume");
+    assert.ok(!off.activeTools().includes("spec_review"), "reopened with spec off: absent");
+  });
+});

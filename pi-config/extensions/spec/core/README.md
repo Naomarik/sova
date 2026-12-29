@@ -163,8 +163,10 @@ Each line has `id`, `title`, `kind`, `labels` (when declared), `bytes` (what `re
 an H1's lede) and `whole` (an H1's lede plus all its H2s), `what` and `whatSource`
 (`prose|blockquote|none`), and, for `out`, `in`, `mentions` and `down`'s `children-about`, `why` and `whySource`
 (`prose|comment|declared|none`; an `about` or `children-about` line takes the note's sentence naming its target, else the requested claim's sentence naming the note (for `children-about`, the H2 it serves, then the H1); `declared` is the `about` field when neither prose nor a comment names it). A record with
-`agreed` adds `agreed: {by, at, built}` (built: `code` plus evidence `reviewed` or `verified`), and
-the text reads `agreed (decision) <at> by <by>, not built` (or `, built`); `read` items carry it too. What is the first prose sentence after the heading: fences, comments,
+`agreed` adds `agreed: {by, at, built}` (built: `code` plus evidence `reviewed` or `verified`), and,
+when the promise's prose carries an unanswered difference (its text says "not settled yet", "unanswered" or the like,
+`core/open-difference.mjs`), `older: true`; the text reads `agreed (decision) <at> by <by>, not built` (or `, built`),
+with ` · older than the text` when `older`; `read` items carry it too. What is the first prose sentence after the heading: fences, comments,
 tables, thematic breaks and headings skipped, a blockquote only when nothing else is prose, at least 20 and at most
 200 characters, never code. Why is the first visible-prose sentence of the linking claim naming the
 other, led by a short run-in label right before it in the same paragraph (1-3 plain words ending in

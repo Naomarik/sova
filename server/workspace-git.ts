@@ -5,6 +5,7 @@ import type { OrgGitStatus } from "../shared/orgs";
 import type { TourBackupFile, TourBackupInventory, TourBackupReader } from "./tours/bindings";
 import { containedPath } from "./tours/assets";
 import { NO_BACKGROUND_CLEANUP, noBackgroundCleanupEnv } from "./git-no-background";
+import { countUncommitted, uncommittedEntries } from "../pi-config/extensions/spec/core/porcelain.mjs";
 
 /**
  * Git for an organization's workspace repo (§app.organizations/workspace-repo): init, commit (the
@@ -304,16 +305,8 @@ const untrackedTourArtifact = (field: string): boolean => field === "?? tours" |
 export async function changedPaths(dir: string): Promise<string[]> {
   const r = await git(dir, ["status", "--porcelain", "-z", "--untracked-files=all"]);
   if (r.code !== 0) return [];
-  // -z: "XY path\0", a rename adds its source as the next field; keep the destinations.
-  const out: string[] = [];
-  const fields = r.stdout.split("\0");
-  for (let i = 0; i < fields.length; i++) {
-    const f = fields[i]!;
-    if (f.length < 4 || untrackedTourArtifact(f)) continue;
-    out.push(f.slice(3));
-    if (f[0] === "R" || f[0] === "C") i++;
-  }
-  return out;
+  // -z: "XY path\0", a rename adds its source as the next field; keep the destinations. What is kept beside a draft never counts.
+  return uncommittedEntries(r.stdout, { zero: true, cwd: dir }).map((e) => `${e.status} ${e.path}`).filter((f) => !untrackedTourArtifact(f)).map((f) => f.slice(3));
 }
 
 /** When HEAD was committed (ms), or null when the repo has no commit yet. */
@@ -353,7 +346,7 @@ export async function gitStatus(dir: string): Promise<OrgGitStatus> {
     remote,
     lastCommit: sha && at ? { sha, at, message: message ?? "" } : null,
     lastError: lastErrors.get(dir) ?? null,
-    dirty: porcelain.code === 0 && porcelain.stdout.split("\0").some(field => field.length > 0 && !untrackedTourArtifact(field)),
+    dirty: porcelain.code === 0 && porcelain.stdout.split("\0").some(field => field.length > 0 && !untrackedTourArtifact(field) && countUncommitted(field, { cwd: dir }) > 0),
   };
 }
 

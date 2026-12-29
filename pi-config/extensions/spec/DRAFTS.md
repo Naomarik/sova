@@ -232,8 +232,10 @@ there). Without `--write` it lists `ids` and `files`. It refuses, exit 1, with `
 once, never overwritten or added to) or `nothing-to-save` (the draft adds or changes no promise yet). With
 `--write`, refused so or not, it also writes an untracked `.gitignore` in the draft's folder that ignores
 `agreed.md`, `first-wording/`, `reports/` and itself (`localRule`), unless Git ignores them already; an ignore
-file that is there is left as it is (`localRuleLeft`). Until it has run, in a project that keeps its drafts in Git, the
-list counts as an uncommitted file. When it saves, and whenever it answers `first-wording-exists`, it also hands the
+file that is there is left as it is (`localRuleLeft`). The ignore file is only for Git's own sake: the list,
+first wording and reports never count as uncommitted files in any project, tracked, staged, modified or untracked, with
+or without an ignore file (the draft tool and Sova filter them from every `git status --porcelain` count:
+`core/porcelain.mjs`). When it saves, and whenever it answers `first-wording-exists`, it also hands the
 chat its list back (`agreed`: `show`, the sentence "Show this list to the user in a message now, before any code.", and
 `text`, `agreed.md` whole; plain output prints both). A list that can't be read is said in one sentence
 (`agreed.state` `unreadable`), as is an empty one (`empty`), and changes nothing else; a draft with no list answers without `agreed`.

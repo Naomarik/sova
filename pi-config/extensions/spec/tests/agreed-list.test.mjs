@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { layoutFromEnv, writeSpec } from "./spec-fixture.mjs";
 import { agreedStamp, changedPromises, listedDrafts, parseAgreed, readAgreed } from "../core/agreed.mjs";
+import { uncommittedEntries } from "../core/porcelain.mjs";
 import { machineSender, SENT_MARKERS } from "../core/replies.mjs";
 import { SENT_MARKERS as LAND_MARKERS, typedGoAhead } from "../../worktrees/landing.ts";
 
@@ -172,7 +173,10 @@ test("first-wording --write keeps all three out of Git, refused or not, and chan
   put(own, `${DIR}/reports/worker.md`, "report\n");
   assert.equal(run(own, "first-wording", "feat", "--write").localRuleLeft, `${DIR}/.gitignore`);
   assert.equal(readFileSync(join(own, DIR, ".gitignore"), "utf8"), "mine\n");
-  assert.equal(seen(own).filter((l) => !/\.gitignore/.test(l)).length, 2, "without the rule, the list and reports count as uncommitted");
+  assert.equal(seen(own).filter((l) => !/\.gitignore/.test(l)).length, 2, "Git still shows the list and reports without the rule");
+  const ownStatus = git(own, "status", "--porcelain", "-uall");
+  assert.equal(ownStatus.split("\n").filter((l) => /agreed\.md|reports\//.test(l)).length, 2, "Git shows them");
+  assert.deepEqual(uncommittedEntries(ownStatus, { cwd: own }).filter((e) => /agreed\.md|reports\//.test(e.path)), [], "but Sova never counts the list, first wording or reports");
 
   // Its rule gone, the command that is refused for having saved already brings it back.
   rmSync(join(root, DIR, ".gitignore"));
@@ -180,7 +184,7 @@ test("first-wording --write keeps all three out of Git, refused or not, and chan
   const again = run(root, "first-wording", "feat", "--write");
   assert.deepEqual([again.findings[0].code, again.localRule, seen(root)], ["first-wording-exists", `${DIR}/.gitignore`, []]);
 
-  // A kept draft put back in Git loses its `*` at the next write, as ever: the list counts until the command is run.
+  // A kept draft put back in Git loses its `*` at the next write, as ever: Git shows the list until the command is run, Sova never counts it.
   const kept = project({ inGit: true });
   say(kept, A("Lede.", "One does X, faster."));
   put(kept, `${DIR}/agreed.md`, "- A1. x\n");

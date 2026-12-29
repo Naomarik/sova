@@ -100,7 +100,7 @@ function area(ix, id, reading) {
   const list = m.map((c) => {
     const rec = ctx.claims.get(c);
     return { type: "claim", id: c, title: titleOf(ctx.decls.get(c)), kind: rec.kind, ...labelsOf(rec), marks: marksOf(ctx, c, reading), code: (rec.code ?? []).length,
-      requires: rec.requires === undefined ? null : rec.requires.length, requiredBy: (ix.rev.get(c) ?? []).length, ...agreementOf(rec) };
+      requires: rec.requires === undefined ? null : rec.requires.length, requiredBy: (ix.rev.get(c) ?? []).length, ...agreementOf(rec, ctx.decls.get(c)?.text) };
   });
   for (const e of x.out) list.push({ type: "out", ...e });
   for (const e of x.in) list.push({ type: "in", ...e });

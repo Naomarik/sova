@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { claimTexts, claimUnits, draftOfficial } from "./official.mjs";
-import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, isRecordFile, recordsIn, ROOT_FILE } from "./layout.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, isRecordFile, readSpecFs, recordsIn, ROOT_FILE } from "./layout.mjs";
 import { titleOf } from "./toc.mjs";
 
 export { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR };
@@ -201,6 +201,43 @@ export function listedDrafts(root) {
     } catch { return []; }
   });
 }
+/** A draft whose changes are documentation alone: every changed declaration is a note or section, or a changed behavior/
+ *  surface changed only its record (no prose). Unreadable sides are never called documentation-only. */
+function documentationOnly(dir) {
+  try {
+    const base = readSpecFs(dir, "base"), prop = readSpecFs(dir, "spec");
+    if (base.state !== "present" || prop.state !== "present" || base.problems?.length || prop.problems?.length) return false;
+    const { promises } = changedPromises(dir);
+    for (const p of promises) {
+      const rec = prop.records[p.id] ?? base.records[p.id];
+      const kind = rec?.kind;
+      if (kind === "note" || kind === "section") continue;
+      if ((kind === "behavior" || kind === "surface") && p.state === "changed" && !p.prose) continue;
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The listed drafts (holding `agreed.md`, not official) that also hold their first wording (`first-wording/` as a
+ * folder) and are not documentation-only: those whose non-empty `reports/check.md` the done gate requires when spec
+ * mode is on (§tools.spec-agreed/check). Reads file presence and kinds alone, never the check report's contents.
+ */
+export function checkRequiredDrafts(root) {
+  const out = [];
+  for (const d of listedDrafts(root)) {
+    let st = null;
+    try { st = lstatSync(join(d.dir, FIRST_WORDING_DIR)); } catch { /* absent */ }
+    if (!st?.isDirectory()) continue;
+    if (documentationOnly(d.dir)) continue;
+    out.push(d.name);
+  }
+  return out;
+}
+
 /** Changes when a list, a draft that holds one or its landing receipt does (stat alone). "" when no draft holds one. */
 export function agreedStamp(root) {
   const rows = [], add = (p) => { try { const s = lstatSync(p, { bigint: true }); rows.push(`${p} ${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}`); } catch (e) { rows.push(`${p} ${e?.code}`); } };

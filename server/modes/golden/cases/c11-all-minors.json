@@ -12,7 +12,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -56,10 +55,10 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
+   "spec_review",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -156,9 +155,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@209dcb51f7a94b71"
+       "mode": "@ea1b212059ff589e"
       },
-      "toolsAdded": "@c6ee6c63e39b3a83"
+      "toolsAdded": "@8f3bbce79834b084"
      },
      {
       "role": "user",
@@ -195,10 +194,10 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
+   "spec_review",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -227,9 +226,9 @@
       "rules": "@e389a39a8404dc13",
       "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-      "mode": "@209dcb51f7a94b71"
+      "mode": "@ea1b212059ff589e"
      },
-     "toolsAdded": "@e67509bff8f0fb0f"
+     "toolsAdded": "@c4dcc698680860c2"
     }
    }
   ],

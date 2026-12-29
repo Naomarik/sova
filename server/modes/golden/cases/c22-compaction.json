@@ -12,7 +12,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -56,7 +55,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align"
@@ -97,7 +95,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@594c6a17bee2b449"
       },
-      "toolsAdded": "@6d8cc11ab25c5f43"
+      "toolsAdded": "@82c6907905a70925"
      },
      {
       "role": "user",
@@ -228,7 +226,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align"
@@ -255,7 +252,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@594c6a17bee2b449"
      },
-     "toolsAdded": "@6a24b5c1e4079932"
+     "toolsAdded": "@040634ef7b68010c"
     }
    }
   ],
@@ -276,7 +273,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
@@ -390,7 +386,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
@@ -484,7 +479,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
@@ -520,7 +514,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@594c6a17bee2b449"
       },
-      "toolsAdded": "@69c030d45fce738f"
+      "toolsAdded": "@b298ef403c046c3d"
      },
      {
       "role": "user",
@@ -606,7 +600,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
@@ -659,7 +652,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align"
@@ -782,7 +774,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align"

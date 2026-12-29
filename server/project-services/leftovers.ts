@@ -9,6 +9,7 @@ import type { PortOwner } from "../port-owner";
 import { limitInForce } from "./copy-limit";
 import { hostPortOwner, hostProcTable } from "./proctable";
 import { locksDir, readRegistry, tryLock, type Registry } from "./store";
+import { countUncommitted } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 
 /**
  * Leftover processes (§app.overseer/copies): a process that listens on one of a project's copy ports
@@ -207,7 +208,7 @@ export async function judgeFolder(project: string, folder: string, h: Pick<Lefto
   if (!common(theirs, checkout) || common(theirs, checkout) !== common(ours, root)) return { safe: false, why: "it runs in a checkout of another repository" };
   const dirty = await h.git(checkout, ["status", "--porcelain"]);
   if (dirty.code !== 0) return { safe: false, why: "its checkout can't be read" };
-  if (dirty.stdout.trim()) return { safe: false, why: "its worktree has uncommitted edits" };
+  if (countUncommitted(dirty.stdout, { cwd: checkout }) > 0) return { safe: false, why: "its worktree has uncommitted edits" };
   const head = await h.git(checkout, ["rev-parse", "HEAD"]);
   if (head.code !== 0 || !head.stdout.trim()) return { safe: false, why: "its worktree has no commit yet" };
   const tip = head.stdout.trim();

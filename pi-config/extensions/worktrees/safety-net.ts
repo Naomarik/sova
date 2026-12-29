@@ -16,6 +16,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KEPT_BESIDE, onlyKeptBeside, there } from "./draft-files.ts";
+import { entryIsKeptBeside, parsePorcelain } from "../spec/core/porcelain.mjs";
 import { DRAFTS_DIR } from "./own-drafts.ts";
 import { type GitEnvRun, KEEP_LOCAL, setAsideDrafts, trackedDraftFolders } from "./set-aside.ts";
 
@@ -120,28 +121,17 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 		const head = (await git(["rev-parse", "--verify", "-q", "HEAD"], folder)).stdout.trim();
 		if (!head) return { kind: "failed", why: `${folder} has no commit checked out`, restored };
 		// At rest: nothing uncommitted, except a landed tracked draft's draft.json (a receipt written into it by an older
-		// landing), which the set-aside keeps on disk as it is.
+		// landing), which the set-aside keeps on disk as it is. What a chat keeps beside a draft never counts.
 		const st = await git(["status", "--porcelain", "-z"], folder);
 		if (st.code !== 0) return { kind: "failed", why: `git status failed in ${folder}`, restored };
-		const dirty = st.stdout.split("\0").filter(Boolean);
-		const receiptOnly = (l: string) => {
-			const m = /^ M (.+)$/.exec(l);
-			const parts = m ? m[1]!.split("/") : [];
-			return !!m && parts.length === 5 && `${parts.slice(0, 3).join("/")}` === DRAFTS_DIR && parts[4] === "draft.json" && inGit.includes(parts[3]!);
+		const entries = parsePorcelain(st.stdout, { zero: true });
+		const receiptOnly = (e: { status: string; path: string }) => {
+			const parts = e.path.split("/");
+			return e.status === " M" && parts.length === 5 && `${parts.slice(0, 3).join("/")}` === DRAFTS_DIR && parts[4] === "draft.json" && inGit.includes(parts[3]!);
 		};
-		// Nor is what a chat keeps beside a draft work in the way, ignored by git or not. Git names an untracked folder
-		// alone (the draft's, or one above it), so its files are asked for.
-		const beside = (p: string) => p.startsWith(`${DRAFTS_DIR}/`) && KEPT_BESIDE.includes(p.slice(DRAFTS_DIR.length + 1).split("/")[1] ?? "");
-		const keptOnly = async (l: string) => {
-			const p = l.startsWith("?? ") ? l.slice(3) : "";
-			if (!p || !(`${DRAFTS_DIR}/`.startsWith(p) || p.startsWith(`${DRAFTS_DIR}/`))) return false;
-			const files = (await git(["ls-files", "-o", "--exclude-standard", "-z", "--", p], folder)).stdout.split("\0").filter(Boolean);
-			return files.length > 0 && files.every(beside);
-		};
-		const receipts = dirty.some(receiptOnly);
-		const work: string[] = [];
-		for (const l of dirty) if (!receiptOnly(l) && !(await keptOnly(l))) work.push(l);
+		const work = entries.filter((e) => !receiptOnly(e) && !entryIsKeptBeside(e, { cwd: folder }));
 		if (work.length) return { kind: "not-at-rest", why: `${work.length} uncommitted file${work.length === 1 ? "" : "s"}` };
+		const receipts = entries.some(receiptOnly);
 		if ((await git(["rev-parse", "-q", "--verify", "MERGE_HEAD"], folder)).code === 0) return { kind: "not-at-rest", why: "a merge is in progress" };
 
 		const proved = async (n: string, copy: string | undefined): Promise<boolean> => {

@@ -11,6 +11,7 @@ import { canonical } from "../pi-config/extensions/worktrees/state.ts";
 import { NO_BACKGROUND_CLEANUP } from "./git-no-background";
 import { idlePeriod } from "./idle-readout";
 import { leftovers, leftoversDigest, leftoversReason, unreadableLeftovers, type Leftovers } from "./worktree-leftovers";
+import { countUncommitted, entryIsKeptBeside, parsePorcelain } from "../pi-config/extensions/spec/core/porcelain.mjs";
 
 /**
  * The project's coding sessions each run in their own git worktree and branch of the client
@@ -168,15 +169,7 @@ export async function uncommitted(git: Git, dir: string): Promise<string[]> {
   // worktree a session is working in, nor starts an fsmonitor daemon.
   const st = await git(["-c", "core.fsmonitor=false", "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"], dir);
   if (st.code !== 0) throw new WorktreeRefusal(firstLine(st.stderr || st.stdout));
-  const out: string[] = [];
-  const parts = st.stdout.split("\0");
-  for (let i = 0; i < parts.length; i++) {
-    const e = parts[i];
-    if (!e || e.length < 4) continue;
-    out.push(e.slice(3));
-    if (e[0] === "R" || e[0] === "C") i++;
-  }
-  return out;
+  return parsePorcelain(st.stdout, { zero: true }).filter((e) => !entryIsKeptBeside(e, { cwd: dir })).map((e) => e.path);
 }
 
 export interface WorktreeReading {
@@ -382,7 +375,7 @@ export async function mergeBack(w: WorktreeRecord, root: string, title: string, 
   if (busy) throw new WorktreeRefusal(`The project root is in the middle of a ${busy}. Finish it, then merge.`);
   const tracked = await git(["status", "--porcelain", "--untracked-files=no"], root);
   if (tracked.code !== 0) throw new WorktreeRefusal(firstLine(tracked.stderr || tracked.stdout));
-  if (tracked.stdout.trim()) throw new WorktreeRefusal("The project root has uncommitted changes to tracked files. Commit or stash them, then merge.");
+  if (countUncommitted(tracked.stdout, { cwd: root }) > 0) throw new WorktreeRefusal("The project root has uncommitted changes to tracked files. Commit or stash them, then merge.");
   const b = await branchSha(git, root, w.branch);
   if (!b) throw new WorktreeRefusal(`The branch ${w.branch} no longer exists.`);
   if ((await git(["merge-base", "--is-ancestor", b, "HEAD"], root)).code === 0) throw new WorktreeRefusal(`${w.branch} has nothing to merge into ${w.target}.`);
@@ -502,13 +495,10 @@ async function specChanges(git: Git, top: string, specRel: string): Promise<Map<
   const r = await git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", specRel], top);
   if (r.code !== 0) throw new WorktreeRefusal(firstLine(r.stderr || r.stdout));
   const out = new Map<string, string>();
-  const parts = r.stdout.split("\0");
-  for (let i = 0; i < parts.length; i++) {
-    const e = parts[i];
-    if (!e || e.length < 4) continue;
-    out.set(e.slice(3), e.slice(0, 2));
-    // A rename or copy carries its source as the next field.
-    if (e[0] === "R" || e[0] === "C") out.set(parts[++i] ?? "", e.slice(0, 2));
+  for (const e of parsePorcelain(r.stdout, { zero: true })) {
+    if (entryIsKeptBeside(e, { cwd: top })) continue;
+    out.set(e.path, e.status);
+    if (e.from !== undefined) out.set(e.from, e.status);
   }
   out.delete("");
   return out;

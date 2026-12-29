@@ -45,7 +45,9 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   `WRITING.md` or `AGREED.md` change needs its tests and a changelog entry.
 - **Nothing kept beside a draft can hold a landing by what it says.** No reading of a draft for landing or readiness
   opens `agreed.md`, `first-wording/` or `reports/`; in the draft tool only `first-wording` and `reworded` open the
-  first two. They hold a branch only as uncommitted files, until `first-wording --write` has made Git ignore them.
+  first two, and readiness before the done mark only checks that `reports/check.md` exists and is non-empty when spec
+  mode is on and a listed draft holds both the agreed list and its first wording. They never count as uncommitted
+  files in any project, tracked, staged, modified or untracked, with or without an ignore file (`core/porcelain.mjs`).
   Which files are a draft's own, and which are kept beside it (`agreed.md`, `first-wording/`, `reports/`):
   `worktrees/draft-files.ts` (worktrees guide).
 - **The spec writer.** `mode-spec.json` (agent dir, `mode/spec.ts`, read by `server/spec-settings.ts`) is the spec

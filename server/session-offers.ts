@@ -44,6 +44,7 @@ import { OpenRecordIndex } from "./chat-homes/open-index";
 import { draftProofVia, draftsLeft } from "./spec-drafts-state";
 import { queueTargetOfTree } from "./worktrees";
 import { canonical } from "../pi-config/extensions/worktrees/state.ts";
+import { countUncommitted } from "../pi-config/extensions/spec/core/porcelain.mjs";
 
 /**
  * Session offers (§chat/offers): the server's side. Each session's record (its tool snapshot, its
@@ -447,7 +448,7 @@ async function conditionHolds(c: OfferCondition, s: SessionSummary, trees: Trees
       return !(await offeredDrafts(folder))?.length;
     case "tree-clean": {
       const r = await deps.git(["status", "--porcelain"], s.cwd).catch(() => ({ code: 1, stdout: "x" }));
-      return r.code === 0 && r.stdout.trim() === "";
+      return r.code === 0 && countUncommitted(r.stdout, { cwd: s.cwd }) === 0;
     }
     // Only when an offer names it: an open alignment question holds no other offer.
     case "no-open-alignment":

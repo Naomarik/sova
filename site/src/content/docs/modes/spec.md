@@ -252,6 +252,8 @@ Never accept_all here unless the user says to accept them all. What you answer d
 | Left open | Nothing is accepted, and no decision is recorded. The promise says what was built, then the fixed sentence word for word, with `<what was agreed>` one sentence: `It was agreed that <what was agreed>; this is not settled yet.` The question stays open on the card; any agreed stamp stays, shown as older than the text only when that exact sentence is present. |
 | Land with the card open (any answer or none) | What was built lands and no answer is applied: no fix, no accepted decision, no decision and no other promise change. Each open difference's promise says what was built, then the fixed sentence word for word: `It was agreed that <what was agreed>; this is not settled yet.` Nothing else in the promise changes. The chat says plainly that the answers given so far were not applied, marks the branch done with the line `checked; N differences not settled` (1: `checked; 1 difference not settled`; N counts every open difference on the card, answered-but-not-applied ones included), keeps the card open, and then lands. |
 
+The fixed sentence is only for an agreed line (You said or You accepted); a change to a choice left to us (Left to us) is not an agreed line and belongs under **Choices made**, not as a question on the card.
+
 You can ignore the card and land: the branch lands what was built, each open difference's promise
 says what was built then carries the fixed sentence, and the answers given so far are not applied. You can still accept a
 difference, or ask for the change, later, because the card stays open.

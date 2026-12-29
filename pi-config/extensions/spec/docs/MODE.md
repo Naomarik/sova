@@ -19,7 +19,7 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
 |---|---|---|
 | The guide | `mode/spec-mode.md` | The short part, injected while the mode is on: search, read, verify in the code, cite files, and where the writing procedure is. It is the only copy: everything else quotes or loads it. |
 | The writing procedure | `spec/WRITING.md` | The second part: drafts, agreeing, evidence, promotion, a worker's duties (its `## Workers` section). Never in the prompt; the agent opens it as `$core/../WRITING.md`. The only copy. |
-| The agreed list's procedure | `spec/AGREED.md` | For chats only: list what the user decided, build against it, have the result checked, show each difference. Never in the prompt; `WRITING.md` names it as `$core/../AGREED.md`. The only copy, capped at 1,000 words. |
+| The agreed list's procedure | `spec/AGREED.md` | For chats only: list what the user decided, build against it, have the result checked, show each difference. Never in the prompt; `WRITING.md` names it as `$core/../AGREED.md`. The only copy, capped at 1,200 words. |
 | The agreed-list paragraph | `mode/prompt.ts` (`SPEC_AGREED_PARAGRAPH`) | Follows the spec block in a chat's prompt, or in the note that turns spec on midway. Never a worker's, and never in a chat whose tools run on another machine. Capped at 150 words. |
 | Hand-over | `mode/spec-guard.ts` (`CensusHook.takeProcedure`, `procedureToldIn`, `readsProcedure`), Sova's mode engine, `mode/align-tool.ts`, `mode/spec-worker.ts` | Once per chat, the session's first census note of any kind (or, with align on, the go-ahead's result) appends the procedure read from the installed copy, unless the agent read it itself. A compaction re-arms it; a reopened session restores it from its history. A worker's copy leads with its Workers section. A chat's hand-over is followed by `AGREED.md`, by the same rules but tracked apart (`agreedTold`), so a chat that has had only one is given the other. |
 | Loading | `mode/minor.ts` | Reads `spec-mode.md` once at load (`SPEC_INSTRUCTIONS`, trailing whitespace trimmed) and extracts its one `sh` block as `SPEC_CORE_SHELL`, the line that finds the trusted tools. |
@@ -84,7 +84,9 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    is not settled yet.` with `<what was agreed>` one sentence; `core/open-difference.mjs` matches only that exact
    pattern word for word, even hard-wrapped at single line breaks or inside a list item (never across a blank line,
    and never ordinary words like unanswered or unsettled), and an agreed stamp stays, shown older than the text
-   only when it is there. Answers
+   only when it is there. The fixed sentence is only for an agreed line (`You said` or `You accepted`); a change to
+   a choice left to us (`Left to us`) is not an agreed line and belongs under **Choices made**, not as a question on
+   the card. Answers
    given before an explicit go-ahead are applied; a change is fixed and rechecked by someone other than the fixer.
    All of this is governed by the normal per-computer **End review** setting (`end-review.json`,
    `mode/end-review.ts`, on by default): off, the done gate is skipped, the prompt paragraph

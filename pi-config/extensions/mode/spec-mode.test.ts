@@ -93,7 +93,7 @@ test("spec: the writer records a tradeoff once, without turning a recommendation
 test("spec: AGREED.md is the whole procedure, short: its example parses, its commands are the draft tool's, and the writing procedure names it", async () => {
 	const agreed = readFileSync(new URL("../spec/AGREED.md", import.meta.url), "utf8");
 	const words = agreed.trim().split(/\s+/).length;
-	assert.ok(words <= 1000, `handed over whole: growing it is a deliberate change (${words} words)`);
+	assert.ok(words <= 1200, `handed over whole: growing it is a deliberate change (${words} words)`);
 	assert.match(readFileSync(new URL("../spec/WRITING.md", import.meta.url), "utf8"), /`\$core\/\.\.\/AGREED\.md`/);
 	// The example is a second statement of the format, so the tool that reads lists reads it: both kinds, every line sourced, one replaced.
 	const { parseAgreed } = await import("../spec/core/agreed.mjs");
@@ -140,6 +140,10 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /\| \*\*Land\*\* \(bare, half-answered or ignored\) \| Apply no answer: no fix, no decision, no other promise change\. Each open difference's promise says what was built, then the fixed sentence word for word; say answers so far weren't applied; keep the card open\. Mark done `unchecked`: "checked; N differences not settled" \(1: "checked; 1 difference not settled"; N = every open difference, answered-but-not-applied included\); then land\. Never recorded as accepted; landing never blocked\./);
 	assert.equal(agreed.split('(1: "checked; 1 difference not settled"').length - 1, 2, "both rows carry the singular mark-line example");
 	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
+	assert.match(agreed, /The fixed sentence is only for an agreed line \(`You said` or `You accepted`\); a change to a choice left to us \(`Left to us`\) is not an agreed line and belongs under \*\*Choices made\*\*, not as a question on the card\./, "the fixed sentence is only for an agreed line; a Left-to-us change goes under Choices made");
+	assert.match(agreed, /^Every behavior change has a list of the user's decisions\. A small ask is one line, in the reply saying what you'll do, without asking or waiting\./m);
+	assert.match(agreed, /Tasks go to it, not members; tell the user of any promise nobody can take\./);
+	assert.match(agreed, /Start one worker that didn't build, coordinate or write its promises, with these steps in its brief/);
 	assert.match(agreed, /- \*\*Team\*\*: its coordinator divides the promises before anyone builds, then briefs members\./);
 	assert.match(agreed, /With End review off, skip the check and card: compare affected promises with the code through `spec_review` as today/);
 	assert.match(agreed, /With End review on and spec mode on, Sova refuses the done mark until each draft holding both `agreed\.md` and `first-wording\/` has a non-empty `reports\/check\.md`/);

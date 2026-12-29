@@ -225,7 +225,8 @@ test("what a chat keeps beside a landed draft, ignored by git or not, never stop
 			const text = readFileSync(doc(r.wt), "utf8");
 			put(r.wt, `${DRAFTS}/doc/agreed.md`, "- A1. x\n");
 			put(r.wt, `${DRAFTS}/doc/first-wording/claims/b/doc.md`, "first\n");
-			if (ignored) put(r.wt, `${DRAFTS}/doc/.gitignore`, "/agreed.md\n/first-wording/\n/.gitignore\n");
+			put(r.wt, `${DRAFTS}/doc/reports/worker.md`, "# Report: worker\n");
+			if (ignored) put(r.wt, `${DRAFTS}/doc/.gitignore`, "/agreed.md\n/first-wording/\n/reports/\n/.gitignore\n");
 			asBuiltMergeLanding(r);
 			otherWork(r.main);
 			catchUp(r.wt);
@@ -234,6 +235,7 @@ test("what a chat keeps beside a landed draft, ignored by git or not, never stop
 			assert.equal(readFileSync(doc(r.wt), "utf8"), text);
 			assert.equal(readFileSync(join(r.wt, DRAFTS, "doc", "agreed.md"), "utf8"), "- A1. x\n");
 			assert.equal(readFileSync(join(r.wt, DRAFTS, "doc", "first-wording/claims/b/doc.md"), "utf8"), "first\n");
+			assert.equal(readFileSync(join(r.wt, DRAFTS, "doc", "reports/worker.md"), "utf8"), "# Report: worker\n");
 			assert.equal(status(r.wt), "");
 		} finally {
 			r.done();
@@ -247,13 +249,14 @@ test("a draft the chat removed with git rm, its list and wording left beside it:
 		const d = join(r.wt, DRAFTS, "doc");
 		put(r.wt, `${DRAFTS}/doc/agreed.md`, "- A1. x\n");
 		put(r.wt, `${DRAFTS}/doc/first-wording/claims/b/doc.md`, "first\n");
-		put(r.wt, `${DRAFTS}/doc/.gitignore`, "/agreed.md\n/first-wording/\n/.gitignore\n");
+		put(r.wt, `${DRAFTS}/doc/reports/worker.md`, "# Report: worker\n");
+		put(r.wt, `${DRAFTS}/doc/.gitignore`, "/agreed.md\n/first-wording/\n/reports/\n/.gitignore\n");
 		asBuiltMergeLanding(r);
 		sh(r.wt, "rm", "-r", "-q", "--", `${DRAFTS}/doc`);
 		sh(r.wt, "commit", "-q", "-m", "drop the draft");
-		assert.deepEqual(readdirSync(d).sort(), [".gitignore", "agreed.md", "first-wording"]);
+		assert.deepEqual(readdirSync(d).sort(), [".gitignore", "agreed.md", "first-wording", "reports"]);
 		assert.deepEqual(await settle(r.wt), { kind: "none" });
-		assert.deepEqual(readdirSync(d).sort(), [".gitignore", "agreed.md", "first-wording"], "nothing put back, nothing lost");
+		assert.deepEqual(readdirSync(d).sort(), [".gitignore", "agreed.md", "first-wording", "reports"], "nothing put back, nothing lost");
 		assert.equal(onlyKeptBeside(d), true);
 		assert.equal(status(r.wt), "");
 	} finally {

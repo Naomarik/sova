@@ -328,8 +328,9 @@ manifest and in the workers snapshot), so Sova's row can name it.
 A worker that gets the spec block (a `useWorktreeConfig` one included; never a monitor or a remote worker), and whose
 work tree holds a draft with an `agreed.md` that isn't official yet, is also given, by Sova itself:
 - in its system prompt, last: the whole list, the § and title of every promise the draft changes, when to stop and ask,
-  and its own report file (`<shared folder>/reports/<draft>/<role or name>.md`, taken when it starts; `-2`, `-3` … when
-  another worker has it; a worker that can't write files reports in its final answer);
+  and its own report file (`.sova/spec/drafts/<draft>/reports/<role or name>.md` beside the draft, in its work tree,
+  where Sova gives it write access; taken when it starts; `-2`, `-3` … when another worker has it; a worker that can't
+  write files reports in its final answer). The whole `reports/` folder travels with the draft and never lands;
 - after its brief (`SpawnOptions.afterTask`, or in the steer that carries it): the whole text of the changed promises the
   brief names by their full §, or of all when it names none. A later instruction adds only promises it wasn't given.
   None of it is in the recorded task, so the roster, a handover note and a successor repeat the brief alone.
@@ -348,7 +349,7 @@ the rules and its report file.
 tree holds a listed draft, `team_create` makes the team role-only whatever `team-briefing.json` says (all at once with
 it off), and records it (`team.agreed`, the drafts; `chatTask` on a member, the task the chat wrote). No task is sent to
 a member: they go whole to the coordinator, which gets every promise and is told to write
-`reports/<draft>/division.md` before any brief. Its task and `team_roster` name each member's kind of work and whether it
+`reports/division.md` in the draft's folder before any brief. Its task and `team_roster` name each member's kind of work and whether it
 may edit (`kindText`; `readOnly` on a member whose named tools edit nothing). `team_add` and a successor follow the record, not the setting.
 
 A project mode's tools follow only to a local pi worker that has `bash` and isn't a

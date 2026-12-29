@@ -491,7 +491,7 @@ test("agreed list: a worker's tool result says what changed, once; a nested call
   const before = process.env[AGREED_STATE_ENV];
   try {
     process.env[AGREED_STATE_ENV] = file;
-    writeAgreedState(file, startHandout({ roots: [t.root], worker: { name: "b", writes: true }, brief: "§a.b/c", reportsDir: t.reports }).state);
+    writeAgreedState(file, startHandout({ roots: [t.root], worker: { name: "b", writes: true }, brief: "§a.b/c" }).state);
     await inSova(async () => {
       const open = async (worker: boolean) => {
         const p = fakePi([], { cwd: t.root, worker, flags: worker ? { minor: "spec" } : {} });

@@ -48,7 +48,8 @@ Nothing is written without `--write`. Quote IDs, because `§` is not a shell wor
   attachments/  free-form, ignored by the tool and never promoted
   agreed.md     the agreed list, kept by the chat ("The agreed list and the first wording")
   first-wording/  the promises as first written, saved by `first-wording --write`
-  .gitignore    untracked: keeps those two (or the whole kept draft) out of Git
+  reports/      worker reports, the division and the check, kept beside the draft
+  .gitignore    untracked: keeps those three (or the whole kept draft) out of Git
 .sova/spec/drafts/.lock   held while any command writes
 .sova/spec/drafts/.txn/   exists only while a promotion is in flight or was interrupted
 ```
@@ -216,21 +217,22 @@ The machine can't tell which label is correct.
 
 ## The agreed list and the first wording
 
-A chat may keep two things beside a draft: `agreed.md`, what the user decided and the reply each decision came
-from, and `first-wording/`, the promises as written before building. Only `first-wording`, `reworded` and
-Sova's hand-out to workers read them. No other command does: missing, wrong or unreadable, they change no
-answer, exit code or fingerprint; `refresh` leaves them where they are, and only deleting the draft deletes
-them. A folder where they and their ignore file are all there is is not a draft to any command (with anything
-else in it, it counts as it would without them), though `new` still refuses its name: run `new` first, then
-write `agreed.md`.
+A chat may keep three things beside a draft: `agreed.md`, what the user decided and the reply each decision came
+from; `first-wording/`, the promises as written before building; and `reports/`, the workers' reports, the division
+and the check, kept there by the chat and its workers (which Sova gives write access there). Only `first-wording`
+and `reworded` read the list and first wording, and Sova's hand-out to workers reads `agreed.md`; no landing
+command reads any of them. Missing, wrong or unreadable, they change no answer, exit code or fingerprint;
+`refresh` leaves them where they are, and only deleting the draft deletes them. A folder where they and their
+ignore file are all there is is not a draft to any command (with anything else in it, it counts as it would
+without them), though `new` still refuses its name: run `new` first, then write `agreed.md`.
 
 **`first-wording NAME [--write]`** copies each claim file and record file under `spec/` that holds a promise the
 draft adds or changes to the same path under `first-wording/` (with `manifest.json` when the records live
 there). Without `--write` it lists `ids` and `files`. It refuses, exit 1, with `first-wording-exists` (saved
 once, never overwritten or added to) or `nothing-to-save` (the draft adds or changes no promise yet). With
 `--write`, refused so or not, it also writes an untracked `.gitignore` in the draft's folder that ignores
-`agreed.md`, `first-wording/` and itself (`localRule`), unless Git ignores them already; an ignore file that
-is there is left as it is (`localRuleLeft`). Until it has run, in a project that keeps its drafts in Git, the
+`agreed.md`, `first-wording/`, `reports/` and itself (`localRule`), unless Git ignores them already; an ignore
+file that is there is left as it is (`localRuleLeft`). Until it has run, in a project that keeps its drafts in Git, the
 list counts as an uncommitted file. When it saves, and whenever it answers `first-wording-exists`, it also hands the
 chat its list back (`agreed`: `show`, the sentence "Show this list to the user in a message now, before any code.", and
 `text`, `agreed.md` whole; plain output prints both). A list that can't be read is said in one sentence

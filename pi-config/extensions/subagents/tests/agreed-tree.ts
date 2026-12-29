@@ -29,5 +29,5 @@ export function tree(drafts: Record<string, { list?: string; claims: Record<stri
 		put(path.join(dirOf(name), "draft.json"), JSON.stringify({ formatVersion: 1, name, base: { files: { "manifest.json": sha(manifest) } } }));
 		if (d.list !== undefined) put(path.join(dirOf(name), "agreed.md"), d.list);
 	}
-	return { root, dirOf, reports: path.join(root, "shared/reports"), claims: (name: string, file: string) => path.join(dirOf(name), "spec/claims", file) };
+	return { root, dirOf, reportsOf: (name: string) => path.join(dirOf(name), "reports"), claims: (name: string, file: string) => path.join(dirOf(name), "spec/claims", file) };
 }

@@ -11,7 +11,7 @@ import { C, CD, LIST, put, scratch, tree } from "./tests/agreed-tree.ts";
 const one = (list: string | undefined = LIST) => tree({ "feature-x": { list, claims: { "a/b.md": `${C}\n${CD}` } } });
 const worker = (over: Partial<HandoutWorker> = {}): HandoutWorker => ({ name: "builder", writes: true, ...over });
 const start = (t: ReturnType<typeof tree>, brief: string, over: Partial<HandoutWorker> = {}, more: object = {}) =>
-	startHandout({ roots: [t.root], worker: worker(over), brief, reportsDir: t.reports, ...more });
+	startHandout({ roots: [t.root], worker: worker(over), brief, ...more });
 
 test("agreed hand-out: a § is read whole, and never out of a longer one", () => {
 	const cases: [string, string[]][] = [
@@ -47,7 +47,7 @@ test("agreed hand-out: with no list, a landed draft or no spec there is nothing 
 		assert.deepEqual([h.standing, h.brief, h.handed, h.state.drafts], ["", undefined, [], {}]);
 		assert.equal(handedLine("ag_01", h.handed), undefined);
 		assert.deepEqual(steerHandout(h.state, "§a.b/c").text, undefined);
-		assert.equal(fs.existsSync(t.reports), false);
+		assert.equal(fs.existsSync(t.reportsOf("feature-x")), false, "no reports folder for a draft with no list");
 	}
 	const official = one();
 	put(path.join(official.root, ".sova/spec/claims/a/b.md"), `${C}\n${CD}`);
@@ -85,12 +85,15 @@ test("agreed hand-out: a list written after the start brings the rules and a rep
 	assert.deepEqual(steerHandout(began, "§a.b/c").reports, [], "no list: no file");
 	put(path.join(t.dirOf("feature-x"), "agreed.md"), LIST);
 	const first = steerHandout(began, "Build §a.b/c");
-	for (const rule of [/An agreed line outranks your brief/, /Stop that part and ask/, /`Stopped: A<n>`/, /feature-x\/builder\.md/]) assert.match(first.text!, rule);
+	assert.equal(first.state.drafts["feature-x"]!.report, path.join(t.reportsOf("feature-x"), "builder.md"), "each report is beside its own draft");
+	for (const rule of [/An agreed line outranks your brief/, /Stop that part and ask/, /`Stopped: A<n>`/, /feature-x\/reports\/builder\.md/]) assert.match(first.text!, rule);
 	const more = steerHandout(first.state, "And §a.b/cd");
 	assert.ok(more.text!.includes(CD) && !/Working to it|builder/.test(more.text!), "said once");
 	put(path.join(t.dirOf("feature-y"), "agreed.md"), LIST);
 	const second = steerHandout(more.state, "And §a.z/q");
-	assert.match(second.text!, /Your report for this draft goes in `[^`]*feature-y\/builder\.md`, by the same rules/);
+	assert.equal(second.state.drafts["feature-y"]!.report, path.join(t.reportsOf("feature-y"), "builder.md"), "a second draft's report goes in its own folder");
+	assert.equal(second.state.drafts["feature-x"]!.report, path.join(t.reportsOf("feature-x"), "builder.md"), "the first draft's report stays where it was");
+	assert.match(second.text!, /Your report for this draft goes in `[^`]*feature-y\/reports\/builder\.md`, by the same rules/);
 	assert.ok(!second.text!.includes("Working to it"));
 
 	const file = path.join(t.root, "state/late.json");
@@ -108,7 +111,7 @@ test("agreed hand-out: a list written after the start brings the rules and a rep
 test("agreed hand-out: one draft name in two work trees of a team: the coordinator is handed what differs in the other copy, with its folder, and nothing when they are alike", () => {
 	const [first, same] = [one(), one()];
 	const other = tree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C.replace("Words", "Other words")}\n${CD}`, "a/z.md": "## §a.z/q — Q\n\nWords of q.\n" } } });
-	const both = (second: ReturnType<typeof tree>) => startHandout({ roots: [first.root, second.root], only: ["feature-x"], worker: worker({ coordinator: true, divides: true }), brief: "", reportsDir: first.reports });
+	const both = (second: ReturnType<typeof tree>) => startHandout({ roots: [first.root, second.root], only: ["feature-x"], worker: worker({ coordinator: true, divides: true }), brief: "" });
 	const told = both(other);
 	assert.ok(told.standing.includes(`and it differs**: ${other.dirOf("feature-x")}.`));
 	assert.match(told.standing, /Different there: §a\.b\/c, §a\.z\/q\. Its words follow/, "the changed one and the added one, not the one alike, nor the list");
@@ -120,19 +123,40 @@ test("agreed hand-out: one draft name in two work trees of a team: the coordinat
 	assert.match(handedLine("ag_01", alike.handed)!, /promises \([^)]*\)\.$/, "nor is the chat told of a problem there isn't");
 });
 
-test("agreed hand-out: each worker its own report file; the coordinator's division keeps its name; a read-only worker gets none", () => {
+test("agreed hand-out: each worker its own report file beside the draft; the coordinator's division keeps its name; a read-only worker gets none", () => {
 	const t = one();
-	const report = (h: ReturnType<typeof start>) => path.basename(h.state.drafts["feature-x"]!.report ?? "");
-	assert.equal(report(start(t, "x")), "builder.md");
-	assert.equal(report(start(t, "x")), "builder-2.md");
-	assert.equal(path.basename(takeReport(path.join(t.reports, "feature-x"), "division")), "division-2.md");
-	assert.equal(path.basename(takeReport(path.join(t.reports, "feature-x"), "../Äuth / UI")), path.basename(takeReport(path.join(t.reports, "feature-x"), "../Äuth / UI")).replace("-2.md", ".md"), "a role is one safe file name");
+	const reports = t.reportsOf("feature-x");
+	const report = (h: ReturnType<typeof start>) => h.state.drafts["feature-x"]!.report ?? "";
+	assert.equal(report(start(t, "x")), path.join(reports, "builder.md"));
+	assert.equal(path.dirname(report(start(t, "x"))), reports, "inside the draft's own reports/ directory");
+	assert.equal(path.basename(takeReport(reports, "division")), "division-2.md");
+	const check = takeReport(reports, "check");
+	assert.equal(check, path.join(reports, "check.md"), "the check's report is beside the draft too");
+	assert.match(fs.readFileSync(check, "utf8"), /^# Report: check\n$/);
+	assert.equal(path.basename(takeReport(reports, "../Äuth / UI")), path.basename(takeReport(reports, "../Äuth / UI")).replace("-2.md", ".md"), "a role is one safe file name");
 	const reader = start(t, "x", { writes: false });
 	assert.equal(reader.state.drafts["feature-x"]!.report, undefined);
 	assert.match(reader.standing, /give your report in your final answer/);
-	assert.match(start(t, "Write only reports/feature-x/check.md").standing, /If your brief names another file for your report, or says what goes in it, do that instead\./, "the final check's worker has its own file and form");
+	const divided = start(t, "x", { coordinator: true, divides: true });
+	assert.ok(divided.standing.includes(path.join(reports, "division.md")), "the division goes in the same folder");
+	assert.ok(divided.standing.includes(divided.state.drafts["feature-x"]!.report!), "the coordinator's report too");
+	assert.match(start(t, "Write only .sova/spec/drafts/feature-x/reports/check.md").standing, /If your brief names another file for your report, or says what goes in it, do that instead\./, "the final check's worker has its own file and form");
 	assert.match(start(t, "x", { teamAsk: true }).standing, /Ask with `team_ask`/);
 	assert.match(reader.standing, /`Stopped: A<n>` or `Stopped: §id`/, "with no such tool it ends its turn");
+});
+
+test("agreed hand-out: an old worker state with one shared reportsDir is still read safely; new reports still go beside the draft", () => {
+	const t = one();
+	const old = { v: 1, roots: [t.root], worker: { name: "builder", writes: true, reportsDir: path.join(t.root, "shared/reports") }, drafts: {} };
+	const file = path.join(t.root, "state/old.json");
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	fs.writeFileSync(file, JSON.stringify(old));
+	const read = readAgreedState(file);
+	assert.equal(read?.worker?.name, "builder", "old state reads as it was");
+	const steered = steerHandout(read!, "Build §a.b/c.");
+	assert.deepEqual(steered.reports, [path.join(t.reportsOf("feature-x"), "builder.md")]);
+	assert.equal(fs.existsSync(path.join(t.root, "shared/reports")), false, "nothing new is made in the old shared folder");
+	assert.ok(fs.existsSync(steered.reports[0]!), "the report file is beside the draft");
 });
 
 test("agreed hand-out: a waiting member gets its promises with its brief, and a later instruction only what it wasn't given", () => {
@@ -154,6 +178,7 @@ test("agreed hand-out: a waiting member gets its promises with its brief, and a 
 test("agreed hand-out: a resumed worker and a successor start with what it was given, as the draft has it now", () => {
 	const t = one();
 	const first = start(t, "§a.b/c");
+	assert.equal(first.state.drafts["feature-x"]!.report, path.join(t.reportsOf("feature-x"), "builder.md"));
 	const now = C.replace("Words", "New words");
 	put(t.claims("feature-x", "a/b.md"), `${now}\n${CD}`);
 	const resumed = start(t, "(resumed)", {}, { prior: first.state, resumed: true });
@@ -162,7 +187,7 @@ test("agreed hand-out: a resumed worker and a successor start with what it was g
 	assert.equal(resumed.state.drafts["feature-x"]!.report, first.state.drafts["feature-x"]!.report, "it keeps its report");
 	const successor = start(t, "Continue the work.", { name: "builder-2" }, { prior: first.state });
 	assert.ok(successor.brief!.includes(now) && !successor.brief!.includes(CD));
-	assert.notEqual(successor.state.drafts["feature-x"]!.report, first.state.drafts["feature-x"]!.report, "a successor starts its own");
+	assert.equal(successor.state.drafts["feature-x"]!.report, path.join(t.reportsOf("feature-x"), "builder-2.md"), "a successor starts its own beside the draft");
 });
 
 test("agreed watch: each change once with the new words whole, a change back too, never the worker's own edit; all again after a compaction", () => {

@@ -335,8 +335,8 @@ export function specLines(r: MergeSpecReport, said?: Set<string>): string[] {
 /**
  * Decisions agreed in the main checkout ride with a new worktree's branch (§chat.worktrees/tool): each draft there
  * holding a record not yet official that carries `agreed` is copied, whole, into the new worktree's drafts, unless
- * one of that name is there already, so it becomes official when that branch lands. An agreed list or first wording
- * beside it goes along; one that can't be copied stops nothing. The main checkout keeps its copy.
+ * one of that name is there already, so it becomes official when that branch lands. An agreed list, first wording or
+ * reports beside it go along; one that can't be copied stops nothing. The main checkout keeps its copy.
  * Read through the draft tool (`drafts`) and the spec's own record reader. → the names copied
  */
 export async function carryAgreedDrafts(git: Git, req: { from: string; to: string }, opts: { coreDir?: string; node?: Node } = {}): Promise<string[]> {

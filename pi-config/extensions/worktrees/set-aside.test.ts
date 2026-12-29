@@ -250,11 +250,12 @@ test("after the set-aside, plain git can't reach the kept draft: add -A adds not
 });
 
 test("a set-aside taken back leaves each draft's own ignore file as it was, so what a chat keeps beside the draft stays out of git", async () => {
-	for (const had of ["/agreed.md\n/first-wording/\n/.gitignore\n", KEEP_LOCAL]) {
+	for (const had of ["/agreed.md\n/first-wording/\n/reports/\n/.gitignore\n", KEEP_LOCAL]) {
 		const r = repo({ mine: ["doc"] });
 		try {
 			put(r.wt, `${DRAFTS}/doc/.gitignore`, had);
 			put(r.wt, `${DRAFTS}/doc/agreed.md`, "- A1. x\n");
+			put(r.wt, `${DRAFTS}/doc/reports/worker.md`, "# Report: worker\n");
 			assert.equal(status(r.wt), "");
 			const s = await setAsideDrafts(runGit, r.wt, { target: "master", expect: r.head });
 			assert.equal(s.kind, "set-aside");

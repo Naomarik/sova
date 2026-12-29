@@ -75,7 +75,7 @@ describe("approval", () => {
     assert.match(fx.fileAt(landed.landed!.sha, ".sova/spec/claims/b/doc.md") ?? "", /Second words/);
   });
 
-  test("S12e: an agreed list and first wording beside a draft, unreadable, then changed after Land: the branch lands under its one Land, and they stay as they are", async () => {
+  test("S12e: an agreed list, first wording and reports beside a draft, unreadable, then changed after Land: the branch lands under its one Land, and they stay as they are", async () => {
     const { fx, h } = await setup();
     await fx.withSpec();
     const hold = fx.branch("hold", { "tests/h.txt": "gate hold\n" });
@@ -86,17 +86,24 @@ describe("approval", () => {
     const dir = join(b.checkout, ".sova/spec/drafts/doc");
     const list = join(dir, "agreed.md");
     const wording = join(dir, "first-wording");
+    const reports = join(dir, "reports");
+    const report = join(reports, "check.md");
     try {
-      // A folder with the list alone is no draft of the branch's.
+      // A folder with the list or reports alone is no draft of the branch's.
       mkdirSync(join(b.checkout, ".sova/spec/drafts/alone"));
       writeFileSync(join(b.checkout, ".sova/spec/drafts/alone/agreed.md"), "x\n");
+      mkdirSync(join(b.checkout, ".sova/spec/drafts/alone-reports/reports"), { recursive: true });
+      writeFileSync(join(b.checkout, ".sova/spec/drafts/alone-reports/reports/check.md"), "checked\n");
       const eb = await h.add({ branch: b.branch });
       assert.deepEqual(eb.approval.drafts?.names, ["doc"], "the approval pins the draft alone");
       writeFileSync(list, "\0{{ after Land\n");
       mkdirSync(wording);
       writeFileSync(join(wording, "manifest.json"), "{");
+      mkdirSync(reports);
+      writeFileSync(report, "checked\n");
       chmodSync(list, 0);
       chmodSync(wording, 0);
+      chmodSync(reports, 0);
       fx.openGate("hold");
       assert.equal((await h.waitEntry(eh.id, settled)).state, "landed");
       const landed = await h.waitEntry(eb.id, settled);
@@ -105,11 +112,14 @@ describe("approval", () => {
       assert.match(fx.fileAt(landed.landed!.sha, ".sova/spec/claims/b/doc.md") ?? "", /First words/);
       chmodSync(list, 0o600);
       chmodSync(wording, 0o700);
+      chmodSync(reports, 0o700);
       assert.equal(readFileSync(list, "utf8"), "\0{{ after Land\n");
       assert.equal(readFileSync(join(b.checkout, ".sova/spec/drafts/alone/agreed.md"), "utf8"), "x\n");
       assert.equal(readFileSync(join(wording, "manifest.json"), "utf8"), "{");
+      assert.equal(readFileSync(report, "utf8"), "checked\n");
+      assert.equal(readFileSync(join(b.checkout, ".sova/spec/drafts/alone-reports/reports/check.md"), "utf8"), "checked\n");
     } finally {
-      for (const p of [list, wording]) if (existsSync(p)) chmodSync(p, 0o700);
+      for (const p of [list, wording, reports]) if (existsSync(p)) chmodSync(p, 0o700);
     }
   });
 

@@ -1,6 +1,7 @@
 // Types for agreed.mjs, for hosts that import it from TypeScript.
 export declare const AGREED_FILE: "agreed.md";
 export declare const FIRST_WORDING_DIR: "first-wording";
+export declare const REPORTS_DIR: "reports";
 export interface AgreedLine {
   id: string;
   kind: "said" | "accepted" | null;

@@ -34,7 +34,7 @@ export function carryDraft(root: string, into: string, name: string): boolean {
   const to = join(draftsOf(into), name);
   if (!existsSync(join(from, "draft.json")) || existsSync(to)) return false;
   mkdirSync(draftsOf(into), { recursive: true });
-  // An agreed list or first wording beside it goes along; one that can't be copied stops nothing.
+  // An agreed list, first wording or reports beside it go along; one that can't be copied stops nothing.
   carryDraftFolder(from, to, { verbatimSymlinks: true });
   return true;
 }

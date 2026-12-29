@@ -484,18 +484,20 @@ test("a committed draft edited since, uncommitted: the merge takes it as it is o
 
 /** What a chat may keep beside draft `dir`, in each state it can be in, its ignore file with it. */
 const BESIDE: Record<string, (dir: string) => void> = {
-	"as written": (d) => (put(d, "agreed.md", "- A1. x\n"), put(d, "first-wording/claims/b/x.md", "first\n")),
-	"a folder for the list, a link to nothing for the wording": (d) => (put(d, "agreed.md/x", "x"), symlinkSync("gone", join(d, "first-wording"))),
+	"as written": (d) => (put(d, "agreed.md", "- A1. x\n"), put(d, "first-wording/claims/b/x.md", "first\n"), put(d, "reports/worker.md", "# Report: worker\n")),
+	"a folder for the list, links to nothing for the wording and reports": (d) => (put(d, "agreed.md/x", "x"), symlinkSync("gone", join(d, "first-wording")), symlinkSync("gone", join(d, "reports"))),
 	unreadable: (d) => {
 		put(d, "agreed.md", "\0{{");
 		put(d, "first-wording/claims/b/x.md", "first\n");
+		put(d, "reports/worker.md", "# Report: worker\n");
 		chmodSync(join(d, "agreed.md"), 0);
 		chmodSync(join(d, "first-wording"), 0);
+		chmodSync(join(d, "reports"), 0);
 	},
 };
-const IGNORE = "/agreed.md\n/first-wording/\n/first-wording\n/.gitignore\n";
+const IGNORE = "/agreed.md\n/first-wording/\n/first-wording\n/reports/\n/reports\n/.gitignore\n";
 /** The very same entries, never moved, copied or written: inode and times. */
-const same = (d: string) => ["agreed.md", "first-wording"].map((n) => { const s = lstatSync(join(d, n)); return [n, s.ino, s.mode, s.mtimeMs]; });
+const same = (d: string) => ["agreed.md", "first-wording", "reports"].map((n) => { const s = lstatSync(join(d, n)); return [n, s.ino, s.mode, s.mtimeMs]; });
 
 test("what a chat keeps beside a draft: a refused merge and one taken back leave it untouched, and in any state it stops no merge", async () => {
 	for (const [what, beside] of Object.entries(BESIDE)) {
@@ -525,7 +527,7 @@ test("what a chat keeps beside a draft: a refused merge and one taken back leave
 			assert.deepEqual(draftTree(r.main, "master"), [], what);
 			assert.equal(status(t), "", what);
 		} finally {
-			for (const n of ["agreed.md", "first-wording"]) if (existsSync(join(d, n))) chmodSync(join(d, n), 0o700);
+			for (const n of ["agreed.md", "first-wording", "reports"]) if (existsSync(join(d, n))) chmodSync(join(d, n), 0o700);
 			r.done();
 		}
 	}
@@ -538,7 +540,7 @@ test("putBack, by both its ways in (land refuses, the docs commit clashes with m
 			const { f, c } = await started(r);
 			const { t, head } = await branchCommittingDraft(f, c, r, "kept");
 			const d = join(t, DRAFTS, "kept");
-			const bytes: Record<string, Buffer> = { "agreed.md": Buffer.from([0x2d, 0x20, 0x41, 0x31, 0, 0xff, 0x0d, 0x0a]), "first-wording/manifest.json": Buffer.from("{}"), "first-wording/claims/b/kept.md": Buffer.from("# first\r\n") };
+			const bytes: Record<string, Buffer> = { "agreed.md": Buffer.from([0x2d, 0x20, 0x41, 0x31, 0, 0xff, 0x0d, 0x0a]), "first-wording/manifest.json": Buffer.from("{}"), "first-wording/claims/b/kept.md": Buffer.from("# first\r\n"), "reports/worker.md": Buffer.from("# Report\r\n"), "reports/check.md": Buffer.from("checked\n") };
 			for (const [n, b] of Object.entries(bytes)) {
 				mkdirSync(dirname(join(d, n)), { recursive: true });
 				writeFileSync(join(d, n), b);
@@ -583,7 +585,7 @@ test("a draft carried into a new worktree takes along what a chat keeps beside i
 			assert.deepEqual(got, what === "unreadable" ? ["draft.json"] : ["agreed.md", "draft.json", "first-wording"], what);
 			if (what === "as written") assert.equal(readFileSync(join(to, DRAFTS, "told", "agreed.md"), "utf8"), "- A1. x\n");
 		} finally {
-			for (const n of ["agreed.md", "first-wording"]) if (existsSync(join(d, n))) chmodSync(join(d, n), 0o700);
+			for (const n of ["agreed.md", "first-wording", "reports"]) if (existsSync(join(d, n))) chmodSync(join(d, n), 0o700);
 			r.done();
 		}
 	}
@@ -635,6 +637,7 @@ test("an agreed list beside a committed draft: done is refused until first-wordi
 			sh(t, "add", "--", ...["draft.json", "base", "spec"].map((n) => `${DRAFTS}/kept/${n}`));
 			sh(t, "commit", "-q", "-m", "kept: its draft");
 			put(t, `${DRAFTS}/kept/agreed.md`, "- A1. x\n");
+			put(t, `${DRAFTS}/kept/reports/check.md`, "checked\n");
 			const no = await f.call(c, { action: "done", path: "feat/kept" });
 			assert.ok(!no.ok && /has \d uncommitted files?: the mark is for a commit/.test(no.text), `${what}: ${no.text}`);
 			assert.equal(asked, 0, what);
@@ -646,6 +649,7 @@ test("an agreed list beside a committed draft: done is refused until first-wordi
 			assert.ok(yes.ok, `${what}: ${yes.text}`);
 			assert.equal(asked, 1, what);
 			assert.equal(readFileSync(join(t, DRAFTS, "kept", "agreed.md"), "utf8"), "- A1. x\n");
+			assert.equal(readFileSync(join(t, DRAFTS, "kept", "reports/check.md"), "utf8"), "checked\n");
 		} finally {
 			r.done();
 		}

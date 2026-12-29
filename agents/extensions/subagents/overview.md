@@ -146,7 +146,8 @@ state file and the midway note, run by `mode/spec-worker.ts` and, for a worker o
 `server/modes/engine.ts`. Drafts are read only through `spec/core/agreed.mjs`. Added text goes after the brief
 (`afterTask`, or inside `laneSteer`), never into the recorded task. Its environment name, `SOVA_SPEC_AGREED_FILE`, is in
 both lists of what a test must not inherit (`scripts/test-env.mjs`, claude-code's `tests/chat-env.mjs`), with
-`SOVA_SHARED_DIR`: a spawn takes a report file in that folder. A test that turns spec on runs in a folder under no spec,
+`SOVA_SHARED_DIR`: spec workers' report files are kept beside the draft in its tree, in `.sova/spec/drafts/<draft>/reports/`,
+not in the shared folder. A test that turns spec on runs in a folder under no spec,
 or on `tests/agreed-tree.ts`; this checkout may hold a listed draft of its own.
 
 **Slim tools** (`slim.ts`; [modes](../../modes/overview.md) says who gets the flag). At `session_start`, a chat whose

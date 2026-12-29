@@ -215,7 +215,9 @@ has each one before anyone builds. If nobody can take one, your chat is told why
 [Team briefing](/docs/teams/#team-briefing-experimental) is on or off.
 
 Each worker is asked to report on its own part, promise by promise: what it built, whether the promise is met,
-what it chose and why, and what it didn't check.
+what it chose and why, and what it didn't check. A worker that can write files keeps its report beside the draft,
+in the draft folder's `reports/` directory, with the division and the check's report; they travel with the draft and
+never land.
 
 ### When a worker stops and asks
 
@@ -260,11 +262,12 @@ You can land at any time, with one exception (below). The agent is told to run t
 you the differences before it marks the branch done, or to say why it couldn't compare. It doesn't
 wait for your answers: if any are missing, the branch's mark says how many, such as "Checked; 2
 differences not answered". Sova enforces none of this, and no landing reads what is kept for it. The
-agreed list, the first wording of the promises and the workers' reports never land: only the official
-spec does, with the decisions recorded on its promises.
+agreed list, the first wording of the promises and the workers' reports (the division and the check among
+them) are kept beside the draft and never land: only the official spec does, with the decisions recorded
+on its promises.
 
-The exception is a project that keeps its spec drafts in Git. There a new agreed list counts as an
-uncommitted file, so marking the branch done, and Land, can be refused. That ends once the agent has
+The exception is a project that keeps its spec drafts in Git. There a new agreed list or reports count as
+uncommitted files, so marking the branch done, and Land, can be refused. That ends once the agent has
 saved the first wording, which makes Git ignore these files. If the draft's folder already has an
 ignore file that doesn't cover them, the agent leaves it alone, and they still count.
 

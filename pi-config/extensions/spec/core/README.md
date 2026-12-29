@@ -55,8 +55,8 @@ missing one reads as no check. A draft made from current carries none of current
 
 Every command reads both and gives the same answer on the same spec in either; every reader goes
 through one module, `layout.mjs` (Node standard library only, with `layout.d.mts` for TypeScript
-callers; it also names what a chat keeps beside a draft and tells a folder holding only that from a draft,
-`onlyKeptBeside`): `readSpecFs`, `readSpecGit` (one `ls-tree` and `cat-file --batch` for a revision), `assemble`,
+callers; it also names what a chat keeps beside a draft (`agreed.md`, `first-wording/`, `reports/`) and tells a
+folder holding only that from a draft, `onlyKeptBeside`): `readSpecFs`, `readSpecGit` (one `ls-tree` and `cat-file --batch` for a revision), `assemble`,
 `serialize`, `recordFileOf`, `readRecords`. Copy it with the other core files. A script that can't import
 it runs `records`, which prints `{layout, meta, records}` (`records` sorted by id; `--at REV` reads a
 revision, `--id` narrows it, an id with no record is `unknown-id`) and never writes.

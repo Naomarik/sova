@@ -14,7 +14,7 @@ the mode's block and, before a behavior change, `pi-config/extensions/spec/WRITI
 |---|---|---|
 | The tools (read-only core, drafts, review) | `pi-config/extensions/spec/core/*.mjs` | [`spec/README.md`](../../../pi-config/extensions/spec/README.md), [`core/README.md`](../../../pi-config/extensions/spec/core/README.md), [`DRAFTS.md`](../../../pi-config/extensions/spec/DRAFTS.md), [`PROMOTE.md`](../../../pi-config/extensions/spec/PROMOTE.md) |
 | The mode's text in two parts: the short one injected while spec is on, the writing procedure handed over once | `pi-config/extensions/mode/spec-mode.md`, `pi-config/extensions/spec/WRITING.md` | (they are the text) |
-| The agreed list: a chat's paragraph and procedure, and what is kept beside a draft | `SPEC_AGREED_PARAGRAPH` in `mode/prompt.ts`, `pi-config/extensions/spec/AGREED.md`, `core/agreed.mjs`, `core/replies.mjs` | [`DRAFTS.md`](../../../pi-config/extensions/spec/DRAFTS.md) (the files and the two commands); the hand-out to workers is in the [subagents guide](../../extensions/subagents/overview.md) |
+| The agreed list: a chat's paragraph and procedure, and what is kept beside a draft (`agreed.md`, `first-wording/`, `reports/`) | `SPEC_AGREED_PARAGRAPH` in `mode/prompt.ts`, `pi-config/extensions/spec/AGREED.md`, `core/agreed.mjs`, `core/replies.mjs` | [`DRAFTS.md`](../../../pi-config/extensions/spec/DRAFTS.md) (the files and the two commands); the hand-out to workers is in the [subagents guide](../../extensions/subagents/overview.md) |
 | The mode's hooks, worker checks and brief | `mode/minor.ts`, `mode/prompt.ts`, `mode/spec-guard.ts`, `mode/spec-worker.ts`, `subagents/spec-brief.ts`, `worktrees/spec.ts` | [`MODE.md`](../../../pi-config/extensions/spec/docs/MODE.md), every piece and how they connect |
 | Goals, history, ledger | `pi-config/extensions/spec/docs/` | [`README.md`](../../../pi-config/extensions/spec/docs/README.md): [`GOALS.md`](../../../pi-config/extensions/spec/docs/GOALS.md), [`EVOLUTION.md`](../../../pi-config/extensions/spec/docs/EVOLUTION.md), [`CHANGELOG.md`](../../../pi-config/extensions/spec/docs/CHANGELOG.md) |
 | Sova's own spec, and how to run the tools in this repo | `.sova/spec/` | [`.sova/spec/README.md`](../../../.sova/spec/README.md), [`.sova/spec/USAGE.md`](../../../.sova/spec/USAGE.md) |
@@ -44,8 +44,9 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   `spec-mode.md` is measured with an arm on the context-test set and its numbers recorded in the CHANGELOG entry; a
   `WRITING.md` or `AGREED.md` change needs its tests and a changelog entry.
 - **Nothing kept beside a draft can hold a landing by what it says.** No reading of a draft for landing or readiness
-  opens `agreed.md`, `first-wording/` or a report; in the draft tool only `first-wording` and `reworded` do. They hold a branch only as
-  uncommitted files, until `first-wording --write` has made Git ignore them. Which files are a draft's own:
+  opens `agreed.md`, `first-wording/` or `reports/`; in the draft tool only `first-wording` and `reworded` open the
+  first two. They hold a branch only as uncommitted files, until `first-wording --write` has made Git ignore them.
+  Which files are a draft's own, and which are kept beside it (`agreed.md`, `first-wording/`, `reports/`):
   `worktrees/draft-files.ts` (worktrees guide).
 - **The spec writer.** `mode-spec.json` (agent dir, `mode/spec.ts`, read by `server/spec-settings.ts`) is the spec
   mode's writer: one backend, model and effort plus an optional fallback, or `null` (the session writes the spec

@@ -109,7 +109,7 @@ function removeOwnDraft(root: string, name: string): void {
 }
 
 /** Remove one of Sova's own drafts and `make` it again in its place. What a chat keeps beside it (its agreed list, its
-    first wording) is its only copy, so it stays, whether or not the draft could be made. */
+    first wording, its reports) is its only copy, so it stays, whether or not the draft could be made. */
 async function replaceOwnDraft<T>(root: string, name: string, make: () => T | Promise<T>): Promise<T> {
   refuseInFlight(root);
   const back = setKeptAside(join(draftsDir(root), name), join(draftsDir(root), `.kept-${name}-${process.pid}-${Date.now()}`));

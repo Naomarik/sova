@@ -377,27 +377,28 @@ test("a folder with no drafts, or whose answer stands, waits behind no other fol
   assert.equal(draftWork.turns, turns, "and no folder took a turn");
 });
 
-/** What a chat may leave beside a draft (its agreed list, its first wording, a stray folder), in every state it can be in;
+/** What a chat may leave beside a draft (its agreed list, its first wording, the reports, a stray folder), in every state it can be in;
  *  `whole`: the entries a copy can't take. */
 const BESIDE: { what: string; put: (d: string) => void; uncopied: string[] }[] = [
-  { what: "as a chat writes them", put: (d) => (put(join(d, "agreed.md"), "- A1. x\n"), put(join(d, "first-wording", F), "first\n")), uncopied: [] },
+  { what: "as a chat writes them", put: (d) => (put(join(d, "agreed.md"), "- A1. x\n"), put(join(d, "first-wording", F), "first\n"), put(join(d, "reports", "worker.md"), "# Report: worker\n")), uncopied: [] },
   { what: "rubbish", put: (d) => (put(join(d, "agreed.md"), "\0{{{\n"), put(join(d, "first-wording", "manifest.json"), "{"), put(join(d, "reports", "a.md"), "\0")), uncopied: [] },
-  { what: "a folder for the list, a file for the wording", put: (d) => (put(join(d, "agreed.md", "x"), "x"), put(join(d, "first-wording"), "x")), uncopied: [] },
-  { what: "links to nothing", put: (d) => (symlinkSync("gone", join(d, "agreed.md")), symlinkSync("gone", join(d, "first-wording"))), uncopied: [] },
+  { what: "a folder for the list, a file for the wording", put: (d) => (put(join(d, "agreed.md", "x"), "x"), put(join(d, "first-wording"), "x"), put(join(d, "reports", "check.md"), "checked\n")), uncopied: [] },
+  { what: "links to nothing", put: (d) => (symlinkSync("gone", join(d, "agreed.md")), symlinkSync("gone", join(d, "first-wording")), symlinkSync("gone", join(d, "reports"))), uncopied: [] },
   {
     what: "unreadable",
     put: (d) => {
       put(join(d, "agreed.md"), "- A1. x\n");
       put(join(d, "first-wording", F), "first\n");
+      put(join(d, "reports", "worker.md"), "# Report: worker\n");
       put(join(d, "stray.txt"), "x");
-      for (const n of ["agreed.md", "stray.txt", "first-wording"]) chmodSync(join(d, n), 0);
+      for (const n of ["agreed.md", "stray.txt", "first-wording", "reports"]) chmodSync(join(d, n), 0);
     },
-    uncopied: ["agreed.md", "first-wording", "stray.txt"],
+    uncopied: ["agreed.md", "first-wording", "reports", "stray.txt"],
   },
 ];
 /** Readable again, so the scratch folder can go. */
 const readable = (d: string) => {
-  for (const n of ["agreed.md", "stray.txt", "first-wording"]) if (statSync(join(d, n), { throwIfNoEntry: false })) chmodSync(join(d, n), 0o700);
+  for (const n of ["agreed.md", "stray.txt", "first-wording", "reports"]) if (statSync(join(d, n), { throwIfNoEntry: false })) chmodSync(join(d, n), 0o700);
 };
 
 test("what a chat keeps beside a draft is never read and never a change, whatever state it is in; the draft's own files are", async () => {
@@ -409,8 +410,9 @@ test("what a chat keeps beside a draft is never read and never a change, whateve
     b.put(dir(wt, "feat"));
     assert.deepEqual(all(), before, `${b.what}: put there`);
     readable(dir(wt, "feat"));
-    for (const n of ["agreed.md", "first-wording"]) rmSync(join(dir(wt, "feat"), n), { recursive: true, force: true });
+    for (const n of ["agreed.md", "first-wording", "reports"]) rmSync(join(dir(wt, "feat"), n), { recursive: true, force: true });
     put(join(dir(wt, "feat"), "agreed.md"), "- A1. another\n");
+    put(join(dir(wt, "feat"), "reports", "other.md"), "another\n");
     assert.deepEqual(all(), before, `${b.what}: changed midway`);
     const d = JSON.parse(readFileSync(join(dir(wt, "feat"), "draft.json"), "utf8"));
     writeFileSync(join(dir(wt, "feat"), "draft.json"), JSON.stringify({ ...d, evidence: [{ note: "ran it" }] }));
@@ -466,7 +468,10 @@ test("a run's copy of a draft holds its own files alone; one carried into a work
     assert.equal(carryDraft(wt, into, "conv-x"), true, b.what);
     assert.deepEqual(readdirSync(dir(into, "conv-x")).sort(), ["base", "draft.json", "spec", ...beside.filter((x) => !b.uncopied.includes(x))].sort(), b.what);
     assert.deepEqual(draftsHash(into), draftsHash(wt), b.what);
-    if (i === 0) assert.equal(readFileSync(join(dir(into, "conv-x"), "first-wording", F), "utf8"), "first\n");
+    if (i === 0) {
+      assert.equal(readFileSync(join(dir(into, "conv-x"), "first-wording", F), "utf8"), "first\n");
+      assert.equal(readFileSync(join(dir(into, "conv-x"), "reports", "worker.md"), "utf8"), "# Report: worker\n");
+    }
     readable(d);
   }
 });

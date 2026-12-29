@@ -189,7 +189,7 @@ function keptDrafts(dir: string): string[] | undefined {
 }
 
 /** The drafts a proof reads in `<dir>/.sova/spec/drafts/`, by name, sorted: real folders whose names don't start with a dot,
-    but one holding only what a chat keeps beside a draft (its agreed list, its first wording), which is none. Undefined: the folder can't be read. */
+    but one holding only what a chat keeps beside a draft (its agreed list, first wording and reports), which is none. Undefined: the folder can't be read. */
 export function draftNamesIn(dir: string): string[] | undefined {
   const draftsDir = join(dir, ".sova", "spec", "drafts");
   return subdirsOf(draftsDir)?.filter((n) => !n.startsWith(".") && !onlyKeptBeside(join(draftsDir, n)));
@@ -782,7 +782,7 @@ function walk(dir: string, rel: string, reading: (dir: string) => void): string[
 
 /** Every file of the drafts themselves under a drafts folder, relative to it, sorted: each draft's `draft.json`, `base/`,
     `evidence/` and `spec/` (draft-files.ts), in the folders draftNamesIn may name. What else is there (an agreed list, a
-    first wording, a stray file, the draft tool's lock) is neither walked nor named, so it is never a change. */
+    first wording, the reports, a stray file, the draft tool's lock) is neither walked nor named, so it is never a change. */
 function draftFilesUnder(draftsDir: string): readonly string[] {
   return listed("draft-files", draftsDir, (reading) => {
     const out: string[] = [];

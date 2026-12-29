@@ -978,7 +978,7 @@ export function registerSubagents(
 	const sharedFolderLine = (): string => {
 		const dir = sharedFolder();
 		try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); } catch { /* named all the same */ }
-		return `Shared folder (this chat and all its workers read and write it; put briefs and reports here): ${dir}`;
+		return `Shared folder (this chat and all its workers read and write it; put briefs and shared files here): ${dir}`;
 	};
 	/** A worker's session-qualified id: the sandbox's owner of its scope, and the name of its state files. */
 	const workerKey = (id: string) => `${sessionKey().slice(0, 112)}-${id}`;
@@ -1962,7 +1962,7 @@ export function registerSubagents(
 					const divides = teamMember?.duty === "coordinator" ? request.team?.agreed : undefined;
 					const roots = divides?.roots ?? (divides && prior?.roots.length ? prior.roots : agreedRoot === undefined ? [] : [agreedRoot]);
 					const given = !getsAgreed || !roots.length ? undefined : startHandout({
-						roots, ...(divides ? { only: divides.drafts } : {}), reportsDir: path.join(sharedFolder(), "reports"), resumed: !!resuming,
+						roots, ...(divides ? { only: divides.drafts } : {}), resumed: !!resuming,
 						worker: { name: teamMember?.role ?? name, coordinator: teamMember?.duty === "coordinator", divides: divides !== undefined, teamAsk: tooling === "pi", writes: writesCode(tools ?? [...BUILTIN_TOOLS]), unbriefed: teamMember?.unbriefed === true },
 						brief: request.briefs?.[index] ?? spec.prompt, context: `${spec.prompt}\n${spec.systemPrompt ?? ""}`,
 						prior,
@@ -2038,6 +2038,7 @@ export function registerSubagents(
 			// disposal) ends only at confirmed termination, never because a kill
 			// promise resolved early or the caller stopped waiting.
 			for (const worker of group.agents) rollingBack.add(worker);
+			// Only the report files this batch took beside the draft; nothing else in the draft is touched.
 			for (const file of reports) fs.rmSync(file, { force: true });
 			const cleanup = group.agents.map(async (worker) => {
 				try { await worker.kill("spawn batch rolled back after factory failure"); }

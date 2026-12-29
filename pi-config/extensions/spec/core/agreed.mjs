@@ -1,15 +1,16 @@
 // What a chat with spec on keeps beside a feature's draft: the agreed list (agreed.md) read and cut into its lines, the
-// promises a draft changes with their words, and which drafts of a work tree hold a list. For the hand-out to workers and
-// the draft tool's `reworded`; nothing that lands a draft reads this module or these files.
+// promises a draft changes with their words, and which drafts of a work tree hold a list (the reports beside them are
+// kept by the chat and its workers, never read here). For the hand-out to workers and the draft tool's `reworded`;
+// nothing that lands a draft reads this module or these files.
 // Node builtins and this directory only; reads files alone (no Git, no process), writes nothing, never throws.
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { claimTexts, claimUnits, draftOfficial } from "./official.mjs";
-import { AGREED_FILE, FIRST_WORDING_DIR, isRecordFile, recordsIn, ROOT_FILE } from "./layout.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, isRecordFile, recordsIn, ROOT_FILE } from "./layout.mjs";
 import { titleOf } from "./toc.mjs";
 
-export { AGREED_FILE, FIRST_WORDING_DIR };
+export { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR };
 const DRAFTS = ".sova/spec/drafts", NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/, MAX_BYTES = 2 * 1024 * 1024;
 
 const sha = (b) => createHash("sha256").update(b).digest("hex");

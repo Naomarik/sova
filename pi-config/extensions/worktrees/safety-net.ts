@@ -110,8 +110,8 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 		const store = gitDir ? join(gitDir, "sova", "landed-drafts.json") : undefined;
 		const proof = proofs(store && existsSync(store) ? store : undefined, draftsDir);
 		const tracked = existsSync(draftsDir) ? await trackedDraftFolders(git, folder, "HEAD") : [];
-		// What a chat keeps beside a draft (its agreed list, its first wording) stays when a catch-up deletes the draft:
-		// alone, it is no draft, so the draft is still missing.
+		// What a chat keeps beside a draft (its agreed list, first wording and reports) stays when a catch-up deletes the
+		// draft: alone, it is no draft, so the draft is still missing.
 		const gone = (n: string) => !existsSync(join(draftsDir, n)) || onlyKeptBeside(join(draftsDir, n));
 		const missing = [...proof.keys()].filter((n) => gone(n) && !tracked.includes(n));
 		const inGit = tracked.filter((n) => proof.has(n));

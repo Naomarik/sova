@@ -1,5 +1,5 @@
-// What a chat keeps beside a draft: the agreed list and the first wording (core/agreed.mjs, core/replies.mjs, and the
-// draft tool's `first-wording` and `reworded`), and that no other verb of the draft tool reads them. Black-box through
+// What a chat keeps beside a draft: the agreed list, the first wording and the worker reports (core/agreed.mjs,
+// core/replies.mjs, and the draft tool's `first-wording` and `reworded`), and that no other verb of the draft tool reads them. Black-box through
 // sova-spec-draft.mjs where there is a command. Node stdlib only; each fixture in its own temp dir.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -112,9 +112,10 @@ test("which drafts hold a list, and the stamp that moves with them", () => {
   assert.deepEqual(names(), ["feat ok"]);
   writeFileSync(json, "{");
   assert.deepEqual(names(), ["feat ok"], "a draft that can't be read is never official");
+  put(root, `${DIR}/reports/check.md`, "checked\n");
   rmSync(json);
   for (const x of ["base", "spec"]) rmSync(join(root, DIR, x), { recursive: true });
-  assert.deepEqual(names(), [], "alone, the list is no draft");
+  assert.deepEqual(names(), [], "alone, the list, first wording and reports are no draft");
   assert.deepEqual(run(root, "drafts").drafts, []);
 });
 
@@ -149,15 +150,17 @@ for (const layout of [1, 2]) test(`first-wording saves each file holding a chang
   assert.equal(run(root, "first-wording", "nope").exit, 2);
 });
 
-test("first-wording --write keeps both out of Git, refused or not, and changes no ignore file that is there", () => {
-  const seen = (root) => git(root, "status", "--porcelain", "-uall").split("\n").filter((l) => /agreed|first-wording|\.gitignore/.test(l));
+test("first-wording --write keeps all three out of Git, refused or not, and changes no ignore file that is there", () => {
+  const seen = (root) => git(root, "status", "--porcelain", "-uall").split("\n").filter((l) => /agreed|first-wording|reports|\.gitignore/.test(l));
   const root = project({ inGit: true });
   put(root, `${DIR}/agreed.md`, "- A1. x\n");
-  assert.equal(seen(root).length, 1);
+  put(root, `${DIR}/reports/check.md`, "checked\n");
+  assert.equal(seen(root).length, 2);
   assert.equal(run(root, "first-wording", "feat").exit, 1);
-  assert.equal(seen(root).length, 1, "a preview writes nothing");
+  assert.equal(seen(root).length, 2, "a preview writes nothing");
   const refused = run(root, "first-wording", "feat", "--write");
   assert.deepEqual([refused.findings[0].code, refused.localRule], ["nothing-to-save", `${DIR}/.gitignore`]);
+  assert.match(readFileSync(join(root, DIR, ".gitignore"), "utf8"), /^\/reports\/$/m, "the written rule ignores reports/ too");
   say(root, A("Lede.", "One does X, faster."));
   assert.equal(run(root, "first-wording", "feat", "--write").exit, 0);
   assert.deepEqual(seen(root), []);
@@ -166,8 +169,10 @@ test("first-wording --write keeps both out of Git, refused or not, and changes n
   const own = project({ inGit: true });
   put(own, `${DIR}/.gitignore`, "mine\n");
   put(own, `${DIR}/agreed.md`, "- A1. x\n");
+  put(own, `${DIR}/reports/worker.md`, "report\n");
   assert.equal(run(own, "first-wording", "feat", "--write").localRuleLeft, `${DIR}/.gitignore`);
   assert.equal(readFileSync(join(own, DIR, ".gitignore"), "utf8"), "mine\n");
+  assert.equal(seen(own).filter((l) => !/\.gitignore/.test(l)).length, 2, "without the rule, the list and reports count as uncommitted");
 
   // Its rule gone, the command that is refused for having saved already brings it back.
   rmSync(join(root, DIR, ".gitignore"));
@@ -372,19 +377,21 @@ test("no other verb reads what is kept beside a draft: the same answers and exit
   const VERBS = [["status", "feat"], ["diff", "feat"], ["check", "feat"], ["evidence", "feat", "--id", "§a.top/one", "--by", "t", "--verification", "v", "--snapshot"], ["promote", "feat", "--all"], ["refresh", "feat"],
     ["land", "--commit", "HEAD", "--by", "t", "--verification", "v"], ["drafts"], ["prune", "--official"], ["prune", "--approved", list], ["recover"]];
   const answers = () => [...VERBS.map((v) => JSON.stringify(run(root, ...v)).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "T")), ...[["check"], ["foreign", "--base", "HEAD", "--landing"]].map((v) => { const r = spawnSync(process.execPath, [CORE, ...v, "--root", root, "--json"], { encoding: "utf8", env: env(root) }); return `${r.status} ${r.stdout}`; })];
-  const was = answers(), beside = ["agreed.md", "first-wording"].map((n) => join(root, DIR, n));
+  const was = answers(), beside = ["agreed.md", "first-wording", "reports"].map((n) => join(root, DIR, n));
   assert.equal(JSON.parse(was[6]).exit, 0, "it would land");
   const kinds = Object.entries(RUBBISH);
-  for (let i = 0; i < kinds.length; i += 2) { // two kinds a round, one for each
+  for (let i = 0; i < kinds.length; i += 2) { // two kinds a round, cycling through what is kept beside the draft
     const pair = [kinds[i], kinds[(i + 1) % kinds.length]];
-    pair.forEach(([, make], k) => make(beside[k]));
+    pair.forEach(([, make], k) => make(beside[(i + k) % beside.length]));
     assert.deepEqual(answers(), was, pair.map(([what]) => what).join(", "));
     for (const p of beside) wipe(p);
   }
   put(root, `${DIR}/agreed.md`, "- A1. x\n");
   put(root, `${DIR}/first-wording/claims/a/top.md`, "junk");
+  put(root, `${DIR}/reports/check.md`, "checked\n");
   // A folder that holds these alone is no draft to any of them.
   put(root, ".sova/spec/drafts/lonely/agreed.md", "- A1. x\n");
+  put(root, ".sova/spec/drafts/lonely/reports/check.md", "checked\n");
   put(root, ".sova/spec/drafts/lonely/.gitignore", "/.gitignore\n");
   assert.deepEqual(answers(), was);
   // Named, it is as good as not there, and nothing deletes the user's list with it.
@@ -395,12 +402,14 @@ test("no other verb reads what is kept beside a draft: the same answers and exit
     assert.match(there, /draft-missing/, v[0]);
   }
   assert.equal(readFileSync(join(root, ".sova/spec/drafts/lonely/agreed.md"), "utf8"), "- A1. x\n");
+  assert.equal(readFileSync(join(root, ".sova/spec/drafts/lonely/reports/check.md"), "utf8"), "checked\n");
   writeFileSync(list, "feat\n");
   // With anything else in it, or closed to reading, a folder is held as it is without them.
   const held = () => [["drafts"], ["prune", "--official"], VERBS[6]].map((v) => { const j = run(root, ...v); return [j.exit, JSON.stringify(j).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "T")]; });
   put(root, ".sova/spec/drafts/half/spec/x.md", "x");
   const half = held();
   put(root, ".sova/spec/drafts/half/agreed.md", "- A1. x\n");
+  put(root, ".sova/spec/drafts/half/reports/check.md", "checked\n");
   assert.deepEqual(held(), half);
   assert.notDeepEqual(half.map(([exit]) => exit), [0, 0, 0]);
   wipe(join(root, ".sova/spec/drafts/half"));
@@ -410,9 +419,11 @@ test("no other verb reads what is kept beside a draft: the same answers and exit
     wipe(join(root, ".sova/spec/drafts/shut"));
   }
   // Current moves; refresh rewrites the draft around them.
+  const keptBytes = () => ["agreed.md", "first-wording/claims/a/top.md", "reports/check.md"].map((p) => readFileSync(join(root, DIR, p), "utf8"));
+  const keptWas = keptBytes();
   put(root, ".sova/spec/claims/b/other.md", "# §b/other — Other\n\nOther, moved.\n");
   assert.equal(run(root, "refresh", "feat", "--write").rebased, true);
-  assert.deepEqual(beside.map((p) => readFileSync(p.endsWith(".md") ? p : join(p, "claims/a/top.md"), "utf8")), ["- A1. x\n", "junk"]);
+  assert.deepEqual(keptBytes(), keptWas);
   // An interrupted land is rolled back: the draft's own file comes back, these are not touched.
   const json = join(root, DIR, "draft.json"), own = readFileSync(json);
   put(root, ".sova/spec/drafts/.land/f-0", own);
@@ -420,8 +431,9 @@ test("no other verb reads what is kept beside a draft: the same answers and exit
   writeFileSync(json, "{}");
   const back = run(root, "recover", "--write");
   assert.deepEqual([back.exit, readFileSync(json).equals(own)], [0, true], JSON.stringify(back.findings));
-  assert.deepEqual(beside.map((p) => readFileSync(p.endsWith(".md") ? p : join(p, "claims/a/top.md"), "utf8")), ["- A1. x\n", "junk"]);
+  assert.deepEqual(keptBytes(), keptWas);
   chmodSync(beside[1], 0);
+  chmodSync(beside[2], 0);
   const gone = run(root, "prune", "--approved", list, "--write");
   assert.equal(gone.exit, 0, JSON.stringify(gone.findings));
   assert.deepEqual(readdirSync(join(root, ".sova/spec/drafts")).filter((n) => n !== ".gitignore"), ["lonely"]);

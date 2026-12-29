@@ -1,6 +1,6 @@
 # The agreed list
 
-Every behavior change has a list, as long as what the user decided. A small ask you do alone is one line, in the reply saying what you'll do, without asking or waiting. No list and no check for work that changes no behavior, a draft only documenting existing code, or one you found with promises but no list or first wording: finish it as it began, call nothing missing.
+Every behavior change has a list, as long as what the user decided. A small ask you do alone is one line, in the reply saying what you'll do, without asking or waiting. No list and no check for work that changes no behavior, a draft documenting existing code, or one you found with promises but no list or first wording: finish it as it began, call nothing missing.
 
 ## 1. List
 
@@ -43,7 +43,7 @@ Alone: record each choice as a decision on its promise when made.
 In each worker's brief, name its promises by §; Sova adds their words and the list.
 
 - **A team**: its coordinator always divides the promises and briefs members, whatever the Team briefing setting. Tasks go to it, not to members. Tell the user of any nobody can take.
-- **No team**: first write `reports/<draft>/division.md` in the chat's shared folder: per changed promise, its workers and parts, or `nobody` and why. Each brief says its part of a shared promise and who has the rest.
+- **No team**: first write `reports/division.md` beside the draft: per changed promise, its workers and parts, or `nobody` and why. Each brief says its part of a shared promise and who has the rest.
 
 **When an agreed line can't be met, or two conflict** (or a worker says `Stopped: A3`), only the user answers. Say what can't be done, why, and the options, as an align question (align off: in reply).
 
@@ -51,14 +51,14 @@ In each worker's brief, name its promises by §; Sova adds their words and the l
 
 ## 3. Check
 
-Start one worker that didn't build it, coordinate it or write its promises, with these steps in its brief. Working alone, you may check yourself; say so.
+Start one worker that didn't build, coordinate or write its promises, with these steps in its brief. Working alone, you may check yourself; say so.
 
 1. `reworded`: does each cited message say that, typed by the user, after they could read the choice? Did they decide anything the list lacks? A failing line is a difference, not theirs.
-2. If divided: has every changed promise a worker and a report in `reports/<draft>/`?
+2. If divided: has every changed promise a worker and a report in the draft's `reports/`?
 3. Is every agreed line and changed promise met in the code and, where it runs, the result? Reports are leads, not proof. In shared promises, find parts each left to another.
 4. A rewording that changes the promise, unasked by any reply, is a difference.
 
-It writes only `reports/<draft>/check.md` and returns: promises met, of how many; each difference (agreed, built, why, cost); unsettled small choices; what's unchecked. If it can't run, say why, in `unchecked` too.
+It writes only `reports/check.md` beside the draft and returns: promises met, of how many; each difference (agreed, built, why, cost); unsettled small choices; what's unchecked. If it can't run, say why, in `unchecked` too.
 
 ## 4. Differences
 

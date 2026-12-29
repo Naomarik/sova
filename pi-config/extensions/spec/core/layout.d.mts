@@ -48,5 +48,6 @@ export declare function readRecords(root: string, options?: { specRel?: string; 
 /** What a chat keeps beside a draft, in its folder: never read by a landing (agreed.mjs). */
 export declare const AGREED_FILE: "agreed.md";
 export declare const FIRST_WORDING_DIR: "first-wording";
+export declare const REPORTS_DIR: "reports";
 /** A draft's folder where those and their ignore file are all there is: not a draft. */
 export declare function onlyKeptBeside(dir: string): boolean;

@@ -1573,6 +1573,30 @@ hashes are not on master; they are listed only to map old references.
     §tools.spec/mode-reading, §tools.spec/no-turn-end-check, §tools.spec/writing-on-demand.
 - Numbers: none measured; no ranking or reading command changed. The replay suite was not run on the branch.
 
+### 2026-12-29
+
+**Worker reports beside the draft** (branch `feat/spec-agreed`, al_2 q1; not on master yet).
+
+- Goal: 4 (code and spec agree after building). Worker reports, the division and the check now live in the draft
+  folder's own `reports/` directory (`.sova/spec/drafts/<draft>/reports/<role or name>.md`, `division.md`,
+  `check.md`), where Sova gives them write access as part of the worker's work tree, instead of the chat's shared
+  folder. They travel with the draft when it is carried, rebuilt, set aside or put back, are never read or copied
+  for a landing, and `first-wording --write`'s ignore file covers `reports/` too. `reports/` is kept beside the
+  draft like `agreed.md` and `first-wording/`: alone with them and its ignore file it is no draft, and a folder
+  holding only it is not one either. `agreed-handout.ts`, `mode/agreed-watch.ts` (old state with one shared
+  `reportsDir` still reads safely), `subagents/index.ts` (shared-folder line no longer says reports go there),
+  `spec/core/layout.mjs`, `sova-spec-draft.mjs`, `worktrees/draft-files.ts`, `safety-net.ts`, `spec.ts`,
+  `server/draft-carry.ts`, `spec-drafts-state.ts`, `spec-draft-writer.ts`, `sandbox/shared-folder.ts` (comment),
+  `AGREED.md` (still 1,000 words), docs (`DRAFTS.md`, `core/README.md`, `MODE.md`, `subagents/README.md`,
+  `worktrees/README.md`, subagents and spec overviews, the Spec and Worktrees site pages) and their tests changed;
+  mode recordings re-taken.
+- §: 11 for this decision, by `sova-spec.mjs foreign --base b1005d078 --spec .sova/spec/drafts/spec-agreed/spec` on
+  the draft: created `§tools/spec-agreed`, `§tools.spec-agreed/handout`, `§tools.spec-agreed/reports`,
+  `§tools.spec-agreed/division`, `§tools.spec-agreed/check`, `§tools.spec-agreed/never-lands`; changed
+  `§chat.worktrees/landing-specs`, `§chat.worktrees/drafts-safety-net`, `§app.requirements/conversation-drafts`,
+  `§app.worker-restore/resume`, `§chat.sandbox/shared-folder`.
+- Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -1831,9 +1855,10 @@ The tools are Node standard library only. Nothing is installed.
     A `where` topic row can carry `because` for matches on decision text or a named test.
 25. **The agreed list** (branch `feat/spec-agreed`). Copy every `core/*.mjs` again, the new `agreed.mjs` and `replies.mjs`
     included (and `agreed.d.mts` if a TypeScript host imports it), and take `AGREED.md` together with `WRITING.md`, which now
-    names it. No data migration, and no existing command's exit codes change: a draft with no `agreed.md` or `first-wording/` is an
-    ordinary draft. A project that points its agents at `WRITING.md` without the mode sends its chats to `AGREED.md` too; its
+    names it. No data migration, and no existing command's exit codes change: a draft with no `agreed.md`, `first-wording/` or
+    `reports/` is an ordinary draft. A project that points its agents at `WRITING.md` without the mode sends its chats to `AGREED.md` too; its
     hand-out to workers is Sova's, so elsewhere the chat pastes the list and the promises into each brief. A merge process
     of your own reads and copies only a draft's own files (`draft.json`, `base/`, `spec/`, `evidence/`) and never deletes the
     rest of its folder. In a project that keeps drafts in Git, `first-wording NAME --write` writes an untracked
-    `.gitignore` in that draft's folder; never commit it, `agreed.md` or `first-wording/`.
+    `.gitignore` in that draft's folder ignoring `agreed.md`, `first-wording/`, `reports/` and itself; never commit
+    it, `agreed.md`, `first-wording/` or `reports/`.

@@ -50,7 +50,7 @@ import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, promisesBetween, promisesIn, readAgreed } from "./agreed.mjs";
 import { repliesOf } from "./replies.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf, onlyKeptBeside, ROOT_FILE } from "./layout.mjs";
+import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
 import { decisionTextProblem, decisionsOf, decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
@@ -1134,15 +1134,15 @@ async function cmdDiff(root, o) {
 }
 
 // ---------------------------------------------------------------- the first wording, and what changed since
-// The agreed list and the first wording kept out of Git (never committed, never uncommitted files): an untracked
-// `.gitignore` in the draft's folder that ignores itself too. Nothing where Git ignores them already; an ignore file
-// that is there is left as it is. → {localRule: path} | {localRuleLeft: path} (there, and it doesn't ignore them) | {}
+// The agreed list, the first wording and the worker reports kept out of Git (never committed, never uncommitted files):
+// an untracked `.gitignore` in the draft's folder that ignores itself too. Nothing where Git ignores them already; an
+// ignore file that is there is left as it is. → {localRule: path} | {localRuleLeft: path} (there, and it doesn't ignore them) | {}
 async function keepBesideLocal(root, name) {
   if (!(await gitInfo(root)).git) return {};
   const rel = draftRel(name), rule = `${rel}/.gitignore`;
-  if ([AGREED_FILE, `${FIRST_WORDING_DIR}/x`].every((p) => git(root, ["check-ignore", "-q", "--no-index", "--", `${rel}/${p}`]).status === 0)) return {};
+  if ([AGREED_FILE, `${FIRST_WORDING_DIR}/x`, `${REPORTS_DIR}/x`].every((p) => git(root, ["check-ignore", "-q", "--no-index", "--", `${rel}/${p}`]).status === 0)) return {};
   try {
-    await writeFile(join(root, rule), `# Kept beside the draft, never committed (this file ignores itself too).\n/.gitignore\n/${AGREED_FILE}\n/${FIRST_WORDING_DIR}/\n`, { flag: "wx" });
+    await writeFile(join(root, rule), `# Kept beside the draft, never committed (this file ignores itself too).\n/.gitignore\n/${AGREED_FILE}\n/${FIRST_WORDING_DIR}/\n/${REPORTS_DIR}/\n`, { flag: "wx" });
     return { localRule: rule };
   } catch (e) { if (e.code === "EEXIST") return { localRuleLeft: rule }; throw e; }
 }
@@ -2614,7 +2614,7 @@ async function rmDraft(dir) {
     await chmod(d, 0o700).catch(() => {});
     for (const x of await readdir(d).catch(() => [])) await unlock(join(d, x));
   };
-  for (const x of [AGREED_FILE, FIRST_WORDING_DIR]) await unlock(join(dir, x));
+  for (const x of [AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR]) await unlock(join(dir, x));
   await rm(dir, { recursive: true, force: true });
 }
 async function cmdPrune(root, o) {

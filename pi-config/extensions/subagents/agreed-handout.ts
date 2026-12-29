@@ -14,6 +14,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { asOf, draftsIn, listText, promiseText, type AgreedState, type DraftHad } from "../mode/agreed-watch.ts";
 import { changedPromises, listedDrafts, type ChangedPromise, type ListedDraft } from "../spec/core/agreed.mjs";
+import { REPORTS_DIR } from "../spec/core/layout.mjs";
 import { roleSlug } from "./coordination.ts";
 
 /** The top of the work tree `cwd` is in, where its drafts are; undefined where no spec is above it. */
@@ -72,10 +73,13 @@ export function handedLine(who: string, handed: readonly Handed[]): string | und
 	}).join("; ")}.`;
 }
 
+/** A draft's reports directory: its own `reports/` folder, beside the draft (it travels with the draft and never lands). */
+export const reportsDirOf = (draftDir: string): string => path.join(draftDir, REPORTS_DIR);
+
 /**
- * The report file for `name` in `dir`: `<slug>.md`, or `-2`, `-3` … when another worker has it. Taken by
- * creating it with its title, so two workers started together never get one file. `division.md` is the
- * coordinator's.
+ * The report file for `name` in the draft's reports directory `dir`: `<slug>.md`, or `-2`, `-3` … when another
+ * worker has it. Taken by creating it with its title, so two workers started together never get one file.
+ * `division.md` is the coordinator's, `check.md` the check's.
  */
 export function takeReport(dir: string, name: string): string {
 	const slug = roleSlug(name);
@@ -127,11 +131,11 @@ function doubleSection(draft: ListedDraft, promises: readonly ChangedPromise[], 
 
 const reportRule = (reports: readonly string[]): string => [
 	reports.length
-		? `Keep your own report in ${reports.map((r) => `\`${r}\``).join(" and ")}${reports.length > 1 ? " (one per draft)" : ""}, and add to it as each part is finished.`
+		? `Keep your own report in ${reports.map((r) => `\`${r}\``).join(" and ")}${reports.length > 1 ? " (one per draft)" : ""}, in the draft's \`${REPORTS_DIR}/\` folder, and add to it as each part is finished.`
 		: "You can't write files, so give your report in your final answer.",
 	"If your brief names another file for your report, or says what goes in it, do that instead.",
 	"One heading per promise you worked on, `## §id`, and under it: **Part** (which part of the promise was yours), **Built** (what, and the files), **Met** (yes; no and why; or only your part, naming who has the rest), **Chose** (each choice the promise left open, why, and what it costs) and **Not checked** (what you didn't verify). Write only about your own work and never edit another worker's report; you needn't label or judge how the result differs from the plan.",
-	"Leave the draft and its notes to the chat or its spec writer unless your brief says otherwise, whatever is said above about recording notes there.",
+	"Leave the rest of the draft and its notes to the chat or its spec writer unless your brief says otherwise, whatever is said above about recording notes there.",
 ].join(" ");
 
 const askRule = (w: HandoutWorker): string => {
@@ -204,11 +208,11 @@ const problemsOf = (problems: readonly { file: string; why: string }[]): Pick<Ha
  * given before; those promises are its again. `only`: the drafts its team builds from. `resumed`: no message is sent, so its promises stand in its
  * instructions, and it keeps its report.
  */
-export function startHandout(o: { roots: readonly string[]; only?: readonly string[]; worker: HandoutWorker; brief: string; context?: string; reportsDir: string; prior?: AgreedState; resumed?: boolean; now?: number }): Handout {
+export function startHandout(o: { roots: readonly string[]; only?: readonly string[]; worker: HandoutWorker; brief: string; context?: string; prior?: AgreedState; resumed?: boolean; now?: number }): Handout {
 	const at = o.now ?? Date.now();
 	const unbriefed = o.resumed ? o.prior?.unbriefed === true : o.worker.unbriefed === true;
 	const state: AgreedState = { v: 1, roots: [...o.roots], ...(unbriefed ? { unbriefed: true as const } : {}),
-		worker: { name: o.worker.name, writes: o.worker.writes, ...(o.worker.teamAsk ? { teamAsk: true } : {}), ...(o.worker.coordinator ? { coordinator: true } : {}), reportsDir: o.reportsDir }, drafts: {} };
+		worker: { name: o.worker.name, writes: o.worker.writes, ...(o.worker.teamAsk ? { teamAsk: true } : {}), ...(o.worker.coordinator ? { coordinator: true } : {}) }, drafts: {} };
 	const { drafts: listed, doubles } = draftsIn(o.roots);
 	const priorDrafts = listed.filter((d) => o.prior?.drafts[d.name]);
 	const drafts = o.only ? listed.filter((d) => o.only!.includes(d.name)) : priorDrafts.length ? priorDrafts : o.resumed ? listed : named(listed, o.context ?? o.brief);
@@ -226,7 +230,7 @@ export function startHandout(o: { roots: readonly string[]; only?: readonly stri
 		const all = !unbriefed && (o.worker.coordinator === true || prior?.all === true || !some);
 		const mine = unbriefed ? [] : all ? promises : promises.filter((p) => wanted(r, p));
 		const texts = mine.map((p) => promiseText(draft.name, p));
-		const report = o.worker.writes ? (o.resumed ? prior?.report : undefined) ?? takeReport(path.join(o.reportsDir, draft.name), o.worker.name) : undefined;
+		const report = o.worker.writes ? (o.resumed ? prior?.report : undefined) ?? takeReport(reportsDirOf(draft.dir), o.worker.name) : undefined;
 		if (report) reports.push(report);
 		const others = doubles.filter((d) => d.name === draft.name).flatMap((d) => { const text = doubleSection(draft, promises, d); return text ? [{ dir: d.dir, text }] : []; });
 		sections.push([listSection(draft, promises, at), ...others.map((o) => o.text)].join("\n\n"));
@@ -242,7 +246,7 @@ export function startHandout(o: { roots: readonly string[]; only?: readonly stri
 	}
 	if (!drafts.length) return { standing: "", state, handed };
 	const promisesText = blocks.length ? promiseSection(blocks, at, o.resumed) : undefined;
-	const rules = standing(o.worker, sections, reports, drafts.map((d) => path.join(o.reportsDir, d.name, "division.md")));
+	const rules = standing(o.worker, sections, reports, drafts.map((d) => path.join(reportsDirOf(d.dir), "division.md")));
 	return o.resumed
 		? { standing: [rules, promisesText].filter(Boolean).join("\n\n"), state, handed }
 		: { standing: rules, ...(promisesText ? { brief: promisesText } : {}), state, handed };
@@ -280,7 +284,7 @@ export function steerHandout(state: AgreedState, message: string, now: number = 
 		const list = !had && draft.agreed.state === "ok" ? draft.agreed : undefined;
 		if (!had) blocks.push(listSection(draft, promises, now));
 		blocks.push(...mine.map((p) => promiseText(draft.name, p)));
-		const report = !had && state.worker?.writes ? takeReport(path.join(state.worker.reportsDir, draft.name), state.worker.name) : undefined;
+		const report = !had && state.worker?.writes ? takeReport(reportsDirOf(draft.dir), state.worker.name) : undefined;
 		if (report) reports.push(report);
 		next.drafts[draft.name] = {
 			...had, ...(report ? { report } : {}), ...(list ? { list: { hash: list.hash, at: now } } : {}),

@@ -35,8 +35,9 @@ export interface AgreedState {
 	roots: string[];
 	/** Created with its role alone: its next instruction is its brief. */
 	unbriefed?: true;
-	/** Who it is, for the rules and the report file a list written after its start brings. */
-	worker?: { name: string; writes: boolean; teamAsk?: boolean; coordinator?: boolean; reportsDir: string };
+	/** Who it is, for the rules and the report file a list written after its start brings. Older state files also
+	 *  carried a shared `reportsDir`; reports now live beside each draft (drafts[*].report), so it is ignored. */
+	worker?: { name: string; writes: boolean; teamAsk?: boolean; coordinator?: boolean; reportsDir?: string };
 	/** The rules as an instruction brought them (it started with no list, so its system prompt has none): given again after a compaction. */
 	rules?: string;
 	drafts: Record<string, DraftHad>;

@@ -5477,7 +5477,7 @@ for (const setting of ["off", "one"] as const)
 			assert.ok(coordinator.systemPrompt.includes(LIST) && coordinator.afterTask.includes(C) && coordinator.afterTask.includes(CD), "the whole list and every promise, from its members' work tree");
 			assert.match(coordinator.systemPrompt, /Write the division before you send any brief/);
 			assert.match(coordinator.systemPrompt, /Name each promise in a brief by its full §.*A brief that names none is followed by every changed promise\./);
-			assert.ok(coordinator.systemPrompt.includes(path.join(h.root, "shared/reports/feature-x/division.md")));
+			assert.ok(coordinator.systemPrompt.includes(path.join(t.dirOf("feature-x"), "reports", "division.md")), "the division is beside the draft");
 			assert.match(coordinator.task, setting === "one" ? /brief the next when the work needs it/ : /brief every member whose brief is still owed/, "the setting's mode, all at once with it off");
 			assert.ok(!dev.systemPrompt.includes("Dividing the promises"));
 			const entry = h.appended.find((e: any) => e.customType === "subagents-team-v1").data;
@@ -5531,7 +5531,7 @@ test("agreed hand-out: a list written after a worker started, or while a member 
 		assert.ok(solo.lastSteer.message.includes(LIST) && solo.lastSteer.message.includes(C) && !solo.lastSteer.message.includes(CD));
 		assert.match(answer, /2 agreed lines and 1 promise/);
 		assert.match(solo.lastSteer.message, /`Stopped: A<n>`/, "with the rules, in its own form");
-		const reportsOf = () => fs.readdirSync(path.join(h.root, "shared/reports/feature-x"));
+		const reportsOf = () => fs.readdirSync(path.join(t.dirOf("feature-x"), "reports"));
 		assert.deepEqual(reportsOf(), ["solo.md"]);
 		const steer = namedMember.steer;
 		namedMember.steer = async () => ({ ok: false, reason: "no" });
@@ -5634,7 +5634,9 @@ test("agreed hand-out: a rolled-back batch gives its report files back", async (
 		h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
 		h.bus.emit(BACKEND_REGISTER_EVENT, { ...fakeBackend([]), id: "broken-cli", create: () => { throw new Error("no start"); } });
 		await assert.rejects(h.call("agent_spawn", { agents: [{ prompt: "a", name: "one" }, { prompt: "b", name: "two", backend: "broken-cli" }] }), /no start/);
-		assert.deepEqual(fs.readdirSync(path.join(h.root, "shared", "reports", "feature-x")), []);
+		assert.deepEqual(fs.readdirSync(path.join(t.dirOf("feature-x"), "reports")), []);
+		assert.ok(fs.existsSync(path.join(t.dirOf("feature-x"), "draft.json")) && fs.existsSync(path.join(t.dirOf("feature-x"), "agreed.md")), "only the report files are given back, not the draft");
+		assert.equal(fs.existsSync(path.join(h.root, "shared", "reports")), false, "nothing is made in the shared folder");
 	} finally { await h.cleanup(); }
 });
 
@@ -6773,12 +6775,12 @@ test("the shared folder: agent_spawn and team_create name it, and each coordinat
 		h.bus.emit(SANDBOX_STATE_EVENT, { ...SANDBOX_ON, workerLaunch: (req: any) => (asked.push(req), workerLaunchOf()(req)) });
 		const shared = path.join(h.root, "shared");
 		const spawned = (await h.call("agent_spawn", { prompt: "plain", wake: false })).content[0].text;
-		assert.ok(spawned.includes(`Shared folder (this chat and all its workers read and write it; put briefs and reports here): ${shared}`), spawned);
+		assert.ok(spawned.includes(`Shared folder (this chat and all its workers read and write it; put briefs and shared files here): ${shared}`), spawned);
 		assert.equal(asked.at(-1).note, undefined, "an ad hoc worker has no note folder");
 		assert.equal(h.workers.at(-1).env[SHARED_DIR_ENV], shared);
 		asked.length = 0;
 		const created = (await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }] })).content[0].text;
-		assert.ok(created.includes(`Shared folder (this chat and all its workers read and write it; put briefs and reports here): ${shared}`));
+		assert.ok(created.includes(`Shared folder (this chat and all its workers read and write it; put briefs and shared files here): ${shared}`));
 		assert.ok(created.includes(`Handover notes: ${h.handoffs()} (each member writes only its own <role>/handover.md)`));
 		assert.deepEqual(asked.map((r) => r.note), [path.join(h.handoffs(), "coordinator"), path.join(h.handoffs(), "dev"), undefined], "coordinator and dev: their own folder; the monitor (no file tools): none");
 		assert.ok(fs.statSync(path.join(h.handoffs(), "dev")).isDirectory(), "made before the worker starts, so the sandbox can bind it");

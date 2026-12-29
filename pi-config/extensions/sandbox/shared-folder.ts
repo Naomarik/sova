@@ -1,7 +1,8 @@
 /**
  * A chat's shared folder: one directory per top-level chat that the chat, every worker it starts
  * (pi or Claude Code, any depth) and every team member can read and write. It holds briefs,
- * reports, alignment files and team handover notes.
+ * reports, alignment files and team handover notes; spec mode's worker reports, the division and
+ * the check are kept beside the draft instead (in its `reports/` directory).
  *
  * A chat with a home (Sova's chat homes) keeps it in its home, `<home>/shared/`, and it stays there
  * when the chat is archived: only the chat's own Delete removes it, with the home. An older chat's

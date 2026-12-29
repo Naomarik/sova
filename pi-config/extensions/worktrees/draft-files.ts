@@ -1,13 +1,13 @@
 /**
  * Which files in a spec draft's folder are the draft's, and every copy of one that must keep to that. The draft tool's
  * own are `draft.json`, `base/`, `spec/` and `evidence/`; anything else there (the agreed list `agreed.md`, the first
- * wording `first-wording/`, a stray file) is never read by a landing, never counts as a change of the draft and never
- * stops anything, whatever state it is in. Used by the worktree tool and by Sova's server (it imports this file, never
- * the reverse). Node builtins and the spec tools' own layout.mjs only.
+ * wording `first-wording/`, the worker reports `reports/`, a stray file) is never read by a landing, never counts as a
+ * change of the draft and never stops anything, whatever state it is in. Used by the worktree tool and by Sova's server
+ * (it imports this file, never the reverse). Node builtins and the spec tools' own layout.mjs only.
  */
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { AGREED_FILE, FIRST_WORDING_DIR, onlyKeptBeside } from "../spec/core/layout.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, onlyKeptBeside } from "../spec/core/layout.mjs";
 
 /** A folder holding only what a chat keeps beside a draft and its ignore file is no draft: the draft tool's one rule. */
 export { onlyKeptBeside };
@@ -18,7 +18,7 @@ export const DRAFT_DIRS = ["base", "evidence", "spec"] as const;
 /** The draft tool's own files: all a landing copies, reads or compares. */
 export const DRAFT_PARTS: readonly string[] = [DRAFT_JSON, ...DRAFT_DIRS];
 /** What a chat keeps beside a draft, its only copy: never landed, never lost. */
-export const KEPT_BESIDE: readonly string[] = [AGREED_FILE, FIRST_WORDING_DIR];
+export const KEPT_BESIDE: readonly string[] = [AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR];
 
 /** Whether `rel` (a path inside a draft's folder) is one of the draft tool's own files. */
 export const isDraftPart = (rel: string): boolean => DRAFT_PARTS.includes(rel.split("/")[0]!);

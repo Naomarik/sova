@@ -227,7 +227,7 @@ test("resume: a spec worker starts with its agreed list and the promises it was 
 		assert.ok(runner.systemPrompt.includes(LIST) && runner.systemPrompt.includes(now) && !runner.systemPrompt.includes("Words of cd"));
 		assert.equal(runner.afterTask, undefined, "nothing is sent to it");
 		assert.match(out, /Handed to ag_01: draft feature-x, 2 agreed lines and 1 promise/);
-		assert.deepEqual(fs.readdirSync(path.join(t.root, "shared/reports/feature-x")), ["solo.md"], "the report it had");
+		assert.deepEqual(fs.readdirSync(path.join(t.dirOf("feature-x"), "reports")), ["solo.md"], "the report it had beside the draft");
 		await m.shutdown();
 	} finally {
 		if (inherited === undefined) delete process.env.SOVA_SHARED_DIR; else process.env.SOVA_SHARED_DIR = inherited;

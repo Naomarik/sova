@@ -32,6 +32,15 @@ export function writeList(cwd: string, name: string): void {
   mkdirSync(join(cwd, DRAFTS, name), { recursive: true });
   writeFileSync(join(cwd, DRAFTS, name, "agreed.md"), "- A1. x\n");
 }
+/** What a chat's workers keep beside draft `name` in `cwd`: its reports directory, with the division and the check. */
+export function writeReports(cwd: string, name: string): void {
+  const dir = join(cwd, DRAFTS, name, "reports");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "worker.md"), "# Report: worker\n");
+  writeFileSync(join(dir, "division.md"), "- A1: worker\n");
+  writeFileSync(join(dir, "check.md"), "checked\n");
+}
+
 /** The draft tool's `first-wording NAME --write`: the promises as first written, and the list kept out of git. */
 export function firstWording(cwd: string, name: string): void {
   const r = spawnSync(process.execPath, [join(REPO_ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs"), "first-wording", name, "--write", "--root", cwd, "--json"], { cwd, encoding: "utf8" });

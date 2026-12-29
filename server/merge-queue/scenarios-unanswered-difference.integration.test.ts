@@ -104,7 +104,7 @@ for (const [n, inGit] of [false, true].entries()) {
     const docStamp = JSON.parse(readFileSync(join(claims, "b/doc.json"), "utf8"))["§b/doc"].agreed;
     assert.deepEqual([docStamp.by, docStamp.source], ["the user", `pi-session:${id}#u1`]);
     firstWording(checkout, "doc");
-    const report = join(STATE, `unanswered-${n}`, "shared", "reports", "doc", "check.md");
+    const report = join(checkout, DRAFTS, "doc", "reports", "check.md");
     mkdirSync(dirname(report), { recursive: true });
     writeFileSync(report, `${REPORT}\n`);
 
@@ -221,7 +221,7 @@ for (const [n, inGit] of [false, true].entries()) {
       assert.equal(git(fx.project, ["log", "--all", "--format=%H", `-S${REPORT}`]).trim(), "");
       assert.match(readFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), "utf8"), /export to PDF and Word/);
       assert.match(readFileSync(join(checkout, DRAFTS, "doc", "first-wording/claims/b/doc.md"), "utf8"), new RegExp(AGREED));
-      assert.equal(readFileSync(report, "utf8"), `${REPORT}\n`);
+      assert.equal(readFileSync(join(checkout, DRAFTS, "doc", "reports/check.md"), "utf8"), `${REPORT}\n`);
     } finally {
       readiness.resetReadiness();
     }

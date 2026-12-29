@@ -20,7 +20,7 @@ import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, ty
 import { SHARED_DIR_ENV } from "../sandbox/shared-folder.ts";
 import { C, CD, LIST, tree as agreedTree } from "./tests/agreed-tree.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../mode/events.ts";
-import { workerCardHeldText } from "../mode/align.ts";
+import { NAMED_CARD_HEADING, NAMED_CARD_OPENING, workerCardHeldText, workerCardReferenceHeldText } from "../mode/align.ts";
 import workerMarkExtension from "./worker-mark.ts";
 import { CLAUDE_CODE_PROVIDER_FLAG } from "./runner.ts";
 import { ChatWorker } from "./chat-worker.ts";
@@ -5680,6 +5680,29 @@ test("worker card: the chat's plan rides the worker's prompt last and records th
 		await plain.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
 		assert.equal(plain.workers.at(-1).systemPrompt, "BRIEF", "nothing to hand over: byte for byte the brief");
 	} finally { await plain.close(); }
+});
+
+test("worker card: a team member gets the reference holder line when only a named reference plan is handed over, and the builds-to line with an implementing plan plus a named one", async () => {
+	const REF = `${NAMED_CARD_HEADING}\n\n${NAMED_CARD_OPENING}\n\n## al_2 "Earlier plan"`;
+	const BUILD = "# The plan this chat is implementing\n\nThe chat agreed this plan with the user, and it is settled: build to it.";
+	const refH = coordinatedHarness(DEFAULTS_FILE);
+	try {
+		refH.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [], card: REF, plan: { id: "al_2", title: "Earlier plan" } });
+		await refH.call("team_create", { name: "RefCrew", objective: "Read the reference only", members: [{ role: "dev", prompt: "build" }] });
+		const coordinator = refH.worker("ag_01"), dev = refH.worker("ag_02");
+		assert.ok(coordinator.systemPrompt.endsWith(REF), "the coordinator gets the reference card");
+		assert.ok(dev.systemPrompt.endsWith(workerCardReferenceHeldText("coordinator")), `a member gets the reference holder line: ${dev.systemPrompt}`);
+		assert.ok(!dev.systemPrompt.includes(workerCardHeldText("coordinator")), "never the builds-to line for a reference only");
+		assert.ok(!dev.systemPrompt.includes(REF), "the member never carries the plan itself");
+	} finally { await refH.cleanup(); }
+	const bothH = coordinatedHarness(DEFAULTS_FILE);
+	try {
+		bothH.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [], card: `${BUILD}\n\n${REF}`, plan: { id: "al_1", title: "Plan" } });
+		await bothH.call("team_create", { name: "BothCrew", objective: "Build the plan, using the reference", members: [{ role: "dev", prompt: "build" }] });
+		const dev = bothH.worker("ag_02");
+		assert.ok(dev.systemPrompt.endsWith(workerCardHeldText("coordinator")), `an implementing plan plus a named one keeps the builds-to line: ${dev.systemPrompt}`);
+		assert.ok(!dev.systemPrompt.includes(workerCardReferenceHeldText("coordinator")), "never the reference line when an implementing plan leads");
+	} finally { await bothH.cleanup(); }
 });
 
 test("worker card: the coordinator gets the whole card, a chat's own worker the shortened card, and plan ids named in the objective or a prompt ride on the discovery question", async () => {

@@ -15,8 +15,9 @@ import { checkedLine, checkedMarkLine } from "../../shared/mark-line";
 
 /**
  * The differences card while it is open and when the user lands, tested for al_2 q7's three cases
- * (§tools.spec-agreed/differences-card, /never-lands): bare land (half-answered card applies no answer), go ahead with
- * what was answered (answers applied, the rest left open as "not settled yet") and every answer given (all reconciled).
+ * (§tools.spec-agreed/differences-card, /never-lands): bare land (half-answered card applies no answer: only the fixed
+ * open-difference sentence is written into each open promise), go ahead with what was answered (answers applied, the
+ * rest left open with the fixed sentence) and every answer given (all reconciled, a change fixed and rechecked).
  * Sova's gate, readiness, mark, merge queue and Land never read the card's answers: open questions never hold them.
  *
  * Real: git, the draft tool, the align tool's own execute and fold, the server's mark, its readiness with its try of the
@@ -28,11 +29,12 @@ import { checkedLine, checkedMarkLine } from "../../shared/mark-line";
 const AGREED = "The doc feature exports to PDF and to Word.";
 const BUILT = "The doc feature exports to PDF only.";
 const TOP_AGREED = "The top keeps 30 days of history.";
-const TOP_BUILT = "The top keeps 10 days of history.";
-const NOT_SETTLED = "What was agreed was Word too, and it is not settled yet.";
-const TOP_NOT_SETTLED = "What was agreed was 30 days, and it is not settled yet.";
+const DOC_SENTENCE = "It was agreed that the doc feature exports to PDF and to Word; this is not settled yet.";
+const TOP_SENTENCE = "It was agreed that the top keeps 30 days of history; this is not settled yet.";
 const TOP_STAMP = { by: "the user", at: "2026-11-01", source: "pi-session:01a0dddd-e385-72b1-a204-000000000009#u7" };
 const REPORT = "report-token-7f3a: Word export was not built";
+const FIXED_APP = APP("line 3 changed to 30 days");
+const WORD_FIXED_APP = APP("line 3 changed, Word too");
 
 type Mode = "bare-land" | "go-ahead-open" | "every-answer";
 
@@ -144,8 +146,11 @@ for (const [n, mode] of (["bare-land", "go-ahead-open", "every-answer"] as const
       { type: "message", id: "r1", parentId: "a1", timestamp: at, message: { role: "toolResult", toolCallId: "call-1", toolName: "align", isError: false, ...card } },
       { type: "message", id: "a2", parentId: "r1", timestamp: at, message: { role: "assistant", content: [{ type: "text", text: "Two places differ from what you agreed: see the card." }], stopReason: "stop" } },
     ];
-    // The user answers q1 ("accept PDF only") on the card; q2 stays open unless every-answer.
-    const answerQ1 = await alignResult([{ op: "decide", q: "q1", decision: "Accept PDF only", basis: "stated", by: "user", reason: "PDF is enough." }], doc);
+    // The user answers q1 on the card; q2 stays open unless every-answer. Bare land ignores the accept; go-ahead applies the change to Word; every answer applies both answers.
+    const q1 = mode === "go-ahead-open"
+      ? { decision: "Add Word", reason: "It is what you agreed." }
+      : { decision: "Accept PDF only", reason: "PDF is enough." };
+    const answerQ1 = await alignResult([{ op: "decide", q: "q1", decision: q1.decision, basis: "stated", by: "user", reason: q1.reason }], doc);
     doc = docFrom(answerQ1) ?? doc;
     lines.push(
       { type: "message", id: "a3", parentId: "a2", timestamp: at, message: { role: "assistant", content: [{ type: "toolCall", id: "call-2", name: "align", arguments: {} }], stopReason: "toolUse" } },
@@ -164,8 +169,16 @@ for (const [n, mode] of (["bare-land", "go-ahead-open", "every-answer"] as const
       lines.push({ type: "message", id: "u2", parentId: last, timestamp: at, message: { role: "user", content: "finish with what we decided, leave the rest open" } });
       last = "u2";
     }
+    if (mode === "bare-land") {
+      lines.push(
+        { type: "message", id: "u2", parentId: last, timestamp: at, message: { role: "user", content: "land it" } },
+        { type: "message", id: "a5", parentId: "u2", timestamp: at, message: { role: "assistant", content: [{ type: "text", text: "The answers so far were not applied; the card stays open." }], stopReason: "stop" } },
+      );
+      last = "a5";
+    }
     writeFileSync(chatFile, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
     const conversation = readFileSync(chatFile, "utf8");
+    if (mode === "bare-land") assert.match(conversation, /answers so far were not applied/, "the chat says plainly the answers were not applied");
     const openOnCard = async () => {
       const scan = await readAlignScan(chatFile, statSync(chatFile).size, null);
       const d = foldAlignments(readFileSync(chatFile, "utf8").trim().split("\n").map((l) => JSON.parse(l))).docs[0]!;
@@ -175,28 +188,36 @@ for (const [n, mode] of (["bare-land", "go-ahead-open", "every-answer"] as const
     // 3. The promises and decisions after the user's instruction (or none, for bare land).
     const accepted = { statement: "Accept PDF only", basis: "stated", by: "user", reason: "PDF is enough.", recordedBy: "chat" };
     if (mode === "bare-land") {
-      // Bare land applies no answer: both promises say what was built and what was agreed, not settled yet; no decision.
-      fx.editDraft(checkout, "doc", `${BUILT} ${NOT_SETTLED}`);
-      writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_BUILT} ${TOP_NOT_SETTLED}\n`);
+      // Bare land applies no answer: no fix, no decision, no other promise change; each open promise only gains the fixed sentence.
+      fx.editDraft(checkout, "doc", `${AGREED} ${DOC_SENTENCE}`);
+      writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_AGREED} ${TOP_SENTENCE}\n`);
       fx.noteDraft(checkout, "doc");
       draftTool(checkout, "evidence", "doc", "--id", "§b/doc", "--by", "chat", "--verification", "checked by hand", "--note", "--write");
       draftTool(checkout, "evidence", "doc", "--id", "§a/top", "--by", "chat", "--verification", "checked by hand", "--note", "--write");
     } else if (mode === "go-ahead-open") {
-      // The answered accept is applied; the left-open difference says built + agreed + not settled yet, no decision.
-      fx.editDraft(checkout, "doc", BUILT);
-      draftTool(checkout, "decision", "doc", "--id", "§b/doc", "--decision", JSON.stringify(accepted), "--write");
-      writeFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), `Replies are message ids in chat ${id}.\n\n- A1. You said (u1): "export to PDF and Word"\n- A2. You accepted (u2, "Accept PDF only"): PDF only.\n`);
-      writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_BUILT} ${TOP_NOT_SETTLED}\n`);
+      // The answered change is applied: the promise says what was agreed again, back to a worker, fixed, and rechecked by someone other than the fixer; the left-open difference keeps what was agreed and gains the fixed sentence, no decision.
+      fx.editDraft(checkout, "doc", AGREED);
+      draftTool(checkout, "decision", "doc", "--id", "§b/doc", "--decision", JSON.stringify({ statement: "Add Word", basis: "stated", by: "user", reason: "It is what you agreed.", recordedBy: "chat" }), "--write");
+      writeFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), `Replies are message ids in chat ${id}.\n\n- A1. You said (u1): "export to PDF and Word"\n- A2. You said (u2): "Add Word".\n`);
+      writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_AGREED} ${TOP_SENTENCE}\n`);
+      writeFileSync(join(checkout, "src/app.txt"), WORD_FIXED_APP);
+      git(checkout, ["add", "src/app.txt"]);
+      git(checkout, ["commit", "-q", "-m", "fix: add Word export"]);
+      writeFileSync(report, `${REPORT}\nRechecked by checker after the fix: §b/doc met.\n`);
       fx.noteDraft(checkout, "doc");
-      draftTool(checkout, "evidence", "doc", "--id", "§b/doc", "--by", "chat", "--verification", "checked by hand", "--note", "--write");
+      draftTool(checkout, "evidence", "doc", "--id", "§b/doc", "--by", "chat", "--verification", "fixed to what was agreed", "--note", "--write");
       draftTool(checkout, "evidence", "doc", "--id", "§a/top", "--by", "chat", "--verification", "checked by hand", "--note", "--write");
     } else {
-      // Every answer applied: §b/doc accepted (only what was built + decision); §a/top changed to what was agreed + decision.
+      // Every answer applied: §b/doc accepted (only what was built + decision); §a/top changed to what was agreed + decision, fixed by a worker and rechecked by someone other than the fixer.
       fx.editDraft(checkout, "doc", BUILT);
       draftTool(checkout, "decision", "doc", "--id", "§b/doc", "--decision", JSON.stringify(accepted), "--write");
       writeFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), `Replies are message ids in chat ${id}.\n\n- A1. You said (u1): "export to PDF and Word"\n- A2. You accepted (u2, "Accept PDF only"): PDF only.\n- A3. You said (u3): "Keep 30 days".\n`);
       writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_AGREED}\n`);
       draftTool(checkout, "decision", "doc", "--id", "§a/top", "--decision", JSON.stringify({ statement: "Keep 30 days", basis: "stated", by: "user", reason: "30 days was agreed.", recordedBy: "chat" }), "--write");
+      writeFileSync(join(checkout, "src/app.txt"), FIXED_APP);
+      git(checkout, ["add", "src/app.txt"]);
+      git(checkout, ["commit", "-q", "-m", "fix: keep 30 days of history"]);
+      writeFileSync(report, `${REPORT}\nRechecked by checker after the fix: §a/top met.\n`);
       fx.noteDraft(checkout, "doc");
       draftTool(checkout, "evidence", "doc", "--id", "§b/doc", "--by", "chat", "--verification", "checked by hand", "--note", "--write");
       draftTool(checkout, "evidence", "doc", "--id", "§a/top", "--by", "chat", "--verification", "fixed to what was agreed", "--note", "--write");
@@ -247,20 +268,27 @@ for (const [n, mode] of (["bare-land", "go-ahead-open", "every-answer"] as const
       const docRec = record("b/doc.json", "§b/doc");
       assert.deepEqual(topRec?.agreed, TOP_STAMP, "the official stamp stays");
       assert.deepEqual(docRec?.agreed, docStamp, "the draft stamp stays");
+      const subjects = git(fx.project, ["log", "--format=%s", `${base}..${tip}`]).split("\n");
+      assert.equal(subjects.includes("fix: add Word export"), mode === "go-ahead-open", "an answered change under go-ahead is fixed");
+      assert.equal(subjects.includes("fix: keep 30 days of history"), mode === "every-answer", "an answered change under every-answer is fixed");
+      const expectedApp = mode === "go-ahead-open" ? WORD_FIXED_APP : mode === "every-answer" ? FIXED_APP : APP("line 3 changed");
+      assert.equal(fx.fileAt(tip, "src/app.txt"), expectedApp, "bare land makes no fix; each answered change is fixed");
       if (mode === "bare-land") {
-        assert.equal(fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), `# §b/doc\n\n${BUILT} ${NOT_SETTLED}\n`);
-        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_BUILT} ${TOP_NOT_SETTLED}\n`);
+        assert.equal(fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), `# §b/doc\n\n${AGREED} ${DOC_SENTENCE}\n`, "the open promise only gains the fixed sentence");
+        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_AGREED} ${TOP_SENTENCE}\n`, "the open promise's original words stay; only the fixed sentence is added");
         assert.deepEqual([docRec?.decisions, topRec?.decisions], [undefined, undefined], "no answer was applied or decision recorded");
         assert.deepEqual(await openOnCard(), { asked: 1, open: [["History", "§a/top", undefined]] }, "the card stays open; q1's answer was not applied");
       } else if (mode === "go-ahead-open") {
-        assert.equal(fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), `# §b/doc\n\n${BUILT}\n`, "the accepted answer is applied and only what was built stands");
-        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_BUILT} ${TOP_NOT_SETTLED}\n`, "the left-open difference stays open as not settled yet");
-        assert.equal(docRec?.decisions?.length, 1, "the accept is recorded on its promise");
+        assert.equal(fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), `# §b/doc\n\n${AGREED}\n`, "the answered change says what was agreed again");
+        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_AGREED} ${TOP_SENTENCE}\n`, "the left-open difference keeps what was agreed and gets the fixed sentence");
+        assert.equal(docRec?.decisions?.length, 1, "the change is recorded on its promise");
+        assert.equal(docRec?.decisions?.[0]?.statement, "Add Word");
         assert.equal(topRec?.decisions, undefined, "the left-open question is never recorded as a decision");
         assert.deepEqual(await openOnCard(), { asked: 1, open: [["History", "§a/top", undefined]] });
+        assert.match(readFileSync(report, "utf8"), /Rechecked by checker after the fix: §b\/doc met\./);
       } else {
         assert.equal(fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), `# §b/doc\n\n${BUILT}\n`);
-        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_AGREED}\n`);
+        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_AGREED}\n`, "the change says what was agreed again, with no fixed sentence");
         assert.equal(docRec?.decisions?.length, 1);
         assert.equal(topRec?.decisions?.length, 1, "both answers are recorded on their promises");
         assert.deepEqual(await openOnCard(), { asked: 0, open: [] }, "every question answered");
@@ -269,7 +297,8 @@ for (const [n, mode] of (["bare-land", "go-ahead-open", "every-answer"] as const
       const everything = git(fx.project, ["log", "--all", "--format=", "--name-only"]).split("\n");
       assert.deepEqual(everything.filter((p) => /agreed\.md|first-wording|(^|\/)reports\//.test(p)), []);
       assert.match(readFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), "utf8"), /export to PDF and Word/);
-      assert.equal(readFileSync(join(checkout, DRAFTS, "doc", "reports/check.md"), "utf8"), `${REPORT}\n`);
+      const expectedReport = mode === "go-ahead-open" ? `${REPORT}\nRechecked by checker after the fix: §b/doc met.\n` : mode === "every-answer" ? `${REPORT}\nRechecked by checker after the fix: §a/top met.\n` : `${REPORT}\n`;
+      assert.equal(readFileSync(join(checkout, DRAFTS, "doc", "reports/check.md"), "utf8"), expectedReport);
     } finally {
       readiness.resetReadiness();
     }

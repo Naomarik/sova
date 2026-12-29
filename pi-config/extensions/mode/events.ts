@@ -32,8 +32,9 @@ export interface ModeWorkerEvent {
 	 * The plan the chat hands a standalone worker (§chat.alignment/worker-handoff): the shortened slice (with what
 	 * was turned down and any non-implementing alignment the chat named by id for reference only), appended to
 	 * `prompt` with a blank line. Absent when nothing is being implemented and none was named, and for a worker
-	 * handed only its coordinator's name (mode/align.ts workerCardHeldText). Never a mode, and never part of
-	 * `prompt`: a consumer that doesn't know it appends exactly today's text.
+	 * handed only its coordinator's name (mode/align.ts workerCardHeldText, or workerCardReferenceHeldText when
+	 * only a named reference plan is handed over). Never a mode, and never part of `prompt`: a consumer that doesn't
+	 * know it appends exactly today's text.
 	 */
 	card?: string;
 	/**

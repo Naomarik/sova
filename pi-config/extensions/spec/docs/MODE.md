@@ -71,16 +71,22 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    draft holding both `agreed.md` and `first-wording/` (not official, and not documentation-only) must have
    a non-empty `reports/check.md` (existence and size only, never read; `server/merge-readiness.ts`), and
    drafts without both, documentation-only drafts, work exempt from drafts and chats with spec off or End
-   review off mark done as before. The chat waits while any card question is unanswered, until every question is answered, the
-   user explicitly says to go ahead with what they answered (the rest stay open), or the user asks to land
-   or lands. A bare land applies no answer: open differences promise what was built and, in one sentence,
-   what was agreed and **not settled yet** (an agreed stamp stays, shown older than the text), never
-   accepted and no decision recorded; answers given before an explicit go-ahead are applied, a change
-   fixed and rechecked. The card never holds the mark, readiness or Land. All of this is governed by the
-   normal per-computer **End review** setting (`end-review.json`, `mode/end-review.ts`, on by default):
-   off, the done gate is skipped, the prompt paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and the hand-over say not
-   to run the end check or show a differences card, and the affected promises are compared through `spec_review`;
-   the list, first wording, hand-out and reports still run.
+   review off mark done as before. The chat waits while any card question is unanswered, until every question is
+   answered, the user explicitly says to go ahead with what they answered (the rest stay open), or the user asks
+   to land or lands; Sova never holds the mark, readiness or Land for card answers. The procedure's three-row table
+   covers all answered (reconcile all), go ahead with these (apply answered ones; left-open get the fixed sentence)
+   and land while the card is open (apply no answer and no other promise change; write only the fixed sentence,
+   word for word, into each open difference's promise; say answers were not applied; keep the card open; mark done
+   with `checked; N differences not settled`, N counting every open difference including answered-but-not-applied).
+   The fixed sentence is `It was agreed that <what was agreed>; this is not settled yet.` with `<what was agreed>`
+   one sentence; `core/open-difference.mjs` matches only that exact pattern word for word (never ordinary words like
+   unanswered or unsettled), and an agreed stamp stays, shown older than the text only when it is there. Answers
+   given before an explicit go-ahead are applied; a change is fixed and rechecked by someone other than the fixer.
+   All of this is governed by the normal per-computer **End review** setting (`end-review.json`,
+   `mode/end-review.ts`, on by default): off, the done gate is skipped, the prompt paragraph
+   (`SPEC_AGREED_PARAGRAPH_OFF`) and the hand-over say not to run the end check or show a differences card, and the
+   affected promises are compared through `spec_review`; the list, first wording, hand-out and reports still run,
+   and the prompt paragraph keeps its agreed-list steps including "A small change is one line".
 4. **Census while working.** After each tool call (bash included), `CensusHook` compares `git status`.
    - Tools that cannot write are skipped by name (`CENSUS_SKIP_TOOLS`). A skipped call doesn't move the
      baseline.

@@ -1,10 +1,10 @@
-// Telling a promise whose prose carries an unanswered difference (§tools.spec-agreed/differences-card) from an ordinary
-// one: the sentence says what was built and, in one sentence, what was agreed and that it is not settled yet. The
-// phrase is free prose, so the common ways a chat writes it are matched ("not settled yet", "unanswered", "hasn't
-// answered", ...). Node stdlib only.
-const OPEN_DIFFERENCE = /\b(?:not\s+settled\s+yet|unsettled|unanswered|not\s+answered|hasn['’]?t\s+answered|has\s+not\s+answered|haven['’]?t\s+answered|have\s+not\s+answered|no\s+answer\s+yet|without\s+an?\s+answer|awaiting\s+(?:an?\s+|the\s+user['’]?s?\s+)?answer)\b/i;
+// Telling a promise whose prose carries an open difference from an ordinary one (§tools.spec-agreed/differences-card):
+// only the fixed sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word, with
+// <what was agreed> one sentence, counts. Ordinary words such as unanswered, unsettled, not answered or without an
+// answer never do. Node stdlib only.
+const OPEN_DIFFERENCE = /(?<![A-Za-z0-9_])It was agreed that [^\s;](?:(?:(?!\.(?=\s|$|;))[^;\r\n])*[^\s;\r\n.])?; this is not settled yet\.(?!\S)/;
 
-/** Whether `text` (a promise's prose) carries an unanswered difference. */
+/** Whether `text` (a promise's prose) contains the fixed open-difference sentence. */
 export function hasOpenDifference(text) {
   return typeof text === "string" && OPEN_DIFFERENCE.test(text);
 }

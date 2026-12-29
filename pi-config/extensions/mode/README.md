@@ -787,8 +787,9 @@ only the end check and its differences card: on, the prompt paragraph, agreed-li
 mark ask for the check report (`reports/check.md`) and card as written; off, the done gate is skipped,
 the paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and hand-over tell the chat not to run the end check or
 show a differences card and to compare affected promises through `spec_review`. The agreed list, first
-wording, worker hand-out and worker reports still run. A change is read afresh at the next hand-over,
-prompt and done mark, without a restart.
+wording, worker hand-out and worker reports still run, and the off paragraph keeps its agreed-list
+steps including "A small change is one line" (only the end-check line is left out). A change is read
+afresh at the next hand-over, prompt and done mark, without a restart.
 
 ## Project minor modes
 
@@ -904,7 +905,8 @@ cannot compile without deciding):
   as reference only under its own heading and opening (never a dropped plan).
   The subagents extension appends the right one after `prompt`, hands a
   coordinated team's member one line naming its coordinator instead
-  (`workerCardHeldText`), and records `plan` with the worker so its row can
+  (`workerCardHeldText`; when only a named reference plan is handed over,
+  `workerCardReferenceHeldText`), and records `plan` with the worker so its row can
   name what it started from. The card is not a mode: `minorModes` and the modes
   chip are untouched. A chat that is implementing an alignment also has one
   paragraph of its own text say so (`WORKER_CARD_PARAGRAPH`, or the

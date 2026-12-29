@@ -47,7 +47,9 @@ import {
 	NAMED_CARD_HEADING,
 	NAMED_CARD_OPENING,
 	workerCardHeldText,
+	workerCardIsReferenceOnly,
 	workerCardPlan,
+	workerCardReferenceHeldText,
 	workerCardText,
 } from "./align.ts";
 
@@ -1517,8 +1519,14 @@ test("coordinatorCardText: an open question is labelled open, a plan named by id
 	assert.ok(!md.includes("Open (not decided)"));
 });
 
-test("workerCardHeldText: a coordinated team's member is handed the coordinator's name, never the slice", () => {
+test("workerCardHeldText: a coordinated team's member is handed the coordinator's name, never the slice; a named reference only gets the reference line", () => {
 	const held = workerCardHeldText("coordinator");
 	assert.equal(held, "The plan this team builds to is held by its coordinator, coordinator: ask it for the part your work needs, and say in your report anything the plan and your brief disagree on.");
 	assert.ok(!held.includes("# The plan this chat is implementing"), "not the slice");
+	const ref = workerCardReferenceHeldText("coordinator");
+	assert.equal(ref, "The chat named a plan for this team, for reference only and not to build from. Its coordinator, coordinator, holds it: ask it for the part your work needs.");
+	assert.ok(!ref.includes("builds to"), "never the builds-to line");
+	assert.equal(workerCardIsReferenceOnly(`${NAMED_CARD_HEADING}\n\n${NAMED_CARD_OPENING}`), true);
+	assert.equal(workerCardIsReferenceOnly(`# The plan this chat is implementing\n\n...\n\n${NAMED_CARD_HEADING}`), false);
+	assert.equal(workerCardIsReferenceOnly(undefined), false);
 });

@@ -62,7 +62,8 @@ the discovery question (`mode:worker-discover` `named`) and is attached for refe
 `{id, title}` a worker's row names the leading plan by. The engine publishes `card`, `coordinatorCard` and `plan` on
 `mode:worker` from `publishWorkerModes` (on every state change, on the discovery event, after an align call and after
 the alignments are restored at start and at `tree`), and a coordinated team's member is handed
-`workerCardHeldText(coordinator)` instead. The chat's own text always carries one paragraph
+`workerCardHeldText(coordinator)` instead, or `workerCardReferenceHeldText(coordinator)` when only a named reference
+plan is present (`workerCardIsReferenceOnly`). The chat's own text always carries one paragraph
 (`WORKER_CARD_PARAGRAPH`, or the Delegate+align bridge's clause in its place), and every main chat carries T1's team-start
 paragraph once (`TEAM_START_INSTRUCTIONS`), outside Delegate and Create in `composePrompt`. A worker already running
 keeps what it started with; the old Experimental file `align-worker-card.json` is ignored and left on disk.
@@ -99,7 +100,7 @@ parse, a reader that reads a missing or malformed file as Project manager with V
   readers, and the golden fixtures under `server/harness/pi/golden/` if a recorded shape moves.
 - The style or Visuals rules: the README's "Writing style and Visuals", Settings → Alignment, and the site pages.
 - The plan hand-off: its slice or its wording (`workerCardText`, `coordinatorCardText`, `workerCardHeldText`,
-  `WORKER_CARD_PARAGRAPH`, `COORDINATOR_CARD_OPENING`), the named reference on the discovery question, and the row's
-  mark (`WorkerInfo.plan`, §app.subagents-pane/worker-rows).
+  `workerCardReferenceHeldText`, `WORKER_CARD_PARAGRAPH`, `COORDINATOR_CARD_OPENING`), the named reference on the
+  discovery question, and the row's mark (`WorkerInfo.plan`, §app.subagents-pane/worker-rows).
 - With spec on too, the align call that sets an alignment implementing ends with the Agree step (`align-tool.ts`):
   keep it in step with [spec](../spec/overview.md).

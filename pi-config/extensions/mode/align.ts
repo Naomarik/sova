@@ -1943,6 +1943,14 @@ function workerCardDoc(doc: AlignDocument): string {
 export const workerCardHeldText = (coordinator: string): string =>
 	`The plan this team builds to is held by its coordinator, ${coordinator}: ask it for the part your work needs, and say in your report anything the plan and your brief disagree on.`;
 
+/** What a coordinated team's member is handed when the only plan is one the chat named for reference (nothing is being implemented): the reference line, never the builds-to one. */
+export const workerCardReferenceHeldText = (coordinator: string): string =>
+	`The chat named a plan for this team, for reference only and not to build from. Its coordinator, ${coordinator}, holds it: ask it for the part your work needs.`;
+
+/** Whether a worker's card carries only a named reference plan, with no implementing alignment leading it. */
+export const workerCardIsReferenceOnly = (card: string | undefined): boolean =>
+	card !== undefined && card.startsWith(NAMED_CARD_HEADING);
+
 /**
  * The plan a chat hands a standalone worker it starts (§chat.alignment/worker-handoff): the alignments it is
  * implementing, last touched first, at most ALIGN_CARD_MAX in full, the rest named in one closing line, plus a

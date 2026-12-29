@@ -568,7 +568,7 @@ test("al_4 End review off: the spec paragraph and the agreed-list hand-over tell
       const run = (ops: unknown[]) => align.execute("c", { ops }, undefined, undefined, off.ctx).then((r) => r.content[0]!.text);
       await run([{ op: "create", title: "Export", summary: "Add CSV export.", questions: [{ topic: "Format", ask: "Which?", spec: "§files/export", recommendation: { choice: "CSV", why: "plain" } }] }]);
       const handover = await run([{ op: "decide", q: "q1", decision: "CSV", basis: "stated" }, { op: "status", to: "implementing" }]);
-      assert.match(handover, /End review is off on this computer: do not run the end check and do not show a differences card; compare affected promises with the code through `spec_review` instead\./);
+      assert.match(handover, /End review is off on this computer: do not run the end check and do not show a differences card; compare affected promises with the code through `spec_review` instead\. The agreed list \(including A small change is one line\), first wording, worker hand-out and worker reports still run\./);
       assert.match(handover, /Agreed list procedure \(once; also at [^)]*AGREED\.md\):/, "the agreed list procedure still runs");
 
       // The list, its first wording, and the worker hand-out are untouched by the switch: a draft with a list still hands

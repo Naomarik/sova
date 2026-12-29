@@ -849,6 +849,10 @@ test("the agreed list's paragraph: once, right after the spec block, in the prom
 	const wordsOff = SPEC_AGREED_PARAGRAPH_OFF.split(/\s+/).length;
 	assert.ok(wordsOff <= 150, `the off paragraph rides every turn too (${wordsOff} words)`);
 	assert.match(SPEC_AGREED_PARAGRAPH, /`\$core\/\.\.\/AGREED\.md`/);
+	assert.match(SPEC_AGREED_PARAGRAPH, /A small change is one line\./);
+	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /A small change is one line\./, "the off paragraph keeps the agreed-list steps including the small-change line");
+	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH_OFF, /With End review on|have the result checked against the list/);
+	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /End review is off: do not run an end check or show a differences card; compare affected promises with the code through `spec_review` instead\./);
 	const count = (text: string | undefined) => (text ?? "").split(SPEC_AGREED_PARAGRAPH).length - 1;
 	const spec = buildMinorPrompt("spec");
 	const none = { head: [] as MinorMode[], guides: [] as MinorMode[] };

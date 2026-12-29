@@ -111,7 +111,7 @@ import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, ty
 import { CHAT_HOME_ENV, chatSharedFolder, SHARED_DIR_ENV, sharedTeamsDir } from "../sandbox/shared-folder.ts";
 import { MODE_DISCOVER_EVENT, MODE_STATE_EVENT, type ModeStateEvent } from "../mode/state.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerEvent, type ModeWorkerEvent } from "../mode/events.ts";
-import { workerCardHeldText } from "../mode/align.ts";
+import { workerCardHeldText, workerCardIsReferenceOnly, workerCardReferenceHeldText } from "../mode/align.ts";
 import { registerSlimToolsFlag, slimToolsOf, type SlimTools } from "../mode/slim-tools.ts";
 import { mainChatMessage } from "./main-chat.ts";
 import { isSpawnResult, slimForms } from "./slim.ts";
@@ -1765,7 +1765,7 @@ export function registerSubagents(
 			// one line naming its coordinator as the holder.
 			const holder = holderOf(request.team, member);
 			const card = member?.duty === "coordinator" ? modes?.coordinatorCard ?? modes?.card : modes?.card;
-			const handout = card === undefined ? undefined : holder === undefined ? card : workerCardHeldText(holder);
+			const handout = card === undefined ? undefined : holder === undefined ? card : workerCardIsReferenceOnly(card) ? workerCardReferenceHeldText(holder) : workerCardHeldText(holder);
 			// The plan it started from, for its row (§app.subagents-pane/worker-rows): only a worker given a card.
 			const planGiven = holder === undefined ? modes?.plan : undefined;
 			// The mode prompt already carries spec mode's whole worker block: the brief would repeat it.

@@ -135,7 +135,8 @@ same `mode:worker` event as `card` (the shortened slice, with what was turned do
 for a team's coordinator; §chat.alignment/coordinator-card) and `plan` (`{id, title}`). This extension appends the
 right one after `prompt`: a chat's own worker gets `card`; a team's coordinator gets `coordinatorCard` (or `card` when
 an older engine sent only that); a coordinated team's member gets one line naming its coordinator as the holder
-(`workerCardHeldText`, mode/align.ts) — never a card; the monitor and a `useWorktreeConfig` worker get nothing. A plan
+(`workerCardHeldText`, mode/align.ts), or the reference form (`workerCardReferenceHeldText`) when only a named
+reference plan is handed over — never a card; the monitor and a `useWorktreeConfig` worker get nothing. A plan
 id (`al_N`) the chat names in the objective or a prompt rides on the discovery question (`mode:worker-discover`
 `named`), so the engine can attach that non-implementing alignment as reference only. The plan a worker started from is
 recorded with it, in its live snapshot (`plan`) and in its durable record (`worker-transcript.ts`

@@ -1100,7 +1100,7 @@ export class CensusHook {
 		}
 		if (agreed) {
 			const text = await read(agreedProcedurePath(core));
-			const off = "End review is off on this computer: do not run the end check and do not show a differences card; compare affected promises with the code through `spec_review` instead. The agreed list, first wording, worker hand-out and worker reports still run.";
+			const off = "End review is off on this computer: do not run the end check and do not show a differences card; compare affected promises with the code through `spec_review` instead. The agreed list (including A small change is one line), first wording, worker hand-out and worker reports still run.";
 			if (text !== undefined && text.trim()) notes.push(agreedProcedureNote(core, `${this.endReview() ? "" : `${off}\n\n`}${text}`));
 			else notes.push(`${agreedProcedureNote(core, text)}${this.endReview() ? "" : ` ${off}`}`);
 		}

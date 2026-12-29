@@ -210,9 +210,9 @@ If the list or one of its promises changes while a worker runs, a worker that ca
 new text at its next step; the chat tells the others. A worker that was already running when the list
 was first written gets it with the next instruction that names one of the promises.
 
-When a team does the work, its coordinator divides the promises among the members and writes down who
-has each one before anyone builds. If nobody can take one, your chat is told why. Team briefing is
-Sova's standard way a team starts: your chat writes an objective carrying what the coordinator needs
+When a team does the work, its coordinator divides the promises before anyone builds, writes down
+who has each one, then briefs each member. If nobody can take one, your chat is told why. Team briefing
+is Sova's standard way a team starts: your chat writes an objective carrying what the coordinator needs
 because it has not seen the conversation, the coordinator reads it and looks at the project, asks you
 when a fact, limit or decision is missing (holding only the member whose work depends on the answer),
 and briefs each member, with the limits and turned-down ideas that bear on its work copied under
@@ -241,17 +241,19 @@ With align on, the differences come as an ordinary alignment card, titled for ex
 this work differs from what you agreed". Each difference is one question: what was agreed, what was
 built, why, and what it costs. The chat waits while any question is unanswered, until every question is
 answered, you explicitly say to go ahead with what you answered (the questions left open then stay
-open), or you ask to land or land it. What you answer decides what happens:
+open), or you ask to land or land it. Sova never holds the mark, readiness or Land for the card's
+answers. What you answer decides what happens:
 
 | Your answer | What happens |
 |---|---|
-| Accept it as built | The promise is rewritten to match what was built, and your decision is recorded on it. The agreed list gets the new line. |
-| Change it to what was agreed | It goes back to be fixed, and that part is compared again by someone other than the fixer. |
-| Left open | Nothing is accepted, and no decision is recorded. The promise says what was built and, in one sentence, what was agreed and that it is not settled yet. The question stays open on the card; any agreed stamp stays, shown as older than the text. |
-| Land with the card open (any answer or none) | What was built lands and no answer is applied: no fix, no accepted decision, no promise updated beyond saying what was built and what was agreed and that it is not settled yet. The chat says plainly the answers were not applied, and the card stays open. |
+| Accept it as built | When reconciled, the promise is rewritten to match what was built, and your decision is recorded on it. The agreed list gets the new line. |
+| Change it to what was agreed | When reconciled, it goes back to be fixed, and that part is compared again by someone other than the fixer. |
+| Left open | Nothing is accepted, and no decision is recorded. The promise keeps what was agreed and carries the fixed sentence word for word, with `<what was agreed>` one sentence: `It was agreed that <what was agreed>; this is not settled yet.` The question stays open on the card; any agreed stamp stays, shown as older than the text only when that exact sentence is present. |
+| Land with the card open (any answer or none) | What was built lands and no answer is applied: no fix, no accepted decision, no decision and no other promise change. The only thing written into each open difference's promise is the fixed sentence word for word: `It was agreed that <what was agreed>; this is not settled yet.` Nothing else in the promise changes. The chat says plainly that the answers given so far were not applied, marks the branch done with the line `checked; N differences not settled` (N counts every open difference on the card, answered-but-not-applied ones included), keeps the card open, and then lands. |
 
-You can ignore the card and land: the branch lands as it was before the card, with those promises
-saying both. You can still accept a difference, or ask for the change, later.
+You can ignore the card and land: the branch lands what was built, each open difference's promise
+carries the fixed sentence, and the answers given so far are not applied. You can still accept a
+difference, or ask for the change, later, because the card stays open.
 
 The card is the whole report. Under **Findings** it also lists the small **choices made** along the
 way, the promises **reworded** since they were first written, each with why, and anything that wasn't
@@ -287,7 +289,8 @@ and `reports/` byte for byte; only deleting the draft or its worktree removes th
 With **End review** off (Settings, not Experimental), there is no end check, no check report
 requirement and no differences card: the chat is not told to run them and compares affected promises
 with the code through the normal `spec_review` path. The agreed list, first wording, worker hand-out of
-the list and promises, division and worker reports still run.
+the list and promises, division and worker reports still run; the agreed-list paragraph keeps its
+agreed-list steps, including "A small change is one line" (only the end-check line is left out).
 
 Work that started without an agreed list finishes as it began. Work that doesn't change what the
 product does has no list, and neither does writing down what existing code already does. A chat whose

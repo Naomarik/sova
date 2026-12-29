@@ -848,15 +848,22 @@ test("code movement ignores a Git replacement ref for a pinned blob before and a
   assert.equal(await moved(), "not-moved");
 });
 
-test("q8: an agreed promise whose words carry an unanswered difference reads its agreed stamp as older than the text", async () => {
+test("q8: an agreed promise with the fixed open-difference sentence reads its agreed stamp as older than the text; ordinary wording never does", async () => {
   const root = folder();
   fixture(root, "Pear");
-  put(join(root, DEFAULT_SPEC), `claims/${path}`, `# ${top} — Bowl\n\n## ${id} — Pear\n\nBuilt as asked; what was agreed was more, and it is not settled yet.\n`);
+  put(join(root, DEFAULT_SPEC), `claims/${path}`, `# ${top} — Bowl\n\n## ${id} — Pear\n\nBuilt as asked. It was agreed that more was promised; this is not settled yet.\n`);
   const detail = await readSpecDetail(root, id, interval);
   assert.ok(!("state" in detail));
   assert.deepEqual(detail.promise.agreed, { by: "author", at: new Date(start).toISOString(), older: true });
-  const ordinary = folder();
-  fixture(ordinary, "Pear");
-  const plain = await readSpecDetail(ordinary, id, interval);
+  for (const wording of ["unanswered", "unsettled", "not answered", "haven't answered", "without an answer"]) {
+    const ordinary = folder();
+    fixture(ordinary, "Pear");
+    put(join(ordinary, DEFAULT_SPEC), `claims/${path}`, `# ${top} — Bowl\n\n## ${id} — Pear\n\nBuilt as asked; it is ${wording}.\n`);
+    const plain = await readSpecDetail(ordinary, id, interval);
+    assert.ok(!("state" in plain) && plain.promise.agreed?.older === undefined, `ordinary wording never sets older: ${wording}`);
+  }
+  const plainRoot = folder();
+  fixture(plainRoot, "Pear");
+  const plain = await readSpecDetail(plainRoot, id, interval);
   assert.ok(!("state" in plain) && plain.promise.agreed?.older === undefined, "ordinary agreed promises carry no older flag");
 });

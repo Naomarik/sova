@@ -321,10 +321,11 @@ the mode folder's, `../mode/align.ts` `workerCardText` and `coordinatorCardText`
 announcement also carries `card` (the shortened slice with "Turned down: do not build these"), `coordinatorCard` (the
 whole card for a team's coordinator) and `plan` (`{id, title}`). A chat's own worker gets `card` appended after the
 mode text; a team's coordinator gets `coordinatorCard` (or `card` if an older engine sends only that); a coordinated
-team's member gets one line naming its coordinator instead (`workerCardHeldText`); the monitor and a
-`useWorktreeConfig` worker get nothing. A non-implementing plan id (`al_N`) the chat names in the objective or a
-member's prompt rides on `mode:worker-discover` as `named`, and the engine attaches it as reference only under its own
-heading and opening. The plan a worker was given is recorded with it (`plan` in the manifest and in the workers
+team's member gets one line naming its coordinator instead (`workerCardHeldText`), or the reference form
+(`workerCardReferenceHeldText`) when the only plan handed over is one named for reference (not an implementing plan);
+the monitor and a `useWorktreeConfig` worker get nothing. A non-implementing plan id (`al_N`) the chat names in the
+objective or a member's prompt rides on `mode:worker-discover` as `named`, and the engine attaches it as reference only
+under its own heading and opening. The plan a worker was given is recorded with it (`plan` in the manifest and in the workers
 snapshot), so Sova's row can name it.
 
 **The agreed list and its promises** (`§tools.spec-agreed/handout`; `agreed-handout.ts`, `../mode/agreed-watch.ts`).

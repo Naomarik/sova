@@ -218,8 +218,9 @@ whole card — every field, each question decision first and every non-decision 
 options offered and which was taken, the recommendation, the earlier answers, what was turned down,
 dropped questions, and the review) — so nothing unpicked, recommended, turned down or dropped reads
 as a decision. It passes each member the parts its work needs; the rest of the team is told the plan
-is held by the coordinator and asks it for what they need. The worker's row in its session view
-carries a quiet mark naming the plan it started from.
+is held by the coordinator and asks it for what they need; if the only plan handed over is one the
+chat named for reference (nothing being built yet), members are told that plainly instead. The
+worker's row in its session view carries a quiet mark naming the plan it started from.
 
 A plan that is not being built is never handed over on its own. If the chat names its id (`al_N`) in
 the objective or a prompt, it rides along for reference only, under its own heading that says it is

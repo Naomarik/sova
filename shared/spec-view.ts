@@ -35,7 +35,7 @@ export interface SpecPromise {
       every promise's own text eagerly (about 6 MB on Sova's own spec); absent from an older host. */
   text?: string;
   labels: { authority?: string; evidence?: string };
-  /** `older`: the promise text carries an unanswered difference, so the stamp is older than the text. */
+  /** `older`: the promise text contains the fixed open-difference sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word, so the stamp is older than the text. */
   agreed?: { by: string; at: string; older?: true };
   check: {
     /** "not-read": the promise's own check file wasn't read, so whether a check is kept is unknown: never "unchecked". */

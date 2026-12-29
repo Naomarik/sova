@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { buildMinorPrompt, SPEC_CORE_SHELL, SPEC_INSTRUCTIONS, SPEC_INSTRUCTIONS_FOLD } from "./minor.ts";
 import { ALIGN_OPS, DECISION_BASES } from "./align.ts";
-import { SPEC_AGREED_PARAGRAPH } from "./prompt.ts";
+import { SPEC_AGREED_PARAGRAPH, SPEC_AGREED_PARAGRAPH_OFF } from "./prompt.ts";
 import { coreDir } from "./spec-guard.ts";
 
 test("spec: the prompt is spec-mode.md, byte for byte", () => {
@@ -126,15 +126,19 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /run `first-wording <name> --write` and \*\*show the user the list it prints, in a message before any code\*\*/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /show it in a message before any code\./, "every turn: shown first, not in a reply that comes after the build");
 	assert.match(SPEC_AGREED_PARAGRAPH, /"up to you" accepts nothing\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /A small change is one line\./);
+	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /A small change is one line\./);
 	assert.match(agreed, /^Left to us \(ef56ab78, "the rest is up to you"\): file name, time zone\.$/m, "the example names what was handed back, so the user can correct it");
 	// The names it gives a chat for the card are the align tool's own.
 	for (const op of ["decide", "accept", "accept_all"] as const) assert.ok(ALIGN_OPS.includes(op), `${op} is an align op`);
 	assert.ok(DECISION_BASES.includes("delegated"));
-	// The card waits; the user may say go ahead leaving some open, or land: open differences stay open as "not settled yet", never accepted.
-	assert.match(agreed, /\*\*Wait while any question is unanswered\*\*: change nothing, send no fix, mark nothing done, until all are answered, the user says go ahead with what they answered, or asks to land\/lands\./);
-	assert.match(agreed, /each promise says what was built and, in one sentence, what was agreed and \*\*not settled yet\*\*; an agreed stamp stays, older than the text\./);
-	assert.match(agreed, /`unchecked`: "checked; 3 differences not settled", if any\./, "the words the row shows without \"Not checked: \"");
-	assert.match(agreed, /Bare land: apply no answer \(no fix, accepted decision or promise update\); say answers weren't applied; mark done, then land\./);
+	// q7/q8: the chat waits and Sova never holds; a three-row table; the fixed open-difference sentence word for word.
+	assert.match(agreed, /\*\*The chat waits\*\* while any question is unanswered: it changes nothing, sends no fix and does not mark done until all are answered, the user says go ahead with what they answered, or asks to land or lands\. Sova never holds the mark, readiness or Land for card answers\./);
+	assert.match(agreed, /Open differences carry this sentence, word for word, never paraphrased \(`<what was agreed>` one sentence\): `It was agreed that <what was agreed>; this is not settled yet\.` An agreed stamp reads older than the text only then\./);
+	assert.match(agreed, /\| \*\*All answered\*\* \| Reconcile all: accept => promise only what was built \+ decision \+ agreed-list line; change => promise says agreed again, back to a worker, fixed, rechecked by someone other than the fixer\./);
+	assert.match(agreed, /\| \*\*Go ahead with these\*\* \| Apply answered ones as above; left-open get the fixed sentence word for word, both standing\. Mark done `unchecked`: "checked; N differences not settled" \(N = left-open\); finish\./);
+	assert.match(agreed, /\| \*\*Land\*\* \(bare, half-answered or ignored\) \| Apply no answer: no fix, no accepted decision, no decision, no other promise change\. Write only the fixed sentence word for word into each open difference's promise, nothing else; say answers so far weren't applied; keep the card open\. Mark done `unchecked`: "checked; N differences not settled" \(N = every open difference, answered-but-not-applied included\); then land\. Never recorded as accepted; landing never blocked\./);
+	assert.match(agreed, /- \*\*Team\*\*: its coordinator divides the promises before anyone builds, then briefs members\./);
 	assert.match(agreed, /With End review off, skip the check and card: compare affected promises with the code through `spec_review` as today/);
 	assert.match(agreed, /With End review on and spec mode on, Sova refuses the done mark until each draft holding both `agreed\.md` and `first-wording\/` has a non-empty `reports\/check\.md`/);
 	// What the first try got wrong: a chat listed its own suggestion as the user's. The conditions stay whole, in the file and in the paragraph.

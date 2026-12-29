@@ -93,7 +93,7 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:spec>\n</cwd>",
-       "mode": "@705889e085b9d243"
+       "mode": "@fee0e211f90935fd"
       },
       "toolsAdded": "@715d23cce418f243"
      },
@@ -155,7 +155,7 @@
        },
        {
         "type": "text",
-        "text": "@6361c5ab991883b3"
+        "text": "@9b32714d2b686b7e"
        }
       ],
       "isError": false
@@ -189,7 +189,7 @@
       "rules": "@e389a39a8404dc13",
       "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:spec>\n</cwd>",
-      "mode": "@705889e085b9d243"
+      "mode": "@fee0e211f90935fd"
      },
      "toolsAdded": "@e77deb1ce7c7afde"
     }

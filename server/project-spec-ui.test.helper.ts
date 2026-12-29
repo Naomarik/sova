@@ -52,7 +52,7 @@ export const TOTAL: SpecPromise = {
   kind: "behavior",
   file: "spec/claims/cart.md",
   labels: { authority: "accepted", evidence: "verified" },
-  agreed: { by: "user", at: at(6) },
+  agreed: { by: "user", at: at(6), older: true },
   check: { mark: "checked", binding: "matches", at: at(2), by: "user", revision: REV },
   codeMoved: "not-moved",
   decisionIds: ["dc1", "dc2"],

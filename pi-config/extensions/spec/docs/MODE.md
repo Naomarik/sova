@@ -3,8 +3,9 @@
 The spec minor mode is a discipline for coding agents. Behavior is written into `.sova/spec/` and agreed
 before code, and every change goes through a draft. The mode has two halves:
 - **Text.** It puts one short text into the agent's system prompt (finding your way) and hands the
-  writing procedure over once, as a tool result, when the agent starts to change behavior. A chat, never
-  a worker, also gets one paragraph on the agreed list, and that list's procedure with the hand-over.
+  writing procedure over once, as a tool result, when the agent starts to change behavior or, for a main
+  chat, when it first touches a draft holding an agreed list. A chat, never a worker, also gets one
+  paragraph on the agreed list, and that list's procedure with the hand-over.
 - **Mechanical checks.** It runs the census after tool calls, so the text holds without the model remembering it. Nothing runs at the end of a turn: a turn ends when the model stops.
 
 Workers get a reduced copy of both. This page names each piece, where it lives, and how they connect.
@@ -21,7 +22,7 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
 | The writing procedure | `spec/WRITING.md` | The second part: drafts, agreeing, evidence, promotion, a worker's duties (its `## Workers` section). Never in the prompt; the agent opens it as `$core/../WRITING.md`. The only copy. |
 | The agreed list's procedure | `spec/AGREED.md` | For chats only: list what the user decided, build against it, have the result checked, show each difference. Never in the prompt; `WRITING.md` names it as `$core/../AGREED.md`. The only copy, capped at 1,200 words. |
 | The agreed-list paragraph | `mode/prompt.ts` (`SPEC_AGREED_PARAGRAPH`) | Follows the spec block in a chat's prompt, or in the note that turns spec on midway. Never a worker's, and never in a chat whose tools run on another machine. Capped at 150 words. |
-| Hand-over | `mode/spec-guard.ts` (`CensusHook.takeProcedure`, `procedureToldIn`, `readsProcedure`), Sova's mode engine, `mode/align-tool.ts`, `mode/spec-worker.ts` | Once per chat, the session's first census note of any kind (or, with align on, the go-ahead's result) appends the procedure read from the installed copy, unless the agent read it itself. A compaction re-arms it; a reopened session restores it from its history. A worker's copy leads with its Workers section. A chat's hand-over is followed by `AGREED.md`, by the same rules but tracked apart (`agreedTold`), so a chat that has had only one is given the other. |
+| Hand-over | `mode/spec-guard.ts` (`CensusHook.takeProcedure`, `procedureToldIn`, `readsProcedure`, `touchesListedDraft`), Sova's mode engine, `mode/align-tool.ts`, `mode/spec-worker.ts` | Once per chat, the session's first census note of any kind, with align on the go-ahead's result, or a main chat's first tool call touching a draft holding an agreed list (`agreed.md`: its list, `first-wording/` or `reports/` by path or shell read/list, or the draft tool or `spec` tool on that draft) appends the procedure read from the installed copy, unless the agent read it itself. The draft touch is a main chat's alone, never a worker's, does nothing for a draft without an agreed list or once `AGREED.md` was read or handed, and does nothing with spec off. A compaction re-arms it; a reopened session restores it from its history. A worker's copy leads with its Workers section. A chat's hand-over is followed by `AGREED.md`, by the same rules but tracked apart (`agreedTold`), so a chat that has had only one is given the other. |
 | Loading | `mode/minor.ts` | Reads `spec-mode.md` once at load (`SPEC_INSTRUCTIONS`, trailing whitespace trimmed) and extracts its one `sh` block as `SPEC_CORE_SHELL`, the line that finds the trusted tools. |
 | Prompt composition | `mode/prompt.ts` | `composePrompt` appends minor blocks after the major mode's in registry order; a chat's spec block gains the agreed-list paragraph and, with a spec writer set, the writer paragraph (`buildSpecWriterPrompt`), including the handoff of project-safe tradeoffs from discussion, align or delegation. The writer keeps who chose and why separate from who recommended what and why, and from who recorded it. `composeWorkerPrompt` gives a worker the spec block plus `SPEC_WORKER_NOTE`. |
 | Agree step | `mode/align-tool.ts` (`alignSpecAgreeText`), Sova's mode engine (`specOn`) | With align on too, the `align` call that sets an alignment implementing ends its result text (never its `details`) with the Agree step: write the decisions as promises in a draft, `agree` them (which promotes the ones that map no code). Neither mode's prompt block changes. |
@@ -61,11 +62,17 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    command that prints one), the session's first `[spec census]` note of any kind carries it, whole,
    after the digest, headed `Writing procedure (once; also at <path>)`, read from the trusted tools'
    copy (a one-line pointer when that file is missing); with align on, the go-ahead's result carries
-   it after the Agree step if it comes first. It is said once per chat: a compaction re-arms it, and a
+   it after the Agree step if it comes first. A main chat's first tool call touching a draft holding an
+   agreed list (`agreed.md`) carries it too, attached to that tool result before the next step: reading
+   or listing its list, `first-wording/` or `reports/` (a read/ls/grep/find tool or a shell read/list's
+   path), or running the draft tool or the `spec` tool on that draft (`--root` or cwd; the draft name or
+   project). That draft-touch hand-over is a main chat's alone, never a worker's; it does nothing for a
+   draft without an agreed list, once the chat read `AGREED.md` or was already handed the procedure, or
+   with spec off. It is said once per chat: a compaction re-arms it, and a
    reopened session restores whether it was told from its branch since the last compaction. It never
    enters the system prompt or the `<mode>` section, so a Claude Code chat never restarts for it.
 3b. **The agreed list's procedure.** In a chat, `AGREED.md` follows the writing procedure in the same tool
-   result, headed `Agreed list procedure (once; also at <path>)`, with the same pointer when the file is
+   result (census note, align go-ahead or draft touch), headed `Agreed list procedure (once; also at <path>)`, with the same pointer when the file is
    missing. A compaction re-arms both. The list, first wording, worker hand-out and reports are the chat's to
    do; Sova enforces the end check before the done mark: when spec mode and End review are on, a listed
    draft holding both `agreed.md` and `first-wording/` (not official, and not documentation-only) must have
@@ -92,7 +99,8 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    `mode/end-review.ts`, on by default): off, the done gate is skipped, the prompt paragraph
    (`SPEC_AGREED_PARAGRAPH_OFF`) and the hand-over say not to run the end check or show a differences card, and the
    affected promises are compared through `spec_review`; the list, first wording, hand-out and reports still run,
-   and the prompt paragraph keeps its agreed-list steps including "A small change is one line".
+   and the prompt paragraph keeps its agreed-list steps (including the read instruction covering checking or
+   finishing work with an agreed list and "A small change is one line").
 4. **Census while working.** After each tool call (bash included), `CensusHook` compares `git status`.
    - Tools that cannot write are skipped by name (`CENSUS_SKIP_TOOLS`). A skipped call doesn't move the
      baseline.

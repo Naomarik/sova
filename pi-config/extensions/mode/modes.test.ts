@@ -849,6 +849,8 @@ test("the agreed list's paragraph: once, right after the spec block, in the prom
 	const wordsOff = SPEC_AGREED_PARAGRAPH_OFF.split(/\s+/).length;
 	assert.ok(wordsOff <= 150, `the off paragraph rides every turn too (${wordsOff} words)`);
 	assert.match(SPEC_AGREED_PARAGRAPH, /`\$core\/\.\.\/AGREED\.md`/);
+	for (const [what, text] of [["on", SPEC_AGREED_PARAGRAPH], ["off", SPEC_AGREED_PARAGRAPH_OFF]] as const)
+		assert.match(text, /^Before code for a behavior change, or before checking or finishing work that has an agreed list, read `\$core\/\.\.\/AGREED\.md`/, `${what}: the read instruction covers checking or finishing work with a list`);
 	assert.match(SPEC_AGREED_PARAGRAPH, /A small change is one line\./);
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /A small change is one line\./, "the off paragraph keeps the agreed-list steps including the small-change line");
 	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH_OFF, /With End review on|have the result checked against the list/);

@@ -19,7 +19,8 @@ draft.
 Spec is a minor mode: turn it on in the chat's mode menu (see [Modes](/docs/modes/)), in either
 major mode. While it's on, the agent follows a guide in two parts. A short **finding-your-way**
 part rides every turn. The **writing procedure** (drafts, agreement, evidence, promotion) reaches
-the agent once, when it starts to change what the product does. Your chat's agent also
+the agent once, when it starts to change what the product does or when your chat first touches a
+draft that has an agreed list. Your chat's agent also
 gets a short paragraph every turn, and a second procedure with the first, for
 [keeping what you agreed](#keeping-what-you-agreed); workers get neither.
 
@@ -51,7 +52,9 @@ remote machine, use the tools installed in their own agent folder.
 
 Before its first edit that changes what the product does, the agent reads the writing procedure.
 If it hasn't read it by then, the procedure arrives once on its own, with the first spec note after
-an edit or with your go-ahead on an alignment. After the chat is compacted it arrives again. It
+an edit, with your go-ahead on an alignment, or on the first tool result of a chat that reads or
+lists a draft holding an agreed list (its list, first wording or reports) or runs a draft command on
+it. After the chat is compacted it arrives again. It
 never changes the chat's instructions, so a Claude Code chat doesn't restart for it.
 
 The procedure has the agent read the claims the task touches, one passage at a time. It then
@@ -293,7 +296,9 @@ With **End review** off (Settings, not Experimental), there is no end check, no 
 requirement and no differences card: the chat is not told to run them and compares affected promises
 with the code through the normal `spec_review` path. The agreed list, first wording, worker hand-out of
 the list and promises, division and worker reports still run; the agreed-list paragraph keeps its
-agreed-list steps, including "A small change is one line" (only the end-check line is left out).
+agreed-list steps, including the read instruction beginning "Before code for a behavior change,
+or before checking or finishing work that has an agreed list, read ..." and "A small change is one
+line" (only the end-check line is left out).
 
 Work that started without an agreed list finishes as it began. Work that doesn't change what the
 product does has no list, and neither does writing down what existing code already does. A chat whose

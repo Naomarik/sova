@@ -515,6 +515,186 @@ export function readsProcedure(toolName: string, input: unknown, file: string = 
 	return simpleCommands(args.command).some((words) => READERS.has(words[0]?.split("/").pop() ?? "") && words.slice(1).some(names));
 }
 
+// ── A draft with an agreed list: its first touch hands the procedure over ──
+
+/** The agreed list's file in a draft's folder (`agreed.md`), never the trusted procedure file (`AGREED.md`). */
+export const AGREED_LIST_FILE = "agreed.md";
+const DRAFT_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const DRAFT_DIR_MARKER = `${SPEC_REL}/drafts`;
+
+/** Whether `root`'s draft `name` holds an agreed list (`agreed.md`). */
+async function listedDraftAt(root: string, name: string, io: SpecIO): Promise<boolean> {
+	if (!DRAFT_NAME_RE.test(name)) return false;
+	try {
+		return Boolean(await io.exists(join(root, SPEC_REL, "drafts", name, AGREED_LIST_FILE)));
+	} catch {
+		return false;
+	}
+}
+
+/** Whether any draft at `root` holds an agreed list. */
+async function anyListedDraftAt(root: string, io: SpecIO): Promise<boolean> {
+	try {
+		for (const name of await io.readDir(join(root, SPEC_REL, "drafts"))) if (await listedDraftAt(root, name, io)) return true;
+	} catch {
+		// No drafts folder there.
+	}
+	return false;
+}
+
+/** The project root and, unless the path names the drafts folder itself, the draft name a resolved path is under. */
+function draftPathOf(path: string): { root: string; name?: string } | undefined {
+	const at = path.indexOf(DRAFT_DIR_MARKER);
+	if (at < 0) return undefined;
+	const after = path.slice(at + DRAFT_DIR_MARKER.length);
+	if (after !== "" && !after.startsWith("/")) return undefined;
+	const root = path.slice(0, at).replace(/\/+$/, "") || "/";
+	if (after === "" || after === "/") return { root };
+	const rest = after.slice(1);
+	const slash = rest.indexOf("/");
+	const name = slash < 0 ? rest : rest.slice(0, slash);
+	return DRAFT_NAME_RE.test(name) ? { root, name } : undefined;
+}
+
+async function draftTouchAtPath(path: string, io: SpecIO): Promise<boolean> {
+	const found = draftPathOf(path);
+	if (!found) return false;
+	return found.name === undefined ? anyListedDraftAt(found.root, io) : listedDraftAt(found.root, found.name, io);
+}
+
+const resolvePath = (path: string, base: string): string => (path.startsWith("/") ? path : join(base, path));
+
+/** The path portion of a shell word: a `--flag=value` keeps its value, redirections shed their marks. */
+function pathWord(word: string): string {
+	const bare = word.replace(/^[<>]+/, "");
+	if (!bare.startsWith("-")) return bare;
+	const eq = bare.indexOf("=");
+	return eq > 0 && bare.startsWith("--") ? bare.slice(eq + 1) : bare;
+}
+
+const PATH_KEYS = new Set(["path", "file_path", "filepath", "file", "files", "paths", "dir", "dirs", "directory", "cwd", "root", "location", "target"]);
+const PATTERN_KEYS = new Set(["pattern", "glob", "query"]);
+
+/** Every string under a path-like key of a tool's input (pattern keys only when they name a draft path). */
+function pathStringsOf(value: unknown, key = "", depth = 0): string[] {
+	if (depth > 6) return [];
+	if (typeof value === "string") return [value];
+	if (Array.isArray(value)) return value.flatMap((v) => pathStringsOf(v, key, depth + 1));
+	if (!value || typeof value !== "object") return [];
+	const out: string[] = [];
+	for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+		const lk = k.toLowerCase();
+		if (PATH_KEYS.has(lk)) out.push(...pathStringsOf(v, k, depth + 1));
+		else if (PATTERN_KEYS.has(lk)) for (const text of pathStringsOf(v, k, depth + 1)) if (text.includes(DRAFT_DIR_MARKER)) out.push(text);
+	}
+	return out;
+}
+
+/** Shell commands that read or list what they name; the draft tool is read separately. */
+const DRAFT_READERS = new Set(["cat", "ls", "find", "grep", "egrep", "fgrep", "rg", "sed", "head", "tail", "less", "more", "bat", "nl", "awk", "tree", "fd", "stat", "wc", "diff", "cmp", "file", "realpath", "git", "test", "["]);
+const GREP_LIKE = new Set(["grep", "egrep", "fgrep", "rg"]);
+
+/** The path words of a simple shell command when it reads or lists, else none. */
+function readerWords(words: readonly string[]): string[] {
+	let i = 0;
+	while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i]!) || ["exec", "command", "time", "env"].includes(words[i]!))) i++;
+	if (i >= words.length) return [];
+	const program = words[i]!.split("/").pop() ?? "";
+	if (!DRAFT_READERS.has(program)) return [];
+	const args = words.slice(i + 1);
+	const grepLike = GREP_LIKE.has(program);
+	const scriptFirst = program === "sed" || program === "awk";
+	const out: string[] = [];
+	let sawPattern = !grepLike && !scriptFirst;
+	let skipNext = false;
+	for (const word of args) {
+		if (skipNext) {
+			skipNext = false;
+			continue;
+		}
+		if (word.startsWith("-")) {
+			if ((grepLike || scriptFirst) && ["-e", "-f", "--regexp", "--file", "--expression"].includes(word)) skipNext = true;
+			continue;
+		}
+		if (!sawPattern) {
+			sawPattern = true;
+			continue;
+		}
+		out.push(word);
+	}
+	return out;
+}
+
+const DRAFT_VALUE_FLAGS = new Set(["root", "draft", "id", "by", "verification", "commit", "decision", "from-align", "share-results", "prior", "path", "log", "test", "meta", "file", "plan", "own-base", "against", "base", "purpose", "days", "approved", "from", "ours", "theirs", "at", "source"]);
+const DRAFT_PROJECT_WIDE = new Set(["drafts", "land", "recover", "prune", "migrate"]);
+
+/** One draft-tool run's target: its draft names (or the whole project), and its `--root` when given. */
+function draftRunTarget(run: { verb: string; args: string[] }): { names: string[]; whole: boolean; root?: string } {
+	const names: string[] = [];
+	const positional: string[] = [];
+	let root: string | undefined;
+	let draftsFlag = false;
+	for (let i = 0; i < run.args.length; i++) {
+		const word = run.args[i]!;
+		if (!word.startsWith("--")) {
+			positional.push(word);
+			continue;
+		}
+		const eq = word.indexOf("=");
+		const flag = eq > 0 ? word.slice(2, eq) : word.slice(2);
+		let value = eq > 0 ? word.slice(eq + 1) : undefined;
+		if (DRAFT_VALUE_FLAGS.has(flag)) {
+			if (value === undefined) value = run.args[++i];
+			if (flag === "root") root = value;
+			else if (flag === "draft" && value) names.push(value);
+		} else if (flag === "drafts") draftsFlag = true;
+	}
+	if (!names.length && positional.length && !["land", "drafts", "recover", "prune", "migrate", "merge-manifest", "merge-claims"].includes(run.verb)) names.push(positional[0]!);
+	const whole = !names.length && (draftsFlag || DRAFT_PROJECT_WIDE.has(run.verb));
+	return { names, whole, ...(root !== undefined ? { root } : {}) };
+}
+
+async function bashTouchesListedDraft(command: string, cwd: string, io: SpecIO): Promise<boolean> {
+	const dirs = [...new Set([cwd, ...commandDirs(command, cwd)])];
+	const pathTouches = async (word: string): Promise<boolean> => {
+		const token = pathWord(word);
+		if (!token || token.startsWith("-")) return false;
+		for (const base of dirs) {
+			const resolved = resolvePath(token, base);
+			if (resolved.includes(DRAFT_DIR_MARKER) && (await draftTouchAtPath(resolved, io))) return true;
+		}
+		return false;
+	};
+	for (const run of draftToolRuns(command)) {
+		const target = draftRunTarget(run);
+		const roots = target.root ? dirs.map((base) => resolvePath(target.root!, base)) : dirs;
+		for (const root of [...new Set(roots)]) {
+			if (target.names.length) {
+				for (const name of target.names) if (await listedDraftAt(root, name, io)) return true;
+			} else if (target.whole && (await anyListedDraftAt(root, io))) return true;
+		}
+	}
+	for (const words of simpleCommands(command)) {
+		for (const word of readerWords(words)) if (await pathTouches(word)) return true;
+	}
+	return false;
+}
+
+/** Whether a tool call touches a draft holding an agreed list: its files by path, or the draft tool or spec tool on it. */
+export async function touchesListedDraft(call: Pick<CensusCall, "cwd" | "toolName" | "input">, io: SpecIO = localIO): Promise<boolean> {
+	const input = (call.input ?? {}) as Record<string, unknown>;
+	if (call.toolName.toLowerCase() === "bash") return typeof input.command === "string" ? bashTouchesListedDraft(input.command, call.cwd, io) : false;
+	if (call.toolName === SPEC_TOOL_NAME && typeof input.draft === "string" && input.draft) {
+		const root = typeof input.root === "string" && input.root ? resolvePath(input.root, call.cwd) : call.cwd;
+		if (await listedDraftAt(root, input.draft, io)) return true;
+	}
+	for (const token of pathStringsOf(call.input)) {
+		const resolved = resolvePath(token, call.cwd);
+		if (resolved.includes(DRAFT_DIR_MARKER) && (await draftTouchAtPath(resolved, io))) return true;
+	}
+	return false;
+}
+
 /**
  * Whether a pi session branch shows the procedure told since its last compaction: a hand-over in a tool
  * result, or a call that read it. What a reopened session restores; a compaction starts it afresh.
@@ -1172,24 +1352,30 @@ export class CensusHook {
 	after(call: CensusCall): Promise<CensusResult> {
 		if (readsProcedure(call.toolName, call.input)) this.told = true;
 		if (readsProcedure(call.toolName, call.input, AGREED_PROCEDURE_FILE)) this.agreedTold = true;
-		if (CENSUS_SKIP_TOOLS.has(call.toolName)) return Promise.resolve({});
+		const skip = CENSUS_SKIP_TOOLS.has(call.toolName);
 		// A failed call (an error result) is closed here like any other: what it changed is its own.
-		if (!call.id || this.pending.delete(call.id) || !this.pending.size) this.open = Math.max(0, this.open - 1);
+		if (!skip && (!call.id || this.pending.delete(call.id) || !this.pending.size)) this.open = Math.max(0, this.open - 1);
 		return this.serial(async () => {
 			const texts: string[] = [];
 			const failures: string[] = [];
-			const done = new Set<string>();
-			for (const dir of callDirs(call)) {
-				const top = await this.topOf(dir, call.signal);
-				if (!top || done.has(top)) continue;
-				done.add(top);
-				const { state, result } = await censusStep(this.states.get(top) ?? freshCensusState(), { ...call, cwd: dir }, this.core(), this.io);
-				this.states.set(top, state);
-				if (result.text) texts.push(result.text);
-				if (result.failure) failures.push(result.failure);
+			if (!skip) {
+				const done = new Set<string>();
+				for (const dir of callDirs(call)) {
+					const top = await this.topOf(dir, call.signal);
+					if (!top || done.has(top)) continue;
+					done.add(top);
+					const { state, result } = await censusStep(this.states.get(top) ?? freshCensusState(), { ...call, cwd: dir }, this.core(), this.io);
+					this.states.set(top, state);
+					if (result.text) texts.push(result.text);
+					if (result.failure) failures.push(result.failure);
+				}
 			}
-			// The session's first census note of any kind hands the writing procedure over, once.
-			const procedure = texts.length || failures.length ? await this.takeProcedure() : undefined;
+			// The session's first census note of any kind hands the writing procedure over, once; a main chat's
+			// first touch of a draft holding an agreed list hands it over too (never a worker; nothing once AGREED.md
+			// was read or handed).
+			let procedure: string | undefined;
+			if (texts.length || failures.length) procedure = await this.takeProcedure();
+			else if (!this.worker() && !this.agreedTold && (await touchesListedDraft(call, this.io))) procedure = await this.takeProcedure();
 			return { ...(texts.length ? { text: texts.join("\n") } : {}), ...(failures.length ? { failure: failures.join("\n") } : {}), ...(procedure ? { procedure } : {}) };
 		}, {} as CensusResult);
 	}

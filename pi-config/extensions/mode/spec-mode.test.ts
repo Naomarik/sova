@@ -125,6 +125,8 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /Start with their opening request, then points they said mattered, then answers\./);
 	assert.match(agreed, /run `first-wording <name> --write` and \*\*show the user the list it prints, in a message before any code\*\*/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /show it in a message before any code\./, "every turn: shown first, not in a reply that comes after the build");
+	for (const [what, text] of [["on", SPEC_AGREED_PARAGRAPH], ["off", SPEC_AGREED_PARAGRAPH_OFF]] as const)
+		assert.match(text, /Before code for a behavior change, or before checking or finishing work that has an agreed list, read `\$core\/\.\.\/AGREED\.md`/, `${what}: reads AGREED.md before checking or finishing work with an agreed list too`);
 	assert.match(SPEC_AGREED_PARAGRAPH, /"up to you" accepts nothing\./);
 	assert.match(SPEC_AGREED_PARAGRAPH, /A small change is one line\./);
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /A small change is one line\./);

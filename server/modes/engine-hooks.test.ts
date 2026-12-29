@@ -5,7 +5,7 @@
 // project minor modes (the kept copy, the mid-chat note, removed and broken modes, the worker hand-off). Project
 // tools that run a program are engine-project-tools.integration.test.ts's; the other rules, engine-rules.test.ts's.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -366,6 +366,40 @@ test("the agreed list's paragraph (§tools.spec-agreed/every-spec-chat): a chat 
   assert.equal(await chat({ remote: true }), false);
   assert.equal(await chat({ remote: true, late: true }), false);
   assert.equal(await chat({ worker: true }), false);
+});
+
+test("a takeover chat's first tool result touching a draft with an agreed list carries the writing procedure and AGREED.md; spec off, a worker and an unlisted draft get none", async () => {
+  const project = mkdtempSync(join(scratch, "draft-touch-"));
+  try {
+    mkdirSync(join(project, ".sova/spec/drafts/feat"), { recursive: true });
+    writeFileSync(join(project, ".sova/spec/drafts/feat/agreed.md"), "- A1. You said (ab12cd34): \"x\".\n");
+    mkdirSync(join(project, ".sova/spec/drafts/plain/reports"), { recursive: true });
+    writeFileSync(join(project, ".sova/spec/drafts/plain/reports/check.md"), "checked\n");
+    const read = (p: ReturnType<typeof fakePi>, path: string) =>
+      p.fire("tool_result", { toolCallId: "t1", toolName: "read", input: { path }, content: [{ type: "text", text: "file" }] }) as Promise<{ content?: { text?: string }[] } | undefined>;
+    const textOf = (r: { content?: { text?: string }[] } | undefined) => (r?.content ?? []).map((b) => b.text ?? "").join("\n");
+
+    const on = fakePi([], { cwd: project });
+    await on.start();
+    await on.mode("spec on");
+    assert.equal(await read(on, ".sova/spec/drafts/plain/reports/check.md"), undefined, "a draft without agreed.md: nothing");
+    const first = textOf(await read(on, ".sova/spec/drafts/feat/agreed.md"));
+    assert.match(first, /Writing procedure \(once; also at [^)]*WRITING\.md\):/);
+    assert.match(first, /Agreed list procedure \(once; also at [^)]*AGREED\.md\):/);
+    assert.equal(await read(on, ".sova/spec/drafts/feat/agreed.md"), undefined, "said once");
+
+    const off = fakePi([], { cwd: project });
+    await off.start();
+    await off.mode("spec off");
+    assert.equal(await read(off, ".sova/spec/drafts/feat/agreed.md"), undefined, "spec off: nothing");
+
+    const working = fakePi([], { cwd: project, worker: true, flags: { minor: "spec" } });
+    await working.start();
+    assert.ok((await working.prompt())?.includes("# Minor mode: spec"), "the worker has spec on");
+    assert.equal(await read(working, ".sova/spec/drafts/feat/agreed.md"), undefined, "a worker: nothing");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
 });
 
 // ── Hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────────────────────────────

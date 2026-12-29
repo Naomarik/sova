@@ -36,7 +36,8 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   two never in the prompt, are the only texts; everything else quotes or loads them, but for a chat's one paragraph
   on the list (`SPEC_AGREED_PARAGRAPH`, `mode/prompt.ts`). `minor.ts` reads `spec-mode.md` once at load and refuses to load (pi and Sova's server alike) unless it holds
   exactly one single-line `sh` block. The census hook reads `WRITING.md`, then for a chat `AGREED.md`,
-  from the installed tools at hand-over (`CensusHook.takeProcedure`). `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin them: every flag they spell is parsed by its command, the
+  from the installed tools at hand-over (`CensusHook.takeProcedure`), including a main chat's first
+  touch of a draft holding an agreed list (`touchesListedDraft`). `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin them: every flag they spell is parsed by its command, the
   procedure's `--doc-only` cases are the draft tool's own, and each text's word count is capped (`AGREED.md` is at its 1,200-word cap: a new rule there replaces words). `subagents/spec-brief.ts`
   quotes rules from both by anchor, so moving a rule can break the worker brief, and `SPEC_WORKER_NOTE` must equal
   the procedure's Workers paragraph.

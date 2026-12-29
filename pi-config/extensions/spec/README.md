@@ -14,8 +14,9 @@ is the discipline, in two parts: [`../mode/spec-mode.md`](../mode/spec-mode.md),
 the short finding-your-way part that rides every turn, and
 [`WRITING.md`](WRITING.md), the writing procedure (drafts, agreeing, evidence,
 promoting, a worker's duties) an agent reads before its first edit that
-changes behavior, or is handed once by the mode's census note or an
-alignment's go-ahead. A chat, never a worker, is handed [`AGREED.md`](AGREED.md)
+changes behavior, or is handed once by the mode's census note, an
+alignment's go-ahead, or a main chat's first touch of a draft holding an agreed
+list. A chat, never a worker, is handed [`AGREED.md`](AGREED.md)
 with it: how it keeps and checks the list of what the user agreed. A project may point its agents at both files without
 the mode, as Sova's `AGENTS.md` does; that instruction alone does not activate
 the mode's automatic checks, so it must name `WRITING.md` itself. With the mode on, its hooks run
@@ -43,7 +44,7 @@ to assert that those decisions have been implemented.
 | `core/agreed.mjs`, `core/agreed.d.mts` | What a chat keeps beside a draft: the agreed list read into its lines, the promises a draft changes with their words, and the drafts of a work tree that hold a list. For `reworded` and Sova's hand-out to workers; no landing reads a draft through it |
 | `core/replies.mjs` | The user's real reply behind each agreed line, and the messages no line cites, read from the chat's saved conversation, for `reworded` |
 | `DRAFTS.md` | The draft workflow's reference |
-| `WRITING.md` | The writing procedure: the spec mode's second part, read before the first behavior-changing edit (`$core/../WRITING.md`) and handed over once per chat by the census note or an alignment's go-ahead |
+| `WRITING.md` | The writing procedure: the spec mode's second part, read before the first behavior-changing edit (`$core/../WRITING.md`) and handed over once per chat by the census note, an alignment's go-ahead or the first touch of a draft holding an agreed list |
 | `AGREED.md` | For chats: the agreed list, from writing it to showing each difference (`$core/../AGREED.md`); handed over after `WRITING.md`, never to a worker |
 | `PROMOTE.md` | What promotion needs that the draft tool can't check; the spec mode points at it before a commit |
 | `core/sova-spec-review.mjs` | The review companion: `prepare`, `record`, `status`. It keeps the exact bytes a review compared |

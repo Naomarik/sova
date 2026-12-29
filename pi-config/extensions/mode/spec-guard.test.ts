@@ -44,6 +44,7 @@ import {
 	procedurePath,
 	procedureToldIn,
 	readsProcedure,
+	touchesListedDraft,
 	workerFirst,
 	type CensusView,
 	type RankedView,
@@ -427,6 +428,136 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		assert.equal((await edit(worker)).procedure, undefined, "nothing left to hand a worker");
 		worker.rearmProcedure();
 		for (const text of [told, (await edit(worker)).procedure!]) assert.ok(text.startsWith(PROCEDURE_HEAD) && !text.includes(AGREED_PROCEDURE_HEAD));
+	} finally {
+		rmSync(project, { recursive: true, force: true });
+	}
+});
+
+test("a main chat's first touch of a draft holding an agreed list hands over WRITING.md and AGREED.md once, and a second touch gets nothing", async () => {
+	mkdirSync(scratchRoot, { recursive: true });
+	const project = mkdtempSync(join(scratchRoot, "spec-listed-"));
+	try {
+		const put = (rel: string, text: string) => {
+			mkdirSync(dirname(join(project, rel)), { recursive: true });
+			writeFileSync(join(project, rel), text);
+		};
+		const git = (...args: string[]) =>
+			assert.equal(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-C", project, ...args]).status, 0, `git ${args.join(" ")}`);
+		put(".sova/spec/manifest.json", JSON.stringify({ formatVersion: 1, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] }, boundary: { include: ["src"], exclude: [] }, claims: { "§app/shell": { kind: "surface", code: ["src/App.tsx"] } } }));
+		put(".sova/spec/claims/app/shell.md", "# §app/shell\n\nShell.\n");
+		put("src/App.tsx", "1\n");
+		put("README.md", "r\n");
+		put(".sova/spec/.gitignore", "/drafts/\n");
+		put(".sova/spec/drafts/feat/draft.json", "{}\n");
+		put(".sova/spec/drafts/feat/agreed.md", "- A1. You said (ab12cd34): \"x\".\n");
+		put(".sova/spec/drafts/feat/first-wording/claims/app/shell.md", "# §app/shell\n");
+		put(".sova/spec/drafts/feat/reports/check.md", "checked\n");
+		put(".sova/spec/drafts/plain/draft.json", "{}\n");
+		put(".sova/spec/drafts/plain/reports/check.md", "checked\n");
+		git("init", "-q", "-b", "master");
+		git("add", "-A");
+		git("commit", "-qm", "base");
+
+		const writing = readFileSync(procedurePath(CORE), "utf8").trimEnd();
+		const agreed = `${AGREED_PROCEDURE_HEAD}; also at ${agreedProcedurePath(CORE)}):\n\n${readFileSync(join(CORE, "..", "AGREED.md"), "utf8").trimEnd()}`;
+		const full = `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}\n\n${agreed}`;
+		const tool = join(CORE, "sova-spec-draft.mjs");
+		const touch = (hook: CensusHook, toolName = "read", input: unknown = { path: ".sova/spec/drafts/feat/agreed.md" }) => hook.after({ cwd: project, toolName, input });
+		const readOf = (path: string) => ({ path });
+
+		// Reading the draft's list: the writing procedure and AGREED.md, attached to that call's result; a second touch gets nothing.
+		let hook = new CensusHook({ core: () => CORE });
+		let r = await touch(hook);
+		assert.equal(r.procedure, full, "the pair, whole, on the first read of the list");
+		assert.equal(r.text, undefined, "no census note: the hand-over rides the call's result");
+		assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/reports/check.md")), {}, "second touch: nothing");
+		assert.deepEqual(await touch(hook, "bash", { command: "cat .sova/spec/drafts/feat/agreed.md" }), {}, "still nothing");
+
+		// Reading first-wording, listing reports, a shell read/list, each as a first touch.
+		for (const [toolName, input] of [
+			["read", readOf(".sova/spec/drafts/feat/first-wording/claims/app/shell.md")],
+			["read", readOf(join(project, ".sova/spec/drafts/feat/agreed.md"))],
+			["ls", { path: ".sova/spec/drafts/feat/reports" }],
+			["ls", { path: ".sova/spec/drafts" }],
+			["grep", { pattern: "A1", path: ".sova/spec/drafts/feat/reports" }],
+			["find", { pattern: "*.md", path: ".sova/spec/drafts/feat" }],
+			["bash", { command: `cat .sova/spec/drafts/feat/agreed.md` }],
+			["bash", { command: `ls .sova/spec/drafts/feat/reports` }],
+			["bash", { command: `cd ${project} && grep -n A1 .sova/spec/drafts/feat/agreed.md` }],
+			["spec", { op: "read", id: "§app/shell", draft: "feat" }],
+			["spec", { op: "read", id: "§app/shell", draft: "feat", root: project }],
+		] as [string, unknown][]) {
+			hook = new CensusHook({ core: () => CORE });
+			assert.equal((await touch(hook, toolName, input)).procedure, full, `${toolName} ${JSON.stringify(input)}: first touch hands it over`);
+			assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md")), {}, `${toolName}: the second touch gets nothing`);
+		}
+
+		// Running the draft tool on the listed draft: status, check, reworded, evidence, decision, land, drafts.
+		const runs = [
+			`node "${tool}" status feat --root ${project} --json`,
+			`node "${tool}" check feat --root ${project} --json`,
+			`node "${tool}" diff feat --root ${project} --json`,
+			`node "${tool}" reworded feat --root ${project} --json`,
+			`node "${tool}" first-wording feat --root ${project} --json`,
+			`node "${tool}" evidence feat --id '§a/b' --by t --verification v --note --root ${project} --json`,
+			`node "${tool}" decision feat --id '§a/b' --decision '{}' --root ${project} --json`,
+			`node "${tool}" land --commit HEAD --by t --verification v --draft feat --root ${project} --json`,
+			`node "${tool}" drafts --root ${project} --json`,
+		];
+		for (const command of runs) {
+			hook = new CensusHook({ core: () => CORE });
+			assert.ok((await touch(hook, "bash", { command })).procedure?.startsWith(PROCEDURE_HEAD), command);
+			assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md")), {}, `${command}: once`);
+		}
+		// The draft tool through a variable path, as a chat runs its copy of the tools.
+		hook = new CensusHook({ core: () => CORE });
+		assert.ok((await touch(hook, "bash", { command: `d="${tool}"; node $d status feat --root . --json` })).procedure?.startsWith(PROCEDURE_HEAD), "a variable path runs the draft tool too");
+
+		// A draft without an agreed list hands nothing, and leaves the listed draft's first touch still to come.
+		hook = new CensusHook({ core: () => CORE });
+		assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/plain/reports/check.md")), {}, "no agreed list: nothing");
+		assert.deepEqual(await touch(hook, "bash", { command: `node "${tool}" status plain --root ${project} --json` }), {}, "no agreed list via the draft tool: nothing");
+		assert.deepEqual(await touch(hook, "bash", { command: `node "${tool}" status nope --root ${project} --json` }), {}, "no such draft: nothing");
+		assert.equal((await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md"))).procedure, full, "the listed draft still gets its first touch later");
+
+		// A worker hands nothing over on a draft touch (its own procedure comes with its first census note).
+		hook = new CensusHook({ core: () => CORE, worker: true });
+		assert.deepEqual(await touch(hook), {}, "worker read: nothing");
+		assert.deepEqual(await touch(hook, "bash", { command: `node "${tool}" status feat --root ${project} --json` }), {}, "worker draft tool: nothing");
+
+		// Already read AGREED.md: the draft touch gets nothing. Already read WRITING.md alone: only AGREED.md follows.
+		hook = new CensusHook({ core: () => CORE });
+		assert.deepEqual(await touch(hook, "read", readOf(agreedProcedurePath(CORE))), {}, "reading AGREED.md itself is no note");
+		assert.deepEqual(await touch(hook), {}, "already read AGREED.md: the draft touch gets nothing");
+		hook = new CensusHook({ core: () => CORE });
+		await touch(hook, "read", readOf(procedurePath(CORE)));
+		assert.equal((await touch(hook)).procedure, agreed, "read WRITING.md itself: the unread AGREED.md still follows");
+
+		// A compaction re-arms it: the next draft touch hands it over again.
+		hook = new CensusHook({ core: () => CORE });
+		assert.equal((await touch(hook)).procedure, full);
+		assert.deepEqual(await touch(hook), {}, "said once before compaction");
+		hook.rearmProcedure();
+		assert.equal((await touch(hook)).procedure, full, "again after a compaction");
+
+		// End review off: the agreed list's hand-over carries its notice.
+		hook = new CensusHook({ core: () => CORE, endReview: () => false });
+		const off = (await touch(hook)).procedure!;
+		assert.ok(off.includes("End review is off on this computer: do not run the end check and do not show a differences card"), off);
+		assert.ok(off.includes(AGREED_PROCEDURE_HEAD), "AGREED.md still follows the notice");
+
+		// A census hand-over already made: no draft touch second hand-over.
+		hook = new CensusHook({ core: () => CORE });
+		await hook.prime(project);
+		put("README.md", "changed\n");
+		assert.equal((await hook.after({ cwd: project, toolName: "bash", input: { command: "true" } })).procedure, full);
+		assert.deepEqual(await touch(hook), {}, "already handed over with the census note");
+
+		// Naming a path without reading it (echo), or a read outside drafts, touches no draft.
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "bash", input: { command: `echo .sova/spec/drafts/feat/agreed.md` } }), false);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: "src/App.tsx" } }), false);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: ".sova/spec/drafts/plain/reports/check.md" } }), false);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: ".sova/spec/drafts/feat/agreed.md" } }), true);
 	} finally {
 		rmSync(project, { recursive: true, force: true });
 	}

@@ -26,7 +26,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { homedir } from "node:os";
 import { AGREED_STATE_ENV, AgreedWatch } from "./agreed-watch.ts";
-import { bashCommands, CensusHook, coreDir, driftNote, LANDED_FILE_ENV, procedureToldIn, SpecWriteGuard, writeLanded } from "./spec-guard.ts";
+import { bashCommands, CensusHook, coreDir, driftNote, LANDED_FILE_ENV, procedureToldIn, SpecWriteGuard, toolText, writeLanded } from "./spec-guard.ts";
 
 export default function specWorker(pi: ExtensionAPI): void {
 	const census = new CensusHook({ core: () => coreDir(process.env, homedir()), worker: true });
@@ -78,6 +78,7 @@ export default function specWorker(pi: ExtensionAPI): void {
 			signal: ctx.signal,
 			commands: bashCommands(ctx.sessionManager.getBranch()),
 			sessionStart: ctx.sessionManager.getHeader()?.timestamp,
+			resultText: toolText(event.content),
 		});
 		writeLanded(process.env[LANDED_FILE_ENV], census.snapshot());
 		// Workers are headless: a failure is said to the model (F12).

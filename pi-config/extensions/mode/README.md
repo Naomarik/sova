@@ -151,13 +151,16 @@ writer**).
   the load. The writing procedure never enters the prompt: the short part
   tells the agent to read `$core/../WRITING.md` before its first edit that
   changes behavior, and the session's first `[spec census]` note of any kind,
-  an `align` go-ahead, or a main chat's first tool call touching a draft that
-  holds an agreed list (`agreed.md`: its list, `first-wording/` or `reports/`
-  by a read/list tool or shell command, or the draft tool or `spec` tool on
-  that draft) hands it over once (`CensusHook.takeProcedure`,
-  `touchesListedDraft`) unless the agent read it itself; the draft touch is a
-  main chat's alone, does nothing for a draft without an agreed list or once
-  `AGREED.md` was read or the procedure handed, and nothing with spec off. A
+  an `align` go-ahead, or a main chat's first tool call whose input or result
+  text names `.sova/spec/drafts/<name>` (or the drafts folder itself), when
+  that draft holds an agreed list (`agreed.md`), or that runs the draft tool on
+  the named draft (with its `--root`) or the `spec` tool with that `draft`
+  argument, hands it over once (`CensusHook.takeProcedure`,
+  `touchesListedDraft`) unless the agent read it itself; a plain path match is
+  the whole search, so naming a path by accident only hands it over early. The
+  draft touch is a main chat's alone, does nothing for a draft without an
+  agreed list or once `AGREED.md` was read or the procedure handed, and
+  nothing with spec off. A
   compaction re-arms it, and a reopened
   session restores it from its history (`procedureToldIn`). A chat's hand-over
   is followed by `AGREED.md` under the same rules, tracked apart; a worker's

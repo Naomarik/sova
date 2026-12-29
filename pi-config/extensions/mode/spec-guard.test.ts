@@ -462,7 +462,8 @@ test("a main chat's first touch of a draft holding an agreed list hands over WRI
 		const agreed = `${AGREED_PROCEDURE_HEAD}; also at ${agreedProcedurePath(CORE)}):\n\n${readFileSync(join(CORE, "..", "AGREED.md"), "utf8").trimEnd()}`;
 		const full = `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}\n\n${agreed}`;
 		const tool = join(CORE, "sova-spec-draft.mjs");
-		const touch = (hook: CensusHook, toolName = "read", input: unknown = { path: ".sova/spec/drafts/feat/agreed.md" }) => hook.after({ cwd: project, toolName, input });
+		const touch = (hook: CensusHook, toolName = "read", input: unknown = { path: ".sova/spec/drafts/feat/agreed.md" }, resultText?: string) =>
+			hook.after({ cwd: project, toolName, input, ...(resultText ? { resultText } : {}) });
 		const readOf = (path: string) => ({ path });
 
 		// Reading the draft's list: the writing procedure and AGREED.md, attached to that call's result; a second touch gets nothing.
@@ -490,6 +491,19 @@ test("a main chat's first touch of a draft holding an agreed list hands over WRI
 			hook = new CensusHook({ core: () => CORE });
 			assert.equal((await touch(hook, toolName, input)).procedure, full, `${toolName} ${JSON.stringify(input)}: first touch hands it over`);
 			assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md")), {}, `${toolName}: the second touch gets nothing`);
+		}
+
+		// Ordinary shell calls that name the draft path only in their input text or its result text.
+		const textTouches: [string, string, string?][] = [
+			["bash", "for f in .sova/spec/drafts/feat/reports/*.md; do cat $f; done"],
+			["bash", "D=.sova/spec/drafts/feat; cat $D/agreed.md"],
+			["bash", `find .sova/spec -name "*.md"`, ".sova/spec/drafts/feat/agreed.md\n.sova/spec/drafts/plain/reports/check.md\n"],
+			["bash", "ls -R .sova", ".sova:\n\n.sova/spec:\ndrafts\n\n.sova/spec/drafts:\nfeat  plain\n\n.sova/spec/drafts/feat:\nagreed.md  draft.json\n"],
+		];
+		for (const [toolName, command, resultText] of textTouches) {
+			hook = new CensusHook({ core: () => CORE });
+			assert.equal((await touch(hook, toolName, { command }, resultText)).procedure, full, `${command}: first touch hands it over`);
+			assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md")), {}, `${command}: once`);
 		}
 
 		// Running the draft tool on the listed draft: status, check, reworded, evidence, decision, land, drafts.
@@ -553,8 +567,10 @@ test("a main chat's first touch of a draft holding an agreed list hands over WRI
 		assert.equal((await hook.after({ cwd: project, toolName: "bash", input: { command: "true" } })).procedure, full);
 		assert.deepEqual(await touch(hook), {}, "already handed over with the census note");
 
-		// Naming a path without reading it (echo), or a read outside drafts, touches no draft.
-		assert.equal(await touchesListedDraft({ cwd: project, toolName: "bash", input: { command: `echo .sova/spec/drafts/feat/agreed.md` } }), false);
+		// A plain draft path in the input or result text: naming one by accident (echo) counts as one early hand-over.
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "bash", input: { command: `echo .sova/spec/drafts/feat/agreed.md` } }), true);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "bash", input: { command: "find .sova/spec -name '*.md'" }, resultText: ".sova/spec/drafts/feat/agreed.md\n" }), true);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "bash", input: { command: "true" }, resultText: ".sova/spec/drafts/plain/reports/check.md\n" }), false, "a draft without an agreed list: nothing");
 		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: "src/App.tsx" } }), false);
 		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: ".sova/spec/drafts/plain/reports/check.md" } }), false);
 		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: ".sova/spec/drafts/feat/agreed.md" } }), true);

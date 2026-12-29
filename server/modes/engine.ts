@@ -59,7 +59,7 @@ import { SPEC_WRITER_LABEL, specBackends, specKey } from "../../pi-config/extens
 import { NO_HELPER_PROFILE_FLAG, OFF_PROFILE_ID, pickableHelpers, profilesReader, resolveSubagents, type ResolvedSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { readConnectedAccounts } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
 import { AGREED_STATE_ENV, AgreedWatch } from "../../pi-config/extensions/mode/agreed-watch.ts";
-import { AGREED_PROCEDURE_FILE, CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
+import { AGREED_PROCEDURE_FILE, CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, toolText, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
 import { endReviewOn } from "../../pi-config/extensions/mode/end-review.ts";
 import {
   activeOf,
@@ -1323,6 +1323,7 @@ export class ModeEngine {
       signal: ctx.signal(),
       commands,
       sessionStart: ctx.sessionStartedAt(),
+      resultText: toolText(event.content),
     });
     writeLanded(this.env[LANDED_FILE_ENV], this.specCensus.snapshot());
     const text = [forbidden, driftNote(event.toolName, event.input, event.content), census, failure].filter(Boolean).join("\n");

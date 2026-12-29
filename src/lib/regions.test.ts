@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
-import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
 import { archiveDateOpen, archiveOpen, canJoinGroup, foldersEmptyNote, foldersOpen, groupMembersOf, groupRefusal, inArchive, inFolders, inScratch, isMainThread, isOrdinarySession, isOrgSession, isOwnedSession, isProjectOwned, isTopSession, listedWithLocalProject, ORG_GROUP_REASON, isScratch, sidebarRegion, storedFoldersOpen, storedScratchOpen } from "./regions";
 import { dismissalAfterToggle } from "./section-reveal";
 import { groupSections } from "./session-groups";
@@ -234,7 +233,7 @@ test("Folders counts folders: a folder that only held this computer's project se
   assert.deepEqual(groupByCreation(shown).map((g) => [g.cwd, g.sessions.length]).sort(), [["/Users/me/app", 1], ["/w/other", 2]], "2 folders, each with its own session count");
 });
 
-test("a scratch session lives only in Scratch: never Folders, a project's block, a group or the Archive", () => {
+test("a scratch session's place is Scratch: never Folders, a project's block or the Archive; its group lists it too", () => {
   const at = "2026-01-01T00:00:00Z";
   const s = (extra: Partial<SessionSummary> = {}) =>
     ({ id: "x", path: "/s/x.jsonl", cwd: "/state/scratch/x", title: "x", createdAt: at, lastActiveAt: at, live: null, origin: "web", archived: false, scratch: true, ...extra }) as SessionSummary;
@@ -247,9 +246,11 @@ test("a scratch session lives only in Scratch: never Folders, a project's block,
   assert.equal(inArchive(s({ archived: true })), false, "never the Archive's, even marked archived");
   assert.equal(listedWithLocalProject(s({ project: { projectId: "p", projectName: "P", kind: "folder" } as SessionSummary["project"] }), true), false);
   assert.equal(sidebarRegion(scratch), "scratch");
-  assert.equal(canJoinGroup(scratch), false);
-  assert.equal(groupRefusal(scratch), SCRATCH_NO_GROUP);
-  assert.deepEqual(groupMembersOf([{ ...scratch, groupId: "g" }], "g"), [], "a stale group mark draws nothing");
+  assert.equal(groupRefusal(scratch), null);
+  const grouped = s({ groupId: "g" });
+  const beside = s({ id: "y", scratch: undefined, groupId: "g" });
+  assert.deepEqual(groupMembersOf([grouped, scratch, beside], "g"), [grouped, beside], "one group holds scratch and ordinary sessions");
+  assert.equal(inScratch(grouped), true, "grouped, it is still under Scratch");
   // Still an ordinary main thread: Recent, Needs you and search show it.
   assert.equal(isOrdinarySession(scratch), true);
   assert.equal(inScratch(s({ workerSession: true })), false, "a worker's own session is never a row");

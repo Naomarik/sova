@@ -16,7 +16,6 @@ import {
   type DragInfo,
   DROP_LIST_FIT,
   dropListLayout,
-  dropTitleVerb,
   dropTiles,
   ghostPlacement,
   ghostTarget,
@@ -223,8 +222,7 @@ export function DropOverlay(props: {
           // The list is its own size, centred: session-row targets in one column, then 2 and 3,
           // then shorter rows, then a scroll (dropListLayout). The room it may take is the window
           // less the overlay's margins and the panel's own head, bar and padding.
-          // A scratch row's list is one target, Delete (§app.session-list/scratch).
-          const count = () => (t().delete ? 1 : 1 + (t().remove ? 1 : 0) + t().groups.length);
+          const count = () => 1 + (t().remove ? 1 : 0) + t().groups.length;
           const [box, setBox] = createSignal({ width: 0, height: 0 });
           const [folded, setFolded] = createSignal(innerWidth < 768);
           let panel: HTMLDivElement | undefined;
@@ -264,10 +262,10 @@ export function DropOverlay(props: {
                 <div ref={panel} class="drop-overlay-panel" style={{ "--drop-list-w": `${layout().width}px` }}>
                   <div class="drop-overlay-head">
                     <h2 class="drop-overlay-title" id="drop-overlay-title" title={d().title}>
-                      {dropTitleVerb(!!t().delete)} “<bdi>{d().title}</bdi>”
+                      Move “<bdi>{d().title}</bdi>”
                     </h2>
                     <p class="drop-overlay-hint">{dropHint(!!t().delete)}</p>
-                    <Show when={!t().delete && t().groupNote}>{(note) => <p class="drop-overlay-note">{note()}</p>}</Show>
+                    <Show when={t().groupNote}>{(note) => <p class="drop-overlay-note">{note()}</p>}</Show>
                   </div>
                   <div
                     ref={grid}
@@ -278,43 +276,28 @@ export function DropOverlay(props: {
                       height: `${Math.min(layout().height, Math.max(box().height, layout().rowHeight))}px`,
                     }}
                   >
-                    <Show when={t().delete}>
-                      {(del) => (
+                    <div
+                      class="drop-tile drop-tile-new"
+                      classList={{ "drop-tile-over": over() === NEW_TILE && !t().newDisabled }}
+                      data-drop-tile={NEW_TILE}
+                      aria-disabled={t().newDisabled ? "true" : undefined}
+                      title={t().newDisabled ?? undefined}
+                    >
+                      <Icon name="plus" class="drop-tile-icon" />
+                      <Words name="New group" line={t().groups.length === 0 && !t().newDisabled ? NO_GROUPS_LINE : null} />
+                    </div>
+                    <Show when={t().remove}>
+                      {(r) => (
                         <div
-                          class="drop-tile drop-tile-delete"
-                          classList={{ "drop-tile-over": over() === DELETE_TILE && !del().disabled }}
-                          data-drop-tile={DELETE_TILE}
-                          aria-disabled={del().disabled ? "true" : undefined}
-                          title={del().disabled ?? undefined}
+                          class="drop-tile drop-tile-remove"
+                          classList={{ "drop-tile-over": over() === REMOVE_TILE }}
+                          data-drop-tile={REMOVE_TILE}
+                          title={`Remove from ${quoted(r().name)}`}
                         >
-                          <Icon name="trash" class="drop-tile-icon" />
-                          <Words name="Delete" line={del().disabled ?? DELETE_TILE_LINE} />
+                          <Icon name="close" class="drop-tile-icon" />
+                          <Words name={<>Remove from {quoted(r().name)}</>} line={null} />
                         </div>
                       )}
-                    </Show>
-                    <Show when={!t().delete}>
-                      <div
-                        class="drop-tile drop-tile-new"
-                        classList={{ "drop-tile-over": over() === NEW_TILE && !t().newDisabled }}
-                        data-drop-tile={NEW_TILE}
-                        aria-disabled={t().newDisabled ? "true" : undefined}
-                        title={t().newDisabled ?? undefined}
-                      >
-                        <Icon name="plus" class="drop-tile-icon" />
-                        <Words name="New group" line={t().groups.length === 0 && !t().newDisabled ? NO_GROUPS_LINE : null} />
-                      </div>
-                      <Show when={t().remove}>
-                        {(r) => (
-                          <div
-                            class="drop-tile drop-tile-remove"
-                            classList={{ "drop-tile-over": over() === REMOVE_TILE }}
-                            data-drop-tile={REMOVE_TILE}
-                            title={`Remove from ${quoted(r().name)}`}
-                          >
-                            <Icon name="close" class="drop-tile-icon" />
-                            <Words name={<>Remove from {quoted(r().name)}</>} line={null} />
-                          </div>
-                        )}
                     </Show>
                     <For each={t().groups}>
                       {(g) => (
@@ -334,9 +317,8 @@ export function DropOverlay(props: {
                         </div>
                       )}
                     </For>
-                    </Show>
                   </div>
-                  {/* Cancel first and wider: the way out. Archive is the deliberate reach to the far end, 12px apart. */}
+                  {/* Cancel first and wider: the way out. Archive (a scratch row's Delete) is the deliberate reach to the far end, 12px apart. */}
                   <div class="drop-overlay-bar">
                     <button
                       type="button"
@@ -348,7 +330,7 @@ export function DropOverlay(props: {
                       <Icon name="close" class="drop-tile-icon" />
                       <Words name="Cancel" line={null} />
                     </button>
-                    {/* A scratch row is never archived: no Archive tile at all (§app.session-list/scratch). */}
+                    {/* A scratch row is never archived: Delete stands in Archive's place (§app.session-list/scratch). */}
                     <Show when={t().archiveShown}>
                       <div
                         class="drop-tile drop-tile-archive"
@@ -359,6 +341,19 @@ export function DropOverlay(props: {
                         <Icon name="archive" class="drop-tile-icon" />
                         <Words name="Archive" line={t().archiveDisabled} />
                       </div>
+                    </Show>
+                    <Show when={t().delete}>
+                      {(del) => (
+                        <div
+                          class="drop-tile drop-tile-delete"
+                          classList={{ "drop-tile-over": over() === DELETE_TILE && !del().disabled }}
+                          data-drop-tile={DELETE_TILE}
+                          aria-disabled={del().disabled ? "true" : undefined}
+                        >
+                          <Icon name="trash" class="drop-tile-icon" />
+                          <Words name="Delete" line={del().disabled ?? DELETE_TILE_LINE} />
+                        </div>
+                      )}
                     </Show>
                   </div>
                 </div>

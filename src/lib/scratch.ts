@@ -42,8 +42,9 @@ export const deleteFailedText = (title: string, reason: string): string => `Coul
 
 const scratchWord = (n: number): string => `${n} scratch ${n === 1 ? "session" : "sessions"}`;
 
-/** Delete All's confirm: its title, its button, and what goes then what stays. `working`: how many the rule keeps now. */
-export function deleteAllConfirm(count: number, working: number): { title: string; button: string; body: string; stays: string | null } {
+/** Delete All's confirm: its title, its button, and what goes then what stays. `working`: how many the rule keeps now;
+    `grouped`: how many of those that will go are in a group. */
+export function deleteAllConfirm(count: number, working: number, grouped: number): { title: string; button: string; body: string; groups: string | null; stays: string | null } {
   const deletable = Math.max(0, count - working);
   return {
     title: `Delete ${scratchWord(count)}?`,
@@ -52,6 +53,7 @@ export function deleteAllConfirm(count: number, working: number): { title: strin
       count === 1
         ? "Its conversation and its folder go for good. There is no undo."
         : "Their conversations and their folders go for good. There is no undo.",
+    groups: grouped === 0 ? null : count === 1 ? "It is in a group." : grouped === 1 ? "1 of them is in a group and goes too." : `${grouped} of them are in groups and go too.`,
     stays: working > 0 ? (deletable === 0 ? `${working === 1 ? "It is" : "All of them are"} working, so nothing would be deleted now.` : `${working} still working ${working === 1 ? "stays" : "stay"}.`) : null,
   };
 }

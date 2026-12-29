@@ -87,6 +87,33 @@ test("a scratch session written 10 s ago is deleted at once: its file, mark, fol
   assert.equal(existsSync(other), true, "another chat's record stays");
 });
 
+test("a grouped scratch session's Delete takes it out of its group, which stays; a refused one leaves it there", async () => {
+  const { assignSession, createGroup, readAssignments, readGroup } = await import("./session-groups");
+  const made = createGroup("Mixed");
+  assert.ok(made.ok);
+  const g = made.group.id;
+  const s = chat();
+  const plain = chat({ scratch: false });
+  for (const id of [s.id, plain.id]) assert.deepEqual(assignSession(id, g), { ok: true });
+  const members = () => readGroup(g)?.members?.map((m) => m.id);
+
+  live("own.json", process.pid, s.path, 1);
+  assert.equal((await deleteScratchSession(s.path)).ok, false);
+  assert.deepEqual(members(), [s.id, plain.id], "refused: still a member");
+
+  rmSync(join(liveDir, "own.json"));
+  assert.deepEqual(await deleteScratchSession(s.path), { ok: true, id: s.id });
+  assert.deepEqual(members(), [plain.id]);
+  assert.equal(readAssignments()[s.id], undefined);
+
+  const last = chat();
+  assert.deepEqual(assignSession(plain.id, null), { ok: true });
+  assert.deepEqual(assignSession(last.id, g), { ok: true });
+  assert.equal((await deleteScratchSession(last.path)).ok, true);
+  assert.deepEqual(readGroup(g)?.members ?? [], [], "its last member gone, the group stands empty");
+  assert.ok(readGroup(g));
+});
+
 test("while its agent works (this server's runtime with a helper working) Delete is refused with the reason; nothing goes", async () => {
   const s = chat();
   live("own.json", process.pid, s.path, 1);

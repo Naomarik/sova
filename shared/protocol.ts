@@ -156,7 +156,7 @@ export interface SessionSummary {
   moved?: { to: string; peer: string; tid: string; at: string; path?: string };
   /** A scratch session (shared/scratch-sessions.ts): started as one (POST /api/sessions { scratch: true }) or forked
       from one, in an empty folder of Sova's own (`<stateRoot>/scratch/<uuid>`, its `cwd`). Never archived (`archived`
-      stays false), never in a group or on another computer; deleted only by hand (POST /api/sessions/delete, POST
+      stays false), never on another computer; deleted only by hand (POST /api/sessions/delete, POST
       /api/sessions/delete-scratch). The mark is Sova's own store (`<stateRoot>/scratch-sessions.json`, or the chat's
       home meta), set once at creation and never cleared while the chat exists. Absent: ordinary, or an older server. */
   scratch?: true;

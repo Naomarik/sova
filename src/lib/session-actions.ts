@@ -125,6 +125,10 @@ const markDeleting = (path: string, on: boolean) =>
     return next;
   });
 
+/** The scratch sessions this tab's Deletes deleted, by id. */
+const [deleted, setDeleted] = createSignal<ReadonlySet<string>>(new Set());
+export const deletedScratch = (id: string): boolean => deleted().has(id);
+
 /** Tells the page these scratch sessions are gone (App leaves one that is open, and reads the list again). */
 const sayDeleted = (gone: ScratchDeleted) => void window.dispatchEvent(new CustomEvent<ScratchDeleted>(SCRATCH_DELETED_EVENT, { detail: gone }));
 
@@ -139,6 +143,7 @@ export async function deleteScratch(s: Pick<SessionSummary, "id" | "path" | "tit
     // Said only once the server names this very id as deleted.
     const r = await deleteScratchSession(s.path);
     if (r.deletedId !== s.id) throw new Error(DELETE_UNCONFIRMED);
+    setDeleted((d) => new Set(d).add(s.id));
     const done = deletedText(s.title);
     toast(done);
     announce(done);
@@ -158,6 +163,7 @@ export async function deleteScratch(s: Pick<SessionSummary, "id" | "path" | "tit
 export async function deleteAllScratch(): Promise<boolean> {
   try {
     const r = await deleteAllScratchSessions();
+    setDeleted((d) => new Set([...d, ...r.deletedIds]));
     const said = deleteAllText(r);
     toast(said);
     announce(said);

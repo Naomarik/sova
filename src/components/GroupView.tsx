@@ -33,10 +33,11 @@ import {
   setSessionGroup,
   tabLabels,
 } from "../lib/session-groups";
-import { announce, home, setGroupSendAll, toast } from "../lib/ui-state";
+import { announce, home, localRunning, setGroupSendAll, toast } from "../lib/ui-state";
 import { cwdLabel } from "../lib/remote-session";
-import { sessionWorking } from "../lib/workers";
-import { paneIdFor, setWorkspaceFocus, workspaceFocus } from "../lib/group-pane";
+import { deletedScratch, deleteScratch } from "../lib/session-actions";
+import { DELETE_LABEL } from "../lib/scratch";
+import { endRow, goneMembers, paneIdFor, running, setWorkspaceFocus, workspaceFocus } from "../lib/group-pane";
 import type { PaneInsight, TabId } from "./SessionPane";
 import { sessionHref } from "./Sidebar";
 import { SessionView } from "./SessionView";
@@ -46,9 +47,6 @@ import { Banner, Icon } from "./ui";
 
 /** The composer of a pane, for the focus moves. A disabled (read-only) one takes no focus. */
 const composerOf = (path: string) => document.getElementById(`composer-input-${paneIdFor(path)}`) as HTMLTextAreaElement | null;
-
-/** Whether a member is mid-turn: what the tab's live dot and Archive's refusal both read. */
-const running = (s: SessionSummary | undefined) => !!s && (s.busy || sessionWorking(s) > 0);
 
 /** What SessionView needs from App, forwarded through the workspace unchanged. */
 export interface PaneWiring {
@@ -155,8 +153,8 @@ export function GroupView(props: {
   };
 
   // ---- Members -------------------------------------------------------------
-  /** The group's sessions in the group's own display order. */
-  const rows = createMemo(() => orderedMembers(props.members, props.group));
+  /** The group's sessions in the group's own display order. A scratch one leaves as its Delete lands, list read or not. */
+  const rows = createMemo(() => orderedMembers(props.members.filter((s) => !deletedScratch(s.id)), props.group));
   const rowsById = createMemo(() => new Map(rows().map((s) => [s.id, s])));
   const summaryOf = (path: string) => rows().find((m) => m.path === path);
   const labelOf = (path: string) => {
@@ -190,18 +188,13 @@ export function GroupView(props: {
    * of the row between polls is exactly the loss this state exists to prevent. Detected only
    * against the WHOLE session list, never this group's filter: a member moved to another group
    * out-of-band has no row here but a live file, and "gone" would be a lie about a session that
-   * is merely elsewhere.
+   * is merely elsewhere. A scratch member with no row was deleted, so it is no ghost (goneMembers).
    */
   const ghosts = createMemo(() => {
     const members = props.group.members;
     if (!members || !listSettled()) return [];
     const anywhere = new Set(props.sessions.map((s) => s.id));
-    const out: { id: string; label: string | null; seen?: SessionSummary }[] = [];
-    for (const m of members) {
-      if (anywhere.has(m.id)) continue;
-      out.push({ id: m.id, label: m.label ?? null, seen: lastSeen.get(m.id) });
-    }
-    return out;
+    return goneMembers(members, anywhere, lastSeen, deletedScratch).map((m) => ({ id: m.id, label: m.label ?? null, seen: lastSeen.get(m.id) }));
   });
   /** A ghost's pane key: the session id, in the same key space the paths live in. */
   const ghostKey = (id: string) => `gone:${id}`;
@@ -517,6 +510,18 @@ export function GroupView(props: {
     announce(done);
     props.wiring.onRefresh();
     if (next) focusPane(next, true);
+  };
+
+  /** Deletes a scratch member: one request, which takes it out of the group too. A refusal leaves it and its pane here. */
+  const deleteMember = async (path: string) => {
+    const s = summaryOf(path);
+    if (!s) return;
+    const before = panes();
+    if (!(await deleteScratch(s))) return;
+    // The neighbour it had, among the panes still here: another may have left while the server worked.
+    const next = neighbourOf(before.filter((key) => key === path || panes().includes(key)), path);
+    if (next) focusPane(next, true);
+    void loadSessionGroups(); // the member entry is the group's copy, not the list's
   };
 
   /** Promote: the member you picked is the answer, so it leaves the group and opens on its own.
@@ -875,15 +880,7 @@ export function GroupView(props: {
                         split={mode() === "split"}
                         first={panes()[0] === path}
                         last={panes()[panes().length - 1] === path}
-                        eliminate={
-                          summary().origin !== "web"
-                            ? null
-                            : summary().live
-                              ? "This session is open in a terminal."
-                              : running(summary())
-                                ? "It's mid-turn. Stop it or wait, then archive it."
-                                : ""
-                        }
+                        end={endRow(summary(), localRunning()[path])}
                         label={labelOf(path)}
                         standaloneHref={sessionHref(path)}
                         onWider={() => resize(path, 1)}
@@ -893,7 +890,8 @@ export function GroupView(props: {
                         onFocus={() => focusPane(path, true)}
                         onRename={(label) => void rename(path, label)}
                         onRemove={() => void detach(path, false)}
-                        onEliminate={() => void detach(path, true)}
+                        onArchive={() => void detach(path, true)}
+                        onDelete={() => void deleteMember(path)}
                         onPromote={() => void promote(path)}
                       />
                     }
@@ -947,7 +945,8 @@ export function GroupView(props: {
  * One pane's tools, as a menu: at 440px a row of seven buttons
  * is not a thing a pane head can hold. What can be done to the pane (width, place, focus, open on
  * its own) and to its membership — three separate words on purpose: Promote takes it out and
- * opens it, Archive takes it out and archives it, Remove From Group only takes it out.
+ * opens it, Archive takes it out and archives it, Remove From Group only takes it out. A scratch
+ * member has Delete in Archive's place, which deletes the session.
  */
 function PaneMenu(props: {
   /** The pane's name, so every row here says which member it acts on. */
@@ -959,11 +958,11 @@ function PaneMenu(props: {
   first: boolean;
   last: boolean;
   /**
-   * Archive's state: `null` when this session was not started in Sova (there is nothing to
-   * archive, so the row is absent), `""` when it can be archived, and otherwise the reason it
-   * can't — said before the press rather than discovered as a half-finished gesture.
+   * The last row (lib/group-pane's endRow): Archive, or Delete for a scratch member, with the reason
+   * it can't run — said before the press rather than discovered as a half-finished gesture. `null`
+   * when this session was not started in Sova (there is nothing to archive, so the row is absent).
    */
-  eliminate: string | null;
+  end: ReturnType<typeof endRow>;
   /** The member's label today, or null: what `Rename` starts the field from. */
   label: string | null;
   standaloneHref: string;
@@ -975,7 +974,8 @@ function PaneMenu(props: {
   /** Set a label (`string`) or clear it (`null`) — the comparison's naming act. */
   onRename(label: string | null): void;
   onRemove(): void;
-  onEliminate(): void;
+  onArchive(): void;
+  onDelete(): void;
   onPromote(): void;
 }) {
   /**
@@ -1064,7 +1064,7 @@ function PaneMenu(props: {
                   label="Remove From Group"
                   aria={`Remove ${props.name} from the group`}
                   title={
-                    props.eliminate === null
+                    props.end === null
                       ? "This session wasn't started in Sova, so removing it is all we can do — nothing is archived"
                       : `Take it out of ${quoted(props.groupName)} and stay here. Nothing is archived and nothing is deleted`
                   }
@@ -1072,17 +1072,28 @@ function PaneMenu(props: {
                   keepFocus
                   onRun={props.onRemove}
                 />
+                <Show when={props.end?.act === "delete"}>
+                  <menu.Item
+                    label={DELETE_LABEL}
+                    aria={`Delete ${props.name}`}
+                    title="Delete it for good. It goes at once. There is no undo."
+                    icon={<Icon name="trash" small />}
+                    disabled={props.end?.blocked}
+                    keepFocus
+                    onRun={props.onDelete}
+                  />
+                </Show>
                 {/* Absent, not disabled, when the session wasn't started in Sova: there is nothing
                     to archive, and it is a different gesture rather than a refusal. */}
-                <Show when={props.eliminate !== null}>
+                <Show when={props.end?.act === "archive"}>
                   <menu.Item
                     label="Archive"
                     aria={`Archive ${props.name}`}
                     title={`Take it out of ${quoted(props.groupName)} and archive it. The transcript stays; unarchiving brings it back`}
                     icon={<Icon name="archive" small />}
-                    disabled={props.eliminate!}
+                    disabled={props.end?.blocked}
                     keepFocus
-                    onRun={props.onEliminate}
+                    onRun={props.onArchive}
                   />
                 </Show>
               </div>

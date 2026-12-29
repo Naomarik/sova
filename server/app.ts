@@ -8,8 +8,8 @@ import { chatHostHealth } from "./chat-host";
 import { holderAlive, readLock } from "./chat-runtime/writer-lock";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { isScratch, isScratchFolder, makeScratchFolder, markScratch } from "./scratch-sessions";
-import { SCRATCH_LOCAL_ONLY, SCRATCH_NO_GROUP } from "../shared/scratch-sessions";
+import { isScratchFolder, makeScratchFolder, markScratch } from "./scratch-sessions";
+import { SCRATCH_LOCAL_ONLY } from "../shared/scratch-sessions";
 import type { IncomingMessage } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -841,8 +841,6 @@ export function buildApp(deps: AppDeps) {
     // overseer's conversations, the builds it or the operator started) may join one. A removal always works, for an
     // assignment made before that rule.
     if (body.groupId !== null && isOrgSession(path, idOf(path))) return c.json({ error: ORG_NOT_GROUPED }, 400);
-    // A scratch session lives in Scratch only (Move to Group is disabled for it); a removal still works.
-    if (body.groupId !== null && isScratch(idOf(path))) return c.json({ error: SCRATCH_NO_GROUP }, 409);
     const r = assignSession(idOf(path), body.groupId, label.label, body.index as number | undefined);
     return r.ok ? c.json({ ok: true }) : c.json({ error: r.error }, r.status);
   });

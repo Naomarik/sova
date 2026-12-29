@@ -76,6 +76,6 @@ Open differences carry this sentence, word for word, never paraphrased (`<what w
 
 | How it ends | What the chat does |
 |---|---|
-| **All answered** | Reconcile all: accept => promise only what was built + decision + agreed-list line; change => promise says agreed again, back to a worker, fixed, rechecked by someone other than the fixer. All reconciled. |
-| **Go ahead with these** | Apply answered ones as above; left-open get the fixed sentence word for word, both standing. Mark done `unchecked`: "checked; N differences not settled" (N = left-open); finish. |
-| **Land** (bare, half-answered or ignored) | Apply no answer: no fix, no accepted decision, no decision, no other promise change. Write only the fixed sentence word for word into each open difference's promise, nothing else; say answers so far weren't applied; keep the card open. Mark done `unchecked`: "checked; N differences not settled" (N = every open difference, answered-but-not-applied included); then land. Never recorded as accepted; landing never blocked. |
+| **All answered** | Reconcile all: accept => promise only what was built + decision + agreed-list line; change => promise says agreed again, back to a worker, fixed, rechecked by someone other than the fixer. |
+| **Go ahead with these** | Apply answered ones as above; each left-open promise says what was built, then the fixed sentence word for word. Mark done `unchecked`: "checked; N differences not settled" (N = left-open); finish. |
+| **Land** (bare, half-answered or ignored) | Apply no answer: no fix, no decision, no other promise change. Each open difference's promise says what was built, then the fixed sentence word for word; say answers so far weren't applied; keep the card open. Mark done `unchecked`: "checked; N differences not settled" (N = every open difference, answered-but-not-applied included); then land. Never recorded as accepted; landing never blocked. |

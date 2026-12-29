@@ -15,9 +15,10 @@ import { checkedLine, checkedMarkLine } from "../../shared/mark-line";
 
 /**
  * The differences card while it is open and when the user lands, tested for al_2 q7's three cases
- * (§tools.spec-agreed/differences-card, /never-lands): bare land (half-answered card applies no answer: only the fixed
- * open-difference sentence is written into each open promise), go ahead with what was answered (answers applied, the
- * rest left open with the fixed sentence) and every answer given (all reconciled, a change fixed and rechecked).
+ * (§tools.spec-agreed/differences-card, /never-lands): bare land (half-answered card applies no answer: each open promise
+ * says what was built then the fixed open-difference sentence), go ahead with what was answered (answers applied, the
+ * rest left open saying what was built then the fixed sentence) and every answer given (all reconciled, a change fixed
+ * and rechecked).
  * Sova's gate, readiness, mark, merge queue and Land never read the card's answers: open questions never hold them.
  *
  * Real: git, the draft tool, the align tool's own execute and fold, the server's mark, its readiness with its try of the
@@ -29,6 +30,7 @@ import { checkedLine, checkedMarkLine } from "../../shared/mark-line";
 const AGREED = "The doc feature exports to PDF and to Word.";
 const BUILT = "The doc feature exports to PDF only.";
 const TOP_AGREED = "The top keeps 30 days of history.";
+const TOP_BUILT = "The top keeps 10 days of history.";
 const DOC_SENTENCE = "It was agreed that the doc feature exports to PDF and to Word; this is not settled yet.";
 const TOP_SENTENCE = "It was agreed that the top keeps 30 days of history; this is not settled yet.";
 const TOP_STAMP = { by: "the user", at: "2026-11-01", source: "pi-session:01a0dddd-e385-72b1-a204-000000000009#u7" };
@@ -188,18 +190,18 @@ for (const [n, mode] of (["bare-land", "go-ahead-open", "every-answer"] as const
     // 3. The promises and decisions after the user's instruction (or none, for bare land).
     const accepted = { statement: "Accept PDF only", basis: "stated", by: "user", reason: "PDF is enough.", recordedBy: "chat" };
     if (mode === "bare-land") {
-      // Bare land applies no answer: no fix, no decision, no other promise change; each open promise only gains the fixed sentence.
-      fx.editDraft(checkout, "doc", `${AGREED} ${DOC_SENTENCE}`);
-      writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_AGREED} ${TOP_SENTENCE}\n`);
+      // Bare land applies no answer: no fix, no decision, no other promise change; each open promise says what was built then the fixed sentence.
+      fx.editDraft(checkout, "doc", `${BUILT} ${DOC_SENTENCE}`);
+      writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_BUILT} ${TOP_SENTENCE}\n`);
       fx.noteDraft(checkout, "doc");
       draftTool(checkout, "evidence", "doc", "--id", "§b/doc", "--by", "chat", "--verification", "checked by hand", "--note", "--write");
       draftTool(checkout, "evidence", "doc", "--id", "§a/top", "--by", "chat", "--verification", "checked by hand", "--note", "--write");
     } else if (mode === "go-ahead-open") {
-      // The answered change is applied: the promise says what was agreed again, back to a worker, fixed, and rechecked by someone other than the fixer; the left-open difference keeps what was agreed and gains the fixed sentence, no decision.
+      // The answered change is applied: the promise says what was agreed again, back to a worker, fixed, and rechecked by someone other than the fixer; the left-open difference's promise says what was built then carries the fixed sentence, no decision.
       fx.editDraft(checkout, "doc", AGREED);
       draftTool(checkout, "decision", "doc", "--id", "§b/doc", "--decision", JSON.stringify({ statement: "Add Word", basis: "stated", by: "user", reason: "It is what you agreed.", recordedBy: "chat" }), "--write");
       writeFileSync(join(checkout, DRAFTS, "doc", "agreed.md"), `Replies are message ids in chat ${id}.\n\n- A1. You said (u1): "export to PDF and Word"\n- A2. You said (u2): "Add Word".\n`);
-      writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_AGREED} ${TOP_SENTENCE}\n`);
+      writeFileSync(join(claims, "a/top.md"), `# §a/top\n\n${TOP_BUILT} ${TOP_SENTENCE}\n`);
       writeFileSync(join(checkout, "src/app.txt"), WORD_FIXED_APP);
       git(checkout, ["add", "src/app.txt"]);
       git(checkout, ["commit", "-q", "-m", "fix: add Word export"]);
@@ -274,13 +276,13 @@ for (const [n, mode] of (["bare-land", "go-ahead-open", "every-answer"] as const
       const expectedApp = mode === "go-ahead-open" ? WORD_FIXED_APP : mode === "every-answer" ? FIXED_APP : APP("line 3 changed");
       assert.equal(fx.fileAt(tip, "src/app.txt"), expectedApp, "bare land makes no fix; each answered change is fixed");
       if (mode === "bare-land") {
-        assert.equal(fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), `# §b/doc\n\n${AGREED} ${DOC_SENTENCE}\n`, "the open promise only gains the fixed sentence");
-        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_AGREED} ${TOP_SENTENCE}\n`, "the open promise's original words stay; only the fixed sentence is added");
+        assert.equal(fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), `# §b/doc\n\n${BUILT} ${DOC_SENTENCE}\n`, "the open promise says what was built then the fixed sentence");
+        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_BUILT} ${TOP_SENTENCE}\n`, "the open promise says what was built then the fixed sentence; nothing else changes");
         assert.deepEqual([docRec?.decisions, topRec?.decisions], [undefined, undefined], "no answer was applied or decision recorded");
         assert.deepEqual(await openOnCard(), { asked: 1, open: [["History", "§a/top", undefined]] }, "the card stays open; q1's answer was not applied");
       } else if (mode === "go-ahead-open") {
         assert.equal(fx.fileAt(tip, ".sova/spec/claims/b/doc.md"), `# §b/doc\n\n${AGREED}\n`, "the answered change says what was agreed again");
-        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_AGREED} ${TOP_SENTENCE}\n`, "the left-open difference keeps what was agreed and gets the fixed sentence");
+        assert.equal(fx.fileAt(tip, ".sova/spec/claims/a/top.md"), `# §a/top\n\n${TOP_BUILT} ${TOP_SENTENCE}\n`, "the left-open difference's promise says what was built then the fixed sentence");
         assert.equal(docRec?.decisions?.length, 1, "the change is recorded on its promise");
         assert.equal(docRec?.decisions?.[0]?.statement, "Add Word");
         assert.equal(topRec?.decisions, undefined, "the left-open question is never recorded as a decision");

@@ -248,11 +248,11 @@ answers. What you answer decides what happens:
 |---|---|
 | Accept it as built | When reconciled, the promise is rewritten to match what was built, and your decision is recorded on it. The agreed list gets the new line. |
 | Change it to what was agreed | When reconciled, it goes back to be fixed, and that part is compared again by someone other than the fixer. |
-| Left open | Nothing is accepted, and no decision is recorded. The promise keeps what was agreed and carries the fixed sentence word for word, with `<what was agreed>` one sentence: `It was agreed that <what was agreed>; this is not settled yet.` The question stays open on the card; any agreed stamp stays, shown as older than the text only when that exact sentence is present. |
-| Land with the card open (any answer or none) | What was built lands and no answer is applied: no fix, no accepted decision, no decision and no other promise change. The only thing written into each open difference's promise is the fixed sentence word for word: `It was agreed that <what was agreed>; this is not settled yet.` Nothing else in the promise changes. The chat says plainly that the answers given so far were not applied, marks the branch done with the line `checked; N differences not settled` (N counts every open difference on the card, answered-but-not-applied ones included), keeps the card open, and then lands. |
+| Left open | Nothing is accepted, and no decision is recorded. The promise says what was built, then the fixed sentence word for word, with `<what was agreed>` one sentence: `It was agreed that <what was agreed>; this is not settled yet.` The question stays open on the card; any agreed stamp stays, shown as older than the text only when that exact sentence is present. |
+| Land with the card open (any answer or none) | What was built lands and no answer is applied: no fix, no accepted decision, no decision and no other promise change. Each open difference's promise says what was built, then the fixed sentence word for word: `It was agreed that <what was agreed>; this is not settled yet.` Nothing else in the promise changes. The chat says plainly that the answers given so far were not applied, marks the branch done with the line `checked; N differences not settled` (N counts every open difference on the card, answered-but-not-applied ones included), keeps the card open, and then lands. |
 
 You can ignore the card and land: the branch lands what was built, each open difference's promise
-carries the fixed sentence, and the answers given so far are not applied. You can still accept a
+says what was built then carries the fixed sentence, and the answers given so far are not applied. You can still accept a
 difference, or ask for the change, later, because the card stays open.
 
 The card is the whole report. Under **Findings** it also lists the small **choices made** along the

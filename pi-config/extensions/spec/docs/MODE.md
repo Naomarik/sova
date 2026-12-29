@@ -74,13 +74,15 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    review off mark done as before. The chat waits while any card question is unanswered, until every question is
    answered, the user explicitly says to go ahead with what they answered (the rest stay open), or the user asks
    to land or lands; Sova never holds the mark, readiness or Land for card answers. The procedure's three-row table
-   covers all answered (reconcile all), go ahead with these (apply answered ones; left-open get the fixed sentence)
-   and land while the card is open (apply no answer and no other promise change; write only the fixed sentence,
-   word for word, into each open difference's promise; say answers were not applied; keep the card open; mark done
-   with `checked; N differences not settled`, N counting every open difference including answered-but-not-applied).
-   The fixed sentence is `It was agreed that <what was agreed>; this is not settled yet.` with `<what was agreed>`
-   one sentence; `core/open-difference.mjs` matches only that exact pattern word for word (never ordinary words like
-   unanswered or unsettled), and an agreed stamp stays, shown older than the text only when it is there. Answers
+   covers all answered (reconcile all), go ahead with these (apply answered ones; each left-open promise says what
+   was built, then the fixed sentence) and land while the card is open (apply no answer and no other promise change;
+   each open difference's promise says what was built, then the fixed sentence, word for word; say answers were not
+   applied; keep the card open; mark done with `checked; N differences not settled`, N counting every open
+   difference including answered-but-not-applied). The fixed sentence is `It was agreed that <what was agreed>; this
+   is not settled yet.` with `<what was agreed>` one sentence; `core/open-difference.mjs` matches only that exact
+   pattern word for word, even hard-wrapped at single line breaks or inside a list item (never across a blank line,
+   and never ordinary words like unanswered or unsettled), and an agreed stamp stays, shown older than the text
+   only when it is there. Answers
    given before an explicit go-ahead are applied; a change is fixed and rechecked by someone other than the fixer.
    All of this is governed by the normal per-computer **End review** setting (`end-review.json`,
    `mode/end-review.ts`, on by default): off, the done gate is skipped, the prompt paragraph

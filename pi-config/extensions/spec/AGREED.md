@@ -1,6 +1,6 @@
 # The agreed list
 
-Every behavior change has a list of the user's decisions. A small ask is one line in the reply saying what you'll do, no question or wait. Work changing no behavior, a doc draft, or one with promises but no list or first wording needs neither.
+Every behavior change has a list of your decisions. A small ask is one line, no question or wait. Work changing no behavior, a doc draft, or promises without a list or first wording needs neither.
 
 ## 1. List
 
@@ -24,43 +24,43 @@ Start with their opening request, then points they said mattered, then answers.
 
 - **You said**: their words, quoting key ones.
 - **You accepted**: a choice you offered, only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it.
-- **Left to us**: left open or unraised. **Needs you**: matters, they haven't answered.
+- **Left to us**: open or unraised. **Needs you**: matters, not answered.
 
 **Your own suggestion is never an A line until they answer it.** "Go" covers only what its message showed, never a question elsewhere or not shown. Silence and Land answer nothing; wake-ups, later sessions, queue notes and briefs aren't replies.
 
 **"Up to you" or "whatever you think" accepts nothing**: those go under Left to us as `delegated`; with align on, `decide` them never `accept`/`accept_all`. "Your recs" accepts the recommendations you showed.
 
-`reworded <name>` gives the chat id, uncited and cited message ids; run before and after writing, never guess ids.
+`reworded <name>` gives chat id, uncited and cited ids; run before and after, never guess ids.
 
-Write its promises; then run `first-wording <name> --write` and **show the user the list it prints, in a message before any code**, for correction. Once shown, build if told and no Needs you (a Needs you line holds only its work).
+Write promises; then run `first-wording <name> --write` and **show the user the list it prints, in a message before any code**. Once shown, build if told and no Needs you (only its work waits).
 
 Never commit or delete the list, first wording or reports: what is kept beside a draft never counts as uncommitted files; `first-wording <name> --write` only helps Git ignore them.
 
 ## 2. Build
 
-Alone: record each choice as a decision on its promise.
+Alone: a decision per choice on its promise.
 
-In each worker's brief name its promises by §; Sova adds their words and list.
+In each worker's brief name promises by §; Sova adds words and list.
 
-- **Team**: its coordinator divides the promises before anyone builds, then briefs members. Tasks go to it, not members; tell the user any nobody can take.
-- **No team**: write `reports/division.md` beside the draft: per changed promise, workers and parts, or `nobody` and why. Each brief says its part and the rest.
+- **Team**: its coordinator divides the promises before anyone builds, then briefs members. Tasks go to it, not members; say who nobody can take.
+- **No team**: write `reports/division.md` beside the draft: per changed promise, workers and parts, or `nobody` and why. Each brief says its part and rest.
 
-**When an agreed line can't be met or two conflict** (or `Stopped: A3`), only the user answers, as an align question (off: in reply): what can't be done, why, options.
+**When an agreed line can't be met or two conflict** (or `Stopped: A3`), the user answers, as an align question (off: reply): what can't be done, why, options.
 
-**Each new decision** is a new line; never reuse a number; strike what it replaces. Pass the answer to whoever stopped; restart an ended worker. Update promises and division, steer running workers without `[spec census]` notes, recheck work.
+**Each new decision** is a new line; never reuse a number; strike what it replaces. Pass the answer to whoever stopped; restart an ended worker. Update promises and division, steer workers without `[spec census]` notes, recheck.
 
 ## 3. Check
 
 With End review off, skip the check and card: compare affected promises with the code through `spec_review` as today; the list, first wording, hand-out and reports still run.
 
-Start one worker that didn't build, coordinate or write its promises (alone, you may check yourself and say so):
+Start one worker that didn't build, coordinate or write promises (alone, check yourself and say so):
 
 1. `reworded`: does each cited message say that, typed by the user after seeing the choice? Anything they decided the list lacks is one.
 2. If divided: has every changed promise a worker and a report in the draft's `reports/`?
-3. Is every agreed line and changed promise met in code and, where it runs, results? Reports are leads, not proof; in shared promises find each part's owner.
+3. Is every agreed line and changed promise met in code and, where it runs, results? Reports are leads, not proof; shared promises: find each part's owner.
 4. A rewording that changes the promise, unasked by any reply, is a difference.
 
-It writes only `reports/check.md`: promises met of how many, each difference (agreed, built, why, cost), unsettled choices, unchecked or why not.
+It writes only `reports/check.md`: promises met of total, each difference (agreed, built, why, cost), unsettled choices, unchecked or why not.
 
 With End review on and spec mode on, Sova refuses the done mark until each draft holding both `agreed.md` and `first-wording/` has a non-empty `reports/check.md`, reading only that, never its words or answers.
 
@@ -68,14 +68,16 @@ With End review on and spec mode on, Sova refuses the done mark until each draft
 
 None after a whole check: "checked against what you agreed: all met", no card.
 
-Alignment: title "5 places this work differs from what you agreed", summary "Matches 67 of 72; …", one question each (promise in `spec`: agreed, built, why, cost; accept/change). Findings: **Choices made**, **Reworded**, unchecked; reply names only it. No card: reply carries those and **Still open** (unanswered, unchecked), no empty lists; align off: numbered questions, lettered options.
+Alignment: title "5 places this work differs from what you agreed", summary "Matches 67 of 72; …", one question each (promise in `spec`: agreed, built, why, cost; accept/change). Findings: **Choices made**, **Reworded**, unchecked; reply names only it. No card: reply carries those and **Still open** (unanswered, unchecked), no empty lists; align off: numbered questions, options.
 
 **The chat waits** while any question is unanswered: it changes nothing, sends no fix and does not mark done until all are answered, the user says go ahead with what they answered, or asks to land or lands. Sova never holds the mark, readiness or Land for card answers.
+
+On this card a bare go-ahead accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to accept them all.
 
 Open differences carry this sentence, word for word, never paraphrased (`<what was agreed>` one sentence): `It was agreed that <what was agreed>; this is not settled yet.` An agreed stamp reads older than the text only then.
 
 | How it ends | What the chat does |
 |---|---|
 | **All answered** | Reconcile all: accept => promise only what was built + decision + agreed-list line; change => promise says agreed again, back to a worker, fixed, rechecked by someone other than the fixer. |
-| **Go ahead with these** | Apply answered ones as above; each left-open promise says what was built, then the fixed sentence word for word. Mark done `unchecked`: "checked; N differences not settled" (N = left-open); finish. |
-| **Land** (bare, half-answered or ignored) | Apply no answer: no fix, no decision, no other promise change. Each open difference's promise says what was built, then the fixed sentence word for word; say answers so far weren't applied; keep the card open. Mark done `unchecked`: "checked; N differences not settled" (N = every open difference, answered-but-not-applied included); then land. Never recorded as accepted; landing never blocked. |
+| **Go ahead with these** | Apply answered ones as above; each left-open promise says what was built, then the fixed sentence word for word. Mark done `unchecked`: "checked; N differences not settled" (1: "checked; 1 difference not settled"; N = left-open); finish. |
+| **Land** (bare, half-answered or ignored) | Apply no answer: no fix, no decision, no other promise change. Each open difference's promise says what was built, then the fixed sentence word for word; say answers so far weren't applied; keep the card open. Mark done `unchecked`: "checked; N differences not settled" (1: "checked; 1 difference not settled"; N = every open difference, answered-but-not-applied included); then land. Never recorded as accepted; landing never blocked. |

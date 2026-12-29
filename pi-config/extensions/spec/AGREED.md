@@ -22,6 +22,8 @@ Left to us (ef56ab78, "the rest is up to you"): file name, time zone.
 
 Taking over from another chat: add your own `Replies are message ids in chat ...` line before your first new line.
 
+Taking over work that is already built: run the check (§3) before changing any code, whatever the reports say.
+
 Start with their opening request, then points they said mattered, then answers.
 
 - **You said**: their words, quoting key ones.
@@ -70,7 +72,7 @@ With End review on and spec mode on, Sova refuses the done mark until each draft
 
 None after a whole check: "checked against what you agreed: all met", no card.
 
-Before showing differences, when it makes sense, the chat fixes a difference that only misses an agreed line and is simple to fix (restores agreed behaviour, no trade-off, lost feature or cost; if unsure it is simple, card). If the user asked to see differences first (e.g. "don't change any code yet, show me first"), everything goes on the card; fix nothing automatically. Someone other than the fixer rechecks what each fix touched (the check's worker where one ran updates `reports/check.md` before done). The card carries only differences that cannot be met, would cost, or need the user's choice between agreed and built. The reply says plainly what was built and changed back under **Fixed back to what you agreed**, naming in a few words any worker report's reason for building it differently, so the user can still prefer the built way.
+Only after the check has reported: before showing differences, when it makes sense, the chat fixes a difference that only misses an agreed line and is simple to fix (restores agreed behaviour, no trade-off, lost feature or cost; if unsure it is simple, card). Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or removes something that was built. If the user asked to see differences first (e.g. "don't change any code yet, show me first"), everything goes on the card; fix nothing automatically. Someone other than the fixer rechecks what each fix touched (the check's worker where one ran updates `reports/check.md` before done). The card carries only differences that cannot be met, would cost, or need the user's choice between agreed and built. The reply says plainly what was built and changed back under **Fixed back to what you agreed**, naming in a few words any worker report's reason for building it differently, so the user can still prefer the built way.
 
 Alignment: title "5 places this work differs from what you agreed", summary "Matches 67 of 72; …", one question each (promise in `spec`: agreed, built, why, cost; accept/change). Findings: **Choices made**, **Reworded**, unchecked; reply names only it. No card: reply carries those and **Still open** (unanswered, unchecked), no empty lists; align off: numbered questions, lettered options.
 

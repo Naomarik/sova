@@ -124,6 +124,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /\*\*"Up to you" or "whatever you think" accepts nothing\*\*: those go under Left to us as `delegated`; with align on, `decide` them never `accept`\/`accept_all`\. "Your recs" accepts the recommendations you showed\./);
 	assert.match(agreed, /Start with their opening request, then points they said mattered, then answers\./);
 	assert.match(agreed, /Taking over from another chat: add your own `Replies are message ids in chat \.\.\.` line before your first new line\./);
+	assert.match(agreed, /Taking over work that is already built: run the check \(§3\) before changing any code, whatever the reports say\./);
 	assert.match(agreed, /run `first-wording <name> --write` and \*\*show the user the list it prints, in a message before any code\*\*/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /show it in a message before any code\./, "every turn: shown first, not in a reply that comes after the build");
 	for (const [what, text] of [["on", SPEC_AGREED_PARAGRAPH], ["off", SPEC_AGREED_PARAGRAPH_OFF]] as const)
@@ -158,13 +159,15 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\*/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /"You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one/);
 	// Simple differences are fixed back before the card and named in the reply; the user's request to see them first wins; fixes are independently rechecked; only the rest goes on the card.
-	assert.match(agreed, /Before showing differences, when it makes sense, the chat fixes a difference that only misses an agreed line and is simple to fix \(restores agreed behaviour, no trade-off, lost feature or cost; if unsure it is simple, card\)\./);
+	assert.match(agreed, /Only after the check has reported: before showing differences, when it makes sense, the chat fixes a difference that only misses an agreed line and is simple to fix \(restores agreed behaviour, no trade-off, lost feature or cost; if unsure it is simple, card\)\./);
+	assert.match(agreed, /Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or removes something that was built\./);
 	assert.match(agreed, /If the user asked to see differences first \(e\.g\. "don't change any code yet, show me first"\), everything goes on the card; fix nothing automatically\./);
 	assert.match(agreed, /Someone other than the fixer rechecks what each fix touched \(the check's worker where one ran updates `reports\/check\.md` before done\)\./);
 	assert.match(agreed, /The card carries only differences that cannot be met, would cost, or need the user's choice between agreed and built\./);
 	assert.match(agreed, /The reply says plainly what was built and changed back under \*\*Fixed back to what you agreed\*\*, naming in a few words any worker report's reason for building it differently, so the user can still prefer the built way\./);
 	assert.match(agreed, /each difference \(simple or not; agreed, built, why, cost\)/);
-	assert.match(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card, recheck, and say what changed back\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, recheck, and say what changed back\./);
+	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /never build a workaround and call it met\./);
 	assert.match(SPEC_AGREED_PARAGRAPH, /A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither\./);
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /never build a workaround and call it met\./);

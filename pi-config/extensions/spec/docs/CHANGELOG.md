@@ -1783,6 +1783,16 @@ hashes are not on master; they are listed only to map old references.
   `§site.docs/spec-mode`, `§app.settings-dialog/end-review` (no draft edits here; spec writers own the draft).
   Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+### 2026-12-30
+
+**Check before changing code when taking over built work; fix simple differences only after the check; define simple** (branch `feat/spec-agreed`, partner review of fix-and-say-so; not on master yet).
+
+- Goal: 4 (code and spec agree after building). `AGREED.md` §1 adds the takeover line: "Taking over work that is already built: run the check (§3) before changing any code, whatever the reports say." §4's fix rule now starts "Only after the check has reported:" and adds the testable definition: "Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or removes something that was built." Everything else stays (caps 1,500/180; takeover header line; fix-and-say-so rule; fixed sentence; bare go-ahead; singular mark line); `AGREED.md` is 1,311 words (cap 1,500). `SPEC_AGREED_PARAGRAPH` (162 words, cap 180) now says "After the check, fix simple differences, recheck, and say what changed back." (`SPEC_AGREED_PARAGRAPH_OFF` unchanged at 147). `MODE.md`, the mode and spec READMEs, the site Spec page, `agents/modes/spec/overview.md`, pinned tests and mode goldens mirror it.
+- §: from the draft's changed records (fix-after-check follow-up): `§tools.spec-agreed/check`,
+  `§tools.spec-agreed/list`, `§tools.spec-agreed/differences-card`, `§tools.spec/mode-reading`,
+  `§site.docs/spec-mode` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or
+  reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -1811,6 +1821,11 @@ hashes are not on master; they are listed only to map old references.
     of the mode text. The caps are 1,500 words for `AGREED.md` and 180 words for each chat paragraph
     (`SPEC_AGREED_PARAGRAPH`, `SPEC_AGREED_PARAGRAPH_OFF`): raise a cap before dropping a word that carries a rule.
     No command or exit code changed.
+30. **Check before changing built work; fix only after the check** (branch `feat/spec-agreed`). Take `AGREED.md`
+    and the updated `SPEC_AGREED_PARAGRAPH` with the rest of the mode text: a chat taking over work already built
+    runs the check before changing any code, whatever the reports say; a chat fixes simple differences only after
+    the check has reported; and a difference is not simple, so on the card, when it changes how saved data is kept,
+    rebuilds a page or flow, or removes something that was built. No command or exit code changed.
 
 The tools are Node standard library only. Nothing is installed.
 

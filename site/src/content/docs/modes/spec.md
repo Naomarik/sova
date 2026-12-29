@@ -207,6 +207,8 @@ Taking over from another chat: add your own `Replies are message ids in chat ...
 new line. Each header names the chat its message ids are in and applies to every line below it until the
 next such header, so a list that passes between chats is checked against each chat's own messages.
 
+Taking over work that is already built: run the check before changing any code, whatever the reports say.
+
 ### What workers are given
 
 Sova gives each worker that has spec the whole agreed list and the full text of the promises its brief
@@ -245,11 +247,12 @@ With **End review** on (a normal per-computer setting, on by default), before it
 agent has it compared with your list and the promises, by a worker that built none of it. An agent that
 did the whole job alone may compare it itself, and says so.
 
-Before showing differences, the chat fixes any difference that only misses an agreed line and is simple to fix
-when it makes sense: it restores the agreed behaviour with no trade-off, lost feature or cost. If it is unsure
-whether the fix is simple, the difference goes on the card. If you asked to see differences first (for example
-"don't change any code yet, show me first"), everything goes on the card and the chat fixes nothing
-automatically. The checker still reports every difference, simple or not. Someone other than the fixer rechecks
+Only after the check has reported, before showing differences, the chat fixes any difference that only misses
+an agreed line and is simple to fix when it makes sense: it restores the agreed behaviour with no trade-off, lost
+feature or cost. Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or
+removes something that was built. If it is unsure whether the fix is simple, the difference goes on the card. If you
+asked to see differences first (for example "don't change any code yet, show me first"), everything goes on the
+card and the chat fixes nothing automatically. The checker still reports every difference, simple or not. Someone other than the fixer rechecks
 what each fix touched (the check's worker where one ran, which updates `reports/check.md` before done). Only
 differences that cannot be met, would cost something, or need your choice between agreed and built go on the
 card. The chat's reply says plainly what was built and lists what it changed back under **Fixed back to what you

@@ -860,6 +860,8 @@ test("the agreed list's paragraph: once, right after the spec block, in the prom
 		assert.match(text, /A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither\./, `${what}: a draft begun without a list gets no list or check`);
 	}
 	assert.match(SPEC_AGREED_PARAGRAPH, /before calling the work done, showing the user each difference/);
+	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, recheck, and say what changed back\./);
+	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card/);
 	const count = (text: string | undefined) => (text ?? "").split(SPEC_AGREED_PARAGRAPH).length - 1;
 	const spec = buildMinorPrompt("spec");
 	const none = { head: [] as MinorMode[], guides: [] as MinorMode[] };

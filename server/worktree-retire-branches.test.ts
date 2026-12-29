@@ -13,7 +13,7 @@ import { CONTRACT_FILE } from "../shared/project-contract";
 import { Fixture, git } from "./merge-queue/testing/repo";
 import { branchLeft } from "./nothing-left";
 import { removeWorktree } from "./project-worktrees";
-import { appendLedger, goneTreeState, markLedger, readLedger } from "./removed-worktrees";
+import { appendLedger, goneTreeState, markLedger, readLedger, resetRemovedWorktrees } from "./removed-worktrees";
 import { classifyRepo, pidAlive, type TreeRecord } from "./worktree-cleanup";
 import { bringBack, definitionDeletesBranches, removeFinished, restoreRetired, retireNow, retirePass, retireTree, setRealRetireDeps, type RetireDeps } from "./worktree-retire";
 import type { Gate } from "./worktree-retire-gate";
@@ -133,6 +133,152 @@ describe("the setting: true only where the definition says so", () => {
       const b = finished(w, "seamdoubt");
       assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
       assert.equal(branchAt(w, b.branch), b.commit);
+    }
+  });
+});
+
+describe("a branch that only took its target in", () => {
+  /** A worktree whose branch did nothing, took the target in, or landed a commit of its own. */
+  const shaped = (w: World, shape: "untouched" | "took" | "landed", name: string) => {
+    if (shape === "landed") return { ...finished(w, name), base: "" };
+    const checkout = w.fx.worktreeOf(name);
+    git(w.fx.project, ["worktree", "add", "-q", "-b", `feat/${name}`, checkout]);
+    const base = git(checkout, ["rev-parse", "HEAD"]);
+    // A chat records it, with the commit it was cut at: what its row is read by, and what the ledger's word is proved from.
+    w.records.push({ path: checkout, branch: `feat/${name}`, base, session: "s" });
+    if (shape === "took") {
+      w.fx.moveTargetOutside({ [`${name}-other.txt`]: "o\n" });
+      git(checkout, ["merge", "-q", w.fx.target]);
+    }
+    return { branch: `feat/${name}`, checkout, commit: git(checkout, ["rev-parse", "HEAD"]), base };
+  };
+  const rowOf = async (w: World, b: { checkout: string; branch: string; base: string }) => {
+    resetRemovedWorktrees();
+    const gone = await goneTreeState({ path: b.checkout, branch: b.branch, base: b.base }, [w.fx.project], { ledger: w.d.ledger });
+    return rowKeyOf({ status: "active", exists: false, gone } as RowKeyInput);
+  };
+
+  // Written by hand from §chat.worktrees/retirement, and it names nothing this branch added: it passes unchanged on
+  // master's code too (run there at ceeba549e), so what goes, when, and with which branch is what it was.
+  test("removal timing: it goes when and as a landed one does, 10 minutes after its chat's last word; only an untouched one waits 7 days", async () => {
+    const MIN = 60_000;
+    const DAY = 1440 * MIN;
+    const cases: { when: string; chat?: number; restored?: number; copy?: true; atOnce?: true; want: Record<"untouched" | "took" | "landed", string> }[] = [
+      { when: "its chat spoke 9 minutes ago", chat: 9 * MIN, want: { untouched: "waiting", took: "waiting", landed: "waiting" } },
+      { when: "11 minutes ago", chat: 11 * MIN, want: { untouched: "waiting", took: "retired", landed: "retired" } },
+      { when: "a minute short of 7 days", chat: 7 * DAY - MIN, want: { untouched: "waiting", took: "retired", landed: "retired" } },
+      { when: "7 days ago", chat: 7 * DAY, want: { untouched: "retired", took: "retired", landed: "retired" } },
+      { when: "no chat uses it", want: { untouched: "retired", took: "retired", landed: "retired" } },
+      { when: "a test copy is registered on it", copy: true, want: { untouched: "held", took: "retired", landed: "retired" } },
+      { when: "restored a day ago", restored: DAY, want: { untouched: "waiting", took: "waiting", landed: "waiting" } },
+      { when: "archived, at once", chat: 11 * MIN, atOnce: true, want: { untouched: "retired", took: "retired", landed: "retired" } },
+    ];
+    for (const seam of [ON, OFF]) {
+      const w = world({ seam });
+      let n = 0;
+      for (const c of cases)
+        for (const shape of ["untouched", "took", "landed"] as const) {
+          const b = shaped(w, shape, `t${n++}`);
+          let copy = !!c.copy;
+          w.d.copies = { of: () => (copy ? {} : null) as never, teardown: async () => void (copy = false) };
+          w.d.chats = async () => ({ uses: c.chat === undefined ? [] : [{ path: "/s.jsonl", name: "one", cwd: null, inside: [], tracks: [b.checkout], archived: false, running: false, tui: false, workers: 0, sandbox: false, lastActiveAt: w.d.now() - c.chat }], unreadable: [] });
+          if (c.restored) w.d.appendLedger([{ v: 1, path: b.checkout, branch: b.branch, commonDir: realpathSync(join(w.fx.project, ".git")), tip: b.commit, merged: "ancestor", branchDeleted: false, at: 1, retired: true, restoredAt: w.d.now() - c.restored }]);
+          const why = `${shape}, ${c.when}, branches ${seam === ON ? "deleted" : "kept"}`;
+          const went = c.want[shape] === "retired";
+          const r = await retireTree(w.d, w.fx.project, b.checkout, c.atOnce ? { atOnce: true } : {});
+          assert.equal(r.state, c.want[shape], `${why}: ${JSON.stringify(r)}`);
+          assert.equal(existsSync(b.checkout), !went, `${why}: its folder`);
+          assert.equal(branchAt(w, b.branch), went && seam === ON ? "" : b.commit, `${why}: its branch`);
+        }
+    }
+  });
+
+  // As the one above, unchanged on master's code.
+  test("removal timing: a project page's Remove Worktree takes its branch as a landed one's, at once; an untouched branch stays, as does one with work the target lacks", async () => {
+    const w = world({ seam: OFF });
+    for (const [shape, deleted] of [["untouched", false], ["took", true], ["landed", true], ["open", false]] as const) {
+      const b = shape === "open" ? { ...w.fx.branch("open", { "open.txt": "o\n" }), base: "" } : shaped(w, shape, shape);
+      const base = b.base || git(w.fx.project, ["rev-list", "--max-parents=0", w.fx.target]);
+      assert.equal((await removeWorktree({ path: b.checkout, branch: b.branch, base, target: w.fx.target }, w.fx.project)).branchDeleted, deleted, shape);
+      assert.equal(existsSync(b.checkout), false, shape);
+      assert.equal(branchAt(w, b.branch), deleted ? "" : b.commit, shape);
+    }
+  });
+
+  test("an entry with no noCommits reads as it always did: an older one, or one whose history proved nothing", async () => {
+    const w = world({ seam: ON });
+    const b = shaped(w, "took", "older");
+    assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+    const { noCommits, ...older } = lastEntry(w);
+    assert.equal(noCommits, true);
+    for (const [merged, row] of [["ancestor", "cleaned-up"], ["content", "cleaned-up"], ["leftover", "cleaned-up"], ["empty", "removed"]] as const) {
+      w.d.appendLedger([{ ...older, merged }]);
+      assert.equal(await rowOf(w, b), row, merged);
+    }
+  });
+
+  test("once cleanup took it, its row reads Removed, never Landed, the branch deleted or kept; a landed one still reads Landed", async () => {
+    for (const seam of [ON, OFF]) {
+      const w = world({ seam });
+      for (const [shape, row] of [["took", "removed"], ["untouched", "removed"], ["landed", "cleaned-up"]] as const) {
+        const b = shaped(w, shape, shape);
+        assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+        assert.equal(await rowOf(w, { ...b, base: b.base || git(w.fx.project, ["rev-list", "--max-parents=0", w.fx.target]) }), row, shape);
+      }
+      // What removal reads is as it was: only the word has a fact of its own.
+      const e = w.d.ledger()[0]!;
+      assert.deepEqual([e.merged, e.noCommits], ["ancestor", true]);
+    }
+  });
+
+  test("work that landed still reads Landed after its branch was restored, took the target in and was retired again", async () => {
+    const w = world({ seam: ON });
+    const b = finished(w, "again");
+    const base = git(w.fx.project, ["rev-parse", `${b.commit}^`]);
+    w.records.push({ path: b.checkout, branch: b.branch, base, session: "s" });
+    assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+    assert.equal(await rowOf(w, { ...b, base }), "cleaned-up");
+    // Restore makes the branch again at its tip: its reflog now opens on top of its own commit.
+    assert.equal((await restoreRetired(w.d, { root: w.fx.project, path: b.checkout, branch: b.branch, tip: b.commit })).ok, true);
+    w.fx.moveTargetOutside({ "again-other.txt": "o\n" });
+    git(b.checkout, ["merge", "-q", w.fx.target]);
+    const then = w.d.now() + 8 * 1440 * 60_000;
+    w.d.now = () => then;
+    assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+    assert.equal(lastEntry(w).noCommits, undefined, "its commit is still its own");
+    assert.equal(await rowOf(w, { ...b, base }), "cleaned-up");
+  });
+
+  test("work that landed before a chat attached its branch still reads Landed once cleaned up, synced since or not", async () => {
+    for (const synced of [false, true]) {
+      const w = world({ seam: ON });
+      const b = finished(w, "attached");
+      // The tool records the fork point from the target: the branch's own tip, its commit being in the target already.
+      w.records.push({ path: b.checkout, branch: b.branch, base: b.commit, session: "s" });
+      if (synced) {
+        w.fx.moveTargetOutside({ "later.txt": "l\n" });
+        git(b.checkout, ["merge", "-q", w.fx.target]);
+      }
+      assert.equal((await retireTree(w.d, w.fx.project, b.checkout)).state, "retired");
+      assert.equal(await rowOf(w, { ...b, base: b.commit }), "cleaned-up", synced ? "synced" : "not moved");
+    }
+  });
+
+  test("a removal that stopped part way, finished by a later pass, keeps the word: by the branch's history, or by what the first try noted", async () => {
+    for (const branchGone of [false, true]) {
+      const w = world({ seam: ON });
+      const b = shaped(w, "took", "cut");
+      git(w.fx.project, ["worktree", "remove", "--force", b.checkout]);
+      mkdirSync(join(b.checkout, "node_modules"), { recursive: true });
+      writeFileSync(join(b.checkout, "node_modules/a.js"), "x\n");
+      if (branchGone) {
+        w.d.appendLedger([{ v: 1, path: b.checkout, branch: b.branch, commonDir: realpathSync(join(w.fx.project, ".git")), tip: b.commit, merged: "ancestor", noCommits: true, branchDeleted: false, at: 1, retired: true, partial: true, pinned: true }]);
+        git(w.fx.project, ["branch", "-D", b.branch]);
+      } else w.records.push({ path: b.checkout, branch: b.branch, base: b.base, session: "s" });
+      await retirePass(w.d);
+      assert.equal(existsSync(b.checkout), false, "the leftover went");
+      assert.equal(lastEntry(w).merged, "leftover");
+      assert.equal(await rowOf(w, b), "removed", branchGone ? "its branch gone" : "its branch there");
     }
   });
 });

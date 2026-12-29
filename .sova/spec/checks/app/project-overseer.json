@@ -168,20 +168,45 @@
   },
   "§app.project-overseer/coding-worktrees": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
-    "recordSha": "4cf6639f62ecaf2ff28d987a5d72c699076fdff54c03b4dfb63412bffa19033c",
-    "wordsSha256": "0f32724d1e318815f1a2e857059596c24ac8db2299f2d2c6fcdb5ada1c32454c",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "2710e2b4c80d1a7cfdb2dee84bf9799a80f0ed14e0491d558748c1766a071c23",
+    "wordsSha256": "af77d505714429fbba8227f77b76b8d9a6eb3e43da0cf5e1cf56636ef5fb534d",
     "files": [
+      {
+        "path": "pi-config/extensions/worktrees/followed.ts",
+        "state": "present",
+        "sha256": "a3272f3a5032c83628d6e85fdf9404d03c3b1d08a9dce4caedfa70206a8044a6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/git.ts",
+        "state": "present",
+        "sha256": "afc1915aa796509525e186d09753ea04834f2c3bfb07245d2333a62c6548b7c8"
+      },
       {
         "path": "server/build-loadout.ts",
         "state": "present",
-        "sha256": "b64ce64d36d5a932411b9612808a0369f3677bbb7b73c24fad5f16f598b75a48"
+        "sha256": "bab77952b8931c1d944ee9a92d9d1d020287dd10ac9986f0cc8a7909765add0f"
+      },
+      {
+        "path": "server/build-probe.test.ts",
+        "state": "present",
+        "sha256": "afd230f4b8a8256502dcdc1d34d51c248f2a0910bef3a786e77a78cee913ffe9"
       },
       {
         "path": "server/cleanup-dry-run.test.ts",
         "state": "present",
         "sha256": "eb3925addbcc1c99bee7d9ab52d4e1ed977e9b76e3bf74ddd20882e4de1a940d"
+      },
+      {
+        "path": "server/empty-branch-labels.test.ts",
+        "state": "present",
+        "sha256": "3793514faa5cba7bc4e455f914562f1f1cf6a71d3b21b04e1f08a6ebe646d769"
+      },
+      {
+        "path": "server/gap-next-build.test.ts",
+        "state": "present",
+        "sha256": "82b222717df6c5a682812bb924153949b79707a039c4fd988f70e47b2d5380d3"
       },
       {
         "path": "server/merge-queue-ui.integration.test.ts",
@@ -196,7 +221,7 @@
       {
         "path": "server/merge-queue/queue.ts",
         "state": "present",
-        "sha256": "f3ce6b068031027b5068b72ffbedd181ad0e4303f15eedacaa343f20cfdae4c2"
+        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
       },
       {
         "path": "server/merge-queue/view.ts",
@@ -221,7 +246,7 @@
       {
         "path": "server/project-coding-later.test.ts",
         "state": "present",
-        "sha256": "c1f239502a63a1f6e3d1d866b8bf332ab362cdcf1759613ab0d074b36893620f"
+        "sha256": "f750ae86003f6638bb6953730917a131b6f49108bc948178f748c879a6b3bddc"
       },
       {
         "path": "server/project-coding-read.test.ts",
@@ -236,7 +261,7 @@
       {
         "path": "server/project-coding-runtime.test.ts",
         "state": "present",
-        "sha256": "2752b57955953b67d14b2de545a74cf0435f694cd209e10592a5e66671373eb7"
+        "sha256": "9961f5d75d3437b3e1f796bd362cca7f9214cd45f9d9105091bb3c1670123d87"
       },
       {
         "path": "server/project-overseer-fast.integration.test.ts",
@@ -261,12 +286,12 @@
       {
         "path": "server/project-overseer-tools.ts",
         "state": "present",
-        "sha256": "01c182b161e883d0078f5fec0ee0d2075edfae39934712c3d3ccc44404ee9120"
+        "sha256": "6da3b1ceef47a20a9623dbbe2d6ccffe09464d8afe7dc3e775c6c9e335b6cb83"
       },
       {
         "path": "server/project-overseer.ts",
         "state": "present",
-        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+        "sha256": "d19c54a8d33c311de20279b69b4e100ed05672f1df8303fd5b977413db86a350"
       },
       {
         "path": "server/project-services/checkout-teardown.test.ts",
@@ -296,12 +321,12 @@
       {
         "path": "server/project-worktrees.test.ts",
         "state": "present",
-        "sha256": "43284c0ec266ce28826e574df7c3f0095ed937180d9ae6b08a4388502564eb88"
+        "sha256": "00fb3275865f4a191fde2c9428269b2efb48861d3369f66fd6e217d4ccb40f11"
       },
       {
         "path": "server/project-worktrees.ts",
         "state": "present",
-        "sha256": "ae8d9d5b88ac2409d6453045a66883bcc941a8878d161e84de8737048b14bcfb"
+        "sha256": "26092cf92eadae96db44eb81d5b261d926f60fe8a3204213f3e100bda01cc5c7"
       },
       {
         "path": "server/session-labels.test.ts",
@@ -312,6 +337,11 @@
         "path": "server/session-labels.ts",
         "state": "present",
         "sha256": "b02ec606b3548b57cc74858ade34cc4c7c7e71b2284fc4d4e758ea627b085907"
+      },
+      {
+        "path": "server/session-unlanded.ts",
+        "state": "present",
+        "sha256": "8d86ed2e1201eb7beb9f6ab4ead449a2854b96fad3aba26a3ad7ce0072ded60d"
       },
       {
         "path": "server/worktree-leftovers.ts",
@@ -326,17 +356,17 @@
       {
         "path": "shared/project-overseer.ts",
         "state": "present",
-        "sha256": "7d5d7ab9c84882565a6362cec3ef81be43120fa8c6ced21ed6e1ff754ed0be40"
+        "sha256": "fb1116ec67ffbbbe06ef83696bfe3ce241f5abd1a32dc74d4efe2aa01c382ccb"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
+        "sha256": "7376a145ad96e912cb88ef9c9450fb8752ede457b5d5d0a93e195550ad5af9d1"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "289af2b62cb0e146fb40d3314dc1ecf062caa24f89d96d4968f90cf9b8c2f243"
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
       },
       {
         "path": "src/components/EmptyWorktrees.tsx",
@@ -351,7 +381,7 @@
       {
         "path": "src/components/ProjectSessionsTab.tsx",
         "state": "present",
-        "sha256": "f1471f55c605223e578cc6f30c75edf0bb229654578e407ae9b590a634e58148"
+        "sha256": "312feffe401f3bd537175ee30b191bbe326002720348105dfed22d561ce1d814"
       },
       {
         "path": "src/components/RemoveAnywayListing.tsx",
@@ -361,7 +391,7 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "3af5f9ef636e9acf0682431e7a58cac77c270a15fde10fe62d29fa432a2c78f4"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       },
       {
         "path": "src/lib/coding-worktrees-fresh.browser.test.ts",
@@ -371,12 +401,12 @@
       {
         "path": "src/lib/coding-worktrees.test.ts",
         "state": "present",
-        "sha256": "3574dcb8e9529413e32917bca5a701e7f4a1ee17cfad40da490849a9f0e34c9e"
+        "sha256": "cdfe3f4d6855fde5983bdb33f98f6f38cd535cab76721a5d576d26a1848b442f"
       },
       {
         "path": "src/lib/coding-worktrees.ts",
         "state": "present",
-        "sha256": "abd019044f51b60ea0e1d72eaa9e5bced5bb2afc4aa23d594ff927e94b54a758"
+        "sha256": "c1bad1f0b05df358fab20f4839dcc7e2e08dac75a95d2dba1a410c0be392caf5"
       },
       {
         "path": "src/lib/merge-queue-sent-back.test.ts",
@@ -391,7 +421,7 @@
       {
         "path": "src/lib/merge-queue.ts",
         "state": "present",
-        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+        "sha256": "a4eb1b8eee1f9dc8343ad3337b542726f7068df9bd8a95fe6019480287936499"
       },
       {
         "path": "src/lib/project-queue.test.ts",
@@ -406,22 +436,22 @@
       {
         "path": "src/lib/project-sessions.test.ts",
         "state": "present",
-        "sha256": "036b042f03865d9a205be8a539a4241ec0a9b67d0d26334868fa157152c93f4d"
+        "sha256": "dee981f9d2d5b98ac48ba36f22c57e340a4d79893d60adb52e54779df91a7364"
       },
       {
         "path": "src/lib/project-sessions.ts",
         "state": "present",
-        "sha256": "720f71de9bd7096bba71846bbb1cba3616dee5d1fc48ee2952b1dc7be1bb04a3"
+        "sha256": "17c5a9ba3f29756e5edcd8b923faca0ec0c7e0bb85073bdd53615c7ca35d594d"
       },
       {
         "path": "src/projects.css",
         "state": "present",
-        "sha256": "5b52e52add40e104ee8d1fa60d2e4c29e74b0ab9c50b0f5087d0ed93f230f5bd"
+        "sha256": "14e20e159f527200eb198379f1d4f83d7800c7c6d284c0b410aa5357adaba96d"
       },
       {
         "path": "statecharts/EVENTS.md",
         "state": "present",
-        "sha256": "f6d0872ca0d090c2ad0bf795d654fa3f13f59ae23ed1ef9b8530a51138218f7b"
+        "sha256": "21bebd886dca6c927b5bd79780e02586f950069f24d35881cce310d110c8cac5"
       },
       {
         "path": "statecharts/src/sova/statecharts/baton.cljc",
@@ -431,7 +461,7 @@
       {
         "path": "statecharts/src/sova/statecharts/build.cljc",
         "state": "present",
-        "sha256": "e200e4775ca67b43975c8247d98073a08ce6fd3059df70d7cf2fd4847187d0c2"
+        "sha256": "5d6a5e637088ae61dc25e4f8e835b3695e1359b937aae5d1357c153c810670b0"
       },
       {
         "path": "statecharts/src/sova/statecharts/proj.cljc",
@@ -451,10 +481,155 @@
       {
         "path": "statecharts/test/sova/statecharts/refit/watch_decisions_build_test.cljc",
         "state": "present",
-        "sha256": "073acb6adba0d85d78880d0940a088cb60ccf83d4898ddc5902e4830d0eb58d7"
+        "sha256": "232afa581c68d989e2238d8dba64e87045141a043be7b5239eb3206f1bddc123"
       }
     ],
-    "note": "Read server/project-overseer-routes.ts (withCodingLabels on the 5 info answers) and server/session-labels.ts recordsWithLabels at 52561be8b; server/session-labels.test.ts covers its edges and a source rule that all 5 answers go through it. Per core-builder: pnpm test 0 fail, test:int project-overseer-fast and labels-two-copies pass, typecheck and build green."
+    "note": "Compared by reading with 9f5924252. The page's reading, the build's record, deletion by ancestry, Merge Branch, and what a removal keeps and reads match. project-worktrees.test.ts fails and kills each git call in turn; gap-next-build.test.ts covers the removal, a history git couldn't name, and the confirmation on a missing folder, its name and a branch already gone included. An empty branch with an expired history recorded as merged was read, not tested. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
+  "§app.project-overseer/drive": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "ac5353a247c811f9c33e754789326cf833335395cab3a97d84630111802f3f67",
+    "wordsSha256": "f7ab29d095e2278d6d1ffbf4d15cb9bf248d9d529b1bff4044f450fb5bd36c46",
+    "files": [
+      {
+        "path": "server/gap-next-build.test.ts",
+        "state": "present",
+        "sha256": "82b222717df6c5a682812bb924153949b79707a039c4fd988f70e47b2d5380d3"
+      },
+      {
+        "path": "server/org-engine.ts",
+        "state": "present",
+        "sha256": "9e84f871e9620877baa11de37191e1063afb7300942ec82d78e811e891539ff0"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/base.cljc",
+        "state": "present",
+        "sha256": "e4cf9a2e73f1897a251c3eb29851aa87b8b20332d3aa59f6d9d1d14b6094dd7b"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/build.cljc",
+        "state": "present",
+        "sha256": "5d6a5e637088ae61dc25e4f8e835b3695e1359b937aae5d1357c153c810670b0"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/item.cljc",
+        "state": "present",
+        "sha256": "e69c527edd1466b36e4f19cb36d7eb3d18394d48f01b25655289ceb0b216122a"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/reconciler.cljc",
+        "state": "present",
+        "sha256": "e1260f0db6439ac3e7490e9187206a4af431062a25356b1ce1f8ce2883bf84ea"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/rules/item.cljc",
+        "state": "present",
+        "sha256": "2c0e4f4f19d009764189083e7f1958c41acaa3479640a945cca4c56d50af11ca"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/rules/levels.cljc",
+        "state": "present",
+        "sha256": "2ed621468470e1485817246d42fe5f512ece52577a095ec136c4cbdff4cbebb3"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/rules/powers.cljc",
+        "state": "present",
+        "sha256": "961ee3df0dd4e217df3708f1f4a3f876b0bb6f7f99d2a2d2228c8b8ea4dd0acd"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/holds_test.cljs",
+        "state": "present",
+        "sha256": "2ec6743e06c752ecade3b022b5dd3a0dcba60ccc082513143157ae506beecef2"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/item_test.cljc",
+        "state": "present",
+        "sha256": "33e07a9457e154d01f28a3eb3a8acd7a9df4c33957d0b2195ed37f83ca6e16e1"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/watch_decisions_build_test.cljc",
+        "state": "present",
+        "sha256": "232afa581c68d989e2238d8dba64e87045141a043be7b5239eb3206f1bddc123"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. build-key counts the builds that came to nothing and note-drove marks the start before it is tried, so each is tried once. gap-next-build.test.ts shows one replacement held, none queued while work is left, and one stopped at the end of its hold with nothing more queued. Not run by me: that a hold ending while the server is down starts nothing is a reviewer's finding, on master too. Read, not tested: one refused for the limit on sessions at once, and one cancelled, isn't tried again. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
+  "§app.project-overseer/gaps": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "dbb952dca72da66f13569de45fa17b0a8bfda52638adf4dbab8ba995b5001ddf",
+    "wordsSha256": "e53a585d8221e959426ec5d684d198911f8b9c3713c71b037a521c686c3f1f2a",
+    "files": [
+      {
+        "path": "server/build-loadout.ts",
+        "state": "present",
+        "sha256": "bab77952b8931c1d944ee9a92d9d1d020287dd10ac9986f0cc8a7909765add0f"
+      },
+      {
+        "path": "server/gap-next-build.test.ts",
+        "state": "present",
+        "sha256": "82b222717df6c5a682812bb924153949b79707a039c4fd988f70e47b2d5380d3"
+      },
+      {
+        "path": "server/project-overseer-prompt.md",
+        "state": "present",
+        "sha256": "4541770e7cfb8ca0c4a014fb2413a5874b91c6aa3a13c9e385be0f1c26f8f1d8"
+      },
+      {
+        "path": "server/project-overseer-tools-statecharts.integration.test.ts",
+        "state": "present",
+        "sha256": "155e7c2ec7945de2afd42c0ea1d692320aee93b25c76126b84976f57cd7e4b19"
+      },
+      {
+        "path": "server/project-overseer-tools-statecharts.test.ts",
+        "state": "present",
+        "sha256": "c7a8c7de283a519844b3e78b017d1a5df792b75bb7dd7297f0ae83ad4ce58107"
+      },
+      {
+        "path": "server/project-overseer-tools.test.ts",
+        "state": "present",
+        "sha256": "6eeb67c2875a635af3b62a26025f8db035dde040dc78656f550502df35de8229"
+      },
+      {
+        "path": "server/project-overseer-tools.ts",
+        "state": "present",
+        "sha256": "6da3b1ceef47a20a9623dbbe2d6ccffe09464d8afe7dc3e775c6c9e335b6cb83"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "d19c54a8d33c311de20279b69b4e100ed05672f1df8303fd5b977413db86a350"
+      },
+      {
+        "path": "server/session-unlanded.ts",
+        "state": "present",
+        "sha256": "8d86ed2e1201eb7beb9f6ab4ead449a2854b96fad3aba26a3ad7ce0072ded60d"
+      },
+      {
+        "path": "shared/project-overseer.ts",
+        "state": "present",
+        "sha256": "fb1116ec67ffbbbe06ef83696bfe3ce241f5abd1a32dc74d4efe2aa01c382ccb"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/item.cljc",
+        "state": "present",
+        "sha256": "e69c527edd1466b36e4f19cb36d7eb3d18394d48f01b25655289ceb0b216122a"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/rules/item.cljc",
+        "state": "present",
+        "sha256": "2c0e4f4f19d009764189083e7f1958c41acaa3479640a945cca4c56d50af11ca"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/item_test.cljc",
+        "state": "present",
+        "sha256": "33e07a9457e154d01f28a3eb3a8acd7a9df4c33957d0b2195ed37f83ca6e16e1"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. session-unlanded.ts, leftBy and askGapAgain hold what is looked for and when. gap-next-build.test.ts runs the real engine, route and git over each kind of leftover, a worker's uncommitted files, a folder two chats record, work in the main checkout, an old and a new commit only checked out, another build's hand-made branch, release branches, git failing or killed at each question, a late commit before each way of starting, and page reads that share one look. The two lists of limits follow the builder's own list and the code; most of their cases were read, not tested. A build whose worktree was removed before Sova kept a record stays held with nothing queued until its merge is recorded, as the owner decided (REMOVED_BEFORE_RECORDS; gap-next-build.test.ts). The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
   },
   "§app.project-overseer/new-coding-session": {
     "by": "the user (Land)",
@@ -546,12 +721,97 @@
     ],
     "note": "Added sentence: once reservations are set up the session belongs to whoever asked for it, and where that can't be recorded none is started. Read noteAsked, startCoding, codeItem and startCodingSession. Tests: asked-by.test.ts 'asked by …: a project's coding session…' (a linked computer, a chat by its key, one whose process ended, the page), 'a coding session or a Send to Person… started from a to-do…' and 'who asked isn't known yet…, or can't be recorded: 500, and no coding session is made'; project-coding-runtime.test.ts and project-coding-later.test.ts for the rest. The unchanged sentences were not re-verified. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a. After the merge with master at 012f94160: master changed App.tsx, api.ts, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
   },
+  "§app.project-overseer/pipeline": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "391225b740d94869ab084a0fed080737a569f3e52dbd16b7d0de50296d6d8f63",
+    "wordsSha256": "71f1fcfb64f0859289677e13453497020e25882354664b8ba75e5845d86cbca7",
+    "files": [
+      {
+        "path": "server/gap-next-build.test.ts",
+        "state": "present",
+        "sha256": "82b222717df6c5a682812bb924153949b79707a039c4fd988f70e47b2d5380d3"
+      },
+      {
+        "path": "server/project-coding-runtime.test.ts",
+        "state": "present",
+        "sha256": "9961f5d75d3437b3e1f796bd362cca7f9214cd45f9d9105091bb3c1670123d87"
+      },
+      {
+        "path": "server/project-overseer-tools-statecharts.integration.test.ts",
+        "state": "present",
+        "sha256": "155e7c2ec7945de2afd42c0ea1d692320aee93b25c76126b84976f57cd7e4b19"
+      },
+      {
+        "path": "server/project-overseer-tools-statecharts.test.ts",
+        "state": "present",
+        "sha256": "c7a8c7de283a519844b3e78b017d1a5df792b75bb7dd7297f0ae83ad4ce58107"
+      },
+      {
+        "path": "server/project-pipeline.ts",
+        "state": "present",
+        "sha256": "ca01af20a8a06449ba6a6eab0ad09ed272a19bec42bef9d89cfc82031fc6fa22"
+      },
+      {
+        "path": "shared/pipeline.ts",
+        "state": "present",
+        "sha256": "771dc9883147ec8c4985a417ebae07731c2ffd0eeed973485a529c5194e27217"
+      },
+      {
+        "path": "src/components/PipelineCard.tsx",
+        "state": "present",
+        "sha256": "21fe60fa2044e3a1f2244b32844eca30031da3e1878f9826d38eb6f975382016"
+      },
+      {
+        "path": "src/lib/pipeline-view.test.ts",
+        "state": "present",
+        "sha256": "ed45e0927a6f1a9ec1e678c939f4461bd66152fc2d7c4c74a1808966d1867b58"
+      },
+      {
+        "path": "src/lib/pipeline-view.ts",
+        "state": "present",
+        "sha256": "1b795ba9056ff981352de322f22bd94542b3eec0d40872853dcb1c8abba78d3a"
+      },
+      {
+        "path": "src/projects.css",
+        "state": "present",
+        "sha256": "14e20e159f527200eb198379f1d4f83d7800c7c6d284c0b410aa5357adaba96d"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/item.cljc",
+        "state": "present",
+        "sha256": "e69c527edd1466b36e4f19cb36d7eb3d18394d48f01b25655289ceb0b216122a"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/proj.cljc",
+        "state": "present",
+        "sha256": "37df5ed1be9726d6b8eb1c7db172c0605db152b8f87be0d8f39877021b5c2f77"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/rules/item.cljc",
+        "state": "present",
+        "sha256": "2c0e4f4f19d009764189083e7f1958c41acaa3479640a945cca4c56d50af11ca"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/feed_golden.cljs",
+        "state": "present",
+        "sha256": "ed7868d409040b9a51283a89db23dfcf94ded9d8630cc2b6010cc9a601e8ec15"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/feed_test.cljs",
+        "state": "present",
+        "sha256": "8d7fb45edeb152f38046605e51cd8ea8c54e5fc321055e3dbe524ddd295ef340"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. The gap's phase is awaiting-build once its only build came to nothing, and a replacement that never started isn't counted among its builds (rules/item.cljc). I did not open the Pipeline card in a browser. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
   "§app.project-overseer/sessions-list": {
     "by": "the user (Land)",
-    "at": "2026-12-19T01:10:40.989Z",
-    "commit": "bb07fbcc90fc6ebf593c22c9565284b4792741aa",
-    "recordSha": "77e33d180b7fe8f0ce8804b427e8e7b2df0b8ac6157ffc4b9e744727420a1d73",
-    "wordsSha256": "0783627c2146609b2116b4d258e0a56301056c717a04295591693bcfeb5b4122",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "8e8c738dc060f6e149123c9f83d5ee69ae4e906989b3dc3eb96608f3e3767900",
+    "wordsSha256": "7282d52c03a80fa385e86b3922155e8bd87beeb92dbe59378cfe3f54a0a0f997",
     "files": [
       {
         "path": "server/merge-queue-ui.integration.test.ts",
@@ -561,12 +821,12 @@
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "7b25c0fcbeed9b17d3fca96878d2ea8b90b93aa42ba7df5dfcccd30700ef1ca2"
+        "sha256": "83404b91754322a8e85279d6aab83748d2f416aaa24c3f23a4cc0050acf45884"
       },
       {
         "path": "src/components/BranchPopover.tsx",
         "state": "present",
-        "sha256": "595a292ce4bf1af2cc953d5f6b9f3e9a1f8745dd4301ddc65b8b4741dc46103e"
+        "sha256": "5e497a061289387e8a4ec18c81d14af139703bce9486de9f8db2b924c337e006"
       },
       {
         "path": "src/components/ProjectPage.tsx",
@@ -576,7 +836,7 @@
       {
         "path": "src/components/ProjectSessionsTab.tsx",
         "state": "present",
-        "sha256": "b9358635d102822a382a17356425186a6e01a4ddb73914cef69b8ba0c93fc6c1"
+        "sha256": "312feffe401f3bd537175ee30b191bbe326002720348105dfed22d561ce1d814"
       },
       {
         "path": "src/components/ProjectsView.tsx",
@@ -591,7 +851,7 @@
       {
         "path": "src/components/SessionList.tsx",
         "state": "present",
-        "sha256": "86cf604a1399ef0fd4a1334f0f619a85257a96bf5d59c855274d243845e6ad14"
+        "sha256": "fe67dab1f086b58e22ef993694cf551cc595bf1b28e9fed0155c7cb86a79a941"
       },
       {
         "path": "src/components/SessionRowMenu.tsx",
@@ -606,7 +866,7 @@
       {
         "path": "src/components/session-list.css",
         "state": "present",
-        "sha256": "cf890b08b7bbe3618b4de7c20606c311324d738c6cf966f4a6d728a17d2ce364"
+        "sha256": "fbdf88aac7d261d11e82812d019d347fe398527ce452f36255ca40a084f9acc9"
       },
       {
         "path": "src/lib/agents-board.ts",
@@ -616,7 +876,7 @@
       {
         "path": "src/lib/label-show-page.ts",
         "state": "present",
-        "sha256": "6a841c74209e5d1f2712e8aff5ef5591a4788f0abd2907b76218b8f7598863a9"
+        "sha256": "320836de7dda7acbf7595ac6bfb94a9a627dc389be2dabbfc90b292b72009430"
       },
       {
         "path": "src/lib/label-show-project-row.test.ts",
@@ -626,12 +886,12 @@
       {
         "path": "src/lib/project-sessions.test.ts",
         "state": "present",
-        "sha256": "036b042f03865d9a205be8a539a4241ec0a9b67d0d26334868fa157152c93f4d"
+        "sha256": "dee981f9d2d5b98ac48ba36f22c57e340a4d79893d60adb52e54779df91a7364"
       },
       {
         "path": "src/lib/project-sessions.ts",
         "state": "present",
-        "sha256": "720f71de9bd7096bba71846bbb1cba3616dee5d1fc48ee2952b1dc7be1bb04a3"
+        "sha256": "17c5a9ba3f29756e5edcd8b923faca0ec0c7e0bb85073bdd53615c7ca35d594d"
       },
       {
         "path": "src/lib/row-context.ts",
@@ -654,7 +914,7 @@
         "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
       }
     ],
-    "note": "Read a41c5ca6d: the shared board row and ProjectSessionsTab's reduced row pass quietEmpty from their label items, so neither says No branch beside a labels line. Per ui-builder: the project row test green."
+    "note": "Compared by reading with 9f5924252. recordedBranchState and sessionBranches keep an empty session with a missing or removed folder out of Landed, with its words unchanged, on the page's own word and beside the chat's (project-sessions.test.ts, gap-next-build.test.ts). Known gap, as on master: a session whose folder is missing or removed and whose branch still holds unlanded commits lists under Landed. I did not open the tab. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
   },
   "§app.project-overseer/settings": {
     "by": "the user (Land)",
@@ -918,15 +1178,15 @@
   },
   "§app.project-overseer/tools": {
     "by": "the user (Land)",
-    "at": "2026-12-23T08:19:13.238Z",
-    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
     "recordSha": "33ea89f1df2125010fe23bf0b760bc1a6226b8bfca753a8e76e1c9125e27e9e1",
-    "wordsSha256": "5601a0760b9a3411c0aa53779c4602aaed2447934bc3c6bf1a83ba7a29f0b882",
+    "wordsSha256": "0b29825f635802a8f91d159407ecf87b47e4a2b50cc840b3b8e5262ca8a2e9e8",
     "files": [
       {
         "path": "server/agent-loadouts.snapshot.json",
         "state": "present",
-        "sha256": "6e895808793869f472391cff446253eb560b71e2b14c9bda0a342b289ab10d07"
+        "sha256": "7a204d6ae5a6ab6956edb035f719e1db8194fb3527ce00479c24c738fd70849d"
       },
       {
         "path": "server/agent-loadouts.test.ts",
@@ -946,7 +1206,7 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
+        "sha256": "fd78f648e354395e77e34dc78783fdf9b24112f1de5122da2008e6d3aa8215fd"
       },
       {
         "path": "server/coding-default-profile.ts",
@@ -1036,7 +1296,7 @@
       {
         "path": "server/project-coding-runtime.test.ts",
         "state": "present",
-        "sha256": "3e0f9c6276c35633bbc2bcc3e5ff27729abe5c013b7ba8688f9984af4d93234a"
+        "sha256": "9961f5d75d3437b3e1f796bd362cca7f9214cd45f9d9105091bb3c1670123d87"
       },
       {
         "path": "server/project-overseer-prompt.md",
@@ -1056,12 +1316,12 @@
       {
         "path": "server/project-overseer-tools.test.ts",
         "state": "present",
-        "sha256": "0f9d02ff04712d2bb651e0d7e45927ef2abf262534cd03b8bd547dc8d1abb1af"
+        "sha256": "6eeb67c2875a635af3b62a26025f8db035dde040dc78656f550502df35de8229"
       },
       {
         "path": "server/project-overseer-tools.ts",
         "state": "present",
-        "sha256": "3cff9cf88432efb9d3a717e862f44e372eb49e75580d2acba14523f1df74dbcf"
+        "sha256": "6da3b1ceef47a20a9623dbbe2d6ccffe09464d8afe7dc3e775c6c9e335b6cb83"
       },
       {
         "path": "server/project-overseer.test.ts",
@@ -1071,7 +1331,7 @@
       {
         "path": "server/project-overseer.ts",
         "state": "present",
-        "sha256": "44025725b48fdd94da2a5fa0fc8e613a0fb7dd453af4348b718ac89151c8837a"
+        "sha256": "d19c54a8d33c311de20279b69b4e100ed05672f1df8303fd5b977413db86a350"
       },
       {
         "path": "server/project-services/engine.ts",
@@ -1096,7 +1356,7 @@
       {
         "path": "server/vendor/statecharts.js",
         "state": "present",
-        "sha256": "9a7973c7242f7d70a531dd22962d647006a5a0cd56d7e857cd800fc5becb8ca0"
+        "sha256": "effccd8f17cccf6df21a5f3465857a6846d4a248cdc3f6eac691ebb50920270d"
       },
       {
         "path": "statecharts/src/sova/statecharts/proj.cljc",
@@ -1104,6 +1364,6 @@
         "sha256": "37df5ed1be9726d6b8eb1c7db172c0605db152b8f87be0d8f39877021b5c2f77"
       }
     ],
-    "note": "Read at 3a3c8c544: the refusals of a named start in codingStartRefusal (server/coding-default-profile.ts) and codingMode in server/project-overseer.ts. By tests: project-overseer-tools.test.ts. Only the sentence on refused profiles was reviewed. Tests named were not rerun by me: the instance's test run returned their recorded passes on identical code (391 pass)."
+    "note": "Compared by reading with 9f5924252. buildState gives the words by whether git counted the commits, and project-overseer-tools.test.ts checks them exactly; unchanged since. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
   }
 }

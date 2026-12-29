@@ -40,7 +40,8 @@ except `sova token`, which exists to be read by its owner.
 
 The main listener answers a request when it presents the token as either this install's cookie
 or an `x-sova-token: <token>` header, or an installed extension's own key in that header
-(§app.extensions/backend-key; never as a cookie, and `403` on `/api/auth/*`), and refuses it
+(§app.extensions/backend-key; never as a cookie, and `403` on `/api/auth/*`), or, on that one extension's `/ext/<id>/api/…`
+alone and never for a socket, the pass a mode's tool holds for one call (§app.extensions/tool-address), and refuses it
 otherwise with `401`. The cookie is named
 per install, `sova_token_<8 hex>`, so two Sovas on one host name (the live one beside a hermetic
 one: cookies ignore ports) never overwrite each other's; it is `HttpOnly`, `SameSite=Strict`,
@@ -219,7 +220,8 @@ Every caller keeps working with no new step for the person:
 - **Extension UIs** served at `/ext` are the same origin as the app and ride the same cookie.
 - **Extension backends** never see it: a request proxied to one loses every `sova_token_*`
   cookie, `x-sova-token`, a chat's key in `x-sova-caller`, the Overseer's sender mark
-  `x-sova-overseer` and its card header `x-sova-overseer-card`, and an `Authorization` that carries
+  `x-sova-overseer` and its card header `x-sova-overseer-card`, a card's own marks `x-sova-card-sender` and
+  `x-sova-card-run`, any `x-sova-asker` it came with (§app.extensions/asker), and an `Authorization` that carries
   the token, while its other cookies and headers (an extension's own `Authorization` included,
   unless it carries an extension's key) pass through. A backend that calls this server back sends
   its own key (§app.extensions/backend-key), and every such call is recorded as its extension's;
@@ -262,8 +264,8 @@ Every caller keeps working with no new step for the person:
 
 ## §app.access/your-click — What only your own click passes
 
-Twenty-five approvals are listed here. Twenty-four pass only on what Sova takes for the person's own click
-in its page on this machine; the twenty-fifth, choosing where links open, is a narrower door that a
+Twenty-eight approvals are listed here. All but one pass only on what Sova takes for the person's own click
+in its page on this machine; the other, choosing where links open, is a narrower door that a
 script holding the operator token passes too (**Where links open**, below). Both hold but for what
 the Overseer keeps, a schedule and a session share on another computer (§app.access/other-roads). Each one lets
 something act later without asking, so the ordinary roads of a chat, a script (but at that narrower
@@ -292,23 +294,25 @@ every chat.
 | Starting a setup chat for public links | `POST /api/public-links/setup-chat` | **Set Up With a Chat** in an option's setup help in Settings → Public links (§mesh.tunnel/setup-chat) |
 | Choosing where links open (a narrower door) | `PUT /api/public-links`, `DELETE /api/public-links/candidate`, and `POST /api/public-links/verify` while a new address waits for its Verify | The **Where links open** list and its fields in Settings → Public links, and **Verify Address** and **Cancel** on its Waiting for verification banner (§mesh.public/setting, §mesh.public/where-links-open) |
 | Adding or changing an extension | `POST /api/extensions/inspect`, `/install`, `/:id/approve`, `/:id/folder`, `/:id/on`, `/:id/off`, `/:id/program`, `DELETE /api/extensions/:id` | Settings → Extensions |
-| Letting an extension link computers without asking | `POST /api/extensions/:id/link-trust`, on or off | **Let {name} link computers without asking** on its row in Settings → Extensions (§mesh.lan/proposal-trust) |
+| Letting an edit through that an extension refused, and an extension's say over edits | `POST /api/extensions/edit-refusals/:id/allow`; `POST /api/extensions/:id/edits`, on or off | **Allow Once** on the refused edit in the chat; **Let {name} refuse edits** on its row in Settings → Extensions (§app.extensions/edit-refused) |
+| Letting an extension link computers without asking | `POST /api/extensions/:id/link-trust`, on or off | **Let {name} link computers without asking** on its row (§mesh.lan/proposal-trust) |
+| Turning an extension's development mode on or off | `POST /api/extensions/:id/dev`, or with `/install`, `/:id/approve` | **Development mode** on its row or review (§app.extensions/dev-mode) |
 | A design run's brief | `POST /api/design/runs/:run/brief/start`, and `/brief/edit`, `/brief/answers`, `/brief/conflict`, `/brief/link`, `/brief/image` and `/brief/not-this-screen` | **Start**, **Edit**, **Go With Recommendations** or **Send Answers**, **Keep My Prompt** or **Rewrite It**, a link's use, an image's Use tick, and **Not This Screen**, on the Lookbook's brief (§chat.design-mode/brief-start, §chat.design-mode/brief-layers, §chat.design-mode/brief-questions, §chat.design-mode/link-modes, §chat.design-mode/brief-images) |
-| Answering a Lookbook Creative Director's question | `POST /api/design/coordinator/answer`, and a message to it that carries images (`POST /api/design/coordinator/message`) | The question on the Creative Director's card: starting or stopping a copy, opening a site, a sign-in or more than 12 designs in a turn; and images pasted into its box (§chat.design-mode/project-reach, §chat.design-mode/sites, §chat.design-mode/own-images) |
+| Answering a Lookbook Creative Director's question | `POST /api/design/coordinator/answer`, and a message to it or to a design that carries images (`POST /api/design/coordinator/message`, `POST /api/design/:label/message`) | The question on the Creative Director's card: starting or stopping a copy, opening a site, a sign-in or more than 12 designs in a turn; and images attached in its box or a design's (§chat.design-mode/project-reach, §chat.design-mode/sites, §chat.design-mode/own-images) |
 | A chat's design images | `POST /api/design/assets/own`, `POST /api/design/assets/signed-in-consent`, `PATCH /api/design/images/:name`, `POST /api/design/images/:name/describe` | Bringing your own image in, the yes to capturing a signed-in page, an image's kind or note, and **Describe Again**, on the Lookbook card (§chat.design-mode/own-images, §chat.design-mode/link-sign-in, §chat.design-mode/brief-images) |
 | A playbook run's Start, and its defaults | `POST /api/playbook-runs/:run/start`, `/defaults` | **Start**, **Save as My Defaults** on its card (§chat.playbooks/start) |
 | Linking a computer an extension proposed, or giving it more access | `POST /api/mesh/proposals/:id/confirm` and `/decline` | **Link Computer**, **Give Access** or **Decline** in Sova's own dialog (§mesh.lan/proposal-dialog) |
 | Landing a branch, answering the merge queue, and taking a branch off it | every merge verb on the user's route but the reads and `merge.try` (`merge.add`, `merge.answer`, `merge.cancel`, pause, resume, Start Fresh, clear, setup, and the merge thread's `merge.restart`, `merge.test` and `merge.names`…: `POST /api/project-services/merge.*` and the queue's own routes), the Overseer's coding-worktree Merge (`POST /api/projects/:pid/overseer/worktrees/merge`) and Merge Branch on a proposed run (`POST /api/projects/:pid/runtime/merge`) | **Land**, **Land All** and **Land All in Order** (a chat's Worktrees modal and session pane), a decision's answers (Accept, Land Anyway, Try Again, Land) and **Remove from Queue** or **Cancel**, on the branch's card, its Worktrees rows, the Merge Queue tab or the landing bar; or the person's own words in the branch's chat ("land it", §chat.worktrees/land-own-word, and an answer sent from its message box, §chat.merge-queue/decision); **Merge Branch** on the project page's coding worktree rows and on a proposed run |
 
 - **Who is refused.** A request with the Overseer's sender mark, a chat's key, the token in a header
-  (a script, a chat's terminal, a tool), an extension's key, a mesh peer, or a request with no mark
-  at all, such as a transcript card's or an offer's button: 403, and nothing changes, but for what
-  the Overseer keeps, a schedule and a session share on another computer (§app.access/other-roads). The page has to
+  (a script, a terminal, a tool), an extension's key, a mesh peer, or a request with no mark
+  at all, such as a transcript card's or an offer's button: 403, and nothing changes, but for the
+  exceptions above. The page has to
   show itself, by the install's cookie on the main listener, so a new caller is refused until it is
   shown to be the page. This is the test a project mode's hooks already pass
   (§chat.mode-menu/project-mode-hooks). A mesh peer is known only by the peer listener. The relay
   header proves nothing on the main listener: a request carrying it is judged by what else it shows,
-  so a chat's key with it is a chat, whose card click is refused and whose turns aren't attended.
+  so a chat's key with it is a chat: its card click is refused, its turns aren't attended.
 - **Where links open.** `PUT /api/public-links` is refused by caller classification only, and so
   are Cancel of a new address waiting for its Verify and that Verify, whose pass moves every link
   (§mesh.public/setting); a Verify with nothing waiting is no approval. The
@@ -317,16 +321,15 @@ every chat.
   `docs/public-links.md` and the mesh lab do. Its **Turn On** (`POST /api/public-links/turn-on`) stays a
   strict your-click door, so a script can choose a route but opens no Free tunnel before the
   person's click (§mesh.tunnel/turn-on).
-- **Each refusal says where to click,** in the words of §design.copy-deck/your-click, so a chat can
-  tell the person what to do.
+- **Each refusal says where to click,** in the words of §design.copy-deck/your-click, for a chat to pass on.
 - **Only the widening closes.** Turning a power Off, raising a sandbox, turning a mode off, turning
   on a mode at a version already approved, and turning a card owner's trust off stay open to whoever
   could do them, but for what an extension's key is refused (§app.extensions/not-you). So
   `session.sandbox.set` and `project.overseer.settings.set` stay commands, and answer a lowering or
   a power turned On with this refusal (§app.commands/catalogue). Extensions are the exception: Turn
-  Off, Remove and turning off **Let {name} link computers without asking** stay at the page too, as everything that changes an MCP server does
-  (§app.mcp/reads), so a misled chat can't quietly turn one off. The agents' CPU ceiling is another:
-  tightening it stays at the page too, so a misled chat can't slow every agent. **Stop Trusting** a
+  Off, Remove and turning off **Let {name} link computers without asking** or development mode stay at the page too, as every change to an MCP server does
+  (§app.mcp/reads), so a misled chat can't quietly turn one off, and so does tightening the
+  agents' CPU ceiling, or it could slow every agent. **Stop Trusting** a
   network only narrows, so it stays open to whoever can reach that local-only route
   (§app.access/networks). Turning a public link off stays open to chats too: revoking a
   session share's recipient, Stop sharing, and a preview's Turn Off. The agents' own preview
@@ -401,13 +404,13 @@ roads, and the written exceptions.
   still turn a Project Overseer power On (§app.overseer/org-project-overseers).
 - **Another computer.** A schedule on another of your computers can be approved from this page, a chat
   that computer holds can be shared from it (a new share, a person or Anyone added, a relink, Update,
-  Extend and an edit of the share, §app.session-share/link), and an
+  Extend and an edit of the share, §app.session-share/link), a card there answered (§chat.transcript-cards/answering), and an
   Apply of that computer's own Sova pressed here, with proof of your click carried across the link between the computers. This computer mints the proof
   only for its own page's click, one time, for that computer and that exact request. It lasts 60 seconds,
   kept in memory, and the first check spends it: the other computer asks over the peer link
   (`POST /api/peer/click-proof`, need `hello`). Any caller on another computer whose proof fails or is
   missing gets the door's own refusal, a schedule's and a share's saying to try again: a fresh click gets a
-  fresh proof. Turning a share's link off needs no proof. A preview link is this computer's own page's alone:
+  fresh proof. A card's answer is refused so only when its proof fails; with none it is a script's, not yours. Turning a share's link off needs no proof. A preview link is this computer's own page's alone:
   another computer's request to make or extend one answers 404.
   Anything else that belongs to another of your computers is approved on that computer's own page: a
   click here reaches it as a mesh peer, and is refused like one. The refusal says so.

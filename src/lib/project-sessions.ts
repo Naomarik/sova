@@ -2,6 +2,7 @@
 // (Needs you, Working, Ready to land, Idle, Old, Landed), each row saying its branches' landing state in words.
 // Pure: no Solid, no DOM, so the rules run under the unit runner.
 
+import type { BranchCaution } from "../../shared/ready-asks";
 import type { AttentionDigest, SessionSummary } from "../../shared/protocol";
 import type { CodingRow } from "./coding-worktrees";
 import { LANDED_KEYS, ordinal, queueRow, type QueueRow, type QueueRowInput } from "./merge-queue";
@@ -153,8 +154,8 @@ export interface BranchState {
   tone: BranchTone;
   /** Stuck: what holds it ("Needs a fix: the last check failed"); held: what holds it ("2 uncommitted files."). */
   why?: string;
-  /** Ready: its chat's failing check reading, which no longer holds it: a caution line, repeated in Land's confirm. */
-  caution?: string;
+  /** Ready: what is said beside the word and holds nothing (lib/ready-mark cautionsOf), repeated in Land's confirm. */
+  cautions?: BranchCaution[];
   /** Ready: the promises its files carry that were checked before it, one line more in Land's confirm (§chat.composer/land-confirm). */
   spec?: string;
   /** Landed: when, ISO, when known. */
@@ -178,7 +179,7 @@ export function branchStateOf(branch: string, row: QueueRow, extra: { position?:
     const land = row.action === "land" && extra.worktree ? { land: { worktree: extra.worktree, ...(extra.commit ? { commit: extra.commit } : {}), ...(extra.target ? { target: extra.target } : {}) } } : {};
     // Where the queue doesn't serve the repo (unlisted, not set up, switched off) a marked branch reads Done, never
     // Ready to land: nothing there lands through a queue.
-    return { branch, stage: "ready", word: row.label, tone: "success", ...land, ...(row.mark?.caution ? { caution: row.mark.caution } : {}), ...(row.mark?.spec ? { spec: row.mark.spec } : {}) };
+    return { branch, stage: "ready", word: row.label, tone: "success", ...land, ...(row.mark?.cautions ? { cautions: row.mark.cautions } : {}), ...(row.mark?.spec ? { spec: row.mark.spec } : {}) };
   }
   // Marked done, one named thing holds it: its own words, never In progress or Not marked done.
   if (k === "marked-held" || k === "checking-docs") {
@@ -210,6 +211,10 @@ export interface RecordedBranch {
   target?: string | null;
   dirty?: boolean;
   ahead?: number;
+  /** Git couldn't count them: `ahead` 0 is no count. */
+  uncounted?: true;
+  /** Git's word that it has no commit of its own (CodingWorktree.noCommits). */
+  noCommits?: true;
 }
 
 export function recordedBranchState(r: RecordedBranch, queued: BranchState | null): BranchState {
@@ -218,10 +223,13 @@ export function recordedBranchState(r: RecordedBranch, queued: BranchState | nul
   // true of a branch with no commit of its own that took the target's newest commits.
   if (r.mergedAt) return { branch: r.branch, stage: "landed", word: "Landed", tone: "success", landedAt: r.mergedAt };
   if (r.merged || r.state === "merged") return { branch: r.branch, stage: "done", word: r.target ? `Already in ${r.target}` : "Already in its target", tone: "muted" };
-  if (r.state === "removed") return { branch: r.branch, stage: "done", word: "Removed", tone: "muted" };
-  if (r.state === "missing") return { branch: r.branch, stage: "done", word: "Worktree folder missing", tone: "muted" };
+  // Its folder gone, it is finished, unless it never had a commit of its own: nothing landed, so it never goes under Landed.
+  const gone = r.noCommits ? "other" : "done";
+  if (r.state === "removed") return { branch: r.branch, stage: gone, word: "Removed", tone: "muted" };
+  if (r.state === "missing") return { branch: r.branch, stage: gone, word: "Worktree folder missing", tone: "muted" };
   if (r.dirty) return { branch: r.branch, stage: "other", word: "Uncommitted changes", tone: "muted" };
-  if (r.ahead === 0) return { branch: r.branch, stage: "other", word: "No commits yet", tone: "muted" };
+  if (r.ahead === 0 && !r.uncounted) return { branch: r.branch, stage: "other", word: "No commits yet", tone: "muted" };
+  if (r.uncounted) return { branch: r.branch, stage: "other", word: "Git can't read its branch", tone: "muted" };
   if (r.state === undefined || r.ahead === undefined) return { branch: r.branch, stage: "other", word: "Reading its branch", tone: "muted" };
   return { branch: r.branch, stage: "other", word: `${r.ahead} ${r.ahead === 1 ? "commit" : "commits"} ahead`, tone: "muted" };
 }
@@ -243,7 +251,7 @@ export interface QueueExtra {
  * landing time).
  */
 export function sessionBranches(
-  row: Pick<CodingRow, "branch"> & Partial<Pick<CodingRow, "state" | "merged" | "mergedAt" | "target" | "dirty" | "ahead" | "head" | "worktree">>,
+  row: Pick<CodingRow, "branch"> & Partial<Pick<CodingRow, "state" | "merged" | "mergedAt" | "target" | "dirty" | "ahead" | "head" | "worktree" | "uncounted" | "noCommits">>,
   s: Pick<SessionSummary, "branches" | "readiness"> | undefined,
   queueOf: (branch: string) => (QueueExtra & { row?: QueueRow }) | undefined,
 ): BranchState[] {
@@ -260,10 +268,12 @@ export function sessionBranches(
     });
   });
   // The chat's own reading of the branch is there: the recorded one says nothing more.
+  // It can't tell a gone worktree's empty branch from one with work, which the project's read can.
+  if (row.noCommits) for (const b of tracked) if (b.branch === row.branch && b.stage === "done") b.stage = "other";
   if (!row.branch || inputs.some((w) => w.branch === row.branch)) return tracked;
   const q = queueOf(row.branch);
   const queued = q?.row ? branchStateOf(row.branch, q.row, { position: q.position, landedAt: q.landedAt ?? row.mergedAt, worktree: row.worktree ?? undefined, commit: row.head }) : null;
-  return [recordedBranchState({ branch: row.branch, state: row.state, merged: row.merged, mergedAt: row.mergedAt, target: row.target, dirty: row.dirty, ahead: row.ahead }, queued), ...tracked];
+  return [recordedBranchState({ branch: row.branch, state: row.state, merged: row.merged, mergedAt: row.mergedAt, target: row.target, dirty: row.dirty, ahead: row.ahead, uncounted: row.uncounted, noCommits: row.noCommits }, queued), ...tracked];
 }
 
 /** The ids of the sessions the sidebar's Needs you lists (§app.session-list/needs-you), among `sessions`. */

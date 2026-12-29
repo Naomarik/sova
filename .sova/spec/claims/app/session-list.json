@@ -416,7 +416,9 @@
       "server/overseer-search-index.test.ts",
       "server/archived-sessions.ts",
       "server/drafts.ts",
-      "server/archive-compress/at-archive.test.ts"
+      "server/archive-compress/at-archive.test.ts",
+      "server/session-file-route.ts",
+      "server/session-file-route.test.ts"
     ],
     "requires": [
       "§app.session-list/archive-compression",
@@ -571,6 +573,7 @@
       "src/lib/archived-rows.ts",
       "src/lib/list-top-filter.test.ts",
       "src/lib/list-top-page.ts",
+      "server/sidebar-archive-toggle.integration.test.ts",
       "server/list-top-browser.integration.test.ts"
     ]
   },
@@ -800,6 +803,7 @@
     "evidence": "verified",
     "code": [
       "src/App.tsx",
+      "server/sidebar-archive-toggle.integration.test.ts",
       "src/lib/list-reads.ts",
       "src/lib/list-reads.test.ts",
       "src/lib/archived-rows.ts",
@@ -808,6 +812,7 @@
       "src/lib/list-rows.test.ts",
       "src/lib/api.ts",
       "src/lib/session-feed.ts",
+      "src/lib/session-feed.browser.test.ts",
       "src/components/Sidebar.tsx",
       "src/lib/home-sessions.ts",
       "src/lib/home-sessions.test.ts",
@@ -820,8 +825,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-06T16:31Z",
-      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+      "at": "2026-12-24T17:06Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     }
   },
   "§app.session-list/listing-reuse": {
@@ -1037,6 +1042,7 @@
       "src/lib/home-sessions.test.ts",
       "src/components/Groups.tsx",
       "src/components/Sidebar.tsx",
+      "server/sidebar-archive-toggle.integration.test.ts",
       "server/worker-sessions.ts",
       "src/lib/project-region.ts",
       "src/lib/queue-chats.test.ts",
@@ -1044,7 +1050,9 @@
       "src/lib/needs-you.test.ts",
       "server/sessions-index.ts",
       "server/scratch-delete.test.ts",
-      "src/lib/new-session.ts"
+      "src/lib/new-session.ts",
+      "shared/quiet-chats.ts",
+      "server/quiet-chats-sites.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -1125,6 +1133,7 @@
       "src/lib/recent.ts",
       "server/sessions-index.ts",
       "src/lib/regions.test.ts",
+      "server/sidebar-archive-toggle.integration.test.ts",
       "server/index.ts",
       "server/app.ts",
       "src/lib/session-actions.ts",
@@ -1154,9 +1163,24 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T14:32Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
-    }
+      "at": "2026-12-24T16:36Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
+    },
+    "decisions": [
+      {
+        "id": "dec_b7781173-01dc-4968-a5dd-f8da5c43cad9",
+        "ask": "Should the Archive start closed even when Folders has nothing in it?",
+        "chosenOption": "Start closed",
+        "recommendation": "Start closed",
+        "rationale": "It behaves like every other section, and the Folders note already points to the Archive.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-24T16:34:28.041Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Start closed"
+      }
+    ]
   },
   "§app.session-list/row-menu": {
     "kind": "behavior",
@@ -1284,6 +1308,7 @@
     "evidence": "reviewed",
     "code": [
       "src/components/Sidebar.tsx",
+      "server/sidebar-archive-toggle.integration.test.ts",
       "src/lib/signals.ts",
       "src/lib/org-region.ts",
       "src/design/base.css",
@@ -1294,9 +1319,9 @@
       "src/lib/format.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-25T22:30Z",
-      "source": "pi-session:777149c4-3887-4782-8c20-99e67344e685#fcb0ec8f"
+      "by": "user",
+      "at": "2026-12-24T17:06Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     }
   },
   "§app.session-list/session-titles": {
@@ -1350,6 +1375,7 @@
     "evidence": "verified",
     "code": [
       "src/components/Sidebar.tsx",
+      "server/sidebar-archive-toggle.integration.test.ts",
       "server/index.ts",
       "server/app.ts",
       "shared/protocol.ts",
@@ -1359,8 +1385,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-06T16:31Z",
-      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+      "at": "2026-12-24T16:36Z",
+      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
     }
   },
   "§app.session-list/tokens": {

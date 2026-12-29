@@ -1,4 +1,194 @@
 {
+  "§app.owner-page/content": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T18:06:14.126Z",
+    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "recordSha": "c0ea377e9c888c2f252de1d903aaf56290b3e042cb3732626ca2268804a1aa94",
+    "wordsSha256": "229d056bcd54ec5fb925920c7b51873bc57f327df52240b384aaccafd2a100cb",
+    "files": [
+      {
+        "path": "server/org-routes.ts",
+        "state": "present",
+        "sha256": "7c7dfa4211654f5c10a636dfade2565cd65adff04754d7333833a0b50fd7e8de"
+      },
+      {
+        "path": "server/owner-answer.test.ts",
+        "state": "present",
+        "sha256": "4140f3dd1ebfb917291f39c9ecc6a2c095849749b0db25825fd2a094e28bacb1"
+      },
+      {
+        "path": "server/owner-answer.ts",
+        "state": "present",
+        "sha256": "a3bcb87722df38482313e30bc0bbaecc7208c82fcb4422915533f90eff39e25c"
+      },
+      {
+        "path": "server/owner-page-built.test.ts",
+        "state": "present",
+        "sha256": "69b034f787054d0acefab85e3a5350df814852c06f4b0e9aa12131f0b9da0a1a"
+      },
+      {
+        "path": "server/owner-page-tabs.integration.test.ts",
+        "state": "present",
+        "sha256": "cef4e6dbb934f66357eb00400cae56fa8dcbe675c3392d034d0e526eca640a21"
+      },
+      {
+        "path": "server/owner-page.integration.test.ts",
+        "state": "present",
+        "sha256": "b343736c94cad0ec623327bd7f3b3195484be0d4de5088db5f5cce7f59e04107"
+      },
+      {
+        "path": "server/owner-page.test.ts",
+        "state": "present",
+        "sha256": "11d20c95361e77006c2b4f0c4d74bbc229e119a5280bfa63f0e6f3dc0a143687"
+      },
+      {
+        "path": "server/owner-page.ts",
+        "state": "present",
+        "sha256": "80014de19c5d3d34c4177d951302569d70bbed24af9f1d11caf6e2b0f32c97ce"
+      },
+      {
+        "path": "server/project-assistant.ts",
+        "state": "present",
+        "sha256": "c56d8506f40d8fa5a07edc216776ba1003ce6478bdcb6e401d73bd2c4d111f92"
+      },
+      {
+        "path": "server/share/edge.ts",
+        "state": "present",
+        "sha256": "679185540145b8ebe9ff9d40dae20cf564d69af3667d404a249bf26e4556c5e5"
+      },
+      {
+        "path": "server/share/routes.ts",
+        "state": "present",
+        "sha256": "131a09225d9cd2e09167693f79b72f8d73f5ea5b001f9a4e098ac7a4f41a87c6"
+      },
+      {
+        "path": "server/tour-routes.ts",
+        "state": "present",
+        "sha256": "8a5898eb6ff4c8534c7abc53cbb2370d8574b41277f2fad9b15ebee2917a4ace"
+      },
+      {
+        "path": "server/tours/bindings-routes.test.ts",
+        "state": "present",
+        "sha256": "c5692cf05db5e8a4859b6fd0060d3c2bbd5a289064c0be97b6c64a0fea7cf95c"
+      },
+      {
+        "path": "server/tours/bindings-routes.ts",
+        "state": "present",
+        "sha256": "b35fb02788de60a938711ae6ffbb964d910844e16fdc30207929350c4967bbf8"
+      },
+      {
+        "path": "server/tours/bindings-scope.ts",
+        "state": "present",
+        "sha256": "65bdd6290c17079896a559ae9e9ab398e8d9b44cd1965a99d20e9b6f487e3453"
+      },
+      {
+        "path": "server/tours/public-view.ts",
+        "state": "present",
+        "sha256": "7c884e88ea38f23bf832b7be675b9808d4e691da62c69808a63397782a9cb3dd"
+      },
+      {
+        "path": "shared/owner.ts",
+        "state": "present",
+        "sha256": "833f44126e432b91dc4c3cfade89c194f4d5779a73363a699ee59a76eb845d8b"
+      },
+      {
+        "path": "src/components/OwnerCard.tsx",
+        "state": "present",
+        "sha256": "e11ba9bb8701f659038089f6c3d49d15a91ec22ae05c45c46136a73488f05b04"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      },
+      {
+        "path": "src/lib/owner-abilities.ts",
+        "state": "present",
+        "sha256": "09c34fb2dd9da684d56fe7e42d24d41f0b39f865c3a69f4f74cb6eec925005c2"
+      },
+      {
+        "path": "src/lib/owner-seen.test.ts",
+        "state": "present",
+        "sha256": "47d469cbcfb74a7f8b2674555c8868fbd8e98821f6c49be58819e053b8d27973"
+      },
+      {
+        "path": "src/lib/owner-seen.ts",
+        "state": "present",
+        "sha256": "ed5f6cc2c49f1b5832415974e756058a482551c7cff3d1afb415086cce691019"
+      },
+      {
+        "path": "src/lib/owner-words.test.ts",
+        "state": "present",
+        "sha256": "486bd596e78300082ef99aba6e6aef52d296be32e131e599ca2bd31e4de02e03"
+      },
+      {
+        "path": "src/lib/owner-words.ts",
+        "state": "present",
+        "sha256": "a10f0c81926c8bf6f12029c9f776b8a7e305baa7fbc9603ef32d4b984cb25a5f"
+      },
+      {
+        "path": "src/lib/paged.test.ts",
+        "state": "present",
+        "sha256": "dbdf442f38ed5b27e01e5493666928f77c54914cc46bd04fc2f3bb8256225307"
+      },
+      {
+        "path": "src/lib/paged.ts",
+        "state": "present",
+        "sha256": "12232f8ae581717f5b8357e5f3b07fd8428af93f888e7eaec5916d085bee2f1b"
+      },
+      {
+        "path": "src/lib/share-follow.test.ts",
+        "state": "present",
+        "sha256": "a655ffacadf63639470bcedeb0c11f5df6950152ae1e54dc92c204b5b98040bb"
+      },
+      {
+        "path": "src/lib/share-follow.ts",
+        "state": "present",
+        "sha256": "32cbd63370e253c76e4184c4af7990a62e77cf6bb30e0a3470797f9f90cba18f"
+      },
+      {
+        "path": "src/share/OwnerApp.tsx",
+        "state": "present",
+        "sha256": "5c90ed5e57a6661af1944f7538c23cf486fb9084db8bf38959173aa1a2176e7d"
+      },
+      {
+        "path": "src/share/assistant-view.tsx",
+        "state": "present",
+        "sha256": "bfb828487363e3042518b0598bc8ee9896100987002715e4ef94ed8e1b7387c9"
+      },
+      {
+        "path": "src/share/brand.tsx",
+        "state": "present",
+        "sha256": "d47c42cb69bc6a8da11b526b88533c4143b4afadbbfc48ef25ed3c149b984807"
+      },
+      {
+        "path": "src/share/load-older.ts",
+        "state": "present",
+        "sha256": "131ead3c58d64d4859a81773457a4616e6eb853c1bf4dd93e43b43c3078fd315"
+      },
+      {
+        "path": "src/share/owner-view.tsx",
+        "state": "present",
+        "sha256": "330114939d18b2cce3eaca607da25a6bdca8844b7eba5361ed69ac1e3d2b0d90"
+      },
+      {
+        "path": "src/share/owner.css",
+        "state": "present",
+        "sha256": "35d813b0b600e45dbcb5f9b40819c77dad2d99feff1c4680b7f4a82aac23a2cf"
+      },
+      {
+        "path": "src/share/thread.tsx",
+        "state": "present",
+        "sha256": "451404302ce80da4721214ba838b8783d0e54358e825c36237173a4062129e0e"
+      },
+      {
+        "path": "src/share/versions.tsx",
+        "state": "present",
+        "sha256": "e24adfc8e5d2bbab5ded35a807be55307a353dfdab669315f4b2531c078b31ff"
+      }
+    ],
+    "note": "Compared by reading with 9f5924252. builtCounts takes git's answer while the branch exists and the record only without it, and keeps every reading for its minute, failed and killed ones too. owner-page-built.test.ts counts git's runs: none more in the minute, right just after it. That test uses a reported failure; a killed one was read, not tested. Known and as on master: several requests arriving at once can each read git before the first answer is kept (by reading). Not verified: the in-progress count for an empty branch, and the page in a browser. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+  },
   "§app.owner-page/controls": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",

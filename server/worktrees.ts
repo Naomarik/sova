@@ -30,6 +30,7 @@ import { readFile, stat } from "node:fs/promises";
 import { builtinModules } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
+import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
 import { readWorkerManifests, WORKER_MANIFEST_ENTRY_TYPE } from "../pi-config/extensions/subagents/worker-transcript.ts";
 import type { SessionWorktrees, WorktreeStatus, WorktreesInsight } from "../shared/protocol";
 import { headerOf } from "./harness/pi/reader";
@@ -84,6 +85,9 @@ export const execGit: GitRunner = (args, opts) =>
       },
     );
   });
+
+/** A runner in the shape the worktrees extension's own modules take. */
+export const gitRunOf = (git: GitRunner) => (args: string[], cwd: string): Promise<{ code: number; stdout: string }> => git(args, { cwd }).then((r) => ({ code: r.code ?? NO_ANSWER, stdout: r.stdout }));
 
 /** The first line of git's complaint, for `error`. */
 /** How many paths `git status --porcelain` lists, and the first three (a rename's new name). */
@@ -539,6 +543,18 @@ export function linkedCheckoutOf(dir: string): string | null {
   }
 }
 
+/** A checkout's common git dir (where its branches' reflogs are), read without Git; undefined when it can't be named. */
+export function commonDirOfTree(dir: string): string | undefined {
+  const layout = plainLayout(dir);
+  return layout && layout !== "gone" ? layout.commonDir : undefined;
+}
+
+/** A checkout's own git dir (a linked worktree's HEAD and its log are there), read without Git. */
+export function gitDirOfTree(dir: string): string | undefined {
+  const layout = plainLayout(dir);
+  return layout && layout !== "gone" ? layout.gitDir : undefined;
+}
+
 /** A worktree's index, HEAD and branch ref as stat stamps, read without Git: any commit, add,
  * checkout or branch switch there changes it (§app/idle-git-cache). "gone" for a missing folder;
  * null when its Git layout can't be named. */
@@ -592,8 +608,9 @@ function readGitInputsStamp(dir: string, baseBranch?: string): string | null {
 
 /** Every ref of the repository at `dir` (HEAD, its loose refs, packed-refs) as one token read without Git: a branch
  * created, moved or deleted changes it. null when refs can't be proven that way (a reftable, included configuration,
- * an inventory too large, a folder gone or not a checkout): ask Git. */
-export function repoRefsToken(dir: string): string | null {
+ * an inventory too large, a folder gone or not a checkout): ask Git. `together`: as gitInputsStamp's. */
+export function repoRefsToken(dir: string, together?: Map<string, unknown>): string | null {
+  if (together) return withSharedTokens(together, () => repoRefsToken(dir));
   const layout = plainLayout(dir);
   if (!layout || layout === "gone") return null;
   return refsToken(layout, true);
@@ -999,7 +1016,7 @@ export class WorktreeInsights {
   /**
    * Everything a readiness check of this worktree rests on that can move without a session moving,
    * as stat stamps read without Git (§app/idle-git-cache, idle sessions): its index, HEAD and branch
-   * ref; the base branch's refs; the configuration and attribute files; and the code of the merge
+   * ref; its branch's reflog (which expires with no ref moving); the base branch's refs; the configuration and attribute files; and the code of the merge
    * drivers its last check found. "gone" for a missing folder. null when it can't be named: the
    * folder isn't a worktree, its refs are in a reftable, or no check has read its drivers yet.
    * An uncommitted edit leaves it as it is (the dirty reading's business). `together` is a map a
@@ -1025,7 +1042,9 @@ export class WorktreeInsights {
       const setup = [join(layout.commonDir, "config"), join(layout.gitDir, "config.worktree"), ...globalConfigs(), join(layout.commonDir, "info/attributes"), join(layout.commonDir, "info/grafts"), join(layout.commonDir, "shallow"), join(layout.commonDir, "refs/replace"), xdgAttributes(), "/etc/gitattributes"];
       const drivers = driverStamp(known.commands, layout.top, this.execPath);
       if (drivers === null) return null;
-      return [tree, origin ?? "", ...refs.map(statStamp), ...setup.map(statStamp), drivers].join("\0");
+      const branch = /^ref: (refs\/heads\/[^\r\n]+)/.exec(readFileSync(join(layout.gitDir, "HEAD"), "utf8"))?.[1];
+      const reflog = branch ? refStat(join(layout.commonDir, "logs", branch)) : "";
+      return [tree, reflog, origin ?? "", ...refs.map(statStamp), ...setup.map(statStamp), drivers].join("\0");
     } catch { return null; }
   }
 

@@ -79,6 +79,9 @@ export const setParentChats = (fn: (chatId: string) => string | undefined): void
   parentChatOf = fn;
 };
 
+/** Whether a chat is another chat's helper or team member. */
+export const isHelperChat = (chatId: string): boolean => parentChatOf(chatId) !== undefined;
+
 /** Who started the chat at the top of `chatId`'s worker chain, if recorded; throws as startedByOf does. */
 export function topStarterOf(chatId: string, parentOf: (id: string) => string | undefined = parentChatOf): StartedBy | null {
   let root = chatId;

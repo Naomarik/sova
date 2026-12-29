@@ -34,6 +34,22 @@
     },
     {
       "order": 2,
+      "id": "models.instructions",
+      "index": "- models.instructions: Model instructions. Grant: It changes what chats and workers on a model are told. Spreads by sync.",
+      "reference": "Model instructions (models.instructions): The person's own standing instructions for a model: Main chat for the chats they talk to on it, Workers for the subagents and team members that run on it.\nWhere: ~s/model-instructions.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Models (Instructions).\nPropose: {setting: \"sova\", id: \"models.instructions\", value: {models: {\"provider/modelId\": {main?: text, subagents?: text}}}, only the models and texts that change: each at most 8,000 characters, \"\" removes one, and what is left out stays as it is}\nNeeds the person's approval: It changes what chats and workers on a model are told.\nShows: open chats' next turn; workers started or resumed after.\nSpreads: to the person's other computers, when sync is on.",
+      "entry": {
+        "label": "Model instructions",
+        "file": "~s/model-instructions.json",
+        "summary": "The person's own standing instructions for a model: Main chat for the chats they talk to on it, Workers for the subagents and team members that run on it.",
+        "value": "{models: {\"provider/modelId\": {main?: text, subagents?: text}}}, only the models and texts that change: each at most 8,000 characters, \"\" removes one, and what is left out stays as it is",
+        "grant": "It changes what chats and workers on a model are told.",
+        "sync": "settings:sova/model-instructions.json",
+        "live": "open chats' next turn; workers started or resumed after",
+        "screen": "Settings → Models (Instructions)"
+      }
+    },
+    {
+      "order": 3,
       "id": "models.default",
       "index": "- models.default: What new chats start on. Spreads by sync.",
       "reference": "What new chats start on (models.default): The model and thinking level of a new chat.\nWhere: ~s/defaults.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the model menu of a chat with no messages yet.\nPropose: {setting: \"sova\", id: \"models.default\", value: {model?: \"provider/model\", thinking?: level}}\nNeeds the person's approval: never\nShows: next new chat.\nSpreads: to the person's other computers, when sync is on.",
@@ -49,7 +65,7 @@
       }
     },
     {
-      "order": 3,
+      "order": 4,
       "id": "models.providers",
       "index": "- models.providers: Custom providers. Grant: It sends chats to that endpoint.",
       "reference": "Custom providers (models.providers): Extra endpoints and models. A key is never set here: name its environment variable as $NAME (a bare name is read as the key itself), and the person sets it the supported way.\nWhere: ~a/models.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"models.providers\", value: the whole file: {providers: {<name>: {baseUrl, api, apiKey: \"$ENV_VAR_NAME\", models: [...]}}}}\nNeeds the person's approval: It sends chats to that endpoint.\nShows: after Sova restarts.\nSpreads: no, it stays on this computer.",
@@ -65,7 +81,7 @@
       }
     },
     {
-      "order": 4,
+      "order": 5,
       "id": "models.image-fallback",
       "index": "- models.image-fallback: Image fallback.",
       "reference": "Image fallback (models.image-fallback): Which models look at images for a model that can't.\nWhere: ~a/vision-delegate.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"models.image-fallback\", value: {fallbacks: [\"provider/modelId\", …], exhaustedAbovePct: 1–100, contextChars: <whole number>}}\nNeeds the person's approval: never\nShows: a new chat.\nSpreads: no, it stays on this computer.",
@@ -81,7 +97,7 @@
       }
     },
     {
-      "order": 5,
+      "order": 6,
       "id": "models.pi-defaults",
       "index": "- models.pi-defaults: pi's defaults.",
       "reference": "pi's defaults (models.pi-defaults): pi's own default provider, model and thinking level. Packages and add-ons in that file stay out of a card.\nWhere: ~a/settings.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"models.pi-defaults\", value: {defaultProvider?, defaultModel?, defaultThinkingLevel?}}\nNeeds the person's approval: never\nShows: a new chat.\nSpreads: no, it stays on this computer.",
@@ -97,7 +113,7 @@
       }
     },
     {
-      "order": 24,
+      "order": 25,
       "id": "models.favorites",
       "index": "- models.favorites: Favourite models. Spreads by sync.",
       "reference": "Favourite models (models.favorites): The starred models every picker shows first.\nWhere: ~a/model-favorites.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: the star in the model picker.\nPropose: {setting: \"sova\", id: \"models.favorites\", value: the whole list: [\"provider/id\", …]}\nNeeds the person's approval: never\nShows: at once.\nSpreads: to the person's other computers, when sync is on.",

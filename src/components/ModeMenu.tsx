@@ -1,8 +1,9 @@
-import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show, type Accessor } from "solid-js";
+import { batch, createComputed, createEffect, createMemo, createSignal, For, on, onCleanup, Show, type Accessor } from "solid-js";
 import type { ChatMemoryChoice, ChatProjectModes, ChatServerMessage, MemoryType, ModeApplies, ModeInfo, ProjectMinorInfo, ProjectModeApprovalNeeded } from "../../shared/protocol";
 import { memoryRowText, sameMemoryChoice } from "../lib/memory-ui";
 import { ANTIGRAVITY_MEMORY_REASON, modelCapabilities } from "../../shared/antigravity";
 import { focusPanel, MemoryTypePanel, panelKeys } from "./MemoryTypePanel";
+import { projectPart } from "../lib/follow-extension-modes";
 import { ApiError, fetchProfiles, getChatMode, getMode, pickProfile, postMode, resetMyProfile, saveCurrentProfile, switchProfile, updateProfileFromChat } from "../lib/api";
 import type { ChatProfileState } from "../../shared/protocol";
 import { OFF_KEY, type JoinedProfile, type ProfilesListing } from "../../shared/profiles";
@@ -23,7 +24,10 @@ import {
   nextProjectModes,
   noProfileMatch,
   PERSONAL_GROUP_LABEL,
+  minorGroups,
   projectGroupLabel,
+  runsNothing,
+  shadowedNote,
   projectRowState,
   footNote,
   savableMode,
@@ -35,6 +39,7 @@ import { usePaneId } from "../lib/pane-scope";
 import { openProfiles } from "../lib/settings-nav";
 import { announce } from "../lib/ui-state";
 import { Banner, Icon } from "./ui";
+import { keepSame } from "../lib/keep-same";
 import { foldLabel, foldedRest } from "../lib/name-fit";
 import { ModeGlyph, ModeGlyphs } from "./ModeGlyph";
 import { majorGlyph, minorGlyph, modeGlyphs, modeLetter, type ModeGlyph as ModeGlyphData } from "../lib/mode-glyphs";
@@ -81,7 +86,7 @@ export interface ModeControl {
 
 /** radio: the major mode; check: a minor mode; project: one of this project's own minor modes;
     action: opens a settings screen or the picker, switches nothing. */
-type Item = { kind: "radio" | "check" | "project" | "action"; id: string; description: string; label?: string; personal?: true };
+type Item = { kind: "radio" | "check" | "project" | "shadowed" | "action"; id: string; description: string; label?: string; group?: string; note?: string };
 
 /** The gear actions: Delegate's, Create's and spec's rows, since all their settings live in this chat's profile (Settings → Profiles). */
 const CONFIGURE_DELEGATE: Item = {
@@ -120,6 +125,9 @@ const approveHooksItem = (id: string): Item => ({ kind: "action", id: `${HOOKS_P
 /** How long the button reads "Saved" after a save, before it goes. */
 const SAVED_MS = 2000;
 const itemId = (it: Item) => `mode-${it.kind}-${it.id}`;
+/** Which row it is, whatever it says: a row keeps its element, and its focus, while this stays. */
+const rowKey = (it: Item) => [it.kind, it.group ?? "", it.id].join("\0");
+const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k, i) => k === b[i]);
 
 /** A 409 refusal's fresh facts about one project mode, when that is what refused the switch. */
 function approvalNeeded(err: unknown, id: string): ProjectMinorInfo | null {
@@ -129,7 +137,8 @@ function approvalNeeded(err: unknown, id: string): ProjectMinorInfo | null {
 }
 
 // Lists of what exists; fetched on first open, refreshed on every open. Only `modes`/`minors` are read from it: what is checked comes from this chat.
-const [info, setInfo] = createSignal<ModeInfo | null>(null);
+const [info, putInfo] = createSignal<ModeInfo | null>(null);
+const setInfo = (next: ModeInfo) => putInfo((was) => keepSame(was, next));
 const shownOf = (m: Pick<ModeInfo, "mode" | "minorModes" | "strict"> & { saveMode?: string }): ShownMode => ({ mode: m.mode, minorModes: [...m.minorModes], strict: m.strict, ...(m.saveMode ? { saveMode: m.saveMode } : {}) });
 
 /**
@@ -156,10 +165,25 @@ export function ModeMenu(props: { control: ModeControl }) {
   const [open, setOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<{ title: string; body: string; tone?: "warn" } | null>(null);
-  const [active, setActive] = createSignal(0);
   // The picker panel: the joined profiles this chat can switch to, its own roving row, and the
   // inline flow that saves what this chat uses now as a new profile.
-  const [listing, setListing] = createSignal<ProfilesListing | null>(null);
+  const [listing, putListing] = createSignal<ProfilesListing | null>(null);
+  /** Counts what gave the listing, so a read that a newer read or a save overtook is dropped. */
+  let listingAt = 0;
+  const setListing = (l: ProfilesListing | null) => {
+    listingAt++;
+    putListing((was) => keepSame(was, l));
+  };
+  /** Reads the listing into the menu; a failure is thrown only while this read is still the newest. */
+  const readListing = async () => {
+    const at = ++listingAt;
+    try {
+      const read = await fetchProfiles(props.control.cwd?.() ?? null, host());
+      if (at === listingAt) setListing(read);
+    } catch (err) {
+      if (at === listingAt) throw err;
+    }
+  };
   /** Why Save Current As Profile was refused, under its field until the name changes. */
   const [saveError, setSaveError] = createSignal<string | null>(null);
   /** The Update {name} request in flight. */
@@ -242,21 +266,28 @@ export function ModeMenu(props: { control: ModeControl }) {
   // this chat's mode, so the label stays "Mode" and nothing is checked.
   const current = () => props.control.state();
   /** This project's own minor modes, as this chat's mode message lists them (on, off, broken). */
-  /** The project rows as read on open or by the last switch: fresher than the mode message, which
-      the server sends only at connect and on a switch. Which modes are ON stays the message's. */
-  const [freshProject, setFreshProject] = createSignal<ChatProjectModes | null>(null);
+  /** The project rows, and which are on, as read on open or by the last switch: fresher than the mode message, which
+      the server sends only at connect, on a switch, and as a run sees an extension's modes go or come back (between runs
+      the page asks, lib/follow-extension-modes). */
+  const [freshProject, putFreshProject] = createSignal<ChatProjectModes | null>(null);
+  /** Counts what gave the project rows, so a read that a newer one, a switch or a mode message overtook is dropped. */
+  let projectAt = 0;
+  const setFreshProject = (part: ChatProjectModes | null) => {
+    projectAt++;
+    putFreshProject((was) => keepSame(was, part));
+  };
   // A mode message that arrives later (a switch here or in another tab) is newer than the read: it wins.
-  createEffect(on(() => current()?.projectMinors, () => setFreshProject(null), { defer: true }));
+  createEffect(on(current, (now, was) => now !== was && setFreshProject(null), { defer: true }));
   const projectName = () => (freshProject() ?? current())?.project?.name;
-  // This project's modes, then yours ("Your modes"), each by id: the roving order is the order drawn.
-  const projectMinors = createMemo(() =>
-    [...((freshProject() ?? current())?.projectMinors ?? [])].sort((a, b) => Number(!!a.personal) - Number(!!b.personal) || a.id.localeCompare(b.id, "en")),
-  );
-  const projectOn = () => current()?.projectModes ?? [];
+  const projectMinors = () => (freshProject() ?? current())?.projectMinors ?? [];
+  /** This project's modes, then yours ("Your modes"), then each extension's, by id: the roving order is the order
+      drawn. With them, the ones not offered here, each in the group it would be in. */
+  const modeGroups = createMemo(() => minorGroups([...projectMinors(), ...((freshProject() ?? current())?.shadowedMinors ?? []).map((m) => ({ ...m, shadowed: true as const }))]));
+  const projectOn = () => (freshProject() ?? current())?.projectModes ?? [];
   const projectInfo = (id: string) => projectMinors().find((m) => m.id === id);
   /** This chat's model takes no memory (an Antigravity chat): its row is off, with the reason. */
   const memoryOff = () => !modelCapabilities(props.control.model?.()).memory;
-  const items = createMemo<Item[]>(() => {
+  const itemsNow = (): Item[] => {
     const i = info();
     if (!i) return [PROFILE];
     // Each gear follows its row in the roving order, as it follows it on the row. Subagents is the
@@ -280,23 +311,48 @@ export function ModeMenu(props: { control: ModeControl }) {
               : []
             : [{ kind: "check" as const, ...m }],
       ),
-      ...projectMinors().flatMap((m) => {
-        const row: Item = { kind: "project" as const, id: m.id, description: m.description, ...(m.personal ? { personal: true as const } : {}) };
+      ...modeGroups().flatMap((g) => g.rows.map((m) => ({ g, m }))).flatMap(({ g, m }): Item[] => {
+        if ("shadowed" in m) return [{ kind: "shadowed", id: `${g.key}-${m.id}`, label: m.id, description: m.description, group: g.key, note: shadowedNote(m.id) }];
+        const row: Item = { kind: "project" as const, id: m.id, description: m.description, group: g.key };
         return m.hooksNeedApproval && projectOn().includes(m.id) ? [row, approveHooksItem(m.id)] : [row];
       }),
       PROFILE,
     ];
-  });
+  };
+  const items = createMemo<Item[]>((was) => keepSame(was, itemsNow()), []);
+  const keys = createMemo(() => items().map(rowKey), [], { equals: sameKeys });
+  // The roving row, by which row it is: rows that come or go above it don't move it to another.
+  const [activeKey, setActiveKey] = createSignal("");
+  const active = () => Math.max(0, keys().indexOf(activeKey()));
+  const setActive = (i: number) => setActiveKey(keys()[i] ?? "");
+  // A row that has the focus and goes (its extension went off) gives it to the row now in its place. Which one had it is
+  // asked before the rows are drawn again.
+  let focusedAt = -1;
+  createComputed(on(keys, () => (focusedAt = menuRows().indexOf(document.activeElement as HTMLElement)), { defer: true }));
+  createEffect(
+    on(
+      keys,
+      (now) => {
+        if (focusedAt < 0 || menu.contains(document.activeElement)) return;
+        const was = now.indexOf(activeKey());
+        const at = was >= 0 ? was : Math.min(focusedAt, now.length - 1);
+        // At once: the rows are drawn by now, and what reads the focus next must find it here.
+        setActive(at);
+        menuRows()[at]?.focus();
+      },
+      { defer: true },
+    ),
+  );
   const checked = (it: Item) => {
     const c = current();
-    if (!c || it.kind === "action") return false;
-    if (it.kind === "project") return (c.projectModes ?? []).includes(it.id);
+    if (!c || it.kind === "action" || it.kind === "shadowed") return false;
+    if (it.kind === "project") return projectOn().includes(it.id);
     return it.kind === "radio" ? c.mode === it.id : c.minorModes.includes(it.id);
   };
   /** The minor half of the trigger: built-in minors, then this project's. */
   const minorLabel = () => {
     const c = current();
-    return c ? [...c.minorModes, ...(c.projectModes ?? [])] : [];
+    return c ? [...c.minorModes, ...projectOn()] : [];
   };
   const label = () => {
     const c = current();
@@ -305,11 +361,11 @@ export function ModeMenu(props: { control: ModeControl }) {
   /** The trigger's glyphs; before this chat's state arrives, the sliders alone (with "Mode"). */
   const triggerGlyphs = () => {
     const c = current();
-    return c ? modeGlyphs(c.mode, c.minorModes, c.projectModes ?? []) : [majorGlyph("normal")];
+    return c ? modeGlyphs(c.mode, c.minorModes, projectOn()) : [majorGlyph("normal")];
   };
   /** A mode row's glyph, the trigger's for the same mode: the menu is its legend. */
   const rowGlyph = (it: Item): ModeGlyphData | null =>
-    it.kind === "radio" ? majorGlyph(it.id) : it.kind === "check" ? minorGlyph(it.id) : it.kind === "project" ? { kind: "letter", id: it.id, letter: modeLetter(it.id) } : null;
+    it.kind === "radio" ? majorGlyph(it.id) : it.kind === "check" ? minorGlyph(it.id) : it.kind === "project" || it.kind === "shadowed" ? { kind: "letter", id: it.id, letter: modeLetter(it.label ?? it.id) } : null;
   const name = () => `Mode: ${label()}${current()?.applies === "after-turn" ? ", applies after this turn" : ""}`;
 
   /** This chat's mode as the footer reads it, or null before its "mode" message arrives. */
@@ -350,7 +406,8 @@ export function ModeMenu(props: { control: ModeControl }) {
       reset: resetTo(),
       perChat: {
         memory: !!current()?.minorModes.includes("memory"),
-        project: projectOn().some((id) => !projectInfo(id)?.personal),
+        project: projectOn().some((id) => !projectInfo(id)?.personal && !projectInfo(id)?.extension),
+        extensions: projectOn().some((id) => !!projectInfo(id)?.extension),
         yours: projectOn().some((id) => !!projectInfo(id)?.personal),
       },
       scratch: !!props.control.scratch?.(),
@@ -360,9 +417,10 @@ export function ModeMenu(props: { control: ModeControl }) {
   const confirmed = () => !!resetTo() || (!!savedTo() && !updatable() && !!listing()?.newChats);
   const resettable = () => resetOffered(currentRow(), !!host());
 
+  const menuRows = () => [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]")];
   const focusItem = (i: number) => {
     setActive(i);
-    queueMicrotask(() => menu.querySelectorAll<HTMLElement>("[role^=menuitem]")[i]?.focus());
+    queueMicrotask(() => menuRows()[i]?.focus());
   };
   const focusChoice = (i: number) => {
     setPActive(i);
@@ -421,37 +479,45 @@ export function ModeMenu(props: { control: ModeControl }) {
     setMemPanel(false);
     setMemError(null);
     setApproving(null);
-    setFreshProject(null);
     setSearch("");
     setSaveName(null);
     menu.showPopover();
     setSaveError(null);
     try {
-      setListing(await fetchProfiles(props.control.cwd?.() ?? null, host()));
+      await readListing();
     } catch (err) {
       setListing(null);
       setError({ title: "Couldn't load the profiles.", body: `${(err instanceof Error ? err.message : String(err)).replace(/\.$/, "")}. This chat's profile is unchanged.` });
     }
+    // A local chat's own answer says which major modes it offers (§chat.create-mode/where-offered); a peer's chat has only
+    // its host's list. The rows drawn before wait for that answer, so a mode this chat doesn't offer never comes and goes.
+    let listed: ModeInfo | null = null;
     try {
       const read = await getMode(host());
-      // A local chat's own answer below replaces this list; a peer's chat has only this one.
-      setInfo({ ...read, modes: menuModes(read) });
+      listed = { ...read, modes: menuModes(read) };
+      if (host() || !info()) setInfo(listed);
     } catch {
       if (!info()) setError({ title: "Couldn't load the modes.", body: "Your mode is unchanged. Close this and try again." });
     }
     // A peer's chat is read through its host's list only: this server can't read its folder.
     if (!host()) {
+      const at = ++projectAt;
       try {
         const read = await getChatMode(props.control.path);
-        // Which major modes this chat offers is the chat's own answer (§chat.create-mode/where-offered).
-        setInfo((i) => (i ? { ...i, modes: read.modes } : read));
-        if (read.projectMinors) setFreshProject({ project: read.project, projectMinors: read.projectMinors });
+        batch(() => {
+          const known = listed ?? info();
+          setInfo(known ? { ...known, modes: read.modes } : read);
+          // Whole, an empty list too: a mode whose extension went off since the message has no row any more.
+          if (at === projectAt) setFreshProject(projectPart(read));
+        });
       } catch {
         // Keep the mode message's rows: they are older, never wrong about what is on.
+        if (listed) setInfo(listed);
       }
     }
-    const at = items().findIndex((it) => it.kind === "radio" && checked(it));
-    focusItem(Math.max(0, at));
+    // The answers may come after you went on: the focus is yours then.
+    if (!menu.matches(":popover-open") || menu.contains(document.activeElement)) return;
+    focusItem(Math.max(0, items().findIndex((it) => it.kind === "radio" && checked(it))));
   };
   const closeMenu = () => {
     if (menu.matches(":popover-open")) menu.hidePopover();
@@ -480,7 +546,7 @@ export function ModeMenu(props: { control: ModeControl }) {
       return;
     }
     const c = current();
-    if (!c || busy()) return;
+    if (!c || busy() || it.kind === "shadowed") return;
     if (it.id === "memory" && memoryOff()) return;
     if (it.kind === "project") {
       const m = projectInfo(it.id);
@@ -491,7 +557,7 @@ export function ModeMenu(props: { control: ModeControl }) {
         openApproval(m, false);
         return;
       }
-      await switchProject(it.id, nextProjectModes(projectOn(), it.id));
+      await switchProject(it.id, nextProjectModes(projectOn(), it.id), on ? undefined : m);
       return;
     }
     let patch: { mode?: string; minorModes?: string[] };
@@ -531,15 +597,15 @@ export function ModeMenu(props: { control: ModeControl }) {
       if (at >= 0) focusItem(at);
     });
 
-  /** Switch this chat's project modes to `next` (the whole ON set), with an approval when one was given. */
-  const switchProject = async (id: string, next: string[], approval?: { id: string; hash: string }) => {
+  /** Switch this chat's project modes to `next` (the whole ON set), with the row turned on and an approval when one was given. */
+  const switchProject = async (id: string, next: string[], row?: ProjectMinorInfo, approval?: { id: string; hash: string }) => {
     setBusy(true);
     setError(null);
     clearConfirmations();
     try {
-      const r = await postMode({ projectModes: next, ...(approval ? { approve: [approval] } : {}) }, props.control.path);
+      const r = await postMode({ projectModes: next, ...(row ? { shown: [{ id, dir: row.dir }] } : {}), ...(approval ? { approve: [approval] } : {}) }, props.control.path);
       setInfo(r);
-      if ("projectMinors" in r && r.projectMinors) setFreshProject({ project: r.project, projectMinors: r.projectMinors });
+      if ("applies" in r) setFreshProject(projectPart(r));
       if (approval) {
         setApproving(null);
         announce(`${id} approved and on.`);
@@ -576,7 +642,7 @@ export function ModeMenu(props: { control: ModeControl }) {
     const m = approving();
     if (!m || busy() || !m.toolsHash) return;
     if (hooksOnly()) return void approveHooks(m.id, m.toolsHash);
-    void switchProject(m.id, nextProjectModes(projectOn(), m.id), { id: m.id, hash: m.toolsHash });
+    void switchProject(m.id, nextProjectModes(projectOn(), m.id), m, { id: m.id, hash: m.toolsHash });
   };
   /** Your approval of an on mode's hooks: records it, switches nothing. A changed version shows itself again. */
   const approveHooks = async (id: string, hash: string) => {
@@ -585,7 +651,7 @@ export function ModeMenu(props: { control: ModeControl }) {
     try {
       const r = await postMode({ approveHooks: [{ id, hash }] }, props.control.path);
       setInfo(r);
-      if ("projectMinors" in r && r.projectMinors) setFreshProject({ project: r.project, projectMinors: r.projectMinors });
+      if ("applies" in r) setFreshProject(projectPart(r));
       setApproving(null);
       announce(`${id}'s hooks approved.`);
     } catch (err) {
@@ -679,13 +745,16 @@ export function ModeMenu(props: { control: ModeControl }) {
       warnOf(`${name} was reset.`, answer.warnings);
     } catch (err) {
       const why = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
-      setAskingReset(false);
-      setError({ title: `Couldn't reset ${name}.`, body: `${why}.` });
-      // Part of it may have landed: the chip and the foot say what is there now.
-      await fetchProfiles(props.control.cwd?.() ?? null, host()).then(setListing, () => undefined);
+      batch(() => {
+        setAskingReset(false);
+        setError({ title: `Couldn't reset ${name}.`, body: `${why}.` });
+      });
+      // Part of it may have landed: the chip and the foot say what is there now, whenever that is answered.
+      void readListing().catch(() => undefined);
     } finally {
       setResetting(false);
-      focusProfileRow();
+      // The question took its focus with it.
+      if (!menu.contains(document.activeElement)) focusProfileRow();
     }
   };
 
@@ -841,9 +910,9 @@ export function ModeMenu(props: { control: ModeControl }) {
       id={itemId(p.it)}
       tabindex={active() === p.index ? 0 : -1}
       aria-checked={checked(p.it) ? "true" : "false"}
-      aria-disabled={busy() || projectState(p.it)?.canToggle === false || (p.it.id === "memory" && memoryOff()) ? "true" : undefined}
+      aria-disabled={busy() || p.it.kind === "shadowed" || projectState(p.it)?.canToggle === false || (p.it.id === "memory" && memoryOff()) ? "true" : undefined}
       aria-haspopup={projectState(p.it)?.kind === "approval" ? "true" : undefined}
-      data-project-state={projectState(p.it)?.kind}
+      data-project-state={p.it.kind === "shadowed" ? "broken" : projectState(p.it)?.kind}
       onClick={() => {
         setActive(p.index);
         void activate(p.it);
@@ -872,7 +941,7 @@ export function ModeMenu(props: { control: ModeControl }) {
         <Show when={p.it.id === "create" && p.it.kind === "radio" ? props.control.limits?.() : null}>
           {(limits) => <span class="popover-item-desc mode-menu-detail">{limits()}</span>}
         </Show>
-        <Show when={projectState(p.it)?.note}>{(note) => <span class="popover-item-desc mode-menu-detail mode-menu-project-note">{note()}</span>}</Show>
+        <Show when={p.it.note ?? projectState(p.it)?.note}>{(note) => <span class="popover-item-desc mode-menu-detail mode-menu-project-note">{note()}</span>}</Show>
       </span>
     </div>
   );
@@ -896,23 +965,31 @@ export function ModeMenu(props: { control: ModeControl }) {
       <Icon name={p.it.id === MEMORY_TYPE.id || p.it.id.startsWith(HOOKS_PREFIX) ? "chevron-right" : "settings"} small />
     </button>
   );
-  /** A row, with its gear beside it when an action follows it in the roving order. */
-  const WithGear = (p: { it: Item; index: number }) => {
-    const gear = () => (items()[p.index + 1]?.kind === "action" && items()[p.index + 1]?.id !== PROFILE.id ? items()[p.index + 1]! : null);
+  /**
+   * One row, with its gear beside it when an action follows it in the roving order. It is drawn by which row it is and
+   * looks up what it says, so an answer changes its words, state and gear in place, and its element and focus stay.
+   */
+  const drawRow = (key: string) => {
+    const at = createMemo<number>((was) => (keys().includes(key) ? keys().indexOf(key) : was), 0);
+    const it = createMemo<Item>((was) => (keys()[at()] === key ? items()[at()]! : was), PROFILE);
+    const gear = () => {
+      const next = items()[at() + 1];
+      return next?.kind === "action" && next.id !== PROFILE.id ? next : null;
+    };
     return (
-      <Show when={gear()} fallback={<Row it={p.it} index={p.index} />}>
-        {(g) => (
-          <div class="mode-menu-row" role="none">
-            <Row it={p.it} index={p.index} />
-            <Gear it={g()} index={p.index + 1} />
-          </div>
-        )}
-      </Show>
+      <div classList={{ "mode-menu-row": !!gear() }} role="none">
+        <Row it={it()} index={at()} />
+        <Show when={gear()}>{(g) => <Gear it={g()} index={at() + 1} />}</Show>
+      </div>
     );
   };
-  const group = (kind: Item["kind"]) => items().map((it, index) => ({ it, index })).filter((x) => x.it.kind === kind);
-  /** The project rows of one group: this project's, or yours (§chat.mode-menu/personal-modes). */
-  const projectGroup = (personal: boolean) => group("project").filter((x) => !!x.it.personal === personal);
+  const group = (kind: Item["kind"]) => items().filter((it) => it.kind === kind).map(rowKey);
+  /** The rows of one of modeGroups' groups. */
+  const projectGroup = (key: string) => items().filter((it) => (it.kind === "project" || it.kind === "shadowed") && it.group === key).map(rowKey);
+  const groupLabel = (key: string) => {
+    const label = modeGroups().find((g) => g.key === key)?.label;
+    return typeof label === "object" ? label.extension : label === "personal" ? PERSONAL_GROUP_LABEL : projectGroupLabel(projectName());
+  };
 
   return (
     <>
@@ -1053,7 +1130,10 @@ export function ModeMenu(props: { control: ModeControl }) {
               </Show>
               <div class="mode-menu-foot">
                 <p class="mode-menu-foot-line">
-                  Runs from <span class="text-mono">{m().dir}</span>. {approvalFootFor(m())}
+                  <Show when={!runsNothing(m())}>
+                    Runs from <span class="text-mono">{m().dir}</span>.{" "}
+                  </Show>
+                  {approvalFootFor(m(), hooksOnly())}
                 </p>
                 <Show when={bareProgramsNote([...(hooksOnly() ? [] : [...m().tools, ...(m().commands ?? [])]), ...(m().hooks ?? [])])}>{(note) => <p class="mode-menu-foot-line">{note()}</p>}</Show>
                 <div class="button-row">
@@ -1254,32 +1334,26 @@ export function ModeMenu(props: { control: ModeControl }) {
               <div class="list-group-label" id={paneId("mode-group-major")}>
                 Major mode
               </div>
-              <For each={group("radio")}>{(x) => <WithGear it={x.it} index={x.index} />}</For>
+              <For each={group("radio")}>{drawRow}</For>
             </div>
             <Show when={group("check").length > 0}>
               <div class="model-menu-group" role="group" aria-labelledby={paneId("mode-group-minor")}>
                 <div class="list-group-label" id={paneId("mode-group-minor")}>
                   Minor modes
                 </div>
-                <For each={group("check")}>{(x) => <WithGear it={x.it} index={x.index} />}</For>
+                <For each={group("check")}>{drawRow}</For>
               </div>
             </Show>
-            <Show when={projectGroup(false).length > 0}>
-              <div class="model-menu-group" role="group" aria-labelledby={paneId("mode-group-project")}>
-                <div class="list-group-label" id={paneId("mode-group-project")}>
-                  {projectGroupLabel(projectName())}
+            <For each={modeGroups().map((g) => g.key)}>
+              {(key) => (
+                <div class="model-menu-group" role="group" aria-labelledby={paneId(`mode-group-${key}`)}>
+                  <div class="list-group-label" id={paneId(`mode-group-${key}`)}>
+                    {groupLabel(key)}
+                  </div>
+                  <For each={projectGroup(key)}>{drawRow}</For>
                 </div>
-                <For each={projectGroup(false)}>{(x) => <WithGear it={x.it} index={x.index} />}</For>
-              </div>
-            </Show>
-            <Show when={projectGroup(true).length > 0}>
-              <div class="model-menu-group" role="group" aria-labelledby={paneId("mode-group-personal")}>
-                <div class="list-group-label" id={paneId("mode-group-personal")}>
-                  {PERSONAL_GROUP_LABEL}
-                </div>
-                <For each={projectGroup(true)}>{(x) => <WithGear it={x.it} index={x.index} />}</For>
-              </div>
-            </Show>
+              )}
+            </For>
             <div class="model-menu-group" role="group" aria-labelledby={paneId("mode-group-profile")}>
               <div class="list-group-label" id={paneId("mode-group-profile")}>
                 Profile

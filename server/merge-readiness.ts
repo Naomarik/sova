@@ -1,10 +1,12 @@
 import { createHash, type Hash } from "node:crypto";
+import { isQuietChat } from "../shared/quiet-chats";
 import { existsSync, statSync } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HBlock } from "../shared/harness";
 import type { AttentionItem, AttentionKind, AttentionTier, BranchStatus, ReadinessState, SessionBranchQueue, SessionBranchRow, SessionReadiness, SessionSummary, WorktreeReadiness } from "../shared/protocol";
+import { MERGE_QUEUE_SENT_PREFIX } from "../shared/senders";
 import { parseWakeNudge } from "../shared/wake";
 import { isLinkMessage } from "../shared/link-message";
 import { isMergeQueueBatch, isTopicBatch } from "../shared/topic-message";
@@ -20,7 +22,12 @@ import { specFreshnessOf, type SpecFreshness } from "./spec-freshness";
 import { previewDocs, previewOf } from "./docs-preview";
 import { SETUP_UNREADABLE as UNREADABLE_SETUP, TRIAL_UNREADABLE as UNREADABLE_DRY_RUN } from "./merge-queue/setup-branch";
 export { previewOf };
-import { branchBlockers, cautionWords, checkHolds, markAnswerText, checkFailureOf, checkKindOf, checkKindsOf, filedKindsOf, heldMarkText, type DocsPreview, docsNudgeText, doneReason, factsHold, type LastCheck, lastCheckWords, fileLandingStore, type LandingBlocker, type LandingDocs, landingOf, landingReason, type LandingStore, markReminderText, notReadyWords, tellsToLand } from "./ready-to-land";
+import { branchBlockers, cautionWords, checkHolds, markAnswerText, checkFailureOf, checkKindOf, checkKindsOf, filedKindsOf, heldMarkText, type DocsPreview, docsNudgeText, doneReason, factsHold, type LastCheck, lastCheckWords, fileLandingStore, type LandingBlocker, type LandingDocs, landingOf, landingReason, type LandingStore, markReminderText, notReadyWords, resetFailedClaims, tellsToLand } from "./ready-to-land";
+import { emitBranchMarked } from "./branch-marks";
+import { projectOfCheckout } from "./edit-ask-paths";
+import { extensionCautions, failedAnswerText, type FinishedBranch, type MarkedTree, type ReadyAsker, unanswered } from "./ready-ask";
+import type { BranchCaution } from "../shared/ready-asks";
+import { onlyFollowed } from "../pi-config/extensions/worktrees/followed.ts";
 import { isWithin } from "../pi-config/extensions/worktrees/state.ts";
 import { isAbsolute, resolve as resolvePath } from "node:path";
 import { atLineStart, BranchScan, lineHead, lineMay, toHEntry } from "./harness/pi/reader";
@@ -28,7 +35,7 @@ import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
 import { settleDraftsSoon } from "./settle-drafts";
-import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
+import { commonDirOfTree, DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, gitRunOf, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
 import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
 import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
@@ -313,7 +320,7 @@ export function readinessItems(s: SessionSummary): { tier: AttentionTier; kind: 
 
 /** The one restart item of the whole server (no session), or none. */
 export function restartItems(sessions: readonly SessionSummary[]): AttentionItem[] {
-  const pending = sessions.filter((s) => s.readiness?.restartPending && !s.workerSession && !s.queueChat);
+  const pending = sessions.filter((s) => s.readiness?.restartPending && !s.workerSession && !isQuietChat(s));
   if (pending.length === 0) return [];
   const newest = [...pending].sort((a, b) => (b.readiness!.since || 0) - (a.readiness!.since || 0))[0]!;
   const merges = pending.map((s) => s.readiness!.branch ?? s.title);
@@ -740,6 +747,14 @@ export interface ReadinessDeps {
   projectNow?: (root: string) => SessionBranchRow["mergeProject"] | null;
   /** When a branch's newest queue entry was approved, read at listing time (wire.ts branchQueueBegan), ms epoch. */
   queueBegan?: (root: string, branch: string) => number | undefined;
+  /** The installed extensions asked about finished branches, in the list's order (§app.extensions/ready-ask). What they
+      say is lines beside the branch's word and never part of any reading here. Absent: none. */
+  readyAskers?: () => ReadyAsker[];
+  /** Ask them about a branch at the commit its mark holds at: all of them, for one just marked, or those a reading found
+      no answer from (`missing`). Never awaited. */
+  askReady?: (t: MarkedTree, commit: string, missing?: readonly string[]) => void;
+  /** Tell a chat's agent of a failed answer, once, without starting a turn (where no queue serves the repo). */
+  quietNote?: (sessionId: string, text: string, of: { ext: string; path: string; commit: string }) => void;
   /** The session's last classified reply, while it asks for a go-ahead not yet noted queued or landed
       (signals-store.ts isGoAsk): the only reply whose head commit is ever looked up. */
   goAsk?: (sessionId: string) => { turnId: string; replyAt: number } | undefined;
@@ -919,7 +934,76 @@ interface HeldMark {
 /** Per session file, its marked, held branches as the last reading saw them. */
 const heldBySession = new Map<string, HeldMark[]>();
 
+/** An extension's failed answer on a marked branch, as the last reading of its chat saw it (§app.extensions/ready-ask). */
+interface FailedAnswer {
+  path: string;
+  branch: string;
+  commit: string;
+  ext: string;
+  title: string;
+  summary: string;
+  served: boolean;
+}
+const failedBySession = new Map<string, FailedAnswer[]>();
+
 let deps: ReadinessDeps = defaultDeps();
+
+/** The extensions asked about finished branches; none when they can't be read. */
+function readyAskers(): ReadyAsker[] {
+  try {
+    return deps.readyAskers?.() ?? [];
+  } catch (err) {
+    console.warn(`[readiness] extensions asked about finished branches: ${(err as Error).message}`);
+    return [];
+  }
+}
+
+/** The commit a branch's own work starts from: where it leaves its base branch, else the commit it was made at. */
+async function workStart(path: string, head: string, base: string | undefined, madeAt?: string): Promise<string | undefined> {
+  if (base) {
+    const r = await deps.git(["merge-base", head, base], { cwd: path }).catch(() => null);
+    if (r?.code === 0 && r.stdout.trim()) return r.stdout.trim();
+  }
+  return madeAt;
+}
+
+/** Hand a marked branch to the extensions asked about it. Never awaited, never throws. */
+function askAbout(t: MarkedTree, commit: string, missing?: readonly string[]): void {
+  try {
+    deps.askReady?.(t, commit, missing);
+  } catch (err) {
+    console.warn(`[readiness] asking about ${t.path}: ${(err as Error).message}`);
+  }
+}
+/** Trees being marked now, by session and path: the mark asks about them itself once it is kept. */
+const marking = new Set<string>();
+
+/** Whether a mark made at `at` holds at `head`: the same commit, or one reached with no commit of real work. */
+const markHoldsAt = async (dir: string, at: string, head: string): Promise<boolean> => at === head || (await realWorkPast(dir, at, head)) === 0;
+
+/**
+ * A branch its chat marked done, at the head its mark holds at, read now from the kept mark and git: so it answers right
+ * after a start, before any chat was read. undefined: no mark, one that no longer holds, landed, or not readable.
+ */
+export async function markedBranch(t: MarkedTree): Promise<FinishedBranch | undefined> {
+  const mark = deps.landing.mark(t.session, t.path);
+  if (!mark || !existsSync(join(t.path, ".git"))) return undefined;
+  const st = await deps.insights.treeStatus(t.path).catch(() => null);
+  if (!st?.exists || !st.head || (st.merged !== undefined && st.merged !== "no")) return undefined;
+  if (!(await markHoldsAt(t.path, mark.commit, st.head))) return undefined;
+  const base = await workStart(t.path, st.head, st.base, t.madeAt);
+  return base ? { session: t.session, path: t.path, project: projectOfCheckout(t.path), branch: st.branch ?? mark.branch, commit: st.head, base } : undefined;
+}
+
+/** What extensions say of finished branches changed (an answer, or which of them are on): the chats whose rows show it
+    are read again, `sessionId`'s or every one with a mark. */
+export function rereadMarked(sessionId?: string): void {
+  const marked = sessionId === undefined ? new Set(deps.landing.marks().map((m) => m.sessionId)) : new Set([sessionId]);
+  // A chat in its first reading isn't in `cache` yet, and may have read the marks already.
+  const rows = new Map([...cache].map(([path, c]) => [path, c.row] as const).concat([...active].map(([path, a]) => [path, a.row] as const)));
+  for (const [path, row] of rows) if (marked.has(row.id)) answered.add(path);
+  if (answered.size) void drain();
+}
 
 /** Each (from, to) pair's real-work count: commits never change, so an answer stands for good (bounded). */
 const realWorkSeen = new Map<string, number | null>();
@@ -1018,6 +1102,22 @@ async function mergePushed(card: MergeCard, cwd: string): Promise<boolean | unde
   return r.code === 0 ? true : r.code === 1 ? false : undefined;
 }
 
+type TreeStatus = NonNullable<Awaited<ReturnType<ReadinessDeps["insights"]["treeStatus"]>>>;
+
+/** Nothing of the branch is left to land (§chat.worktrees/nothing-left). */
+const nothingLeftIn = (st: Pick<TreeStatus, "merged">): boolean => st.merged === "ancestor" || st.merged === "content" || st.merged === "catch-up";
+
+/** A branch with no commit of its own, which ancestry alone would call merged: still at its base, or proved by its
+    reflog to have only taken its target in (pi-config/extensions/worktrees/followed.ts, the one proof every reading
+    shares). Reads the reflog only for a branch that moved and is in its target. */
+async function isEmptyBranch(t: TrackedWorktree, st: Pick<TreeStatus, "head" | "branch" | "merged" | "base">): Promise<boolean> {
+  if (!st.head) return false;
+  if (st.head === t.base) return true;
+  const commonDir = st.merged === "ancestor" ? commonDirOfTree(t.path) : undefined;
+  if (!commonDir) return false;
+  return onlyFollowed(gitRunOf(deps.git), { cwd: t.path, commonDir, branch: st.branch ?? t.branch, base: t.base, tip: st.head, targets: [t.baseBranch, st.base] }).catch(() => false);
+}
+
 async function treeFacts(t: TrackedWorktree, dirs: readonly string[]): Promise<TreeFacts> {
   const base = { path: t.path, branch: t.branch, tracked: t.status === "merged" ? ("merged" as const) : ("active" as const) };
   const st = await deps.insights.treeStatus(t.path).catch(() => null);
@@ -1027,9 +1127,7 @@ async function treeFacts(t: TrackedWorktree, dirs: readonly string[]): Promise<T
     if (!st?.exists && (!existsSync(t.path) || !existsSync(join(t.path, ".git")))) return { ...base, readable: false, gone: await goneWorkOf(t, dirs) };
     return { ...base, readable: false };
   }
-  // A branch with no commit of its own is never merged: ancestry alone would say it is.
-  const own = st.head !== undefined && st.head !== t.base;
-  const merged = own && (st.merged === "ancestor" || st.merged === "content" || st.merged === "catch-up");
+  const merged = nothingLeftIn(st) && st.head !== undefined && !(await isEmptyBranch(t, st));
   return {
     ...base,
     branch: st.branch ?? t.branch,
@@ -1071,13 +1169,15 @@ export interface TreeLandingFacts {
   /** The chat's failing check reading, as a caution that holds nothing (al_1 q1). */
   caution?: string;
   head?: string;
+  /** The branch it is weighed against. */
+  base?: string;
   conflicts?: { base: string; files: number };
 }
 
 async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishChecks: () => boolean, fresh: boolean, collect?: Map<string, TreeLandingFacts>): Promise<SessionReadiness | undefined> {
   const own = facts.trees.filter((t) => t.status !== "dropped" && t.session === s.id && !isMainCheckout(t.path));
   if (own.length === 0) {
-    if (publishChecks()) { checksBySession.delete(s.path); remindBySession.delete(s.path); heldBySession.delete(s.path); }
+    if (publishChecks()) { checksBySession.delete(s.path); remindBySession.delete(s.path); heldBySession.delete(s.path); failedBySession.delete(s.path); }
     return undefined;
   }
   const running = runningNow(s);
@@ -1095,6 +1195,8 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
   const blockingByTree: Record<string, LastCheck> = {};
   const remind: { path: string; branch: string; commit: string }[] = [];
   const held: HeldMark[] = [];
+  const askers = landingOn ? readyAskers() : [];
+  const failed: FailedAnswer[] = [];
   // Each check run's tree, by the folder it ran in: every tracked tree places a run (an inherited one too), only the
   // chat's own are read here. A run no tree holds is unplaced and stands for every tree (§chat.worktrees/newest-commit).
   const placeable = facts.trees.filter((t) => t.status !== "dropped").map((t) => t.path);
@@ -1218,12 +1320,27 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     }
     // No queue here (or switched off): the same mark reads Done, with no Land, and its branch is summarised (al_1 q5).
     const done = landingOn && !servedHere && marked && holds;
-    collect?.set(t.path, { served: servedHere, ...(caution ? { caution } : {}), ...(blockers ? { blockers } : {}), ...(tf.head ? { head: tf.head } : {}), ...(tf.conflicts ? { conflicts: { base: tf.base ?? "its base", files: tf.conflicts } } : {}) });
+    collect?.set(t.path, { served: servedHere, ...(caution ? { caution } : {}), ...(blockers ? { blockers } : {}), ...(tf.head ? { head: tf.head } : {}), ...(tf.base ? { base: tf.base } : {}), ...(tf.conflicts ? { conflicts: { base: tf.base ?? "its base", files: tf.conflicts } } : {}) });
     if (done && writes && tf.branch && tf.head) deps.finishedAt?.({ path: t.path, branch: tf.branch, commit: tf.head });
     const notReady = landing?.state === "ready" || done || !blockers || !landingOn ? undefined : notReadyWords(blockers, { marked, ...(docsState ? { docs: docsState } : {}), setup: setupWaits });
     // A marked branch something real still holds: one word of its own, never In progress or Not marked done (al_1 q2).
     const markHeld: WorktreeReadiness["markHeld"] = marked && !landing && !done && notReady ? { kind: blockers?.[0] && blockers[0].kind !== "trial" ? blockers[0].kind : docsState === "pending" ? "docs" : "setup", why: notReady } : undefined;
     const reason = landing ? landingReason(landing, tf.ahead) : done ? doneReason(tf.ahead, r.why) : markHeld ? markHeldReason(markHeld) : r.state === "merged" && unofficial?.length ? lostDraftsReason(unofficial.length) : r.reason;
+    // What extensions say of the marked commit, after Sova's own caution: lines only, read by nothing above.
+    const cautions: BranchCaution[] = caution ? [{ state: "caution", text: caution }] : [];
+    if (askers.length && mark && marked && tf.head) try {
+      const project = projectOfCheckout(t.path);
+      const head = tf.head;
+      const said = extensionCautions(askers, mark.said, head, (ext) => deps.landing.covers(ext, project), { id: s.id, path: s.path });
+      cautions.push(...said);
+      if (!(servedHere && deps.approvedAt?.(t.path, tf.branch, head)))
+        for (const c of said) if (c.state === "fail") failed.push({ path: t.path, branch: tf.branch, commit: head, ext: c.from!.id, title: c.from!.title, summary: c.text, served: servedHere });
+      const missing = writes && !marking.has(`${s.id}\n${t.path}`) ? unanswered(askers, mark.said, head) : [];
+      if (missing.length) askAbout({ session: s.id, path: t.path, madeAt: t.base }, head, missing);
+    } catch (err) {
+      // Whatever goes wrong with an extension's lines, the branch reads as it does without them.
+      console.warn(`[readiness] what extensions say of ${tf.branch}: ${(err as Error).message}`);
+    }
     const markHere = mark && marked ? { commit: mark.commit, at: mark.at, ...(mark.unchecked ? { unchecked: mark.unchecked } : {}), ...(carried ? { carried: true as const } : {}) } : undefined;
     trees.push({
       path: t.path,
@@ -1242,6 +1359,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
       ...(notReady ? { notReady } : {}),
       ...(markHeld ? { markHeld } : {}),
       ...(caution ? { caution } : {}),
+      ...(cautions.length ? { cautions } : {}),
       ...(specFreshness ? { specFreshness } : {}),
       ...(chat && blockers ? { chat } : {}),
       ...(dryRun ? { dryRun } : {}),
@@ -1272,6 +1390,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     remindBySession.set(s.path, !reply || !tellsToLand(reply.text) ? [] : named.length ? named : remind.length === 1 ? remind : []);
     // A marked, held branch: told when the chat is idle, or at once when its reply tells the user to land it (al_1 q3).
     const tells = !!reply && tellsToLand(reply.text);
+    failedBySession.set(s.path, failed);
     heldBySession.set(s.path, held.map((h) => ({ ...h, ...(tells && (reply!.text.includes(h.branch) || held.length === 1) ? { replied: true as const } : {}) })));
   }
   const r = sessionReadinessOf(trees, { ...(newest ? { lastMerge: { at: newest.at, branch: newest.branch } } : {}), restartPending, pushPending, followUp }, lastReplyAt);
@@ -1336,7 +1455,9 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
     return refuse(500, `Sova couldn't keep the mark (${err instanceof Error ? err.message : String(err)}). ${nothing}`);
   }
   const collect = new Map<string, TreeLandingFacts>();
-  const value = await computeReadiness(s, facts, () => false, true, collect).catch(() => undefined);
+  const beingMarked = `${s.id}\n${tree.path}`;
+  marking.add(beingMarked);
+  const value = await computeReadiness(s, facts, () => false, true, collect).catch(() => undefined).finally(() => marking.delete(beingMarked));
   const t = value?.trees.find((x) => x.path === tree.path);
   const weighed = collect.get(tree.path);
   const undo = () => (before ? deps.landing.setMark(s.id, tree.path, before) : deps.landing.clearMark(s.id, tree.path));
@@ -1360,6 +1481,9 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
   }
   const answer = markAnswerText({ branch: req.branch, commit: head, served: weighed.served, ...(t.landing ? { landing: t.landing } : {}), blockers: weighed.blockers, ...(t.notReady ? { notReady: t.notReady } : {}), ...(req.unchecked ? { unchecked: req.unchecked } : {}), ...(weighed.caution ? { caution: weighed.caution } : {}) });
   requeue(s.path);
+  // Kept and answered: only now does anyone hear of it, and nothing waits for them.
+  emitBranchMarked({ id: s.id, path: s.path, project: projectOfCheckout(tree.path), branch: req.branch, commit: head });
+  askAbout({ session: s.id, path: tree.path, madeAt: tree.base }, head);
   return { status: 200, body: { ok: true, ...answer } };
 }
 
@@ -1372,11 +1496,14 @@ export const MERGED_UNPINNED_MS = 5 * 60_000;
 const mergedSeen = new Map<string, { stamp: string; at: number; v: Promise<SessionBranchRow["mergedInto"] | undefined> }>();
 function mergedByStamp(t: TrackedWorktree): Promise<SessionBranchRow["mergedInto"] | undefined> {
   const ask = deps.mergedInto!;
-  const stamp = deps.refsStamp?.(t.path, ["master", "main", ...(t.baseBranch ? [t.baseBranch] : []), t.branch].map((b) => `refs/heads/${b}`)) ?? null;
+  // Its reflog and the repository's configuration too: what proves a branch only followed its target (followed.ts).
+  const stamp = deps.refsStamp?.(t.path, [...["master", "main", ...(t.baseBranch ? [t.baseBranch] : []), t.branch].map((b) => `refs/heads/${b}`), `logs/refs/heads/${t.branch}`, "config"]) ?? null;
   const key = `${t.path}\0${t.branch}\0${t.base}\0${t.baseBranch ?? ""}`;
   const hit = mergedSeen.get(key);
   if (hit && hit.stamp === (stamp ?? "") && deps.now() - hit.at < (stamp === null ? MERGED_UNPINNED_MS : MERGED_BACKSTOP_MS)) return hit.v;
   const v = ask(t);
+  // A git that was killed said nothing: the next look asks again.
+  v.catch(() => mergedSeen.get(key)?.v === v && mergedSeen.delete(key));
   mergedSeen.delete(key);
   mergedSeen.set(key, { stamp: stamp ?? "", at: deps.now(), v });
   if (mergedSeen.size > 5000) mergedSeen.delete(mergedSeen.keys().next().value!);
@@ -1387,6 +1514,9 @@ function mergedByStamp(t: TrackedWorktree): Promise<SessionBranchRow["mergedInto
 export interface BranchReading {
   row: SessionBranchRow;
   root?: string;
+  /** No commit of its own and its folder read clean: an empty leftover (isEmptyLeftover), for a tree no readiness of this
+      chat's covers. Absent with uncommitted files, or when they couldn't be read. Never sent. */
+  leftover?: true;
 }
 
 /**
@@ -1407,7 +1537,9 @@ export async function computeBranches(s: Pick<SessionSummary, "id">, facts: Pick
       const q = exists && deps.branchFields ? await deps.branchFields(t.path, t.branch).catch(() => null) : null;
       // The shared answer, read as readiness reads it, for a row no readiness of this chat's covers too.
       const st = exists ? await deps.insights.treeStatus(t.path).catch(() => null) : null;
-      const noneLeft = !!st && (st.merged === "ancestor" || st.merged === "content" || st.merged === "catch-up");
+      const noneLeft = !!st && nothingLeftIn(st);
+      // Said for a row no readiness of this chat's covers too: nothing left because nothing was ever its own.
+      const empty = noneLeft && st!.ahead === 0 && t.status === "active" && (await isEmptyBranch(t, st!));
       const undrafted = noneLeft ? await Promise.resolve(deps.drafts(t.path)).catch(() => undefined) : undefined;
       const place = await deps.branchPlace?.(t.path).catch(() => undefined);
       const row: SessionBranchRow = {
@@ -1418,10 +1550,11 @@ export async function computeBranches(s: Pick<SessionSummary, "id">, facts: Pick
         ...(shared ? { sharedWith: shared } : {}),
         ...(merged ? { mergedInto: merged } : {}),
         ...(q?.fields ?? {}),
+        ...(empty ? { noCommits: true as const } : {}),
         ...(noneLeft ? (undrafted?.length ? { left: "drafts" as const, draftsLeft: undrafted.length } : { left: "nothing" as const, ...(await removeFieldsOf(t.path)) }) : {}),
         ...(place ? { place } : {}),
       };
-      return q?.root ? { row, root: q.root } : { row };
+      return { row, ...(q?.root ? { root: q.root } : {}), ...(empty && st!.dirty === false ? { leftover: true as const } : {}) };
     }),
   );
 }
@@ -1456,7 +1589,7 @@ export function branchesOverlay(s: SessionSummary): SessionBranchRow[] | undefin
  * service (the join keeps a read's fields while no view is known). After the reads under way, which may be such rows.
  */
 export async function rereadBranches(root?: string): Promise<void> {
-  await readinessIdle();
+  await readsIn([...queued.keys(), ...active.keys()]);
   let moved = false;
   for (const [path, hit] of [...cache]) {
     const wrong = hit.branches?.some((b) => (root === undefined ? !b.root && b.row.exists : b.root === root));
@@ -1659,6 +1792,12 @@ export function trackedWorktrees(): { version: number; each(): Iterable<[session
   };
 }
 const queued = new Map<string, RefreshInput>();
+/** Chats to read again because an extension answered (rereadMarked). Read only when nothing else waits, and never in
+    place of a reading under way: however often it answers, what Sova itself says of a branch comes no later than one
+    such reading. Any reading begun since does for them. */
+const answered = new Set<string>();
+/** Those waiting for some chats' readings (readsIn). */
+const waitingFor = new Set<{ paths: Set<string>; go(): void }>();
 const active = new Map<string, RefreshInput>();
 /** Sessions an explicit inspection asked to re-read every tree's dirty state for. */
 const forced = new Set<string>();
@@ -1768,12 +1907,12 @@ const runningNow = (s: SessionSummary) => s.busy || s.activity?.state === "worki
 const parked = (s: SessionSummary) => !!s.archived && !s.live && !runningNow(s);
 
 /** Sessions readiness never covers. */
-const excluded = (s: SessionSummary) => !!(s.workerSession || s.queueChat || s.overseer || s.projectOverseer || s.baton || s.target);
+const excluded = (s: SessionSummary) => !!(s.workerSession || isQuietChat(s) || s.overseer || s.projectOverseer || s.baton || s.target);
 /** Sessions whose list row carries its branches (SessionSummary.branches): every one whose chat shows the worktrees
     control, i.e. all but the Overseers (ChatView.tsx), and never a merge-queue chat (left out of every list).
     Readiness itself still covers fewer (`excluded`): a worker's, a baton's or a target's background read computes
     its branches only, and never makes it a branch's owner. */
-const branchesCovered = (s: SessionSummary) => !(s.overseer || s.projectOverseer || s.queueChat);
+const branchesCovered = (s: SessionSummary) => !(s.overseer || s.projectOverseer || isQuietChat(s));
 
 /**
  * The session's readiness as it will read once its turn ends: its file read now, with nothing running
@@ -1806,7 +1945,7 @@ async function refresh(input: RefreshInput, together?: Map<string, unknown>): Pr
     return true;
   };
   if (input.file === "missing") {
-    if (current()) { cache.delete(s.path); checksBySession.delete(s.path); remindBySession.delete(s.path); heldBySession.delete(s.path); }
+    if (current()) { cache.delete(s.path); checksBySession.delete(s.path); remindBySession.delete(s.path); heldBySession.delete(s.path); failedBySession.delete(s.path); }
     return;
   }
   const prev = cache.get(s.path);
@@ -1848,6 +1987,7 @@ async function refresh(input: RefreshInput, together?: Map<string, unknown>): Pr
   // first read that took its seed from that copy, or found the same facts again, leaves it as it was).
   if (scan?.found && facts && (!prev || prev.file !== input.file) && !sameSaved(prev ? savedOf(prev) : kept, savedReadinessOf(s.path))) readingsStored.notify();
   if (value) await nudgeSpecs(s, value);
+  if (value) await tellFailedAnswers(s);
   if (facts && value && (await checkFollowUps(s, facts, value).catch(() => false))) {
     if (!current()) return;
     const again = await computeReadiness(s, facts, current);
@@ -1901,6 +2041,8 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
     const reading = hit!.branches?.find((b) => b.row.path === t.path);
     // Read, and left out of the rows: a main checkout, attached before that was refused.
     if (hit!.branches && !reading) return [];
+    // An inherited empty leftover, by the same test: uncommitted files, or none read, still hold the ask.
+    if (!own && reading?.leftover) return [];
     const row = reading ? joinBranches([reading], deps.queueNow)[0] : undefined;
     const began = reading?.root ? deps.queueBegan?.(reading.root, t.branch) : undefined;
     return [{
@@ -1910,6 +2052,9 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
     }];
   });
 }
+
+/** Whether the session list's row for a tree says it has no commit of its own, from the last background read. */
+export const emptyBranchRow = (sessionPath: string, treePath: string): boolean => !!cache.get(sessionPath)?.branches?.some((b) => b.row.path === treePath && b.row.noCommits);
 
 /** Trees whose Git inputs were stamped (the idle read-out's bound for the watch's file-system calls). */
 let watchTrees = 0;
@@ -2015,6 +2160,34 @@ async function nudgeSpecs(s: SessionSummary, value: SessionReadiness): Promise<v
   }
 }
 
+/** Tell the chat that marked a branch what an extension found failing there, once per commit and extension
+    (§app.extensions/ready-ask): a request where the merge queue serves the repo, once the chat is idle; elsewhere a
+    hidden note, which starts no turn. A request counts as told only once it is sent: a server that stops before that, or
+    a send that fails, leaves it to the next reading, or to a note that waited already. */
+async function tellFailedAnswers(s: SessionSummary): Promise<void> {
+  if (s.archived || s.live) return;
+  for (const f of failedBySession.get(s.path) ?? []) {
+    if (f.served ? !deps.nudge || runningNow(s) : !deps.quietNote) continue;
+    const of = { ext: f.ext, path: f.path, commit: f.commit };
+    const text = failedAnswerText(f);
+    if (!f.served) {
+      deps.quietNote!(s.id, text, of);
+      continue;
+    }
+    if (!deps.landing.claimFailed(s.id, of)) continue;
+    const send = deps.nudge!;
+    void (async () => {
+      const id = await send(s.path, `${MERGE_QUEUE_SENT_PREFIX} ${text}`, { kind: "blocked", branch: f.branch, ...(await placeWords(f.path)) });
+      deps.landing.tellFailed(s.id, of);
+      if (typeof id === "string") deps.landing.asked(s.id, f.path, f.commit, id, "blocked");
+    })()
+      .catch((err) => {
+        deps.landing.releaseFailed(s.id, of);
+        console.warn(`[readiness] ${f.ext}'s failed answer to ${s.path}: ${(err as Error).message}`);
+      });
+  }
+}
+
 /**
  * A repo's merge queue was switched on or off (al_1 a6): every chat with a worktree of `root` reads its readiness
  * again now, so Ready to land, Land and the landing prompts follow the switch at once, never at the next slow read.
@@ -2051,11 +2224,11 @@ export function rereadReadiness(path: string): void {
 }
 
 function requeue(path: string): void {
-  const hit = cache.get(path);
-  if (!hit || queued.has(path)) return;
+  const row = cache.get(path)?.row ?? active.get(path)?.row;
+  if (!row) return;
   forgetDrainPass();
   forced.add(path);
-  queued.set(path, fileInput(hit.row));
+  if (!queued.has(path)) queued.set(path, fileInput(row));
   void drain();
 }
 
@@ -2065,9 +2238,19 @@ function requeue(path: string): void {
 
 function drain(): Promise<void> {
   draining ??= (async () => {
-    while (queued.size) {
+    while (queued.size || answered.size) {
+      if (!queued.size) {
+        const path = answered.values().next().value!;
+        answered.delete(path);
+        const row = cache.get(path)?.row;
+        if (!row) continue;
+        // Whole, as any reading asked for: this one moves the stamps later looks go by.
+        forced.add(path);
+        queued.set(path, fileInput(row));
+      }
       const [path, input] = queued.entries().next().value as [string, RefreshInput];
       queued.delete(path);
+      answered.delete(path);
       active.set(path, input);
       try {
         // Its file-system calls, as an upper bound (an awaited read: whatever ran meanwhile counts too).
@@ -2079,13 +2262,33 @@ function drain(): Promise<void> {
         done("readiness read", 1);
       } finally {
         if (active.get(path) === input) active.delete(path);
+        if (!queued.has(path)) readIn(path);
       }
     }
   })().finally(() => {
     drainPass = null;
     draining = null;
+    // Asked for between the last look and now.
+    if (queued.size || answered.size) void drain();
   });
   return draining;
+}
+
+/** Resolves once none of these chats has a reading queued or under way that was asked for by now. Not when the drain
+    ends: an extension's answers can keep that going (`answered`). */
+function readsIn(paths: Iterable<string>): Promise<void> {
+  const left = new Set([...paths].filter((p) => queued.has(p) || active.has(p)));
+  if (!left.size) return Promise.resolve();
+  void drain();
+  return new Promise((go) => waitingFor.add({ paths: left, go }));
+}
+function readIn(path: string): void {
+  for (const w of waitingFor) {
+    w.paths.delete(path);
+    if (w.paths.size) continue;
+    waitingFor.delete(w);
+    w.go();
+  }
 }
 
 /** What one listing's rows have in common stat'ed once (WorktreeInsights.quietStamp): a listing checks its rows in one
@@ -2126,8 +2329,11 @@ function overlayOf(s: SessionSummary): SessionReadiness | undefined {
   const input = overlayInput(s);
   const flight = active.get(s.path);
   if (flight) {
-    if (sameInput(flight, input)) queued.delete(s.path);
-    else queued.set(s.path, input);
+    // The reading under way is this row's: what was queued for it goes, but never a re-read something asked for since
+    // the reading began (it may have read that something before it changed). A re-read asked for before is `forced`
+    // only until its reading takes it (refresh), so this keeps each at most once.
+    if (!sameInput(flight, input) || (queued.has(s.path) && forced.has(s.path))) queued.set(s.path, input);
+    else queued.delete(s.path);
     return shown(hit?.value);
   }
   // An idle answer stands while its trees' stamps and its push ref stay put: no re-read by age (§app/idle-git-cache).
@@ -2166,12 +2372,14 @@ export function pruneReadiness(listed: readonly SessionSummary[]): void {
   for (const k of cache.keys()) if (!paths.has(k)) cache.delete(k);
   for (const k of restored.keys()) if (!paths.has(k)) restored.delete(k);
   for (const k of listedInputs.keys()) if (!paths.has(k)) listedInputs.delete(k);
-  for (const k of queued.keys()) if (!paths.has(k)) queued.delete(k);
+  for (const k of answered) if (!paths.has(k)) answered.delete(k);
+  for (const k of queued.keys()) if (!paths.has(k)) (queued.delete(k), !active.has(k) && readIn(k));
   for (const k of active.keys()) if (!paths.has(k)) active.delete(k);
   for (const k of forced) if (!paths.has(k)) forced.delete(k);
   for (const k of checksBySession.keys()) if (!paths.has(k)) checksBySession.delete(k);
   for (const k of remindBySession.keys()) if (!paths.has(k)) remindBySession.delete(k);
   for (const k of heldBySession.keys()) if (!paths.has(k)) heldBySession.delete(k);
+  for (const k of failedBySession.keys()) if (!paths.has(k)) failedBySession.delete(k);
   deps.followUps?.prune(new Set(listed.map((s) => s.id)));
 }
 
@@ -2228,7 +2436,7 @@ export async function settleReadiness(rows: readonly SessionSummary[], waitMs: n
     timer = setTimeout(done, Math.max(0, waitMs));
   });
   try {
-    await Promise.race([draining ?? Promise.resolve(), waited]);
+    await Promise.race([readsIn(asked), waited]);
   } finally {
     clearTimeout(timer);
   }
@@ -2288,7 +2496,7 @@ export async function worktreesRemoved(paths: readonly string[]): Promise<void> 
   for (const [path, hit] of cache) if (hit.facts?.trees.some((t) => gone.has(canonical(t.path)))) reread(path, fileInput(hit.row));
   // A read in flight may have seen the folder before it went: it never installs.
   for (const [path, input] of active) if (!queued.has(path)) reread(path, input);
-  if (queued.size) await drain();
+  await readsIn(queued.keys());
 }
 
 /** Tests: wait for the background reads, and start over. */
@@ -2298,11 +2506,16 @@ export function resetReadiness(): void {
   restored.clear();
   listedInputs.clear();
   queued.clear();
+  answered.clear();
+  resetFailedClaims();
+  for (const w of waitingFor) w.go();
+  waitingFor.clear();
   active.clear();
   forced.clear();
   checksBySession.clear();
   remindBySession.clear();
   heldBySession.clear();
+  failedBySession.clear();
   realWorkSeen.clear();
   restartBySha.clear();
   mergedSeen.clear();

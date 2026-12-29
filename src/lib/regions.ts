@@ -1,4 +1,5 @@
 import type { SessionSummary } from "../../shared/protocol";
+import { isQuietChat } from "../../shared/quiet-chats";
 import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
 
 /**
@@ -25,8 +26,8 @@ export const isTopSession = (s: Pick<SessionSummary, "live" | "origin" | "archiv
  * project's Merge Queue tab lists those, and a link still opens them. A server that predates
  * `workerSession`, `overseer` or `queueChat` sends none: a main thread.
  */
-export const isMainThread = (s: Pick<SessionSummary, "workerSession" | "overseer"> & Partial<Pick<SessionSummary, "queueChat">>): boolean =>
-  s.workerSession !== true && s.overseer !== true && !s.queueChat;
+export const isMainThread = (s: Pick<SessionSummary, "workerSession" | "overseer"> & Partial<Pick<SessionSummary, "queueChat" | "checkChat">>): boolean =>
+  s.workerSession !== true && s.overseer !== true && !isQuietChat(s);
 
 /**
  * Whether a session belongs to an organization (`SessionSummary.org`, §app.session-list/organizations):
@@ -94,8 +95,8 @@ export const groupRefusal = (s: Pick<SessionSummary, "org"> & Partial<Pick<Sessi
  * the pane, so Folders leaves it out. `here`: the row is this computer's; a mesh peer's row carries the peer's own
  * `project` and always stays in Folders. A remote target's session never carries a folder project (the server's rule).
  */
-export const listedWithLocalProject = (s: Pick<SessionSummary, "org" | "project" | "folderOrg"> & Partial<Pick<SessionSummary, "queueChat" | "scratch">> & { archived?: boolean }, here: boolean): boolean =>
-  here && !s.queueChat && !isScratch(s) && !s.org && s.project?.kind === "folder" && s.project.archived !== true && s.folderOrg?.projectArchived !== true && s.archived !== true;
+export const listedWithLocalProject = (s: Pick<SessionSummary, "org" | "project" | "folderOrg"> & Partial<Pick<SessionSummary, "queueChat" | "checkChat" | "scratch">> & { archived?: boolean }, here: boolean): boolean =>
+  here && !isQuietChat(s) && !isScratch(s) && !s.org && s.project?.kind === "folder" && s.project.archived !== true && s.folderOrg?.projectArchived !== true && s.archived !== true;
 
 /** Folders, the top region (§app.session-list/regions-top-and-archive): an ordinary session that is live or a web session
     not archived, unless a project of this computer lists it. A scratch session is Scratch's, never Folders'. */
@@ -131,10 +132,11 @@ export const storedFoldersOpen = (raw: string | null): boolean => raw !== "0";
 export const foldersOpen = (input: { stored: boolean; searching: boolean; hits: number; holdsSelected: boolean; dismissed: boolean }): boolean =>
   (input.searching && input.hits > 0) || (input.holdsSelected && !input.dismissed) || input.stored;
 
-/** Whether the Archive is open: collapsed by default; forced open while searching or while Folders is empty; opened for
-    the open session inside it unless the user collapsed it on this visit; otherwise the tab's choice. */
-export const archiveOpen = (input: { stored: boolean; searching: boolean; topEmpty: boolean; holdsSelected: boolean; dismissed: boolean }): boolean =>
-  input.searching || input.topEmpty || (input.holdsSelected && !input.dismissed) || input.stored;
+/** Whether the Archive is open: collapsed by default; forced open while searching; opened for the open session inside it
+    unless the user collapsed it on this visit; otherwise the tab's choice. How many sessions Folders lists has no part in
+    it: in a project-only list Folders is always empty, and the Archive would never close. */
+export const archiveOpen = (input: { stored: boolean; searching: boolean; holdsSelected: boolean; dismissed: boolean }): boolean =>
+  input.searching || (input.holdsSelected && !input.dismissed) || input.stored;
 
 /** Whether an Archive date section is open: forced open while searching; opened for the open session inside it unless
     the user collapsed it on this visit; otherwise its stored choice. */

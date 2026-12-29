@@ -7,10 +7,12 @@ import { forkBorn, newChatPlacer } from "./chat-homes/place";
 import { abandonNewHome } from "./chat-homes/root";
 import type { Hono } from "hono";
 import { ANTIGRAVITY_FORK_REFUSAL, modelCapabilities } from "../shared/antigravity";
+import { CHECK_CHAT_REFUSAL } from "../shared/quiet-chats";
 import { existsSync, rmSync } from "node:fs";
 import { noteStartedBy, starterFor } from "./session-senders";
-import { assertNotLive, BusyError, chatHandle, chatsKnown } from "./chat-handle";
+import { assertNotLive, BusyError, chatHandle, chatsKnown, sovasOwnJobOfFile } from "./chat-handle";
 import { resolveSessionPath } from "./paths";
+import { jobSeed } from "./chat-job";
 import { forkSessionFile } from "./harness/pi/fork";
 import { copyMemory } from "./memory/store";
 import { seedClaudeFork } from "../pi-config/extensions/subagents/fork/claude.ts";
@@ -28,6 +30,7 @@ function unsupportedBecause(s: {
   projectOverseer?: unknown;
   org?: unknown;
   workerSession?: true;
+  checkChat?: unknown;
   target?: string;
 }): string | null {
   if (s.overseer) return "Overseer conversations cannot be forked.";
@@ -35,6 +38,8 @@ function unsupportedBecause(s: {
   if (s.projectOverseer) return "Project overseer conversations cannot be forked.";
   if (s.org) return "Organization conversations cannot be forked.";
   if (s.workerSession) return "Subagent sessions cannot be forked.";
+  // Its copy would be a check chat too, in no list and with nobody to archive it.
+  if (s.checkChat) return CHECK_CHAT_REFUSAL;
   if (s.target) return "Sessions on a remote target cannot be forked yet.";
   return null;
 }
@@ -81,6 +86,11 @@ export function registerSessionForkRoutes(app: Hono): void {
     const starter = await starterFor(c, chatsKnown);
     if (!starter) return c.json({ error: STARTER_NOT_RECORDED }, 500);
 
+    // One of Sova's own chats stays that in its fork, by the same test its open uses: most are told by a record under
+    // the source's id, which the fork's isn't. The server's own answer, never the caller's; before the source is found
+    // idle too, since it reads files.
+    const job = await sovasOwnJobOfFile(path);
+
     // Idle. A TUI-held session is read-only here. A chat this server holds answers from its own
     // runtime — mid-turn, compacting, or with a message still on its way out (a steer can sit in
     // an extension input handler after the turn it meant to interrupt has ended) — and its own
@@ -116,7 +126,7 @@ export function registerSessionForkRoutes(app: Hono): void {
     }
 
     // The fork is a new chat: its own home while the Chat homes switch is on (§app.chat-homes/new-chats).
-    const fork = forkSessionFile(path, body.entryId.trim(), newChatPlacer());
+    const fork = forkSessionFile(path, body.entryId.trim(), newChatPlacer(), job ? jobSeed(job) : undefined);
     if (!fork.ok) return c.json({ error: fork.message }, fork.status);
     markOwned(fork.path); // the fresh fork file is this server's write, never a foreign one's
     // Whoever forked it started it, as a new chat's starter is recorded (app.ts): before the fork is answered or opened,

@@ -195,3 +195,15 @@ test("a scratch session is never moved: the dialog's preview and the start both 
   assert.equal(p.refusal, SCRATCH_NO_MOVE);
   assert.deepEqual(await startTransport({ path: join(root, "chat.jsonl"), mode: "move", peer: "peer-1" } as Parameters<typeof startTransport>[0]), { ok: false, status: 409, error: SCRATCH_NO_MOVE });
 });
+
+test("an extension's check chat is never copied or moved: the preview and both starts refuse it, in the words a special chat gets", async () => {
+  const { startTransport } = await import("./source");
+  const { specialKind } = await import("./routes");
+  const root = scratchRoot("transport-check-");
+  const kind = specialKind({ id: "chat-check-1", checkChat: { extension: "boxes", title: "Boxes" } });
+  assert.equal(specialKind({ id: "chat-check-1" }), null, "the control: any other chat may go");
+  setSourceDeps({ peers: () => [{ id: "peer-1", label: "laptop-b" }], updateNeeded: async () => null, chat: async (path: string) => ({ id: "chat-check-1", path, title: "Judge", cwd: root, specialKind: kind, inTerminal: false }), trackedTrees: async () => [], inMergeQueue: async () => false, helpers: () => [], jobs: () => [], copies: () => [], peerFetch: async () => Response.json({ ok: true }) } as unknown as SourceDeps);
+  const refused = "An extension's check chat can't be transported.";
+  assert.equal((await previewTransport(join(root, "chat.jsonl"), "peer-1")).refusal, refused);
+  for (const mode of ["move", "copy"]) assert.deepEqual(await startTransport({ path: join(root, "chat.jsonl"), mode, peer: "peer-1" } as Parameters<typeof startTransport>[0]), { ok: false, status: 409, error: refused });
+});

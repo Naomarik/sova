@@ -1,4 +1,144 @@
 {
+  "§app.subagents-pane/gallery-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "bd2eaaade612051912324e183e2663b14712c8db66e187af1e1a63cea3697165",
+    "wordsSha256": "2f8a443c92d98f1726d0b9056a2ff9e0b45d506375af63eb47b9cb8e13b54f53",
+    "files": [
+      {
+        "path": "server/gallery-files.test.ts",
+        "state": "present",
+        "sha256": "1c967ed9b6d7fd99733c16b8143f8742c3b5f39a60e7d94b417b7edc766d7e28"
+      },
+      {
+        "path": "server/gallery-tab.integration.test.ts",
+        "state": "present",
+        "sha256": "67d6c4d4fa8445b3b843600ccfea7b9f439e69b711df2643b0563c7a074cae2f"
+      },
+      {
+        "path": "server/transcript-rows.test.ts",
+        "state": "present",
+        "sha256": "9a2a0f8e828c796f92b1219e9aac370924c350f5f9de58529b877ae784fa6234"
+      },
+      {
+        "path": "server/transcript-rows.ts",
+        "state": "present",
+        "sha256": "4fa63dc6d18466c7883c811918ab1de31a10bd65298366f79f22d6610099ed6d"
+      },
+      {
+        "path": "server/vis-fences.ts",
+        "state": "present",
+        "sha256": "bcd4f423bfb6b33a2b6ad718bb8e21123260889128c5408d0d03acef6bfbd82f"
+      },
+      {
+        "path": "shared/document-files.test.ts",
+        "state": "present",
+        "sha256": "e6cbcc1ca4ecf2451c9b98ce1002749c8575bdbbc6c79d3f9f332cd9f6a22fec"
+      },
+      {
+        "path": "shared/document-files.ts",
+        "state": "present",
+        "sha256": "ad59578c066ec953dfd1cf35e72294094a43c59bac6fb0f39868390a815a48a9"
+      },
+      {
+        "path": "shared/drawing-kinds.ts",
+        "state": "present",
+        "sha256": "c64f16225f2e65c6edb48b06aafc0b1f3ff5f60a227bd6530f13f1bcd35b1aa3"
+      },
+      {
+        "path": "shared/link-tools.ts",
+        "state": "present",
+        "sha256": "46ff8b3cbd5c12d35b99d7399fdb5d69d93447121f8c14bb4e42a60c14ec172a"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "fa07d3824d8e9b10179332ff9dafe2af7a09f0cf84e1b38b89d7b4705aa55c8d"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "e567621c2b7805ffe3c7a2a9eb935abe820aed110f5668171474583b059c5483"
+      },
+      {
+        "path": "src/components/SessionGallery.css",
+        "state": "present",
+        "sha256": "2f4bef734b373412c6a740c3a998cfec4ff9f0daf4ad331a5b82472e2fbbb110"
+      },
+      {
+        "path": "src/components/SessionGallery.tsx",
+        "state": "present",
+        "sha256": "8881f91617c97a3792fd78930488c3cfb94d30455f2dfd881d58896644f76e93"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "fa611f214da80b1927910cc12b8608ddfb44be3b2c4a4c33c5bdf5dd9096e7df"
+      },
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "d1c4ff5dde98553732fa50e7bb15cd51dd5962da1e95af550b4b013fd0120b31"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "9b4aa7f2af3c147c8aa47d2cc915732cf59efc343b521fe54225601df778de7a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f89b24a044a029a0cd0a13628269491b8cf687d73d4f15f84da5dbf4d6750992"
+      },
+      {
+        "path": "src/lib/design-rows.ts",
+        "state": "present",
+        "sha256": "61e067929e09df6bfb71c6cd87a3555fecbf5df646491d69ab0aa139e7d8f283"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "e8154590a98da9bfbe3735a05f04b3adb571e2e9ec66a57599f99996358d6a27"
+      },
+      {
+        "path": "src/lib/gallery.test.ts",
+        "state": "present",
+        "sha256": "75fe621b3154882a64cc2fd0462d7652568795ed6f72273e02159a048c555e19"
+      },
+      {
+        "path": "src/lib/gallery.ts",
+        "state": "present",
+        "sha256": "bb8b8c21d35a3cb815deab68f4876b56be48882de7a5dcfe455d17ac4b5d28f0"
+      },
+      {
+        "path": "src/lib/jump.ts",
+        "state": "present",
+        "sha256": "86c93c17d0099e66998d4d3f7e6ae0ec1369059094afb9143429231d96143777"
+      },
+      {
+        "path": "src/lib/path-attachments.test.ts",
+        "state": "present",
+        "sha256": "d365b567c1168197a4744cb44ddf4f2bfa06b992a6812b8d8a196810fb52fe23"
+      },
+      {
+        "path": "src/lib/path-attachments.ts",
+        "state": "present",
+        "sha256": "2afe988969f27ef4b4bd7a15247d17e122f5f0c4c49247f328c8baff6dfab792"
+      },
+      {
+        "path": "src/lib/saved-rows.browser.test.ts",
+        "state": "present",
+        "sha256": "fe1aa4937df71a3d13db0c59bb53a203a1ac01add6ffec3776bc142406451dd5"
+      },
+      {
+        "path": "src/lib/saved-rows.ts",
+        "state": "present",
+        "sha256": "5d3e9d5fc9a44830630e2c0340d5f726d63550fd86bd39dade0d297a2357bdfc"
+      }
+    ],
+    "note": "Read the code at c14ff498d. Everything here matches, the four fixes included: pictures named by path merge by path and never with a stored one, every accepted link tool lists, own-kind drawings keep their title, Lookbook items have Show in Chat. One edge falls short: a path or address whose line is exactly 200 characters, or over 4,096, isn't listed. Ran 16 unit files fresh at c14ff498d: 207 pass, 0 fail. Saw the browser test of the tab (12 cases) pass at 8a3dbc265, before the four fixes; its three cases added since were read, not seen run. Phone sizes were read in the styles only. Reported by the team, not seen: at 8a3dbc265 the full unit suite had 0 failures, integration 2 outside the Gallery, and a browser look at 1440 and 390 in both themes found nothing."
+  },
   "§app.subagents-pane/hidden-workers": {
     "by": "the user (Land)",
     "at": "2026-12-17T13:29:14.379Z",
@@ -123,6 +263,136 @@
       }
     ],
     "note": "Read insights.ts and worker-history.ts: the times and ends come from the worker records already folded with the session's facts, every worker's included, and build no rows. Only the changed sentence was checked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+  },
+  "§app.subagents-pane/session-rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "e93ffb2db00980a2ce14b5748e925db194dc365891d2c0d1cc7bb8d53c372ddd",
+    "wordsSha256": "e09c3458d91aa5e599cf6e6a273b2a59b78a0e0480e2b8bcbeabf4cc879a85b2",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2601a59671cee2084194c3d798b2c1fa0282ad31884b1ff5fbd292e2820ff958"
+      },
+      {
+        "path": "server/gallery-tab.integration.test.ts",
+        "state": "present",
+        "sha256": "67d6c4d4fa8445b3b843600ccfea7b9f439e69b711df2643b0563c7a074cae2f"
+      },
+      {
+        "path": "server/testing/wire-shape.ts",
+        "state": "present",
+        "sha256": "2730b94f9698d22138edc2839f59706fcc13cb4d6ea2e7e202338d32f7061a1a"
+      },
+      {
+        "path": "server/transcript-image.test.ts",
+        "state": "present",
+        "sha256": "0dfbd43d1031625f108b21d76875326f164f4d4442794fcb596feaa6062e8655"
+      },
+      {
+        "path": "server/transcript-image.ts",
+        "state": "present",
+        "sha256": "4cacf3fa4e7fef0812639485060539064dee826f467f9bf668068bbc9b6d5900"
+      },
+      {
+        "path": "server/transcript-rows-incremental.test.ts",
+        "state": "present",
+        "sha256": "b88c48d80b79ed1c6f217846c6e717318945d5cee777533bd6315e6a52e96967"
+      },
+      {
+        "path": "server/transcript-rows.test.ts",
+        "state": "present",
+        "sha256": "9a2a0f8e828c796f92b1219e9aac370924c350f5f9de58529b877ae784fa6234"
+      },
+      {
+        "path": "server/transcript-rows.ts",
+        "state": "present",
+        "sha256": "4fa63dc6d18466c7883c811918ab1de31a10bd65298366f79f22d6610099ed6d"
+      },
+      {
+        "path": "server/vis-check.ts",
+        "state": "present",
+        "sha256": "11c1191092a9d2b0b377cd2b07c88232fb64597f3c3340c8de4676f6794f44bf"
+      },
+      {
+        "path": "server/vis-fences.ts",
+        "state": "present",
+        "sha256": "bcd4f423bfb6b33a2b6ad718bb8e21123260889128c5408d0d03acef6bfbd82f"
+      },
+      {
+        "path": "shared/document-files.ts",
+        "state": "present",
+        "sha256": "ad59578c066ec953dfd1cf35e72294094a43c59bac6fb0f39868390a815a48a9"
+      },
+      {
+        "path": "shared/drawing-kinds.ts",
+        "state": "present",
+        "sha256": "c64f16225f2e65c6edb48b06aafc0b1f3ff5f60a227bd6530f13f1bcd35b1aa3"
+      },
+      {
+        "path": "shared/link-tools.ts",
+        "state": "present",
+        "sha256": "46ff8b3cbd5c12d35b99d7399fdb5d69d93447121f8c14bb4e42a60c14ec172a"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "fa07d3824d8e9b10179332ff9dafe2af7a09f0cf84e1b38b89d7b4705aa55c8d"
+      },
+      {
+        "path": "shared/wire-areas.json",
+        "state": "present",
+        "sha256": "2ed786deff7ad69aba1871b0e9c4152058f724247825da4b5de9d770466402c6"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "e567621c2b7805ffe3c7a2a9eb935abe820aed110f5668171474583b059c5483"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "fa611f214da80b1927910cc12b8608ddfb44be3b2c4a4c33c5bdf5dd9096e7df"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f89b24a044a029a0cd0a13628269491b8cf687d73d4f15f84da5dbf4d6750992"
+      },
+      {
+        "path": "src/lib/light-rows.test.ts",
+        "state": "present",
+        "sha256": "52a5fe13a7a483f1e5a6b5db4d0db4390c55894d939d446e8aff77facdde859d"
+      },
+      {
+        "path": "src/lib/light-rows.ts",
+        "state": "present",
+        "sha256": "13c205ce021511402713f2b46346dc9af66f988a0ed4fdbf50409bfd5af516aa"
+      },
+      {
+        "path": "src/lib/path-attachments.test.ts",
+        "state": "present",
+        "sha256": "d365b567c1168197a4744cb44ddf4f2bfa06b992a6812b8d8a196810fb52fe23"
+      },
+      {
+        "path": "src/lib/path-attachments.ts",
+        "state": "present",
+        "sha256": "2afe988969f27ef4b4bd7a15247d17e122f5f0c4c49247f328c8baff6dfab792"
+      },
+      {
+        "path": "src/lib/saved-rows.browser.test.ts",
+        "state": "present",
+        "sha256": "fe1aa4937df71a3d13db0c59bb53a203a1ac01add6ffec3776bc142406451dd5"
+      },
+      {
+        "path": "src/lib/saved-rows.ts",
+        "state": "present",
+        "sha256": "5d3e9d5fc9a44830630e2c0340d5f726d63550fd86bd39dade0d297a2357bdfc"
+      }
+    ],
+    "note": "Read the code at c14ff498d. Light rows carry drawings with titles, own kinds included, picture keys, the tour, the Lookbook card's run, and whole paths and addresses up to 4,096 characters; one picture is served by row and place, raster only; the Gallery reads during a run only while on screen. Ran 16 unit files fresh at c14ff498d: 207 pass, 0 fail. Saw the browser test of the tab (12 cases) pass at 8a3dbc265, before the four fixes; its three cases added since were read, not seen run."
   },
   "§app.subagents-pane/spec-tab": {
     "by": "the user (Land)",
@@ -306,10 +576,10 @@
   },
   "§app.subagents-pane/tabs": {
     "by": "the user (Land)",
-    "at": "2026-12-15T20:14:14.619Z",
-    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
-    "recordSha": "93b76cc7ad7b1cef0a866c8ae7320bd03490fbb19af684d171ceaf816a38146c",
-    "wordsSha256": "a931d11d725e2b8ded3fd872dd7a6ce16b6297e799735e3c7b36a5d99dbc2451",
+    "at": "2026-12-24T12:50:10.465Z",
+    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "recordSha": "0f6628d69904ecb42a92e1d30f9acb2121727459640d1ff15f50835d34b4dd4b",
+    "wordsSha256": "ad986eb8986274a35f16c8bfae744b6a0287fad58b501a4e0dabfe0e55057869",
     "files": [
       {
         "path": "server/context-tab-sheet.integration.test.ts",
@@ -319,7 +589,12 @@
       {
         "path": "server/session-spec-tab-browser.integration.test.ts",
         "state": "present",
-        "sha256": "a1d08e0890a28fbb493297ec5984099102faddd19c69cdf863a2e2e589fca990"
+        "sha256": "b07a4c261fbc2c3938bbe8a6cb0730e0e75194bd6f66a1477ab59ff17c0f48d1"
+      },
+      {
+        "path": "server/session-tab-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "06790376eaddc7107c4b6c5f66ebcd49421222a5a4dfe0164ca6afecf4ef277e"
       },
       {
         "path": "server/skills.test.ts",
@@ -334,7 +609,7 @@
       {
         "path": "server/usage-helper/query.ts",
         "state": "present",
-        "sha256": "8d08209b85a21acad341afbd49551663412150ea4ad72a0c183b62f8522b0895"
+        "sha256": "41595acca8c0039fe4813c16fa2e6808ec85a5fe06bddfac6ace7345189156fc"
       },
       {
         "path": "server/worker-skills.ts",
@@ -344,27 +619,27 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "ad84e3316f07492941e732d458b929a43c3f8b7dd3cfdb11429ab0641cf480af"
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
       },
       {
         "path": "shared/usage/wire.ts",
         "state": "present",
-        "sha256": "beb6d9c61cab621316daea33f3e6acd7f61024521869a54091286d907b549876"
+        "sha256": "3e2bef6e3242dfda37f2617214df212147aafbab9b144a8a2e9e7a95d2975e11"
       },
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "6d4212f3b99844290bf616e6b8d9f03f3f9fc362c8b4cd326ff8205bb40ab94b"
+        "sha256": "ac357df4efca537f6bc32700fc04bf80df0b65aa0fd501ce06047007bdafc3c8"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
       },
       {
         "path": "src/components/AgentsView.tsx",
         "state": "present",
-        "sha256": "8fb3e7ddc278eb0be6df9b8b585c3bc703e5c04871bae53e82f8ac79d55cadac"
+        "sha256": "28bbdb0bf827efdb011f908b603c52e4aea40e10a74f5a17d198dd7392e282a0"
       },
       {
         "path": "src/components/BackgroundJobs.tsx",
@@ -384,12 +659,17 @@
       {
         "path": "src/components/SessionDetails.tsx",
         "state": "present",
-        "sha256": "1961902211d948fa4f2b34432c7be007ff133023a00101718f024bfbc9d1007b"
+        "sha256": "f0c31ad71048e15639ef1545563bcdd84ecca42947a7d3b7295028ef99aa083c"
+      },
+      {
+        "path": "src/components/SessionGallery.tsx",
+        "state": "present",
+        "sha256": "8881f91617c97a3792fd78930488c3cfb94d30455f2dfd881d58896644f76e93"
       },
       {
         "path": "src/components/SessionPane.tsx",
         "state": "present",
-        "sha256": "455b53e93bf57440c2976dc9fedfa6ee7b028398bc889e4ce6abb853ef4da282"
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793"
       },
       {
         "path": "src/components/SessionUsage.tsx",
@@ -399,12 +679,12 @@
       {
         "path": "src/components/SessionView.tsx",
         "state": "present",
-        "sha256": "9ca6382b97bd19bdd6bfdd450650c90ea54325090f3d9c2a09555e32fce24288"
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
       },
       {
         "path": "src/components/SubagentPane.tsx",
         "state": "present",
-        "sha256": "5c188670e199c3fef4649887abae46d797f55d92b8a14b11482c2080e2380131"
+        "sha256": "86febaae8af6e4ec7efa1f4f40637bfcfeb7bd2638d32ea33f1fbfe91d854e6b"
       },
       {
         "path": "src/components/TimeSpent.tsx",
@@ -419,17 +699,22 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "8a3dcb648b5e13db80b9da8ec528557600d6fd1c4ae3883132a0127544489a5f"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       },
       {
         "path": "src/lib/cost-history.ts",
         "state": "present",
-        "sha256": "63456a42cc288fb4adf0bd8bfbe831822898d62cdf7d9959f42e2d4a2a502f9a"
+        "sha256": "9376350d6d56adc496f79fd4d2684b73b6d482df7e42c9c092343e965460bf83"
+      },
+      {
+        "path": "src/lib/ext-tab-id.ts",
+        "state": "present",
+        "sha256": "5643677d14a289524e6604dcfcd5043ba43f371fc6a86386bc3ceb963c4e6ced"
       },
       {
         "path": "src/lib/pane-shares.browser.test.ts",
@@ -444,12 +729,17 @@
       {
         "path": "src/lib/pane-tabs.test.ts",
         "state": "present",
-        "sha256": "a0086ef0166a6cd897627e096f5ffdaf21d145813e437fe3214764c068e57cf7"
+        "sha256": "05f7fb592842459c67a93a17668f990a759c24444b8fa63a60bc9d38f6973313"
       },
       {
         "path": "src/lib/pane-tabs.ts",
         "state": "present",
-        "sha256": "b285e0d88304aadfecc1342b23d51921438b0c4f0ac59528e390a7d00695ace6"
+        "sha256": "15b9f979652bae81b5527cabd5c555f1a233876661056bd61fbb8ac587ca55dd"
+      },
+      {
+        "path": "src/lib/session-ext-tab.ts",
+        "state": "present",
+        "sha256": "5ca86b0ee93c462b7cacc3231fd35a95460931b0f56ea17ef61779300387e70c"
       },
       {
         "path": "src/lib/session-shares.ts",
@@ -467,7 +757,142 @@
         "sha256": "06338e69077237e9551e12d08487f5995d2d5e7a066b30068213403e7f4b6594"
       }
     ],
-    "note": "Desktop and phone browser tests, grouping in registered preview with three worktrees, worker history and missing baseline regression checks passed"
+    "note": "Compared the changed words with the code. Unit tests cover the order, the kept tab and what shows when it is gone; a browser test covers that the shortcuts stay with Sova's eight. Not tried: several panes side by side, a screen reader. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.subagents-pane/transcript-view": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "b97dfce2fbdc36cd7eefa8d70c6b35bc1fdbbd4dd2834b6e22d06b7535cebc3b",
+    "wordsSha256": "2576a04bac401450c746507aa2309ce9a51de3df0983104b640be8ea5b106948",
+    "files": [
+      {
+        "path": "server/design/transcript.ts",
+        "state": "present",
+        "sha256": "cddc8d203c7d91447a33499ecfd1871483aa3cb99bac237374b311eec54e02b6"
+      },
+      {
+        "path": "server/insights-workers.test.ts",
+        "state": "present",
+        "sha256": "d692f9638eb19c16a905012df5b4b8ac5bfc22e508648a1a07f0aec357da32b0"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "82a222ff8b131ea7136b271c15195c388d09f16c044395113e8f4fcacc8311df"
+      },
+      {
+        "path": "server/usage-helper/query.ts",
+        "state": "present",
+        "sha256": "41595acca8c0039fe4813c16fa2e6808ec85a5fe06bddfac6ace7345189156fc"
+      },
+      {
+        "path": "shared/lookbook-words.ts",
+        "state": "present",
+        "sha256": "308c1ccd5014ed57c269b0b2b49ecf4b293a9456e55a020877e71130f0d0a49a"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+      },
+      {
+        "path": "shared/usage/wire.ts",
+        "state": "present",
+        "sha256": "3e2bef6e3242dfda37f2617214df212147aafbab9b144a8a2e9e7a95d2975e11"
+      },
+      {
+        "path": "src/components/ConnectionBanner.tsx",
+        "state": "present",
+        "sha256": "b9c97ca5217b8d79908d456eca1a50d2c45608cf78f2ffd2c0a76b680d981a7d"
+      },
+      {
+        "path": "src/components/ContextGauge.tsx",
+        "state": "present",
+        "sha256": "4237802f710177a03fb59e704bdf1b886e8eaee2f5a824e6dd48e1574692671b"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "b27e870f52f5d66a75cb9e28b7ba53dee1b55808085359b25373f74c8db133d2"
+      },
+      {
+        "path": "src/components/DesignWaiting.tsx",
+        "state": "present",
+        "sha256": "b77b9085f1914abe17cbfc98a919ca6ba4aa2b3bd70ed05eef567c39bbd4023a"
+      },
+      {
+        "path": "src/components/MessageRows.tsx",
+        "state": "present",
+        "sha256": "cd504cdd03ebb37d5dc9bca0e0f9c46de0d2e2421c4b34aea4966645ebb74d54"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793"
+      },
+      {
+        "path": "src/components/SessionUsage.tsx",
+        "state": "present",
+        "sha256": "bb121ef3e06413c7f29dbc999825042a351373b5506e05611c353d89fbabb754"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "63c434056c17c43fc7c22cc97ad6c23889fd53354acebc690d1796b96310381c"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      },
+      {
+        "path": "src/lib/design-outbox.ts",
+        "state": "present",
+        "sha256": "59eb39d922b06bf1a2b6862441b17d7eacec22b5b54c9af3560725a041b76ba8"
+      },
+      {
+        "path": "src/lib/page-back.ts",
+        "state": "present",
+        "sha256": "c6ba7ca3e158c7bc651285a62e8e41c66b6901534fc06243840899280accef85"
+      },
+      {
+        "path": "src/lib/socket.ts",
+        "state": "present",
+        "sha256": "0bf023a4d85941e34c98c79935c4bb30d03f64bd9ae93cb0c75d043797483786"
+      },
+      {
+        "path": "src/lib/spend.test.ts",
+        "state": "present",
+        "sha256": "03715074696a1975d65fd7c920c93935579ef5cf95e7b566ecc4679276132672"
+      },
+      {
+        "path": "src/lib/spend.ts",
+        "state": "present",
+        "sha256": "06338e69077237e9551e12d08487f5995d2d5e7a066b30068213403e7f4b6594"
+      },
+      {
+        "path": "src/lib/workers.ts",
+        "state": "present",
+        "sha256": "8e4253b5178fc9f7264e867f1e7dc222d28de838b41c65dbd078cbdf68a3a870"
+      }
+    ],
+    "note": "Read in the code: waiting rows are drawn after the transcript (SubagentPane, DesignWaiting). Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: waiting rows under both chats at desktop and phone width, 44 px controls. For about one screen frame as a message is taken, neither row is drawn. Not verified: a screen reader. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
   },
   "§app.subagents-pane/worker-rows": {
     "by": "the user (Land)",

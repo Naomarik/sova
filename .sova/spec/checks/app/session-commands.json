@@ -1,0 +1,97 @@
+{
+  "§app.session-commands/sessions-sweep": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "8f6db4261ee828151648a97feed11fb6a26406c8a3c1ae43742ce434b0808794",
+    "wordsSha256": "b4832830fbd31d15e0a980cb9f9ffad4c933c3e760d5c9529dbf80b4ff61b12d",
+    "files": [
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "ca3edcec5ddc1eeb0761d7eb0c666c921345b267714829f36f9e85e2451215f6"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "2601a59671cee2084194c3d798b2c1fa0282ad31884b1ff5fbd292e2820ff958"
+      },
+      {
+        "path": "server/commands-fuzz.test.ts",
+        "state": "present",
+        "sha256": "721a17d39d333740ebc3ea50ee46a1527d44dfa65326c235b64b58293fc7bb7d"
+      },
+      {
+        "path": "server/commands-fuzz/known-500.json",
+        "state": "present",
+        "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "0242ab5bbca977e624dde995845aabef25564737bcfb66f2417db520edd4de91"
+      },
+      {
+        "path": "server/commands-sessions.test.ts",
+        "state": "present",
+        "sha256": "978de0633e37cd802acdd9d4cb1f2e106e05656320f98dcd75e0854547b86841"
+      },
+      {
+        "path": "server/json-body.test.ts",
+        "state": "present",
+        "sha256": "15baee61168aa861787d266d4b7a895cb51843dcde405b56d7a0d4b2adee9aa8"
+      },
+      {
+        "path": "server/json-body.ts",
+        "state": "present",
+        "sha256": "4982e7bdb80acfb14b00a92b9b9b8f2e6f3614bb4010bbecf2714528283cef00"
+      },
+      {
+        "path": "server/preview-kept.test.ts",
+        "state": "present",
+        "sha256": "4d4c1ea203a5c6d16939c3a68941a15259f4b78ff01fdc45bcec80c14a1adad6"
+      },
+      {
+        "path": "server/preview-kept.ts",
+        "state": "present",
+        "sha256": "dfb72baefbc1ee781549ba45c82e240d20bc39e60b2a5bf43fb4eb9585d82761"
+      },
+      {
+        "path": "server/projects/routes.ts",
+        "state": "present",
+        "sha256": "337c00ea3e7b3e38a90100f922075bb8fc6bc2c469fdf4861f1005a7363deaab"
+      },
+      {
+        "path": "server/updates/routes.test.ts",
+        "state": "present",
+        "sha256": "b8da5d00d5963a75c8b56dcacd55804e62f075392ad4357293c1a04a65a789ed"
+      },
+      {
+        "path": "server/updates/routes.ts",
+        "state": "present",
+        "sha256": "9c250a84e585bfdd39039b060214f9442f7a0ad09f2fbf2446514129c4e21ef3"
+      },
+      {
+        "path": "server/voice/service.ts",
+        "state": "present",
+        "sha256": "5327d44b2822a4fdc574bab5fda0dc7143bd1ecf9896413eb8a6699ed0d96731"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "8af3dee6362b3b7e109efb801a18de19f3464ea77d0808178da8ca3436e36074"
+      },
+      {
+        "path": "shared/commands/sessions.ts",
+        "state": "present",
+        "sha256": "49f04976c488f654280da81da6c5d06c87aed2923dda6fed0c50d9c113ac08c5"
+      },
+      {
+        "path": "src/card-toolkit/commands.gen.ts",
+        "state": "present",
+        "sha256": "0214c7c1d2ea680206f6380aed3da2ac5e91a67fb049735d4f5a3d49a86f3f90"
+      }
+    ],
+    "note": "Read the code at 8a3dbc265. The session.file entry exists with this route and reach. Saw server/commands-inventory.test.ts (18 pass) run and pass. The other entries were not re-checked."
+  }
+}

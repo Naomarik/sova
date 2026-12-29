@@ -13,7 +13,8 @@ import { usePaneId } from "../lib/pane-scope";
 import { bindKey } from "../commands/keys";
 import { toggleThinking, toggleToolCalls } from "../commands/app-keys";
 import { hideThinking, hideTools } from "../lib/ui-state";
-import { PLUS_COPY, plusRows } from "../lib/plus-menu";
+import { PLUS_COPY, plusMenu } from "../lib/plus-menu";
+import { entryTitle, type MenuEntry, type MenuGroup } from "../lib/menu-place";
 import { Icon } from "./ui";
 import { openSettings } from "../lib/settings-nav";
 import { EffortRing } from "./EffortRing";
@@ -94,10 +95,15 @@ export function ComposerMenu(props: {
   path: string;
   /** Why the composer takes nothing now (its reason line's words), or null: Attach images and Playbooks say it. */
   reason: string | null;
+  /** The Lookbook's boxes: the "+" menu holds Attach images alone, and no key opens the flyout. */
+  attachOnly?: boolean;
   /** Opens the composer's file picker, synchronously: a phone opens a picker only from the gesture itself. */
   onAttach(): void;
   /** A Sova chat's Playbooks dialog; absent in a watch view, which can't send one. */
   onPlaybooks?: () => void;
+  /** The rows extensions add after Sova's (§app.extensions/plus-menu), and running one. */
+  added?: readonly MenuGroup[];
+  onAdded?: (entry: MenuEntry) => void;
   /** Chat sessions only: the model picker's controls. */
   model?: ModelControl | null;
   /** Chat sessions only: this session's thinking ladder. */
@@ -153,15 +159,33 @@ export function ComposerMenu(props: {
     }));
   });
 
-  /** The "+" button's panel (lib/plus-menu): Attach images first. A toggle ticks in place and the menu stays open;
+  /** The "+" button's panel (lib/plus-menu): Attach images first, extensions' rows last. A toggle ticks in place and the menu stays open;
       the other two close it before they act. */
   const plusMenuRows = createMemo<Row[]>(() =>
-    plusRows({
-      off: props.reason,
-      playbooks: !!props.onPlaybooks,
-      hideTools: hideTools(props.path),
-      hideThinking: hideThinking(props.path),
-    }).map((r) => ({
+    plusMenu(
+      {
+        off: props.reason,
+        playbooks: !!props.onPlaybooks,
+        hideTools: hideTools(props.path),
+        hideThinking: hideThinking(props.path),
+        attachOnly: props.attachOnly,
+      },
+      props.added,
+    ).map((r): Row => "entry" in r ? {
+      id: r.id,
+      role: "menuitem",
+      icon: "command",
+      label: r.label,
+      disabled: false,
+      desc: r.summary,
+      title: entryTitle(r.entry),
+      group: r.from.extension,
+      run: () => {
+        close(true);
+        trigger.focus();
+        props.onAdded?.(r.entry);
+      },
+    } : {
       id: r.id,
       role: r.role,
       icon: r.icon,
@@ -187,7 +211,7 @@ export function ComposerMenu(props: {
             return toggleThinking(props.path);
         }
       },
-    })),
+    }),
   );
 
   /** The indicator's panel: what the composer's model indicator says, and how to change it (the
@@ -319,7 +343,7 @@ export function ComposerMenu(props: {
     setPanel(to);
     place(); // now that the panel has a width
     if (to === "login") props.login?.refresh(); // standings change: read them at each opening
-    void ensureModels(host()).catch(() => {}); // the Thinking ladder needs the list; the picker reports its own failure
+    if (!props.attachOnly) void ensureModels(host()).catch(() => {}); // the Thinking ladder needs the list; the picker reports its own failure
     if (to !== "picker") focusFirst();
   };
   const close = (byChoice = false) => {
@@ -503,7 +527,7 @@ export function ComposerMenu(props: {
           {/* The "+" button's short menu: Attach images and Playbooks, then the two view toggles. */}
           <Match when={panel() === "plus"}>
             <div class="model-menu-list composer-flyout-list composer-flyout-plus" role="menu" aria-label={PLUS_COPY.menu} onKeyDown={onListKeyDown}>
-              <Index each={pick(() => true)}>
+              <Index each={pick((r) => !r.group)}>
                 {(x) => (
                   <>
                     <Show when={x().r.sepBefore}>
@@ -511,6 +535,20 @@ export function ComposerMenu(props: {
                     </Show>
                     <Item r={x().r} index={x().index} />
                   </>
+                )}
+              </Index>
+              {/* What extensions add, after every row of Sova's: a group each, headed by its title. */}
+              <Show when={props.added?.length}>
+                <div class="popover-sep" role="separator" />
+              </Show>
+              <Index each={props.added ?? []}>
+                {(g) => (
+                  <div class="model-menu-group" role="group" aria-labelledby={paneId(`composer-flyout-ext-${g().extension}`)}>
+                    <div class="list-group-label" id={paneId(`composer-flyout-ext-${g().extension}`)}>
+                      {g().title}
+                    </div>
+                    <Index each={pick((r) => r.group === g().extension)}>{(x) => <Item r={x().r} index={x().index} />}</Index>
+                  </div>
                 )}
               </Index>
             </div>

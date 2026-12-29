@@ -241,6 +241,39 @@ test("rows: a following list asks for rows=1, takes the rows frames, and re-read
   }
 });
 
+test("an update that throws midway leaves the archived count as it was, and the updates after it still reach the page", async () => {
+  FakeSocket.all = [];
+  const { followListRows } = await import("./session-feed");
+  const { ListRows } = await import("./list-rows");
+  const row = (id: string, over = {}) => ({ id, path: `/s/${id}`, cwd: "/w", title: id, createdAt: "", lastActiveAt: "2026-01-01T00:00:00.000Z", model: null, live: null, busy: false, origin: "web", archived: false, ...over }) as never;
+  const [count, setCount] = solid.createSignal(3);
+  const [size, setSize] = solid.createSignal(1);
+  const drawn: string[] = [];
+  const lr = new ListRows({ refetch: () => {}, publish: (r) => setSize(r.length), heldBack: (n) => setCount(n) });
+  const unfollow = followListRows(lr);
+  const dispose = solid.createRoot((dispose) => {
+    openSessionFeed(() => {});
+    solid.createEffect(() => drawn.push(`${size()} rows, ${count()} archived`));
+    return dispose;
+  });
+  try {
+    const sock = FakeSocket.all[0]!;
+    lr.fetchStarted();
+    sock.open();
+    sock.push({ type: "rows_hello", epoch: "e", version: 1 });
+    lr.snapshot([row("a")], { epoch: "e", version: 1 }, "open");
+    const frame = (from: number, archived: number, upsert: never[]) => ({ type: "rows", epoch: "e", from, to: from + 1, upsert, remove: [], archived, glance: [0, 0] }) as SessionFeedMessage;
+    // Two rows the list order can't compare: the sort throws.
+    assert.throws(() => sock.push(frame(1, 4, [row("b", { lastActiveAt: undefined }), row("c", { lastActiveAt: undefined })])));
+    assert.equal(count(), 3, "neither the rows nor the count moved");
+    sock.push(frame(2, 5, [row("d")]));
+    assert.equal(drawn.at(-1), "2 rows, 5 archived", "the next update is drawn");
+  } finally {
+    dispose();
+    unfollow();
+  }
+});
+
 test("a claude_models_changed frame reads the Claude catalog again, with no reload", async () => {
   // The one line joining the server's notice (it publishes claude_models_changed) and the page's
   // re-read (loadClaudeCatalog({ serverChanged: true })): an open page takes a Claude list change.

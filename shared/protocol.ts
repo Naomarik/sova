@@ -227,6 +227,10 @@ export interface SessionSummary {
       Sova profile it was started on (shared/merge-queue.ts queueChatRole), never by title. Every list of the session
       pane and the server leaves it out; the project's Merge Queue tab lists it, and a link still opens it. Safe by absence. */
   queueChat?: { role: import("./merge-queue").QueueChatRole };
+  /** An extension's check chat (§app.extensions/check-chats), by the profile Sova started it on, never by title: the
+      extension's id, and its title as it was then. Left out of the same lists as `queueChat` (shared/quiet-chats.ts
+      isQuietChat); the extension's own page links to it. Safe by absence. */
+  checkChat?: { extension: string; title: string };
   /** Activity from this session's live record (a TUI's, or this server's own runtime): the
       sessions extension's `presence.activity`. Absent when no live record reports one (closed
       sessions, older writers). `error` is set only for state "error", ≤200 chars. */
@@ -390,6 +394,12 @@ export interface ToolRowInfo {
   lazy?: true;
   /** JSON size of the withheld content (the arguments, or the output and details). */
   bytes?: number;
+  /** Light view only (LightTranscript), a successful tour tool's result: the tour it left, `steps` a count.
+      Absent from an older host. */
+  tour?: { tourId: string; title: string; steps: number };
+  /** Light view only (LightTranscript), a successful `lookbook` result that names a run: the run whose card it
+      leaves in the chat. Absent from an older host. */
+  designRun?: string;
 }
 
 /**
@@ -541,6 +551,21 @@ export interface TranscriptItem {
   mcp?: McpToolName;
   /** kind "unknown" only: the whole entry, for the card that shows it as JSON (signatures removed). */
   entry?: unknown;
+  /** Light view only (LightTranscript), assistant-text rows: the drawings the thread draws in this reply, in
+      the order drawn, so a drawing's index here is its place in the row. Absent when there are none, and from
+      an older host. */
+  drawings?: LightDrawing[];
+  /** Light view only, rows with `images`: each image's content key, in the order of `images` (whose bytes the
+      light view blanks). 16 hex of a hash of its data: identical pictures share one. The bytes: GET
+      /api/transcript/image. Absent from an older host. */
+  imageKeys?: string[];
+}
+
+/** A drawing in a reply, as the light view names it: its kind word ("flow", or a chat's own "<owner>.<name>")
+    and its title, when it has one. */
+export interface LightDrawing {
+  kind: string;
+  title?: string;
 }
 
 /** An alignment (§chat.alignment/document), as the `align` tool's snapshot carries it. The
@@ -2564,6 +2589,9 @@ export interface HeldChatState {
 /** POST /api/mode?path=…: the chat's mode after the switch, plus how it took (ModeApplies).
     The same values reach every client of that chat as a "mode" server message. */
 export interface ChatModeResult extends ModeInfo, ChatProjectModes {
+  /** The modes an extension brings that this very switch approved: that holds in every chat, so one that had the mode on
+      has it on again (§chat.mode-menu/extension-mode-updates). Absent when it approved none, and from older servers. */
+  approvedNow?: string[];
   applies: ModeApplies;
   /** The mode Save as default writes, while it isn't `mode`: in Create, this chat's last normal or
       Delegate choice (§chat.create-mode/per-chat-only). */
@@ -2575,7 +2603,7 @@ export interface ChatModeResult extends ModeInfo, ChatProjectModes {
 // chat runs in (git toplevel of its cwd, else the cwd). Per chat, so never in GET /api/mode's
 // global `minors`; kept apart from `minorModes` (that list stays the closed built-in set).
 //
-// POST /api/mode?path=… { projectModes?: string[], approve?: ProjectModeApproval[] } -> ChatModeResult
+// POST /api/mode?path=… { projectModes?: string[], approve?: ProjectModeApproval[], shown?: ProjectModeShown[] } -> ChatModeResult
 //                                  `projectModes` is the whole ON set, like minorModes. Turning on a mode
 //                                  with needsApproval and no `approve` entry carrying its current toolsHash
 //                                  → 409 ProjectModeApprovalNeeded (nothing switched; a stale hash too, with
@@ -2583,6 +2611,8 @@ export interface ChatModeResult extends ModeInfo, ChatProjectModes {
 //                                  always allowed (removed ones too). The Overseer's own calls count as the
 //                                  approval (q7). POST /api/mode with no ?path= and projectModes → 400:
 //                                  the default never stores project modes; saveDefault never saves them.
+//                                  A mode that changes, or gives its id to another, before the switch ends isn't
+//                                  turned on → 409 { error }; `shown` (optional) adds what the page's menu showed.
 
 /** One tool a project mode declares, as the approval shows it. `command` is the argv as declared,
     relative to the mode's folder. */
@@ -2611,7 +2641,7 @@ export interface ProjectMinorInfo {
   /** Has tools whose exact set (toolsHash) the user hasn't approved. */
   needsApproval?: true;
   /** What an approval approves: the declared tools, commands and hooks and every file in the mode's folder
-      except MODE.md. Absent: the mode runs nothing. */
+      except MODE.md, which counts too in one an extension brings. Absent: the mode runs nothing. */
   toolsHash?: string;
   /** Its commands (`mode.<id>.<name>`, §chat.mode-menu/project-mode-commands); absent when it declares none. */
   commands?: ProjectMinorTool[];
@@ -2625,6 +2655,22 @@ export interface ProjectMinorInfo {
   personal?: true;
   /** A personal mode that replaces this project's mode of the same id ("yours wins"). */
   replaces?: true;
+  /** Brought by this extension (§chat.mode-menu/extension-modes), listed under its title. */
+  extension?: { id: string; title: string };
+  /** An extension's mode that runs nothing now: `changed`, the extension waits for your approval; `gone`, it no longer has the mode. */
+  paused?: "changed" | "gone";
+  /** An extension's mode that this chat had on and that waits for your approval (its extension was removed and added
+      again): not on now; the approval brings it back in every chat that had it on. */
+  wasOn?: true;
+}
+
+/** A mode that isn't offered in this chat, because another of the same id is (§chat.mode-menu/extension-modes). */
+export interface ShadowedMinorInfo {
+  id: string;
+  description: string;
+  /** The group it would be in: an extension's, yours, or (neither) the project's. */
+  extension?: { id: string; title: string };
+  personal?: true;
 }
 
 /** POST /api/mode/command's answer (§chat.mode-menu/project-mode-commands): how its program ended (it ran, whatever its exit code). */
@@ -2657,6 +2703,14 @@ export interface ChatProjectModes {
   project?: { root: string; name: string };
   /** Every project mode offered here, on or off (removed ones that are still on included). */
   projectMinors?: ProjectMinorInfo[];
+  /** Modes left out here for another of the same id; absent when none. */
+  shadowedMinors?: ShadowedMinorInfo[];
+}
+
+/** A row the menu showed, sent with its turn-on: another mode that has taken the id since (another `dir`) is refused. */
+export interface ProjectModeShown {
+  id: string;
+  dir: string;
 }
 
 /** An approval sent with a turn-on: exactly the toolsHash the user saw. */
@@ -3127,6 +3181,8 @@ export interface SessionProfileField {
   /** A project profile's project root and name. */
   project?: string;
   projectName?: string;
+  /** A check chat's extension, by id (shared/quiet-chats.ts checkChatOf). */
+  extension?: string;
   custom?: true;
   /** Capability-neutral (shared/profiles isCapabilityNeutral): it sets only model, effort,
       subagents or mode, so the sidebar's Profiles shelf leaves it out. */
@@ -3554,7 +3610,8 @@ export interface OlderSummary {
  * - `from=…` alone: from that row to the end (a view refreshing the rows it holds).
  * `view=light` instead: the whole branch as `{ items, context }` (LightTranscript), each row without what
  * only the thread draws (a reply's text, a tool's output, image bytes, a report's body), for the session
- * pane: every row stays, in order, with its kind, time and counts. A light row never carries a measured
+ * pane, plus what its Gallery lists by (`drawings`, `imageKeys`, `tool.tour`, `tool.designRun`): every row
+ * stays, in order, with its kind, time and counts. A light row never carries a measured
  * reply's timing (`facts.reply`): the pane draws none, and it is the one row fact that can arrive after the
  * row it belongs to, which would leave the rows a page holds behind a fresh answer. With
  * `after=<row id>&set=<the row set its copy came from>`, only the rows after that one — unless the row set
@@ -4339,6 +4396,9 @@ export interface SessionWorktreeInfo {
   runningWorkers: number;
   /** Its merge readiness (§chat.worktrees/readiness), once the background read has one. */
   readiness?: WorktreeReadiness;
+  /** An inherited one, which has no readiness here: its branch has no commit of its own (SessionBranchRow.noCommits).
+      Additive. */
+  noCommits?: true;
   /** Tracked active with its folder gone: what its work came to, the same answer readiness gives
       (§chat.worktrees/pane). "unknown": its branch is gone too and nothing records a merge. */
   gone?: "merged" | "unmerged" | "empty" | "unknown";
@@ -5121,6 +5181,12 @@ export interface ExtensionInfo {
   page?: false;
   /** v1.20: its code changed since you approved it, so its page is off. */
   changed?: true;
+  /** A mark of the version you approved: another one means you approved another version. It says nothing else, and
+      approves nothing. Absent on a server that names its extension list, and for a linked computer's. */
+  version?: string;
+  /** Only while it is in Development mode on this computer (Settings → Extensions). `rev` moves at each reload; `line`
+      says why its description can't be used; `noPage`: its page's files aren't there now. */
+  dev?: { rev: number; line?: string; noPage?: true };
 }
 /** What an extension offers Sova (ext-contract-v1.15): only the keys it declared something valid
     under, each non-empty. */
@@ -5148,9 +5214,9 @@ export interface ExtensionCommandInfo {
   name: string; // [a-z0-9][a-z0-9-]{0,47}
   label: string;
   summary?: string;
-  /** It is an entry of this menu too: "session", the Agents board row's ⋯ menu
-      (src/lib/menu-place.ts). Absent: in no menu. */
-  menu?: "session";
+  /** It is an entry of this menu too: "session", the Agents board row's ⋯ menu; "composer", the message box's
+      + menu, since v1.29 (src/lib/menu-place.ts). Absent: in no menu. */
+  menu?: "session" | "composer";
   /** ext-contract-v1.18: the extension offers it to the Overseer, which may run it while the
       extension is running; nothing to switch on (§app.overseer/extension-commands). Absent: not offered. */
   overseer?: true;
@@ -5164,8 +5230,9 @@ export interface ExtensionCommandInfo {
     `list-top` since v1.25: its controls between the search field and the list (src/lib/list-top.ts).
     `new-session` since v1.23: a tab of its own in New Session (src/lib/ns-ext-tab.ts).
     `labels` since v1.26: which of its own chat labels Sova shows on session rows and in the open session's header
-    (src/lib/label-show.ts). */
-export type ScreenPlace = "reply" | "row" | "card" | "list" | "list-top" | "new-session" | "labels";
+    (src/lib/label-show.ts).
+    `session-tab` since v1.27: a tab of its own in the session pane, after Sova's (src/lib/session-ext-tab.ts). */
+export type ScreenPlace = "reply" | "row" | "card" | "list" | "list-top" | "new-session" | "labels" | "session-tab";
 
 // ---------------------------------------------------------------------------
 // Mesh: other Sova hosts on the tailnet (server/mesh/). The allowlist is `<state root>/peers.json`;
@@ -5723,6 +5790,9 @@ export interface SessionBranchRow {
   mergeProject?: Pick<import("./merge-queue").WorktreeMergeProject, "target" | "checks" | "invalid" | "off">;
   /** The shared answer (WorktreeReadiness.left), for a row no readiness of this chat's covers too. */
   left?: "nothing" | "drafts";
+  /** With `left`: the branch never held a commit of its own (WorktreeReadiness.noCommits), so nothing landed either.
+      Additive. */
+  noCommits?: true;
   draftsLeft?: number;
   /** The row offers Remove (POST /api/worktrees/remove): retirement is off for this install and nothing is left. Absent everywhere else. */
   removable?: true;
@@ -5797,6 +5867,10 @@ export interface WorktreeReadiness {
       run tests): a caution line under the row and in Land's confirm, never a state ("Chat's last test run failed at
       4f628f1: 1 failing file"). Additive. */
   caution?: string;
+  /** Everything said beside the branch's word that holds nothing: Sova's own caution first (`caution`'s words), then
+      what each extension says of the marked commit (§app.extensions/ready-ask). Absent: none, or an older server's
+      reading, whose `caution` stands alone. Additive. */
+  cautions?: import("./ready-asks").BranchCaution[];
   /** The promises this branch's changed files carry, as Land's confirm states them (§chat.composer/land-confirm):
       `checkedBefore` of them were checked before this branch (`unchecked` have no kept check at all, §tools.spec/kept-check).
       A caution only: it never holds, delays or reorders a Land, and it is absent where the branch maps no promise.
@@ -5984,6 +6058,13 @@ export type SessionFeedMessage =
   /** The extension proposals that wait for the person's click (§mesh.lan/proposals), all of them, on each change; on
       connect only while any wait. Additive: a client that predates it ignores it. */
   | import("./mesh-proposals").MeshProposalsFeed
+  /** An extension asked for one of its places to be read again (§app.extensions/read-again): the page asks that
+      extension again, by the place's own rules. No content. Never on connect. Additive: a client that predates it
+      ignores it. */
+  | import("./extension-read-again").ReadAgainFeed
+  /** Edits of these chats were refused, allowed or went unchecked (§app.extensions/edit-refused): a page showing one reads
+      `GET /api/session-edits` again. No content. Never on connect. Additive: a client that predates it ignores it. */
+  | import("./edit-asks").EditMarksFeed
   | { type: "error"; message: string };
 
 /** Why an LlmInflight count is only a floor. `host` is the peer's id; absent = this host. */

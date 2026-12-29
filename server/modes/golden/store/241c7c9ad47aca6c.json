@@ -222,10 +222,6 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
-    },
     "dir": {
      "type": "string",
      "enum": [
@@ -278,9 +274,6 @@
   "parameters": {
    "type": "object",
    "properties": {
-    "id": {
-     "type": "string"
-    },
     "root": {
      "type": "string"
     },
@@ -335,7 +328,7 @@
    "required": [
     "op"
    ],
-   "properties": "@2d90132759038d56",
+   "properties": "@04c425cc0b6da7f6",
    "additionalProperties": false
   }
  },
@@ -370,7 +363,7 @@
       "required": [
        "op"
       ],
-      "properties": "@7005386e189ddb16",
+      "properties": "@25b6690213f5552d",
       "additionalProperties": false
      },
      "minItems": 1
@@ -438,7 +431,7 @@
   "description": "@33a84d06d908f213",
   "parameters": {
    "type": "object",
-   "properties": "@be448c466ea88631",
+   "properties": "@af5ab0f0f4a33f28",
    "required": [
     "op"
    ],

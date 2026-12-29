@@ -88,7 +88,21 @@
         (and (contains? ss :tree-root) (not (build-working? f))))))
 (defn build-failed? [f] (contains? (states f) :turn-failed))
 
-(defn live-builds [d] (remove build-not-started? (vals (:builds d))))
+(defn build-came-to-nothing?
+  "Its worktree was removed, git truly said its session left nothing that hasn't landed, on its branch or any other
+   (`git-empty`, never the branch state alone: that is no-commits before any read, and after one that failed), no merge is recorded and
+   neither it nor its workers are running: nothing of it to wait for. Read from what it exported, so a build saved
+   before the fact existed is not one until git is asked again."
+  [f]
+  (let [{:keys [tree branch-state git-empty merged]} (ex f)]
+    (and (= "removed" tree) (= "no-commits" branch-state) (true? git-empty) (nil? merged) (not (build-working? f)))))
+
+(defn builds-to-nothing [d] (filter build-came-to-nothing? (vals (:builds d))))
+(defn live-builds
+  "The builds the gap rests on: started, and not come to nothing. What the phase, what is covered, the drive and the
+   refusal read."
+  [d]
+  (remove #(or (build-not-started? %) (build-came-to-nothing? %)) (vals (:builds d))))
 
 (defn building
   "The aggregate of these builds: starting · working · failed (the newest one's last turn failed) ·
@@ -102,6 +116,27 @@
       (build-failed? (last (sort-by #(:created-at (ex %)) bs))) :failed
       (every? build-landed? bs) :merged
       :else :idle)))
+
+(defn open-build-refusal
+  "Why a next build is refused while one is open: what that build needs, so that doing it frees the gap."
+  [gap d]
+  (let [open  (remove build-landed? (live-builds d))
+        b     (or (first (filter build-working? open)) (first open))
+        {:keys [title tree branch-state git-empty git-why git-no-target target]} (ex b)
+        empty (= "no-commits" (or branch-state "no-commits"))
+        why   (cond
+                (or (nil? b) (build-working? b) (build-starting? b))
+                "it is still at work, so wait for it to finish"
+                (and empty (= "removed" tree) (not (true? git-empty)))
+                (str "its worktree was removed, but "
+                  (or (not-empty git-why) "Git hasn't said what it left. Open the project page to read it again"))
+                (and empty (= "missing" tree))
+                (or (not-empty git-why) "its worktree folder is missing. Remove its worktree on the project page")
+                git-no-target
+                (str (or (not-empty target) "the branch it lands on") " is gone, so it can't be merged. Once it is back, merge it, or remove its worktree if it has no commits")
+                :else
+                "merge it first, or remove its worktree if it has no commits")]
+    (str gap " already has an open build (\"" (or (not-empty title) "its build") "\"): " why "; a decision promoted since is built after.")))
 
 (defn covers?
   "The builds cover the item's promoted decisions: each promoted one is named by some build."

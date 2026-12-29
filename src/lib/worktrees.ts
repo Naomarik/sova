@@ -1,7 +1,7 @@
 // Words for a session's tracked worktrees (§chat.worktrees/pane) and its merge cards
 // (§chat.worktrees/merge-card). Pure: the Session tab and the transcript card render these.
 import type { SessionWorktreeInfo, WorktreeMergeInfo, WorktreeReadiness } from "../../shared/protocol";
-import { CHECKING_DOCS, cautionLine, heldOf, MARKED_HELD } from "./ready-mark";
+import { CHECKING_DOCS, cautionsTitle, heldOf, MARKED_HELD } from "./ready-mark";
 
 export const shortSha = (sha: string): string => sha.slice(0, 7);
 
@@ -80,8 +80,8 @@ export function readinessChip(w: Pick<SessionWorktreeInfo, "readiness">): Worktr
   const why = r.why ? `${r.why[0]!.toUpperCase()}${r.why.slice(1)}.` : "";
   // Marked done by its chat at its head, and its own facts hold (§chat.worktrees/ready-to-land).
   const l = r.landing;
-  // The chat's failing check reading never holds a marked branch where the queue's checks run tests: a caution.
-  const caution = cautionLine(r);
+  // The chat's failing check reading, where the queue's checks run tests, and what extensions say hold nothing: cautions.
+  const caution = cautionsTitle(r);
   if (l?.state === "ready")
     return { label: "Ready to land", tone: "success", title: `Its chat marked it done at ${l.commit.slice(0, 7)}.${l.docs ? ` Its spec drafts land with it (${docsWords(l.docs)}).` : ""} ${why}${caution ? ` ${caution}` : ""}`.trim() };
   if (l?.state === "specs")

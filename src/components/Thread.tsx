@@ -11,7 +11,8 @@ import { modelLabel, prettyJson } from "../lib/format";
 import { isObj, resultDetails as detailsOf, str, toolResultView } from "../lib/message";
 import { toolContent, type ToolSource } from "../lib/tool-content";
 import { focusView, setFocusView } from "../lib/ui-state";
-import { ensureRendered, entryIdOf, JUMP_EVENT, loadRow, registerRows, registerTranscript, transcriptRoot } from "../lib/jump";
+import { ensureRendered, entryIdOf, JUMP_EVENT, type JumpPart, loadRow, registerReveal, registerRows, registerTranscript, type RevealRow, transcriptRoot } from "../lib/jump";
+import { heldOffset, landingOffset, placeOfRow } from "../lib/jump-reveal";
 import { olderStep, type RowTarget } from "../lib/older-rows";
 import type { ScrollSpot } from "../lib/transcript-cache";
 import { anchorCorrection, anchorIndex } from "../lib/scroll-anchor";
@@ -45,11 +46,15 @@ import { TranscriptKindRow } from "./TranscriptKind";
 import { kindOf, liveBlockInput, liveEndsOf, liveKindOf, outsideWork, sameHit, type KindContext, type KindHit, type LiveBlockFacts, type LiveInput } from "../lib/transcript-kinds";
 import { isErroredTurnStop } from "../lib/turn";
 import { trackTranscript } from "../lib/time-spent";
+import { editWasRefused } from "../lib/edit-marks";
 
 /** Whose transcript the rows inside are (lib/tool-content): a tool card asks it for the content its
     row doesn't carry. Absent: the rows carry all they draw. */
 export const ToolSourceContext = createContext<ToolSource | null>(null);
 
+
+/** An edit an extension refused is a row of its own, so its Allow Once is in sight (§app.extensions/edit-refused). */
+const refusedHere = (source: ToolSource | null, callId: string | undefined, rowId?: string): boolean => source?.kind === "pi" && editWasRefused(source.path, callId, rowId);
 
 /** A call's facts, for asking its kind where it stands against the Work run: no live form's call match reads them. */
 const NO_FACTS: LiveBlockFacts = { author: () => "", model: () => undefined, streaming: () => false, showHead: () => false, timing: () => undefined, time: () => undefined };
@@ -135,10 +140,11 @@ export { isErroredTurnStop };
  * failures right after the tool count, and the blocks themselves on demand — so hiding is never a
  * dead end and never hides a failure.
  */
-function HiddenRows(props: { calls: number; failed: number; running?: number; thinking: number; children: () => JSX.Element }) {
-  const [open, setOpen] = createSignal(false);
+function HiddenRows(props: { calls: number; failed: number; running?: number; thinking: number; open: boolean; onOpen(open: boolean): void; children: () => JSX.Element }) {
+  // Closed again each time it goes away: its list holds the state only so a jump can open it.
+  onCleanup(() => props.onOpen(false));
   return (
-    <details class="disclosure" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details class="disclosure" open={props.open} onToggle={(e) => props.onOpen(e.currentTarget.open)}>
       <summary class="disclosure-summary">
         <Icon name="chevron-right" small class="icon-twist" />
         <Show when={props.calls > 0}>
@@ -160,7 +166,7 @@ function HiddenRows(props: { calls: number; failed: number; running?: number; th
         </Show>
       </summary>
       {/* Mounted only while open: a long session's blocks cost nothing while they're hidden. */}
-      <Show when={open()}>
+      <Show when={props.open}>
         <div class="disclosure-body stack-2" style={{ "white-space": "normal" }}>
           {props.children()}
         </div>
@@ -194,6 +200,8 @@ export function HistoryItems(props: {
   actions?: ReplyPlace;
   /** Build every row at once, even inside a transcript (the hidden-rows disclosure's own list). */
   whole?: boolean;
+  /** The hidden-rows disclosure's own list: how the list around it reveals one of its rows. */
+  onReveal?: (reveal: RevealRow) => void;
   /** Rows above the list that the view doesn't hold yet (lib/older-rows): fetched as the reader
       nears the top, or down to a jump's target. */
   older?: OlderRowsApi;
@@ -302,7 +310,8 @@ export function HistoryItems(props: {
   const alignNewest = (item: TranscriptItem) => newestAligns().has(item.id) && !(item.align?.doc && props.liveAlignIds?.has(item.align.doc.id));
 
   /** Whether a call stands outside the Work run: its kind says (lib/transcript-kinds.ts `outsideWork`, the live run's rule too). */
-  const asCard = (it: TranscriptItem): boolean => it.kind === "tool-call" && outsideWork(kindOf(it, kinds), it.text ?? "");
+  const source = useContext(ToolSourceContext);
+  const asCard = (it: TranscriptItem): boolean => it.kind === "tool-call" && (outsideWork(kindOf(it, kinds), it.text ?? "") || refusedHere(source, it.toolCallId, it.id));
 
   /**
    * Consecutive visible working rows draw one timeline, a line per step instead of a card.
@@ -397,7 +406,8 @@ export function HistoryItems(props: {
    * is held as the id of its first row, so an append or a refetch keeps what is already built.
    * Every index below is the row's index in `rows()`, never in the built slice.
    */
-  const scroller = props.whole ? null : useContext(ScrollerContext);
+  const view = useContext(ScrollerContext);
+  const scroller = props.whole ? null : view;
   const toolSource = useContext(ToolSourceContext);
   const rowAt = createMemo(() => {
     const at = new Map<string, number>();
@@ -425,6 +435,29 @@ export function HistoryItems(props: {
    */
   const edge = createMemo<boolean | null>((prev) => prev ?? (rows().length > 0 ? (props.older?.known() ?? 0) > 0 || start() > 0 : null), null);
   const [edgeGone, setEdgeGone] = createSignal(false);
+  /** Builds the rows down from row `i`, for a jump to it (tail-first lists only). */
+  let buildTo: ((i: number) => void) | undefined;
+  const [hiddenOpen, setHiddenOpen] = createSignal(false);
+  let revealHidden: RevealRow | undefined;
+  /** A jump's row (lib/jump `jumpToTarget`): only the run, the disclosure or the wrap-up holding it is
+      opened, and the hide settings aren't touched. */
+  const reveal: RevealRow = ({ rowId }) => {
+    if (wrapupRows().has(rowId)) setShowWrapup(true);
+    const drawnId = (r: TranscriptItem) => (r.kind === "link" ? null : r.id);
+    const at = placeOfRow(rowId, rows().map(drawnId), split()?.hidden.map(drawnId) ?? [], (id) => {
+      const run = chains().get(id);
+      return foldedRun(run) ? run!.key : undefined;
+    });
+    if (!at) return null;
+    if (at.in === "hidden") {
+      setHiddenOpen(true);
+      return revealHidden?.({ rowId: at.id }) ?? null;
+    }
+    if (at.unfold !== undefined) toggleRunFold(at.unfold);
+    buildTo?.(at.at);
+    return boxNamed(view, "data-entry", at.id);
+  };
+  props.onReveal?.(reveal);
   const indexOf = scroller ? createMemo(() => new Map(rows().map((r, i) => [r, i] as const))) : null;
   if (scroller) {
     const root = scroller.root();
@@ -488,13 +521,17 @@ export function HistoryItems(props: {
     // animation callbacks after this one is queued, and a check before it reads a view not yet at
     // the end (an open would fetch a chunk nobody asked for).
     createEffect(on([start, () => older?.left(), () => rows().length], () => requestAnimationFrame(() => requestAnimationFrame(check))));
+    buildTo = (i) => {
+      const from = jumpStart(i, start());
+      if (from < start()) buildFrom(from);
+    };
+    onCleanup(registerReveal(root, reveal));
     registerRows(root, {
       has: (entryId) => rowIndexFor(ids(), entryId) >= 0,
       ensure: (entryId) => {
         const i = rowIndexFor(ids(), entryId);
         if (i < 0) return false;
-        const from = jumpStart(i, start());
-        if (from < start()) buildFrom(from);
+        buildTo!(i);
         return true;
       },
       older: () => {
@@ -580,8 +617,8 @@ export function HistoryItems(props: {
       </ThreadRowsContext.Provider>
       <Show when={split()?.hidden.length ? split() : null}>
         {(s) => (
-          <HiddenRows calls={s().calls} failed={s().failed} thinking={s().thinking}>
-            {() => <HistoryItems items={s().hidden} author={props.author} names={props.names} streaming={props.streaming} openFrom={s().openFrom} whole />}
+          <HiddenRows calls={s().calls} failed={s().failed} thinking={s().thinking} open={hiddenOpen()} onOpen={setHiddenOpen}>
+            {() => <HistoryItems items={s().hidden} author={props.author} names={props.names} streaming={props.streaming} openFrom={s().openFrom} whole onReveal={(r) => (revealHidden = r)} />}
           </HiddenRows>
         )}
       </Show>
@@ -651,6 +688,7 @@ export function LiveEntries(props: {
    * The chain each streaming block belongs to, by the settled transcript's own rule.
    * A hidden block is neither a step nor a break.
    */
+  const source = useContext(ToolSourceContext);
   const liveChains = createMemo(() => {
     // Entry boundaries draw nothing. Nulls stand for visible user/error/stop rows instead.
     const blocks: (LiveBlock | null)[] = [];
@@ -667,7 +705,7 @@ export function LiveEntries(props: {
     const working = blocks.map((b) => {
       if (b?.type === "thinking") return true;
       if (b?.type !== "toolCall") return false;
-      return !outsideWork(liveKindOf(liveBlockInput(b, NO_FACTS), ctx), b.name);
+      return !outsideWork(liveKindOf(liveBlockInput(b, NO_FACTS), ctx), b.name) && !refusedHere(source, b.id);
     });
     const skip = blocks.map((b) => b !== null && !shows(b));
     // A streaming run folds under its own key: it has no entry id yet, and its block list only
@@ -693,6 +731,28 @@ export function LiveEntries(props: {
     return runs;
   });
   const liveChainOf = (block: LiveBlock) => liveChains().get(block) ?? undefined;
+  /** What a block's box is found by: its call, or the row it was written as once its reply's end named the entry. */
+  const liveRowOf = (b: LiveBlock, entryId: string | undefined, i: number) => (b.type === "toolCall" ? b.id : entryId ? `${entryId}:${i}` : undefined);
+  const [hiddenOpen, setHiddenOpen] = createSignal(false);
+  /** A jump's row still drawn by this run (lib/jump `jumpToTarget`): the saved rows don't hold it until the turn ends. */
+  const reveal: RevealRow = ({ rowId, callId }) => {
+    const boxOf = (name: string, key: string) => boxNamed(scroller, name, key);
+    for (const e of props.live.entries) {
+      if (e.kind === "user") {
+        if (e.entryId === rowId) return boxOf("data-entry-read", rowId);
+        continue;
+      }
+      const b = e.blocks.find((b, i) => (b.type === "toolCall" && b.id === callId) || (!!e.entryId && `${e.entryId}:${i}` === rowId));
+      if (!b) continue;
+      const run = liveChainOf(b);
+      if (isHiddenBlock(b, hide())) setHiddenOpen(true);
+      else if (foldedRun(run)) toggleRunFold(run!.key);
+      return boxOf("data-live-row", liveRowOf(b, e.entryId, e.blocks.indexOf(b))!);
+    }
+    return null;
+  };
+  const scroller = useContext(ScrollerContext);
+  if (scroller) onCleanup(registerReveal(scroller.root(), reveal));
   /** What the live views may ask of this run (components/thread-rows.ts `LiveRows`). */
   const liveRows: LiveRows = {
     live: () => props.live,
@@ -737,8 +797,9 @@ export function LiveEntries(props: {
                       const view = () => <LiveRow input={input} />;
                       return (
                       <Show when={shows(block) && !foldedStep(chain())}>
-                        <Show when={compressWork()} fallback={view()}>
+                        <Show when={compressWork()} fallback={<div class="live-block" data-live-row={liveRowOf(block, e().entryId, i())}>{view()}</div>}>
                         <div
+                          data-live-row={liveRowOf(block, e().entryId, i())}
                           classList={{ "chain-live": !!chain() }}
                           data-chain={chain() ? String(chain()!.at) : undefined}
                           data-chain-first={chain()?.first ? "" : undefined}
@@ -764,10 +825,14 @@ export function LiveEntries(props: {
       </For>
       <Show when={hidden()?.calls || hidden()?.thinking ? hidden() : null}>
         {(h) => (
-          <HiddenRows calls={h().calls} failed={h().failed} running={h().running} thinking={h().thinking}>
+          <HiddenRows calls={h().calls} failed={h().failed} running={h().running} thinking={h().thinking} open={hiddenOpen()} onOpen={setHiddenOpen}>
             {() => (
               <For each={hiddenBlocks()}>
-                {(b) => <LiveRow input={liveBlockInput(b, { author: () => props.author, model: () => undefined, streaming: () => hiddenStreams(b), showHead: () => false, timing: () => undefined, time: () => undefined })} />}
+                {(b) => (
+                  <div class="live-block" data-live-row={liveRowOf(b, undefined, 0)}>
+                    <LiveRow input={liveBlockInput(b, { author: () => props.author, model: () => undefined, streaming: () => hiddenStreams(b), showHead: () => false, timing: () => undefined, time: () => undefined })} />
+                  </div>
+                )}
               </For>
             )}
           </HiddenRows>
@@ -806,6 +871,8 @@ interface ScrollerApi {
   prepend(build: () => void, hold?: boolean): void;
 }
 const ScrollerContext = createContext<ScrollerApi | null>(null);
+/** The box in a transcript whose attribute `name` is `key`: the one a row is drawn in. */
+const boxNamed = (view: ScrollerApi | null, name: string, key: string) => view?.root().querySelector<HTMLElement>(`[${name}="${CSS.escape(key)}"]`) ?? null;
 /** The characters a message line held in the last transcript measured (`--entry-cols-measured`). */
 let lastCols = 0;
 
@@ -827,6 +894,11 @@ const FOLLOW_PX = 80;
 const JUMP_QUIET_FRAMES = 20;
 /** ...and for this long at most, unless rows are built above it meanwhile. */
 const JUMP_HOLD_MS = 2000;
+/** A drawing or picture landed on is held longer: what its reply draws above it (a drawing's view loading, a
+    frame saying its height) comes later than rows do. */
+const PART_QUIET_FRAMES = 60;
+/** ...and this long at most while a drawing above it, or its own, hasn't loaded. */
+const PART_HOLD_MS = 10_000;
 /** How long the row at the top of the view is held after rows were built above it (ThreadScroller
     `holdView`): they are drawn within a few frames. */
 const HOLD_MS = 600;
@@ -947,7 +1019,7 @@ export function ThreadScroller(props: {
    * Corrected when the thread's size changes, after layout and before paint; the user's own
    * scroll, or a jump, ends it. A jump's row is held the same way (`land`, its `jump` state).
    */
-  let held: { row: HTMLElement; offset: number; until: number; at: number; swap?: true; jump?: { quiet: number; moved: boolean } } | null = null;
+  let held: { row: HTMLElement; offset: number; until: number; at: number; swap?: true; jump?: { quiet: number; moved: boolean; part: boolean } } | null = null;
   const offsetOf = (row: HTMLElement) => row.getBoundingClientRect().top - el.getBoundingClientRect().top;
   const holdView = () => {
     const s = spot();
@@ -975,6 +1047,8 @@ export function ThreadScroller(props: {
       return;
     }
   };
+  /** How much of the view's top the sticky banner lies over. */
+  const covered = () => el.querySelector<HTMLElement>(":scope > .transcript-banner")?.offsetHeight ?? 0;
   const keepHeld = () => {
     if (!held) return;
     if (performance.now() > held.until || !held.row.isConnected) {
@@ -983,10 +1057,13 @@ export function ThreadScroller(props: {
     }
     // Never under the reader's own scroll: writing the position stops a fling or a smooth scroll.
     if (readerInput()) return;
+    if (held.jump?.part) held.offset = heldOffset(held.offset, held.row.getBoundingClientRect().height, el.clientHeight, covered());
     const delta = anchorCorrection(held.offset, offsetOf(held.row), devicePixelRatio);
     if (delta) {
+      const was = el.scrollTop;
       el.scrollTop += delta;
-      if (held.jump) held.jump.moved = true;
+      // At the end of the rows a part that grew can't reach its place: nothing moved then.
+      if (held.jump && el.scrollTop !== was) held.jump.moved = true;
     }
     held.at = el.scrollTop;
   };
@@ -997,27 +1074,31 @@ export function ThreadScroller(props: {
    * rows around it are then first drawn at their real heights, not their estimates, above it too,
    * so it is held where it landed, corrected when the thread's size changes (after layout, before
    * paint) and once a frame. How the hold ends: the frame loop below, `keepHeld`, `onScroll`,
-   * `onInput` and `endJumpHold`.
+   * `onInput` and `endJumpHold`. A `part` (a Show in Chat target) is placed and held itself: what draws
+   * above it inside its own row can't push it out of view, and one taller than the view shows its top.
    */
-  const land = (target: HTMLElement) => {
+  const land = (target: HTMLElement, part = false) => {
     if (follow) {
       follow = false;
       setAway(props.count);
     }
     const view = el.getBoundingClientRect();
     const box = target.getBoundingClientRect();
-    el.scrollTop += (box.top + box.bottom) / 2 - (view.top + view.bottom) / 2;
+    el.scrollTop += part ? box.top - view.top - landingOffset(box.height, el.clientHeight, covered()) : (box.top + box.bottom) / 2 - (view.top + view.bottom) / 2;
     lastGap = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const row = target.closest<HTMLElement>(".thread > .entry") ?? target;
-    const hold = { row, offset: offsetOf(row), until: performance.now() + JUMP_HOLD_MS, at: el.scrollTop, jump: { quiet: 0, moved: false } };
+    const row = part ? target : (target.closest<HTMLElement>(".thread > .entry") ?? target);
+    const t0 = performance.now();
+    const hold = { row, offset: offsetOf(row), until: t0 + JUMP_HOLD_MS, at: el.scrollTop, jump: { quiet: 0, moved: false, part } };
     held = hold;
     const frame = () => {
       if (held !== hold) return;
       keepHeld();
       if (held !== hold) return;
-      hold.jump.quiet = hold.jump.moved || loadingAbove(row) ? 0 : hold.jump.quiet + 1;
+      const drawing = part && drawingAbove(row);
+      if (drawing) hold.until = Math.min(t0 + PART_HOLD_MS, performance.now() + JUMP_HOLD_MS);
+      hold.jump.quiet = hold.jump.moved || drawing || loadingAbove(row) ? 0 : hold.jump.quiet + 1;
       hold.jump.moved = false;
-      if (hold.jump.quiet >= JUMP_QUIET_FRAMES) held = null;
+      if (hold.jump.quiet >= (part ? PART_QUIET_FRAMES : JUMP_QUIET_FRAMES)) held = null;
       else requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -1031,6 +1112,11 @@ export function ThreadScroller(props: {
       for (const img of r.querySelectorAll("img")) if (!img.complete) return true;
     return false;
   };
+  /** A drawing (or a card) whose code hasn't come yet, in `part` or above it in its own row: it holds an estimated height until then. */
+  const drawingAbove = (part: Element) =>
+    [...(part.closest(".entry, .live-entry")?.querySelectorAll(".vis-reserve, .kind-pending") ?? [])].some(
+      (x) => part.contains(x) || !!(part.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING),
+    );
   /** Something else places the view: a jump's row is no longer held there. */
   const endJumpHold = () => {
     if (held?.jump) held = null;
@@ -1539,10 +1625,11 @@ export function ThreadScroller(props: {
           node.addEventListener(SWAP_EVENT, holdAcrossSwap);
           // A jump (lib/jump) lands here: cancelled, to tell it so.
           node.addEventListener(JUMP_EVENT, (e) => {
-            const row = (e as CustomEvent<unknown>).detail;
+            const detail = (e as CustomEvent<HTMLElement | JumpPart>).detail;
+            const row = detail instanceof HTMLElement ? detail : detail?.part;
             if (!(row instanceof HTMLElement) || !node.contains(row)) return;
             e.preventDefault();
-            land(row);
+            land(row, row !== detail);
           });
           if (props.path) {
             const path = props.path;

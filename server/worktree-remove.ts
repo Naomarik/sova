@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import type { Git, GitResult } from "../pi-config/extensions/worktrees/git.ts";
+import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
 import { NO_BACKGROUND_CLEANUP } from "./git-no-background";
 import { draftNamesIn } from "./spec-drafts-state";
 import { type FinishedFacts, type Leftovers, leftoversOfFolder, leftoversReason } from "./worktree-leftovers";
@@ -317,7 +318,8 @@ export async function leftoverProof(i: LeftoverInput): Promise<LeftoverProof> {
   const named = draftNamesIn(real) ?? [];
   const unproved = existsSync(join(real, ...DRAFTS_DIR.split("/"))) ? await i.draftsUnproved(real).catch(() => ["unknown"]) : [];
   if (unproved.length) return no(`${unproved.length} spec draft${unproved.length === 1 ? "" : "s"} not proved landed.`);
-  const run = (args: readonly string[], o: { cwd: string }) => i.git([...args], o.cwd);
+  // A check-ignore that was killed reads as "none ignored", the strict answer: every file must then be one git has.
+  const run = (args: readonly string[], o: { cwd: string }) => i.git([...args], o.cwd).then((r) => (r.code === NO_ANSWER ? { ...r, code: 1 } : r));
   const left = await leftoversOfFolder(real, i.main, run, { provedDrafts: named, ...(i.finished ? { finished: i.finished } : {}) });
   if (left.unreadable) return no(left.unreadable);
   const missing = [...left.dirty, ...left.ignored];

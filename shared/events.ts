@@ -22,8 +22,10 @@ export const EVENT_NAMES = [
   "card.raised",
   "card.changed",
   "card.answered",
+  "branch.marked",
   "chat.created",
   "chat.removed",
+  "check.ended",
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
@@ -64,6 +66,12 @@ export type StreamEvent =
   | (Base & { name: "attention.changed" })
   /** Ids and type only, never the card's data or answer (§app.events/card-news). */
   | (Base & OfSession & { name: "card.raised" | "card.changed" | "card.answered"; source: "hosted"; card: string; cardType: string })
+  /** An extension's check chat is over (§app.extensions/check-chats): how, never what it said. Only a socket opened with
+      that extension's key gets it. */
+  | (Base & OfSession & { name: "check.ended"; source: "hosted"; state: "answered" | "failed" | "model-unavailable" | "timed-out" | "stopped"; reason?: string })
+  /** A chat marked a branch done, once per mark (§chat.worktrees/ready-to-land): the project's root, the branch and the
+      commit it stands at. */
+  | (Base & OfSession & { name: "branch.marked"; source: "hosted"; project: string; branch: string; commit: string })
   /** A chat as a whole: its home made, or the chat deleted or moved off this device. */
   | (Base & { name: "chat.created" | "chat.removed"; source: "hosted"; chat: string; home?: string });
 

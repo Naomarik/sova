@@ -33,9 +33,9 @@ export function isApprovedByUser(checkoutRoot: string, modeId: string, toolsHash
   return storeIsApprovedByUser(checkoutRoot, modeId, toolsHash, approvalsFile());
 }
 
-/** Record an approval (the user's, or an Overseer turn-on's). Throws when it can't be stored. */
-export function recordApproval(checkoutRoot: string, modeId: string, toolsHash: string, by: ApprovalBy): void {
-  storeRecord(checkoutRoot, modeId, toolsHash, by, approvalsFile());
+/** Record an approval (the user's, or an Overseer turn-on's): the record written. Throws when it can't be stored. */
+export function recordApproval(checkoutRoot: string, modeId: string, toolsHash: string, by: ApprovalBy): ApprovalRecord | undefined {
+  return storeRecord(checkoutRoot, modeId, toolsHash, by, approvalsFile());
 }
 
 /** The approvals recorded for one checkout's mode, newest first (empty when none). */

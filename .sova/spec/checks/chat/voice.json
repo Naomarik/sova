@@ -1,0 +1,82 @@
+{
+  "§chat.voice/button": {
+    "by": "the user (Land)",
+    "at": "2026-12-24T15:03:35.273Z",
+    "commit": "3c448a1f0080da2451033ea4e9a6a38061221ab1",
+    "recordSha": "49dde133889129e6ab4f5b32c906a7983b0d1a419c501173e8c0ffbe490efa64",
+    "wordsSha256": "1f56b58e4dc3d7c3dd94efd6ff885cca6eb47cfffd73fa92ab988e9e0cbcad44",
+    "files": [
+      {
+        "path": "public/icons/mic.svg",
+        "state": "present",
+        "sha256": "9f7a04d56de108cb2020054a6dcabf89106759c1c9bdf452e53611c7124a3c7f"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
+      },
+      {
+        "path": "src/components/ComposerTools.tsx",
+        "state": "present",
+        "sha256": "7be42305c5fc15b197724c612024e2f8152db964eebedeab0e1292f80da326c5"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "d49f2e5a088d02d0d1e298d5891563a1b5b7b70a97092f9273aac11c81229fe8"
+      },
+      {
+        "path": "src/components/DesignSetupControls.tsx",
+        "state": "present",
+        "sha256": "b0aa73731c4708ba7217ca92fc104aba9f01d63018642c3cc8c660ecca2bd516"
+      },
+      {
+        "path": "src/components/GroupComposer.tsx",
+        "state": "present",
+        "sha256": "15861bbdfa06b429b8fb5b70e293bc291b83d00020974f3a8691c1b4a7a1b0c0"
+      },
+      {
+        "path": "src/components/VoiceInput.tsx",
+        "state": "present",
+        "sha256": "b2bec1c4271fd52d09f8e31cf8705af7a9be3964bf70cb1c75494bdf522e5680"
+      },
+      {
+        "path": "src/components/VoiceSheet.tsx",
+        "state": "present",
+        "sha256": "9e88bf5160a52cc21e7bdf69c6f1a4752db5db1c87bab3a8ecdaecd2b754b7fc"
+      },
+      {
+        "path": "src/components/ui.tsx",
+        "state": "present",
+        "sha256": "13880701d06e3c8844c26127ec95c098b3e2f05ad4e72a484164bdb11ceabd98"
+      },
+      {
+        "path": "src/design/voice.css",
+        "state": "present",
+        "sha256": "f0cb3fbb9bf56c243e4549eaf6690bf7c0da1529d996f5ae5cdc0f343a34098c"
+      },
+      {
+        "path": "src/lib/voice/format.ts",
+        "state": "present",
+        "sha256": "f9059a587f68b7c72ff80fc8129f407df185809ac16ce1e3340462081a1143e8"
+      },
+      {
+        "path": "src/lib/voice/keyboard.ts",
+        "state": "present",
+        "sha256": "406187ccf0c4f667bc8bc26da713ad34294a68740206195220e49ad2b7fcff5a"
+      },
+      {
+        "path": "src/lib/voice/status.ts",
+        "state": "present",
+        "sha256": "d311e563a3e4e665fff30797faa1c6f8aa68a58737cf4f152d269a51daeb5e53"
+      },
+      {
+        "path": "src/lib/voice/voice.test.ts",
+        "state": "present",
+        "sha256": "be98524c674755af866469cb0db23d0344fa4acb5c9c028d24781933d3a3be57"
+      }
+    ],
+    "note": "Read in the code: the three Lookbook boxes carry the mic, and Escape on the setup sheet closes only the sheet. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: both chats and the Setup editor at desktop and phone width, with voice faked as ready. Not verified: a real microphone, a screen reader, the light theme's recording strip. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  }
+}

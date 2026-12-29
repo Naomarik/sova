@@ -442,6 +442,17 @@ const CASES: { name: string; noMoreLandings?: boolean; build: () => Promise<Buil
     },
   },
   {
+    name: "a branch with no commit of its own that only took the target in: nothing to land, no Land, and it retires as before",
+    build: async () => {
+      const { fx, h } = await setup();
+      const checkout = fx.worktreeOf("looked");
+      git(fx.project, ["worktree", "add", "-q", "-b", "feat/looked", checkout]);
+      fx.moveTargetOutside({ "o.txt": "o\n" });
+      git(checkout, ["merge", "-q", fx.target]);
+      return { fx, h, b: { branch: "feat/looked", checkout, commit: git(checkout, ["rev-parse", "HEAD"]) }, left: "nothing" };
+    },
+  },
+  {
     name: "a branch on the target with a draft edited since it landed: unproved, so something is left",
     build: async () => {
       const { fx, h } = await setup();

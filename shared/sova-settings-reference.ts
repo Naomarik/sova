@@ -16,6 +16,7 @@ import { STORES, declOf, isSetting, type Store, type StoreId } from "./settings"
 export const SOVA_SETTING_IDS = [
   "models.policy",
   "models.limits",
+  "models.instructions",
   "models.default",
   "models.providers",
   "models.image-fallback",
@@ -104,6 +105,7 @@ const e = (spec: Spec): SovaSettingEntry => {
 export const SOVA_SETTINGS: Record<SovaSettingId, SovaSettingEntry> = {
   "models.policy": e({ id: "models.policy", label: "Models turned off", settings: ["models.providers-off", "models.models-off", "models.subagent-providers-off", "models.subagent-models-off"], summary: "Which models and providers may be used at all, and which workers may be given.", value: "{disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: []}, each provider a name and each model \"provider/modelId\"", grant: "Models turned back on.", live: "next turn or spawn", screen: "Settings → Models" }),
   "models.limits": e({ id: "models.limits", label: "Requests at once", settings: ["models.request-limits"], summary: "How many of each provider's requests may run at once on each device.", value: "{limits: {<provider>: <whole number>}}", grant: null, live: "next request", screen: "Settings → Models (At once)" }),
+  "models.instructions": e({ id: "models.instructions", label: "Model instructions", settings: ["models.instructions"], summary: "The person's own standing instructions for a model: Main chat for the chats they talk to on it, Workers for the subagents and team members that run on it.", value: "{models: {\"provider/modelId\": {main?: text, subagents?: text}}}, only the models and texts that change: each at most 8,000 characters, \"\" removes one, and what is left out stays as it is", grant: "It changes what chats and workers on a model are told.", live: "open chats' next turn; workers started or resumed after", screen: "Settings → Models (Instructions)" }),
   "models.default": e({ id: "models.default", label: "What new chats start on", store: "web-defaults", summary: "The model and thinking level of a new chat.", value: "{model?: \"provider/model\", thinking?: level}", grant: null, live: "next new chat", screen: "the model menu of a chat with no messages yet" }),
   "models.providers": e({ id: "models.providers", label: "Custom providers", file: "~a/models.json", summary: "Extra endpoints and models. A key is never set here: name its environment variable as $NAME (a bare name is read as the key itself), and the person sets it the supported way.", value: "the whole file: {providers: {<name>: {baseUrl, api, apiKey: \"$ENV_VAR_NAME\", models: [...]}}}", grant: "It sends chats to that endpoint.", sync: null, live: "after Sova restarts", screen: null }),
   "models.image-fallback": e({ id: "models.image-fallback", label: "Image fallback", file: "~a/vision-delegate.json", summary: "Which models look at images for a model that can't.", value: "{fallbacks: [\"provider/modelId\", …], exhaustedAbovePct: 1–100, contextChars: <whole number>}", grant: null, sync: null, live: "a new chat", screen: null }),

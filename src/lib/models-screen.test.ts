@@ -15,6 +15,7 @@ import type { ClaudeAccountsInfo, FireworksCheckStatus, ModelCheckStatus, ModelI
 import type { ProviderLimitsInfo } from "../../shared/provider-limits";
 import type { Transport } from "../../shared/settings-kit";
 import { createModelsLive } from "./models-live";
+import { instructionSpec, modelOffSpec, providerOffSpec } from "./models-parts";
 import { modelsLiveState, resetModelsState } from "./models-state";
 import { PAGE } from "./settings-pages/models";
 import { plainCells } from "./settings-kit/cells";
@@ -56,6 +57,8 @@ function fakeServer() {
     calls: [] as { method: string; path: string }[],
     policyFail: null as { status: number; error: string } | null,
     limitsFail: null as { status: number; error: string } | null,
+    instructions: {} as Record<string, { main?: string; subagents?: string }>,
+    instructionsFail: null as { status: number; error: string } | null,
     modelsFail: null as { status: number; error: string } | null,
     checkFail: null as { status: number; error: string } | null,
     fireworksGetFail: null as { status: number; error: string } | null,
@@ -63,6 +66,7 @@ function fakeServer() {
     claudeFail: null as { status: number; error: string } | null,
     fireworksGet: FW(),
     check: CHECK(),
+    models: [MODEL],
   };
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   const t: Transport = async (path, req) => {
@@ -77,7 +81,10 @@ function fakeServer() {
       if (method === "PUT") return json(LIMITS);
       return s.limitsFail ? json({ error: s.limitsFail.error }, s.limitsFail.status) : json(LIMITS);
     }
-    if (path === "/api/models") return s.modelsFail ? json({ error: s.modelsFail.error }, s.modelsFail.status) : json([MODEL]);
+    if (path === "/api/settings/model-instructions") {
+      return s.instructionsFail ? json({ error: s.instructionsFail.error }, s.instructionsFail.status) : json({ models: s.instructions });
+    }
+    if (path === "/api/models") return s.modelsFail ? json({ error: s.modelsFail.error }, s.modelsFail.status) : json(s.models);
     if (path === "/api/settings/models/check") return s.checkFail ? json({ error: s.checkFail.error }, s.checkFail.status) : json(s.check);
     if (path === "/api/settings/models/check/fireworks") {
       if (method === "POST") return json(s.fireworksGet);
@@ -105,6 +112,7 @@ const loaded = await loadR1Screen("models", PART_ARGS as never);
 const ModelsModule = (await import(pathToFileURL(compileSsr(fileURLToPath(PART_ARGS.component))).href)) as {
   ModelsPanel: (props: Record<string, never>) => unknown;
   MODELS_WORDS: unknown;
+  modelsWords(failed: () => readonly string[]): unknown;
   MODELS_VIEWS: Record<string, unknown>;
   MODELS_EDITORS: Record<string, unknown>;
   MODELS_ACTIONS: Record<string, unknown>;
@@ -119,8 +127,8 @@ function render(live: ReturnType<typeof makeLive>): string {
   return html(() =>
     (loaded.PageView as unknown as (p: Record<string, unknown>) => unknown)({
       page: PAGE,
-      forms: [live.policyForm, live.limitsForm],
-      words: loaded.words,
+      forms: [live.policyForm, live.limitsForm, live.instructionsForm],
+      words: ModelsModule.modelsWords(() => [live.policyForm, live.limitsForm, live.instructionsForm].filter((f) => f.loadError() !== null).map((f) => f.label)),
       views: loaded.views,
       editors: loaded.editors,
       actions: loaded.actions,
@@ -288,6 +296,152 @@ test("the search is a view-only local control (data-local and its why): filterin
   assert.equal(live.limitsForm.saving(), false);
   live.source.setQuery("");
   assert.match(render(live), /1 model with credentials on this machine\./);
+});
+
+/** What a person reads in one marked element, tags out. */
+const wordsOf = (out: string, open: RegExp): string => {
+  const at = out.search(open);
+  assert.ok(at >= 0, `${open} is drawn`);
+  return out.slice(at, out.indexOf("</li>", at)).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+};
+
+test("Instructions: a model's row has the button and says which texts it has, closed and with its model or provider off; provider rows and Claude Code have none", async () => {
+  resetModelsState();
+  const { s, t } = fakeServer();
+  s.instructions = { "ollama-cloud/known": { main: "Answer in Dutch.", subagents: "Report files first." } };
+  const live = makeLive(t);
+  await live.open();
+  live.source.toggleProvider("ollama-cloud");
+  const row = () => wordsOf(render(live), /<li class="models-row models-model-row"/);
+  const closed = render(live);
+  assert.equal((closed.match(/data-item="models\.instructions#open"/g) ?? []).length, 1, "1 model listed, 1 button: none on a provider's row or Claude Code's");
+  assert.match(closed, /aria-label="Instructions for ollama-cloud\/known" aria-expanded="false"/);
+  assert.match(row(), /Main chat Workers Instructions/);
+  assert.ok(!closed.includes("<textarea"), "closed, no box is drawn");
+
+  // Off, for everyone or for subagents: the button and the texts stay.
+  live.policyForm.part("models.providers-off" as never, providerOffSpec("ollama-cloud") as never).pick(false);
+  live.source.toggleInstructions("ollama-cloud/known");
+  const off = render(live);
+  assert.match(off, /Off · 1 model/);
+  assert.match(off, /aria-expanded="true" aria-controls="models-instructions-ollama-cloud%2Fknown"/);
+  const boxes = off.match(/<textarea[^>]*>/g) ?? [];
+  assert.equal(boxes.length, 2);
+  assert.ok(!boxes.some((b) => /\sdisabled/.test(b)), "a model that is off keeps its boxes usable");
+
+  // White space alone is no text: the mark goes with the text.
+  live.instructionsForm.part("models.instructions" as never, instructionSpec("ollama-cloud/known", "main") as never).input("  \n ");
+  live.source.toggleInstructions("ollama-cloud/known");
+  assert.match(row(), /known Workers Changed Instructions/, "closed with an unsaved change, the row says so");
+});
+
+test("Instructions: a model id with a space keeps its button on its boxes, and each box on its hint, its sentence and its count", async () => {
+  resetModelsState();
+  const { s, t } = fakeServer();
+  const ref = "ollama-cloud/my model";
+  s.models = [{ ...MODEL, ref, id: "my model" }];
+  const live = makeLive(t);
+  await live.open();
+  live.source.toggleProvider("ollama-cloud");
+  live.source.toggleInstructions(ref);
+  live.instructionsForm.part("models.instructions" as never, instructionSpec(ref, "main") as never).input("x".repeat(8_001));
+  const out = render(live);
+  const named = (tag: string, attr: string): string[] => {
+    const ids = new RegExp(`${attr}="([^"]*)"`).exec(tag)?.[1]?.split(/\s+/) ?? [];
+    return ids.map((id) => {
+      const at = out.indexOf(`id="${id}"`);
+      assert.ok(at >= 0, `${attr} names ${id}, which is drawn`);
+      return out.slice(at, at + 400).replace(/^[^>]*>/, "").replace(/<[^>]*>/g, "");
+    });
+  };
+  assert.equal(named(/<button[^>]*aria-label="Instructions for ollama-cloud\/my model"[^>]*>/.exec(out)![0], "aria-controls").length, 1);
+  const said = named(/<textarea[^>]*>/.exec(out)![0], "aria-describedby").join("\n");
+  assert.match(said, /Added last to what your own chats on this model are told/);
+  assert.match(said, /ollama-cloud\/my model's Main chat instructions can be at most 8,000 characters\./);
+  assert.match(said, /8,001 \/ 8,000/);
+});
+
+test("Instructions: a Fireworks model's button, boxes, group and sentence say the name its row and switches do, two alike told apart; every other model's say provider/id, and ids on the page keep the full one", async () => {
+  resetModelsState();
+  const { s, t } = fakeServer();
+  const PLAIN = "ollama-cloud/known";
+  const at = (id: string) => `fireworks/accounts/fireworks/${id}`;
+  const names: [ref: string, name: string][] = [
+    [at("routers/glm-5p3-flash-us"), "GLM 5.3 Flash (US)"],
+    [at("models/glm-5p3"), "GLM 5.3 · models/glm-5p3"],
+    [at("routers/glm-5p3"), "GLM 5.3 · routers/glm-5p3"],
+    [PLAIN, PLAIN],
+  ];
+  s.models = names.map(([ref]) => ({ ...MODEL, ref, provider: ref.split("/")[0]!, id: ref.slice(ref.indexOf("/") + 1) }));
+  const live = makeLive(t);
+  await live.open();
+  for (const p of ["fireworks", "ollama-cloud"]) live.source.toggleProvider(p);
+  for (const [ref] of names) live.source.toggleInstructions(ref);
+  // Drawn once, as the page is before anyone types: the boxes are the screen's own bindings.
+  render(live);
+  for (const [ref] of names) live.instructionsForm.part("models.instructions" as never, instructionSpec(ref, "main") as never).input("x".repeat(8_001));
+  const out = render(live);
+  for (const [ref, name] of names) {
+    const row = out.split('<li class="models-row models-model-row"').find((r) => r.includes(`title="${ref}"`))!;
+    assert.ok(row, `${ref}'s row is drawn, its full id in the title`);
+    assert.ok(row.includes(`Enable ${name}<`), `its switch says ${name}`);
+    assert.equal(row.split(`aria-label="Instructions for ${name}"`).length - 1, 2, `the button and the group say ${name}`);
+    const text = row.replace(/<[^>]*>/g, "");
+    for (const which of ["Main chat", "Workers"]) assert.ok(text.includes(`${which} instructions for ${name}`), `the ${which} box says ${name}`);
+    assert.ok(text.includes(`${name}'s Main chat instructions can be at most 8,000 characters.`), `the sentence says ${name}`);
+    assert.ok(row.includes(`id="models-instructions-${encodeURIComponent(ref)}"`));
+    if (name !== ref) assert.ok(!text.includes("accounts/") && !/aria-label="[^"]*accounts\//.test(row), "no long id is read or shown");
+  }
+});
+
+test("Instructions: open boxes and typed text outlive a search that hides their row", async () => {
+  resetModelsState();
+  const { t } = fakeServer();
+  const live = makeLive(t);
+  await live.open();
+  live.source.toggleProvider("ollama-cloud");
+  live.source.toggleInstructions("ollama-cloud/known");
+  const main = live.instructionsForm.part("models.instructions" as never, instructionSpec("ollama-cloud/known", "main") as never);
+  main.input("Answer in Dutch.");
+  live.source.setQuery("nothing-by-this-name");
+  assert.ok(!render(live).includes("<textarea"), "the search hides the row");
+  assert.equal(live.instructionsForm.dirty(), true);
+  live.source.setQuery("");
+  const back = render(live);
+  assert.equal((back.match(/<textarea/g) ?? []).length, 2, "still open");
+  assert.match(back, /<textarea[^>]*value="Answer in Dutch\."/);
+});
+
+test("Instructions that can't be read: their banner, their boxes off, and the switches and limits still drawn, usable and saved", async () => {
+  resetModelsState();
+  const { s, t } = fakeServer();
+  s.instructionsFail = { status: 409, error: "raw words about a file" };
+  const live = makeLive(t);
+  await live.open();
+  live.source.toggleProvider("ollama-cloud");
+  live.source.toggleInstructions("ollama-cloud/known");
+  const out = render(live);
+  assert.match(out, /Couldn't load the model instructions\./);
+  assert.match(out, /The Instructions boxes are off until they load\. Nothing was changed\./);
+  assert.ok(!out.includes("raw words"), "no raw server text");
+  assert.ok((out.match(/<textarea[^>]*>/g) ?? []).every((b) => /\sdisabled/.test(b)), "nothing can be typed over a file that wasn't read");
+  const known = live.policyForm.part("models.models-off" as never, modelOffSpec("ollama-cloud/known", "known") as never);
+  assert.equal(known.disabled(), null);
+  known.pick(false);
+  s.calls.length = 0;
+  assert.equal((await live.policyForm.save()).status, "saved");
+  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["GET /api/settings/models", "PUT /api/settings/models"]);
+
+  // The limits too: the one banner names what failed, never the policy, which was read.
+  s.limitsFail = { status: 500, error: "limits raw" };
+  live.close();
+  const two = makeLive(t);
+  await two.open();
+  const both = render(two);
+  assert.match(both, /Couldn't load the request limits and the model instructions\./);
+  assert.ok(!both.includes("Couldn't read the model policy"));
+  assert.equal((both.match(/The At once fields and the Instructions boxes are off until they load\. Nothing was changed\./g) ?? []).length, 1, "said once");
+  assert.equal((both.match(/Nothing was changed/g) ?? []).length, 1, "and nothing beside it");
 });
 
 test("S4 wiring: rendering ModelsPanel hands PageView its forms, words, views and editors (dropping editors throws)", () => {

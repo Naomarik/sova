@@ -1,8 +1,8 @@
-import { createEffect, createMemo, createResource, createSignal, type JSX, on, onCleanup, Show, useContext } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onCleanup, Show, useContext } from "solid-js";
 import type { CodingWorktree, ProjectWorktrees } from "../../shared/project-overseer";
 import type { AttentionDigest, CodingWorktreeHold, SessionSummary } from "../../shared/protocol";
 import { type AgentsAnswer, ApiError, codingWorktreeHold, getUsageSessions, getSessionSummaryById, mergeCodingWorktree, removeCodingWorktree, removeCodingWorktreeAnyway, startProjectCoding } from "../lib/api";
-import { codingRows, rowGestures, type CodingRow } from "../lib/coding-worktrees";
+import { codingRows, removeSentence, rowGestures, type CodingRow } from "../lib/coding-worktrees";
 import { pollReads } from "../lib/request-gate";
 import { ForKey } from "../lib/for-key";
 import { relativeTime, tildePath } from "../lib/format";
@@ -285,7 +285,7 @@ export function SessionsTab(props: {
     );
     const [listing, setListing] = createSignal(false);
     createEffect(on(armed, (a) => !a && setListing(false)));
-    const folder = () => (row().worktree ? tildePath(row().worktree!, home()) : "");
+    const folder = () => tildePath(row().worktree ?? row().folder ?? "", home());
     const gestures = () => rowGestures(row(), po().worktrees.fresh());
     const facts = () => (row().facts && row().state !== undefined ? (row() as CodingRow & CodingWorktree) : null);
     /** The project's own third line: who started it, never the project's name (this page is the project). */
@@ -348,16 +348,7 @@ export function SessionsTab(props: {
                   when={hold()?.reason}
                   fallback={
                     <p class="orgs-line">
-                      <Show
-                        when={row().merged}
-                        fallback={
-                          <>
-                            The folder <span class="orgs-mono">{folder()}</span> goes away. The branch <span class="orgs-mono">{row().branch}</span> keeps its commits, and the session and its transcript stay.
-                          </>
-                        }
-                      >
-                        The folder <span class="orgs-mono">{folder()}</span> and the merged branch <span class="orgs-mono">{row().branch}</span> go away. The session and its transcript stay.
-                      </Show>
+                      <For each={removeSentence(row(), folder())}>{(p) => (typeof p === "string" ? p : <span class="orgs-mono">{p.code}</span>)}</For>
                     </p>
                   }
                 >

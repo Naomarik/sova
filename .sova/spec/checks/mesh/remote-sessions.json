@@ -28,5 +28,70 @@
       }
     ],
     "note": "Read SessionView.tsx FullHead (HeadLabels under .session-head-meta) and ShownLabels.tsx at e49c1294d. Browser (ui-builder at e49c1294d, two hermetic servers paired (A:4991, B:4992), test extension with needsContract 1.25 and screens [labels]): header line at 1280/900/780/420 px, a session of A opened on B shows A's labels with the host kept; no labels, no line; U+202E and TUI values not drawn. Unit suite, typecheck, build green."
+  },
+  "§mesh.remote-sessions/proxy": {
+    "by": "the user (Land)",
+    "at": "2026-12-23T21:40:17.583Z",
+    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
+    "recordSha": "ba50b53e1700139cb16f1438e99dd74657e02fd4373ae5bef6c0bf584e87f84e",
+    "wordsSha256": "aece44c4aab5cd956b713d9a8d73f4c473c4ac40f898ef033fffeda90a3db9c9",
+    "files": [
+      {
+        "path": "docs/mesh.md",
+        "state": "present",
+        "sha256": "26d8b89007cd21858b4de4ed28fd2dcb66de33b5ca4a2b7a1bcf7c93e5d13c47"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "7beea8fc9a92e43369c8e2d19fb1ef4ef2584c4b514eef461305fd49a3cac4cb"
+      },
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "1991caf1a0f462daa41c959cdf858d2c9cb4c8f6e60249fcc1464b0df7d60faf"
+      },
+      {
+        "path": "server/mesh/mesh.test.ts",
+        "state": "present",
+        "sha256": "8d783080cc0d21dec766f0fc598c3ea48d51b7adf63a9fcfe0d02d82d8c218a2"
+      },
+      {
+        "path": "server/mesh/paths.ts",
+        "state": "present",
+        "sha256": "bdd077e0917f3e38a0e8780314b6c0ae0eb9ccb8c81dc3ad94bcf41aa44d1677"
+      },
+      {
+        "path": "server/mesh/proxy-local.test.ts",
+        "state": "present",
+        "sha256": "17fbbc1adabbdc819c1ed40f1f91f787f0dc27f2c3af4e8a939d1bf52bdf8823"
+      },
+      {
+        "path": "server/mesh/proxy-pairing.test.ts",
+        "state": "present",
+        "sha256": "1e86d4bf2592f08f864649c23003eb9072141e2408b47034a1de2b6301957a61"
+      },
+      {
+        "path": "server/mesh/proxy.ts",
+        "state": "present",
+        "sha256": "e204b0b112f1f85a158677120f12561b398ea1ae674c2b30b176cd3df18e9b82"
+      },
+      {
+        "path": "server/mesh/remote-commands.integration.test.ts",
+        "state": "present",
+        "sha256": "a97c86ae90764a974eb88d80c9591e1adb8b5d0ff428f41fd6c8a5e49e295c64"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "f89b24a044a029a0cd0a13628269491b8cf687d73d4f15f84da5dbf4d6750992"
+      },
+      {
+        "path": "vite.config.ts",
+        "state": "present",
+        "sha256": "186cdcdf67b7747b46ee9ae29239a770f57ee9f14ffc8c575fa9160636aa46fd"
+      }
+    ],
+    "note": "Read the code at 8a3dbc265. Compared only the changed line: the document route is refused before a peer is asked, however it is spelled. Saw server/mesh/remote-commands.integration.test.ts (4 pass) run and pass. The rest was not re-checked."
   }
 }

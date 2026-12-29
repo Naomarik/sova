@@ -150,6 +150,15 @@ const ROWS: Row[] = [
     },
   },
   {
+    name: "Model instructions",
+    get: "/api/settings/model-instructions",
+    put: "/api/settings/model-instructions",
+    settingsOf: (r) => r,
+    // A patch by field: a text the form cleared is sent as "".
+    bodyOf: ({ models }) => ({ models: { "mock/m1": { main: "", subagents: "", ...models["mock/m1"] } } }),
+    fields: { models: { value: { "mock/m1": { main: long(8000), subagents: "Report in one line." } } } },
+  },
+  {
     name: "Request limits",
     get: "/api/settings/provider-limits",
     put: "/api/settings/provider-limits",

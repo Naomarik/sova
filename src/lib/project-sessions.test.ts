@@ -107,10 +107,10 @@ test("a marked branch something holds lists with the ready ones, in its own word
 });
 
 test("a ready branch carries its chat's failing check reading as a caution, for its line and Land's confirm", () => {
-  const caution = "Chat's last test run failed at c0ffee1: 1 failing file.";
-  const b = branchStateOf("b", qrow("ready", { action: "land", label: "Ready to land", mark: { chat: "Chat: marked done at c0ffee1", code: "Code: …", caution } }), { worktree: "/w" });
-  assert.deepEqual([b.stage, b.caution, b.why], ["ready", caution, undefined]);
-  assert.equal(branchStateOf("b", qrow("ready", { action: "land" }), { worktree: "/w" }).caution, undefined);
+  const cautions = [{ state: "caution" as const, text: "Chat's last test run failed at c0ffee1: 1 failing file." }, { from: { id: "g", title: "Guard" }, state: "fail" as const, text: "2 broken" }];
+  const b = branchStateOf("b", qrow("ready", { action: "land", label: "Ready to land", mark: { chat: "Chat: marked done at c0ffee1", code: "Code: …", cautions } }), { worktree: "/w" });
+  assert.deepEqual([b.stage, b.word, b.tone, b.cautions, b.why], ["ready", "Ready to land", "success", cautions, undefined]);
+  assert.equal(branchStateOf("b", qrow("ready", { action: "land" }), { worktree: "/w" }).cautions, undefined);
 });
 
 const qrow = (key: QueueRow["key"], over: Partial<QueueRow> = {}): QueueRow => ({ key, label: `label of ${key}`, tone: "neutral", notes: [], action: "none", ...over });
@@ -145,6 +145,8 @@ test("a recorded branch falls back to git's facts; a queue stage wins over them"
   assert.equal(recordedBranchState({ branch: "b", state: "open", ahead: 1 }, null).word, "1 commit ahead");
   assert.equal(recordedBranchState({ branch: "b", state: "open", ahead: 3 }, null).word, "3 commits ahead");
   assert.equal(recordedBranchState({ branch: "b", state: "open", ahead: 0 }, null).word, "No commits yet");
+  // Git failed: its 0 is no count.
+  assert.equal(recordedBranchState({ branch: "b", state: "open", ahead: 0, uncounted: true }, null).word, "Git can't read its branch");
   const line = branchStateOf("b", qrow("queued"), { position: 1 });
   assert.equal(recordedBranchState({ branch: "b", state: "open", dirty: true }, line), line);
 });
@@ -246,6 +248,23 @@ test("a session with a branch and none still live is finished: Landed, whether i
   assert.equal(removed.word, "Removed");
   assert.equal(inTarget.word, "Already in master");
   assert.equal(branchStateOf("b", qrow("removed", { label: "Removed" })).stage, "done");
+  // Git's word that it never had a commit of its own: nothing landed, so it is listed with the other idle sessions, its own words kept.
+  for (const [state, word] of [["missing", "Worktree folder missing"], ["removed", "Removed"]] as const) {
+    const empty = { branch: "b", state, merged: false, ahead: 0, noCommits: true as const };
+    const b = recordedBranchState(empty, null);
+    assert.equal(b.word, word);
+    assert.equal(sessionGroup(idle([b.stage]), NOW), "idle", state);
+    assert.equal(sessionGroup(idle([b.stage], NOW - 30 * DAY), NOW), "old", state);
+    // As the chat tracks it, whose own reading says only Removed; and beside another branch that did land.
+    const tracked = { branches: [{ path: "/w", branch: "b", status: "active", exists: false }] };
+    const none = () => undefined;
+    assert.equal(sessionGroup(idle(sessionBranches(empty, tracked as never, none).map((x) => x.stage)), NOW), "idle", state);
+    // Not said: it may have had work, and stays as it was. Nor is another of its branches vouched for.
+    assert.equal(sessionGroup(idle(sessionBranches({ ...empty, noCommits: undefined }, tracked as never, none).map((x) => x.stage)), NOW), "landed", state);
+    assert.deepEqual(sessionBranches({ ...empty, branch: "other" }, tracked as never, none).map((x) => [x.branch, x.stage]), [["other", "other"], ["b", "done"]]);
+  }
+  // Landed, whatever became of its folder.
+  assert.equal(recordedBranchState({ branch: "b", state: "missing", merged: true, ahead: 2, target: "master" }, null).stage, "done");
   // No branch at all is not finished.
   assert.equal(sessionGroup(idle([]), NOW), "idle");
   assert.equal(sessionGroup(idle([], NOW - 30 * DAY), NOW), "old");

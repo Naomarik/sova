@@ -206,6 +206,10 @@ test("Approve posts the changed extension's version, folder replacement its own 
   h.fail = { match: "/approve", status: 409, error: "This extension changed since you looked." };
   await live.source.pressReviewPrimary();
   assert.equal(live.source.flowError(), EXT_APPROVE_CHANGED);
+  const named = 'This extension changed since you looked. What changed: "state.json". Check what it asks for, then approve it again. A file it writes itself belongs in the data folder Sova gives it (SOVA_EXTENSION_DATA_DIR).';
+  h.fail = { match: "/approve", status: 409, error: named };
+  await live.source.pressReviewPrimary();
+  assert.equal(live.source.flowError(), named, "the file the server names is shown");
   assert.equal(live.source.add().step, "review", "the panel stays open on a failure");
 
   live.setFlowError(null);
@@ -213,6 +217,28 @@ test("Approve posts the changed extension's version, folder replacement its own 
   live.setAdd({ step: "review", mode: "folder", review: SAMPLE_REVIEW, folder: "/home/me/extensions/notes", forId: "notes" });
   await live.source.pressReviewPrimary();
   assert.equal(live.source.flowError(), "That folder has another extension.");
+});
+
+test("Turn on development mode goes with Install and with Approve only when ticked, starts unticked in each review, and never goes with a chosen folder", async () => {
+  const { h, live } = await openLive();
+  const folder = "/home/me/extensions/notes";
+  const sent = async (mode: "install" | "approve" | "folder", tick: boolean) => {
+    live.setAdd({ step: "review", mode, review: SAMPLE_REVIEW, folder, forId: "notes" });
+    if (tick) live.source.setReviewDev(true);
+    h.calls.length = 0;
+    await live.source.pressReviewPrimary();
+    return JSON.parse(h.calls.find((c) => c.startsWith("POST"))!.split(" ").slice(2).join(" ")).dev;
+  };
+  assert.deepEqual([await sent("install", true), await sent("install", false)], [true, undefined]);
+  assert.deepEqual([await sent("approve", true), await sent("approve", false)], [true, undefined]);
+  assert.equal(await sent("folder", true), undefined);
+  // Unticked again before the press.
+  live.setAdd({ step: "review", mode: "install", review: SAMPLE_REVIEW, folder });
+  live.source.setReviewDev(true);
+  live.source.setReviewDev(false);
+  h.calls.length = 0;
+  await live.source.pressReviewPrimary();
+  assert.ok(h.calls.includes(`POST /api/extensions/install {"folder":"${folder}","version":"0.2.0"}`));
 });
 
 test("Remove opens its inline confirm, Keep cancels, and Remove sends DELETE with its deleteData option and refreshes", async () => {

@@ -11,7 +11,7 @@ import {
   MODELS_VIEWS,
   MODELS_WORDS,
 } from "../components/ModelsSettings";
-import { limitPartSpec } from "./models-parts";
+import { instructionSpec, limitPartSpec } from "./models-parts";
 import { emptyModelsSnapshot, setModelsOverride, type ModelsSnapshot } from "./models-state";
 import type { R1Bindings, R1State, R1States } from "./settings-kit/r1.test.helper";
 
@@ -96,6 +96,7 @@ const state = (shows: string[], over: Partial<ModelsSnapshot>, edit?: (forms: re
 });
 
 const policyForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Models")!;
+const instructionsForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Model instructions")!;
 const limitsForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Request limits")!;
 const pick = (forms: readonly FormBinding<any>[], id: string, value: string[]) => (policyForm(forms).field(id as never) as unknown as { pick(v: unknown): void }).pick(value);
 
@@ -223,6 +224,14 @@ export const MODELS_STATES: R1States = {
     fireworks: fireworksStatus({ checkedAt: NOW - 120_000 }),
   }),
 
+  "instructions-closed": state(["models.instructions#open", "models.instructions#has"], { opened: ["zai"] }, (forms) => {
+    instructionsForm(forms).part("models.instructions" as never, instructionSpec("zai/glm-5.3", "main") as never).input("Answer in Dutch.");
+    instructionsForm(forms).part("models.instructions" as never, instructionSpec("zai/glm-5.3", "subagents") as never).input("Report files first.");
+  }),
+  "instructions-open": state(["models.instructions", "models.instructions#open"], { opened: ["zai"], instructionsOpen: ["zai/glm-5.3"] }, (forms) =>
+    instructionsForm(forms).part("models.instructions" as never, instructionSpec("zai/glm-5.3", "main") as never).input("Answer in Dutch."),
+  ),
+
   "limits-invalid": {
     shows: ["models.request-limits"],
     enter: ({ forms }) => {
@@ -236,6 +245,8 @@ export const MODELS_STATES: R1States = {
 
   "policy-save-failed": { shows: ["frame:models#save-error"], enter: () => (setModelsOverride(snap()), banner("frame:models#save-error", "Models", "save")) },
   "limits-save-failed": { shows: ["frame:models#save-error"], enter: () => (setModelsOverride(snap()), banner("frame:models#save-error", "Request limits", "save")) },
+  "instructions-save-failed": { shows: ["frame:models#save-error"], enter: () => (setModelsOverride(snap()), banner("frame:models#save-error", "Model instructions", "save")) },
+  "instructions-read-failed": { shows: ["frame:models#load-error"], enter: () => (setModelsOverride(snap()), banner("frame:models#load-error", "Model instructions", "read")) },
   "policy-read-failed": { shows: ["frame:models#load-error"], enter: () => (setModelsOverride(snap()), banner("frame:models#load-error", "Models", "read")) },
   "limits-read-failed": { shows: ["frame:models#load-error"], enter: () => (setModelsOverride(snap()), banner("frame:models#load-error", "Request limits", "read")) },
 };

@@ -7,7 +7,8 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { DRAFTS_DIR, type GitRun, nonDraftConflicts } from "./own-drafts.ts";
+import { onlyFollowed } from "./followed.ts";
+import { DRAFTS_DIR, type GitRun, NO_ANSWER, nonDraftConflicts } from "./own-drafts.ts";
 import { canonical, type TrackedWorktree, type WorktreeMergeDetails } from "./state.ts";
 
 export interface GitResult {
@@ -19,7 +20,7 @@ export interface GitResult {
 /** Runs git; `env` is laid over the process's (a private index rides `GIT_INDEX_FILE`). */
 export type Git = (args: string[], cwd: string, env?: Record<string, string>) => Promise<GitResult>;
 
-/** Run git with `args` in `cwd`. Never throws: a missing git or a signal is a nonzero code. */
+/** Run git with `args` in `cwd`. Never throws: a missing git, a signal or a timeout is NO_ANSWER. */
 export const runGit: Git = (args, cwd, env) => gitWith(args, cwd, env);
 
 /** The real git with a temporary index (`GIT_INDEX_FILE`): plumbing that never touches a checkout's own index. */
@@ -32,13 +33,21 @@ const gitWith = (args: string[], cwd: string, env: Record<string, string> = {}):
 			args,
 			{ cwd, maxBuffer: 16 * 1024 * 1024, timeout: 120_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true", GIT_MERGE_AUTOEDIT: "no", ...env } },
 			(err, stdout, stderr) => {
-				const code = err ? (typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 1) : 0;
+				const code = err ? (typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : NO_ANSWER) : 0;
 				done({ code, stdout: String(stdout), stderr: String(stderr) || (err && code !== 0 && !stderr ? err.message : "") });
 			},
 		);
 	});
 
 export class GitError extends Error {}
+/** Git was killed, timed out or never ran, or a branch's history couldn't be read: nothing was learnt, so nothing may be kept of it. */
+export class GitNoAnswer extends GitError {}
+
+/** Whether git said yes (0) or no (1); any other code is git failing, thrown: a failed question is never a no. */
+function yes(r: GitResult, what: string): boolean {
+	if (r.code === 0 || r.code === 1) return r.code === 0;
+	throw new (r.code === NO_ANSWER ? GitNoAnswer : GitError)(`git ${what} failed: ${(r.stderr || r.stdout).trim() || `exit ${r.code}`}`);
+}
 
 async function must(git: Git, args: string[], cwd: string): Promise<string> {
 	const r = await git(args, cwd);
@@ -132,7 +141,11 @@ export async function createWorktree(git: Git, req: CreateRequest): Promise<Work
 
 /** `master` when the repository has it, else `main`, else undefined. */
 export async function defaultTarget(git: Git, cwd: string): Promise<string | undefined> {
-	for (const b of ["master", "main"]) if ((await git(["rev-parse", "--verify", "--quiet", `refs/heads/${b}`], cwd)).code === 0) return b;
+	for (const b of ["master", "main"]) {
+		const r = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${b}`], cwd);
+		if (r.code === NO_ANSWER) yes(r, "rev-parse");
+		if (r.code === 0) return b;
+	}
 	return undefined;
 }
 
@@ -153,7 +166,7 @@ export async function mainBranch(git: GitRun, cwd: string, queueTarget?: string)
 
 async function refSha(git: Git, ref: string, cwd: string): Promise<string | undefined> {
 	const r = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${ref}^{commit}`], cwd);
-	return r.code === 0 ? r.stdout.trim() : undefined;
+	return yes(r, "rev-parse") ? r.stdout.trim() : undefined;
 }
 
 /** `git merge-base <branch> <target>`, or undefined when they share no history. */
@@ -480,7 +493,8 @@ export async function mergeWorktree(git: Git, req: MergeRequest): Promise<Omit<W
 	// Into the main branch: a branch that changed drafts since it left the target merges leaving them out; one whose
 	// commits carried drafts (set aside since) never fast-forwards.
 	const mb = req.targetDrafts ? (await git(["merge-base", before, branchSha], cwd)).stdout.trim() : "";
-	const draftsDiffer = !!req.targetDrafts && (await git(["diff", "--quiet", mb || before, branchSha, "--", DRAFTS_DIR], cwd)).code === 1;
+	// Unread is neither: a merge that took it for "the same" would carry the branch's drafts onto the main branch.
+	const draftsDiffer = !!req.targetDrafts && !yes(await git(["diff", "--quiet", mb || before, branchSha, "--", DRAFTS_DIR], cwd), "diff");
 	const carried = !!req.targetDrafts && !draftsDiffer && !!(await git(["log", "-1", "--format=%H", `${before}..${branchSha}`, "--", DRAFTS_DIR], cwd)).stdout.trim();
 	let leftOut: string[] = [];
 	if (draftsDiffer || (carried && !checkout)) {
@@ -513,19 +527,37 @@ export async function mergeWorktree(git: Git, req: MergeRequest): Promise<Omit<W
 	return { path: req.tree.path, branch: req.tree.branch, target: req.target, sha: after, ...stats, before, branchSha, ...(leftOut.length ? { draftsLeftOut: leftOut } : {}) };
 }
 
-/** One worktree's merge state: `merged` when its branch has commits beyond its base and all of them are in `target`. */
+/** One worktree's merge state. */
 export interface MergeProbe {
 	target: string;
 	targetSha: string;
 	branchSha: string;
+	/** Its work landed: all its commits beyond its base are in `target`, and it isn't a branch git's reflog proves only
+	 *  ever followed its target (followed.ts), which has no work to land. What a label or a merge record reads. */
 	merged: boolean;
+	/** Nothing is lost without it: its tip moved past its base and is in `target`, whoever made the commits. Deleting a
+	 *  branch asks this alone (`branchInTarget`), never a label. */
+	inTarget: boolean;
+}
+
+const tipIn = async (git: Git, cwd: string, base: string, tip: string, target: string): Promise<boolean> =>
+	tip !== base && yes(await git(["merge-base", "--is-ancestor", tip, target], cwd), "merge-base");
+
+/** `MergeProbe.inTarget` by git's ancestry alone, read in `cwd`: what deleting the branch asks, so nothing about its
+ *  history (followed.ts), nor a failure to read it, can change what is deleted. Throws a GitError when git couldn't say. */
+export async function branchInTarget(git: Git, cwd: string, tree: Pick<TrackedWorktree, "branch" | "base">, target: string): Promise<boolean> {
+	if (target === tree.branch) return false;
+	const tip = await refSha(git, tree.branch, cwd);
+	const at = tip && (await refSha(git, target, cwd));
+	return !!at && tipIn(git, cwd, tree.base, tip, at);
 }
 
 /**
  * Without `targetOverride`, the branch is checked against its base branch and the repo's main
  * branch: merged when either has it, and `target` is the one that does (the base branch first).
  * Merged into neither, `target` is the base branch, else the main branch. An override is the only
- * target checked.
+ * target checked. Undefined: the folder, the branch or every target is gone. Throws a GitError when git couldn't say
+ * (GitNoAnswer when it was killed, or the branch's history couldn't be read): never "not merged".
  */
 export async function probeMerge(git: Git, tree: Pick<TrackedWorktree, "path" | "branch" | "base" | "baseBranch">, targetOverride?: string): Promise<MergeProbe | undefined> {
 	const cwd = existsSync(tree.path) ? tree.path : undefined;
@@ -535,11 +567,16 @@ export async function probeMerge(git: Git, tree: Pick<TrackedWorktree, "path" | 
 	const branchSha = await refSha(git, tree.branch, cwd);
 	if (!branchSha) return undefined;
 	let first: MergeProbe | undefined;
+	let followed: boolean | undefined;
 	for (const target of targets) {
 		const targetSha = await refSha(git, target, cwd);
 		if (!targetSha) continue;
-		const merged = branchSha !== tree.base && (await git(["merge-base", "--is-ancestor", branchSha, targetSha], cwd)).code === 0;
-		const probe = { target, targetSha, branchSha, merged };
+		const inTarget = await tipIn(git, cwd, tree.base, branchSha, targetSha);
+		if (inTarget) followed ??= await onlyFollowed(git, { cwd, branch: tree.branch, base: tree.base, tip: branchSha, targets: [tree.baseBranch, ...targets] }).catch((err: Error) => {
+				throw new GitNoAnswer(`the branch's history couldn't be read: ${err.message}`);
+			});
+		const merged = inTarget && !followed;
+		const probe = { target, targetSha, branchSha, merged, inTarget };
 		if (merged) return probe;
 		first ??= probe;
 	}

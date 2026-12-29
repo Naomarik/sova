@@ -26,6 +26,7 @@
     "<inline:sova-shell-guard>",
     "<inline:sova-deeper-context>",
     "<inline:sova-background-jobs>",
+    "<inline:sova-edit-ask>",
     "<inline:sova-mcp>",
     "<inline:sova-worker-host>",
     "<inline:sova-vis-check>",
@@ -39,7 +40,8 @@
     "<inline:sova-create-settings>",
     "<inline:sova-transcript-cards>",
     "<inline:sova-web>",
-    "<inline:sova-spec>"
+    "<inline:sova-spec>",
+    "<inline:sova-model-instructions>"
    ]
   },
   {
@@ -326,6 +328,7 @@
     "<inline:sova-shell-guard>",
     "<inline:sova-deeper-context>",
     "<inline:sova-background-jobs>",
+    "<inline:sova-edit-ask>",
     "<inline:sova-mcp>",
     "<inline:sova-worker-host>",
     "<inline:sova-vis-check>",
@@ -339,7 +342,8 @@
     "<inline:sova-create-settings>",
     "<inline:sova-transcript-cards>",
     "<inline:sova-web>",
-    "<inline:sova-spec>"
+    "<inline:sova-spec>",
+    "<inline:sova-model-instructions>"
    ]
   },
   {
@@ -625,6 +629,7 @@
     "<inline:sova-shell-guard>",
     "<inline:sova-deeper-context>",
     "<inline:sova-background-jobs>",
+    "<inline:sova-edit-ask>",
     "<inline:sova-mcp>",
     "<inline:sova-worker-host>",
     "<inline:sova-vis-check>",
@@ -638,7 +643,8 @@
     "<inline:sova-create-settings>",
     "<inline:sova-transcript-cards>",
     "<inline:sova-web>",
-    "<inline:sova-spec>"
+    "<inline:sova-spec>",
+    "<inline:sova-model-instructions>"
    ]
   },
   {

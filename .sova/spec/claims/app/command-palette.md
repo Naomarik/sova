@@ -77,7 +77,8 @@ Alt+→)").
 - **Views**, in this order: Overview, Projects, Organizations, Usage, Agents, Overseer, Shares,
   Mesh, Settings, then "Settings → {tab}" for each Settings tab in the rail's order, then each
   installed extension's page (its title, marked "extension"), then, while a chat is open, "Session
-  details → {tab}" for each Session details tab (marked "this chat").
+  details → {tab}" for each of Sova's own Session details tabs (marked "this chat"),
+  never one an extension adds (§app.extensions/session-tab).
 - **Actions**, in this order: New session · Session details ("open or close") · Jump to the message
   box · Archive this session · Rename this session · Copy the last reply · Open this chat's project ·
   Switch model · Toggle sessions pane · Hide tool calls (Show tool calls while they're hidden) · Hide

@@ -11,6 +11,7 @@ import { land, refusal } from "../lib/merge-queue-client";
 import type { RateCell } from "../lib/agents-board";
 import { ageWords, branchLines, opensSummary, OLD_DAYS, startedWords, type BranchState } from "../lib/project-sessions";
 import { announce, toast } from "../lib/ui-state";
+import { BranchCautions } from "./BranchCautions";
 import { BranchPopover } from "./BranchPopover";
 import { createLandConfirm, LandConfirms } from "./WorktreesModal";
 import { Icon } from "./ui";
@@ -337,14 +338,8 @@ export function BranchLines(props: {
                 <BranchName b={l().b} of />
               </Show>
               <Show when={l().b.why}>{(w) => <span class="psess-why">{w()}</span>}</Show>
-              {/* Ready, with its chat's own failing check reading: a caution, never what holds it. */}
-              <Show when={l().b.caution}>
-                {(c) => (
-                  <span class="psess-why">
-                    <span class="text-warn">Caution:</span> {c()}
-                  </span>
-                )}
-              </Show>
+              {/* Ready, with what is said beside it: cautions, never what holds it. */}
+              <BranchCautions cautions={l().b.cautions} row details />
             </span>
             <Show when={props.branches.length === 1}>
               <BranchName b={l().b} />
@@ -445,7 +440,7 @@ export function createRowLand(o: {
                 branch={b().branch}
                 ahead={o.ahead?.(b())}
                 target={targetOf(b())}
-                caution={b().caution}
+                cautions={b().cautions}
                 specLine={b().spec}
                 busy={busy()}
                 onLand={() => {

@@ -1,7 +1,7 @@
 # models: which models you can use, what new chats start on, and the sign-ins behind them
 
 <!-- Ids are shared/sova-settings-reference.ts's. Live lines for custom providers and sign-ins: lab-yours ran them at 89393237c. -->
-Which models a worker runs on is `workers`. Here is what may be used at all, and what signs in. A card's edit is `{setting: "sova", id, value}`; call `sova_settings` `reference` with the id for the exact value. A value is the whole setting, so read the current one with `get` first.
+Which models a worker runs on is `workers`. Here is what may be used at all, and what signs in. A card's edit is `{setting: "sova", id, value}`; call `sova_settings` `reference` with the id for the exact value. A value is the whole setting, so read the current one with `get` first; `models.instructions` alone names only what changes.
 
 Sign-ins never pass through you: name the screen or the command, and the person does it.
 
@@ -13,6 +13,15 @@ Sign-ins never pass through you: name the screen or the command, and the person 
 - By: Card or Screen. Card `models.policy`, whose turning a model back on needs Apply and Approve. Screen: Settings → Models, Enabled for everyone, Subagents for workers.
 - Live: next turn, and next worker. A chat already on a model that's turned off is refused at its next turn and asked to pick another; nothing is swapped silently. Reaches their other computers with sync on.
 - Check: the model is gone from the picker, or a worker can't be started on it.
+
+## Instructions for a model
+
+- Change: the person's own standing instructions for one model: Main chat for the chats they talk to on it, Workers for the subagents and team members that run on it, each up to 8,000 characters.
+- Lives: `<agent dir>/sova/model-instructions.json`.
+- Approves: the person, by Apply and Approve, or by Save Changes.
+- By: Card or Screen. Card `models.instructions`, whose value names only the models and texts that change; an empty text removes one. Screen: Settings → Models, Instructions on the model's row.
+- Live: an open chat's next turn, and workers started or resumed after. Sova's own chats, the merge thread and the Overseer among them, get neither text. Reaches their other computers with sync on.
+- Check: the model's row in Settings → Models says Main chat, Workers or both.
 
 ## Requests at once
 

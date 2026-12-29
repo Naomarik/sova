@@ -36,7 +36,7 @@ import { readConflicts, readDecisionStore } from "./decisions";
 import { operatorName, orgDir, OrgError, ownerOf, readOrg, readProjects, readRoster } from "./orgs";
 import { handleOf } from "./person-links";
 import { transcriptFacts } from "./person-page";
-import { readBuilds, withWorktreePath } from "./build-loadout";
+import { landedAsRecorded, readBuilds, withWorktreePath } from "./build-loadout";
 import { publishedUpdates } from "./project-updates";
 import { featureChatOf, shownToOwner } from "./feature-chats";
 import { readWorktree, type WorktreeReading } from "./project-worktrees";
@@ -196,13 +196,14 @@ async function builtCounts(ctx: Ctx, project: OrgProject): Promise<{ finished: n
     const key = `${project.root}\0${r.worktree.path}\0${r.worktree.branch}`;
     let hit = worktreeCache.get(key);
     if (!hit || ctx.now - hit.at > WORKTREE_TTL_MS) {
-      hit = { at: ctx.now, reading: await readWorktree(r.worktree, project.root) };
+      hit = { at: ctx.now, reading: await readWorktree(r.worktree, project.root, undefined, { again: true }) };
+      // A failed read too stands this minute, and no longer: git runs at most once in it.
       worktreeCache.set(key, hit);
     }
     // Git decides, as on the project page (a branch merged once may have new commits); the recorded
-    // merge, or removal with its branch, only when the branch is gone or git can't be read.
+    // merge, or removal with its branch, only when the branch is gone.
     const w = hit.reading;
-    if (w.branch && !w.error ? w.merged : w.merged || !!r.merged || !!r.branchDeleted) finished++;
+    if (w.branch ? w.merged : w.merged || landedAsRecorded(r)) finished++;
     else if (!r.removed) inProgress++;
   }
   return { finished, inProgress, lastAt: latest(times) };

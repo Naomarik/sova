@@ -13,6 +13,7 @@
 // drains a backlog, while the callbacks fire as the bytes leave, on both runtimes.
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
+import { extensionCaller, showsToken, TOKEN_HEADER } from "./auth";
 import { type GapFrame, ONLY_HOSTED, WITH_COMMANDS } from "../shared/events";
 import { cursorOf, type Entry, type EventHub, eventHub } from "./events";
 import { cappedWebSocketServer } from "./runtime-quirks";
@@ -189,7 +190,7 @@ export class Outbox {
 }
 
 /** Serve one events socket from `hub`: hello, the resume's replay, then live entries. */
-export function serveEvents(ws: EventsSocket, search: URLSearchParams, hub: EventHub, o?: OutboxOptions): void {
+export function serveEvents(ws: EventsSocket, search: URLSearchParams, hub: EventHub, o?: OutboxOptions, extension?: string): void {
   const outbox = new Outbox(ws, o);
   const refuse = (message: string) => {
     outbox.direct(JSON.stringify({ type: "error", message }));
@@ -202,7 +203,7 @@ export function serveEvents(ws: EventsSocket, search: URLSearchParams, hub: Even
   const commands = search.get("with") === WITH_COMMANDS;
   // `?only=hosted`: only the events Sova raises itself; it never holds the session feed (§app.events/idle).
   const hostedOnly = search.get("only") === ONLY_HOSTED;
-  const sub = hub.subscribe({ deliver: (e) => outbox.push(e), ...(commands ? { commands: true as const } : {}), ...(hostedOnly ? { hostedOnly: true as const } : {}) }, c.cursor);
+  const sub = hub.subscribe({ deliver: (e) => outbox.push(e), ...(commands ? { commands: true as const } : {}), ...(hostedOnly ? { hostedOnly: true as const } : {}), ...(extension ? { extension } : {}) }, c.cursor);
   if ("error" in sub) return refuse(sub.error);
   outbox.direct(sub.hello);
   outbox.replay(sub.replay);
@@ -223,10 +224,13 @@ export function upgradeEventsSocket(req: IncomingMessage, socket: Duplex, head: 
     return;
   }
   const search = new URL(req.url ?? "/", "http://localhost").searchParams;
+  // Whose key it shows, read once at the door that let it in: what only that extension hears goes to it alone.
+  const token = req.headers[TOKEN_HEADER];
+  const extension = typeof token === "string" && !showsToken(token) ? (extensionCaller(token) ?? undefined) : undefined;
   wss.handleUpgrade(req, socket, head, (ws) => {
     // Where ws enforces the cap itself a frame over it closes the socket 1009 and reports here; with
     // no listener that error would escape as an uncaught exception.
     ws.on("error", (err) => console.warn(`[ws] /ws/events: ${err instanceof Error ? err.message : String(err)}`));
-    serveEvents(ws, search, hub);
+    serveEvents(ws, search, hub, undefined, extension);
   });
 }

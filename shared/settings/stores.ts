@@ -63,6 +63,8 @@ export const STORES = {
   "push-devices": s({ file: "~s/push-subscriptions.json", place: "host", owner: "server/push-store.ts" }),
   "model-policy": s({ file: "~a/model-policy.json", place: "computer", owner: "server/model-policy.ts", sync: { category: "settings", doc: "settings:model-policy.json" }, internal: ["version"], requires: { version: 1 } }),
   "provider-limits": s({ file: "~a/provider-limits.json", place: "computer", owner: "pi-config/extensions/provider-limits/gate.ts", sync: { category: "settings", doc: "settings:provider-limits.json" }, internal: ["version"], requires: { version: 1 } }),
+  // The user's instructions per model, a text for its chats and one for its workers; an entry no save would write is left out.
+  "model-instructions": s({ file: "~s/model-instructions.json", place: "host", owner: "server/model-instructions.ts", sync: { category: "settings", doc: "settings:sova/model-instructions.json" }, internal: ["version"], requires: { version: 1 } }),
   memory: s({ file: "~a/mode-memory.json", place: "computer", owner: "server/memory/settings.ts", internal: ["version"] }),
   "project-overseer": s({ file: "<workspace>/projects/<project>/overseer/overseer.json", place: "per-project", owner: "server/project-overseer-store.ts" }),
   // Your profiles' session half ("Yours"), synced whole only with peers also granted sessions (a first message runs there).
@@ -123,6 +125,10 @@ export const STORES = {
   extensions: s({ file: "~s/extensions.json", place: "host", owner: "server/extensions.ts", internal: ["version"], requires: { version: 1 } }),
   // Which extensions may link computers without asking, each tied to the approval it was given under.
   "extension-link-trust": s({ file: "~s/extension-link-trust.json", place: "host", owner: "server/extension-link-trust.ts", internal: ["version"], requires: { version: 1 } }),
+  // Which extensions you don't let refuse an agent's edit.
+  "extension-edits": s({ file: "~s/extension-edits.json", place: "host", owner: "server/extension-edits.ts", internal: ["version"], requires: { version: 1 } }),
+  // Which extensions are in Development mode, each with the folder it was turned on for.
+  "extension-dev": s({ file: "~s/extension-dev.json", place: "host", owner: "server/extension-dev.ts", internal: ["version"], requires: { version: 1 } }),
   // The modes new sessions start in. Settings never writes it as a value of its own: choosing a default profile (or saving
   // into it) writes it to match (server/default-profile.ts writeOlderDefaults); the mode menu writes it outside Settings.
   // The shortcuts are the terminal's, set by hand.

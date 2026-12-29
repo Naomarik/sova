@@ -114,11 +114,13 @@ const STREAM_EDGE: Record<string, HarnessPartEdge> = {
   thinking_end: "thinking.end",
 };
 
-/** A message_update's stream piece: a part's start or end, or the characters the stream guard counts. */
+/** A message_update's stream piece: a part's start or end, the characters the stream guard counts, or a sign that a
+    hidden think goes on (pi-config's claude-code provider sends it as an empty thinking_delta). */
 function streamDeltaOf(e: { type?: string; contentIndex?: number; delta?: unknown } | undefined): HarnessStreamDelta | undefined {
   if (!e) return undefined;
   const edge = Object.hasOwn(STREAM_EDGE, e.type ?? "") ? STREAM_EDGE[e.type!] : undefined;
   if (edge) return { kind: edge, index: e.contentIndex };
+  if (e.type === "thinking_delta" && e.delta === "") return { kind: "thinking.sign", index: e.contentIndex };
   const kind = Object.hasOwn(STREAM_KIND, e.type ?? "") ? STREAM_KIND[e.type as keyof typeof STREAM_KIND] : undefined;
   return kind ? { kind, index: e.contentIndex, delta: typeof e.delta === "string" ? e.delta : "" } : undefined;
 }

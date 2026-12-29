@@ -7,6 +7,7 @@
 // Pure on purpose, like `org-region`: the grouping, order and counts run under tsx --test.
 
 import type { ProjectSummary } from "../../shared/projects";
+import { isQuietChat } from "../../shared/quiet-chats";
 import type { SessionSummary } from "../../shared/protocol";
 import { byRecentActivity } from "./recent";
 import { isTopSession } from "./regions";
@@ -25,8 +26,8 @@ export interface ProjectBlock {
 }
 
 /** A standalone project's session (any kind; a placed project's folder session carries `folderOrg`): the Projects region's. */
-export const isStandaloneProjectSession = (s: Pick<SessionSummary, "project" | "org" | "folderOrg"> & Partial<Pick<SessionSummary, "queueChat">>): boolean =>
-  !!s.project && !s.org && !s.folderOrg && !s.queueChat;
+export const isStandaloneProjectSession = (s: Pick<SessionSummary, "project" | "org" | "folderOrg"> & Partial<Pick<SessionSummary, "queueChat" | "checkChat">>): boolean =>
+  !!s.project && !s.org && !s.folderOrg && !isQuietChat(s);
 
 /** What the region lists: a standalone project's sessions but its cleared overseer conversations (its History has them)
     and its archived sessions (the Archive has them; the overseer's eye stays). */
@@ -60,7 +61,7 @@ export function projectBlocks(sessions: readonly SessionSummary[], projects?: re
   for (const s of sessions) {
     const p = s.project;
     // The merge queue's own chats are the Merge Queue tab's, never a block's row.
-    if (!p || s.org || s.folderOrg || s.queueChat || archived.has(p.projectId) || p.archived) continue;
+    if (!p || s.org || s.folderOrg || isQuietChat(s) || archived.has(p.projectId) || p.archived) continue;
     if (p.kind !== "overseer" && s.archived === true) continue; // the Archive's, never a block's row
     const b = block(p.projectId, blocks.get(p.projectId)?.name ?? p.projectName ?? p.projectId);
     if (p.kind === "overseer") {

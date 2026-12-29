@@ -833,6 +833,21 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     retireWhen: "pi exports a store that lists its stored entries and their kinds, or a read of the oauth sign-in's facts",
   },
   {
+    id: "P60",
+    name: "prompt-last-section",
+    kind: "ordering",
+    relies:
+      "The user's own text for a chat's or worker's model must end the prompt and be one text for a whole run, and pi's prompt options alone give neither. A run agent.continue() starts (the web queue's wake) makes its first request on the prompt the transcript last recorded: no before_agent_start fires, agent_settled never does, ctx.isIdle() is true in its agent_start, its later requests are built from the base options (P39), and the options it leaves in _runSystemPromptOptions build the next such run's. pi diffs sections by name onto the transcript, so a section keeps the place it first had there and one that joins later lands after it. So modelInstructionsExtension, last among the extensions, takes the text at before_agent_start, or at an agent_start of an idle session, holds it to agent_settled (agent_end for a woken run), writes it into the run's options and the base ones, and checks each request in context_with_system (withHeldInstructions): a request whose replayed prompt lacks the held text, or has a section after it, gets system messages that set it last. They are request-time only: pi neither saves them nor counts them in its own diff. Accepted: in a row of woken runs after an edit, each answered without a tool call, pi records no prompt change, so each request says the text anew after the last reply, and a model that takes system messages in mid-conversation is sent the one exchange before it again each time (never the main prompt), until a user's run or a tool call has pi record it.",
+    pi: ["Agent.continue", "AgentSession._startRun", "AgentSession._runSystemPromptOptions", "AgentSession.isIdle", "BuildSystemPromptOptions.sections", "diffSystemPromptSections", "getCurrentSystemMessage", "ExtensionAPI.on(\"context_with_system\")"],
+    where: [
+      { file: "server/harness/pi/model-instructions.ts", symbol: "modelInstructionsExtension" },
+      { file: "server/harness/pi/model-instructions.ts", symbol: "withHeldInstructions" },
+      { file: "server/harness/pi/model-instructions.ts", symbol: "placeLast" },
+    ],
+    canary: "P60 prompt-last-section: a run agent.continue() starts sends its first request on the transcript's prompt, with no before_agent_start or agent_settled and the session idle in its agent_start, and leaves its prompt options for the next such run; pi replays a section where the transcript first had it; a context_with_system handler sees each request's system messages, and what it adds is sent, never saved",
+    retireWhen: "pi lets an extension own a section for the session's life with a fixed place, and prepares a run agent.continue() starts as it does any other",
+  },
+  {
     id: "T1",
     name: "scripted-model (test-only)",
     kind: "private-write",

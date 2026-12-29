@@ -1,4 +1,59 @@
 {
+  "§chat.slash-commands/btw-chat": {
+    "by": "the user (Land)",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "f519fb5be03e69d4d611bd6d89be97987d0eee3ec547955beb2618c7aa0fc404",
+    "wordsSha256": "4b7c1a35488eea3ef7e85e86630d9cc1e8b1c83f5b536c8ae84a58e45c966e85",
+    "files": [
+      {
+        "path": "pi-config/extensions/btw/btw.test.ts",
+        "state": "present",
+        "sha256": "df6d0ea88cd1cf053bc0164ccfa674a520f23642b28a31a8679c62dfe18a598f"
+      },
+      {
+        "path": "pi-config/extensions/btw/btw.ts",
+        "state": "present",
+        "sha256": "724473ba131b861b48d2cec85318ab8319dd74a543f7ac120ce05d72b11ac670"
+      },
+      {
+        "path": "pi-config/extensions/btw/chat.ts",
+        "state": "present",
+        "sha256": "8feb7cfaec6af9c132fbb027ad75165bd7403b1e1303b8dacaffed50622f7580"
+      },
+      {
+        "path": "pi-config/extensions/btw/child.ts",
+        "state": "present",
+        "sha256": "71b9f0d3ce5f98cd29560e928fcd21650888f2231bd45030e1c069dda3d540da"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "fd78f648e354395e77e34dc78783fdf9b24112f1de5122da2008e6d3aa8215fd"
+      },
+      {
+        "path": "server/harness/pi/model-instructions.ts",
+        "state": "present",
+        "sha256": "b106cdfa89a6abf433625ba261419da64a9c0492161b2134de876581ba19e89c"
+      },
+      {
+        "path": "server/harness/pi/worker-tools.test.ts",
+        "state": "present",
+        "sha256": "a5dbaa5b46ec7142f00112e96e54b80bb6881da2c964f9d87b79e4f64a82b509"
+      },
+      {
+        "path": "server/model-instructions-chat.test.ts",
+        "state": "present",
+        "sha256": "2fc20ef1e1940f4b34704ee13e513d139587f46443b6988c83a11a7138466e9d"
+      },
+      {
+        "path": "server/model-instructions-side.integration.test.ts",
+        "state": "present",
+        "sha256": "64d32538a11a17888a31c6999603ba778f52c63e2db6826f44d02dc15ab21697"
+      }
+    ],
+    "note": "Read how /btw asks for the block and cuts it from the copied prompt before its own footer cut; an integration test compares that prompt with the one with nothing saved. Later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
+  },
   "§chat.slash-commands/commands-row": {
     "by": "the user (Land)",
     "at": "2026-12-20T09:42:23.552Z",

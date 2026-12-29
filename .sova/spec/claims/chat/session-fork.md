@@ -21,7 +21,8 @@ The fork's session file appears whole or not at all, as every new session file s
 is refused.
 
 The fork has its own session id and a parent-session reference. It inherits the selected branch's
-applicable model, thinking level, mode, sandbox and tracked worktree state. Worktrees remain
+applicable model, thinking level, mode, sandbox and tracked worktree state. A fork of one of Sova's own
+chats gets no Main chat text, as its source gets none (§app.settings-dialog/model-instructions). Worktrees remain
 shared filesystem locations, not duplicated checkouts. It is not registered as the source's
 worker, organization agent or Overseer. The source's worker/team registries and pending wake
 schedules do not become executable state in the fork; historical messages describing that work
@@ -74,7 +75,8 @@ The fork is a chat process of its own, started by Sova's worker factory like any
 
 Its first request is expected to read the parent's warm prefix from cache on Zai, Codex,
 Ollama Cloud and Claude Code alike, verified against the parent's last request; provider
-eviction or expiry can still cause a miss.
+eviction or expiry can still cause a miss, and so can a parent whose instructions gained a part after
+its model's Main chat text was in place (§app.settings-dialog/model-instructions).
 
 ## §chat.session-fork/claude-resume — A Claude Code fork resumes its source's CLI session
 

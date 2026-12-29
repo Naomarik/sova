@@ -417,7 +417,7 @@ describe("a share's Lookbooks: letter, style, layout, model name and finished ve
     const disk = files.map((f) => readFileSync(f, "utf8")).join("\n") + Object.values(fx.pages).flatMap((p) => Object.values(p)).join("\n");
     for (const [field, mark] of [...Object.entries(LB), ...Object.entries(LB_AFTER_CUT)]) assert.ok(disk.includes(mark), `${field} was planted`);
     const own = JSON.stringify([viewOf(LB_SESSION_ID), readHistory(LB_SESSION_ID), readAssets(LB_SESSION_ID), readStill(LB_SESSION_ID, "E", 1), pendingPage(LB_SESSION_ID, "B")]);
-    for (const field of ["setupBrief", "modelRef", "briefPrompt", "runError", "coordinatorCard", "designSession", "designFile", "designError", "designFix", "deliveryError", "cost", "versionNote", "historyText", "captureUrl", "assetNote", "pending", "still", "removedStyle"] as const) assert.ok(own.includes(LB[field]), `${field} is in the operator's own view`);
+    for (const field of ["setupBrief", "modelRef", "briefPrompt", "runError", "coordinatorCard", "designSession", "designFile", "designError", "designFix", "deliveryError", "deliveryText", "deliveryImage", "cost", "versionNote", "historyText", "captureUrl", "assetNote", "pending", "still", "removedStyle"] as const) assert.ok(own.includes(LB[field]), `${field} is in the operator's own view`);
   });
 
   test("the view carries exactly the shared run's shown designs, after the item its card follows; Follow live adds the version and the run after the cut", async () => {

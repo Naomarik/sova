@@ -7,6 +7,7 @@
 //
 // The core takes its world as deps (tests stand in a fake git and chats); `realDiscardDeps` wires the server's.
 import { createHash } from "node:crypto";
+import { isQuietChat } from "../shared/quiet-chats";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Git } from "../pi-config/extensions/worktrees/git.ts";
@@ -436,7 +437,7 @@ export async function realDiscardDeps(): Promise<DiscardDeps> {
     async folderChats(folder) {
       const inside = (cwd: string) => cwd === folder || cwd.startsWith(`${folder}/`) || realOr(cwd) === realOr(folder) || realOr(cwd).startsWith(`${realOr(folder)}/`);
       return (await sessions.listSessions().catch(() => []))
-        .filter((s) => !s.archived && !s.workerSession && !s.queueChat && !s.target && !!s.cwd && inside(s.cwd))
+        .filter((s) => !s.archived && !s.workerSession && !isQuietChat(s) && !s.target && !!s.cwd && inside(s.cwd))
         .map((s) => ({ id: s.id, title: s.title && s.title !== "Untitled" ? s.title : s.id.slice(0, 8), path: s.path, ...(s.scratch ? { scratch: true } : {}) }));
     },
     processes: () => cleanup.scanProcesses(),

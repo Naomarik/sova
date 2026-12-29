@@ -5,7 +5,7 @@
 // dir, deleted after; no model is called.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -18,7 +18,8 @@ after(() => rmSync(root, { recursive: true, force: true }));
 
 const orgs = await import("./orgs");
 const owner = await import("./owner");
-const { ownerView } = await import("./owner-page");
+const owner_page = await import("./owner-page");
+const { ownerView } = owner_page;
 const { seedBuild } = await import("./org-test-fixtures");
 
 const repo = join(root, "repo");
@@ -54,4 +55,30 @@ test("a merged branch with new commits is in progress, not finished; git decides
   const home = (await ownerView(org.id)) as OwnerHome;
   const shop = home.projects.find((x) => x.name === "Shop")!;
   assert.deepEqual([shop.finished, shop.inProgress], [1, 1]);
+});
+
+test("a read git fails at stands for the same minute as any other, and no longer: git runs once in it", async () => {
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  const real = process.env.PATH!.split(":").map((d) => join(d, "git")).find((f) => existsSync(f))!;
+  const fails = (bad: boolean) => writeFileSync(join(bin, "git"), `#!/bin/sh\necho >> '${root}/runs'\n${bad ? 'case "$*" in *--is-ancestor*) exit 128;; esac\n' : ""}exec '${real}' "$@"\n`, { mode: 0o755 });
+  const runs = () => (existsSync(join(root, "runs")) ? readFileSync(join(root, "runs"), "utf8").length : 0);
+  const PATH = process.env.PATH;
+  const at = Date.now() + 3_600_000;
+  const counts = async (now: number) => (({ finished, inProgress }) => [finished, inProgress])((await owner_page.ownerHome(org.id, now)).projects.find((x) => x.name === "Shop")!);
+  git("commit", "-q", "--allow-empty", "-m", "the target moves"); // no reading kept from before answers
+  try {
+    fails(true);
+    process.env.PATH = `${bin}:${PATH}`;
+    assert.deepEqual(await counts(at), [0, 2], "git can't say merged, and the record isn't taken for it");
+    const first = runs();
+    assert.ok(first > 0);
+    await counts(at + 1000);
+    fails(false);
+    assert.deepEqual(await counts(at + 60_000), [0, 2]);
+    assert.equal(runs(), first, "not once more in the minute");
+    assert.deepEqual(await counts(at + 60_001), [1, 1], "nor does the failure outlive it, though nothing moved");
+  } finally {
+    process.env.PATH = PATH;
+  }
 });

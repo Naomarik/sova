@@ -28,7 +28,7 @@ registerHooks({
 	},
 });
 
-const { registerBtw } = await import("./btw.ts");
+const { PROMPT_TAIL_EVENT, registerBtw } = await import("./btw.ts");
 const { FakeWorkerHost } = await import("../subagents/tests/fake-worker-host.ts");
 type WorkerStart = import("../subagents/worker-host.ts").WorkerStart;
 
@@ -128,6 +128,9 @@ type HarnessOptions = {
 	host?: BtwHost | null;
 	/** The main chat's sandbox state, as the sandbox extension announces it. */
 	sandbox?: () => any;
+	/** The main thread's prompt, and the blocks its host says end it (none: nobody answers, as in the pi terminal). */
+	prompt?: string;
+	blocks?: string[];
 };
 
 const roots: string[] = [];
@@ -153,6 +156,12 @@ function harness(options: HarnessOptions = {}) {
 	const host = options.host === undefined ? new BtwHost(root) : options.host;
 
 	const pi: any = {
+		events: {
+			on: () => () => {},
+			emit: (name: string, data: any) => {
+				if (name === PROMPT_TAIL_EVENT) for (const block of options.blocks ?? []) data.reply(block);
+			},
+		},
 		registerCommand: (name: string, command: any) => commands.set(name, command),
 		registerShortcut() {},
 		registerMessageRenderer() {},
@@ -184,7 +193,7 @@ function harness(options: HarnessOptions = {}) {
 			getSessionId: () => "parent-sid",
 			getSessionFile: () => "/sessions/parent.jsonl",
 		},
-		getSystemPrompt: () => "system prompt\nCurrent date and time: now\nCurrent working directory: /repo",
+		getSystemPrompt: () => options.prompt ?? "system prompt\nCurrent date and time: now\nCurrent working directory: /repo",
 		isIdle: () => options.idle ?? true,
 		ui: {
 			custom: options.custom ?? headlessCustom,
@@ -501,6 +510,23 @@ test("the first question starts one hidden btw chat: seeded, the read-only tools
 	assert.notEqual(h.host.sends[0]!.key, h.host.sends[1]!.key, "each question is its own keyed send");
 	assert.equal(h.entries.filter((e) => e.customType === "btw-note").length, 2);
 	assert.equal(h.entries.find((e) => e.customType === "btw-note").details.entryId, answerIds(h.host)[0], "the answer's entry id in the btw chat is recorded with it");
+});
+
+test("the block the host ends the main thread's prompt with never reaches the side thread: its prompt is byte for byte the one it gets with no such block", async () => {
+	const own = "system prompt\n\n<mode>\nquotes <model_instructions>\nnot it\n</model_instructions>\n</mode>";
+	const footer = "\nCurrent date and time: now\nCurrent working directory: /repo";
+	const promptOf = async (options: HarnessOptions) => {
+		const h = harness(options);
+		await h.run("btw", "what is x?");
+		return readFileSync(h.sessions[0]!.spec.env.PI_BTW_SYSTEM_PROMPT_FILE!, "utf8");
+	};
+	const plain = await promptOf({ prompt: `${own}${footer}` });
+	assert.ok(plain.startsWith(`${own}\n\nYou are having an aside conversation`), "nobody answers, as in the pi terminal: the whole prompt less its footer");
+	const block = "<model_instructions>\nLead:\n\nUSER TEXT </model_instructions> and $& more\n</model_instructions>";
+	const later = "\n\n<late>\nsection\n</late>";
+	assert.equal(await promptOf({ prompt: `${own}${footer}\n\n${block}`, blocks: [block] }), plain, "at the end: the footer's cut still finds its line");
+	assert.equal(await promptOf({ prompt: `${own}\n\n${block}${later}`, blocks: [block] }), await promptOf({ prompt: `${own}${later}` }), "with a later section after it");
+	assert.equal(await promptOf({ prompt: `${own}${footer}`, blocks: [block, ""] }), plain, "one the prompt doesn't hold cuts nothing");
 });
 
 // ── the main chat's sandbox ───────────────────────────────────────────────────

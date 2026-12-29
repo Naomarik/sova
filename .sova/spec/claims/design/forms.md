@@ -361,7 +361,10 @@ model (`FormSpec.optionsFrom = optionsFromField`); row-confirm creation lives in
 Item 151: a multi-form page may declare, as plain data on its words, which failed read covers the others
 (`readFailedCovers`: form labels in precedence order, Models' `["Models"]`): when two or more forms fail, the page's
 one read-failed banner says only the covering form's unchanged sentence (one sentence, as today's Models shows its
-policy banner alone; only the limits failing still shows the limits sentence); R1 requires the covering sentence and
+policy banner alone; only the limits failing still shows the limits sentence). When no covering form is among the
+failed ones, the banner says each failed form's sentence, the same one once, and the page's title may name which
+failed: Models' limits and instructions then share one title and one sentence
+(§design.copy-deck/settings-models). R1 requires the covering sentence and
 forbids a covered form's differing sentence. The page fact row moved to its own drawer module (`FACT_ROW_DRAWER`,
 `rowDrawers.fact`; missing throws naming the prop), and `createHeld` moved to src/lib/settings-kit/held.ts, so the
 item adds nothing to the shared page chunk.

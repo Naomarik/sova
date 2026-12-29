@@ -28,9 +28,12 @@ import { agentCpuInForce } from "../agent-cpu";
 import { updatesInForce } from "../updates/state";
 import { jevKeyInForce } from "../decide-secret";
 import { outreachInForce } from "../outreach/settings";
+import { devModeInForce } from "../extension-dev";
 import { linkTrustInForce } from "../extension-link-trust";
+import { editsInForce } from "../extension-edits";
 import { extensionsInForce } from "../extensions";
 import { mcpListInForce } from "../mcp/config";
+import { modelInstructionsInForce } from "../model-instructions";
 import { modelPolicyInForce } from "../model-policy";
 import { mcpRowInForce } from "../mcp/store";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
@@ -99,6 +102,10 @@ export const READ_POINTS: ReadPoints = {
   extensions: { by: "server/extensions.ts#extensionsInForce", read: () => extensionsInForce() },
   // Link trust: the trusts record as written (a missing or malformed file trusts none).
   "extension-link-trust": { by: "server/extension-link-trust.ts#linkTrustInForce", read: () => linkTrustInForce() },
+  // The extensions not let refuse edits: the off record as written (a missing or malformed file switches none off).
+  "extension-edits": { by: "server/extension-edits.ts#editsInForce", read: () => editsInForce() },
+  // Development mode: the record as written (a missing or malformed file has none in it).
+  "extension-dev": { by: "server/extension-dev.ts#devModeInForce", read: () => devModeInForce() },
   // This computer's MCP server list: the mcpServers record of the agent dir's mcp.json.
   "mcp-list": { by: "server/mcp/config.ts#mcpListInForce", read: () => mcpListInForce() },
   // An MCP server's row switches: one row, by its owner and name (a probe's here).
@@ -133,6 +140,8 @@ export const READ_POINTS: ReadPoints = {
   "claude-pool": { by: "server/claude-pool/agent.ts#claudePoolInForce", read: () => claudePoolInForce() as unknown as InForceOf<"accounts.pool-keeper" | "accounts.pool-order" | "accounts.pool-logins"> },
   // The Models policy: model-policy.json's four lists (model-policy.json's legacy fallback while it is missing).
   "model-policy": { by: "server/model-policy.ts#modelPolicyInForce", read: () => modelPolicyInForce() },
+  // The user's instructions per model: model-instructions.json's texts (a missing or damaged file holds none).
+  "model-instructions": { by: "server/model-instructions.ts#modelInstructionsInForce", read: () => modelInstructionsInForce() },
   // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
   "mcp-secrets": { by: "server/mcp/saved-values.ts#mcpSecretInForce", read: () => mcpSecretInForce({ kind: "computer" }, "read-point-probe", "VALUE", {}) },
   // The Overseer's settings: each of overseer.json's eighteen settings (a missing or malformed file holds every default).

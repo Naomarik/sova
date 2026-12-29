@@ -258,6 +258,9 @@ describe("showing an offer", () => {
     await refused(show(id, "captain"), /Only another chat shows/);
     readinessState = "in-progress";
     await refused(show(id, "ready"), /Ready to land or Done/);
+    const check = sid();
+    summaries.set(pathOf(check), { checkChat: { extension: "boxes", title: "Boxes" } });
+    await refused(show(check, "merge"), /an extension's check chat: nothing is sent to it/);
     readinessState = "ready";
     assert.equal((await show(id, "ready")).state, "open");
     assert.equal((await offers.sessionOffers(id, project)).cards.length, 1, "only the one that showed was recorded");

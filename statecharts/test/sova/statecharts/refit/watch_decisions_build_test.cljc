@@ -189,7 +189,18 @@
     (is (= "text must not be blank." (h/refusal x bsid :build/prompt {:by "overseer" :attended true :text " "})))
     (is (= "Its worktree was removed, so it has no folder to work in."
            (h/refusal (-> x (h/send! bsid :build/remove-worktree op) (h/send! bsid :effect/done {:kind "remove-worktree"})) bsid :build/prompt {:by "overseer" :attended true :text "go"})))
-    (is (h/in? (h/send! x bsid :git/probe {:branch "new-since-merge"}) bsid :new-since-merge))))
+    (is (h/in? (h/send! x bsid :git/probe {:branch "new-since-merge"}) bsid :new-since-merge))
+    (testing "git's word that its branch held nothing comes with the removal, or with a later read of it: never from the state"
+      (let [gone (fn [result] (-> x (h/send! bsid :build/remove-worktree op) (h/send! bsid :effect/done {:kind "remove-worktree" :result result})))
+            word (fn [y] [(:tree (h/data y bsid)) (:branch-state (h/data y bsid)) (:git-empty (h/data y bsid))])]
+        (is (= ["removed" "no-commits" true] (word (gone {:branch-deleted false :empty true}))))
+        (is (= ["removed" "no-commits" false] (word (gone {:branch-deleted false}))) "an older host, or a read that failed, says nothing")
+        (let [y (gone {:empty false :why "feat/other holds commits that haven't landed" :trail {:own true :made ["a"] :moved []}})]
+          (is (= ["feat/other holds commits that haven't landed" {:own true :made ["a"] :moved []}] ((juxt :git-why :git-trail) (h/data y bsid))) "what keeps it, and what to ask again with")
+          (is (nil? (:git-why (h/data (h/send! y bsid :git/probe {:tree "removed" :branch "no-commits" :empty true :why nil}) bsid))) "settled: nothing keeps it"))
+        (is (= ["removed" "no-commits" true] (word (h/send! (gone {}) bsid :git/probe {:tree "removed" :branch "no-commits" :empty true}))))
+        (is (= ["removed" "unmerged" false] (word (h/send! (gone {:empty true}) bsid :git/probe {:tree "removed" :branch "unmerged" :empty false}))))
+        (is (= ["removed" "no-commits" true] (word (h/send! (gone {:empty true}) bsid :git/probe {:tree "removed" :error "killed"}))) "a failed read takes nothing back")))))
 
 ;; worktree "later" (New Session's Project tab): the root until its session makes a worktree, then that one, once
 (def adopted-tree {:branch "feat/pay" :base "b0" :target "main"})

@@ -35,7 +35,10 @@
       "pi-config/extensions/btw/btw.ts",
       "pi-config/extensions/btw/btw.test.ts",
       "server/chat-manager.ts",
-      "server/harness/pi/worker-tools.test.ts"
+      "server/harness/pi/worker-tools.test.ts",
+      "server/harness/pi/model-instructions.ts",
+      "server/model-instructions-side.integration.test.ts",
+      "server/model-instructions-chat.test.ts"
     ],
     "requires": [
       "§app.chat-processes/workers"

@@ -35,6 +35,7 @@ export type CommandId =
   | "session.workers.checks"
   | "session.context"
   | "session.context.file"
+  | "session.file"
   | "session.folder-approvals.get"
   | "session.folder-approvals.set"
   | "session.approval.set"
@@ -321,6 +322,8 @@ export type CommandId =
   | "design.remove"
   | "design.restore"
   | "design.history"
+  | "design.waiting.remove"
+  | "design.coordinator.waiting.remove"
   | "design.delete"
   | "login-reservations.get"
   | "login-reservations.set"
@@ -545,6 +548,13 @@ export interface CommandParams {
     /** The session, by id or by path */
     "session"?: string;
     /** A path the session's setup lists (a context file, SKILL.md, SYSTEM.md or APPEND_SYSTEM.md) */
+    "file": string;
+  };
+  /** The text of one text document (Markdown, plain text, CSV…) this chat's file tools read or wrote, or the user's own message names; no other file. Up to 1 MB, never a place that may hold secrets, and only on the computer the chat is on. (only looks; needs the card's owner trusted) */
+  "session.file": {
+    /** The session, by id or by path */
+    "session"?: string;
+    /** The document's path: absolute, ~/…, or relative to the chat's folder, with no .. */
     "file": string;
   };
   /** Every context file and skill a chat in a folder could load, each by its key and Approved, Disallowed or Waiting, kept on this computer, with whether Sova asks first. The folder is a project's (it answers for its project) or one a chat of this computer runs in; any other is a 404. (only looks; needs the card's owner trusted) */
@@ -5642,6 +5652,22 @@ export interface CommandParams {
     /** The chat the designs belong to, by id or by path */
     "session"?: string;
   };
+  /** Take back a message a design hasn't been handed yet. It is never delivered. One being handed over stays. (changes something; needs the card's owner trusted) */
+  "design.waiting.remove": {
+    /** The chat the designs belong to, by id or by path */
+    "session"?: string;
+    /** The design's label (A, B, … AA) */
+    "label": string;
+    /** The waiting message's key, as design.list gives it */
+    "key": string;
+  };
+  /** Take back a message the Creative Director hasn't been handed yet. It is never delivered. One being handed over stays. (changes something; needs the card's owner trusted) */
+  "design.coordinator.waiting.remove": {
+    /** The chat the designs belong to, by id or by path */
+    "session"?: string;
+    /** The waiting message's key, as design.list gives it */
+    "key": string;
+  };
   /** Remove one design from its chat. (changes something; needs the card's owner trusted) */
   "design.delete": {
     /** The chat the designs belong to, by id or by path */
@@ -5826,6 +5852,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "session.workers.checks": "looks",
   "session.context": "looks",
   "session.context.file": "looks",
+  "session.file": "looks",
   "session.folder-approvals.get": "looks",
   "session.folder-approvals.set": "changes",
   "session.approval.set": "changes",
@@ -6112,6 +6139,8 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "design.remove": "changes",
   "design.restore": "changes",
   "design.history": "looks",
+  "design.waiting.remove": "changes",
+  "design.coordinator.waiting.remove": "changes",
   "design.delete": "changes",
   "login-reservations.get": "looks",
   "login-reservations.set": "changes",

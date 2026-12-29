@@ -65,6 +65,10 @@ function makeHost(rows: ExtensionRow[]) {
       h.rows = h.rows.map((r) => (path.includes(`/${r.key}/link-trust`) ? { ...r, linkTrust: body.on === true } : r));
       return Response.json({ ok: true });
     }
+    if (method === "POST" && /\/dev$/.test(path)) {
+      h.rows = h.rows.map((r) => (path.includes(`/${r.key}/dev`) ? { ...r, dev: { on: body.on === true } } : r));
+      return Response.json({ ok: true });
+    }
     return new Response("no route", { status: 404 });
   };
   h.transport = transport;
@@ -177,6 +181,23 @@ test("(3) a standing read made elsewhere reaches the switches and trusts", async
   w.timer.ticks[0]!.fn();
   await flush();
   assert.deepEqual(trust.saved(), { tasks: true }, "the standing reached the link-trust switches");
+  w.dispose();
+});
+
+test("(3b) Development mode set here or elsewhere reaches its switch and tells the app at once", async () => {
+  const on = (rows: ExtensionRow[], is: boolean) => rows.map((r) => ({ ...r, dev: { on: is } }));
+  const w = await mountLive(on([row({ key: "notes", title: "Notes", state: "running", on: true })], false));
+  const dev = w.live.form.field("extensions.dev-mode");
+  w.h.rows = on(w.h.rows, true);
+  w.timer.ticks[0]!.fn();
+  await flush();
+  assert.deepEqual(dev.saved(), { notes: true });
+  const [changed, reads] = [w.changed(), w.reads()];
+  dev.pick({});
+  assert.equal((await w.live.form.save()).status, "saved");
+  await flush();
+  assert.deepEqual([w.h.rows[0]!.dev?.on, dev.saved()], [false, {}]);
+  assert.deepEqual([w.changed() > changed, w.reads() > reads], [true, true]);
   w.dispose();
 });
 

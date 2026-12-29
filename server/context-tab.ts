@@ -36,7 +36,7 @@ import { contextOfBranch, resetsContext } from "./harness/pi/usage";
 
 /** The sections that aren't one of their own: the files and skills are listed one by one, the mode alone. */
 const LISTED = new Set(["project_context", "skills", "mode"]);
-const SECTION_LABELS: Record<string, string> = { preamble: "Preamble", tools: "Tool list", rules: "Rules", docs: "Pi docs", cwd: "Working folder", addendum: "Added instructions" };
+const SECTION_LABELS: Record<string, string> = { preamble: "Preamble", tools: "Tool list", rules: "Rules", docs: "Pi docs", cwd: "Working folder", addendum: "Added instructions", model_instructions: "Model instructions" };
 /** pi's estimate for one image (pi-coding-agent compaction estimateTokens: 4800 characters). */
 const IMAGE_CHARS = 4800;
 

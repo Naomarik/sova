@@ -80,7 +80,7 @@ export const CREATE_INSTRUCTIONS = stripOwnerNotes(CREATE_FILES.overview ?? "").
  */
 export function sandboxNote(entries: readonly { type: string; customType?: string; data?: unknown }[]): string | undefined {
 	if (!restoreActive(entries)?.on) return undefined;
-	return "This chat's sandbox is On: you can't write files on this computer, reach Sova's commands or run project tools here. If you haven't told the person, say so first, before you offer a change.";
+	return "This chat's sandbox is On: you can't write files on this computer or reach Sova's commands here; a project's tools run inside the sandbox. If you haven't told the person, say so first, before you offer a change.";
 }
 
 /**

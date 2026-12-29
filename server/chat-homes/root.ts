@@ -56,6 +56,7 @@ export const HOME_FILE_KINDS: readonly { pattern: string; kind: "log" | "doc"; p
   { pattern: "chat/attachments/**", kind: "doc" },
   { pattern: "chat/cards/**", kind: "doc" },
   { pattern: "chat/offers/**", kind: "doc" },
+  { pattern: "chat/edits/**", kind: "doc" },
   { pattern: "usage/*/labels.jsonl", kind: "log" },
   { pattern: "usage/*/**", kind: "doc" },
   { pattern: "workers/*.json", kind: "doc" },

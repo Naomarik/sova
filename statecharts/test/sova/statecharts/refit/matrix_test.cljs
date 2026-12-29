@@ -93,7 +93,7 @@
      "^Give a summary of what was established\\.$" "^by must be a whole number from 1 to 1000$"
      "^A conversation's limit is at most 1000 messages \\(it is \\d+ now\\)\\.$" "^You are no longer taking part in this conversation\\.$"
      "^Someone else is answering right now\\.$" "^It's not your turn anymore\\.$" "^This offer has not reached you yet\\.$" "^.* holds the baton\\. Take it back to write\\.$"
-     "^.* already has an open build \\(\".*\"\\): merge it or remove its worktree first; a decision promoted since is built after\\.$"
+     "^.* already has an open build \\(\".*\"\\): (merge it first, or remove its worktree if it has no commits|it is still at work, so wait for it to finish|its worktree (was removed, but Git hasn't said whether its branch held commits|folder is missing)\\. .*); a decision promoted since is built after\\.$"
      "^Only the operator sets the company's working hours\\.$" "^tz must be an IANA time zone, like Europe/Istanbul$"
      "^The baton is offered to people right now\\. Take it back to write\\.$" "^Give the area, the statement and their exact words\\.$"
      "^\".*\" is not an owner area\\. Use one of: .* or \"none\"\\.$" "^The wrap-up is already running\\.$"
@@ -322,6 +322,7 @@
                  (moved "decision" "decision/o1/pr1/d1" [:decision :promoted] {:state "promoted"})
                  (moved "build" "build/pr1/c1" [:build :working] {:decisions ["d1"]})
                  (moved "build" "build/pr1/c1" [:build :merged] {:decisions ["d1"]})
+                 (moved "build" "build/pr1/c1" [:build :turn-idle :tree-removed :no-commits] {:decisions ["d1"] :tree "removed" :branch-state "no-commits" :git-empty true})
                  [:fire 1000]]
          :acts [[:gather/start (fn [d] {:session-id (str "n" (count (:batons d))) :to "p1" :public-title "T" :goal "G" :question "Q"})]
                 [:gather/plan {:to "p1" :public-title "T" :goal "G" :question "Q"}]
@@ -340,7 +341,7 @@
                [:effect/done {:kind "set-mode"}] [:effect/done {:kind "first-prompt"}] [:turn/started {}] [:turn/ended {}]
                [:workers/changed {:n 1}] [:workers/changed {:n 0}] [:git/probe {:branch "merged"}] [:git/probe {:tree "missing"}]
                [:effect/done {:kind "merge" :result {:commit "c"}}] [:effect/failed {:kind "merge" :detail "No."}]
-               [:effect/done {:kind "remove-worktree"}]]
+               [:effect/done {:kind "remove-worktree"}] [:effect/done {:kind "remove-worktree" :result {:empty true}}]]
        :acts [[:build/prompt {:text "go"}] [:build/prompt {:text " "}] [:build/merge {}] [:build/remove-worktree {}]
               [:correct/merged {:commit "c" :reason "r"}]]
        :max-configs 6000})))

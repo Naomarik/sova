@@ -4,7 +4,7 @@ import { isArchived } from "../archived-sessions";
 import { canonicalPath } from "../paths";
 import type { Envelope } from "../org-envelope";
 import { OrgError } from "../org-error";
-import { chatRecordStore, historyLine, type ChatRecord } from "./chat-record";
+import { chatRecordStore, historyLine, recordsChat, type ChatRecord } from "./chat-record";
 import { branchStateOf } from "./setup-chat";
 import { projectArchivedWhy, readProject } from "./spaces";
 
@@ -45,6 +45,9 @@ const readAll = store.all;
 const saveRecord = store.save;
 
 export const verbsRecordOf = (projectId: string): ChatRecord<VerbsCurrent, VerbsHistoryItem> => store.of(projectId);
+
+/** Whether `sessionId` is or was a project's Project verbs chat. */
+export const isVerbsChat = (sessionId: string): boolean => Object.values(readAll()).some((r) => recordsChat(r, sessionId));
 
 /** The build session a carry-on chat stands in for (a chat Start Fresh started in an earlier run's worktree): its
     turns are that run's turns, so the registry hears them. Null for any other session file. */

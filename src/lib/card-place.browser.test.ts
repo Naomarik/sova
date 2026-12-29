@@ -137,6 +137,26 @@ describe("the extension lane", () => {
     again.dispose();
   });
 
+  test("a reload asks again for the drawing on screen, and an answer of nothing takes the old line away", async () => {
+    let status: unknown = good;
+    const l = lane(() => new Response(JSON.stringify(status)));
+    l.api.sync([timer]);
+    await tick();
+    assert.equal(l.api.line("timer")?.text, "This week: 12 h");
+    status = { status: { text: "This week: 13 h" } };
+    l.policy.fresh("timer");
+    await tick();
+    assert.equal(l.api.line("timer")?.text, "This week: 13 h");
+    status = {};
+    l.policy.fresh("timer");
+    await tick();
+    assert.equal(l.api.line("timer"), undefined);
+    l.policy.fresh("other");
+    await tick();
+    assert.equal(l.calls.length, 3, "one never asked here isn't asked by its reload");
+    l.dispose();
+  });
+
   test("off: never asked, and a line already drawn hides", async () => {
     const l = lane(json(good));
     l.policy.setOff("timer", true);

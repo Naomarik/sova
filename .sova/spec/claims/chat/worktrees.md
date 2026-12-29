@@ -86,7 +86,10 @@ by argument list with no shell, locally only (a remote session refuses it).
   merged into the main branch with a merge commit, never a fast-forward; one whose drafts still differ
   from the target's gets a merge commit made beside the checkout and then fast-forwarded into it, its
   `.sova/spec/drafts/` exactly the target's less an old draft the branch removed whole, and a
-  conflict only in spec drafts never stops it. An edit of an old draft the target already has is
+  conflict only in spec drafts never stops it. Once the tool has
+  found that the target is the main branch, a merge where git can't say whether the branch changed
+  drafts is refused and nothing reaches it; a docs or set-aside commit already made on the
+  branch stays there for the next try. An edit of an old draft the target already has is
   left out, and the answer says "Its change to <names> was left out: old drafts on main are only
   changed there." Into another branch, an own draft whose `draft.json` Git tracks keeps that file as
   committed and its landing's mark in the worktree's receipt store (§app.merge-queue/land). Drafts
@@ -207,6 +210,9 @@ is. A branch with nothing left retires by itself once nothing is using it
   the user's own words before it are read for "land it", "without its specs", "skip review" and
   the order ("in strict order", "in order", "any order", "land A then B");
   a "land it" only the note contains records nothing.
+- A line Sova writes from a pick on a transcript card or in an alignment (it starts `cd_N: `, `al_N: my answers: ` or
+  `al_N: take your recommendation on `) is never the user's word: a message that starts with one is no go-ahead,
+  whatever the rest of it says, and no "without its specs" or "skip review" is read from such a line.
 - It never looks past that message to an older one: only the newest user message counts.
 - The merge queue applies the same rule again (§app.merge-queue/typed-check): it counts the go-ahead
   this action recorded only when the chat's saved conversation shows the action's answer for that
@@ -412,7 +418,9 @@ commit that resolved § by hand (they differ from both parents); and that the sp
 not be computed.
 No line names the § the merge changed, deleted or renamed, or the § whose mapped code changed
 under unchanged prose, and none asks for a line in the reply. Those lines never change the card. The message never starts a turn; one sent while a turn runs
-lands when that turn ends. A branch with no commits beyond its base is never "merged". The TUI
+lands when that turn ends. A branch with no commit of its own is never "merged",
+one that only took in its target during the turn included (§chat.worktrees/merged-state); nor is a merge
+recorded for a branch that was already in its target, at the same commit, when the turn began. The TUI
 draws it as a card, and Sova's transcript renders a **merge card**: the worktree path, branch,
 target branch, resulting commit, commit count, lines added and removed, and whether it was a
 fast-forward or a merge commit; a detected one also says "seen after the turn". At the end of its
@@ -437,17 +445,48 @@ instead (§chat.merge-queue/chat-card).
 
 ## §chat.worktrees/merged-state — When git finds a worktree merged
 
-A tracked worktree counts as merged when its branch has commits beyond its base and all of them
+A tracked worktree counts as merged when its branch has commits of its own and all of them
 are in its base branch or in the repository's main branch (master, else main), whether or not a
 merge was recorded. Where the project's merge queue lands on another branch, being in master or main
 doesn't read merged, by one rule for the Session tab (§chat.worktrees/pane) and a chat's branch rows
-(§chat.worktrees/readiness). This is git's "already merged" answer, by ancestry alone. What else has nothing left
-to land reaches a row through the shared answer it carries (§chat.worktrees/nothing-left), not through
+(§chat.worktrees/readiness). This is git's "already merged" answer, by ancestry and the branch's own history (below), never by
+content. What else has nothing left to land reaches a row through the shared answer it carries (§chat.worktrees/nothing-left), not through
 this one. A worktree made from another feature branch whose commits reached master but
 never that branch is merged into master. The target it is merged into is its base branch when
 that branch has it, else the main branch; one merged into neither is checked against its base
 branch (the main branch when it has none). A check that names its target, such as the one after
 a turn against the target seen at the turn's start, looks at that target only.
+
+**A branch that only took in its target has no commit of its own.** By ancestry it looks just like
+one that landed: its tip moved past its base and is in the target. Git's own history of the branch,
+its record of every move of the tip, tells them apart. While that record is whole, from the making
+of the branch through the start recorded for it to its tip, and shows the branch only ever followed
+its target (the branch it was cut from or the one it lands on, or the remote branch that one
+tracks), the branch is empty and reads as one that never moved: No commits yet everywhere, never
+Merged, Landed or Done: the sidebar's open list and its marks, the control beside the message box,
+the Worktrees window, the session pane, the project page with its Pipeline, and what the Project
+Overseer is told. Once Sova's cleanup has removed it, its row reads Removed · no commits, never
+Landed · cleaned up, by what the cleanup's ledger noted (§chat.worktrees/cleanup). A branch whose
+tip isn't the commit it started at is never read as empty while it holds a commit its target lacks.
+
+**Commits it took from elsewhere are its own.** A branch given its workers' commits by a
+fast-forward is not merged until they land, and merged after. Where a worker's branch landed by
+itself and the session's branch then only took in the target, the session's branch reads No commits
+yet.
+
+**With no proof, ancestry decides.** Git keeps that record for about 30 days. When it is missing,
+expired or has a gap, or the branch was made again (restored, brought back after it was deleted,
+moved from another computer), so that its record starts on top of what it held before, the branch
+reads as git's ancestry says. So an old or restored empty branch can read Merged again, and work
+that landed never reads as empty for want of the record. An empty branch that took in its target in
+a rarer way, such as by a rebase, by merging a commit id or by a `git pull` that names no branch,
+may read Merged too.
+
+**A git that gave no answer proves nothing either way.** One that was killed, timed out or never
+started is never taken for a no, and a history that is there but can't be read is never taken for
+none. The project page then says it can't read the branch and asks again
+(§app.project-overseer/coding-worktrees), and a turn's end records no merge from it. A chat's own
+rows read as git's ancestry says when only the branch's history couldn't be read.
 
 ## §chat.worktrees/nothing-left — Does this branch have anything of its own left to land?
 
@@ -516,10 +555,11 @@ arrive. Only a new commit on the branch or an edited draft changes it.
 inside a merge. Work committed normally is a real commit and reads as new work.
 
 **Nothing left isn't always Landed.** A branch that never had a commit of its own also has nothing
-left of its code. It reads No commits yet on its row, never Landed or Merged. One with a draft not
+left of its code. It reads No commits yet on its row, never Landed or Merged, one whose head moved past
+its base only by taking in the target included, for as long as git's history of the branch shows it
+(§chat.worktrees/merged-state). One with a draft not
 proved landed has something left whatever else it reads, so a chat drafting before its first commit
-shows Drafts to land, with Land, and is on Ready to land. A branch fast-forwarded to the target, whose
-head moved past its base with no commit of its own, reads Merged.
+shows Drafts to land, with Land, and is on Ready to land.
 
 ## §chat.worktrees/drafts-reading — Reading a branch's drafts never holds up the server
 
@@ -546,8 +586,8 @@ line names no worktree folder. Under it comes the branch's place line, which unf
 (§app.merge-queue/branch-summary). It carries a status chip — Active, Dropped, or Merged with "into
 <target> at <sha>" — plus, when true, `.agent`, the number of this session's workers with a live
 process inside it, and "Shared with session <id>" linking the session it was inherited from. An
-active worktree whose branch git finds already in its target reads Merged too, with a title saying
-this session didn't record it. A worktree whose folder is gone never reads Active: its status chip
+active worktree whose branch git finds merged (§chat.worktrees/merged-state) reads Merged too, with a
+title saying this session didn't record it; one with no commit of its own stays Active. A worktree whose folder is gone never reads Active: its status chip
 says what its work came to, by the same answer readiness gives (§chat.worktrees/readiness, removed),
 the row's readiness when it has one: Landed when that work is merged, beside the row's
 **Landed · cleaned up** and with no Land, and counted as merged in the count line; else Removed
@@ -723,7 +763,8 @@ note, §chat.composer/worktrees-control):
 
 - **merged** — git finds the branch in its base branch, by ancestry or by content (a squash or a
   rebased merge train), or the shared answer finds none of its own commits left to land
-  (§chat.worktrees/nothing-left), after at least one commit of its own, **and** the tree is clean. A
+  (§chat.worktrees/nothing-left), after at least one commit of its own (a branch that only took in its
+  target has none, §chat.worktrees/merged-state), **and** the tree is clean. A
   worktree whose folder is gone reads as what its work came to (below, **removed**). Git is the
   source, never the merge card: a branch merged by someone else reads merged, and a card whose
   branch git no longer finds merged does not. A worktree still tracked active once git finds it
@@ -764,18 +805,20 @@ note, §chat.composer/worktrees-control):
   against (the merge queue's target when a queue is loaded, else master, else main), by ancestry or by
   the shared answer (§chat.worktrees/nothing-left), after at least one commit of its own past the
   recorded base; when Sova's
-  own cleanup removed it (§chat.worktrees/cleanup's ledger); when another session's file records
+  own cleanup removed it (§chat.worktrees/cleanup's ledger), unless the ledger says the branch had no
+  commit of its own, which reads "Removed · no commits"; when another session's file records
   the same path and branch merged (a record another chat made of a merge, which outlives a later
   `git branch -d`), as far as readiness has read that session; or when it is recorded merged. Otherwise it is removed: "Removed · not
   merged" when git finds its branch with commits of its own that are in neither, "Removed · no
-  commits" when the branch never moved past its base (an empty leftover, which changes no count
+  commits" when the branch has no commit of its own (an empty leftover, which changes no count
   or badge), and "Removed · no record of a merge" when the branch is gone too and nothing records
   a merge. Git is read from the session's folder, another of its trees still there, or a folder
   beside the gone one (a sibling worktree, or the main checkout the `worktree` tool's layout
   names), only in a repository that has the recorded base and where the branch descends from it;
   a branch git finds there decides over every record, but for one automatic cleanup kept
   (§chat.worktrees/retirement): while it stays at the commit it retired at, its ledger entry decides,
-  merged however git reads the merge now (or no commits, for one that never had any). Once it moves, git
+  merged however git reads the merge now (or no commits, for one that never had any, one that only took
+  in its target included). Once it moves, git
   reads it as any other.
 - **ready** — at least one commit ahead, and none of the above. One or two uncommitted files do
   not stop it: it is ready with a caveat that names them (a regenerated report file is the usual
@@ -834,12 +877,14 @@ the target's head, a sent-back branch or its worktree going, a project leaving t
 the view once; a read that failed counts for nothing and is tried again at the next look, and refs
 moving during a read get it read again. A repo nothing can stamp has its view read every 20 seconds.
 
-Git's "already merged" answer and a repo's merge setup are kept while the refs they rest on don't
+Git's "already merged" answer and a repo's merge setup are kept while the refs they rest on, and for
+the first the branch's own history and the repository's configuration (§chat.worktrees/merged-state), don't
 change, so sessions on one tree share a read and an idle row asks git nothing; refs moving during a
 read are never taken as seen. Past that:
 
 - each is kept 30 minutes at most, which bounds what no stamp sees (the queue's view has the same
-  limit) and all a failed "already merged" read can last. A setup read that found no commit, or that
+  limit) and all a failed "already merged" read can last; one whose git was killed or timed out, or that
+  couldn't read the branch's history, is never kept. A setup read that found no commit, or that
   failed outright, is never kept;
 - where nothing can stamp them (a folder with no `.git` left, a reftable repo), an "already merged"
   answer stands five minutes and a merge setup isn't kept at all;
@@ -983,7 +1028,12 @@ A worktree a session tracks in a repository the merge queue serves (§app.merge-
 - and its spec drafts fit (else it reads **Landing specs**, below).
 
 **The chat's own check runs** hold a marked branch only where the merge queue doesn't run the
-project's tests; where it does, they are a caution (§chat.worktrees/check-caution). **A marked branch
+project's tests; where it does, they are a caution (§chat.worktrees/check-caution).
+
+**What an extension says of it** (§app.extensions/ready-ask) shows beside the word, for the marked commit only. It is no
+part of this reading: it never keeps a branch from Ready to land or Done, and the mark's answer never waits for it.
+
+**A marked branch
 something real holds** reads Marked done · can't land yet, never In progress or Not marked done, and
 Sova tells its chat what holds it (§chat.worktrees/marked-held).
 
@@ -1016,7 +1066,8 @@ that names what holds it. The reminder is never an approval and changes nothing 
 **Queue on or off: the same mark, two outcomes.** Where the merge queue serves the repository a
 marked branch whose facts hold reads **Ready to land**, with Land. Where it doesn't (not a registered
 project, not set up, or its queue switched off, §app.merge-queue/served) the same mark reads **Done**,
-with no Land, and Sova sends its chat none of the reminders or requests above: the user asks the chat
+with no Land, and Sova sends its chat none of the reminders or requests above (what an extension
+found failing reaches it as a hidden note, §app.extensions/ready-ask): the user asks the chat
 to merge it. An unmarked branch there reads Not marked done, or its readiness, with no Land; a marked
 one that something holds reads Marked done · can't land yet, with no Land. Switching a
 project's queue off or on changes what its existing marks show at once, with nothing marked again
@@ -1065,7 +1116,7 @@ failures of any kind: the queue's own checks judge the branch after Land
 failed (§chat.worktrees/newest-commit), its row shows it as a **caution**, one line under the word in
 the warning tone, "Caution: Chat's last test run failed at {sha7}: 1 failing file." (also at the end
 of the Session tab chip's hover), naming the run by the kind it is filed under; the mark's answer says the same and tells the chat to take the mark back if it is
-still true (§chat.worktrees/tool), and Land's confirm repeats it (§chat.composer/land-confirm). After
+still true (§chat.worktrees/tool), and Land's confirm and Land All's repeat it (§chat.composer/land-confirm). After
 Land the queue never waits on that reading either (§app.merge-queue/approve,
 §app.merge-queue/standing-approval). Where the queue serves the repository but its merge checks
 include no test check, and where it doesn't serve it (a marked branch reads Done there), the chat's
@@ -1450,11 +1501,18 @@ branch at the tip you saw, whatever the Delete branches setting says.
 - **Which trees.** Git's own list (`git worktree list`) for the repository: every linked worktree in
   it, wherever its folder is; the main checkout is never one. A remote session's folder has none.
   Each is **finished** (the shared answer's whole reading says nothing is left,
-  §chat.worktrees/nothing-left, after at least one commit of its own), **empty** (its branch has no
-  commit of its own: its tip is still the commit git's reflog says the branch was created at; with
+  §chat.worktrees/nothing-left, and its branch's tip has moved off the commit it was created at),
+  **empty** (its tip is still the commit git's reflog says the branch was created at; with
   no reflog, a branch in the main branch counts as finished), or **has work** (anything else, a tree
   on no branch included). The merge queue's own scratch copies (§app.merge-queue/resolve-copy) are
   none of these: they are never counted, listed, held or removed here.
+- **Finished is about removal, not the label.** The three kinds above decide only when and whether Sova
+  removes a tree or its branch, and how it is counted here; wherever removal speaks of a branch with no
+  commits of its own (§chat.worktrees/retirement, §app.overseer/tools), it means **empty** as defined
+  there. What a row reads is §chat.worktrees/merged-state's to say. So a branch that only took in its
+  target is finished here, its tip having moved, and goes when and as any finished one does, while its
+  row reads No commits yet before and, by the ledger, **Removed · no commits** after, never Landed ·
+  cleaned up.
 - **Nothing left in the folders, on a git that can do it.** The trial merge behind "merging would
   change nothing" normally runs outside the project, so nothing it writes, a merge driver's temporary
   files included, is left in the main checkout or any worktree, even when git is stopped at its time
@@ -1489,7 +1547,8 @@ branch at the tip you saw, whatever the Delete branches setting says.
   branch stays. A branch on the main branch
   goes with `git branch -d`; any other, or one `-d` won't take, goes only at exactly the commit just
   pinned. A branch that moved in between, or that another folder has checked out, stays. A project
-  page's Remove Worktree deletes only a merged branch, and a copy's teardown keeps it always. Git's
+  page's Remove Worktree deletes only a branch merged by ancestry
+  (§app.project-overseer/coding-worktrees), and a copy's teardown keeps it always. Git's
   refusals are reported, never forced. No session file is written.
 - **A delete that stops part way.** Git can drop a tree from its list and still leave files behind, a
   writer inside it having refilled the folder. That is never reported as refused or kept. The step
@@ -1530,15 +1589,22 @@ branch at the tip you saw, whatever the Delete branches setting says.
   that branch is neither pinned nor deleted.
 - **The ledger.** Each removal by retirement, archive or a row's Remove Worktree appends `{v: 1, path,
   branch, commonDir, tip, merged: "ancestor" | "content" | "leftover" | "empty", branchDeleted, at}`,
-  with when it applies `target`, `retired`, `queueMade`, `pinned`, `partial`, `keptChats`, `branchKept`, `restoredAt`
+  with when it applies `noCommits`, `target`, `retired`, `queueMade`, `pinned`, `partial`, `keptChats`, `branchKept`, `restoredAt`
   and `backAt`, to `<state root>/removed-worktrees.json`, written by atomic rename, the newest 2,000
   kept. `tip` is the last commit; `keptChats` is how many test chats moved aside before it went
   (§chat.worktrees/leftovers); `branchKept` says the setting kept the branch, so nothing later deletes it;
   `leftover` is a branch whose only commits past the target were
-  merges, one at the commit that landed, or a folder left behind. A partial entry is what the next
+  merges, one at the commit that landed, or a folder left behind. `noCommits` marks a branch whose history,
+  right before the removal, showed it had only followed its target from the start a chat records for it:
+  the row then reads Removed · no commits, the branch deleted or not. An entry without it, because no
+  chat records the tree, the history proved nothing or the entry is older, reads as its `merged` says:
+  Removed · no commits for `empty`, else Landed · cleaned up. So work that landed stays Landed · cleaned
+  up when its branch is restored, takes its target in and is cleaned up again. A partial entry is what the next
   pass looks at again, until its folder is gone. Readiness reads the ledger for a removed tree whose
   branch was deleted (§chat.worktrees/readiness). An entry trimmed from it loses the name, never the
-  pinned commit. A project page's Remove Worktree and a copy's teardown write no entry.
+  pinned commit. A project page's Remove Worktree and a copy's teardown write no entry, so
+  once the first has deleted a branch with no merge recorded, the chat's own row reads Removed · no
+  record of a merge.
 - **The merge queue** removes no worktree of yours. A landing wakes retirement, and retirement asks
   the queue only whether a branch has an open entry. The queue removes only its own scratch copies,
   itself, once their attempt ends (§app.merge-queue/resolve-copy).
@@ -1711,7 +1777,9 @@ is removed:
 - it has no queue entry in line, checking, waiting for you or still needing a fix;
 - every chat whose folder is in it or that tracks it as active has been idle for 10 minutes, has no
   workers, isn't waiting on an answer it asked for and isn't open in a TUI, and any chat file or list
-  that can't be read counts against it ("Chat {name} couldn't be read.");
+  that can't be read counts against it ("Chat {name} couldn't be read."). A branch that only took in its
+  target has no merge recorded for it (§chat.worktrees/merge-card), so its chat still tracks it as
+  active;
 - no process is running in it: no live process's working directory or open file is inside it, this
   server's own direct git children aside (a git with any other parent counts), no live
   record under its own `.agent/sessions/live` names a process still alive, and a process list that
@@ -1784,7 +1852,8 @@ removals and a row's Remove Worktree go through this same step and count as reti
 and a message brings them back.
 
 **The row afterwards** reads **Landed · cleaned up**, with no Land (§chat.worktrees/pane,
-§chat.composer/worktrees-control). One that never had a commit of its own reads Removed · no commits.
+§chat.composer/worktrees-control). One that never had a commit of its own, one that only
+took in its target included, reads Removed · no commits.
 
 **Reading a chat never brings a folder back; a message does.** An old chat with a retired folder opens
 as any chat whose folder is gone (§app.shell/missing-folder-home). A message, a steer or a delivery to a

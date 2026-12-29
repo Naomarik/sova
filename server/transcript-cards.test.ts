@@ -249,7 +249,7 @@ describe("answering (§chat.transcript-cards/answering)", () => {
   test("a command that only looks runs untrusted", async () => {
     const s = fresh();
     await cards.raiseCard({ path: s.path, type: "project.go", data: buttons({ kind: "run", command: "session.card.get" }), by: { kind: "agent" }, toolCallId: "c" });
-    const c = await cards.answerCard({ path: s.path, card: "cd_1", answer: { button: 0 }, by: "a script", via: "at-once" });
+    const c = await cards.answerCard({ path: s.path, card: "cd_1", answer: { button: 0 }, by: { kind: "script" }, via: "at-once" });
     assert.equal(c.answer?.outcome?.state, "done");
     assert.match(requests[0]!.url, /^\/api\/session-cards\?path=/);
     // A press's command carries the card-run mark: the merge queue never takes it as the user's own act.

@@ -19,6 +19,7 @@ import { freeOption, isObj, pairsOf, resolveTop, TOP_ANSWER_MAX_BYTES, TOP_PLACE
 import { LIST_TOP_KEY, type ListTop, type ListTopPage } from "./list-top-door";
 import { countTop, readTop } from "./list-top-filter";
 import { runExtCommand } from "./menu-place";
+import { onExtensionReloaded } from "./extension-reloads";
 import { createSlotPolicy, readCappedJson, SLOT_TIMEOUT_MS, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import type { RowClock } from "./row-place";
 
@@ -45,6 +46,7 @@ const storage = (): Storage | null => {
 
 /** The person's switch for the whole page. Nothing here is ever muted. */
 export const listTopPolicy = createSlotPolicy(storage(), LIST_TOP_OFF_KEY);
+onExtensionReloaded(listTopPolicy.fresh);
 const [policyVersion, setPolicyVersion] = createSignal(0);
 listTopPolicy.subscribe(() => setPolicyVersion((v) => v + 1));
 /** The person hid one extension's controls here, reactive. */
@@ -214,6 +216,14 @@ export function createTopLane(opts: { fetch: Fetch; clock: RowClock; visible: ()
       const h = held.get(id);
       if (h) ask(h);
     },
+    /** Its code was reloaded: what it missed before is forgotten, and it is asked now, or when the page is next looked at. */
+    fresh(id: string): void {
+      const h = held.get(id);
+      if (!h) return;
+      h.misses = h.strikes = 0;
+      if (opts.visible()) return ask(h);
+      h.heard = false;
+    },
     stop(): void {
       stopped = true;
       for (const h of held.values()) {
@@ -342,6 +352,7 @@ export function createListTop(opts: ListTopPage & {
     warn: (text) => console.warn(`[extensions] ${text}`),
   });
   onCleanup(() => lane.stop());
+  onCleanup(policy.onFresh((id) => lane.fresh(id)));
 
   /** Who has the place, in order: the first two with something to draw. One not heard of yet, this page's first ask
       still out, keeps its room, so a later one doesn't come and go. */

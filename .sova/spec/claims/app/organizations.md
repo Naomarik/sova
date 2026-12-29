@@ -959,10 +959,14 @@ apply the same rule, as the Overseer's flag does (§app.overseer/identity-and-cl
   (the sidebar lists such a conversation nowhere: its overseer's History opens it,
   §app.project-overseer/page); or a coding session whose worktree branch is **merged** into its
   target per git (the same answer as the project page's, §app.project-overseer/coding-worktrees:
-  git's while the branch exists and can be read, else the recorded merge or the branch's removal).
+  git's while the branch exists; once it is gone, or when the repository can't be read at all, the recorded
+  merge or the branch's removal, unless git last read it with no commits of its own). So one whose branch
+  only took in its target isn't finished, nor is one whose branch git was killed or failed at reading: it
+  may hold new commits.
   Each listing checks, with no Git run, whether the branch's or its target's refs moved since git
-  last answered (`HEAD`, the ref it names, the branch's and the target's refs, the packed refs);
-  only a move starts one read of the refs in the background (never `git status`), and a changed
+  last answered (`HEAD`, the ref it names, the branch's and the target's refs, the packed refs), or the branch's own
+  history or the repository's configuration changed (§chat.worktrees/merged-state);
+  only that starts one read of the refs in the background (never `git status`), and a changed
   answer reaches the row as soon as it comes, so the merged mark follows a merge at the next listing
   instead of within 30 s, and a session whose branch and target stand still starts no Git. Refs that
   can't be checked that way (a reftable, an unreadable `.git`) are read at most every 30 s, as

@@ -4,6 +4,7 @@
 import { queueRow, shownCommit, type QueueRow, type QueueRowInput } from "./merge-queue";
 import { byLandOrder, landRank, UNTIL_LANDS, type LandOrderFacts } from "./land-order";
 import type { SessionWorktreeInfo } from "../../shared/protocol";
+import { type BranchCaution, cautionsForLand } from "../../shared/ready-asks";
 
 /** A worktree row as Land All reads it: the queue's row facts, its folder and its queue entry's order facts. */
 export type LandAllInput = QueueRowInput & Pick<SessionWorktreeInfo, "path"> & { queue?: LandOrderFacts & { state: string } };
@@ -13,6 +14,8 @@ export interface LandAllItem {
   branch: string;
   path: string;
   commit?: string;
+  /** What its own Land's confirm would say again: every line beside its word but a passed one. They hold nothing. */
+  cautions?: BranchCaution[];
 }
 
 /** A branch Land All leaves out, and the one thing that keeps it (its row's own words). */
@@ -58,7 +61,10 @@ export function worktreeOrder<T extends LandAllInput>(rows: readonly T[]): T[] {
 
 /** Land All's plan over a chat's rows: the ready ones in land order, and the ones with work of their own it leaves out. */
 export function landAllPlan(rows: readonly LandAllInput[]): { items: LandAllItem[]; leftOut: LandAllLeftOut[] } {
-  const items = readyOrder(rows.filter((w) => readyToLand(w))).map((w) => ({ branch: w.branch, path: w.path, ...(shownCommit(w) ? { commit: shownCommit(w)! } : {}) }));
+  const items = readyOrder(rows.filter((w) => readyToLand(w))).map((w): LandAllItem => {
+    const [commit, cautions] = [shownCommit(w), cautionsForLand(queueRow(w).mark?.cautions ?? [])];
+    return { branch: w.branch, path: w.path, ...(commit ? { commit } : {}), ...(cautions.length ? { cautions } : {}) };
+  });
   const leftOut: LandAllLeftOut[] = [];
   for (const w of rows) {
     if (inLine(w)) continue;
@@ -79,6 +85,15 @@ export function moveItem<T>(list: readonly T[], i: number, by: -1 | 1): T[] {
   const out = [...list];
   [out[i], out[j]] = [out[j]!, out[i]!];
   return out;
+}
+
+/** The branches of the confirm's list that have something said against them, in its order, with those lines: as the rows
+ *  say now while they show the same commit, else as they did when it opened. */
+export function landAllSaid(order: readonly LandAllItem[], now: readonly LandAllItem[]): { branch: string; cautions: BranchCaution[] }[] {
+  return order.flatMap((i) => {
+    const cautions = (now.find((n) => n.path === i.path && n.commit === i.commit) ?? i).cautions;
+    return cautions?.length ? [{ branch: i.branch, cautions }] : [];
+  });
 }
 
 /** Land All's request body (merge.add-set): the worktrees in the order they land, their commits when every one is

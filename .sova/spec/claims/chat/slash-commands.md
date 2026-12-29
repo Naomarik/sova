@@ -340,7 +340,8 @@ like any worker (§app.chat-processes/workers), never inside the main chat's pro
 is kept out of every session list. It starts from the main thread's conversation (none for a
 tangent) and the thread's earlier answers, with the read-only tools read, grep, find and ls only:
 it reads and answers, and never runs a command or changes a file. It has no other extensions but
-the sandbox's while that is On, the main thread's system prompt followed by the aside instructions,
+the sandbox's while that is On, the main thread's system prompt without its model's Main chat text
+(§app.settings-dialog/model-instructions) followed by the aside instructions,
 and the /btw model and thinking level. While the main chat's sandbox is On, the side thread runs
 inside it: it starts under the main chat's sandbox scope through the same one call a worker's start
 goes through (§chat.sandbox/workers), and when that sandbox refuses or can give it no launch, /btw

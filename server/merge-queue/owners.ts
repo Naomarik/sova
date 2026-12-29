@@ -1,4 +1,5 @@
 import type { SessionSummary } from "../../shared/protocol";
+import { isQuietChat } from "../../shared/quiet-chats";
 import type { TrackedWorktree } from "../../pi-config/extensions/worktrees/state.ts";
 
 /**
@@ -133,7 +134,7 @@ const MAX_HOPS = 8;
 export function topChat(s: SessionSummary, byPath: ReadonlyMap<string, SessionSummary>): SessionSummary | null {
   let cur: SessionSummary | undefined = s;
   for (let hops = 0; cur?.workerSession; hops++) cur = hops < MAX_HOPS && cur.workerOf ? byPath.get(cur.workerOf.path) : undefined;
-  return cur && !cur.queueChat ? cur : null;
+  return cur && !isQuietChat(cur) ? cur : null;
 }
 
 interface SessionIndex {
@@ -154,7 +155,7 @@ function indexOf(sessions: readonly SessionSummary[]): SessionIndex {
   const byPath = new Map(sessions.map((s) => [s.path, s]));
   const under = new Map<string, { s: SessionSummary; at: number }[]>();
   sessions.forEach((s, at) => {
-    if (s.target || s.queueChat || !s.cwd.startsWith("/")) return;
+    if (s.target || isQuietChat(s) || !s.cwd.startsWith("/")) return;
     // The cwd itself and every folder above it, as the plain string compare reads them (no resolving).
     for (let f = s.cwd; ; ) {
       const list = under.get(f) ?? [];

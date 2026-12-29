@@ -453,7 +453,7 @@ user row.
   it ("started by you" for its own, "started by the operator" for the operator's), working or idle,
   its branch, and whether that branch is merged, as the project page reads it from git
   (§app.project-overseer/coding-worktrees): "merged into {target}", "{n} commits not merged into
-  {target}", "no commits yet", "worktree removed", or "in the project root" ("in the project root until it makes a
+  {target}", "no commits yet", "its commits not counted, git could not be read: {error}", "worktree removed", or "in the project root" ("in the project root until it makes a
   worktree" for a `worktree: "later"` session that hasn't yet, §app.project-overseer/new-coding-session). `sova_project` has the
   same list under "Builds", newest first, so it never asks the operator to merge a branch that is
   already merged. `sova_list_sessions` also marks each coding session and each ordinary session in
@@ -1059,7 +1059,9 @@ judgement.
   reading (so a merged build still retires after a click or a restart), but a reading is recorded
   in the build's history ("Git was checked for the branch.") only when it changes that build's git
   state: its folder (there, missing or removed), its branch's state (no commits, not merged, merged,
-  new commits since a merge, gone), its commits ahead, its uncommitted changes, or git's error.
+  new commits since a merge, gone), its commits ahead, its uncommitted changes, or git's error. A
+  reading git failed at in part tells the statechart what git did say; the rest stays as it last heard,
+  never "no commits" for want of a count.
   Refreshing the page, or the Agents board, again and again with nothing changed in git adds no
   history entry; entries already recorded stay as they are. The page merges the two by session. Before the
   first rows answer, it lists the project's coding sessions the browser already holds from the
@@ -1084,7 +1086,9 @@ judgement.
   possible, else a merge commit ("Merge sova/<name>: <title>"). A conflict is aborted and reported,
   changing nothing. It is refused while the session is working or has workers running, while the
   worktree has uncommitted changes (they would be left out of the merge), and when the branch has
-  no commits beyond `target`. After it the row says "Merged into <target>" with the time, and the
+  no commits beyond `target`; the menu doesn't offer it on a branch that only took in `target`,
+  that target since deleted or renamed included. After it
+  the row says "Merged into <target>" with the time, and the
   merge is a reason for the overseer to look (§app.project-overseer/watch-loop), so it learns the
   branch reached `target` without being told.
 - **Land, once the project's merge queue is set up and on** (§app.merge-queue/served). Merge Branch then leaves
@@ -1104,8 +1108,19 @@ judgement.
   counts as set up: its rows show Land, so a branch that fixes the file can get in.
 - **Merged is read from git.** Whether a row's branch is merged is decided from git on every branch
   read of the page, by the worktrees extension's own probe (§chat.worktrees/tool): merged when the
-  branch has commits beyond its base and none that `target` lacks. The recorded merge decides only
-  when the branch no longer exists (deleted with its worktree, or by hand) or git can't be read. So
+  branch has commits of its own and none that `target` lacks. Commits fast-forwarded in from its
+  workers' branches are its own: not merged before they land, merged after. A branch that only took in
+  `target` has none, a worker's branch having landed by itself or not: it reads "No commits yet" here,
+  in the Pipeline and to the overseer, and isn't finished in the session list, for as long as git's
+  history of the branch shows it (about 30 days, §chat.worktrees/merged-state). A branch git
+  couldn't read or count isn't said to have none: the page reads "Git can't read its branch" and the
+  overseer is told "its commits not counted, git could not be read: {error}". The page keeps
+  nothing of a git that was killed or timed out: its next look asks again. A failure git itself reports is
+  asked again once a ref moves, or after 30 seconds. With `target` deleted or renamed a branch keeps its own word, "No
+  commits yet" or its commits ahead, and one that had landed reads its commits ahead. The recorded merge decides only
+  when the branch no longer exists (deleted with its worktree, or by hand) or the repository can't be read at
+  all, never when git was killed or failed at a part of it: the branch may hold new commits. A branch
+  Remove Worktree deleted counts as merged then, unless git last read it with no commits of its own. So
   a branch merged once that gains commits (the session was sent more work) is not merged: its row
   offers Merge Branch again and says "{n} new commits since the last merge into <target>" with the
   last merge's time; merging it again brings back "Merged into <target>". A merge
@@ -1114,7 +1129,15 @@ judgement.
   (§app.project-overseer/watch-loop), so it can tell the session to commit or fix it; a refusal
   about the project root's own checkout, or a busy session, is the operator's and is not.
 - **Remove Worktree** removes the worktree folder (git's own `worktree remove`) and deletes the
-  branch only when it is merged, through Sova's one removal step (§chat.worktrees/cleanup). Before its
+  branch only when it is merged, through Sova's one removal step (§chat.worktrees/cleanup). Merged here
+  is git's ancestry alone, not the row's word: the branch's tip has moved past its base and is in
+  `target`. So a branch that reads "No commits yet" because it only took in `target` is deleted too, and
+  no work goes with it; when git can't say, the branch stays. The branch and the
+  folder's own history are read before anything goes. A branch that stays is read again once the folder is
+  gone; one that was deleted was all in `target`, so its history, kept from just before, settles it: it held
+  nothing if it only ever took `target` in, else its work landed. So an empty branch whose history had expired
+  is recorded as merged when Remove Worktree deletes it. Removing the worktree of a gap's build that did nothing also frees the
+  gap for its next build (§app.project-overseer/gaps), which Sova may queue by itself. Before its
   running copy is torn down, it runs the keep rule every removal runs (§chat.worktrees/leftovers), whoever sets it off (the page's button, or the build's
   remove-worktree effect, the Project Overseer's included): a worktree holding uncommitted or
   untracked files, ignored files that can't be rebuilt or a nested repository stays, as does one
@@ -1139,7 +1162,9 @@ judgement.
   …"). Merge Branch never touches the copy: it keeps running, with its links, until it is stopped or
   torn down, or its worktree is removed. Merge Branch also reloads the main copy's onMerge services
   at once (§app.project-services/on-merge). On a missing folder it only clears git's record of
-  it (and deletes a merged branch). The
+  it (and deletes a merged branch); the menu offers it there too, for a session on this computer, and its
+  confirmation says the folder is already gone and what becomes of the branch. A folder moved elsewhere
+  counts as missing too: uncommitted files in it aren't seen, and nothing deletes them. The
   session and its transcript stay; its row says "Worktree removed", and `sova_send` refuses it:
   "Its worktree was removed, so it has no folder to work in." A delete that stops part way is finished or
   held at the removal step, and never reported as nothing removed. **A finished worktree also retires by
@@ -1171,7 +1196,8 @@ that holds of Needs you, Working, Ready to land, Landed and Old, else in Idle:
   "1 can't land yet"); within it, ready first, then checking, in line by place, stuck, held;
 - **Idle** ("{n} sessions"): the rest;
 - **Old** ("{n} idle for 7 days or more"): no activity for 7 days or more;
-- **Landed** ("{n} sessions"): it has branches and every one landed; closed when the page opens,
+- **Landed** ("{n} sessions"): it has branches and every one landed (one git says never had a commit of its
+  own hasn't, its folder missing or removed: its session lists in Idle or Old); closed when the page opens,
   as one line "Latest: {title} · landed {time}, and {n} more" with **Show Landed**, which opens it
   (the chevron beside its name closes it again); open, it lists the first 50, then **Show {n}
   More**.
@@ -1229,8 +1255,8 @@ group name. On it:
   queue" with the queue's words for why ("Needs a fix: the last check failed"), "Landed {time}";
   otherwise the branch's own state in words: the merge queue's row words for it ("{n} files not
   committed", "No commits yet", "Conflicts with {target}"), or from git's facts "Uncommitted
-  changes", "{n} commit(s) ahead", "Already in {target}" (git finds its tip in the target with no recorded merge, which is never
-  Landed), "Worktree removed", "Worktree folder missing", "Reading its branch"; never a bare "Not
+  changes", "{n} commit(s) ahead", "Already in {target}" (git finds the branch's own commits in the target with no recorded merge, which is
+  never Landed; one that only took in the target reads "No commits yet"), "Worktree removed", "Worktree folder missing", "Reading its branch" (not read yet), "Git can't read its branch" (git failed, or was killed, so its commits aren't known); never a bare "Not
   ready";
 - **Land** (primary, small, named "Land {branch}") only while the session isn't working and exactly
   one of its branches reads Ready to land with the queue's Land, so it is plain which. It asks first
@@ -1503,8 +1529,64 @@ a plain name again. A branch in any other state has no popover: its name does no
   ready to promote), promoted, building, done — from what its own gathering sessions, decisions and
   coding sessions do, never from words: a gap may have any number of each. It is done when a
   coding session of it is merged and every promoted decision of it is built. A gap has at most one
-  open build: starting another while one is open is refused ('§gap/x already has an open build
-  ("{title}"): merge it or remove its worktree first; a decision promoted since is built after.'). When a decision of
+  open build: starting another while one is open is refused, saying what that build needs: '§gap/x already has an
+  open build ("{title}"): {why}; a decision promoted since is built after.' {why} says to wait for it, to merge
+  it or to remove its worktree, or, once that is removed, what its session left and what settles it (every
+  wording: §design.copy-deck/project-coding).
+- **A build that came to nothing isn't open.** It holds its gap no longer once all of this is so: Remove
+  Worktree removed its worktree, git clearly says its session left nothing its target lacks in any of the places
+  looked at (below), no merge is recorded for it, and neither it nor its workers are running. Any of those
+  places unread or unknown holds the gap, and a failed read never frees one; work left anywhere else can be
+  missed (**Freed though something may be left**). The decisions such a build was to build count as not built by it, the gap waits
+  for a build again, and the next one can start, by hand or by itself (§app.project-overseer/drive). It holds
+  the gap again if work of its session turns up later, or while it works again.
+- **What its session left** is looked for in all of these, and anything there that hasn't landed holds the gap:
+  - its recorded branch (§chat.worktrees/merged-state);
+  - every commit made in its worktree's folder, on whatever branch or on none, one reset away since included.
+    A commit it only checked out there counts too, unless it was made before the build began or another chat's
+    branch holds it;
+  - its workers' branches and folders, as its chat and theirs record them, uncommitted files in a worker's own
+    folder included. In the project's main checkout only a worker's commit on no branch counts, and a folder
+    another chat records is that chat's unless this session's own records name it, or its worker's own chat
+    can't be read;
+  - any other branch, or checkout on no branch, touched since the build began, unless another chat or another
+    build of the project records it, every commit on it was made in other builds' folders, or it is the branch
+    of a release (§app.release/record);
+  - a stash made since then on no branch, or on one, the target aside, that no other chat records.
+- **When it is read.** The folder's history goes with the folder, so it is read just before the removal (from
+  git's own copy when the folder was deleted by hand) and kept with the build. The rest is read once the folder
+  is gone, by the project page again when a branch, a worktree, a stash or the session's file changes, and once
+  more just before any next build of the gap starts: one started by hand, by the overseer, or one Sova held,
+  when its hold ends. A checkout on no branch that moves on and a worker's uncommitted files change none of
+  those, so the page can hear of them late; the read before a start asks everything again. That last read covers
+  each build of the gap whose worktree was removed, a landed one's branch included. A start stopped there says
+  "No session was started: its worktree could not be made (an earlier build of its gap may have left work:
+  {what})."
+- **Freed though something may be left.** Nothing looks at these, so a next build can start beside them:
+  - what a worker's branch or folder held, when it was deleted before the read;
+  - a worker's work in a folder only another chat records, which counts as that chat's;
+  - uncommitted files in a worktree made by hand with `git worktree add`, when no chat records it;
+  - uncommitted files in the build's own folder, when it was moved elsewhere before Remove Worktree (nothing
+    deletes them);
+  - anything else the session left when the build's own branch landed: that alone frees the gap.
+- **Held though nothing may be left.** Recording the build's merge (§app.project-overseer/corrections) frees any
+  of these:
+  - a branch made by hand since the build began, by you or in a chat that doesn't record it, with commits that
+    haven't landed: git doesn't say who made it. Landing or deleting it frees the gap too;
+  - commits landed as a squash, and ones the session amended, rebased or reset away, even when a newer version
+    landed;
+  - when a worker ran in the project's main checkout, a commit made there since the build began on a branch
+    deleted since, unless it landed as it was;
+  - a build whose folder's history isn't whole: automatic cleanup took the folder and its history with it, or
+    the folder was made again since. Removing the worktree isn't enough then;
+  - a build whose worktree was removed before Sova kept a record of what its session left: it stays held, with
+    no replacement queued, until its merge is recorded through the Project Overseer;
+  - a removed build whose target was deleted or renamed, which the target's return settles as well;
+  - a build whose removal git failed or was killed in the middle of, so that nothing says any more what its
+    branch held. Where the branch is still there, a later good read can settle it instead;
+  - every removed build that hasn't landed, while the project's main checkout is on no branch: the refusal
+    says "Git couldn't be read", and putting that checkout back on a branch settles it.
+- **A superseded decision, and dropping.** When a decision of
   the gap is superseded, the gap follows the decision that superseded it: its phase moves with the
   winner's (ready to promote, then waiting for a build once promoted). Dropping the idea
   (by the operator, or `sova_idea` status `dropped`) drops the item, and dropping the item sets the
@@ -1736,9 +1818,16 @@ a plain name again. A branch in any other state has no popover: its name does no
     (§app.requirements/promotion); one out of its author's area is never, and waits for the
     operator.
   - **`codingStart`, a build**: when every live decision of a gap is promoted, none is built, and no coding
-    session of the gap is working, starting or held, the statechart starts one
+    session of the gap is working, starting or held, nor any there but ones that came to nothing
+    (§app.project-overseer/gaps), the statechart starts one
     (§app.project-overseer/coding-worktrees) with a first prompt composed without a model: the
-    decisions' record ids and statements, and the commit paragraph.
+    decisions' record ids and statements, and the commit paragraph. A build of the gap that comes to
+    nothing therefore gets a replacement queued, for the same decisions: held first as every build the
+    statechart starts is (10 minutes unless the project sets another, §app.project-overseer/holds), it can be
+    cancelled until then, and starts by itself after if the check just before a start finds nothing left
+    (§app.project-overseer/gaps). An automatic build is tried once: one cancelled, refused (by the limit on
+    coding sessions at once, say, §app.project-overseer/limits) or stopped at the end of its hold isn't tried
+    again, and the gap waits for a start by hand. So does one whose hold ended while the server was down.
 - **Off, it says why.** A drive whose power is Off (or braked) does not fire, and the gap's timeline
   notes once why ("{Power} is off for the overseer on its own.").
 - **It also keeps doing what Sova did on its own before**, whatever the switches: a person leaving and what
@@ -1884,7 +1973,8 @@ a plain name again. A branch in any other state has no popover: its name does no
   merged, Build failed, Merged, not yet verified, Built and verified, On hold (a state it doesn't
   know reads as its own words). A gap reads Needs you only while one of its gatherings waits on the
   operator (it is with them and they haven't replied); once they reply it is back to Asking, and
-  the Needs-you stall clock stops. Then a line "{state} · for {duration} · §gap/<name>" ("just now" under a
+  the Needs-you stall clock stops. A gap whose only build came to nothing (§app.project-overseer/gaps) reads
+  Waiting for a build again, that build still listed among its sessions. Then a line "{state} · for {duration} · §gap/<name>" ("just now" under a
   minute); a **Stalled** warn chip once it waited past the stall time in one state (3 days, not a
   setting), titled "Waiting past its stall time: {state} for {duration}. The overseer was asked to
   look." (without "for {duration}" under a minute); and, while on hold, "Resume puts it back where it was: {state}."; while a follow-up gathering on the

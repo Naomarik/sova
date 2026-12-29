@@ -7,7 +7,9 @@ host's sessions through the host that served it.
 ## §mesh.remote-sessions/proxy — Through the serving host
 
 `/peer/<id>/api/…` and `/peer/<id>/ws/…` on the serving host forward to peer `<id>`'s listener with
-the same path and query, so every session route works for a peer's session unchanged. WebSocket
+the same path and query, so every session route works for a peer's session unchanged, but one: the text
+of a chat's own document (§chat.transcript/gallery-open-file) opens only on the computer the chat is on,
+and is refused here before anything is asked of the peer. WebSocket
 close codes arrive exactly as the peer sent them. A peer that can't be reached is reported as
 unreachable (an HTTP error before upgrade, or a close that the client retries), never as a code the
 client treats as final. A peer that takes the connection but sends no answer within 30 seconds is

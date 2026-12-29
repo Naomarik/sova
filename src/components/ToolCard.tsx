@@ -15,11 +15,13 @@ import {
 import { summaryStats } from "../lib/tool-diff-stats";
 import { MEMORY_TOOLS } from "../../shared/memory";
 import { copyText } from "../lib/ui-state";
+import { editWasRefused } from "../lib/edit-marks";
 import type { ToolBody } from "../lib/tool-content";
 import type { TmpAttachment } from "../../shared/protocol";
 import { ImageStrip } from "./ImageStrip";
 import { PathAttachment } from "./PathAttachment";
 import { DiffStat, DiffView } from "./DiffView";
+import { EditMarks } from "./EditMarks";
 import { Chip, CopyButton, Icon, type IconName } from "./ui";
 
 /** "none": no result and nothing is streaming, so none is coming. */
@@ -111,6 +113,8 @@ interface ToolCardProps {
   images?: string[];
   /** /tmp image paths named in the output. */
   attachments?: TmpAttachment[];
+  /** The call's chat and id, and its row's once saved: what extensions said of an edit is drawn under it (§app.extensions/edit-refused). */
+  call?: { path: string | undefined; id: string | undefined; row?: string };
   /** A control on the collapsed line, before the status chip (a navigate result's "Go"). */
   action?: JSX.Element;
   /** The folded line as the row carries it, when the arguments aren't on the row. */
@@ -192,6 +196,8 @@ export function ToolCard(props: ToolCardProps) {
   const [opened, setOpened] = createSignal(false);
   const [isOpen, setIsOpen] = createSignal(false);
   const failed = () => props.status === "error";
+  /** Sova recorded that an extension refused this edit; what the tool answered says nothing about it. */
+  const refused = () => failed() && editWasRefused(props.call?.path, props.call?.id, props.call?.row);
   // Images the tool returned itself show under the summary row, open or closed.
   const hasImages = () => (props.images?.length ?? 0) > 0;
   const summary = () => props.summary ?? argsSummary(props.args, props.name);
@@ -245,6 +251,9 @@ export function ToolCard(props: ToolCardProps) {
             <Match when={props.status === "done" && !recall()}>
               <Chip tone="success">Done</Chip>
             </Match>
+            <Match when={refused()}>
+              <Chip tone="warn">Refused</Chip>
+            </Match>
             <Match when={failed()}>
               <Chip tone="error">Failed</Chip>
             </Match>
@@ -259,6 +268,9 @@ export function ToolCard(props: ToolCardProps) {
           </Show>
         </Show>
       </details>
+      <Show when={props.status === "error" || props.status === "done"}>
+        <EditMarks path={props.call?.path} callId={props.call?.id} rowId={props.call?.row} failed={failed()} />
+      </Show>
       <Show when={hasImages()}>
         <div class="toolcard-media">
           <ImageStrip images={props.images} where={`from tool result ${props.name}`} />

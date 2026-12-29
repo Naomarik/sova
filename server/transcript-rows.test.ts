@@ -374,6 +374,135 @@ describe("view=light", () => {
   });
 });
 
+describe("what a light row says about pictures, drawings and tours", async () => {
+  const { clearRowsCache, imageKeyOf, lightEncodesForTests, lightExtrasForTests, lightRow, pageAboveForTests } = await import("./transcript-rows");
+  const b64 = (s: string) => Buffer.from(s).toString("base64");
+  const picture = (s: string, mimeType = "image/png") => ({ type: "image", data: b64(s), mimeType });
+  const tour = { v: 1, tourId: "tour-demo", editionId: "ed-1", title: "Drafts", steps: 3, status: "ready" };
+  const LONG = "d/".repeat(300);
+  /** One reply with every way a drawing can be written: which are drawn, and in what order, is the chat's own rule. */
+  const REPLY = [
+    "```vis flow\ntitle: First\na -> b\n```",
+    "```vis flow\nthis is -> -> broken\n```",
+    "````md\n```vis flow\nx -> y\n```\n````",
+    "- in a list\n\n  ```vis flowchart\n  c -> d\n  ```",
+    "> ~~~vis flow\n> title: Quoted\n> e -> f\n> ~~~",
+    "```vis nosuchkind\nx\n```",
+    "```vis project.gantt\n{}\n```",
+    "A `vis flow` mention.",
+    "```vis flow\ntitle: Never closed\ng -> h",
+  ].join("\n\n");
+  const DRAWN = [{ kind: "flow", title: "First" }, { kind: "flow" }, { kind: "flow", title: "Quoted" }, { kind: "project.gantt" }, { kind: "flow", title: "Never closed" }];
+
+  const lines: any[] = [header("gallery")];
+  const push = (id: string, message: Record<string, unknown>) => lines.push({ type: "message", id, parentId: lines.length > 1 ? lines.at(-1).id : null, timestamp: T, message: { timestamp: 0, ...message } });
+  const said = (id: string, ...content: unknown[]) => push(id, { role: "assistant", content, stopReason: "stop" });
+  const result = (id: string, toolCallId: string, toolName: string, content: unknown[], more: Record<string, unknown> = {}) => push(id, { role: "toolResult", toolCallId, toolName, isError: false, content, ...more });
+  const call = (id: string, name: string, args: Record<string, unknown>) => ({ type: "toolCall", id, name, arguments: args });
+  push("u1", { role: "user", content: [{ type: "text", text: "two\n```vis flow\na -> b\n```" }, picture("one"), picture("two")] });
+  said("a1", { type: "text", text: "Plain." }, { type: "text", text: REPLY }, call("t1", "Read", { file_path: `/${LONG}notes.md` }), call("t2", "mcp__sova__read_link", { url: `https://example.org/${LONG}` }), call("t3", "bash", { command: LONG }), call("t4", "write", { path: `/${"x".repeat(5000)}.md` }));
+  result("r1", "t1", "Read", [picture("two", "image/jpeg")]);
+  result("ok", "c1", "record_tour", [{ type: "text", text: "report" }, picture("inspection")], { details: tour });
+  result("queued", "c2", "show_tour", [], { details: { ...tour, status: "queued" } });
+  result("failed", "c3", "show_tour", [], { details: tour, isError: true });
+  result("malformed", "c4", "show_tour", [], { details: { ...tour, script: "x" } });
+  result("other", "c5", "bash", [], { details: tour });
+  const design = { designCard: { runId: "run-1" }, more: "x" };
+  result("design", "c6", "lookbook", [], { details: design });
+  result("design-failed", "c7", "lookbook", [], { details: design, isError: true });
+  result("design-read", "c8", "lookbook", [], { details: { read: "A" } });
+  result("design-unnamed", "c9", "lookbook", [], { details: { designCard: { runId: "" } } });
+  result("design-other", "c10", "bash", [], { details: design });
+  const path = canonicalPath(join(sessionsDir, "2026-09-28T00-00-00-000Z_gallery.jsonl"));
+  const save = () => writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  save();
+  const read = async (q = ""): Promise<TranscriptItem[]> => ((await (await app.request(`/api/transcript?path=${encodeURIComponent(path)}${q}`)).json()) as { items: TranscriptItem[] }).items;
+  after(() => pageAboveForTests(32 * 1024 * 1024));
+
+  for (const paged of [false, true])
+    for (const wire of [1, 2])
+      test(`${paged ? "a long chat, read in pages" : "a chat held whole"}, wire ${wire}`, async () => {
+        pageAboveForTests(paged ? 1 : 0);
+        clearRowsCache();
+        const rows = await read(`&view=light&wire=${wire}`);
+        const at = (id: string) => rows.find((r) => r.id === id)!;
+        const drawn = rows.filter((r) => r.drawings);
+        assert.deepEqual(drawn.map((r) => [r.kind, r.drawings]), [["assistant-text", DRAWN]], "the one reply that draws, never the user's own fence");
+        assert.deepEqual(at("u1").images, ["", ""]);
+        const keys = at("u1").imageKeys!;
+        assert.ok(keys.length === 2 && keys.every((k) => /^[0-9a-f]{16}$/.test(k)) && keys[0] !== keys[1]);
+        assert.deepEqual(at("r1").imageKeys, [keys[1]], "the same bytes, the same key, whatever type they were stored with");
+        assert.deepEqual(rows.filter((r) => r.tool?.tour).map((r) => [r.id, r.tool!.tour]), ["ok", "queued"].map((id) => [id, { tourId: "tour-demo", title: "Drafts", steps: 3 }]));
+        assert.equal(at("ok").tool?.details, undefined);
+        assert.deepEqual(rows.filter((r) => r.tool && "designRun" in r.tool).map((r) => [r.id, r.tool!.designRun, r.tool!.details]), [["design", "run-1", undefined]], "the run a Lookbook call left a card for");
+        assert.equal(at("ok").imageKeys, undefined, "a tour's inspection pictures stay behind its report");
+        const lengths = Object.fromEntries(rows.filter((r) => r.kind === "tool-call").map((r) => [r.text, r.tool!.summary!.length]));
+        assert.deepEqual(lengths, { Read: 609, mcp__sova__read_link: 620, bash: 200, write: 200 }, "a file's path and a link stay whole, up to 4,096");
+      });
+
+  test("a chat's own drawing kind keeps its title, as the page reads it, and its neighbours their places", async () => {
+    const { drawingsOf } = await import("./vis-fences");
+    const { parseOwnDrawing } = await import("../shared/drawing-kinds");
+    const fence = (kind: string, body: string) => `\`\`\`vis ${kind}\n${body}\n\`\`\``;
+    const bodies = ["title:  The plan \nrows", "rows\ntitle: Not first", "title:\nrows", `title: ${"t".repeat(300)}\nrows`];
+    const own = bodies.map((b) => drawingsOf(fence("project.gantt", b))[0]!);
+    assert.deepEqual(own, [{ kind: "project.gantt", title: "The plan" }, { kind: "project.gantt" }, { kind: "project.gantt" }, { kind: "project.gantt", title: "t".repeat(200) }]);
+    for (const [i, body] of bodies.entries()) {
+      const page = parseOwnDrawing({ kind: "project.gantt", accepts: "text" }, `${body}\n`);
+      assert.equal(page.ok && page.drawing.title, own[i]!.title, body.slice(0, 30));
+    }
+    assert.deepEqual(drawingsOf([fence("flow", "title: One\na -> b"), fence("project.gantt", bodies[0]!), fence("flow", "title: Three\nc -> d")].join("\n\n")), [{ kind: "flow", title: "One" }, { kind: "project.gantt", title: "The plan" }, { kind: "flow", title: "Three" }]);
+  });
+
+  test("the Gallery lists a page by its whole long address", async () => {
+    const { galleryOf } = await import("../src/lib/gallery");
+    const url = `https://example.org/${"p".repeat(210)}`;
+    const rows = normalizeEntries([
+      { type: "message", id: "w", timestamp: T, message: { role: "assistant", content: [{ type: "toolCall", id: "cw", name: "WebFetch", arguments: { url, prompt: "Read it." } }], stopReason: "toolUse", timestamp: 0 } },
+      { type: "message", id: "wr", timestamp: T, message: { role: "toolResult", toolCallId: "cw", toolName: "WebFetch", isError: false, content: [{ type: "text", text: "page" }], timestamp: 0 } },
+    ] as never);
+    assert.deepEqual(galleryOf(rows.map(lightRow), []).links.map((l) => l.url), [url]);
+  });
+
+  test("a page's address stays whole, whichever link tool opened it; another call's line is cut", () => {
+    const url = `https://example.org/${"p".repeat(210)}`;
+    const line = (name: string) => lightRow(normalizeEntries([{ type: "message", id: "w", timestamp: T, message: { role: "assistant", content: [{ type: "toolCall", id: "cw", name, arguments: { url, prompt: "Read it." } }], stopReason: "toolUse", timestamp: 0 } } as never]).find((r) => r.kind === "tool-call")!).tool!.summary;
+    for (const name of ["WebFetch", "web_fetch", "fetch_content", "read_link", "mcp__sova__read_link", "MCP__Sova__Read_Link"]) assert.equal(line(name), url, name);
+    for (const name of ["mcp__docs__read_link", "search_web"]) assert.equal(line(name), url.slice(0, 200), name);
+  });
+
+  test("only the light view carries them", async () => {
+    pageAboveForTests(0);
+    for (const q of ["", "&wire=2", "&tail=1"]) assert.ok((await read(q)).every((r) => !("drawings" in r) && !("imageKeys" in r) && !r.tool?.tour && !r.tool?.designRun), q || "whole");
+  });
+
+  test("a reply's drawings are the ones the chat's own renderer draws, in its order", async () => {
+    const { renderMarkdown } = await import("../src/lib/markdown");
+    const { drawingsOf } = await import("./vis-fences");
+    // The chat's own kinds are the page's to know: here none, so its fence stays source there.
+    const page = renderMarkdown(REPLY).visuals.map((v) => ({ kind: v.kind, ...(v.spec.title ? { title: v.spec.title } : {}) }));
+    assert.deepEqual(drawingsOf(REPLY).filter((d) => !d.kind.includes(".")), page);
+  });
+
+  test("pictures and fences are read once for both wires; an append encodes and reads only its own row", async () => {
+    pageAboveForTests(0);
+    clearRowsCache();
+    const read0 = lightExtrasForTests();
+    await read("&view=light");
+    const first = lightExtrasForTests() - read0;
+    assert.equal(first, 3, "the message, the reply and the read");
+    await read("&view=light&wire=2");
+    assert.equal(lightExtrasForTests() - read0, first);
+    const encoded = lightEncodesForTests();
+    push("u2", { role: "user", content: [{ type: "text", text: "again" }, picture("one")] });
+    save();
+    const rows = await read("&view=light");
+    assert.equal(lightEncodesForTests() - encoded, 1);
+    assert.equal(lightExtrasForTests() - read0, first + 1);
+    assert.deepEqual(rows.at(-1)!.imageKeys, [imageKeyOf(`data:image/png;base64,${b64("one")}`)]);
+  });
+});
+
 describe("the Slim tools setting's folded agent and team calls", () => {
   const call = (id: string, name: string, args: unknown) =>
     normalizeEntries([{ type: "message", id, timestamp: T, message: { role: "assistant", content: [{ type: "toolCall", id: `c${id}`, name, arguments: args }], stopReason: "toolUse", timestamp: 0 } } as never]).find((r: TranscriptItem) => r.kind === "tool-call");

@@ -1480,8 +1480,17 @@ export function Sidebar(props: {
       prev,
     );
   });
-  /** The folder the server lists sessions from (its own agent dir's), read once the list is empty. */
-  const isEmpty = createMemo(() => !!props.sessions && all().length === 0);
+  /** Archived rows not read yet that this pane would list (this host's). */
+  const archivedUnread = () => {
+    const h = hostFilter();
+    return h !== null && h !== SELF_FILTER ? 0 : (props.archivedLeftOut ?? 0);
+  };
+  /** Every session there is: the rows held, and the archived ones not read yet. A list of archived chats alone holds no
+      row until something reads them, so `all()` being empty never says there are no sessions. */
+  const sessionTotal = () => all().length + (props.archivedLeftOut ?? 0);
+  /** No session on disk at all: what the "0 sessions" screen stands for. */
+  const isEmpty = createMemo(() => !!props.sessions && sessionTotal() === 0);
+  /** The folder the server lists sessions from (its own agent dir's), read once there are none. */
   const [dirInfo] = createResource(
     () => isEmpty() || undefined,
     () => fetchSessionsDir().catch(() => null),
@@ -1513,11 +1522,6 @@ export function Sidebar(props: {
     const up = parentOf();
     return pool.filter((s) => passesPersonFilter(d, p, s, up));
   });
-  /** Archived rows not read yet that this pane would list (this host's). */
-  const archivedUnread = () => {
-    const h = hostFilter();
-    return h !== null && h !== SELF_FILTER ? 0 : (props.archivedLeftOut ?? 0);
-  };
   /** The filter at the top of the list (lib/list-top), only while an extension has something there: what passes, the open
       session always, and what it hides. Null without one: every reader below then works on `wholePool()` itself. */
   const topRead = createMemo(() => (listTop.places().length > 0 ? listTop.read(wholePool(), { selected: props.selected, archivedUnread: archivedUnread() }) : null));
@@ -1696,7 +1700,7 @@ export function Sidebar(props: {
    * anything else (a total, say) puts a door on the rail that opens onto nothing: under a search
    * with no hits the Archive's total is still 321 while the region itself is gone.
    */
-  const showTop = () => !!props.sessions && all().length > 0 && (topHits().length > 0 || !query().trim());
+  const showTop = () => !!props.sessions && sessionTotal() > 0 && (topHits().length > 0 || !query().trim());
   /** Scratch is on screen only while it holds a row (with a query: a hit). */
   const showScratch = () => !!props.sessions && scratchHits().length > 0;
   /** Archived rows the list leaves out until something needs them (lib/archived-rows): this host's, so a peer's host
@@ -1761,10 +1765,10 @@ export function Sidebar(props: {
   const [storedOpen, setStoredOpen] = createSignal(readKey(sessionStorage, ARCHIVE_KEY) === "1");
   /** Folders is empty only because the filter at the top hides its sessions. */
   const foldersFiltered = () => topHits().length === 0 && outside().some((s) => isOrdinarySession(s) && inFolders(s, here(s)));
-  /** Forced open while searching, when the top is empty, or when the open session is archived. */
+  /** Forced open while searching, or when the open session is archived (until the user collapses it on that visit). */
   const archiveHolds = () => archiveHits().some((s) => s.path === props.selected);
   const archiveOpen = () =>
-    archiveOpenRule({ stored: storedOpen(), searching: searching(), topEmpty: topHits().length === 0 && !foldersFiltered(), holdsSelected: archiveHolds(), dismissed: dismissed("archive") });
+    archiveOpenRule({ stored: storedOpen(), searching: searching(), holdsSelected: archiveHolds(), dismissed: dismissed("archive") });
   const onArchiveToggle = (e: Event & { currentTarget: HTMLDetailsElement }) => {
     const open = e.currentTarget.open;
     if (open === archiveOpen()) return; // our own `open` update, not the user's
@@ -1774,7 +1778,7 @@ export function Sidebar(props: {
   };
   // The rows the page's first read left out (lib/archived-rows) are read while a place that shows them is open:
   // the Archive open, a search (it finds archived sessions too), the Groups region open (a group can hold archived
-  // sessions). Never before the first list lands: an empty top region forces the Archive open until then.
+  // sessions). Never before the first list lands, so a tab that left the Archive open asks only after the page's first read.
   createEffect(() => needArchivedRows("sidebar", props.sessions !== undefined && (archiveOpen() || searching() || groupsRegionOpen())));
   onCleanup(() => needArchivedRows("sidebar", false));
   // Folders: OPEN by default, like Projects; a collapse is remembered for the tab. Forced open, the stored choice left alone,
@@ -2030,7 +2034,13 @@ export function Sidebar(props: {
   const glanceName = () => glanceLabel(glance());
 
   /** What the pane says with no row left. */
-  const nothing = () => emptyWords(query().trim(), all().length, topFacts());
+  const nothing = () => emptyWords(query().trim(), filteredTotal(), topFacts());
+  /** The sessions the search and the filters were tried on: the rows held, and the archived ones not read yet that the
+      host filter leaves out (they are this computer's, and it names a peer). */
+  const filteredTotal = () => sessionTotal() - archivedUnread();
+  /** It says so only when it is known: archived rows not read yet that pass the host filter stand in the Archive below. */
+  const showNothing = () =>
+    !!props.sessions && filteredTotal() > 0 && hits().length === 0 && !(archivedLeftOut() > 0 && personFilter() === null && !topHides());
   const clear = () => {
     setQuery("");
     search.focus();
@@ -2214,8 +2224,11 @@ export function Sidebar(props: {
         <Show
           when={topHides()}
           fallback={
-            <Show when={query().trim() || hostFilter() !== null || personFilter() !== null} fallback={`${all().length} sessions`}>
-              {hits().length} of {all().length} sessions
+            <Show when={query().trim() || hostFilter() !== null || personFilter() !== null} fallback={`${sessionTotal()} sessions`}>
+              {/* With a person chosen nobody knows whose the archived rows not read yet are: they are in neither number. */}
+              <Show when={personFilter() !== null} fallback={`${hits().length + archivedLeftOut()} of ${sessionTotal()} sessions`}>
+                {hits().length} of {filteredTotal()} sessions
+              </Show>
             </Show>
           }
         >
@@ -2762,7 +2775,7 @@ export function Sidebar(props: {
             </Show>
           </Show>
 
-          <Show when={props.sessions && all().length === 0 && !folderMissing(chatsFolderInfo())}>
+          <Show when={isEmpty() && !folderMissing(chatsFolderInfo())}>
             <div class="empty">
               <p class="empty-title">
                 <Show when={sessionsDir()} fallback="0 sessions yet.">
@@ -2791,7 +2804,7 @@ export function Sidebar(props: {
             </div>
           </Show>
 
-          <Show when={all().length > 0 && hits().length === 0}>
+          <Show when={showNothing()}>
             <div class="empty">
               <p class="empty-title">{nothing().title}</p>
               <Show when={nothing().body}>

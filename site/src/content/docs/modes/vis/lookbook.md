@@ -241,9 +241,19 @@ before writing the page", or "partway through the page", with the limit and the 
 Retry run at the effort you picked; Sova never lowers it. Up to four pages show live at
 once; others say "Waiting for a free preview". A page loads only Google Fonts from the web.
 
+A designer that sends nothing for 10 minutes is stopped: "Its session went quiet and stopped
+responding." Waiting for its provider never counts toward that, and neither does thinking: while its
+model thinks, a Claude model's hidden thinking included, the 10 minutes keep starting afresh, and
+until its page shows the tile reads **Thinking**, with how long after its first minute. Sova sets no limit of its own on how
+long a designer thinks.
+
 - **Open** (or **Chat**) shows a design full size with its own conversation beside it, even while
   its first page is being written. To change a design, tell it in its chat; every version is kept
-  (A, A2). **Hide Chat** gives the page the room. On a phone the chat starts folded to a bar showing
+  (A, A2). The message box works like the main one: it grows as you type, has **Dictate** and `+` to
+  attach images, and keeps what you haven't sent. What you send shows at once, marked Sending… then
+  Queued while the model is busy, and you can send the next straight away: messages arrive one at a
+  time, in order. A Queued one has **Remove**, which puts your words back in the box; one that can't
+  be delivered is marked so and gives your words back. **Hide Chat** gives the page the room. On a phone the chat starts folded to a bar showing
   its latest message, one tap away, so the design has the screen; the Creative Director's view folds
   the same way. A session that has shut down
   starts again from its saved page when you message it.
@@ -266,9 +276,16 @@ passes that on word for word.
 
 ## The Gallery
 
-The session pane's **Gallery** tab holds the chat's **Prototypes**, with **Open Creative Director**, then
-**Page Assets**: every image the chat holds, to look through and download. The chat's
-explanations come below.
+The session pane's **Gallery** tab collects what the chat showed or made, in sections: **Lookbook**,
+**Images**, **Drawings**, **Tours**, **Explanations**, **Files** and **Links**. Press a heading to
+fold its section. A section with nothing in it is left out.
+
+**Lookbook** comes first. It holds the chat's **Prototypes**, with **Open Creative Director** and the
+removed designs, then **Page Assets**: the images captured or added for the designs, to look through
+and download.
+
+Every item has **Show in Chat**, which takes you to its place in the chat. For a design or a page
+asset, that is its Lookbook card.
 
 Designs and their images last as long as the chat and show only inside it. They aren't on share
 links.

@@ -1,5 +1,5 @@
 ---
-watches: ["pi-config/extensions/mode/vis/**", "pi-config/extensions/mode/vis-guide-tool.ts", "src/vis/**", "server/vis-check.ts", "server/baton-vis-guide.ts", "server/baton-view.ts", "src/share/markdown.ts"]
+watches: ["pi-config/extensions/mode/vis/**", "pi-config/extensions/mode/vis-guide-tool.ts", "src/vis/**", "server/vis-check.ts", "server/vis-fences.ts", "server/baton-vis-guide.ts", "server/baton-view.ts", "src/share/markdown.ts"]
 alsoUpdate: ["pi-config/extensions/mode/README.md", "site/src/content/docs/modes/vis.md"]
 ---
 # vis

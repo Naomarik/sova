@@ -17,6 +17,7 @@ const sessions = await import("./sessions-index");
 const wire = await import("./merge-queue/wire");
 const { listGeneration, onSessionsChanged, sessionsChanged } = await import("./list-generation");
 const { describeWorktrees } = await import("./worktrees-state");
+const { getSessionInsight } = await import("./insights");
 const { rowBranchStatus } = await import("../src/lib/branch-status");
 const { controlWords, queueRow } = await import("../src/lib/merge-queue");
 
@@ -622,7 +623,7 @@ test("a tree's merged answer: one read for every session on it, never kept past 
     await r.computeBranches({ id: SID }, facts);
     await r.computeBranches({ id: PARENT }, facts);
     assert.equal(asked.length, 1, "sessions on one tree share the answer");
-    assert.deepEqual([...new Set(stamped[0]!)].sort(), ["refs/heads/feat/own", "refs/heads/main", "refs/heads/master"], "the branch, its base and master/main");
+    assert.deepEqual([...new Set(stamped[0]!)].sort(), ["config", "logs/refs/heads/feat/own", "refs/heads/feat/own", "refs/heads/main", "refs/heads/master"], "the branch and its reflog, its base, master/main and the configuration");
 
     refs = "r2";
     merged = { target: "master", sha: "m" };
@@ -634,15 +635,22 @@ test("a tree's merged answer: one read for every session on it, never kept past 
     await r.computeBranches({ id: SID }, facts);
     assert.equal(asked.length, 3, "a failed read's answer can't stand forever");
 
+    // A git that was killed said nothing: with nothing moved, the next read asks again.
+    refs = "r3";
+    r.configureReadiness({ mergedInto: async (t) => { asked.push(t.path); if (asked.length === 4) throw new Error("killed"); return merged; } });
+    assert.equal((await r.computeBranches({ id: SID }, facts))![0]!.row.mergedInto, undefined);
+    assert.deepEqual((await r.computeBranches({ id: SID }, facts))![0]!.row.mergedInto, merged);
+    assert.equal(asked.length, 5);
+
     // A folder with no `.git` left, a reftable repo: nothing pins it, and a row re-read every 20 s doesn't ask each time.
     r.configureReadiness({ refsStamp: () => null });
     await r.computeBranches({ id: SID }, facts);
-    assert.equal(asked.length, 4);
+    assert.equal(asked.length, 6);
     await r.computeBranches({ id: SID }, facts);
-    assert.equal(asked.length, 4);
+    assert.equal(asked.length, 6);
     clock += r.MERGED_UNPINNED_MS;
     await r.computeBranches({ id: SID }, facts);
-    assert.equal(asked.length, 5, "the clock bounds it");
+    assert.equal(asked.length, 7, "the clock bounds it");
   } finally {
     r.resetReadiness();
   }
@@ -818,6 +826,55 @@ describe("the go-ahead ask, through the rows' own reads (§app.decisions/asks-us
     store.noteAskSettled(row, r.askTreesOf(row));
     assert.equal(settledOf(s.id), undefined);
     assert.ok((await bothPaths(s)).list?.kinds.includes("asks-you"));
+  });
+
+  test("an inherited empty branch, untouched or having only taken its target in, is left out only while its folder is known clean", async () => {
+    const { execGit, worktreeInsights } = await import("./worktrees");
+    const { mergedInto } = await import("./worktrees-state");
+    const repo = join(root, "go-repo");
+    const run = async (cwd: string, ...args: string[]) => {
+      const x = await execGit(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd });
+      assert.equal(x.code, 0, x.stderr);
+      return x.stdout.trim();
+    };
+    mkdirSync(repo);
+    await run(repo, "init", "-q", "-b", "master");
+    await run(repo, "commit", "-q", "--allow-empty", "-m", "first");
+    const base = await run(repo, "rev-parse", "HEAD");
+    const cut = async (name: string) => (await run(repo, "worktree", "add", "-q", "-b", `feat/${name}`, join(root, name), base), join(root, name));
+    // The chat's own branch landed, so only the inherited one can hold the ask.
+    const landed = await cut("go-landed");
+    await run(landed, "commit", "-q", "--allow-empty", "-m", "its work");
+    await run(repo, "merge", "-q", "--no-ff", "-m", "land", "feat/go-landed");
+    for (const shape of ["untouched", "took its target in"] as const)
+      for (const folder of ["clean", "uncommitted files", "unreadable status"] as const) {
+        const name = `go-${shape === "untouched" ? "u" : "t"}-${folder[0]}${folder[2]}`;
+        const at = await cut(name);
+        if (shape !== "untouched") await run(at, "merge", "-q", "master");
+        if (folder !== "clean") writeFileSync(join(at, "wip.txt"), "wip\n");
+        deps(openTree);
+        r.configureReadiness({
+          git: execGit,
+          mergedInto: (t) => mergedInto(t, Date.now(), true),
+          insights: {
+            treeStatus: async (p: string) => {
+              const st = await worktreeInsights.treeStatus(p);
+              if (!st || p !== at || folder !== "unreadable status") return st;
+              const { dirty: _d, dirtyCount: _n, dirtyFiles: _f, ...rest } = st;
+              return rest;
+            },
+          },
+        });
+        const s = asking((id) => [tree(landed, "feat/go-landed", { base, session: id }), tree(at, `feat/${name}`, { base, session: PARENT })]);
+        const row = await read(s);
+        // The session list's row and the Worktrees window's say one thing of it, though this chat has no readiness for it.
+        const listed = r.branchesOverlay(row)!.find((x) => x.path === at)!;
+        const shown = (await getSessionInsight(s.path)).worktrees!.find((x) => x.path === at)!;
+        assert.equal(shown.readiness, undefined, "an inherited tree has none");
+        assert.deepEqual([queueRow(listed).label, queueRow(shown).label], ["No commits yet", "No commits yet"], `${shape}, ${folder}`);
+        store.noteAskSettled(row, r.askTreesOf(row));
+        assert.equal(typeof settledOf(s.id) === "number", folder === "clean", `${shape}, ${folder}: ${JSON.stringify(r.askTreesOf(row))}`);
+      }
   });
 
   test("every tree empty: nothing is covered, the ask stays", async () => {

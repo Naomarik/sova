@@ -38,7 +38,7 @@ const orgs = await import("./orgs");
 const po = await import("./project-overseer");
 po.startProjectOverseerLoop();
 const store = await import("./project-overseer-store");
-const { acquireChat, disposeAllChats, disposeHeldChat, onAgentStarted } = await import("./chat-manager");
+const { acquireChat, disposeAllChats, disposeHeldChat, getModelRuntime, onAgentStarted } = await import("./chat-manager");
 const { addTodo } = await import("./overseer-todos");
 const { resolveChatMode } = await import("./mode-state");
 const { settled } = await import("./workspace-git");
@@ -513,6 +513,9 @@ describe("a project's coding sessions", async () => {
     const authFile = join(agentDir, "auth.json");
     writeFileSync(authFile, JSON.stringify({ zai: { type: "api_key", key: "test-key-never-sent" } }));
     try {
+      // The clock stands still while the key exists: a watch's look now would open its overseer on this key's model, which later builds take.
+      const frozenAt = Date.now();
+      po.setClockForTest(() => frozenAt);
       const res = await serverApp.request(`/api/projects/${sp.id}/setup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from: "releases", model: "zai/glm-5.3" }) });
       const made = (await res.json()) as { path: string; sessionId: string; worktree?: { branch: string }; error?: string };
       assert.equal(res.status, 201, made.error);
@@ -533,6 +536,11 @@ describe("a project's coding sessions", async () => {
       await disposeHeldChat(made.path, "test: done");
     } finally {
       rmSync(authFile, { force: true });
+      try {
+        await (await getModelRuntime()).getAvailable(); // pi forgets the key before a look can run
+      } finally {
+        po.setClockForTest(null);
+      }
     }
   });
 

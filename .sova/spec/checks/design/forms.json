@@ -37,6 +37,24 @@
           "day": "2026-12-22"
         },
         {
+          "test": "src/lib/settings-kit-footer.test.ts",
+          "state": "passing",
+          "revision": "d4c6d9d5b8f31e931e7fe0566fa9759c279c2285",
+          "day": "2026-12-24"
+        },
+        {
+          "test": "src/lib/settings-kit-footer.test.ts",
+          "state": "passing",
+          "revision": "30277cef1313ce29add4747abad0b631bf1777a1",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "src/lib/settings-kit-footer.test.ts",
+          "state": "passing",
+          "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
+          "day": "2026-12-28"
+        },
+        {
           "test": "src/lib/settings-kit-form.test.ts",
           "state": "passing",
           "revision": "cb252269319866bcef9fdfe0170c85499a77e4b2",
@@ -65,6 +83,24 @@
           "state": "passing",
           "revision": "c98222d6ca2bb22dbdb169b3561ce790c73e1c71",
           "day": "2026-12-22"
+        },
+        {
+          "test": "src/lib/settings-kit-form.test.ts",
+          "state": "passing",
+          "revision": "d4c6d9d5b8f31e931e7fe0566fa9759c279c2285",
+          "day": "2026-12-24"
+        },
+        {
+          "test": "src/lib/settings-kit-form.test.ts",
+          "state": "passing",
+          "revision": "30277cef1313ce29add4747abad0b631bf1777a1",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "src/lib/settings-kit-form.test.ts",
+          "state": "passing",
+          "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
+          "day": "2026-12-28"
         }
       ]
     }
@@ -511,10 +547,10 @@
   },
   "§design.forms/settings-pages": {
     "by": "the user (Land)",
-    "at": "2026-12-22T17:46:34.729Z",
-    "commit": "efe6c5805b49d343fc97dca39ddb9804c51c18af",
-    "recordSha": "ac3726d3f7374accfd8a09dca6c58a350b126b10d829e51541c2a1625bd5812f",
-    "wordsSha256": "3a8f1a052905622e26f3208087a81f6170e7ba5de9beb71364988eb63131fda4",
+    "at": "2026-12-28T17:29:49.956Z",
+    "commit": "db5368d7165b88f412d6652f237caec9fb292711",
+    "recordSha": "382c211e2e8592cb680412ac1ef7052aa59074e3b890adad99a5b4d2df2b1ded",
+    "wordsSha256": "30afb90c60ec5bc8bb1921b3adaaa37552aca78ea0a485500f675661c604d92d",
     "files": [
       {
         "path": "server/settings-owners/helpers.test.helper.ts",
@@ -594,7 +630,7 @@
       {
         "path": "shared/settings/decl-runtime.ts",
         "state": "present",
-        "sha256": "2c6103fd94dfe03c890ed390715abee128f983c2008ad669fcdd51fe9790bffc"
+        "sha256": "5bc86adf445b884d4c005f7cdbc9cb0569fadb31f81a5c7d761b3f54b9e2a0f5"
       },
       {
         "path": "shared/settings/declarations.test.ts",
@@ -634,7 +670,7 @@
       {
         "path": "shared/settings/profiles.ts",
         "state": "present",
-        "sha256": "10a9391ba3425b6571cfc64c431d77777f9b3be1500b54027137ee099293cfa2"
+        "sha256": "79b710288b032e7b0c808673a14b8e2ad3d0b6f105db807306c7df0c12c7cda4"
       },
       {
         "path": "shared/settings/public-links.ts",
@@ -652,6 +688,11 @@
         "sha256": "189a947e77943538432cfc9c056df248e383ad1b0f6cf25ac3de6d48101290c3"
       },
       {
+        "path": "src/components/ModelsSettings.tsx",
+        "state": "present",
+        "sha256": "ede6cbb34cbd85d88474af84e35f948fc8c4c235580db9f5b109a6991be50702"
+      },
+      {
         "path": "src/components/form/action-error-slot.tsx",
         "state": "present",
         "sha256": "cdfe0a4922894e57b857eb8fd49d5cab6dc0cfaefb4fc1b0f4828ec33de3aa39"
@@ -664,7 +705,7 @@
       {
         "path": "src/components/form/button-row.tsx",
         "state": "present",
-        "sha256": "efc46dc3f3fbef9663872ee1446226502411de4a2f0afd79d95a55d0ed30e582"
+        "sha256": "e4b3d00fbbc0af319001eb6e2a28926850761cc001b17ffa46f2457a093626a7"
       },
       {
         "path": "src/components/form/choice-cards.tsx",
@@ -864,12 +905,17 @@
       {
         "path": "src/components/form/rows.tsx",
         "state": "present",
-        "sha256": "52fd133466de43839df2ef8424b71cf379e9c1154dc65951fd17ee9b58504da7"
+        "sha256": "31b2e0475467b9c7eec598bb013382a3d50ef8e735cf0beb88854a9198b2ddc3"
       },
       {
         "path": "src/components/form/shared-read.ts",
         "state": "present",
         "sha256": "1a3fde87dad89b86fa27f89638b9babf0de15bebba2865331c16acd418759058"
+      },
+      {
+        "path": "src/lib/models-screen.test.ts",
+        "state": "present",
+        "sha256": "ac6b563ab3f0451a46bb97917a489a06c503c08b88b2b3256a15e70382a9b42e"
       },
       {
         "path": "src/lib/sentence.ts",
@@ -894,7 +940,7 @@
       {
         "path": "src/lib/settings-forms/extensions.ts",
         "state": "present",
-        "sha256": "dd94799a744629fa0d5cd05a232a1d8923a84b037c6353407ea76b4888f76a25"
+        "sha256": "9b3ac7a4583c5a7ee4ea43cfbcdd4a35a7f0d17aea1912e47e26b3041a0071a7"
       },
       {
         "path": "src/lib/settings-forms/general.ts",
@@ -934,7 +980,7 @@
       {
         "path": "src/lib/settings-forms/models.ts",
         "state": "present",
-        "sha256": "9a47fc7de592a8d5a82d5160e6f5b6f06e0ac1e305314a4b96e6fecbfc06029d"
+        "sha256": "bc9cb82c9ec933865e1bcb81ee0df50246cee0d7fec2d704889105901f2e83ba"
       },
       {
         "path": "src/lib/settings-forms/notifications.ts",
@@ -1264,7 +1310,7 @@
       {
         "path": "src/lib/settings-kit/local-buttons.test.helper.ts",
         "state": "present",
-        "sha256": "01d65ad5301dcdfead7615f397ec6227a48658f8cd7a3e97d4fa5770b60fc0db"
+        "sha256": "ecd99cbe03094de447fd66cd3a7a07b388ea44e3fb72bd1d4606ba3fd18872f6"
       },
       {
         "path": "src/lib/settings-kit/model-thinking-fixture.test.helper.tsx",
@@ -1339,7 +1385,7 @@
       {
         "path": "src/lib/settings-kit/r2.test.helper.ts",
         "state": "present",
-        "sha256": "cede69315d1a529f05102f1ac899f99d3dd5a7a7889d6264656c4a84788c13c6"
+        "sha256": "524bd9ece4136832ee62cce45b67d8d0155af4eefeef28ab05b5c7bf04e4b166"
       },
       {
         "path": "src/lib/settings-kit/rebuilt.test.helper.ts",
@@ -1394,7 +1440,7 @@
       {
         "path": "src/lib/settings-pages/extensions.ts",
         "state": "present",
-        "sha256": "5040bab1188bb78cc4c4b2feb7b601ae6d97592ebeb5474cfb42d75a8f27f146"
+        "sha256": "6954f20ca9266ef20086c18533890053fa5e7490595c73a4ae029efad491038d"
       },
       {
         "path": "src/lib/settings-pages/general.ts",
@@ -1434,7 +1480,7 @@
       {
         "path": "src/lib/settings-pages/models.ts",
         "state": "present",
-        "sha256": "5f5388ffa1c6870dc4dbce0146600ccaf57d1b7408782ee30515eba1feb36a6b"
+        "sha256": "bf8a9b6c4eccffffbf8871450c1453cf0e1cb5d42ab89401aeb00a3b2962555d"
       },
       {
         "path": "src/lib/settings-pages/notifications.ts",
@@ -1519,7 +1565,7 @@
       {
         "path": "src/lib/settings/find-table.generated.ts",
         "state": "present",
-        "sha256": "c1dd46b01101846356174ec5bc57e22e472e63c6e3df3f6164947b13922f92be"
+        "sha256": "5f5c9a4cf0362b0a4c2eab6f05533c4ce083b13ddaef738e528ff04fe83a5a1d"
       },
       {
         "path": "src/lib/settings/find-world.test.ts",
@@ -1572,7 +1618,7 @@
         "sha256": "47c390c81b51747d5a00e0e807c3914cf32a1d00e484d6a15191bd81d70dcbeb"
       }
     ],
-    "note": "Compared page.tsx, rows.tsx, model-none.tsx, group.tsx and the kit types. settings-rows-fields, settings-rows-composites, settings-kit-page, settings-kit-section-reset and settings-kit-model-none-seed tests pass. Passages the branch did not touch not re-verified."
+    "note": "The page's banner words are unchanged since the last review; the screen file changed only in how a row names its model. Later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
   },
   "§design.forms/status-panels": {
     "by": "the user (Land)",

@@ -3,7 +3,7 @@
 // and how many; and running one, through the extension proxy, with the sentence it says.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { entryTitle, isSovaName, MENU_ROWS_MAX, MENU_RUN_TIMEOUT_MS, menuGroups, menuName, runMenuEntry, sameGroups, SESSION_MENU_NAMES } from "./menu-place";
+import { COMPOSER_MENU_NAMES, entryTitle, isSovaName, MENU_ROWS_MAX, MENU_RUN_TIMEOUT_MS, menuGroups, menuName, runMenuEntry, sameGroups, SESSION_MENU_NAMES } from "./menu-place";
 import type { ExtensionInfo } from "../../shared/protocol";
 
 const ext = (id: string, commands: NonNullable<ExtensionInfo["offers"]>["commands"], over: Partial<ExtensionInfo> = {}): ExtensionInfo => ({
@@ -38,6 +38,13 @@ describe("menuGroups", () => {
       { extension: "b", title: "B", entries: [{ extension: "b", extensionTitle: "B", name: "one", label: "One", summary: "First" }, { extension: "b", extensionTitle: "B", name: "two", label: "Two" }] },
       { extension: "a", title: "A", entries: [{ extension: "a", extensionTitle: "A", name: "x", label: "X" }] },
     ]);
+  });
+
+  test("each menu keeps its own names: a row of the + menu can't read as one of Sova's there, the command stays", () => {
+    const rows = (menu: "session" | "composer") => menuGroups([ext("a", [...COMPOSER_MENU_NAMES, "ATTACH  images…", "Archive", "Add a Record"].map((label, i) => ({ name: `c${i}`, label, menu })))], menu).flatMap((g) => g.entries.map((e) => e.label));
+    assert.deepEqual(rows("composer"), ["Archive", "Add a Record"]);
+    assert.ok(!rows("session").includes("Archive"));
+    assert.deepEqual(menuGroups([ext("a", [{ name: "x", label: "X", menu: "session" }])], "composer"), [], "one menu's row is never the other's");
   });
 
   test("an extension whose backend is down adds nothing", () => {

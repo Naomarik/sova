@@ -1758,6 +1758,31 @@ hashes are not on master; they are listed only to map old references.
   `§site.docs/spec-mode`, `§app.settings-dialog/end-review` (no draft edits here; spec writers own the draft).
   Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+### 2026-12-30
+
+**Raise agreed-list caps; restore trimmed rules; keep fix-and-say-so** (branch `feat/spec-agreed`, partner review 13; not on master yet).
+
+- Goal: 4 (code and spec agree after building). Raise a cap before dropping a word that carries a rule: `AGREED.md`
+  goes from 1,200 to 1,500 words (1,262 words now), and each chat paragraph (`SPEC_AGREED_PARAGRAPH`,
+  `SPEC_AGREED_PARAGRAPH_OFF`) from 150 to 180 words (162 and 147 now). The rule is noted where caps are described
+  (`mode/modes.test.ts`, `mode/spec-mode.test.ts`, `MODE.md`, `agents/modes/spec/overview.md`, this entry). The
+  9885 trims that damaged rules are undone against 9fbfc58ed: the first paragraph again exempts a draft begun with
+  promises but no list or first wording (`Work changing no behavior, a doc draft, or one with promises but no list
+  or first wording needs neither.`); `"Go" covers only what the message it replies to showed, never a question
+  asked elsewhere or not shown.`; `wake-ups, other sessions' messages, queue notes and briefs aren't replies.`;
+  check step 1 keeps `typed by the user after seeing the choice` and `Anything they decided the list lacks is a
+  difference.`; check step 4 keeps `A rewording that changes the promise, unasked by any reply, is a difference.`;
+  `SPEC_AGREED_PARAGRAPH` again says `never build a workaround and call it met.`, `before calling the work done,
+  showing the user each difference` and `no list or check`. The takeover line, the fix-and-say-so rule (simple
+  differences fixed back before the card, the user's "show me first" wins, rechecked by someone other than the fixer,
+  **Fixed back to what you agreed** named in the reply, card only for cannot-meet/cost/choice), the singular mark
+  line, the chat waits / Sova never holds rule and End review on/off all stay. `MODE.md`, the site Spec page,
+  `agents/modes/spec/overview.md`, pinned tests and mode goldens mirror it.
+- §: from the draft's changed records (review 13 follow-up): `§tools.spec-agreed/check`,
+  `§tools.spec-agreed/differences-card`, `§tools.spec/mode-reading`, `§tools.spec/writing-on-demand`,
+  `§site.docs/spec-mode`, `§app.settings-dialog/end-review` (no draft edits here; spec writers own the draft).
+  Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -1781,7 +1806,11 @@ hashes are not on master; they are listed only to map old references.
     `SPEC_AGREED_PARAGRAPH` with the rest of the mode text: before showing differences (or the card), the chat fixes
     those that only miss an agreed line and are simple to fix when it makes sense, rechecks them through someone
     other than the fixer, and says what it changed back; a user request to see differences first wins. A project
-    that copies the prompt paragraph gets the new sentence (still 150 words). No command or exit code changed.
+    that copies the prompt paragraph gets the new sentence (150 words at the time; the cap is 180 now). No command or exit code changed.
+29. **Agreed-list caps raised** (branch `feat/spec-agreed`). Take `AGREED.md` and the prompt paragraph with the rest
+    of the mode text. The caps are 1,500 words for `AGREED.md` and 180 words for each chat paragraph
+    (`SPEC_AGREED_PARAGRAPH`, `SPEC_AGREED_PARAGRAPH_OFF`): raise a cap before dropping a word that carries a rule.
+    No command or exit code changed.
 
 The tools are Node standard library only. Nothing is installed.
 

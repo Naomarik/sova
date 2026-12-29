@@ -45,7 +45,7 @@ to assert that those decisions have been implemented.
 | `core/replies.mjs` | The user's real reply behind each agreed line, the messages no line cites, and the typed-before-shown check, read from each section's own chat's saved conversation, for `reworded` |
 | `DRAFTS.md` | The draft workflow's reference |
 | `WRITING.md` | The writing procedure: the spec mode's second part, read before the first behavior-changing edit (`$core/../WRITING.md`) and handed over once per chat by the census note, an alignment's go-ahead or the first touch of a draft holding an agreed list |
-| `AGREED.md` | For chats: the agreed list, from writing it to showing each remaining difference, after fixing simple ones back and saying so (`$core/../AGREED.md`); handed over after `WRITING.md`, never to a worker |
+| `AGREED.md` | For chats: the agreed list, from writing it to showing each remaining difference, after fixing simple ones back and saying so, never building a workaround and calling it met (`$core/../AGREED.md`); handed over after `WRITING.md`, never to a worker |
 | `PROMOTE.md` | What promotion needs that the draft tool can't check; the spec mode points at it before a commit |
 | `core/sova-spec-review.mjs` | The review companion: `prepare`, `record`, `status`. It keeps the exact bytes a review compared |
 | `tests/*.test.mjs` | Black-box fixture tests that spawn the CLIs against temporary projects |

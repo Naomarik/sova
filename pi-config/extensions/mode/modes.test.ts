@@ -845,9 +845,9 @@ const piOffering = (...ids: string[]): Discovery => ({ models: ids.map((id) => (
 
 test("the agreed list's paragraph: once, right after the spec block, in the prompt and in a mid-chat note; never with spec off, for a worker, or where the chat's tools run on another machine", () => {
 	const words = SPEC_AGREED_PARAGRAPH.split(/\s+/).length;
-	assert.ok(words <= 150, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
+	assert.ok(words <= 180, `short enough to ride every turn: raise a cap before dropping a word that carries a rule (${words} words)`);
 	const wordsOff = SPEC_AGREED_PARAGRAPH_OFF.split(/\s+/).length;
-	assert.ok(wordsOff <= 150, `the off paragraph rides every turn too (${wordsOff} words)`);
+	assert.ok(wordsOff <= 180, `the off paragraph rides every turn too: raise a cap before dropping a word that carries a rule (${wordsOff} words)`);
 	assert.match(SPEC_AGREED_PARAGRAPH, /`\$core\/\.\.\/AGREED\.md`/);
 	for (const [what, text] of [["on", SPEC_AGREED_PARAGRAPH], ["off", SPEC_AGREED_PARAGRAPH_OFF]] as const)
 		assert.match(text, /^Before code for a behavior change, or before checking or finishing work that has an agreed list, read `\$core\/\.\.\/AGREED\.md`/, `${what}: the read instruction covers checking or finishing work with a list`);
@@ -855,6 +855,11 @@ test("the agreed list's paragraph: once, right after the spec block, in the prom
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /A small change is one line\./, "the off paragraph keeps the agreed-list steps including the small-change line");
 	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH_OFF, /With End review on|have the result checked against the list/);
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /End review is off: do not run an end check or show a differences card; compare affected promises with the code through `spec_review` instead\./);
+	for (const [what, text] of [["on", SPEC_AGREED_PARAGRAPH], ["off", SPEC_AGREED_PARAGRAPH_OFF]] as const) {
+		assert.match(text, /never build a workaround and call it met\./, `${what}: both the workaround and calling it met are ruled out`);
+		assert.match(text, /A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither\./, `${what}: a draft begun without a list gets no list or check`);
+	}
+	assert.match(SPEC_AGREED_PARAGRAPH, /before calling the work done, showing the user each difference/);
 	const count = (text: string | undefined) => (text ?? "").split(SPEC_AGREED_PARAGRAPH).length - 1;
 	const spec = buildMinorPrompt("spec");
 	const none = { head: [] as MinorMode[], guides: [] as MinorMode[] };

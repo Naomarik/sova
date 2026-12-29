@@ -437,7 +437,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@7b3b99b5c26a5d7d"
+        "text": "@fa81b95192af14de"
        }
       ]
      }
@@ -540,7 +540,7 @@
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@7b3b99b5c26a5d7d",
+    "content": "@fa81b95192af14de",
     "display": false,
     "details": {
      "v": 1,

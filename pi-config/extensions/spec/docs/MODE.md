@@ -20,8 +20,8 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
 |---|---|---|
 | The guide | `mode/spec-mode.md` | The short part, injected while the mode is on: search, read, verify in the code, cite files, and where the writing procedure is. It is the only copy: everything else quotes or loads it. |
 | The writing procedure | `spec/WRITING.md` | The second part: drafts, agreeing, evidence, promotion, a worker's duties (its `## Workers` section). Never in the prompt; the agent opens it as `$core/../WRITING.md`. The only copy. |
-| The agreed list's procedure | `spec/AGREED.md` | For chats only: list what the user decided, build against it, have the result checked, fix simple differences back before the card, show the rest. Never in the prompt; `WRITING.md` names it as `$core/../AGREED.md`. The only copy, capped at 1,200 words. A chat taking over from another chat adds its own `Replies are message ids in chat ...` header line before its first new line. |
-| The agreed-list paragraph | `mode/prompt.ts` (`SPEC_AGREED_PARAGRAPH`) | Follows the spec block in a chat's prompt, or in the note that turns spec on midway. Never a worker's, and never in a chat whose tools run on another machine. Capped at 150 words. |
+| The agreed list's procedure | `spec/AGREED.md` | For chats only: list what the user decided, build against it, have the result checked, fix simple differences back before the card, show the rest. Never in the prompt; `WRITING.md` names it as `$core/../AGREED.md`. The only copy, capped at 1,500 words (raise a cap before dropping a word that carries a rule). A chat taking over from another chat adds its own `Replies are message ids in chat ...` header line before its first new line. |
+| The agreed-list paragraph | `mode/prompt.ts` (`SPEC_AGREED_PARAGRAPH`) | Follows the spec block in a chat's prompt, or in the note that turns spec on midway. Never a worker's, and never in a chat whose tools run on another machine. Capped at 180 words (raise a cap before dropping a word that carries a rule). |
 | Hand-over | `mode/spec-guard.ts` (`CensusHook.takeProcedure`, `procedureToldIn`, `readsProcedure`, `touchesListedDraft`), Sova's mode engine, `mode/align-tool.ts`, `mode/spec-worker.ts` | Once per chat, the session's first census note of any kind, with align on the go-ahead's result, or a main chat's first tool call touching a draft holding an agreed list (`agreed.md`: a `.sova/spec/drafts/<name>` path in the call's input or result text, the drafts folder alone standing for any draft, or the draft tool on the named draft or the `spec` tool with that `draft` argument; a plain search, not shell parsing, with a relative path tried under the call's folders — its cwd, `cd`, `git -C`, `--root`, an edit's folder — and each active worktree the chat tracks) appends the procedure read from the installed copy, unless the agent read it itself. The draft touch is a main chat's alone, never a worker's, does nothing for a draft without an agreed list or once `AGREED.md` was read or handed, and does nothing with spec off. A compaction re-arms it; a reopened session restores it from its history. A worker's copy leads with its Workers section. A chat's hand-over is followed by `AGREED.md`, by the same rules but tracked apart (`agreedTold`), so a chat that has had only one is given the other. |
 | Loading | `mode/minor.ts` | Reads `spec-mode.md` once at load (`SPEC_INSTRUCTIONS`, trailing whitespace trimmed) and extracts its one `sh` block as `SPEC_CORE_SHELL`, the line that finds the trusted tools. |
 | Prompt composition | `mode/prompt.ts` | `composePrompt` appends minor blocks after the major mode's in registry order; a chat's spec block gains the agreed-list paragraph and, with a spec writer set, the writer paragraph (`buildSpecWriterPrompt`), including the handoff of project-safe tradeoffs from discussion, align or delegation. The writer keeps who chose and why separate from who recommended what and why, and from who recorded it. `composeWorkerPrompt` gives a worker the spec block plus `SPEC_WORKER_NOTE`. |
@@ -50,7 +50,7 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    (not when the chat's tools run on another machine) and the writer paragraph when a spec writer is set. `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin the text:
    - every flag it spells is parsed by the command it is paired with;
    - its `--doc-only` cases are the draft tool's own;
-   - its word count is capped.
+   - its word count is capped; raise a cap before dropping a word that carries a rule.
 3. **Find the tools.** The guide's `sh` line resolves `$core` to `$SOVA_SPEC_CORE` when it is set, else to
    `<agent dir>/extensions/spec/core`, where `pi-config/install.sh` links these tools. A host sets
    `SOVA_SPEC_CORE` to the copy of these tools it runs (Sova: the chat's own copy of its code), so the guide's
@@ -88,8 +88,9 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    that cannot be met, would cost something, or need the user's choice between agreed and built go on the card.
    The reply says plainly what was built and lists what it changed back under **Fixed back to what you agreed**,
    naming in a few words any reason a worker's report gave for building a difference differently so the user can
-   still prefer the built way. The prompt paragraph (`SPEC_AGREED_PARAGRAPH`, 150 words) says to fix simple
-   differences before the card, recheck, and say what changed back. The chat waits while any card question is unanswered, until every question is
+   still prefer the built way. The prompt paragraph (`SPEC_AGREED_PARAGRAPH`, 162 words, cap 180) says to fix simple
+   differences before the card, recheck, and say what changed back; it keeps "never build a workaround and call it met"
+   and that a draft begun without a list finishes as it began, with no list or check. The chat waits while any card question is unanswered, until every question is
    answered, the user explicitly says to go ahead with what they answered (the rest stay open), or the user asks
    to land or lands; Sova never holds the mark, readiness or Land for card answers. On this card a bare go-ahead
    accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to

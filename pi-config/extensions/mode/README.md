@@ -141,10 +141,11 @@ writer**).
   [`../spec/WRITING.md`](../spec/WRITING.md), the writing procedure (drafts,
   agreeing, verification notes, landing, a worker's duties). The third,
   [`../spec/AGREED.md`](../spec/AGREED.md), says how a chat lists what the user
-  decided, builds against that list, fixes simple differences back before the
-  card and shows the rest before it calls the work done; a chat's spec block ends with one paragraph on it
+  decided, builds against that list, never builds a workaround and calls it
+  met, fixes simple differences back before the card and shows the rest before it calls the work done; a chat's spec block ends with one paragraph on it
   (`SPEC_AGREED_PARAGRAPH`, `prompt.ts`), never a worker's, nor in a chat whose
-  tools run on another machine. `minor.ts` reads
+  tools run on another machine. Both are capped (1,500 words for `AGREED.md`,
+  180 for the paragraph): raise a cap before dropping a word that carries a rule. `minor.ts` reads
   `spec-mode.md` at load: the injected block is that file byte for byte, minus
   trailing whitespace, and its one `sh` block is the shell prefix `minor.ts`
   exports as `SPEC_CORE_SHELL`. A missing, repeated or multi-line block fails

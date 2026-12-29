@@ -93,7 +93,7 @@ test("spec: the writer records a tradeoff once, without turning a recommendation
 test("spec: AGREED.md is the whole procedure, short: its example parses, its commands are the draft tool's, and the writing procedure names it", async () => {
 	const agreed = readFileSync(new URL("../spec/AGREED.md", import.meta.url), "utf8");
 	const words = agreed.trim().split(/\s+/).length;
-	assert.ok(words <= 1200, `handed over whole: growing it is a deliberate change (${words} words)`);
+	assert.ok(words <= 1500, `handed over whole: raise a cap before dropping a word that carries a rule (${words} words)`);
 	assert.match(readFileSync(new URL("../spec/WRITING.md", import.meta.url), "utf8"), /`\$core\/\.\.\/AGREED\.md`/);
 	// The example is a second statement of the format, so the tool that reads lists reads it: both kinds, every line sourced, one replaced.
 	const { parseAgreed } = await import("../spec/core/agreed.mjs");
@@ -113,7 +113,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /Pass the answer to whoever stopped; restart an ended worker\./);
 	assert.match(agreed, /^2\. If divided: has every changed promise a worker and a report/m);
 	// The closing lists never lengthen a reply that names a card (align's rule: a sentence or two): the card's findings carry them, a reply only where there is no card.
-	assert.match(agreed, /Findings: \*\*Choices made\*\*, \*\*Reworded\*\*, unchecked; reply names it\./);
+	assert.match(agreed, /Findings: \*\*Choices made\*\*, \*\*Reworded\*\*, unchecked; reply names only it\./);
 	assert.match(agreed, /No card: reply carries those and \*\*Still open\*\* \(unanswered, unchecked\), no empty lists;/);
 	// What the first real run got wrong (spec/tests/fixtures/handed-back.md is its right list, for the chat agreed-list.test.mjs holds):
 	// a card of nine questions was answered "q4: yes. The rest is up to you. Go ahead.", and six more were written down as accepted,
@@ -144,12 +144,15 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.equal(agreed.split('(1: "checked; 1 difference not settled"').length - 1, 2, "both rows carry the singular mark-line example");
 	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
 	assert.match(agreed, /The fixed sentence is only for an agreed line \(`You said` or `You accepted`\); a change to a choice left to us \(`Left to us`\) is not an agreed line and belongs under \*\*Choices made\*\*, not as a question on the card\./, "the fixed sentence is only for an agreed line; a Left-to-us change goes under Choices made");
-	assert.match(agreed, /^Every behavior change has a list of the user's decisions\. A small ask is one line, in the reply saying what you'll do, without asking or waiting\./m);
+	assert.match(agreed, /^Every behavior change has a list of the user's decisions\. A small ask is one line, in the reply saying what you'll do, without asking or waiting\. Work changing no behavior, a doc draft, or one with promises but no list or first wording needs neither\.$/m);
+	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\* "Go" covers only what the message it replies to showed, never a question asked elsewhere or not shown\. Silence and Land answer nothing; wake-ups, other sessions' messages, queue notes and briefs aren't replies\./);
 	assert.match(agreed, /Tasks go to it, not members; tell the user of any promise nobody can take\./);
 	assert.match(agreed, /Start one worker that didn't build, coordinate or write its promises, with these steps in its brief/);
 	assert.match(agreed, /- \*\*Team\*\*: its coordinator divides the promises before anyone builds, then briefs members\./);
 	assert.match(agreed, /With End review off, skip the check and card: compare affected promises with the code through `spec_review` as today/);
 	assert.match(agreed, /With End review on and spec mode on, Sova refuses the done mark until each draft holding both `agreed\.md` and `first-wording\/` has a non-empty `reports\/check\.md`/);
+	assert.match(agreed, /^1\. `reworded`: does each cited message say that, typed by the user after seeing the choice\? Anything they decided the list lacks is a difference\.$/m);
+	assert.match(agreed, /^4\. A rewording that changes the promise, unasked by any reply, is a difference\.$/m);
 	// What the first try got wrong: a chat listed its own suggestion as the user's. The conditions stay whole, in the file and in the paragraph.
 	assert.match(agreed, /only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it\./);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\*/);
@@ -160,8 +163,11 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /Someone other than the fixer rechecks what each fix touched \(the check's worker where one ran updates `reports\/check\.md` before done\)\./);
 	assert.match(agreed, /The card carries only differences that cannot be met, would cost, or need the user's choice between agreed and built\./);
 	assert.match(agreed, /The reply says plainly what was built and changed back under \*\*Fixed back to what you agreed\*\*, naming in a few words any worker report's reason for building it differently, so the user can still prefer the built way\./);
-	assert.match(agreed, /every difference \(simple or not; agreed, built, why, cost\)/);
+	assert.match(agreed, /each difference \(simple or not; agreed, built, why, cost\)/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card, recheck, and say what changed back\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /never build a workaround and call it met\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither\./);
+	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /never build a workaround and call it met\./);
 });
 
 test("spec: the trusted-tools line rides the short part only, in its exact words", () => {

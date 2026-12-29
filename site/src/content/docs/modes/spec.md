@@ -236,7 +236,8 @@ and reports there or in the chat's shared folder.
 Where your decisions leave something open, a worker takes the simple answer and reports it. It stops
 that part and asks when a line you agreed can't be met, when meeting it would break another, or when
 it can't tell whether a choice is yours. Its other parts go on. The question reaches you in the chat,
-with what can't be done, why, and the options. Nobody else answers it for you.
+with what can't be done, why, and the options. Nobody else answers it for you. The agent never builds a
+workaround and calls it met.
 
 ### Where the result differs
 

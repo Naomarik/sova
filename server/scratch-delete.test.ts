@@ -19,7 +19,7 @@ mkdirSync(sessionsDir, { recursive: true });
 mkdirSync(liveDir, { recursive: true });
 
 const { archiveSession, deleteAllScratch, deleteScratchSession, getSessionSummary, recentCwds, setWorkerStopper } = await import("./sessions-index");
-const { isScratch, isScratchFolder, makeScratchFolder, markScratch, removeScratchFolder, scratchIds, scratchRoot } = await import("./scratch-sessions");
+const { forgetScratch, isScratch, isScratchFolder, makeScratchFolder, markScratch, removeScratchFolder, scratchIds, scratchRoot } = await import("./scratch-sessions");
 const { chatSharedFolder } = await import("../pi-config/extensions/sandbox/shared-folder.ts");
 const { isArchived } = await import("./archived-sessions");
 const { addWebSession } = await import("./web-sessions");
@@ -112,6 +112,47 @@ test("a grouped scratch session's Delete takes it out of its group, which stays;
   assert.equal((await deleteScratchSession(last.path)).ok, true);
   assert.deepEqual(readGroup(g)?.members ?? [], [], "its last member gone, the group stands empty");
   assert.ok(readGroup(g));
+});
+
+test("a delete that fails partway leaves the group exactly when the file is gone, by Delete and by Delete All", async () => {
+  const { assignSession, createGroup, readAssignments, readGroup } = await import("./session-groups");
+  const { getDraft, setDraft } = await import("./drafts");
+  const { stateRoot } = await import("./state-root");
+  const made = createGroup("Partway");
+  assert.ok(made.ok);
+  const g = made.group.id;
+  const [one, all, kept] = [chat(), chat(), chat()];
+  for (const s of [one, all, kept]) assert.deepEqual(assignSession(s.id, g), { ok: true });
+  const members = () => readGroup(g)?.members?.map((m) => m.id);
+  for (const s of [one, all]) setDraft(s.id, "unsent");
+  // A folder where the drafts file's temp copy goes: dropping a draft, a step after the unlink, throws for any user.
+  const blocker = join(stateRoot(), `drafts.json.${process.pid}.tmp`);
+  mkdirSync(blocker);
+  // The file can't be unlinked: a folder takes its place once the delete has begun (root can't unlink one either).
+  setWorkerStopper(async (sid) => {
+    if (sid !== kept.id) return;
+    rmSync(kept.path, { force: true });
+    mkdirSync(kept.path);
+  });
+  try {
+    assert.deepEqual(await deleteScratchSession(one.path), { ok: true, id: one.id });
+    assert.equal(existsSync(one.path), false);
+    assert.ok(getDraft(one.id), "the later step did fail");
+    assert.deepEqual(members(), [all.id, kept.id]);
+    assert.equal(readAssignments()[one.id], undefined);
+
+    const r = await deleteAllScratch();
+    assert.ok(r.deletedIds.includes(all.id), JSON.stringify(r));
+    assert.ok(getDraft(all.id), "the later step did fail");
+    assert.ok(r.refused.some((x) => x.id === kept.id), JSON.stringify(r));
+    assert.deepEqual(members(), [kept.id], "not deleted: still a member");
+    assert.equal(readAssignments()[kept.id], g);
+  } finally {
+    setWorkerStopper(null);
+    rmSync(blocker, { recursive: true, force: true });
+    rmSync(kept.path, { recursive: true, force: true });
+    forgetScratch(kept.id);
+  }
 });
 
 test("while its agent works (this server's runtime with a helper working) Delete is refused with the reason; nothing goes", async () => {

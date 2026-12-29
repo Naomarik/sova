@@ -244,6 +244,17 @@ With **End review** on (a normal per-computer setting, on by default), before it
 agent has it compared with your list and the promises, by a worker that built none of it. An agent that
 did the whole job alone may compare it itself, and says so.
 
+Before showing differences, the chat fixes any difference that only misses an agreed line and is simple to fix
+when it makes sense: it restores the agreed behaviour with no trade-off, lost feature or cost. If it is unsure
+whether the fix is simple, the difference goes on the card. If you asked to see differences first (for example
+"don't change any code yet, show me first"), everything goes on the card and the chat fixes nothing
+automatically. The checker still reports every difference, simple or not. Someone other than the fixer rechecks
+what each fix touched (the check's worker where one ran, which updates `reports/check.md` before done). Only
+differences that cannot be met, would cost something, or need your choice between agreed and built go on the
+card. The chat's reply says plainly what was built and lists what it changed back under **Fixed back to what you
+agreed**; when a worker's report gave a reason for building a difference differently, the line names that reason
+in a few words so you can still prefer the built way.
+
 With align on, the differences come as an ordinary alignment card, titled for example "5 places where
 this work differs from what you agreed". Each difference is one question: what was agreed, what was
 built, why, and what it costs. The chat waits while any question is unanswered, until every question is
@@ -265,12 +276,14 @@ You can ignore the card and land: the branch lands what was built, each open dif
 says what was built then carries the fixed sentence, and the answers given so far are not applied. You can still accept a
 difference, or ask for the change, later, because the card stays open.
 
-The card is the whole report. Under **Findings** it also lists the small **choices made** along the
-way, the promises **reworded** since they were first written, each with why, and anything that wasn't
-checked. The reply beside it is a sentence or two that names the card.
+The card is the whole report of what remains different. Under **Findings** it also lists the small **choices
+made** along the way, the promises **reworded** since they were first written, each with why, and anything that
+wasn't checked. The reply beside it is a sentence or two that names the card, says plainly what was built, and
+carries any **Fixed back to what you agreed** list.
 
 There is no card when nothing differs: the agent says in one line that the work was checked against
-what you agreed and all of it is met. It says so only when the whole comparison ran. With align off
+what you agreed and all of it is met. It says so only when the whole comparison ran. If it fixed simple
+differences first, its reply still says what was built and lists them. With align off
 there is no card either: the differences come in the reply as numbered questions with lettered
 options, and you answer there. Without a card, the reply carries the choices made, what was reworded
 and what is **still open**, each only when there is something to list.

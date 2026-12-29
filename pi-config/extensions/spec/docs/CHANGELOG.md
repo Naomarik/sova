@@ -1736,6 +1736,28 @@ hashes are not on master; they are listed only to map old references.
   `§tools.spec-agreed/first-wording`, `§tools.spec-agreed/check`, `§site.docs/spec-mode` (no draft edits here; spec
   writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+### 2026-12-30
+
+**Fix simple differences back before the card and say so** (branch `feat/spec-agreed`, new user decision and partner review; not on master yet).
+
+- Goal: 4 (code and spec agree after building). Before showing differences, the chat fixes a difference that only
+  misses an agreed line and is simple to fix when it makes sense (restores agreed behaviour, no trade-off, lost
+  feature or cost; if unsure it is simple it goes on the card), and rechecks what each fix touched. If the user
+  asked to see differences first (e.g. "don't change any code yet, show me first"), everything goes on the card
+  and the chat fixes nothing automatically. The checker still reports every difference (simple or not). The card
+  carries only differences that cannot be met, would cost something, or need the user's choice between agreed and
+  built. The reply says plainly what was built and lists what it changed back under **Fixed back to what you
+  agreed**; when a worker's report gave a reason for building a difference differently, the line names that reason
+  in a few words so the user can still prefer the built way. A fix back to an agreed line is rechecked by someone
+  other than the fixer (the check's worker where one ran updates `reports/check.md`, and it is updated before
+  done). `AGREED.md` (1,198 words, cap 1,200) adds the rule and updates §3's check report; `SPEC_AGREED_PARAGRAPH`
+  (150 words, cap 150) says to fix simple differences before the card, recheck, and say what changed back;
+  `MODE.md`, the mode and spec READMEs, the site Spec page, pinned tests and mode goldens mirror it.
+- §: from the draft's changed records (fix-it-and-say-so follow-up): `§tools.spec-agreed/check`,
+  `§tools.spec-agreed/differences-card`, `§tools.spec/mode-reading`, `§tools.spec/writing-on-demand`,
+  `§site.docs/spec-mode`, `§app.settings-dialog/end-review` (no draft edits here; spec writers own the draft).
+  Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -1755,6 +1777,11 @@ hashes are not on master; they are listed only to map old references.
     separately (a single header's top-level fields are as before; with several, `unlisted` aggregates readable
     sections' messages with their `chat`). A list taken over from another chat adds its own
     `Replies are message ids in chat <id>.` header before its first new line. No command's exit codes changed.
+28. **Fixing simple differences back** (branch `feat/spec-agreed`). Take `AGREED.md` and the updated
+    `SPEC_AGREED_PARAGRAPH` with the rest of the mode text: before showing differences (or the card), the chat fixes
+    those that only miss an agreed line and are simple to fix when it makes sense, rechecks them through someone
+    other than the fixer, and says what it changed back; a user request to see differences first wins. A project
+    that copies the prompt paragraph gets the new sentence (still 150 words). No command or exit code changed.
 
 The tools are Node standard library only. Nothing is installed.
 

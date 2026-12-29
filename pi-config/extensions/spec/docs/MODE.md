@@ -20,7 +20,7 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
 |---|---|---|
 | The guide | `mode/spec-mode.md` | The short part, injected while the mode is on: search, read, verify in the code, cite files, and where the writing procedure is. It is the only copy: everything else quotes or loads it. |
 | The writing procedure | `spec/WRITING.md` | The second part: drafts, agreeing, evidence, promotion, a worker's duties (its `## Workers` section). Never in the prompt; the agent opens it as `$core/../WRITING.md`. The only copy. |
-| The agreed list's procedure | `spec/AGREED.md` | For chats only: list what the user decided, build against it, have the result checked, show each difference. Never in the prompt; `WRITING.md` names it as `$core/../AGREED.md`. The only copy, capped at 1,200 words. A chat taking over from another chat adds its own `Replies are message ids in chat ...` header line before its first new line. |
+| The agreed list's procedure | `spec/AGREED.md` | For chats only: list what the user decided, build against it, have the result checked, fix simple differences back before the card, show the rest. Never in the prompt; `WRITING.md` names it as `$core/../AGREED.md`. The only copy, capped at 1,200 words. A chat taking over from another chat adds its own `Replies are message ids in chat ...` header line before its first new line. |
 | The agreed-list paragraph | `mode/prompt.ts` (`SPEC_AGREED_PARAGRAPH`) | Follows the spec block in a chat's prompt, or in the note that turns spec on midway. Never a worker's, and never in a chat whose tools run on another machine. Capped at 150 words. |
 | Hand-over | `mode/spec-guard.ts` (`CensusHook.takeProcedure`, `procedureToldIn`, `readsProcedure`, `touchesListedDraft`), Sova's mode engine, `mode/align-tool.ts`, `mode/spec-worker.ts` | Once per chat, the session's first census note of any kind, with align on the go-ahead's result, or a main chat's first tool call touching a draft holding an agreed list (`agreed.md`: a `.sova/spec/drafts/<name>` path in the call's input or result text, the drafts folder alone standing for any draft, or the draft tool on the named draft or the `spec` tool with that `draft` argument; a plain search, not shell parsing, with a relative path tried under the call's folders — its cwd, `cd`, `git -C`, `--root`, an edit's folder — and each active worktree the chat tracks) appends the procedure read from the installed copy, unless the agent read it itself. The draft touch is a main chat's alone, never a worker's, does nothing for a draft without an agreed list or once `AGREED.md` was read or handed, and does nothing with spec off. A compaction re-arms it; a reopened session restores it from its history. A worker's copy leads with its Workers section. A chat's hand-over is followed by `AGREED.md`, by the same rules but tracked apart (`agreedTold`), so a chat that has had only one is given the other. |
 | Loading | `mode/minor.ts` | Reads `spec-mode.md` once at load (`SPEC_INSTRUCTIONS`, trailing whitespace trimmed) and extracts its one `sh` block as `SPEC_CORE_SHELL`, the line that finds the trusted tools. |
@@ -79,7 +79,17 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    draft holding both `agreed.md` and `first-wording/` (not official, and not documentation-only) must have
    a non-empty `reports/check.md` (existence and size only, never read; `server/merge-readiness.ts`), and
    drafts without both, documentation-only drafts, work exempt from drafts and chats with spec off or End
-   review off mark done as before. The chat waits while any card question is unanswered, until every question is
+   review off mark done as before. Before showing differences, the chat fixes a difference that only misses an
+   agreed line and is simple to fix when it makes sense (restores agreed behaviour, no trade-off, lost feature or
+   cost; if unsure it is simple it goes on the card); if the user asked to see differences first (e.g. "don't
+   change any code yet, show me first"), everything goes on the card and the chat fixes nothing automatically.
+   The checker still reports every difference (simple or not), and someone other than the fixer rechecks what
+   each fix touched (the check's worker where one ran updates `reports/check.md`, before done). Only differences
+   that cannot be met, would cost something, or need the user's choice between agreed and built go on the card.
+   The reply says plainly what was built and lists what it changed back under **Fixed back to what you agreed**,
+   naming in a few words any reason a worker's report gave for building a difference differently so the user can
+   still prefer the built way. The prompt paragraph (`SPEC_AGREED_PARAGRAPH`, 150 words) says to fix simple
+   differences before the card, recheck, and say what changed back. The chat waits while any card question is unanswered, until every question is
    answered, the user explicitly says to go ahead with what they answered (the rest stay open), or the user asks
    to land or lands; Sova never holds the mark, readiness or Land for card answers. On this card a bare go-ahead
    accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to

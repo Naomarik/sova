@@ -113,7 +113,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /Pass the answer to whoever stopped; restart an ended worker\./);
 	assert.match(agreed, /^2\. If divided: has every changed promise a worker and a report/m);
 	// The closing lists never lengthen a reply that names a card (align's rule: a sentence or two): the card's findings carry them, a reply only where there is no card.
-	assert.match(agreed, /Findings: \*\*Choices made\*\*, \*\*Reworded\*\*, unchecked; reply names only it\./);
+	assert.match(agreed, /Findings: \*\*Choices made\*\*, \*\*Reworded\*\*, unchecked; reply names it\./);
 	assert.match(agreed, /No card: reply carries those and \*\*Still open\*\* \(unanswered, unchecked\), no empty lists;/);
 	// What the first real run got wrong (spec/tests/fixtures/handed-back.md is its right list, for the chat agreed-list.test.mjs holds):
 	// a card of nine questions was answered "q4: yes. The rest is up to you. Go ahead.", and six more were written down as accepted,
@@ -154,6 +154,14 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it\./);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\*/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /"You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one/);
+	// Simple differences are fixed back before the card and named in the reply; the user's request to see them first wins; fixes are independently rechecked; only the rest goes on the card.
+	assert.match(agreed, /Before showing differences, when it makes sense, the chat fixes a difference that only misses an agreed line and is simple to fix \(restores agreed behaviour, no trade-off, lost feature or cost; if unsure it is simple, card\)\./);
+	assert.match(agreed, /If the user asked to see differences first \(e\.g\. "don't change any code yet, show me first"\), everything goes on the card; fix nothing automatically\./);
+	assert.match(agreed, /Someone other than the fixer rechecks what each fix touched \(the check's worker where one ran updates `reports\/check\.md` before done\)\./);
+	assert.match(agreed, /The card carries only differences that cannot be met, would cost, or need the user's choice between agreed and built\./);
+	assert.match(agreed, /The reply says plainly what was built and changed back under \*\*Fixed back to what you agreed\*\*, naming in a few words any worker report's reason for building it differently, so the user can still prefer the built way\./);
+	assert.match(agreed, /every difference \(simple or not; agreed, built, why, cost\)/);
+	assert.match(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card, recheck, and say what changed back\./);
 });
 
 test("spec: the trusted-tools line rides the short part only, in its exact words", () => {

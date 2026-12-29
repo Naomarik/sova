@@ -141,8 +141,8 @@ writer**).
   [`../spec/WRITING.md`](../spec/WRITING.md), the writing procedure (drafts,
   agreeing, verification notes, landing, a worker's duties). The third,
   [`../spec/AGREED.md`](../spec/AGREED.md), says how a chat lists what the user
-  decided, builds against that list and shows each difference before it calls
-  the work done; a chat's spec block ends with one paragraph on it
+  decided, builds against that list, fixes simple differences back before the
+  card and shows the rest before it calls the work done; a chat's spec block ends with one paragraph on it
   (`SPEC_AGREED_PARAGRAPH`, `prompt.ts`), never a worker's, nor in a chat whose
   tools run on another machine. `minor.ts` reads
   `spec-mode.md` at load: the injected block is that file byte for byte, minus

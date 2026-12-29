@@ -247,8 +247,14 @@ alone is `same`. With no first wording, or one that can't be read, `message` say
 so is one promise the draft deletes from a file the first wording doesn't hold (`why`).
 
 `agreed` gives each line of the list (`state`: `cited`, `unsourced` or `replaced`, a line struck through
-whole) with each message id it cites, looked up in the chat the list names (its file in a Sova chat home or
-pi's sessions, as `agree` finds one):
+whole) with each message id it cites and its own `chat`, looked up in that chat (its file in a Sova chat home or
+pi's sessions, as `agree` finds one). A header line `Replies are message ids in chat <id>.` applies to every line
+below it until the next such header; a list taken over from another chat adds its own header before its first new
+line. `agreed.sections` gives each header's section (`chat`, `chatState`, `why`/`message`, `lines`, `unlisted`,
+`unlistedLeftOut`, `early`), each looked up in its own chat for messages, typed times, alignments, uncited replies
+and the timed check, so an unreadable or missing chat doesn't silence the others; top-level fields mirror the one
+section's, and with several sections `lines` holds every line and `unlisted` every readable section's messages (each
+with its `chat`). One header keeps the fields exactly as before.
 
 | `sources[].state` | What is there |
 |---|---|
@@ -277,6 +283,10 @@ Replies are message ids in chat <session id>.
 - A1. You said (ab12cd34): "their words"
 - A2. You accepted (ef56ab78, "yes, b", replying to question 2): …
 - ~~A3. You said (0a1b2c3d): …~~ (replaced 2026-12-23 by A4)
+
+Replies are message ids in chat <another session id>.
+
+- A4. You said (1122aabb): "their next words"
 ```
 
 `core/agreed.mjs` reads the list and the promises a draft changes, for hosts too (`agreed.d.mts`); no

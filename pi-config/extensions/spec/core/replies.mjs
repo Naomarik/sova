@@ -1,7 +1,8 @@
 // What a chat's saved conversation holds behind an agreed list's lines, for the draft tool's `reworded`: for each cited
 // message, whether the user typed it, when it was typed, its words, and what the agent had last said or shown before it;
 // and the user's messages no line cites. Also notes each `You accepted` line whose cited message was typed before the
-// alignment or question it replies to was shown. Reads one session file; Node builtins only; never throws.
+// alignment or question it replies to was shown. Reads one session file at a time (a list's sections each in their own
+// chat); Node builtins only; never throws.
 import { readFileSync } from "node:fs";
 
 export const CUT = 2000;
@@ -235,7 +236,7 @@ function typedBeforeShown(lines, aligns) {
  * `unlisted`: the user's messages on the chat's branch that no line cites, oldest first: the first they typed there (unless
  * a line cites it) and the newest UNLISTED_MAX; `leftOut`, when there are more: how many, and whether they follow that first.
  * `early`: each `You accepted` line whose cited user message was typed before its alignment or question was shown.
- * → {chatState: "found" | "not-found" | "unreadable", why?, lines: [{id, kind, state, text, sources}], unlisted, leftOut?: {count, afterFirst}, early}
+ * → {chatState: "found" | "not-found" | "unreadable", why?, lines: [{id, chat, kind, state, text, sources}], unlisted, leftOut?: {count, afterFirst}, early}
  */
 export function repliesOf(lines, session) {
   let s = null, aligns = new Map(), bad = session.file ? null : session.missing !== undefined ? { state: "not-found", why: session.missing } : { state: "unreadable", why: session.unreadable };
@@ -255,7 +256,7 @@ export function repliesOf(lines, session) {
   const out = lines.map((l) => {
     const sources = l.sources.map(look);
     // A replaced line owes nothing: its ids are named, and count as cited, but nothing is said against them.
-    return { id: l.id, kind: l.kind, state: l.replaced ? "replaced" : sources.length ? "cited" : "unsourced", text: l.text, sources: l.replaced ? l.sources.map((id) => ({ id })) : sources };
+    return { id: l.id, chat: l.chat ?? null, kind: l.kind, state: l.replaced ? "replaced" : sources.length ? "cited" : "unsourced", text: l.text, sources: l.replaced ? l.sources.map((id) => ({ id })) : sources };
   });
   const early = typedBeforeShown(out, aligns);
   if (bad) return { chatState: bad.state, why: bad.why, lines: out, unlisted: [], early: [] };
@@ -263,4 +264,13 @@ export function repliesOf(lines, session) {
   const first = uncited.length && uncited[0] === typed[0] ? [uncited[0]] : [], rest = uncited.slice(first.length), count = Math.max(0, rest.length - UNLISTED_MAX);
   const unlisted = [...first, ...rest.slice(count)].map((e) => ({ id: e.id, at: e.timestamp ?? null, ...clip(ownWords(contentText(e.message.content))) }));
   return { chatState: "found", lines: out, unlisted, ...(count ? { leftOut: { count, afterFirst: first.length > 0 } } : {}), early };
+}
+
+/**
+ * The replies of each section of an agreed list (parseAgreed's), each looked up in its own chat through `sessionFor`:
+ * one `repliesOf` result per section, with its `chat`; an unreadable or missing chat is that section's alone.
+ * → [{chat, chatState, why?, lines, unlisted, leftOut?, early}]
+ */
+export function repliesOfSections(sections, sessionFor) {
+  return sections.map((section) => ({ chat: section.chat ?? null, ...repliesOf(section.lines, sessionFor(section.chat ?? null)) }));
 }

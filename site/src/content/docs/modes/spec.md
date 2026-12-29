@@ -203,6 +203,10 @@ and carries on.
 To change the list, say so in the chat. Your new decision becomes a new line, and what it replaces
 stays, struck through.
 
+Taking over from another chat: add your own `Replies are message ids in chat ...` line before your first
+new line. Each header names the chat its message ids are in and applies to every line below it until the
+next such header, so a list that passes between chats is checked against each chat's own messages.
+
 ### What workers are given
 
 Sova gives each worker that has spec the whole agreed list and the full text of the promises its brief

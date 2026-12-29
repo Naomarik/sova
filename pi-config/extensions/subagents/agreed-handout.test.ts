@@ -41,6 +41,25 @@ test("agreed hand-out: the list and every title stand in the instructions, the n
 	assert.equal(start(t, "§a.b/c", { coordinator: true }).handed[0]!.promises, 2, "a coordinator always gets all");
 });
 
+test("agreed hand-out: a taken-over list keeps every header and every section's lines, whole", () => {
+	const HANDOVER = [
+		"# Agreed",
+		"",
+		"Replies are message ids in chat chat-old.",
+		"",
+		'- A1. You said (aaaaaa01): "blue"',
+		"",
+		"Replies are message ids in chat chat-new.",
+		"",
+		'- A7. You said (bbbbbb02): "green"',
+		'- A8. You accepted (cccccc03, "yes", replying to q1 of al_1): "red"',
+	].join("\n") + "\n";
+	const t = one(HANDOVER);
+	const h = start(t, "Build §a.b/c.");
+	assert.ok(h.standing.includes(HANDOVER), "both headers and every line of both sections, byte for byte");
+	assert.match(handedLine("ag_01", h.handed)!, /3 agreed lines and 1 promise/);
+});
+
 test("agreed hand-out: with no list, a landed draft or no spec there is nothing at all, and no file is made", () => {
 	for (const t of [tree({ "feature-x": { claims: { "a/b.md": C } } }), tree({})]) {
 		const h = start(t, "§a.b/c");

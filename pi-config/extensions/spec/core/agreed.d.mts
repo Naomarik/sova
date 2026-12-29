@@ -11,12 +11,19 @@ export interface AgreedLine {
   replaced: boolean;
   /** The message ids it cites, in order, each once. */
   sources: string[];
+  /** The chat named by the header above the line, or null before any header. */
+  chat: string | null;
 }
-export declare function parseAgreed(text: string): { chat: string | null; lines: AgreedLine[] };
+export interface AgreedSection {
+  /** The chat named by the section's header, or null for lines before any header. */
+  chat: string | null;
+  lines: AgreedLine[];
+}
+export declare function parseAgreed(text: string): { chat: string | null; lines: AgreedLine[]; sections: AgreedSection[] };
 export type Agreed =
   | { state: "none" }
   | { state: "unreadable"; why: string }
-  | { state: "ok"; text: string; hash: string; chat: string | null; lines: AgreedLine[] };
+  | { state: "ok"; text: string; hash: string; chat: string | null; lines: AgreedLine[]; sections: AgreedSection[] };
 export declare function readAgreed(draftDir: string): Agreed;
 export interface ChangedPromise {
   id: string;

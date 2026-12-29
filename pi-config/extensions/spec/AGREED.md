@@ -20,6 +20,8 @@ Added 2026-12-23, after reply 90ab12cd:
 Left to us (ef56ab78, "the rest is up to you"): file name, time zone.
 ```
 
+Taking over from another chat: add your own `Replies are message ids in chat ...` line before your first new line.
+
 Start with their opening request, then points they said mattered, then answers.
 
 - **You said**: their words, quoting key ones.

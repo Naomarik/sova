@@ -38,6 +38,8 @@ const ITEM = /^ {0,3}(?:[-*+]|[0-9]+[.)])[ \t]+(?:~~|\*\*|__)*(A[0-9]+)(?![0-9A-
 const ENDS = /^(?: ?(?:[-*+]|[0-9]+[.)])[ \t]|#{1,6}\s|(?:left to us|needs you)\b|added \d{4}-)/i;
 // A message id as pi writes it (hex, a prefix of 6 or more, or a whole uuid).
 const MESSAGE_ID = /^[0-9a-f]{6,}(?:-[0-9a-f]+)*$/i;
+// A header line: the reply message ids below it are in this chat until the next such line.
+const HEADER = /\bmessage ids in chat[ \t]+`?([A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?)/i;
 
 /** The ids cited: groups in parentheses that open with ids, outside the user's quoted words. */
 function sourcesOf(text) {
@@ -57,13 +59,32 @@ function struckWhole(text) {
   const left = text.replace(/~~[^]*?~~/g, "").replace(/\(\s*replaced\b[^()]*\)/gi, "").replace(/^\s*(?:[-*+]|[0-9]+[.)])\s+/, "").replace(/^(?:\*\*|__)*A[0-9]+\b/, "");
   return !/[\p{L}\p{N}]/u.test(left);
 }
-/** agreed.md's lines. → {chat, lines}; text that holds none gives none. */
+/**
+ * agreed.md's lines. → {chat, lines, sections}; text that holds none gives none. Each header line,
+ * "Replies are message ids in chat <id>.", applies to every line below it until the next such header:
+ * `chat` is the first header's chat, each line carries its own `chat`, and `sections` cuts the list at
+ * each header (a header with no lines is a section of its own; lines before any header have chat null).
+ */
 export function parseAgreed(text) {
-  const all = typeof text === "string" ? text.split(/\r?\n/) : [], found = [];
-  let open = null, blanks = 0;
+  const all = typeof text === "string" ? text.split(/\r?\n/) : [], found = [], sections = [];
+  let open = null, blanks = 0, chat = null, firstChat = null, sec = null;
   for (const l of all) {
+    const head = HEADER.exec(l);
+    if (head) {
+      chat = head[1]; firstChat ??= chat;
+      sec = { chat, items: [] }; sections.push(sec);
+      open = null; blanks = 0;
+      continue;
+    }
     const m = ITEM.exec(l), indent = /^ */.exec(l)[0].length;
-    if (m && (!open || indent <= open.indent + 1)) { found.push(open = { id: m[1], indent, rows: [l] }); blanks = 0; continue; }
+    if (m && (!open || indent <= open.indent + 1)) {
+      if (!sec) { sec = { chat: null, items: [] }; sections.push(sec); }
+      const index = found.length;
+      found.push(open = { id: m[1], indent, rows: [l], chat, index });
+      sec.items.push(index);
+      blanks = 0;
+      continue;
+    }
     if (!open) continue;
     if (!l.trim()) { blanks++; continue; }
     // Its wrapped text: indented under it, or right below it and not the start of something else.
@@ -71,14 +92,13 @@ export function parseAgreed(text) {
     open.rows.push(...new Array(blanks).fill(""), l);
     blanks = 0;
   }
-  const lines = found.map(({ id, rows }) => {
+  const lines = found.map(({ id, rows, chat }) => {
     const t = rows.join("\n"), kind = /^\s*(?:[0-9]+[.)])?\W*A[0-9]+[\W_]*you (said|accepted)\b/i.exec(t)?.[1].toLowerCase() ?? null;
-    return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(t) };
+    return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(t), chat };
   });
-  const chat = /\bmessage ids in chat[ \t\r\n]+`?([A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?)/i.exec(typeof text === "string" ? text : "")?.[1] ?? null;
-  return { chat, lines };
+  return { chat: firstChat, lines, sections: sections.map((s) => ({ chat: s.chat, lines: s.items.map((i) => lines[i]) })) };
 }
-/** A draft's agreed list. → {state: "none"} | {state: "unreadable", why} | {state: "ok", text, hash, chat, lines} */
+/** A draft's agreed list. → {state: "none"} | {state: "unreadable", why} | {state: "ok", text, hash, chat, lines, sections} */
 export function readAgreed(draftDir) {
   const r = readPlain(join(String(draftDir), AGREED_FILE));
   if (r.none) return { state: "none" };

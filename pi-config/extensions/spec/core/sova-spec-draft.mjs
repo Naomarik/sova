@@ -49,7 +49,7 @@ import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, promisesBetween, promisesIn, readAgreed } from "./agreed.mjs";
 import { uncommittedEntries } from "./porcelain.mjs";
-import { repliesOf } from "./replies.mjs";
+import { repliesOf, repliesOfSections } from "./replies.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
 import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
 import { decisionTextProblem, decisionsOf, decisionsProblem } from "./fields.mjs";
@@ -1247,12 +1247,33 @@ function agreedReplies(dir) {
     return { findings: [], agreed: { state: "none", chat, chatState, message: `${none}${why ? `; ${why}` : ""}.`, unlisted, ...leftOutOf(leftOut) } };
   }
   if (a.state === "unreadable") return { findings: [], agreed: { state: "unreadable", message: `The agreed list can't be read: ${a.why}.` } };
-  const { chatState, why, lines, unlisted, leftOut, early } = repliesOf(a.lines, a.chat ? chatFile(a.chat) : { missing: "the list names no chat its message ids are in" });
-  const findings = (early ?? []).map((x) => ({
+  const parsed = a.sections?.length ? a.sections : [{ chat: a.chat, lines: a.lines }];
+  const read = repliesOfSections(parsed, (chat) => (chat ? chatFile(chat) : { missing: "the list names no chat its message ids are in" }));
+  const sections = read.map((r) => {
+    const message = r.why ? `${r.why[0].toUpperCase()}${r.why.slice(1)}.` : r.lines.length ? undefined : "The list holds no numbered line (- A1. …).";
+    return {
+      chat: r.chat, chatState: r.chatState, ...(r.why ? { why: r.why } : {}), ...(message ? { message } : {}),
+      lines: r.lines, unlisted: r.unlisted, ...leftOutOf(r.leftOut), early: r.early,
+    };
+  });
+  const findings = sections.flatMap((s) => (s.early ?? []).map((x) => ({
     severity: "warn", code: "agreed-typed-before-shown", id: x.line, source: x.id,
     message: `${x.line} (${x.id}): typed before this was shown (typed ${x.typedAt}, ${x.what} shown ${x.shownAt})`,
-  }));
-  return { findings, agreed: { state: "ok", chat: a.chat, chatState, ...(why ? { message: `${why[0].toUpperCase()}${why.slice(1)}.` } : a.lines.length ? {} : { message: "The list holds no numbered line (- A1. …)." }), lines, unlisted, ...leftOutOf(leftOut) } };
+  })));
+  const one = sections.length === 1, lines = sections.flatMap((s) => s.lines);
+  const readable = sections.filter((s) => s.chatState === "found");
+  const chatState = one ? sections[0].chatState : readable.length ? "found" : sections.some((s) => s.chatState === "unreadable") ? "unreadable" : "not-found";
+  const unlisted = one ? sections[0].unlisted : sections.flatMap((s) => (s.chatState === "found" ? s.unlisted.map((u) => ({ chat: s.chat, ...u })) : []));
+  return {
+    findings,
+    agreed: {
+      state: "ok", chat: a.chat, chatState,
+      ...(one && sections[0].message ? { message: sections[0].message } : {}),
+      lines, unlisted,
+      ...(one ? leftOutOf(read[0].leftOut) : {}),
+      sections,
+    },
+  };
 }
 function chatFile(chat) {
   const { file, at } = findSession(chat);
@@ -3166,23 +3187,40 @@ function human(out) {
 
 // `reworded`'s agreed list, for a reader: each line, then what each message it cites holds.
 function agreedLines(a) {
-  const L = ["", `${a.state === "none" ? "no agreed list" : "agreed list"}${a.chat ? ` (chat ${a.chat})` : ""}`, ...(a.message ? [a.message] : [])];
   const block = (label, x) => [`     ${label}${x.cut ? ` (${x.cut})` : ""}:`, ...x.text.split("\n").map((l) => `     | ${l}`)];
-  const shown = new Map(); // each message whole once, under the first line that cites it
-  for (const l of a.lines ?? []) {
-    L.push("", `[${l.state}] ${l.text}`);
-    if (l.state !== "replaced") for (const s of l.sources) {
-      if (shown.has(s.id)) { L.push(`   ${s.id}: ${s.state}, shown under ${shown.get(s.id)}`); continue; }
-      if (s.text !== undefined) shown.set(s.id, l.id);
-      L.push(`   ${s.id}: ${s.state}${s.by ? `, sent by ${s.by}` : ""}${s.at ? `, ${s.at}` : ""}${s.undone ? ", undone later" : ""}${s.why ? ` (${s.why})` : ""}`);
-      if (s.text !== undefined) L.push(...block(s.state === "user" ? "the user wrote" : "it says", s));
-      if (s.before?.text) L.push(...block(`the agent had last said, ${s.before.at}`, s.before));
-      for (const q of s.before?.questions ?? []) L.push(`     the alignment asked, ${s.before.questionsAt}: ${q.ask}`, ...q.options.map((x) => `     | ${x}`), ...(q.recommended ? [`     recommended: ${q.recommended}`] : []));
+  const addLines = (L, lines) => {
+    const shown = new Map(); // each message whole once, under the first line that cites it
+    for (const l of lines ?? []) {
+      L.push("", `[${l.state}] ${l.text}`);
+      if (l.state !== "replaced") for (const s of l.sources) {
+        if (shown.has(s.id)) { L.push(`   ${s.id}: ${s.state}, shown under ${shown.get(s.id)}`); continue; }
+        if (s.text !== undefined) shown.set(s.id, l.id);
+        L.push(`   ${s.id}: ${s.state}${s.by ? `, sent by ${s.by}` : ""}${s.at ? `, ${s.at}` : ""}${s.undone ? ", undone later" : ""}${s.why ? ` (${s.why})` : ""}`);
+        if (s.text !== undefined) L.push(...block(s.state === "user" ? "the user wrote" : "it says", s));
+        if (s.before?.text) L.push(...block(`the agent had last said, ${s.before.at}`, s.before));
+        for (const q of s.before?.questions ?? []) L.push(`     the alignment asked, ${s.before.questionsAt}: ${q.ask}`, ...q.options.map((x) => `     | ${x}`), ...(q.recommended ? [`     recommended: ${q.recommended}`] : []));
+      }
     }
+  };
+  const addUnlisted = (L, list, leftOut, label) => {
+    if (!list?.length) return;
+    L.push("", label);
+    const cutAt = leftOut ? (leftOut.afterFirst ? 1 : 0) : -1; // said where they were
+    for (const [i, u] of list.entries()) L.push(...(i === cutAt ? [`     … ${leftOut.message}`] : []), ...block(`${u.id}, ${u.at}`, u));
+  };
+  const sections = a.state === "ok" && Array.isArray(a.sections) ? a.sections : null;
+  const multi = sections && sections.length > 1;
+  const L = ["", `${a.state === "none" ? "no agreed list" : "agreed list"}${multi ? ` (${sections.length} sections)` : a.chat ? ` (chat ${a.chat})` : ""}`, ...(!multi && a.message ? [a.message] : [])];
+  if (multi) {
+    for (const s of sections) {
+      L.push("", `chat ${s.chat ?? "(none)"}: ${s.chatState}${s.why ? ` (${s.why})` : ""}`, ...(s.message ? [s.message] : []));
+      addLines(L, s.lines);
+      addUnlisted(L, s.unlisted, s.unlistedLeftOut, "the user's messages no line cites");
+    }
+    return L;
   }
-  if (a.unlisted?.length) L.push("", a.state === "none" ? "the user's messages so far" : "the user's messages no line cites");
-  const cutAt = a.unlistedLeftOut ? (a.unlistedLeftOut.afterFirst ? 1 : 0) : -1; // said where they were
-  for (const [i, u] of (a.unlisted ?? []).entries()) L.push(...(i === cutAt ? [`     … ${a.unlistedLeftOut.message}`] : []), ...block(`${u.id}, ${u.at}`, u));
+  addLines(L, a.lines);
+  addUnlisted(L, a.unlisted, a.unlistedLeftOut, a.state === "none" ? "the user's messages so far" : "the user's messages no line cites");
   return L;
 }
 

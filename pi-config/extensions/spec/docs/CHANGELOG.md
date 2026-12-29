@@ -1719,6 +1719,23 @@ hashes are not on master; they are listed only to map old references.
 - Goal: 4 (code and spec agree after building). A main spec-on chat that takes over a draft without editing code now gets the writing procedure and `AGREED.md` on its first tool result touching a draft holding an agreed list (`agreed.md`) — a plain search of the call's input and result text for `.sova/spec/drafts/<name>` (or the drafts folder), a relative path tried under the call's folders (cwd, `cd`, `git -C`, `--root`, an edit's folder) and every active worktree the chat tracks, deduplicated and capped, running the draft tool on the named draft (or one naming no draft, with `--root`) or the `spec` tool with that `draft` argument — attached like the census note, once, and again after compaction. Never a worker, nothing for a draft without an agreed list, nothing once `AGREED.md` was read or the procedure handed, and nothing with spec off; End review off still adds its notice. `SPEC_AGREED_PARAGRAPH` and `SPEC_AGREED_PARAGRAPH_OFF` now say "Before code for a behavior change, or before checking or finishing work that has an agreed list, read ..."; both stay within the 150-word cap (150 and 147 words). `mode/spec-guard.ts` (`touchesListedDraft`, `CensusHook.after`), MODE.md, mode README, spec README, site Spec page, agents overview, pinned tests and mode goldens updated.
 - §: from the draft's changed records (takeover draft touch follow-up): `§tools.spec/writing-on-demand`, `§tools.spec/mode-reading`, `§tools.spec-agreed/every-spec-chat`, `§app.settings-dialog/end-review`, `§site.docs/spec-mode` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+**Taken-over agreed lists: a second header line starts its own chat section** (branch `feat/spec-agreed`; not on master yet).
+
+- Goal: 4 (code and spec agree after building). A chat that takes over an agreed list adds its own `Replies are
+  message ids in chat <session id>.` line before its first new line; that header applies to every line below it until
+  the next such header. `parseAgreed` gives each line its `chat` and returns `sections` (each header's chat and its
+  lines; a header alone is a section of its own), keeping one header's `chat` and `lines` as before; `readAgreed`
+  carries `sections` (`agreed.d.mts` updated). `reworded` reads each section in its own chat for messages, typed
+  times, alignments (so `al_1` in two sections resolves to each section's own alignment), uncited replies and the
+  typed-before-shown check, and reports each section independently (`agreed.sections`, each with `chat`, `chatState`,
+  `why`/`message`, `lines`, `unlisted`, `unlistedLeftOut`, `early`; top-level `lines` holds every section's lines and
+  `unlisted` every readable section's messages when several), so an unreadable or missing chat doesn't silence the
+  others. `AGREED.md` adds the takeover sentence (1,112 words, cap 1,200); `MODE.md`, `DRAFTS.md`, `spec/README.md`,
+  the site Spec page and mode goldens updated.
+- §: from the draft's changed records (handover follow-up): `§tools.spec-agreed/list`,
+  `§tools.spec-agreed/first-wording`, `§tools.spec-agreed/check`, `§site.docs/spec-mode` (no draft edits here; spec
+  writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -1732,6 +1749,12 @@ hashes are not on master; they are listed only to map old references.
     sentence, even hard-wrapped at single line breaks or inside a list item, never across a blank line); ordinary
     wording never triggers it.
     `spec_review` is listed only with spec on. No command's exit codes changed.
+27. **Taken-over agreed lists** (branch `feat/spec-agreed`). Copy every `core/*.mjs` again, `agreed.mjs`,
+    `replies.mjs` and `agreed.d.mts`, and take `AGREED.md` with its takeover sentence. `parseAgreed`/`readAgreed` now
+    return each line's `chat` and `sections`; `reworded`'s `agreed` adds `sections` and reads each section's chat
+    separately (a single header's top-level fields are as before; with several, `unlisted` aggregates readable
+    sections' messages with their `chat`). A list taken over from another chat adds its own
+    `Replies are message ids in chat <id>.` header before its first new line. No command's exit codes changed.
 
 The tools are Node standard library only. Nothing is installed.
 

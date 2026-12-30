@@ -17,7 +17,10 @@
       "shared/baton.ts",
       "server/conversation-draft.test.ts",
       "server/conversation-draft.integration.test.ts",
-      "server/conversation-draft-tools.test.ts"
+      "server/conversation-draft-tools.test.ts",
+      "pi-config/extensions/worktrees/draft-files.ts",
+      "server/spec-drafts-state.ts",
+      "pi-config/extensions/spec/core/layout.mjs"
     ]
   },
   "§app.requirements/decisions": {

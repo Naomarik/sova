@@ -101,7 +101,23 @@ runs 2 more workers than it names and small independent jobs are cheaper as sepa
 models from the profile's Teams section, else the chat's own model, the built-in OpenAI profile's
 example; each
 member the chat names runs on its work kind's model, a planning or investigation member never edits,
-and a member named with neither a kind nor a model is refused); the
+and a member named with neither a kind nor a model is refused); how every team starts (the chat
+writes the objective with what the coordinator needs because it has not seen the conversation:
+Copy the user's decisions and limits word for word under "The user said:", and keep anything you add
+or assume outside it. Add what applies: findings, attempts, what was turned down and why; open
+questions and who decides. Its
+members: a member named without a prompt is created from its role alone and reads Waiting for brief;
+a member named with a prompt starts with that task; an agreed-list team's tasks go to its
+coordinator; before briefing the
+coordinator reads what it was given and looks at the project, asks the chat when a fact, limit or
+decision is missing and holds only the member that depends on the answer, and its briefs say: Copy
+every limit, decision and turned-down idea that bears on it under "From the chat:", word for word,
+never summarised. Keep what is marked as the user's marked that way, and mark nothing else as
+theirs. It writes each brief and
+starts it, All at once or One at a time by the normal setting, and a team keeps the way it started,
+§app.teams/briefing, §app/team-briefing); and a team building from a list of what the user
+agreed (its coordinator divides the promises before anyone builds, then briefs members, the chat's tasks go to it, and
+it is settled when the team is created); the
 coordinator (sees every assignment and the roster, steers by role, answers members' questions, the
 one voice back to the user's chat with `team_report` and `team_ask`, its questions reaching a
 working chat after its current step and ending a wait on workers (`agent_ops` wait), its own result starting a turn only
@@ -140,8 +156,12 @@ folded (§chat.mode-menu/reply-shape), what an alignment holds, answering it, ho
 can be delegated or recorded during implementation, and why accepting advice does not make its
 reasoning the user's (§chat.alignment/decision). It covers Settings → Alignment (eagerness, writing
 style, Visuals, review), the card, the composer's badge and session mark, Needs you and notifications, the terminal
-viewer, and, under “Where align isn't available”, **Handing a plan to its workers**: Settings → Experimental's switch,
-which hands an implementing alignment to the workers a chat starts (§chat.alignment/worker-handoff).
+viewer, and, under “Where align isn't available”, **Handing a plan to its workers**: an implementing
+alignment is handed to the workers a chat starts, in their prompt (§chat.alignment/worker-handoff):
+a team's coordinator gets the whole card, labelled so nothing unpicked or turned down reads as a
+decision, a single worker gets the shortened card plus what was turned down, and team members get
+the member plan line: the builds-to line when an implementing plan is handed over, or the
+reference-only line when the only plan is one the chat named for reference.
 
 ## §site.docs/align-review — Adversarial review (`/docs/modes/align/review/`)
 
@@ -150,13 +170,14 @@ route, when it runs, blockers, and what the card shows.
 
 ## §site.docs/spec-mode — Spec (`/docs/modes/spec/`)
 
-The spec minor mode: its guide's two parts (finding your way on every turn, the writing procedure
+The spec minor mode: its guide's two parts, plus a chat's `AGREED.md` (finding your way on every turn, the writing procedure
 once, before the first behavior-changing edit or with the first census note or an alignment's
-go-ahead), working from the project's spec, the read-only `spec` tool every chat you code in and
+go-ahead or at the first tool call touching a draft holding an agreed list), working from the project's spec, the read-only `spec` tool every chat you code in and
 every worker but a team's monitor has for those look-ups, spec on or off (§app.spec-lookup/spec-tool), whose copy of
-the spec tools a chat, its workers, the merge queue and releases run (§tools.spec/mode-reading), the census note and its one unread line before
-finishing, updating a claim the task didn't create without asking and listing it in the reply's one
-spec line ("Also updates …"), the Agree step when align is on too, drafts and promotion, the spec
+the spec tools a chat, its workers, the merge queue and releases run (§tools.spec/mode-reading), the review tool
+`spec_review`, listed only with spec on, the census note and its one unread line before
+finishing, updating a claim the task didn't create without asking and listing it in the reply
+("Also updates …"), the Agree step when align is on too, drafts and promotion, the spec
 writer (a helper, set in the profile's Spec writer row, which the spec gear opens for the profile
 this chat's helpers run on; with none, the session writes the spec itself), what workers get (and
 the claims a finished worker's changes landed in), and project coding sessions. It explains how to
@@ -166,6 +187,50 @@ agent chose. It explains the finishing review before landing: ask first about pr
 behaviour and keep the reason for a change separate from the finding. In Session detail → Spec,
 **No wording change needed** requires a review; changing the promise or implementation calls for a
 new one. The review neither promotes a draft nor blocks landing (§app.subagents-pane/spec-tab).
+It has a section on how spec mode keeps what the user agreed (§tools/spec-agreed): a chat taking over
+work that is already built runs the check before changing any code, whatever the reports say; the
+user's own request wins (if they asked to see differences before fixes, everything goes on the card
+and nothing is fixed automatically). Otherwise, **Only after the check has reported:** the chat fixes
+any difference that only misses an agreed line and can simply be fixed (restores agreed behaviour; no
+trade-off, lost feature or cost); **Not simple, so on the card:** it changes how saved data is kept,
+rebuilds a page or flow, or removes something that was built; if unsure it is simple, it goes on the
+card. The checker still reports every difference (simple or not); the chat has the fix rechecked by
+someone other than the fixer, updates the check report before done, and says in its reply what was
+built and what it changed back in a "Fixed back to what you agreed" list distinct from Choices made,
+naming in a few words any reason a worker's report gave for building the difference; the card then
+carries only differences that cannot be met, would cost something, or need the user's choice between
+what was agreed and what was built. The agreed list
+(the `Replies are message ids in chat ...` header may appear again, each one applying to the lines
+below it until the next, a chat taking over from another adds its own header before its first
+new line, and a list that passes between chats is checked against each chat's own messages) and
+what "You accepted" means, what workers are given, when a worker stops and asks, the card of
+differences, which also carries the choices made (only a difference from an agreed line becomes a
+question on the card; a change to a choice left to us is not an agreed line and belongs under
+Choices made, with no card question and no fixed sentence), what was reworded and what wasn't checked, what each
+answer does, that the chat waits for the card's answers until every question is answered, the user
+says to go ahead with what they answered (on the differences card a bare go-ahead accepts nothing —
+it means go ahead with what was answered, never taking all recommendations unless the user explicitly
+says to accept them all), or the user asks to land or lands, what happens when a
+question is left open (the promise says what was built, then the fixed sentence "It was agreed that
+<what was agreed>; this is not settled yet." word for word, with <what was agreed> in one sentence,
+and any agreed stamp is shown as older than the text only when that exact sentence is present),
+what happens when
+the user lands while the card is open (land what was built, apply no answer — no fix made, no accept
+or decision recorded; the chat says plainly the answers so far were not applied, keeps the card open,
+marks the branch done with "checked; N differences not settled", and writes what was built, then that
+fixed sentence, into every open difference's promise), what the reply carries when there is no card, that **End
+review** is a normal per-computer setting on by default (Settings, not Experimental) covering the end
+check and card, that with End review on Sova enforces the check before a branch can be marked done
+only with spec mode on and a draft holding both an agreed list and its first wording (drafts without
+both, documentation-only drafts, work exempt from drafts and chats with spec mode off are marked done
+as before), that with End review off no check report is required and the chat is not told to run the
+end check or show a differences card (it compares affected promises with the code through the normal
+`spec_review` path; the agreed list, first wording, worker hand-out and reports still run, and the
+agreed-list paragraph including the read instruction beginning "Before code for a behavior change,
+or before checking or finishing work that has an agreed list, read ..." and "A small change is one
+line" stays), that Land is always the user's and
+differences not settled yet never hold it, and that what is kept beside a draft never counts as
+uncommitted files.
 
 ## §site.docs/design — Lookbook (`/docs/modes/vis/lookbook/`)
 

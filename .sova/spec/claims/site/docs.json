@@ -41,12 +41,17 @@
       "§app.settings-dialog/alignment",
       "§chat.alignment/when",
       "§chat.alignment/reply",
-      "§chat.mode-menu/reply-shape"
+      "§chat.mode-menu/reply-shape",
+      "§chat.alignment/worker-handoff",
+      "§chat.alignment/coordinator-card"
     ],
     "authority": "accepted",
     "evidence": "reviewed",
     "code": [
-      "site/src/content/docs/modes/align/index.md"
+      "site/src/content/docs/modes/align/index.md",
+      "agents/modes/align/overview.md",
+      "pi-config/extensions/mode/README.md",
+      "pi-config/extensions/subagents/README.md"
     ],
     "agreed": {
       "by": "user",
@@ -944,12 +949,18 @@
       "§tools.spec/unread-landed",
       "§tools.spec/worker-landed",
       "§tools.spec/agreed-promotion",
-      "§app.subagents-pane/spec-tab"
+      "§app.subagents-pane/spec-tab",
+      "§tools/spec-agreed"
     ],
     "authority": "accepted",
     "evidence": "reviewed",
     "code": [
-      "site/src/content/docs/modes/spec.md"
+      "site/src/content/docs/modes/spec.md",
+      "pi-config/extensions/spec/docs/MODE.md",
+      "pi-config/extensions/spec/docs/CHANGELOG.md",
+      "agents/modes/spec/overview.md",
+      "pi-config/extensions/spec/AGREED.md",
+      "site/src/content/docs/worktrees-and-changes.md"
     ],
     "agreed": {
       "by": "user",
@@ -1011,13 +1022,20 @@
       "§app.insights/team-cards",
       "§chat.subagent-profiles/off",
       "§site.docs/delegate",
-      "§site.docs/subagent-profiles"
+      "§site.docs/subagent-profiles",
+      "§app.teams/briefing",
+      "§app/team-briefing",
+      "§app.teams/objective"
     ],
     "authority": "accepted",
     "evidence": "reviewed",
     "code": [
       "site/src/content/docs/teams.md",
-      "site/src/content/docs/index.md"
+      "site/src/content/docs/index.md",
+      "agents/extensions/subagents/overview.md",
+      "pi-config/extensions/subagents/README.md",
+      "pi-config/docs/native-teams.md",
+      "pi-config/extensions/mode/README.md"
     ],
     "agreed": {
       "by": "naomarik",

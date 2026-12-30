@@ -75,7 +75,8 @@
     "kind": "behavior",
     "requires": [
       "§app.worker-restore/restore",
-      "§chat.sandbox/workers"
+      "§chat.sandbox/workers",
+      "§tools.spec-agreed/handout"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -101,7 +102,8 @@
       "server/quiet-close-actions.test.ts",
       "server/chat-host.ts",
       "server/chat-workers.ts",
-      "server/design/batch.ts"
+      "server/design/batch.ts",
+      "pi-config/extensions/subagents/agreed-handout.ts"
     ],
     "agreed": {
       "by": "naomarik",

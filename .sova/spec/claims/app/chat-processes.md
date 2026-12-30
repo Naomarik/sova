@@ -552,9 +552,10 @@ opens it the way it opens any chat. A worker chat has exactly the built-in tools
 the rest are excluded and the listed ones are on (no list keeps pi's default set). The parent never starts a worker's process and never talks to
 it directly: the server passes it the parent's task, steers, follow-ups, aborts and stops, and
 passes its events back. A worker never runs inside the server's process. The one worker with no
-process at first is a team member created with its role and no instruction yet (Team briefing on,
-§app.teams/briefing): nothing opens for it until its first instruction arrives, and then it starts
-as any other worker does.
+process at first is a team member of a new team created with its role and no instruction yet
+(§app.teams/briefing): nothing opens for it until its first instruction arrives, and then it starts
+as any other worker does. A legacy team recorded without briefing has every member start at
+creation, as before.
 
 - **Where it runs.** Each runs as any chat does (§app.chat-processes/supervision): a transient unit
   of its own in the chats' slice, or a detached session the server records. A server restart leaves

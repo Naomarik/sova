@@ -6,20 +6,26 @@ Teams are the subagents extension's coordinated worker groups (`team_create`, `t
 declared advisory ownership, and a roster persisted in the parent session as
 `subagents-team-v1` custom entries. Every team gets Sova's coordinator and monitor
 (§teams/defaults), and a team question for the chat ends an `agent_wait` early
-(§app.teams/wait-steer). With Team briefing on, a team's members are created with their roles and
-nothing to run, and its coordinator writes each brief and starts it (§app.teams/briefing). Sova
+(§app.teams/wait-steer). A member named with a prompt starts with that task as before; a member
+named without one is created with its role and nothing to run and waits for its coordinator's brief;
+an agreed-list team sends the chat's tasks to its coordinator (§app.teams/briefing). Sova
 reads that roster (§app.insights/team-cards, §app.subagents-pane/worker-rows); the extension owns
 every rule below.
 
 ## §app.teams/briefing — A member starts with its role, and its coordinator briefs it
 
-Behind Settings → Experimental's switch, off by default (§app/team-briefing/switch). With it off
-every rule here is inert:
-`team_create` and `team_add` require a task per member, the team header is the first message a
-member gets, every member's process starts at creation, and a sibling's message can wake a new
-member — exactly as before (§app.teams/requests, §app.teams/inbox).
+Team briefing is Sova's standard way every new team starts; there is no switch
+(§app/team-briefing). A team already created keeps the way it was created: a legacy team recorded
+without briefing keeps its assigned-task members, its old coordinator instructions and its
+`team_add` rule that requires a task per member; a team recorded One at a time finishes that way;
+and a running member keeps what it started with. For every new team:
+`team_create` and `team_add` create members with their roles; a member named with a prompt starts
+with that task; one named without starts as below; the team
+header is its standing instructions, no process starts for one with no task at creation, and
+a sibling's message cannot wake an uninstructed member — today's rules below
+(§app.teams/requests, §app.teams/inbox).
 
-- **A role, not a task.** With it on, a member named with a role and no task is created the way a
+- **A role, not a task.** A member named with a role and no task is created the way a
   new chat is: its worker record and its session file exist, its conversation holds nothing, no
   process starts and no model call is made. It takes its team seat and one of the chat's running
   workers from creation (§app.teams/running-limit). Sova's own coordinator and monitor are not
@@ -44,24 +50,41 @@ member — exactly as before (§app.teams/requests, §app.teams/inbox).
   session's record, and the held items go out in that same first turn. A chat's own message that
   starts a member is recorded as an instruction from the main thread, so the coordinator's roster
   lists what the chat said and it can continue from it (§app.teams/inbox, §teams.defaults/coordinator).
-- **The brief is the assignment.** The coordinator's first `team_steer` to a member carries the
-  task and what done looks like, the decisions that bear on it, shared files and interfaces, the
-  conventions, how to verify, what to report and its place in the order (the coordinator's own
-  instructions, §teams.defaults/coordinator). That message is recorded as the member's assignment,
-  so the roster, its handover note and a successor carry the brief instead of reporting the work
-  unknown.
+- **The brief is the assignment.** The coordinator's first `team_steer` carries the
+  task and what done looks like, shared files and interfaces, the conventions, how to verify, what to
+  report and to whom, and its place in the order. It says: Copy every limit, decision and turned-down
+  idea that bears on it under "From the chat:", word for word, never summarised. Keep what is
+  marked as the user's marked that way, and mark nothing else as theirs.
+  (§teams.defaults/coordinator-assigns). It is recorded
+  as the member's assignment, so the roster, its handover note and a successor carry the brief
+  instead of reporting the work unknown.
 - **When a member cannot start.** Every check a worker passes before a batch starts still runs at
   creation (its model, its folder, its sandbox, its backend), and still refuses the whole team. What
   no longer happens at creation is the member's process start: a member whose process cannot start
   says so when its first instruction arrives, in the answer to the `team_steer` or `agent_steer`
   that carried it, and the rest of the team is unaffected.
-- **The briefing mode.** A second setting, **How the coordinator briefs**, chooses what the
-  coordinator does: brief every member at once in its first turn (the default, All at once), or
-  brief one member at a time as the work needs it (One at a time, §app/team-briefing/mode). It
-  changes only the coordinator's standing instructions; a member waits for its brief either way.
+- **The briefing mode.** The normal setting **How the coordinator briefs** chooses what the
+  coordinator does: brief every member that has no task yet and is waiting for its brief in its
+  first turn (the default, All at once), except a member waiting for an answer that would change its
+  work, or brief one member at a time as the work needs it (One at a time,
+  §app/team-briefing/mode). It changes only the coordinator's standing
+  instructions; a member named without a task waits for its brief either way. A team keeps the mode
+  it started with; a team recorded One at a time finishes that way.
 - **Across a reload.** "No instruction yet" is recorded on the member's team record and cleared by
   an assignment entry in the session, so a reload keeps a waiting member waiting, a briefed member
   briefed, and its held items still held.
+- **A team that builds from an agreed list** is one created while a named member's work tree holds
+  a draft with an agreed list, by the hand-out's rule (§tools.spec-agreed/handout). It is not special —
+  every new team starts briefed — but its coordinator also
+  divides the promises before anyone builds, then briefs members
+  (§tools.spec-agreed/division), whatever mode it uses. The chat may write tasks or not;
+  a supplied prompt is accepted, never refused (playbook runs need it); every task the chat writes
+  goes to the coordinator under its member's role, and
+  the answer of `team_create` or `team_add` says so: "This team builds from an agreed list ({draft}).
+  The tasks you wrote went to its coordinator, which divides the promises and briefs each member;
+  members wait for its brief." Members read Waiting for brief then.
+  It is settled at creation, kept across reload, `team_add` and successors. A
+  team created before the list existed stays as it was.
 
 ## §app.teams/requests — How team and helper requests are read
 
@@ -82,12 +105,18 @@ This covers `team_create`, `team_add` and `agent_spawn`.
   each agent.
 - **A shared prompt.** A `prompt` beside `agents` is every agent's prompt only when no agent has
   its own; otherwise the call is refused.
-- **Never guessed.** A missing role, team name or objective is refused, never filled in. A
-  member's task is optional while Team briefing is on (§app.teams/briefing); a missing one is
-  refused while the switch is off, as before.
+- **Never guessed.** A missing role, team name or objective is refused, never filled in. The
+  objective has no length limit and is never cut (§app.teams/objective). A new team's member's task
+  is optional: one named with a prompt starts with that task; one named with a role alone starts
+  waiting for its coordinator's brief (§app.teams/briefing). A legacy team recorded without briefing
+  still requires a task per member in `team_add`.
 - **What a member takes.** A member takes `role`, `prompt`, `kind` (§teams.defaults/member-kinds), `ownedPaths`, `backend`, `model`, `effort`, `tools`, `systemPrompt`, `cwd`, `wake`, `backendOptions` and
-  `extensions`. Its `prompt` is optional while Team briefing is on: a member named with a role
-  and no task waits for its coordinator's brief. Its `extensions` follow `agent_spawn`'s rules (a path, or an installed `npm:` or
+  `extensions`. Its `prompt` is optional: a member named with a prompt starts with that task as
+  before; a member named with a role and no task waits role-only for its coordinator's brief. A
+  team that builds from an agreed list sends every task the chat wrote to its coordinator, and a
+  supplied prompt is accepted, never refused (playbook runs need it; §app.teams/briefing). A legacy
+  team recorded without briefing still requires a task per member in `team_add`. Its `extensions`
+  follow `agent_spawn`'s rules (a path, or an installed `npm:` or
   `git:` source; never the subagents extension itself) and load beside its team tools. `count`,
   `fork`, `agentType` and any unknown setting are refused, naming the setting and how to get what
   it asks for (one member per role; `agent_spawn` for `fork` or `agentType`); nothing is dropped
@@ -104,12 +133,34 @@ This covers `team_create`, `team_add` and `agent_spawn`.
   `team_add`'s descriptions and the planning text also say that every team gets a coordinator and
   a monitor from Sova, so the chat names only the members who do the work; that each team runs 2
   more workers than it names; and that small independent jobs are cheaper as separate workers
-  (`agent_spawn`).
-- **A task, or a role alone.** With the briefing switch on (§app.teams/briefing), a member's
-  `prompt` is optional: a member named with a role and no task is created with its role and waits
-  for its coordinator's brief, so `team_create` and `team_add` require a role per member and
-  refuse a blank or missing role exactly as before. With the switch off, a missing or blank
-  `prompt` is still refused, as every rule above says.
+  (`agent_spawn`). Their descriptions, their guidelines and the objective field's short description
+  also say a new team's member named without a prompt starts with its role alone and waits for its
+  coordinator's brief, a member named with a prompt starts with that task, an agreed-list team's
+  tasks go to its coordinator, its coordinator writes each brief, and
+  the objective must carry what the coordinator needs because it has not seen the conversation
+  (§chat.mode-menu/team-briefs).
+- **A task, or a role alone.** A member's `prompt` is optional on a new team: a member named with
+  a prompt starts with that task as before; a member named with a role and no task is created with
+  its role and waits role-only for its coordinator's brief, so `team_create` and `team_add` require
+  a role per member and refuse a blank or missing role exactly as before. None refuses a supplied
+  prompt; on a team that builds from an agreed list, the chat's tasks go to its coordinator. A
+  legacy team recorded without briefing still requires a task per member when a member is added
+  (§app.teams/briefing).
+
+## §app.teams/objective — A team's objective has no length limit and is never cut
+
+A team's objective has no character limit and is never shortened. `team_create`'s `objective` field
+has no `maxLength`; `checkObjective` refuses a blank objective or one with control characters
+(newlines and tabs kept) and nothing else, both when a team is created and when a saved team is
+read back, so a long objective already recorded restores. `/team <objective>` sends the whole
+objective in its planning message after the same control-character strip, never cut at a limit and
+never marked truncated. The chat is asked to keep the objective short and to name files by absolute
+path (§chat.mode-menu/team-briefs), but every member still carries the whole objective in its
+header, and `team_roster` and `team_list` print it whole. What still bounds a tool call's arguments
+is each transport's own limit, not a team limit. On screen, the Subagents pane's team heading clips
+the objective to two lines and the team chip's tooltip cuts it to 300 characters, like the
+heading's own tooltip (§app.subagents-pane/transcript-head); the TUI team workspace wraps it and
+clips at the pane's height; no screen fails on a long one.
 
 ## §app.teams/running-limit — The running-workers limit and its refusal
 
@@ -324,8 +375,8 @@ A member's inbox is read with `team_inbox`; a wake lists what waits, and open it
 The inbox follows a member from its first instruction to its end: what waits for a member that has not been told anything, what happens to items when a member ends, is replaced or is retired, and where they are kept. Sending and delivery are §app.teams/inbox; reading and closing are §app.teams/inbox-list.
 
 - **A starting member.** An item for a member that has not yet taken its first task is stored and
-  listed after its first step. With Team briefing on (§app.teams/briefing), a member that has been
-  given no instruction yet is held: every item that is not a direct instruction — a teammate's
+  listed after its first step. For a member of a new team that has been given no instruction yet
+  (§app.teams/briefing), its items are held: every item that is not a direct instruction — a teammate's
   message, report, question or notice, urgent ones included — is stored and never wakes it, and
   its items are listed in the turn its first instruction starts. Only a direct instruction starts
   an uninstructed member: the coordinator's first `team_steer` (its brief), the main chat's own

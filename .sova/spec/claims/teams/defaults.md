@@ -84,24 +84,23 @@ seeding/fallback input.
   turned-off primary reads "its primary is turned off in the user's model settings" (or "… for
   subagents …"), a turned-off fallback as none ("no fallback is configured"; the planning line:
   "on this chat's own model (its primary is turned off …, and no fallback is set)").
-- **It does no implementation.** Its header says so: with Team briefing on it writes each member's
-  brief and starts it, then routes and unblocks the work and verifies and reports; with the switch
-  off it routes and unblocks the work the main thread assigned, as before. It never edits files
-  itself. It keeps
+- **It does no implementation.** Its header says so: it writes each member's brief and starts it,
+  then routes and unblocks the work and verifies and reports. It never edits project files itself.
+  A legacy team recorded without briefing keeps the old header and task: it routes and unblocks
+  the work the main thread assigned, as before. It keeps
   `team_roster`/`team_steer` and gains `team_report` and `team_succeed`; it still cannot add or
   stop arbitrary members. Like every member it keeps its inbox at zero (§app.teams/inbox-zero):
   it closes each report, question and notice in the same step as handling it, a question by
   answering it with `replyTo`.
 - **It sees every teammate's assignment.** Its header lists each other member (the monitor aside)
-  with the task it was given — the member's prompt (with Team briefing off) or the first message
-  it was sent (with the switch on), cut after 1,500 characters with a marker giving the remaining
-  length and telling it to ask that member for the rest — and its `team_roster` repeats them with
-  every steer or follow-up sent that member, newest last: up to 40 are kept (each up to 2,000
-  characters; past 40 the oldest are dropped and counted), and the roster shows the first 500
-  characters of each. With Team briefing on (§app.teams/briefing) a member starts with no task: its
-  assignment is the first message it is sent — the coordinator's brief, or the chat's own — and a
-  member not instructed yet reads as waiting for its brief, never as work unknown. A successor
-  inherits its predecessor's assignment and all of those
+  with the first message it was sent, cut after 1,500 characters with a marker giving the remaining
+  length and telling it to ask that member for the rest — a new team's member starts with no task,
+  so that is the coordinator's brief, or the chat's own message — and its `team_roster` repeats
+  them with every steer or follow-up sent that member, newest last: up to 40 are kept (each up to
+  2,000 characters; past 40 the oldest are dropped and counted), and the roster shows the first 500
+  characters of each. A member of a new team not instructed yet reads as waiting for its brief,
+  never as work unknown (§app.teams/briefing); a legacy team recorded without briefing keeps its
+  members' prompts. A successor inherits its predecessor's assignment and all of those
   steers; a coordinator's successor sees every assignment in its own header. **Across a reload:**
   each assignment (up to 8,000 characters), each kept steer and each successor's inheritance are
   also appended to the parent session as `subagents-team-assignment-v1` custom entries and
@@ -109,11 +108,11 @@ seeding/fallback input.
   a team is back (picked back up or `agent_resume`d) the roster and any later successor still have
   them. Where none was recorded, the roster says the assignment is not known and to ask the member.
   When the main thread adds members with `team_add`, the routing coordinator is sent a `notice`
-  item (§app.teams/inbox) naming each new member and its assignment — with Team briefing on,
-  naming it and asking the coordinator to brief it — and the `team_add` result says it was queued
-  for the coordinator (or, with no live coordinator, that it could not be).
-- **It assigns the work** is §teams.defaults/coordinator-assigns' promise: with Team briefing on it
-  writes each member's brief and starts it; off, it routes what the chat assigned.
+  item (§app.teams/inbox) naming each new member and its assignment — a new team's member added
+  without a task is named as waiting and the coordinator is asked to brief it — and the `team_add`
+  result says it was queued for the coordinator (or, with no live coordinator, that it could not be).
+- **It assigns the work** is §teams.defaults/coordinator-assigns' promise: it writes each member's
+  brief and starts it; a legacy team recorded without briefing routes what the chat assigned.
 - **Succession and pauses.** When the monitor flags a member over its context threshold and that
   member's assigned work is not verifiably finished, the coordinator calls `team_succeed`; it
   declines only if the member has already completed its assigned task. On a monitor `pause` it
@@ -162,8 +161,20 @@ mode, not only Delegate. There is no separate model for members: a profile has n
   implementation): its primary is turned off in the user's model settings, no fallback", and a
   turned-off fallback reads as none ("fallback: no fallback is set").
 - **Planning and investigation members don't edit.** A Planning & specs or Investigation member is
-  told in its standing instructions not to edit files (with Team briefing off, in its prompt), and
-  so is every successor of one.
+  told in its standing instructions not to edit, create or delete project files; it reads, searches
+  and runs read-only commands, and reports what it finds and proposes by message and in its final
+  answer. Its instructions name the only files it writes: "The only files you write are your
+  handover note and reports: one your brief or instructions name, or the full report a long final
+  answer needs, in this chat's shared folder ($SOVA_SHARED_DIR) or this draft's reports folder." That
+  new line applies to every team, legacy teams recorded without briefing included, and every
+  successor; no legacy team keeps the old line. The sandbox lets a confined member write its report in the draft's
+  `reports/` folder in its work tree; a report there is no project file, never counts as
+  uncommitted and never lands (§tools.spec-agreed/reports).
+- **Its coordinator sees its kind.** For every team whose coordinator briefs (either mode), the
+  coordinator's header and `team_roster` show each non-duty member's kind of work and whether it may
+  edit — `Kind of work: Planning & specs; told not to edit`, `Kind of work: Investigation; told not
+  to edit`, `has no tool that edits` for a member whose tools cannot edit, or `may edit` — and the
+  `team_add` notice names it too. A legacy team recorded without briefing is not changed.
 - **Successors.** A member's successor (§teams.defaults/handover) has the same kind and runs on that
   kind's model under the chat's current profile; the kind is kept with the team, so a reload keeps it.
   When neither the kind's model nor its fallback can run, the successor keeps its predecessor's model
@@ -211,9 +222,9 @@ duty (a successor takes over from its predecessor the moment it starts).
   not after its final answer; an idle chat gets it as a new turn at once. The asker is told it
   reaches the chat after its current step.
 - **Headers.** Each non-coordinator member's header names the coordinator role and says its final
-  answer and its questions go there, not to the operator. With Team briefing on (§app.teams/briefing)
-  that header is part of the member's standing instructions, not its first message: it is there
-  before any brief arrives.
+  answer and its questions go there, not to the operator. For a new team that header is part of the
+  member's standing instructions, not its first message: it is there before any brief arrives
+  (§app.teams/briefing).
 - **What `team_create` and `team_list` tell the caller.** They say members' `team_ask` questions
   go to the coordinator, and only the coordinator's `team_ask` (a `team-question`) and
   `team_report` reach the main thread.
@@ -347,22 +358,53 @@ min`), and once the team has any item, `team_roster` and `team_list` end with on
 
 ## §teams.defaults/coordinator-assigns — The coordinator assigns the work, and never countermands the chat
 
-With Team briefing on (§app.teams/briefing) the coordinator is the one that assigns: its header and
-task say to read the roster, write a brief per member (the task and what done looks like, the
-decisions, shared files and interfaces, the conventions, how to verify, what to report, its place
-in the order), start each with `team_steer`, then route, answer questions and decide what is next;
-whether it writes them all in its first turn or one as the work needs it is the briefing mode's
-(§app/team-briefing/mode). It never contradicts an instruction the main thread itself gave a
-member — a steer, a follow-up, or the message that started it — and never tells a member that work
-from the main thread is not its work. With the switch off its header and task say what they say
-today: never invent tasks, never reassign or cancel a teammate's assigned work, never tell a
-teammate its task was not assigned. Either way the main thread's steers and follow-ups to members
+With every new team briefed (§app.teams/briefing), the coordinator is the one that assigns. Its
+standing instructions tell it: before its first brief, read the objective, each file the objective
+tells it to read, any plan or agreed list it was given, and `team_roster`; then look in the project
+only for what the briefs need — the files each part touches, where parts meet, how the work is
+checked. It asks the chat with `team_ask` when a fact, limit or decision is missing or two conflict,
+neither what it read nor the project settles it, and it changes what a member does; or when the
+objective needs work no member can take. It never guesses one of these, and holds only the members
+whose work depends on the answer. It then briefs: with All at once (the default), every member whose
+brief is still owed gets it with `team_steer` so the team starts together, and only a member held
+for an answer waits, to be briefed when the answer comes; with One at a time
+(§app/team-briefing/mode), the first member who can start gets its brief, then the next when the
+work needs it (a report or a question can be what makes it needed), and no member is left waiting
+once its work can start. A brief says the task and what done looks like, the files and interfaces it
+shares and with whom, the conventions, how to verify it, what to report and to whom, and its place
+in the order. It is written from what the coordinator was given and found, keeping to each member's
+role and owned paths. It says: Copy every limit, decision and turned-down idea that bears on it
+under "From the chat:", word for word, never summarised. Keep what is marked as the user's marked
+that way, and mark nothing else as theirs. A file is named with
+the part to read rather than retyped; the brief is recorded as that member's assignment.
+
+The coordinator's first message to a member is its brief, which starts it; the coordinator's own
+first task adds nothing about writing briefs or never contradicting the chat (the standing lines
+say both once): it says to follow the briefing instructions above, end the turn, and that
+teammates' reports, questions and the chat's answers arrive as new messages; as they arrive it
+verifies results against assignments, decides what is next, keeps the team moving, reports
+milestones with `team_report`, and finishes with the team's outcome as its final answer. The split,
+the order and routine choices are the coordinator's to decide. It never contradicts an instruction
+the chat itself gave a member — a steer, a follow-up, or the message that started it — and never
+tells a member that work from the chat is not its work; it checks `team_roster` before telling a
+member what not to do, and directs a teammate only where its assignment leaves a gap or it is
+blocked. A member whose row says it waits for its brief has been given nothing yet: if the chat has
+started it, the coordinator continues from what the chat said instead of briefing over it.
+
+A legacy team recorded without briefing keeps the old header and task: never invent tasks, never
+reassign or cancel a teammate's assigned work, never tell a teammate its task was not assigned, and
+ask the operator with `team_ask` when the objective seems to need work nobody was given; its
+`team_add` keeps requiring a task per member. The main thread's steers and follow-ups to members
 are legitimate assignments, a successor's inherited instructions included, under one label: "Later
 instructions from the main thread (binding: part of <role>'s assignment[, including any inherited
-from <old role> (<ag_NN>)]; never tell <role> they are not its work), newest last". It checks
-`team_roster` before telling a member what not to do, directs a teammate only where it is blocked
-or its assignment leaves a gap, and asks the operator with `team_ask` when the objective seems to
-need work nobody was given.
+from <old role> (<ag_NN>)]; never tell <role> they are not its work), newest last".
+
+When the team builds a draft that has an agreed list (§tools.spec-agreed/division), its instructions
+also say to write down which member has each promise (the division) before anyone builds, then brief
+members, naming in each brief the
+promises it covers, that member's part and who has the rest, and treat the tasks the chat wrote as
+its own to divide: it may move work between members, keeps what the chat asked for, and tells the
+chat what it moved. What the chat itself sent a member stays that member's work, as above.
 
 ## §teams.defaults/handover — Successors, handover notes and retirement
 

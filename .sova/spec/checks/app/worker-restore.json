@@ -29,6 +29,131 @@
     ],
     "note": "Changed sentences only: the fork point names its login, and a fork folds when the login differs. fork-point.ts and session-bridge.ts are as at 6cda7e43c. Tests: login-failover.test.ts 'a copy made by someone on another login…'; bridge.test.ts fork tests. An older sentence, not changed here, disagrees with the code: a page's fork doesn't run in its source's process, so that seed finds no source and the history is sent whole. Reported before, not reworded. Tests ran on Linux at 38970a42a and passed."
   },
+  "§app.worker-restore/resume": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "d42c6a1b0fbbec2b4bfc3b65573f983eb893a3ec7ecfe8350473dd5b23c39b9c",
+    "wordsSha256": "4f97538ad0ebe4f3bbe23efc0c10df2e7ecd536b1ccf856d1795c8e1212fc3b9",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/transport.ts",
+        "state": "present",
+        "sha256": "d221562f1122921b36bbaf99d9501579aa8e43b2b058a0c3154fa957348acf84"
+      },
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "f31fd9d25c9d0ec8954caa2d7492aca2e7fea889f660796c2100c676ef6c005f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+      },
+      {
+        "path": "pi-config/extensions/subagents/claude-workers.test.ts",
+        "state": "present",
+        "sha256": "44e84d749c9745a056fe7656b4f47c92325d0f7061f330d22be8fd45cd9622ba"
+      },
+      {
+        "path": "pi-config/extensions/subagents/claude-workers.ts",
+        "state": "present",
+        "sha256": "a7c4e45198e15cb47aadce9655577bbc84fddd1c371fa25c79d6e5df5c752d0e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/registry.ts",
+        "state": "present",
+        "sha256": "498435b79e16ac9e8d4a1d737a8a78840e07442168618544037639d3e8e8b06e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/restore.test.ts",
+        "state": "present",
+        "sha256": "f1121df567db787ace35abd42828cbe14f15f06b7dffadbaeeead0584b794c9f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/restored.ts",
+        "state": "present",
+        "sha256": "c7de8db397a923dec3bcfa035c11880a1d648ed0508d1e7be06b4985ac84978f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/runner.ts",
+        "state": "present",
+        "sha256": "ccd6fd677042cc1b50e5357b3d5fe45b6e2716dbec8e70dcb67ff5f3717dbdcf"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "61b0735d24e8d968cb23f714d8d0ed62c44f3df54d87ee2bca1de62f4185ae65"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "fd78f648e354395e77e34dc78783fdf9b24112f1de5122da2008e6d3aa8215fd"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "652daefe294f4dbac0fcafe1803db68c1a2096306e4cec5600690d3adf48f9f2"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "6879295584a4976c0fba870c3c732b85c6e18a963068495ee7c08d78f20f447c"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/quiet-close-actions.test.ts",
+        "state": "present",
+        "sha256": "c23ee678089655e8ba35b83e827445c268ae66adcdae609cfa8bf5a7b4255bd6"
+      },
+      {
+        "path": "server/worker-restore.ts",
+        "state": "present",
+        "sha256": "822f1b475fdaee4cb01e9d7587b9e028d049ef9681b85089bb9089e8395b2a44"
+      },
+      {
+        "path": "server/worker-resume.ts",
+        "state": "present",
+        "sha256": "d07327f5ea0dd56f1ad29ff4076aa954def0567dc7b19ae06f3a108039d0773b"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      }
+    ],
+    "note": "At 68c573fd5 re-read subagents/index.ts/agreed-handout.ts, server/modes/engine.ts, server/worker-resume.ts, restore tests, teams.ts: a resumed worker gets parent's current plan/modes and spec block, agreed list/promises as draft stands, report path beside draft, starts idle with no prompt sent; 68 changes only T2 coordinator brief wording in teams.ts; matches."
+  },
   "§app.worker-restore/worker-record": {
     "by": "the user (Land)",
     "at": "2026-12-17T13:29:14.379Z",

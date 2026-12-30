@@ -331,8 +331,8 @@ has built (§app.requirements/conversation-drafts, /lock-in, /draft-specs, /draf
   standalone project) that holds the project, one file per conversation and project
   (`projects/<project id>/conversation-drafts/<session id>.json`), never in the draft folder: who
   the conversation is with, its title, its state, when the summary was shown and confirmed, and its
-  items. The items are the source of truth; the draft folder is rebuilt from the current spec and
-  them.
+  items. The items are the source of truth; the draft is rebuilt from the current spec and
+  them, and an agreed list, first wording or reports beside it stay.
 - **Agreeing is recording a decision.** Every decision the conversation records (`record_decision`,
   §app.baton/hand-off) becomes an item: `r1`, `r2`… in that conversation, with its statement, area,
   the person's words, who said it and when, and status `agreed`. It is **new** behaviour, or, when

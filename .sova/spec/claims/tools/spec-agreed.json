@@ -1,0 +1,801 @@
+{
+  "§tools.spec-agreed/check": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec-agreed/list",
+      "§tools.spec-agreed/first-wording",
+      "§tools.spec-agreed/division",
+      "§tools.spec-agreed/reports",
+      "§chat.worktrees/ready-to-land"
+    ],
+    "decisions": [
+      {
+        "id": "dec_85a7c2ac-3739-4b6c-acee-e2b1f4365763",
+        "at": "2026-12-23T15:36:29.289Z",
+        "statement": "The checking agent is one that neither built, coordinated nor wrote the promises.",
+        "reason": "Whoever wrote or built something reads their own meaning into it.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_419ddf54-5e10-4c3b-8f0f-bcc022de001c",
+        "at": "2026-12-23T17:49:53.954Z",
+        "statement": "The agent's own choice, not put to the user: the checking agent is one that neither built, coordinated nor wrote the promises.",
+        "reason": "Whoever wrote or built something reads their own meaning into it.",
+        "reasonBy": "spec-writer",
+        "supersedes": "dec_85a7c2ac-3739-4b6c-acee-e2b1f4365763",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_e5fff648-d3d5-4a58-bd86-4d263a9baae1",
+        "at": "2026-12-29T10:23:36.988Z",
+        "statement": "With spec mode on and an agreed list, Sova enforces that the end check has run before a branch can be marked done; unanswered differences never hold the mark, readiness or Land.",
+        "ask": "A rule for the chat, not a lock",
+        "chosenOption": "Enforce the check before the done mark; unanswered differences never block Land",
+        "basis": "stated",
+        "by": "user",
+        "reason": "With spec mode on, the check should be enforced to happen, while a user who skips answering the end check can still land the branch.",
+        "reasonBy": "user",
+        "recordedBy": "spec-writer"
+      }
+    ],
+    "code": [
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/spec/core/agreed.mjs",
+      "pi-config/extensions/spec/core/replies.mjs",
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "pi-config/extensions/mode/spec-guard.ts",
+      "server/merge-readiness.ts",
+      "server/done-check-gate.test.ts",
+      "server/end-review.ts",
+      "pi-config/extensions/mode/end-review.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "pi-config/extensions/spec/docs/MODE.md",
+      "server/modes/engine-hooks.test.ts"
+    ]
+  },
+  "§tools.spec-agreed/differences-card": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec-agreed/check",
+      "§chat.alignment/document",
+      "§tools.spec/align-agree",
+      "§tools.spec/decision-entries",
+      "§tools.spec-agreed/never-lands"
+    ],
+    "decisions": [
+      {
+        "id": "dec_50d78002-2eb9-4f95-be39-e9e618b8cde8",
+        "at": "2026-12-23T15:36:29.814Z",
+        "statement": "With align off, the differences come in the reply as numbered questions with lettered options.",
+        "reason": "The card belongs to align, and a second kind of card was ruled out.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_83928fa7-bcf0-4839-966b-5f3fc463e2bb",
+        "at": "2026-12-23T15:53:53.130Z",
+        "statement": "When there is a card it carries the whole report, and the reply only names it. With no card, the lists come in the reply.",
+        "reason": "The user should be able to read one place and decide.",
+        "reasonBy": "agent",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_922fa80c-9e93-498d-9bce-069dfe9b845a",
+        "ask": "Should a promise you agreed to keep its agreed mark after an unanswered difference has been written into it?",
+        "chosenOption": "Show the mark as older than the text",
+        "recommendation": "Show the mark as older than the text",
+        "rationale": "A promise carrying an unanswered difference should not look simply agreed.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-29T10:36:14.990Z",
+        "statement": "Show the mark as older than the text"
+      },
+      {
+        "id": "dec_f9f1e440-3127-4ccf-837c-9f1b688a24d0",
+        "at": "2026-12-29T21:53:58.290Z",
+        "statement": "Fix it and say so when it makes sense: before showing the differences card, the chat fixes any difference that only misses an agreed line and can simply be fixed, has the fix rechecked, says in its reply what was built and what it changed back, and shows on the card only differences that cannot be met, would cost something, or need the user choice between what was agreed and what was built.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "spec-writer"
+      }
+    ],
+    "code": [
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "server/merge-queue/scenarios-unanswered-difference.integration.test.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/spec-guard.ts",
+      "pi-config/extensions/mode/end-review.ts",
+      "server/end-review.ts",
+      "server/merge-readiness.ts",
+      "shared/mark-line.ts",
+      "pi-config/extensions/spec/core/open-difference.mjs",
+      "pi-config/extensions/spec/core/open-difference.d.mts",
+      "pi-config/extensions/spec/tests/open-difference.test.mjs",
+      "pi-config/extensions/spec/docs/MODE.md",
+      "src/lib/ready-mark.ts",
+      "src/lib/ready-mark.test.ts",
+      "server/projects/spec.ts",
+      "site/src/content/docs/modes/spec.md"
+    ]
+  },
+  "§tools.spec-agreed/division": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec-agreed/list",
+      "§tools.spec-agreed/handout",
+      "§app.teams/briefing",
+      "§teams.defaults/coordinator-assigns"
+    ],
+    "code": [
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/subagents/agreed-handout.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "server/settings-proof/receiver-subagents-teams.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_32126253-a2b0-44fc-b88b-824a642042f5",
+        "at": "2026-12-23T17:50:16.262Z",
+        "statement": "The agent's own choice, not put to the user: the coordinator may move work between members so that every promise has one, and tells the chat what it moved.",
+        "reason": "A promise nobody has would otherwise wait for the chat to rewrite its tasks.",
+        "reasonBy": "spec-writer",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      }
+    ]
+  },
+  "§tools.spec-agreed/every-spec-chat": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools/spec-agreed",
+      "§tools.spec/writing-on-demand"
+    ],
+    "decisions": [
+      {
+        "id": "dec_0ecb349a-7c97-4b39-9c48-8ff06e62e4b4",
+        "ask": "When this lands, should every chat with spec on use it, or only after you turn on a switch?",
+        "chosenOption": "Experimental switch, off by default",
+        "recommendation": "Experimental switch, off by default",
+        "rationale": "You can back out at once if it misbehaves, without needing a landing.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-23T15:27:02.909Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Experimental switch, off by default"
+      },
+      {
+        "id": "dec_123af143-ef58-4f10-90d6-e0b1733c8ced",
+        "ask": "When this lands, should every chat with spec on use it, or only after you turn on a switch?",
+        "chosenOption": "On for every spec chat",
+        "recommendation": "Experimental switch, off by default",
+        "rationale": "You can back out at once if it misbehaves, without needing a landing.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "agent",
+        "at": "2026-12-23T15:33:08.454Z",
+        "recordedByModel": "claude-opus-5-6",
+        "supersedes": "dec_0ecb349a-7c97-4b39-9c48-8ff06e62e4b4",
+        "statement": "On for every spec chat"
+      },
+      {
+        "id": "dec_4287381e-9f44-4713-90f8-7044b0818d00",
+        "at": "2026-12-23T15:36:25.394Z",
+        "statement": "A small change made by one chat is checked by that chat itself: a one-line list, no extra question, one line at the end.",
+        "reason": "A separate checking agent on every quick fix would make the list a chore.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_5eee16a3-c6fb-4d04-8769-59330a9bb4f6",
+        "at": "2026-12-23T15:36:25.887Z",
+        "statement": "Drafts begun without an agreed list are finished as before and never written up afterwards.",
+        "reason": "A list written after the fact would credit the user with choices they were never asked about.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_230be6bd-6ba0-4418-a603-1438f5043f5a",
+        "at": "2026-12-23T17:49:55.791Z",
+        "statement": "The agent's own choice, not put to the user: a small change made by one chat is checked by that chat itself: a one-line list, no extra question, one line at the end.",
+        "reason": "A separate checking agent on every quick fix would make the list a chore.",
+        "reasonBy": "spec-writer",
+        "supersedes": "dec_4287381e-9f44-4713-90f8-7044b0818d00",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_e15e556f-0e27-45bc-a8c2-c357ae31a425",
+        "at": "2026-12-23T17:49:57.357Z",
+        "statement": "The agent's own choice, not put to the user: drafts begun without an agreed list are finished as before and never written up afterwards.",
+        "reason": "A list written after the fact would credit the user with choices they were never asked about.",
+        "reasonBy": "spec-writer",
+        "supersedes": "dec_5eee16a3-c6fb-4d04-8769-59330a9bb4f6",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_a2254a34-c8f3-4912-82e9-c359db8fbf94",
+        "at": "2026-12-23T19:50:46.585Z",
+        "statement": "The agent's own choice, not put to the user: the spec_review tool's description, which chats with spec off carry too, says what a spec chat is told about differences.",
+        "reason": "A spec chat reads that text when it compares, and two texts that disagree misled the first real run.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      }
+    ],
+    "code": [
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/spec/WRITING.md",
+      "server/modes/engine.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "server/modes/engine-hooks.test.ts",
+      "pi-config/extensions/mode/spec-guard.ts",
+      "pi-config/extensions/mode/end-review.ts",
+      "pi-config/extensions/spec/docs/MODE.md",
+      "pi-config/extensions/spec/docs/CHANGELOG.md",
+      "site/src/content/docs/modes/spec.md",
+      "pi-config/extensions/mode/spec-guard.test.ts"
+    ]
+  },
+  "§tools.spec-agreed/first-wording": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec-agreed/list",
+      "§tools.spec-agreed/never-lands"
+    ],
+    "decisions": [
+      {
+        "id": "dec_efd08cfe-c455-407f-8ae4-abb70237e2ad",
+        "at": "2026-12-23T15:36:26.847Z",
+        "statement": "The two draft commands are named first-wording and reworded.",
+        "reason": "Each name says what it does, and neither reads like the existing diff command.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_42986d4a-2469-456e-803b-53aba76a49b8",
+        "at": "2026-12-23T15:36:27.361Z",
+        "statement": "The comparison also prints the user's reply behind each agreed line, and the user's messages no line cites.",
+        "reason": "In the first test a choice was marked accepted with no reply behind it, and nobody looked.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_ae143c82-20ef-4ccd-a853-bd8ce738c420",
+        "at": "2026-12-23T17:49:59.151Z",
+        "statement": "The agent's own choice, not put to the user: the comparison also prints the user's reply behind each agreed line, and the user's messages no line cites.",
+        "reason": "In the first test a choice was marked accepted with no reply behind it, and nobody looked.",
+        "reasonBy": "spec-writer",
+        "supersedes": "dec_42986d4a-2469-456e-803b-53aba76a49b8",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_fab94c0c-044b-4614-ba4c-b14d9c123fd4",
+        "at": "2026-12-23T18:23:45.817Z",
+        "statement": "The agent's own choice, made after a test run and not put to the user: the comparison shows every message of the user's that no line cites, also before the first cited one and with no list yet.",
+        "reason": "The opening request never showed, and a chat told to run it first saw nothing.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_c33923a4-3f3e-4de7-89d3-0a9ebbcd25bc",
+        "at": "2026-12-23T18:23:46.253Z",
+        "statement": "The agent's own choice, made after a test run and not put to the user: saving the first wording answers with the agreed list and a reminder to show it to the user before any code.",
+        "reason": "In the run, the chat went from writing the list to building without showing it.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T15:37Z",
+      "source": "pi-session:01a2a1df-fe56-72f0-bf7b-fb19c961fe47#fd062903"
+    },
+    "code": [
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/spec/core/agreed.mjs",
+      "pi-config/extensions/spec/core/agreed.d.mts",
+      "pi-config/extensions/spec/core/replies.mjs",
+      "pi-config/extensions/spec/DRAFTS.md",
+      "pi-config/extensions/spec/tests/agreed-list.test.mjs",
+      "pi-config/extensions/spec/tests/usage.test.mjs",
+      "pi-config/extensions/spec/tests/fixtures/handed-back.md"
+    ]
+  },
+  "§tools.spec-agreed/handout": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec-agreed/list",
+      "§chat.mode-menu/workers",
+      "§app.teams/briefing",
+      "§tools.spec/census-note",
+      "§tools.spec/draft-official",
+      "§app.worker-restore/resume",
+      "§chat.alignment/worker-handoff"
+    ],
+    "decisions": [
+      {
+        "id": "dec_026bfe9f-3920-49ba-b2bd-256d9b67f78a",
+        "at": "2026-12-23T15:36:27.842Z",
+        "statement": "A brief that names no promise is given every changed promise in full; nothing is ever shortened.",
+        "reason": "A missing promise costs more than extra reading, and naming the promises keeps a brief small.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_00037669-53c2-4e19-a98b-64f2fc70f45a",
+        "at": "2026-12-23T15:36:28.306Z",
+        "statement": "A running worker is told of a changed list or promise at its next tool call, with the new text.",
+        "reason": "It reaches the worker before more work is built on the old wording, without restarting it.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_0b2c9036-3595-469f-99c1-52e422f5c313",
+        "at": "2026-12-23T17:50:00.727Z",
+        "statement": "The agent's own choice, not put to the user: a brief that names no promise is given every changed promise in full; nothing is ever shortened.",
+        "reason": "A missing promise costs more than extra reading, and naming the promises keeps a brief small.",
+        "reasonBy": "spec-writer",
+        "supersedes": "dec_026bfe9f-3920-49ba-b2bd-256d9b67f78a",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_5849c63c-d407-4591-9cd1-2f9a9ee789c9",
+        "at": "2026-12-23T17:50:02.435Z",
+        "statement": "The agent's own choice, not put to the user: a running worker is told of a changed list or promise at its next tool call, with the new text.",
+        "reason": "It reaches the worker before more work is built on the old wording, without restarting it.",
+        "reasonBy": "spec-writer",
+        "supersedes": "dec_00037669-53c2-4e19-a98b-64f2fc70f45a",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_6e196739-47b9-4503-8a8e-7ed73d024c53",
+        "ask": "When a team's work trees hold two copies of the same draft, should a later change to the second copy also reach a running worker?",
+        "chosenOption": "Keep as built",
+        "recommendation": "Track each copy separately",
+        "rationale": "It is the one promise that is not fully met, and the promise says a worker is told of each change.",
+        "basis": "stated",
+        "reason": "The user works one worktree per branch at a time and hands work over by reusing the same worktree, never two active worktrees of the same branch.",
+        "recordedBy": "agent",
+        "at": "2026-12-29T10:27:42.936Z",
+        "statement": "Keep as built"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T15:37Z",
+      "source": "pi-session:01a2a1df-fe56-72f0-bf7b-fb19c961fe47#fd062903"
+    },
+    "code": [
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/mode/agreed-watch.ts",
+      "pi-config/extensions/spec/core/agreed.mjs",
+      "pi-config/extensions/spec/core/agreed.d.mts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/chat-worker.ts",
+      "pi-config/extensions/subagents/runner.ts",
+      "pi-config/extensions/mode/spec-worker.ts",
+      "server/modes/engine.ts",
+      "pi-config/extensions/subagents/agreed-handout.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/restore.test.ts",
+      "server/modes/engine-hooks.test.ts",
+      "pi-config/extensions/subagents/tests/agreed-tree.ts"
+    ]
+  },
+  "§tools.spec-agreed/list": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec-agreed/stop-and-ask",
+      "§chat.worktrees/land-own-word"
+    ],
+    "decisions": [
+      {
+        "id": "dec_0eaeb25f-166f-40ea-851c-5c554d23f1a0",
+        "at": "2026-12-23T15:36:26.368Z",
+        "statement": "After showing the list the chat carries on without waiting when the user has already said to build and nothing is waiting on them.",
+        "reason": "A second go-ahead for the same work adds a wait and tells the chat nothing new.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_23f43e04-bfa6-493d-a08c-d7fc5b72c342",
+        "at": "2026-12-23T17:50:03.929Z",
+        "statement": "The agent's own choice, not put to the user: after showing the list the chat carries on without waiting when the user has already said to build and nothing is waiting on them.",
+        "reason": "A second go-ahead for the same work adds a wait and tells the chat nothing new.",
+        "reasonBy": "spec-writer",
+        "supersedes": "dec_0eaeb25f-166f-40ea-851c-5c554d23f1a0",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_8a9198f7-2ba9-4465-a20c-c33558a4c2b7",
+        "at": "2026-12-23T18:23:44.941Z",
+        "statement": "The agent's own choice, made after a test run and not put to the user: words that hand a choice back accept nothing, and taking the recommendations by name accepts those that were shown.",
+        "reason": "In the run, a choice the user handed back was listed as accepting six recommendations.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_3340bbee-ba4c-4856-a049-c11bd80c603f",
+        "at": "2026-12-23T18:23:45.377Z",
+        "statement": "The agent's own choice, made after a test run and not put to the user: the list starts with what the user asked for, a line for each point they said mattered.",
+        "reason": "In the run, the list held only answers to questions, and the opening request had no line.",
+        "reasonBy": "agent",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T15:37Z",
+      "source": "pi-session:01a2a1df-fe56-72f0-bf7b-fb19c961fe47#fd062903"
+    },
+    "code": [
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/spec/core/agreed.mjs",
+      "pi-config/extensions/spec/core/agreed.d.mts",
+      "pi-config/extensions/spec/core/replies.mjs",
+      "pi-config/extensions/spec/tests/agreed-list.test.mjs",
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "pi-config/extensions/spec/tests/fixtures/handed-back.md"
+    ]
+  },
+  "§tools.spec-agreed/never-lands": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec/land",
+      "§chat.worktrees/landing-specs",
+      "§chat.worktrees/ready-to-land",
+      "§app.merge-queue/after-approval",
+      "§chat.worktrees/drafts-safety-net"
+    ],
+    "decisions": [
+      {
+        "id": "dec_105661d5-d389-4b47-b236-890d0addf13c",
+        "at": "2026-12-23T15:36:30.795Z",
+        "statement": "The list and the first wording are kept out of Git by an ignore file in the draft's own folder.",
+        "reason": "Uncommitted files would otherwise keep a branch from reading ready to land.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_c4dfcdbe-c246-43a8-90c3-f8fcdf61b89c",
+        "at": "2026-12-23T16:34:51.660Z",
+        "statement": "Making a draft also writes the ignore file that keeps its agreed list and first wording out of Git.",
+        "reason": "No landing code changes, and no chat has to remember a command.",
+        "reasonBy": "agent",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "supersedes": "dec_105661d5-d389-4b47-b236-890d0addf13c"
+      },
+      {
+        "id": "dec_49ba077f-d793-4fd2-b80a-c0c7af32c141",
+        "at": "2026-12-23T16:40:49.303Z",
+        "statement": "Only saving the first wording writes the ignore file that keeps the agreed list and the first wording out of Git; making a draft writes none.",
+        "reason": "An ignore file written with every draft leaves an empty-looking folder behind when Git deletes a tracked draft, which changes drafts that have no list.",
+        "reasonBy": "agent",
+        "basis": "delegated",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "decidedByModel": "claude-opus-5-6",
+        "supersedes": "dec_c4dfcdbe-c246-43a8-90c3-f8fcdf61b89c"
+      },
+      {
+        "id": "dec_b1efe7fa-e2c9-4462-bfa4-cc3357fd40ee",
+        "at": "2026-12-23T17:50:05.495Z",
+        "statement": "The agent's own choice, not put to the user: only saving the first wording writes the ignore file that keeps the agreed list and the first wording out of Git; making a draft writes none.",
+        "reason": "An ignore file written with every draft leaves an empty-looking folder behind when Git deletes a tracked draft, which changes drafts that have no list.",
+        "reasonBy": "agent",
+        "supersedes": "dec_49ba077f-d793-4fd2-b80a-c0c7af32c141",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_679aa595-c806-436d-ad62-1ac2c03738f1",
+        "ask": "Should Sova itself stop a branch from landing until you've answered the differences card, or should only the chat hold back from calling it done?",
+        "chosenOption": "Only the chat holds back",
+        "recommendation": "Only the chat holds back",
+        "rationale": "A hard stop is what blocked landing last week.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "by": "user",
+        "reason": "The card is offered but can be safely ignored; the branch can land, and the updated specs land with it.",
+        "recordedBy": "agent",
+        "at": "2026-12-23T19:43:09.538Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Only the chat holds back"
+      },
+      {
+        "id": "dec_ae329985-999c-4238-a8ac-8258e2f393df",
+        "at": "2026-12-29T10:23:32.602Z",
+        "statement": "The agreed list, first wording and reports never count as uncommitted files in any project.",
+        "ask": "The agreed list looking like an unsaved change",
+        "chosenOption": "Make the list never count",
+        "basis": "stated",
+        "by": "user",
+        "reason": "Spec mode must work the same for every project, not only the Sova project.",
+        "reasonBy": "user",
+        "recordedBy": "spec-writer"
+      }
+    ],
+    "code": [
+      "pi-config/extensions/worktrees/draft-files.ts",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/spec/core/layout.d.mts",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/spec/core/sova-spec.mjs",
+      "pi-config/extensions/worktrees/spec.ts",
+      "pi-config/extensions/worktrees/set-aside.ts",
+      "pi-config/extensions/worktrees/safety-net.ts",
+      "server/spec-drafts-state.ts",
+      "server/merge-queue/landed-drafts.ts",
+      "server/merge-queue/run.ts",
+      "server/draft-carry.ts",
+      "server/spec-draft-writer.ts",
+      "pi-config/extensions/spec/tests/agreed-list.test.mjs",
+      "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
+      "pi-config/extensions/worktrees/set-aside.test.ts",
+      "pi-config/extensions/worktrees/safety-net.test.ts",
+      "server/spec-drafts-state.test.ts",
+      "server/conversation-draft.test.ts",
+      "server/worktree-leftovers-drafts.test.ts",
+      "server/merge-queue/drafts-out.test.ts",
+      "server/merge-queue/scenarios-approval.integration.test.ts",
+      "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
+      "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
+      "server/merge-queue/scenarios-unanswered-difference.integration.test.ts",
+      "pi-config/extensions/spec/core/porcelain.mjs",
+      "pi-config/extensions/spec/core/porcelain.d.mts",
+      "server/porcelain.test.ts",
+      "pi-config/extensions/spec/core/agreed.mjs",
+      "pi-config/extensions/mode/spec-guard.ts",
+      "server/merge-readiness.ts",
+      "server/worktrees.ts",
+      "server/merge-queue/queue.ts",
+      "server/merge-queue/publish.ts",
+      "server/merge-queue/land.ts",
+      "server/merge-queue/setup-map.ts",
+      "server/project-worktrees.ts",
+      "server/worktree-leftovers.ts",
+      "server/spec-observations.ts",
+      "server/project-services/leftovers.ts",
+      "server/project-services/deploy.ts",
+      "server/projects/runtime-routes.ts",
+      "server/session-offers.ts",
+      "server/session-unlanded.ts",
+      "server/workspace-git.ts",
+      "server/chat-runtime/generations.ts",
+      "server/updates/manager.ts",
+      "server/updates/runner.ts",
+      "server/mesh/build-id.ts",
+      "pi-config/extensions/worktrees/index.ts",
+      "pi-config/extensions/worktrees/git.ts",
+      "server/merge-queue/testing/committed-drafts.test.helper.ts",
+      "server/done-check-gate.test.ts"
+    ]
+  },
+  "§tools.spec-agreed/reports": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec-agreed/handout"
+    ],
+    "decisions": [
+      {
+        "id": "dec_3cc77755-8840-4eb6-938b-3333151cd9b2",
+        "at": "2026-12-23T15:36:30.305Z",
+        "statement": "Reports are one file per worker in the chat's shared folder, with a heading per promise.",
+        "reason": "Every worker can write there, and a heading per promise lets shared promises be gathered.",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6",
+        "reasonBy": "spec-writer"
+      },
+      {
+        "id": "dec_60868335-f57d-46f2-8e25-d33e3371fec2",
+        "at": "2026-12-23T17:50:07.138Z",
+        "statement": "The agent's own choice, not put to the user: reports are kept in the chat's shared folder, not beside the draft.",
+        "reason": "Every worker can write there.",
+        "reasonBy": "spec-writer",
+        "supersedes": "dec_3cc77755-8840-4eb6-938b-3333151cd9b2",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_c8e7c6ec-2d2c-4268-85f2-d1fb18184a0a",
+        "at": "2026-12-23T17:50:09.117Z",
+        "statement": "One report file per worker, with a heading per promise.",
+        "reason": "A heading per promise lets the reports for a shared promise be gathered.",
+        "reasonBy": "spec-writer",
+        "basis": "delegated",
+        "decidedByModel": "claude-opus-5-6",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_15ddbb7b-8182-4572-ac79-99d88a291a22",
+        "at": "2026-12-29T10:11:55.506Z",
+        "statement": "Worker reports, the division and the check's report are kept beside the draft, in the draft folder's `reports/` directory.",
+        "ask": "Where worker reports are kept",
+        "chosenOption": "Reports beside the draft",
+        "basis": "stated",
+        "by": "user",
+        "reason": "Workers can be given write access beside the draft, and reports must travel with a branch handed to a fresh session.",
+        "reasonBy": "user",
+        "recordedBy": "spec-writer",
+        "supersedes": "dec_60868335-f57d-46f2-8e25-d33e3371fec2"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T15:37Z",
+      "source": "pi-session:01a2a1df-fe56-72f0-bf7b-fb19c961fe47#fd062903"
+    },
+    "code": [
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/agreed-handout.test.ts",
+      "pi-config/extensions/sandbox/tests/shared-folder.unit.test.ts",
+      "pi-config/extensions/mode/agreed-watch.ts",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/spec/core/layout.d.mts",
+      "pi-config/extensions/spec/core/agreed.mjs",
+      "pi-config/extensions/spec/core/agreed.d.mts",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/worktrees/draft-files.ts",
+      "pi-config/extensions/worktrees/safety-net.ts",
+      "pi-config/extensions/worktrees/spec.ts",
+      "server/draft-carry.ts",
+      "server/spec-drafts-state.ts",
+      "server/spec-draft-writer.ts",
+      "pi-config/extensions/sandbox/shared-folder.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/restore.test.ts",
+      "pi-config/extensions/subagents/tests/agreed-tree.ts",
+      "server/modes/engine-hooks.test.ts",
+      "pi-config/extensions/spec/tests/agreed-list.test.mjs",
+      "pi-config/extensions/worktrees/safety-net.test.ts",
+      "pi-config/extensions/worktrees/set-aside.test.ts",
+      "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
+      "pi-config/extensions/subagents/teams.ts"
+    ]
+  },
+  "§tools.spec-agreed/stop-and-ask": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§tools.spec-agreed/list"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-23T15:37Z",
+      "source": "pi-session:01a2a1df-fe56-72f0-bf7b-fb19c961fe47#fd062903"
+    },
+    "code": [
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/subagents/agreed-handout.test.ts",
+      "pi-config/extensions/mode/spec-mode.test.ts"
+    ]
+  },
+  "§tools/spec-agreed": {
+    "kind": "surface",
+    "authority": "accepted",
+    "requires": [
+      "§tools/spec"
+    ],
+    "code": [
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/mode/prompt.ts",
+      "server/modes/engine.ts",
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/spec/core/agreed.mjs",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/mode/end-review.ts",
+      "pi-config/extensions/mode/spec-guard.ts",
+      "pi-config/extensions/spec/WRITING.md",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/teams.ts",
+      "site/src/content/docs/modes/spec.md",
+      "pi-config/extensions/spec/docs/MODE.md"
+    ],
+    "decisions": [
+      {
+        "id": "dec_c82591e3-cd86-4f59-b26f-3978bd5ea8f9",
+        "at": "2026-12-29T10:44:07.341Z",
+        "statement": "Leave those chats out for now",
+        "ask": "Should chats whose tools run on another computer get the agreed list and end check now, or be left out for now?",
+        "chosenOption": "Leave those chats out for now",
+        "basis": "stated",
+        "by": "user",
+        "reason": "Including them would mean forwarding all tools to another computer, not only the spec ones, which belongs in its own separate session.",
+        "reasonBy": "user",
+        "recommendation": "Leave those chats out for now",
+        "rationale": "It keeps today's promise about those machines and can be its own change later.",
+        "recordedBy": "spec-writer"
+      }
+    ]
+  }
+}

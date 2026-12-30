@@ -22,7 +22,10 @@
       "pi-config/extensions/mode/modes.test.ts",
       "pi-config/extensions/subagents/policy.ts",
       "pi-config/extensions/subagents/index.test.ts",
-      "server/modes/engine-rules.test.ts"
+      "server/modes/engine-rules.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/teams.test.ts"
     ],
     "evidence": "unreviewed",
     "kind": "behavior",
@@ -871,12 +874,61 @@
       "pi-config/extensions/mode/prompt.ts",
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/slim.ts",
-      "pi-config/extensions/mode/modes.test.ts"
+      "pi-config/extensions/mode/modes.test.ts",
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/mode/align-settings.test.ts",
+      "pi-config/extensions/mode/create-mode.test.ts",
+      "server/modes/engine-hooks.test.ts",
+      "server/modes/engine-rules.test.ts",
+      "server/modes/engine-review.test.ts",
+      "server/modes/tests/fixtures/align-flag-off-master.json",
+      "server/settings-proof/receiver-mode-prompt.test.ts",
+      "server/settings-proof/receiver-subagents-index.test.ts",
+      "server/settings-proof/receiver-subagents-teams.test.ts",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/restore.test.ts",
+      "pi-config/extensions/subagents/agreed-handout.test.ts",
+      "shared/settings/general.ts"
     ],
     "evidence": "unreviewed",
     "kind": "behavior",
     "requires": [
-      "§app/teams"
+      "§app/teams",
+      "§app.teams/objective"
+    ],
+    "decisions": [
+      {
+        "id": "dec_05925ea6-dd07-4327-9834-cada13273c28",
+        "ask": "In a team building from an agreed list, should the coordinator always divide the promises and write the briefs, even when Team briefing is off?",
+        "at": "2026-12-29T10:14:35.766Z",
+        "recordedBy": "agent",
+        "basis": "stated",
+        "reason": "Team briefing on, all at once is to become Sova's default mode with its experimental flag removed, so agreed teams always have the coordinator divide and brief.",
+        "recommendation": "Coordinator always divides",
+        "rationale": "You asked the coordinator to divide agreed work, and your own setting is on.",
+        "chosenOption": "Coordinator always divides",
+        "statement": "Coordinator always divides"
+      },
+      {
+        "id": "dec_11ad2124-5b67-404d-8b13-1c515c18b5f5",
+        "at": "2026-12-29T11:03:15.247Z",
+        "statement": "The agent's own choice, not put to the user: the team-start instructions tell the chat what the objective must hold and reach every main chat, and the /team message adds that line too.",
+        "ask": "Where should the team-start objective instructions reach, and should the /team message carry them?",
+        "chosenOption": "Every main chat, added once, and one unconditional line in the /team message",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_3d13bc4f-d953-4522-9753-1131447a68e5",
+        "at": "2026-12-30T00:29:53.656Z",
+        "statement": "The chat copies the user's decisions and limits word for word under \"The user said:\", keeping anything it adds or assumes outside it, and adds what applies: findings, attempts, what was turned down and why, open questions and who decides.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "spec-writer"
+      }
     ]
   },
   "§chat.mode-menu/terminal": {
@@ -969,7 +1021,8 @@
       "§chat.worktrees/worktree-config",
       "§app.worker-restore/resume",
       "§app.subagents-pane/transcript-view",
-      "§chat.create-mode/delegate-parity"
+      "§chat.create-mode/delegate-parity",
+      "§tools.spec-agreed/handout"
     ],
     "authority": "accepted",
     "evidence": "reviewed",
@@ -1005,7 +1058,14 @@
       "pi-config/extensions/mode/align.ts",
       "server/modes/engine-hooks.test.ts",
       "server/harness/pi/modes-project-tools-worker.ts",
-      "server/modes/extension-modes.integration.test.ts"
+      "server/modes/extension-modes.integration.test.ts",
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/mode/align.test.ts",
+      "pi-config/extensions/subagents/agreed-handout.test.ts",
+      "server/modes/tests/fixtures/align-flag-off-master.json",
+      "server/modes/engine-review.test.ts",
+      "server/settings-proof/handoff-worker.test.helper.ts",
+      "server/settings-proof/experimental-teams.integration.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

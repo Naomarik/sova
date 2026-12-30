@@ -1,18 +1,33 @@
 {
   "§site.docs/align": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "85bc49b95896b9a84e25ec5a86bae8a8af58c986c2f8b776c52782c97bce53dc",
-    "wordsSha256": "a7247b195dfd36a40654365295cda403d656e1e109f33d36a7357a300a976d0d",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "96af0b2be9e64e17a71a954f0a715c0134299638f4dd8acb2107cc6869792856",
+    "wordsSha256": "d9c53ff59f193156af599c5cb6853a53ca005abe7b3eb10639772c6e5d26f4cc",
     "files": [
+      {
+        "path": "agents/modes/align/overview.md",
+        "state": "present",
+        "sha256": "665c9da901e7d69926647429bce5b56ecdf45a015f0dcac556516884d859cc6f"
+      },
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "d3eda961f05fe45daaf7356a77b3100ce8da65d67b26d45e661a8b480f1a5fe3"
+      },
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "f31fd9d25c9d0ec8954caa2d7492aca2e7fea889f660796c2100c676ef6c005f"
+      },
       {
         "path": "site/src/content/docs/modes/align/index.md",
         "state": "present",
-        "sha256": "1c9e7d84f292bf3a05a93a2b8055a102af91ad8e2fd518bf7ac317222e0af569"
+        "sha256": "52b6d0834273c1f6ce46a23d003964d87587fc14b792aaa20d5f3c92da3848d3"
       }
     ],
-    "note": "Compared the public Align guide with follow-up export, explicit delegation, response model attribution and acceptance without inferring a choice reason. Reviewed wording directly, not by replay. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "At fda4e01dd re-read site/src/content/docs/modes/align/index.md, agents/modes/align/overview.md, mode/README.md hand-off section and subagents README: docs still describe standard plan hand-off, coordinator whole card, standalone shortened card with turned-down and member lines; fda updated mode/README wording (checks built work first, fixes only after check, caps 1,500/180); align code/tests unchanged; matches."
   },
   "§site.docs/automation-files": {
     "by": "the user (Land)",
@@ -166,18 +181,43 @@
   },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "9b97bf018859164e056a24e0ba5b1a3fb7e1d2617f32775dd97db42841a458a1",
-    "wordsSha256": "c659409d776e564c7a2666d2b4e244975d3dd0d692fd986fd421b735f3e48bcf",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "7ee22179238eeac74beea4c4541eacaf471c569265fa6cc0daed9ee1ded30cc2",
+    "wordsSha256": "622f0562db92b1581353131cb71d05913f66f6d3d0b42085ee60bc2eaac58759",
     "files": [
+      {
+        "path": "agents/modes/spec/overview.md",
+        "state": "present",
+        "sha256": "4e13d35bf6494104b40cf1ed9c3943f5e81ae3fc42208a77827c58c915af889f"
+      },
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
+        "state": "present",
+        "sha256": "91c75eb5fad151a10d08b50e41003d73404d57f1d83f17a4abceb1de39862889"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/MODE.md",
+        "state": "present",
+        "sha256": "3805a7a965399fa631faed2ded492f46c01a8e971508a77a8c9c237b832fb364"
+      },
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
+        "sha256": "25755b53c256f918a4c8865eeb8756813587076c4db6dcd2ace7a10ba1176587"
+      },
+      {
+        "path": "site/src/content/docs/worktrees-and-changes.md",
+        "state": "present",
+        "sha256": "2be9b6d9ebcb9ac50c2fa067d1da1b4bacd96969c64e9ad34c01bb8905386b17"
       }
     ],
-    "note": "Compared the public Spec guide with default and history reads, lookup by test or tradeoff, and the authored decision fields. Reviewed wording directly, not by replay. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "At 68c573fd5 re-read site/src/content/docs/modes/spec.md, MODE.md, CHANGELOG.md, agents/modes/spec/overview.md, AGREED.md, prompt.ts, spec-mode/modes tests: site page keeps takeover-check line, 'Only after the check has reported', 'Not simple, so on the card' definition, non-fixer recheck/update check report and End review on/off behavior; 68 updates the page's team-briefing brief line to copying every limit, decision and turned-down idea under 'From the chat:' word for word never summarised and adds the branch CHANGELOG entry; matches."
   },
   "§site.docs/subagent-profiles": {
     "by": "the user (Land)",
@@ -193,5 +233,45 @@
       }
     ],
     "note": "Read and compared at f1b62996c. Read the whole page: Reset to Defaults in Settings and in the mode menu, what it leaves, and which Claude plans plan on Fable. The built site was not opened by me."
+  },
+  "§site.docs/teams": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "8ee4fc54d295ddc5790feec666f18ccf2ab794cbd98e91d4a1ca0be34079dad6",
+    "wordsSha256": "1fce00bfe69b38c645c151517ae7fb2626d5746cc14096e088970984da963ff1",
+    "files": [
+      {
+        "path": "agents/extensions/subagents/overview.md",
+        "state": "present",
+        "sha256": "72a230c1c7ac88ce51269349f415e3c588f8b92350e26ea692ccd4071fc78535"
+      },
+      {
+        "path": "pi-config/docs/native-teams.md",
+        "state": "present",
+        "sha256": "8d15a095427a1f6ac75b5dfffa236dbab27340b62051ff74b350d22e93617d4c"
+      },
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "d3eda961f05fe45daaf7356a77b3100ce8da65d67b26d45e661a8b480f1a5fe3"
+      },
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "f31fd9d25c9d0ec8954caa2d7492aca2e7fea889f660796c2100c676ef6c005f"
+      },
+      {
+        "path": "site/src/content/docs/index.md",
+        "state": "present",
+        "sha256": "b3f5030ebc3c72582313086e16bf659d12363663d8b182082fbd0f5d4c483e5d"
+      },
+      {
+        "path": "site/src/content/docs/teams.md",
+        "state": "present",
+        "sha256": "1619e28dc5a4f51bc433a26bf4895c642e03b97690121291ad8fc389021af6a2"
+      }
+    ],
+    "note": "At 68c573fd5 re-read site/src/content/docs/teams.md, agents/extensions/subagents/overview.md, subagents README, native-teams.md, mode/README.md, prompt.ts T1, teams.ts T2: docs state standard coordinator briefing, role-only vs prompted members, agreed-list division/tasks, and now the objective bullet copies your decisions and limits word for word under The user said: keeping additions outside, and each brief copies every limit, decision and turned-down idea under From the chat: word for word never summarised with user marks kept and nothing else marked as yours; draft matches; matches."
   }
 }

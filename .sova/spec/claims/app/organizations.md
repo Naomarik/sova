@@ -513,6 +513,13 @@ It shows the project's current promises with their labels and checked marks, whe
 since each check, the decisions that shaped them with each one's basis, who decided, who recorded
 it, when, the reason when one was supplied and what it supersedes, the tests named for them with
 each observed result at the revision it ran at, and the changes and exceptions the records carry.
+A promise whose record carries `agreed` shows who agreed and when; when its words contain the fixed
+open-difference sentence pattern "It was agreed that <what was agreed>; this is not settled yet."
+word for word, with whitespace between words collapsed across single newlines and indentation (not
+blank lines; `\s+` within the sentence, <what was agreed> in one sentence;
+§tools.spec-agreed/differences-card), that
+mark is shown as older than the text, never as simply agreeing with it, and only for that fixed
+sentence pattern, never for other wording.
 For code movement the page compares the files the check recorded with the project's revision read
 for the page, never the working tree. It compares SHA-256 digests against the exact bytes of the
 blobs at that revision, read in batches, and supports older checks that kept Git object ids.

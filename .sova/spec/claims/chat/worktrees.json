@@ -228,7 +228,11 @@
       "server/merge-queue/queue.ts",
       "server/merge-queue/publish.ts",
       "pi-config/extensions/worktrees/index.ts",
-      "server/merge-queue/scenarios-committed-drafts.integration.test.ts"
+      "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
+      "pi-config/extensions/worktrees/draft-files.ts",
+      "pi-config/extensions/spec/core/porcelain.mjs",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/worktrees/set-aside.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -434,7 +438,8 @@
       "§tools.spec/land",
       "§chat.merge-queue/requests",
       "§chat.merge-queue/answers",
-      "§app.merge-queue/standing-approval"
+      "§app.merge-queue/standing-approval",
+      "§tools.spec-agreed/never-lands"
     ],
     "code": [
       "server/ready-to-land.ts",
@@ -447,7 +452,12 @@
       "src/lib/ready-mark.ts",
       "src/lib/worktrees.ts",
       "server/docs-preview.integration.test.ts",
-      "pi-config/extensions/worktrees/own-drafts.ts"
+      "pi-config/extensions/worktrees/own-drafts.ts",
+      "pi-config/extensions/worktrees/draft-files.ts",
+      "server/spec-drafts-state.test.ts",
+      "pi-config/extensions/mode/end-review.ts",
+      "server/end-review.ts",
+      "server/merge-readiness.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -874,6 +884,7 @@
       "server/ready-to-land.mark.test.ts",
       "src/lib/ready-mark.ts",
       "src/lib/ready-mark.test.ts",
+      "shared/mark-line.ts",
       "pi-config/extensions/worktrees/mark.ts",
       "shared/commands/sessions.ts",
       "shared/commands-ids.json",
@@ -881,7 +892,21 @@
       "src/lib/merge-queue.ts",
       "server/merge-queue/served.ts",
       "server/merge-queue/served.test.ts",
-      "server/ready-ask.marks.test.ts"
+      "server/ready-ask.marks.test.ts",
+      "server/done-check-gate.test.ts",
+      "server/merge-queue/scenarios-unanswered-difference.integration.test.ts",
+      "src/components/WorktreesModal.tsx",
+      "src/lib/ready-mark-row.test.ts",
+      "pi-config/extensions/mode/end-review.ts",
+      "server/end-review.ts",
+      "pi-config/extensions/spec/core/open-difference.mjs",
+      "pi-config/extensions/spec/core/open-difference.d.mts",
+      "pi-config/extensions/spec/tests/open-difference.test.mjs",
+      "pi-config/extensions/spec/core/agreed.mjs",
+      "server/worktrees.ts",
+      "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
+      "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
+      "pi-config/extensions/spec/core/porcelain.mjs"
     ],
     "requires": [
       "§chat.worktrees/readiness",
@@ -900,7 +925,29 @@
       "by": "user",
       "at": "2026-12-03T23:24Z",
       "source": "pi-session:168a6e48-05af-44b9-bef9-82431af22a57#82e7a7e2"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_2ce3db67-2e50-49fa-ad73-5b114272de22",
+        "ask": "When you leave a difference unanswered, should the branch's row also say its chat has open questions on other work?",
+        "chosenOption": "Drop 'on other work'",
+        "recommendation": "Drop 'on other work'",
+        "rationale": "The row can otherwise describe the card's own questions as other work.",
+        "basis": "stated",
+        "reason": "The differences card stays open until it is fully answered, so its open questions are this work's questions, not other work.",
+        "recordedBy": "agent",
+        "at": "2026-12-29T10:38:16.208Z",
+        "statement": "Drop 'on other work'"
+      },
+      {
+        "id": "dec_446e2e87-8e04-4659-8bef-fc0a2f63a41b",
+        "at": "2026-12-29T13:03:27.095Z",
+        "statement": "The mark's line reads 'checked; N differences not settled' (1 difference not settled), N counting every open difference on the card.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§chat.worktrees/retirement": {
     "kind": "behavior",

@@ -271,6 +271,42 @@ places is a count that disagrees in one of them.
   **Updates**, staged and written by the dialog's Save Changes (§app.settings-dialog/save-bar);
   Check Now and the upgrade run at once.
 
+## §app.settings-dialog/end-review — End review: a normal per-computer setting, on by default
+
+**End review** is a normal switch on the Settings page, not in Experimental, kept on this computer
+and **on by default**. Its hint says: "An independent worker checks the result against what you
+agreed before the branch is marked done, and shows you a card of differences." It covers only the
+end check and its differences card (§tools.spec-agreed/check, §tools.spec-agreed/differences-card);
+the agreed list, first wording, worker hand-out of the list and promises, division and worker reports
+still run when it is off (§tools/spec-agreed).
+
+It is saved per computer in the agent dir, like **How the coordinator briefs**
+(§app.team-briefing/mode), in a normal settings file this feature owns (`<agent dir>/end-review.json`,
+one module doing the parse and write, `{ "version": 1, "on": boolean }`). A missing, old, unreadable or
+unknown-version file reads as **on**; only a stored off turns it off. It is not synced, and a change is
+read at the next done mark, end check or card use and by the chat's next hand-over, so it applies at
+once without a restart.
+
+- **On**: the end check and differences card run as written in §tools.spec-agreed/check and
+  §tools.spec-agreed/differences-card: Sova requires a non-empty `reports/check.md` before the done mark
+  only when spec mode is on and the branch's work tree carries a draft holding both `agreed.md` and
+  `first-wording/`, not yet official; the chat waits for the card's answers and landing is never held
+  for it.
+- **Off**: Sova's done-mark gate requires no `reports/check.md` (readiness, the merge queue and Land
+  read none), and the chat is not told to run the end check or show a differences card: no end checker
+  runs, no check report is required and no card is made. The chat compares affected promises with the
+  code through the normal `spec_review` path as spec mode does today (§app.spec-lookup/spec-tool,
+  §tools.spec/mode-reading). The agreed list, first wording, worker hand-out of the list and promises,
+  division and worker reports still run; the writing procedure and `AGREED.md` hand-over still runs,
+  including this End-review-off notice; the agreed-list paragraph the chat gets keeps its agreed-list
+  steps, including the read instruction beginning "Before code for a behavior change, or before
+  checking or finishing work that has an agreed list, read ..." (naming `$core/../AGREED.md`), and
+  "A small change is one line" (the check line alone is left out; each chat paragraph sits within
+  the 180-word cap; raise a cap before dropping a word that carries a rule).
+- **Also off or not applying**: with spec mode off, or with no draft holding both an agreed list and
+  its first wording (a draft begun without them, a documentation-only draft, work exempt from drafts),
+  it is the same as off: no check report is required and no end check or card runs.
+
 ## §app.settings-dialog/models — Models
 
 The second tab, and the one that is not about this browser at all. The policy behind this screen
@@ -1267,22 +1303,19 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
   (§app.settings-dialog/alignment); Save Changes writes the review switch to Sova's settings and the
   eagerness, style and visuals to `mode-align.json`, each a write of its own, and the status line names the form
   "Alignment" whichever of the two failed.
-- **Experimental** stages its switches, **Antigravity (Google)** (§app.antigravity-provider/switch,
-  §design.copy-deck/settings-experimental), **Team briefing** with, while it is on, **How the
-  coordinator briefs** (§app.team-briefing/switch, §app.team-briefing/mode), and **Hand a chat's plan to
-  its workers** (§chat.alignment/worker-handoff), with the footer like the other forms
-  (§app.settings-dialog/experimental). Save Changes writes Antigravity to Sova's settings,
-  the team briefing pair to the extension's own file at the agent dir root
-  (`team-briefing.json`) and the plan switch to its own file beside it
-  (`<agent dir>/align-worker-card.json`). A team briefing file that can't be read refuses the whole
-  save before anything is written; the plan switch's file is written last and independently, so one it
-  refuses (the user's, malformed) is left as it is while everything else in that save — Antigravity and
-  the team briefing included — is written, and the form's banner says what was written by quoting the
-  answer's `partial` sentence. Its earlier switches are gone: **Slim tools**, because every main chat Sova
-  hosts now gets the slim tool forms (§app.settings-dialog/slim-tools), and **Sova runs chat modes**,
-  because Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial review moved to
-  Alignment; the Claude Code provider is no switch there, it is always on
-  (§app.claude-code-provider/always-on).
+- **Experimental** stages its one switch, **Antigravity (Google)** (§app.antigravity-provider/switch,
+  §design.copy-deck/settings-experimental), with the footer like the other forms
+  (§app.settings-dialog/experimental). Save Changes writes Antigravity to Sova's settings. Its
+  earlier switches are gone: **Slim tools**, because every main chat Sova hosts now gets the slim tool
+  forms (§app.settings-dialog/slim-tools); **Sova runs chat modes**, because Sova runs every chat's
+  modes (§chat.mode-menu/sova-runs-modes); **Team briefing** and **Hand a chat's plan to its
+  workers**, because both behaviours are standard now (§app/team-briefing,
+  §chat.alignment/worker-handoff); and Adversarial review moved to Alignment, while the Claude Code
+  provider is no switch there, it is always on (§app.claude-code-provider/always-on). Team briefing
+  keeps one normal setting, **How the coordinator briefs**, on a normal settings screen (not
+  Experimental), staged with that screen's form (§app.team-briefing/mode). No save writes the old
+  `team-briefing.json` or `align-worker-card.json`; an old page's save naming the retired keys is
+  answered without an error, those keys dropped.
 - **Merge Queue saves on its own** (§app.merge-queue/settings-save): its project-file changes are a
   commit on the project's target with a confirm of their own, and its models save as they are
   picked. Save Changes never writes them, but its gathered project-file changes join the close-hold
@@ -1295,45 +1328,44 @@ reads "Save them on their tab, or discard them and close."
   Tag All Sessions and Stop Tagging, and Phone Notifications' Enable on This Device, Turn Off on
   This Device, Remove and Send Test.
 
-## §app.settings-dialog/experimental — Experimental's switches stage with the footer
+## §app.settings-dialog/experimental — Experimental's switch stages with the footer
 
 Settings → Experimental holds the unfinished features, each off until it is turned on, under one
-intro line, in one section **Features**: **Antigravity (Google)** (§app.antigravity-provider/switch),
-**Team briefing** with, while it is on, **How the coordinator briefs** drawn as round choice cards:
-**All at once** (the default) or **One at a time** (§app.team-briefing/switch,
-§app.team-briefing/mode, §design.copy-deck/settings-experimental), and **Hand a chat's plan to its
-workers** (§chat.alignment/worker-handoff). The screen mixes two places, so the where-kept word sits
-together with its parts: **This host** for Antigravity after the switch's own label, and **This computer** for Team briefing and the
-plan hand-off; all four settings save when you save. A change here is staged, never written as it is
-made: it is one gated form, named "Experimental" in the footer's status line and in the close-hold
-(§app.settings-dialog/save-bar).
+intro line, in one section **Features**: **Antigravity (Google)** (§app.antigravity-provider/switch,
+§design.copy-deck/settings-experimental), the tab's only control. It is kept on this host, so the
+where-kept word is **This host** after the switch's own label; it saves when you save. A change
+here is staged, never written as it is made: it is one gated form, named "Experimental" in the
+footer's status line and in the close-hold (§app.settings-dialog/save-bar).
 
-- **What Save Changes writes.** One PUT writes all three stores: Antigravity to Sova's settings file
-  (`experimental.antigravity`, §app.claude-code-provider/always-on), Team briefing with its mode to
-  its own file at the agent dir root, `<agent dir>/team-briefing.json`, through the subagents
-  extension's writer — a refusal there is the save's refusal and leaves both files as they were — and
-  the plan hand-off to `<agent dir>/align-worker-card.json`, written last. A plan hand-off file that
-  refuses its key leaves everything else written, and the save error's reason says so (partial); the
-  form is what the server answers, and it reads clean.
+- **What Save Changes writes.** One PUT writes Antigravity to Sova's settings file
+  (`experimental.antigravity`, §app.claude-code-provider/always-on). A refusal there is the save's
+  refusal and leaves the file as it was.
 - **Turning Antigravity on** asks the program at once and lists its models; turning it off drops them
   from every list at once. After a save that changes Antigravity the browser reads the model list
   again at once, and again 5 seconds later when it was turned on
   (§app.antigravity-provider/catalog).
 - **The Antigravity Account link**, shown while Antigravity is saved on, opens Accounts at the
   Antigravity provider part.
-- **The mode is shown only while Team briefing is on** (by the draft switch), so it hides while the
-  switch is turned off and its value is kept, unread, for when it is turned back on
-  (§app.team-briefing/mode).
 - **A failed read** shows "Couldn't read the experimental settings." with "Nothing was changed." and
-  **Try Again**, which reloads the switches. A failed save shows "Couldn't save the experimental
-  settings." with the server's reason; when nothing landed it ends "Your saved choice is unchanged.",
-  and when part of the save landed the reason says what was written instead
+  **Try Again**, which reloads the switch. A failed save shows "Couldn't save the experimental
+  settings." with the server's reason and ends "Your saved choice is unchanged."
   (§design.copy-deck/settings-experimental).
 - **The switches that left this tab.** **Slim tools** is gone because every main chat Sova hosts gets
   the slim tool forms (§app.settings-dialog/slim-tools). **Sova runs chat modes** is gone because Sova
-  runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial review moved to Alignment
+  runs every chat's modes (§chat.mode-menu/sova-runs-modes). **Team briefing** is gone because every
+  new team starts briefed; its order choice is now the normal setting **How the coordinator briefs**
+  on a normal settings screen (§app/team-briefing/mode). **Hand a chat's plan to its workers** is gone
+  because every chat building an implementing alignment hands it to its workers
+  (§chat.alignment/worker-handoff). Adversarial review moved to Alignment
   (§app.settings-dialog/alignment), and the Claude Code provider is no switch anywhere: it is always
-  on (§app.claude-code-provider/always-on). An older file's keys for them are ignored, never rewritten.
+  on (§app.claude-code-provider/always-on).
+- **Old saved choices and older pages.** The old files `<agent dir>/team-briefing.json` and
+  `<agent dir>/align-worker-card.json` are left on disk untouched; a saved `on: false` turns nothing
+  off, and a saved `mode: "one"` carries over only when that file had `on: true`
+  (§app/team-briefing/switch, §app/team-briefing/mode). `GET /api/settings` stops returning
+  `teamBriefing` and `experimental.alignWorkerCard`; `PUT /api/settings` accepts an old page's body
+  naming them and drops those keys without an error, writing the rest
+  (§app.claude-code-provider/always-on).
 - **An experiment added later** stages its switch here and saves with the footer like the others; the
   tab needs no button of its own.
 

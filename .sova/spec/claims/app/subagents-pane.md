@@ -324,9 +324,11 @@ needs checking. A later read never hides a change.
   overall purpose nor overlap with changed code settles why a particular promise changed.
 
 **Finishing review.** With Spec on, the chat or its writer compares affected promises with what
-was built before landing. Update approved changes only. Flag pre-existing stale wording and ask
+was built before landing; the review tool (`spec_review`) is listed only then
+(§app.spec-lookup/spec-tool). Update only approved changes and differences shown on the card
+(§tools.spec-agreed/differences-card). Flag pre-existing stale wording and ask
 before rewriting. Bring any shortfall against agreed behaviour to the user for a decision, never
-weaken the promise. A changed file alone doesn't prove stale wording.
+silently weaken the promise. A changed file alone doesn't prove stale wording.
 
 Save each completed review's finding against the promise's words, record and relevant implementation
 content. **Checked** requires a current **Reviewed update** or **No wording change needed** finding;
@@ -994,7 +996,7 @@ carries the word:
   finished), and one that had ended keeps its ending's chip; its tokens are the ledger's, as for
   any worker, so a restart never changes them. While
   the pane's connection is down, nothing pulses and every row reads "as of" the last update.
-  **Waiting for brief** is a team member with a role and no instruction yet (§app.team-briefing/switch):
+  **Waiting for brief** is a team member with a role and no instruction yet (§app.teams/briefing):
   it never reads Working, never pulses and never counts as working, and its meta carries no context
   ring and no "as of" time. It carries no tokens either: a member that has never been given an
   instruction has run no turn, so it has no spend. Its team's section head carries a count chip, `{n} waiting for brief`, over the whole roster, listed or not, leaving out a retired or ejected member
@@ -1111,7 +1113,8 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
   started: "{title}" ({id})."); a worker given none, or recorded by an older pi-config, shows
   nothing (§chat.alignment/worker-handoff). Then the same status chip as the row (then its team and badge chips,
   when it has them), then a meta line of four short facts, so it holds one row at a normal pane
-  width: **the model** leads, bare and in mono, the only fact that clips
+  width: its team chip's tooltip is the team's objective, cut to 300 characters like the team
+  heading's (§app.teams/objective). **The model** leads, bare and in mono, the only fact that clips
   (`.meta-line-shrink`); its `title` carries the route that serves it and the full id
   (`{provider} · {model id}`, e.g. an older native Claude Code worker's "claude code · claude-haiku-4-5-20251001"). Then **the
   effort**, as the bare level in mono (`low`, `title` "effort low"; a worker that reports none
@@ -1154,7 +1157,7 @@ Banners go in `.subagents-banner`, sticky at the top of the scroll region, takin
 | No workers (the list is empty) | `.empty.subagents-empty`, no view head: **0 subagents in this session.** Workers it starts show up here while they run. The list is empty, not hidden |
 | Workers, none selected | `.empty.subagents-empty`: **{n} subagents, {w} working.** Pick one to read its transcript. |
 | Workers list couldn't be fetched | `.banner-warn`: **Couldn't load this session's subagents.** {message} Your workers keep running. We'll retry on our own. Whatever is shown stays |
-| Selected, file empty (just started) | View head, then `.empty.subagents-empty`: **0 entries in {name}'s session so far.** Entries show up here as it writes them. · a team member with no instruction yet: the same title, and the body says it waits for its coordinator's brief (§app.team-briefing/switch) |
+| Selected, file empty (just started) | View head, then `.empty.subagents-empty`: **0 entries in {name}'s session so far.** Entries show up here as it writes them. · a team member with no instruction yet: the same title, and the body says it waits for its coordinator's brief (§app.teams/briefing) |
 | Loading (after 300ms) | View head, then §chat/transcript's loading skeletons in the thread. `aria-busy="true"` on the section |
 | Selected, no session yet (older native Claude Code worker) | View head, then `.empty.subagents-empty`: **Its transcript isn't available in Sova.** `{name}` is starting — no Claude session yet. Latest: {preview, mono}. (Pi worker from an older pi-config: …runs on a pi that doesn't publish its session file yet.) |
 | File gone, first load | View head, then `.empty.subagents-empty`: **Couldn't find this worker's transcript.** `{path}` is gone (an older native claude-code worker reads `Claude session {id}`). Nothing else changed. |

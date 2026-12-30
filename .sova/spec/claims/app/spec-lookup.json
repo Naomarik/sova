@@ -94,9 +94,30 @@
       "site/src/content/docs/modes/spec.md",
       "server/harness/pi/spec-tool-result.integration.test.ts",
       "server/team-member-tools.test.ts",
-      "pi-config/extensions/mode/spec-mode.test.ts"
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "server/modes/engine.ts",
+      "server/modes/engine-hooks.test.ts",
+      "pi-config/extensions/spec/WRITING.md",
+      "server/modes/golden/cases/c14-toggles.json",
+      "server/modes/golden/cases/w09-tree-config-parent-spec-off.json"
     ],
-    "evidence": "reviewed"
+    "evidence": "reviewed",
+    "decisions": [
+      {
+        "id": "dec_0f65b0f2-db27-4c19-bbd8-64f9572058ca",
+        "at": "2026-12-29T10:44:07.870Z",
+        "statement": "Only in chats with spec on: don't list the tool at all when spec mode is off",
+        "ask": "The description of the tool chats use when updating promises changed for every chat, with spec mode on or off. Keep that change?",
+        "chosenOption": "Only in chats with spec on: don't list the tool at all when spec mode is off",
+        "basis": "stated",
+        "by": "user",
+        "reason": "Spec review is a spec-mode tool; with spec mode off it should not be loaded into the chat's context.",
+        "reasonBy": "user",
+        "recommendation": "Keep it for every chat",
+        "rationale": "It is one description and keeps every chat on the same rule about differences you have been shown.",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§app.spec-lookup/tool": {
     "kind": "behavior",

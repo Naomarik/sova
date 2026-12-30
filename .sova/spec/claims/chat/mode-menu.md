@@ -607,7 +607,7 @@ spec's block, from the parent's saved copy of it, with its tools when the worker
 
 - **What a worker gets.** While the parent chat has spec on, every worker it starts — pi or
   Claude Code, plain, remote, sandboxed, hosted, or a team member — gets the spec block
-  (`spec-mode.md`, byte for byte: the guide's short part) at the end of its system prompt, after its agent type, its role (with Team briefing on, for a team member) or its brief, and any remote instructions, followed by a short **worker note**: its parent's branch's
+  (`spec-mode.md`, byte for byte: the guide's short part) at the end of its system prompt, after its agent type, its role (for a team member not yet briefed) or its brief, and any remote instructions, followed by a short **worker note**: its parent's branch's
   landing makes the drafts official; the brief is its go-ahead; it works in the draft its brief
   names (or says which it started) and records its notes there; it commits only when the brief says
   so, and then only on the brief's branch, never by landing on the default branch; and its final
@@ -633,22 +633,27 @@ spec's block, from the parent's saved copy of it, with its tools when the worker
   comma-joined), beside
   its status chip. A worker given none, and one recorded by an
   older pi-config, shows nothing.
-- **The plan is not a mode.** With Settings → Experimental's plan hand-off on
-  (§chat.alignment/worker-handoff), a worker may also start with its chat's implementing alignment
-  in the prompt the chat publishes. That text is not a minor mode: `align` still does not reach
+- **The plan is not a mode.** A worker may also start with its chat's implementing alignment
+  in the prompt the chat publishes (§chat.alignment/worker-handoff). That text is not a minor mode: `align` still does not reach
   workers, `minorModes` and the modes chip never name it, and a chat with no worker-scope mode
-  publishes the card with an empty mode list. A single worker and a team's coordinator get the card;
-  a team's members get one line naming the coordinator as the holder; a team's monitor and a worker
+  publishes the card with an empty mode list. A single worker gets the shortened card plus what was
+  turned down, and a team's coordinator gets the whole card (§chat.alignment/coordinator-card); a
+  team's members get the member plan line (§chat.alignment/worker-handoff): the builds-to line when
+  an implementing plan is handed over, or the reference-only line when the only plan is one the chat
+  named for reference; both are tested; a team's monitor and a worker
   on its worktree's own config get none.
 
-The parent learns nothing new: the chat's modes publish the parent's worker modes, the worker
-prompt and, with the plan hand-off on, the plan's slice on the extension bus (`mode:worker`), the
-way the sandbox publishes its state (§chat.sandbox/workers), and the subagents extension appends
-that text at spawn. It appends the mode text unread; with the plan hand-off on it hands the slice
-to a single worker and to a team's coordinator, hands a coordinated team's members the one line
-naming the coordinator, and records the plan with the worker it gave it to. A parent with no modes
-and no plan publishes nothing, and its workers get nothing.
+- **Nor is the agreed list.** A worker that gets the spec block is also handed its draft's agreed list
+  and its promises, when the draft has a list (§tools.spec-agreed/handout). The modes chip never
+  names it.
 
+The parent learns nothing new: the chat's modes publish the parent's worker modes, the worker
+prompt and the plan's slice on the extension bus (`mode:worker`), the way the sandbox publishes its
+state (§chat.sandbox/workers), and the subagents extension appends that text at spawn. It appends
+the mode text unread; it hands the shortened card to a single worker and the whole card to a team's
+coordinator, hands a coordinated team's members the member plan line (§chat.alignment/worker-handoff),
+and records the plan with the worker it gave it to. A parent with no modes and no plan publishes
+nothing, and its workers get nothing.
 ## §chat.mode-menu/reply-shape — Every chat's reply: a short summary, then the full report
 
 Every chat a person talks to carries one paragraph on how its replies are shaped: every main chat,
@@ -1161,8 +1166,8 @@ choose between a team (`team_create`) and separate workers (`agent_spawn`):
   independent jobs are cheaper as separate workers; members share the filesystem and agree shared
   files and interfaces by message; a member's `team_ask` goes to its coordinator, or to the chat
   while no coordinator is live; `ownedPaths` is optional, paths only that member edits, never
-  shared files; only the coordinator sees teammates' tasks, so a member's prompt says who it
-  works with and on what; and every member names its work kind, which picks its model
+  shared files; only the coordinator sees teammates' tasks, so its brief says who the member works
+  with and on what; and every member names its work kind, which picks its model
   (§teams.defaults/member-kinds). `team_add`'s text, `/team`'s planning message and Delegate's
   instructions (and their variant for a chat with no helper profile) say to name a kind too.
 - **Turned-off models are never named.** Delegate's instructions, and the spec writer's, the
@@ -1197,14 +1202,43 @@ choose between a team (`team_create`) and separate workers (`agent_spawn`):
   subagent profile names or else the chat's own (§teams/defaults), and the limits of 24 running workers per
   chat and 24 seats per team still hold (§app.teams/running-limit, §app.teams/seats).
 
-## §chat.mode-menu/team-briefs — Who writes a team's briefs
+## §chat.mode-menu/team-briefs — Who writes a team's briefs, and what the chat is told
 
-With Settings → Experimental's Team briefing on (§app.teams/briefing), `team_create`'s and
-`team_add`'s text, `/team`'s planning message, Delegate's instructions (their no-helper-profile
-variant included) and the member's own `prompt` field say a team's members are named with their
-roles and the team's coordinator writes each brief and starts it; none of them asks the chat to
-write a self-contained prompt for a team member. A separate worker's prompt is still the chat's and
-still self-contained. With the switch off all of those texts say today's words.
+Every team's texts say the same one way: `team_create`'s and `team_add`'s descriptions and
+guidelines, `/team`'s planning message, Delegate's instructions (their no-helper-profile variant
+included) and the member's own `prompt` field say a team's members are named with their roles and
+the team's coordinator writes each brief and starts it; none asks the chat to write a
+self-contained prompt for every team member, none mentions an on/off setting, and a member's `prompt`
+is optional (a member named with a prompt starts with that task as before; a member named with a
+role alone waits role-only for its brief). A team that builds from an agreed list sends every task
+the chat wrote to its coordinator and never refuses a supplied prompt (playbook runs need it).
+`team_create`'s `objective`
+field has one short description saying the coordinator has not seen the conversation and the
+objective must carry what the team needs, without repeating the checklist. A separate worker's
+prompt is still the chat's and still self-contained.
+
+**What the chat is told to put in the objective.** The team-start instructions Delegate carries
+(which Create shares) and the same paragraph added once to every other main chat's prompt tell a
+chat that when it creates a team it names each member with a role and no prompt, because the
+team's coordinator writes each member's brief and starts it. The coordinator has not seen this
+conversation, and every member carries the objective, so the objective stays short: the goal, what
+done looks like, how to check it, where to work and what must not be done; files to read are named by
+absolute path. The instructions say: Copy the user's decisions and limits word for word under "The
+user said:", and keep anything you add or assume outside it. Add what applies: findings, attempts,
+what was turned down and why; open questions and who decides. The chat checks
+the objective against the user's limits before it creates the team. Before adding a member, it
+tells the coordinator what is new and why with `agent_steer`. This paragraph reaches every main
+chat (main chats only, never a worker's prompt), added once in its mode section, including chats
+outside Delegate and Create.
+
+**The `/team` message.** `/team <objective>`'s planning message says the same about roles and
+briefs, and adds one unconditional line: the team's coordinator has not seen this conversation, so
+the objective above is only what the user typed; before passing it on, add what the instructions
+on creating a team ask for. The objective itself is never truncated (§app.teams/objective).
+
+A team that builds from an agreed list still says so in `team_create`'s answer and in the chat's
+own procedure, `AGREED.md` (§tools.spec-agreed/every-spec-chat, §app.teams/briefing): its tasks go
+to its coordinator, which divides the promises before anyone builds, then briefs members.
 
 ## §chat.mode-menu/typed-commands — Mode commands typed in a chat
 

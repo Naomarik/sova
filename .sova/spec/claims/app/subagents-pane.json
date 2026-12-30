@@ -442,7 +442,10 @@
       "src/lib/pane-tabs.ts",
       "src/lib/session-spec.test.ts",
       "src/lib/session-spec.ts",
-      "src/session-spec.css"
+      "src/session-spec.css",
+      "server/modes/engine.ts",
+      "server/modes/engine-hooks.test.ts",
+      "pi-config/extensions/spec/WRITING.md"
     ],
     "authority": "accepted",
     "agreed": {
@@ -684,7 +687,9 @@
       "src/lib/workers.ts",
       "src/lib/spend.ts",
       "src/components/SessionUsage.tsx",
-      "src/design/base.css"
+      "src/design/base.css",
+      "src/lib/workers.test.ts",
+      "src/lib/subagent-row-plan-dom.test.ts"
     ]
   },
   "§app.subagents-pane/transcript-states": {
@@ -698,7 +703,8 @@
       "src/components/SubagentPane.tsx",
       "src/components/ConnectionBanner.tsx",
       "src/lib/api.ts",
-      "src/design/base.css"
+      "src/design/base.css",
+      "pi-config/extensions/subagents/teams.ts"
     ]
   },
   "§app.subagents-pane/transcript-view": {
@@ -813,7 +819,7 @@
     "kind": "behavior",
     "requires": [
       "§app.subagents-pane/worker-rows",
-      "§app.team-briefing/switch"
+      "§app.teams/briefing"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -823,7 +829,9 @@
       "src/lib/insights-teams.test.ts",
       "shared/protocol.ts",
       "server/insights.ts",
-      "src/design/base.css"
+      "src/design/base.css",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/index.ts"
     ]
   },
   "§app/subagents-pane": {

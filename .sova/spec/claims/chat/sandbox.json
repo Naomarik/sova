@@ -237,7 +237,8 @@
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/index.test.ts",
       "server/sessions-index.ts",
-      "package.json"
+      "package.json",
+      "pi-config/extensions/subagents/agreed-handout.ts"
     ],
     "agreed": {
       "by": "user",

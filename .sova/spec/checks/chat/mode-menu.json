@@ -1,4 +1,109 @@
 {
+  "§chat.mode-menu/delegate-teams": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "720cd4204ac5d35eecdbdece6fe5873056c729cc51e2695eea9f97a38c9a48fe",
+    "wordsSha256": "babe660ae666713c1f51c36bb7d167d0ef890662b45df934fd6560ed4940c1da",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align-tool.ts",
+        "state": "present",
+        "sha256": "c8c3366b2331754dd6d5c846fa2b11709c41f2740a57e07f62edfaad3ae94915"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "b5352550a1213ff2c9bf54d807d231c9aad43756fbe5403899d54abb47cc924d"
+      },
+      {
+        "path": "pi-config/extensions/mode/minor.ts",
+        "state": "present",
+        "sha256": "8cab677603dcadc28269e9f59deb8547610b58695190484d8e2657103563d190"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/mode/routing.test.ts",
+        "state": "present",
+        "sha256": "6e3d01fd92e8706d2ae7837efed9fda915185a40775fe2d9b65f7bc6b4266ae5"
+      },
+      {
+        "path": "pi-config/extensions/mode/routing.ts",
+        "state": "present",
+        "sha256": "ffd8a5f9161f5de101378301f726ded3efd5d7d2d05c96e61ecf20e8399d08b2"
+      },
+      {
+        "path": "pi-config/extensions/subagents/briefing.ts",
+        "state": "present",
+        "sha256": "7d59269efe57c36afab6315480147a89a1e6ce546a4cbd84d150035bed1835f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/policy.ts",
+        "state": "present",
+        "sha256": "747a1be008e593988058db3cc79e9fc6b195ad2d2fecc5bebcc6e8ad597584e7"
+      },
+      {
+        "path": "pi-config/extensions/subagents/slim.ts",
+        "state": "present",
+        "sha256": "e7bbb3e48d85a136997927995b3fca8513b247acd0edc009c0f8b7b9115d5a99"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.test.ts",
+        "state": "present",
+        "sha256": "326226c6a6e4b5d97e886727dae770a408e9709616eef4136a3c035d8223fe8d"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "pi-config/extensions/subagents/tests/agent-team-tools.json",
+        "state": "present",
+        "sha256": "0b559103a51dc0494451e1a1f62e789408eed4f0e06e151f185682b35f5553cd"
+      },
+      {
+        "path": "server/feature-chat-align.ts",
+        "state": "present",
+        "sha256": "7ee8f9ca5f40039e00439ba11fb35bfcd84f420a3bd9809deeda0e1eb3fd4b57"
+      },
+      {
+        "path": "server/modes/engine-rules.test.ts",
+        "state": "present",
+        "sha256": "777860b2218d9216868a1e739548f4355f9f6bb54465d5819da1455cb138998b"
+      },
+      {
+        "path": "site/src/content/docs/modes/delegate.md",
+        "state": "present",
+        "sha256": "8c7c4c76ee5372749bcf6b5824d1437cf7219af1f591273895435c87d87f946f"
+      },
+      {
+        "path": "site/src/content/docs/teams.md",
+        "state": "present",
+        "sha256": "1619e28dc5a4f51bc433a26bf4895c642e03b97690121291ad8fc389021af6a2"
+      }
+    ],
+    "note": "At 68c573fd5 re-read prompt.ts TEAM_START_INSTRUCTIONS/DELEGATE_INSTRUCTIONS/WORKER_PROMPTS_BRIEFED/composePrompt (T1 in Delegate/Create via briefed sentence and added once to every other main chat, never a worker's prompt), teams.ts T2 line, index descriptions, agent-team-tools.json, index/teams tests, site teams.md: split-first/team rules/role-only waiting/no Experimental wording unchanged; 68 sets T1 copy the user's decisions and limits word for word under 'The user said:' with additions outside and T2 brief line, tests/docs/fixture/goldens re-recorded; matches."
+  },
   "§chat.mode-menu/extension-mode-owner": {
     "by": "the user (Land)",
     "at": "2026-12-24T12:50:10.465Z",
@@ -1714,6 +1819,121 @@
     ],
     "note": "Read and compared at f1b62996c. Read each new or changed row against ModeMenu.tsx and footNote. Run by me at f1b62996c, passing: mode-menu.test.ts (23), profile-menu-browser.integration.test.ts (4, with a refused save and a refused reset). The warn banner after a save or reset: by the team in a browser on 4c59b0096. Rows this branch did not change were not checked again. Not verified: macOS, real logins, linked computers."
   },
+  "§chat.mode-menu/team-briefs": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "ac5ea770f9a0926dc9a5f1c729bcc7c2c178a5dcb19b167bc25beeb81d1060fc",
+    "wordsSha256": "fd0ecd77551c9adaf18221af86ec28c37ac64e0851155ad4ef3baa2d614ae827",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align-settings.test.ts",
+        "state": "present",
+        "sha256": "68f272832187398cfc7f3b09f995c40c42a0ed5e9f39500eeb7697b1b05542da"
+      },
+      {
+        "path": "pi-config/extensions/mode/create-mode.test.ts",
+        "state": "present",
+        "sha256": "5444eb93fe439609f9139e065cfd16cfd883b07d00c699cdb8f0a7895befaedf"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.test.ts",
+        "state": "present",
+        "sha256": "a887dad3f8e46aca04b15ae4bd3366239156cb663d536230df80e385c81d5ca6"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/restore.test.ts",
+        "state": "present",
+        "sha256": "f1121df567db787ace35abd42828cbe14f15f06b7dffadbaeeead0584b794c9f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/slim.ts",
+        "state": "present",
+        "sha256": "e7bbb3e48d85a136997927995b3fca8513b247acd0edc009c0f8b7b9115d5a99"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.test.ts",
+        "state": "present",
+        "sha256": "326226c6a6e4b5d97e886727dae770a408e9709616eef4136a3c035d8223fe8d"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "pi-config/extensions/subagents/tests/agent-team-tools.json",
+        "state": "present",
+        "sha256": "0b559103a51dc0494451e1a1f62e789408eed4f0e06e151f185682b35f5553cd"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/modes/engine-review.test.ts",
+        "state": "present",
+        "sha256": "f55c29ebec7a95784fc0cdf40f3ed9becbae336db9632d58d819547819456660"
+      },
+      {
+        "path": "server/modes/engine-rules.test.ts",
+        "state": "present",
+        "sha256": "777860b2218d9216868a1e739548f4355f9f6bb54465d5819da1455cb138998b"
+      },
+      {
+        "path": "server/modes/tests/fixtures/align-flag-off-master.json",
+        "state": "present",
+        "sha256": "59e918eb0172cafcf4a202c48b7a7a439d357cb47256ade5e3024f700140bf38"
+      },
+      {
+        "path": "server/settings-proof/receiver-mode-prompt.test.ts",
+        "state": "present",
+        "sha256": "62dbff938ef2f073fa1533f5e6496f108b85e5daa9256d5159d55236ba9857d6"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-index.test.ts",
+        "state": "present",
+        "sha256": "9a291910ed13cbc3724294ab044eff0cc509601e117261466a7b1395dfc31675"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-teams.test.ts",
+        "state": "present",
+        "sha256": "170cf401923ee5b470b0a353bb22034d17d5e523c93705d2eb347b9fda394f18"
+      },
+      {
+        "path": "shared/settings/general.ts",
+        "state": "present",
+        "sha256": "6e33c59e84276ef0fcaf146db8ce9e1aa0e3e5b6d60b3db47f40b66ce93dbee6"
+      }
+    ],
+    "note": "At 68c573fd5 re-read prompt.ts TEAM_START_INSTRUCTIONS/WORKER_PROMPTS_BRIEFED/composePrompt (once in each main chat's mode section; Delegate/Create carry it in the briefed sentence; never a worker), teams.ts coordinationLines T2 line/teamPlanMessage/agreedTeamLine, index.ts team_create/team_add, agent-team-tools.json, receiver/engine-hooks/teams tests, site teams.md, fixture and goldens: coordinator always divides/briefs and role-only waiting unchanged; 68 sets T1 Copy the user's decisions and limits word for word under 'The user said:' keeping additions/assumptions outside and T2 Copy every limit, decision and turned-down idea under 'From the chat:' word for word never summarised, user-marked kept only there; dec_3d13bc4f recorded in draft; matches."
+  },
   "§chat.mode-menu/tokens": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",
@@ -1780,25 +2000,30 @@
   },
   "§chat.mode-menu/workers": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
-    "recordSha": "58e3e9b69d411bec9891cfaf0f7a2567e33efea427a8208d800a3b6b3f90da4e",
-    "wordsSha256": "65f2d3ac77f0c377cf1d29505db30ecf7a63fe6f3be2ca6dc082517ce32d101a",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "e472be2532e06fe301cf1af6b56147dba8150f9f9f325a67c43b80e6fff40378",
+    "wordsSha256": "449081b16288f984bbd56c09d334c55679a39e0d23f7f2d6fd702255a5af3c7d",
     "files": [
       {
         "path": "pi-config/extensions/mode/README.md",
         "state": "present",
-        "sha256": "92d26cb695e79870bd0c3dc4553bd93ef4731956ed1ab38609ce1329cf7b437a"
+        "sha256": "d3eda961f05fe45daaf7356a77b3100ce8da65d67b26d45e661a8b480f1a5fe3"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.test.ts",
+        "state": "present",
+        "sha256": "0a4045d644aaf68a1d91de3e27cbc296472d6651d0104a2113ee0a6a138038f1"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
+        "sha256": "b5352550a1213ff2c9bf54d807d231c9aad43756fbe5403899d54abb47cc924d"
       },
       {
         "path": "pi-config/extensions/mode/events.ts",
         "state": "present",
-        "sha256": "a5f7eb8b78b12d99674fbf720825dc89901fec32708034dee15b24d5335e3a49"
+        "sha256": "4f90e52b1aff12cb5c24116bfde6bd7cdc6bd3e011999e9c08a7b38302e67411"
       },
       {
         "path": "pi-config/extensions/mode/minor.ts",
@@ -1808,12 +2033,12 @@
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "406b6a10b62e3531b8f7102d6f7283b8e37765e8dd3a1638d3459a8f32bf5b85"
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
       },
       {
         "path": "pi-config/extensions/mode/prompt.ts",
         "state": "present",
-        "sha256": "641a6f5705fc3b6b17b7873b8be72de18cdef5679bf37090f5c917035416faed"
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
       },
       {
         "path": "pi-config/extensions/sessions/index.ts",
@@ -1843,17 +2068,27 @@
       {
         "path": "pi-config/extensions/subagents/README.md",
         "state": "present",
-        "sha256": "d1c5207fd3fd16f57250beeae677368afbe9f97b749c3a1af9dfe3cc75f5db90"
+        "sha256": "f31fd9d25c9d0ec8954caa2d7492aca2e7fea889f660796c2100c676ef6c005f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.test.ts",
+        "state": "present",
+        "sha256": "a887dad3f8e46aca04b15ae4bd3366239156cb663d536230df80e385c81d5ca6"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
       },
       {
         "path": "pi-config/extensions/subagents/index.test.ts",
         "state": "present",
-        "sha256": "427244f75bef47169ad9b91a13ee7b060b34d760f9149f1174de6f260ec46333"
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
       },
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "2eb5fd1dc849878ef4942f8c4daa31856e2571df509f752c117b4bbfc5905e6e"
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
       },
       {
         "path": "pi-config/extensions/subagents/registry.ts",
@@ -1863,7 +2098,7 @@
       {
         "path": "pi-config/extensions/subagents/restore.test.ts",
         "state": "present",
-        "sha256": "9ef784357b28c6d4d8d857c94ae0212a90216b9a2cdfa9b2415b208be26379bb"
+        "sha256": "f1121df567db787ace35abd42828cbe14f15f06b7dffadbaeeead0584b794c9f"
       },
       {
         "path": "pi-config/extensions/subagents/worker-mark.ts",
@@ -1888,7 +2123,7 @@
       {
         "path": "server/harness/pi/modes.ts",
         "state": "present",
-        "sha256": "f6cf888c42b677a0858ce0d962d71d3b30582c01babe61637223221bc8d8b489"
+        "sha256": "0d696f36e7aa27a05595b5a0a759f612c7b0b51ebfc454d3d6b438089a8b7b90"
       },
       {
         "path": "server/insights-restored.test.ts",
@@ -1903,12 +2138,12 @@
       {
         "path": "server/insights.ts",
         "state": "present",
-        "sha256": "82a222ff8b131ea7136b271c15195c388d09f16c044395113e8f4fcacc8311df"
+        "sha256": "f39e6d5914060a38114a3c49851645e3cee97a834d1a06606b398149145aa309"
       },
       {
         "path": "server/modes/engine-hooks.test.ts",
         "state": "present",
-        "sha256": "06a47f47418fbfdcc0a286c277d2a8c7d7017e865e8b19758784a83ca5e402c7"
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
       },
       {
         "path": "server/modes/engine-project-tools.integration.test.ts",
@@ -1916,14 +2151,34 @@
         "sha256": "b7f9e4016a315b52474ff482326a9676dd0451889f191ecc6cde64aaa33bb816"
       },
       {
+        "path": "server/modes/engine-review.test.ts",
+        "state": "present",
+        "sha256": "f55c29ebec7a95784fc0cdf40f3ed9becbae336db9632d58d819547819456660"
+      },
+      {
         "path": "server/modes/engine.ts",
         "state": "present",
-        "sha256": "e524999afe273c4365f8bf8ef8c4db290d35b681b42352d981c017bc45f0ac60"
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
       },
       {
         "path": "server/modes/extension-modes.integration.test.ts",
         "state": "present",
         "sha256": "b32c111295816e3948983742e27b48cf009754d296e11cbdf3add854421559f4"
+      },
+      {
+        "path": "server/modes/tests/fixtures/align-flag-off-master.json",
+        "state": "present",
+        "sha256": "59e918eb0172cafcf4a202c48b7a7a439d357cb47256ade5e3024f700140bf38"
+      },
+      {
+        "path": "server/settings-proof/experimental-teams.integration.test.ts",
+        "state": "present",
+        "sha256": "98b23c1a9b8e27c0070eb1f3cc6767e9d01cf889df8bc9c5801d5834da1a5174"
+      },
+      {
+        "path": "server/settings-proof/handoff-worker.test.helper.ts",
+        "state": "present",
+        "sha256": "9a35f2f82ce37785304411532c3f4bb9a6fc1ac22e5f92fe7ce21c695d363cd8"
       },
       {
         "path": "server/team-member-tools.test.ts",
@@ -1938,15 +2193,15 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "46c139d79bf1eb0e21d569e4b3b43251ccc44451492cf1513222739e9032af33"
+        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
       },
       {
         "path": "src/components/SubagentPane.tsx",
         "state": "present",
-        "sha256": "86febaae8af6e4ec7efa1f4f40637bfcfeb7bd2638d32ea33f1fbfe91d854e6b"
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930"
       }
     ],
-    "note": "Compared the changed words with the code. Integration tests change and turn off an extension under a running helper. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "At 68c573fd5 re-read minor.ts MINOR_WORKER, prompt.ts worker block/WORKER_CARD_PARAGRAPH/SPEC_AGREED_PARAGRAPH/TEAM_START_INSTRUCTIONS (workers carry neither team-start nor agreed-list paragraph), engine.ts, subagents index, align.ts, tests, fixture and goldens: worker modes/prompts and card hand-off unchanged; 68 changes only the T1 sentence in main-chat prompts, fixture and goldens; matches."
   },
   "§chat/mode-menu": {
     "by": "the user (Land)",

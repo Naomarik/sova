@@ -9,19 +9,59 @@
     "evidence": "reviewed",
     "code": [
       "shared/protocol.ts",
+      "shared/settings/stores.ts",
+      "shared/settings/decl-runtime.ts",
       "server/web-settings.ts",
       "server/web-settings.test.ts",
-      "pi-config/extensions/subagents/briefing.ts",
-      "src/lib/experimental-draft.ts",
-      "src/components/SettingsDialog.tsx",
       "server/app.ts",
-      "src/lib/api.ts"
+      "pi-config/extensions/subagents/briefing.ts",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "shared/settings/general.ts",
+      "shared/settings/parity/general.json",
+      "server/briefing-mode.ts",
+      "src/lib/settings-pages/general.ts",
+      "src/lib/settings-forms/general.ts",
+      "src/lib/general-draft.ts",
+      "src/components/GeneralSettings.tsx",
+      "src/lib/settings/find-table.generated.ts",
+      "src/lib/settings/find-facts.ts",
+      "pi-config/extensions/subagents/briefing.test.ts",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "server/settings-owners/stores/team-briefing-mode.test.helper.ts",
+      "server/settings-readers/readers/team-briefing-mode.test.helper.ts",
+      "server/settings-proof/read-point-team-briefing-mode.test.ts",
+      "server/settings-proof/receiver-subagents-teams.test.ts",
+      "server/settings-proof/receiver-subagents-index.test.ts",
+      "server/settings-proof/handoff-team-member.test.helper.ts",
+      "src/lib/settings-kit-general.test.ts",
+      "src/lib/settings-kit-section-where.test.ts",
+      "src/components/GeneralSettings.r1.test.helper.tsx",
+      "server/settings-proof/bindings/general.test.helper.ts",
+      "server/settings-owners/owners/general.test.helper.ts",
+      "server/settings-proof/read-points.test.helper.ts",
+      "server/settings-readers.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
       "at": "2026-12-11T17:50Z",
       "source": "pi-session:01a265dc-893b-715e-8649-256085211293#74124aed"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_b1142b9d-0bac-4468-aae3-9f2f99bd405a",
+        "at": "2026-12-29T10:54:19.480Z",
+        "statement": "Keep One at a time as a normal setting",
+        "ask": "You use All at once. With Team briefing always on and its Experimental switch gone, should every team always be briefed all at once, or should One at a time remain available as a regular setting with All at once as the default?",
+        "chosenOption": "Keep One at a time as a normal setting",
+        "basis": "stated",
+        "reason": "The user wants the briefing mode as a normal team setting on the Settings page, with All at once as the default.",
+        "recommendation": "All at once only",
+        "rationale": "It matches what you have on today and removes the last piece of the experiment; if you want the slower briefing style later it can be added back as a normal option.",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§app.team-briefing/switch": {
     "kind": "behavior",
@@ -35,24 +75,64 @@
     "evidence": "verified",
     "code": [
       "shared/protocol.ts",
+      "shared/settings/stores.ts",
+      "shared/settings/decl-runtime.ts",
+      "shared/settings/retired.ts",
       "server/web-settings.ts",
       "server/web-settings.test.ts",
+      "server/app.ts",
       "pi-config/extensions/subagents/briefing.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "src/components/ExperimentalSettings.tsx",
       "src/lib/experimental-draft.ts",
-      "src/components/SettingsDialog.tsx",
+      "src/lib/settings-forms/experimental.ts",
+      "src/lib/settings-pages/experimental.ts",
       "server/insights.ts",
       "server/insights-teams.test.ts",
       "src/lib/insights.ts",
       "src/lib/insights-teams.test.ts",
       "src/components/SubagentPane.tsx",
-      "server/app.ts",
-      "src/lib/api.ts"
+      "src/lib/api.ts",
+      "shared/settings/parity/experimental.json",
+      "pi-config/extensions/subagents/briefing.test.ts",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "server/settings-proof/receiver-subagents-teams.test.ts",
+      "server/settings-proof/receiver-subagents-index.test.ts",
+      "server/settings-proof/receiver-mode-prompt.test.ts",
+      "server/settings-proof/receiver-subagent-profiles.test.ts",
+      "server/settings-proof/handoff-team-member.test.helper.ts",
+      "server/settings-proof/handoff-worker.test.helper.ts",
+      "server/settings-proof/experimental-teams.integration.test.ts",
+      "server/settings-owners/stores/team-briefing-mode.test.helper.ts",
+      "server/settings-readers/readers/team-briefing-mode.test.helper.ts",
+      "server/settings-proof/read-point-team-briefing-mode.test.ts",
+      "src/lib/settings-kit-section-where.test.ts",
+      "src/lib/profiles-world.test.helper.ts",
+      "src/lib/profiles-test-fixture.test.helper.ts",
+      "src/lib/settings-kit-experimental.test.ts",
+      "src/lib/settings-kit-r1-experimental.test.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "server/modes/engine-hooks.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
       "at": "2026-12-11T17:50Z",
       "source": "pi-session:01a265dc-893b-715e-8649-256085211293#74124aed"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_8320cb3a-098b-4bcd-a612-497dcf20ece5",
+        "at": "2026-12-29T10:54:23.351Z",
+        "statement": "Everyone gets the new default: a computer that had either feature off starts with team briefing on and All at once and the plan hand-off on, while a saved One at a time from a Team briefing file whose switch was on carries over as the normal setting",
+        "ask": "The two settings are kept per computer and were never shared across your linked computers. Once their switches are gone, should a computer that had either feature turned off start using the new default too, or keep its saved Off choice?",
+        "chosenOption": "Everyone gets the new default",
+        "basis": "accepted-recommendation",
+        "recommendation": "Everyone gets the new default",
+        "rationale": "It makes Sova's behaviour the same on every computer and avoids an invisible setting with no control.",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§app/team-briefing": {
     "kind": "surface",
@@ -60,12 +140,28 @@
     "evidence": "reviewed",
     "code": [
       "shared/protocol.ts",
+      "shared/settings/stores.ts",
+      "shared/settings/retired.ts",
       "server/web-settings.ts",
-      "pi-config/extensions/subagents/briefing.ts",
-      "src/lib/experimental-draft.ts",
-      "src/components/SettingsDialog.tsx",
       "server/app.ts",
-      "src/lib/api.ts"
+      "pi-config/extensions/subagents/briefing.ts",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "shared/settings/general.ts",
+      "shared/settings/parity/general.json",
+      "server/briefing-mode.ts",
+      "src/lib/settings-pages/general.ts",
+      "src/lib/settings-forms/general.ts",
+      "src/lib/general-draft.ts",
+      "src/components/GeneralSettings.tsx",
+      "src/lib/settings/find-table.generated.ts",
+      "src/lib/settings/find-facts.ts",
+      "pi-config/extensions/subagents/briefing.test.ts",
+      "server/settings-owners/stores/team-briefing-mode.test.helper.ts",
+      "server/settings-readers/readers/team-briefing-mode.test.helper.ts",
+      "server/settings-proof/read-point-team-briefing-mode.test.ts",
+      "server/settings-proof/receiver-subagents-teams.test.ts",
+      "server/settings-proof/handoff-team-member.test.helper.ts"
     ]
   }
 }

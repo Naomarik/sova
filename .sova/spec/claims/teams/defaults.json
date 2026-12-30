@@ -39,7 +39,13 @@
       "pi-config/extensions/subagents/inbox.ts",
       "pi-config/docs/native-teams.md",
       "pi-config/extensions/subagents/policy.ts",
-      "pi-config/extensions/subagents/index.test.ts"
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/briefing.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json",
+      "server/settings-proof/receiver-subagents-teams.test.ts",
+      "server/settings-proof/handoff-team-member.test.helper.ts"
     ],
     "evidence": "unreviewed",
     "kind": "behavior",
@@ -51,13 +57,39 @@
       "pi-config/extensions/subagents/teams.ts",
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/briefing.ts",
-      "pi-config/extensions/subagents/teams.test.ts"
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json",
+      "server/settings-proof/receiver-subagents-teams.test.ts",
+      "server/settings-proof/handoff-team-member.test.helper.ts"
     ],
     "evidence": "unreviewed",
     "kind": "behavior",
     "requires": [
       "§app/teams",
-      "§teams/defaults"
+      "§teams/defaults",
+      "§tools.spec-agreed/division",
+      "§app.team-briefing/mode"
+    ],
+    "decisions": [
+      {
+        "id": "dec_d83cdc92-1a76-45d6-b981-5ffb8c33fdab",
+        "at": "2026-12-29T11:03:14.788Z",
+        "statement": "The agent's own choice, not put to the user: the coordinator reads what it was given and looks at the project before briefing, asks the chat about a gap that would change the work while starting the rest, and marks what came from the chat in each brief.",
+        "ask": "What should the coordinator's start instructions say?",
+        "chosenOption": "Read and look first, ask only about gaps that change the work and hold only the member who depends on the answer, and mark what came from the chat in each brief",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_a7b53ab5-c928-48b9-a484-103f93d7d5f8",
+        "at": "2026-12-30T00:29:59.255Z",
+        "statement": "The coordinator copies every limit, decision and turned-down idea that bears on a member's work under \"From the chat:\", word for word, never summarised, keeping what is marked as the user's marked that way and marking nothing else as theirs.",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "spec-writer"
+      }
     ]
   },
   "§teams.defaults/file": {
@@ -124,7 +156,9 @@
       "pi-config/extensions/mode/prompt.ts",
       "pi-config/extensions/subagents/index.test.ts",
       "pi-config/extensions/subagents/teams.test.ts",
-      "pi-config/extensions/subagents/policy.ts"
+      "pi-config/extensions/subagents/policy.ts",
+      "pi-config/extensions/sandbox/tests/shared-folder.unit.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json"
     ],
     "evidence": "unreviewed",
     "kind": "behavior",
@@ -133,7 +167,19 @@
       "§app.settings-dialog/modes",
       "§teams.defaults/runtime-fallback",
       "§teams.defaults/handover",
-      "§app.teams/requests"
+      "§app.teams/requests",
+      "§tools.spec-agreed/reports"
+    ],
+    "decisions": [
+      {
+        "id": "dec_5cc8bfa7-f9f2-4e1a-97f9-2be866830b82",
+        "at": "2026-12-29T11:03:15.696Z",
+        "statement": "The agent's own choice, not put to the user: a Planning & specs or Investigation member may write reports in the shared folder or the draft's reports folder, and every briefing coordinator is shown its members' kinds of work.",
+        "ask": "What may non-editing members write, and what does their coordinator see of their kinds?",
+        "chosenOption": "Reports in the shared folder or the draft's reports folder, and the coordinator sees each member's kind and whether it may edit",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      }
     ]
   },
   "§teams.defaults/monitor": {
@@ -201,7 +247,10 @@
       "pi-config/extensions/subagents/inbox.ts",
       "pi-config/extensions/subagents/delivery.ts",
       "pi-config/extensions/subagents/briefing.ts",
-      "pi-config/docs/native-teams.md"
+      "pi-config/docs/native-teams.md",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/briefing.test.ts",
+      "server/settings-proof/receiver-subagents-teams.test.ts"
     ],
     "evidence": "unreviewed",
     "kind": "behavior",

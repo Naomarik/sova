@@ -21,7 +21,6 @@ export const MAX_HISTORY_TEAMS = 16;
 export const MAX_TEAM_MEMBERS = 24;
 export const MAX_TEAM_ACTIONS = 50;
 export const MAX_LABEL_CHARS = 64;
-export const MAX_OBJECTIVE_CHARS = 4000;
 export const MAX_OWNED_PATHS = 32;
 export const MAX_PATH_CHARS = 512;
 const ACTION_PREVIEW_CHARS = 200;
@@ -69,6 +68,10 @@ export interface TeamMemberInput {
 	successorOf?: string;
 	/** Set by the manager only: the assignment the coordinator sees for this member (default: prompt). */
 	assignment?: string;
+	/** Set by the manager only: the task the chat wrote, in a team that builds from an agreed list; its coordinator divides it, so the member is created with none. */
+	chatTask?: string;
+	/** Set by the manager only, in such a team: the tools it was named with edit nothing. */
+	readOnly?: true;
 	/** Set by the manager only: the predecessor's worker ID; the successor inherits its steers. */
 	successorOfId?: string;
 }
@@ -106,9 +109,13 @@ export interface PersistedMember {
 	/** Created with its role and no task: no instruction has been given to it yet (§app.teams/briefing).
 	    Absent on every other member, older records included, so absent reads as instructed. */
 	unbriefed?: true;
+	/** The task the chat wrote for it, whole, in a team that builds from an agreed list: the coordinator's to divide, never sent to the member. */
+	chatTask?: string;
+	/** In such a team: the tools it was named with edit nothing, so its coordinator gives it nothing to build. */
+	readOnly?: true;
 }
 export type TeamEntryData =
-	| { version: 1; op: "create"; team: { id: string; name: string; objective: string; createdAt: number; briefing?: TeamBriefing }; members: PersistedMember[] }
+	| { version: 1; op: "create"; team: { id: string; name: string; objective: string; createdAt: number; briefing?: TeamBriefing; agreed?: string[] }; members: PersistedMember[] }
 	| { version: 1; op: "add"; teamId: string; members: PersistedMember[] }
 	/** The member no longer holds a seat; its role stays reserved. */
 	| { version: 1; op: "eject"; teamId: string; workerId: string; at: number };
@@ -129,7 +136,7 @@ export interface MemberSnapshot {
 interface MemberRecord extends PersistedMember {
 	last?: MemberSnapshot;
 	task?: string;
-	/** Who gave `task`: the chat at creation (absent, as it always was) or the coordinator's brief (the switch on). */
+	/** Who gave `task`: the chat at creation (absent, as it always was) or the coordinator's brief (a briefed team). */
 	taskFrom?: "main" | "coordinator";
 	steers?: string[];
 	steersOmitted?: number;
@@ -163,6 +170,11 @@ export interface MemberAssignment {
 	taskFrom?: "main" | "coordinator";
 	/** Created with its role alone and given no instruction yet (§app.teams/briefing). */
 	unbriefed?: true;
+	/** The task the chat wrote for it, for its coordinator to divide. */
+	chatTask?: string;
+	/** Its kind of work, and whether it may edit (kindText). */
+	kind?: DelegateProfileId;
+	readOnly?: true;
 	steers: string[];
 	steersOmitted: number;
 	/** A successor's predecessor, as "<role> (<ag_NN>)". */
@@ -219,9 +231,11 @@ export type TeamActionSource = "parent" | "user" | "member" | "orchestrator" | "
 export interface TeamCoordination {
 	/** `<shared folder>/teams/<parent session key>/<team_id>`; each member's note is `<role slug>/handover.md` there, in a folder only that member may write. */
 	handoffDir: string;
-	/** How the team started (§app.team-briefing/mode): the switch's value at its creation, and the only mode its
+	/** How the team started (§app.team-briefing/mode): the mode recorded at its creation, and the only mode its
 	    later team_add, successors and texts use. A team with none (a team from an older record) behaves as "off". */
 	briefing?: TeamBriefing;
+	/** The drafts whose agreed list the team builds from, settled at its creation: its coordinator divides the work, whatever the briefing mode. */
+	agreed?: string[];
 }
 export interface TeamAction {
 	seq: number;
@@ -308,7 +322,6 @@ function checkLabel(kind: string, value: unknown): string {
 function checkObjective(value: unknown): string {
 	if (typeof value !== "string" || !value.trim()) throw new Error("Team objective must not be blank.");
 	const objective = value.trim();
-	if (objective.length > MAX_OBJECTIVE_CHARS) throw new Error(`Team objective exceeds ${MAX_OBJECTIVE_CHARS} characters; put detail in a file and reference it.`);
 	if (CONTROL_EXCEPT_NEWLINE_TAB.test(objective)) throw new Error("Team objective must not contain control characters.");
 	return objective;
 }
@@ -334,7 +347,7 @@ const ownership = (paths: readonly string[]) => (paths.length ? paths.join(", ")
  */
 export type MemberTooling = "pi" | "none";
 export const memberTooling = (backend: string): MemberTooling => (backend === "pi" || backend === "claude-code" ? "pi" : "none");
-export interface HeaderMember { role: string; ownedPaths: readonly string[]; duty?: MemberDuty; successorOf?: string; task?: string; steers?: readonly string[] }
+export interface HeaderMember { role: string; ownedPaths: readonly string[]; duty?: MemberDuty; successorOf?: string; task?: string; steers?: readonly string[]; kind?: DelegateProfileId; readOnly?: true }
 /** What a coordinated team's headers need: who coordinates, where notes go, the standing instructions. */
 export interface CoordinationHeader {
 	coordinatorRole: string;
@@ -342,8 +355,10 @@ export interface CoordinationHeader {
 	handoff(role: string): string;
 	/** Team defaults as read for this header (the coordinator's and monitor's standing instructions). */
 	defaults: TeamDefaultsFile;
-	/** How this team starts (§app.teams/briefing): "off" is today's way; the modes brief every member or one at a time. */
+	/** How this team starts (§app.teams/briefing): the modes brief every member or one at a time; "off" is a legacy team recorded before briefing. */
 	briefing?: TeamBriefing;
+	/** The team builds from an agreed list: its coordinator divides the promises, so it is shown each member's kind of work. */
+	agreed?: boolean;
 }
 
 const OWNERSHIP_LINE =
@@ -425,10 +440,12 @@ function coordinationLines(member: HeaderMember, tooling: MemberTooling, coordin
 		if (mode !== "off")
 			return [
 				"You are this team's coordinator. You do no implementation yourself: never edit project files or do the objective's work; you assign the work, check results, unblock members and keep the team moving.",
-				`You assign the work: every member started with its role and nothing to run, and your first message to a member is its brief, which is also what starts it. Read team_roster and ${mode === "one"
-					? "send the brief of the member whose work comes first with team_steer, then brief the next when the work needs it (a report or a question can be what makes it needed). A member without its brief waits and does nothing, so never leave one waiting once its work can start."
-					: "brief every member whose brief is still owed before you route the team, sending each its brief with team_steer, so the team starts together. A member you have not briefed does nothing at all."} A brief says the task and what done looks like, the decisions that bear on it, the files and interfaces it shares and with whom, the conventions, how to verify it, what to report and to whom, and its place in the order; write it from each member's role, work kind and owned paths and from the objective. It is recorded as that member's assignment, so team_roster, its handover note and a successor carry it instead of the work being unknown.`,
-				`Never contradict an instruction the chat itself gave a member: a steer or message the chat sent a member is part of its assignment, and so is what a successor inherited from its predecessor; check team_roster before you tell a member what not to do. A member whose row says it waits for its brief has been given nothing yet: if the chat has started it, continue from what the chat said instead of briefing over it. Direct a teammate only where its assignment leaves a gap or it is blocked; if the objective seems to need work nobody was given, ask the operator with team_ask.`,
+				`You assign the work: a member that waits for its brief has nothing to run, and your first message to it is its brief, which is also what starts it. Before your first brief, read the objective, each file it tells you to read, any plan or agreed list you were given, and team_roster; then look in the project only for what the briefs need: the files each part touches, where parts meet, how the work is checked. Ask the chat with team_ask when a fact, limit or decision is missing or two of them conflict, neither what you read nor the project settles it, and it changes what a member does; or when the objective needs work no member can take. Never guess one of these, and hold only the members whose work depends on the answer.`,
+				`Then ${mode === "one"
+					? "send the brief of the first member who can start with team_steer, then brief the next when the work needs it (a report or a question can be what makes it needed). A member without its brief waits and does nothing, so never leave one waiting once its work can start."
+					: "brief every member whose brief is still owed, sending each its brief with team_steer, so the team starts together. Only a member you hold for an answer waits: brief it when the answer comes."}`,
+				`A brief says the task and what done looks like, the decisions and limits that bear on it and what was turned down where it bears on its work, the files and interfaces it shares and with whom, the conventions, how to verify it, what to report and to whom, and its place in the order. Write it from what you were given and what you found, keeping to each member's role and owned paths. Copy every limit, decision and turned-down idea that bears on it under "From the chat:", word for word, never summarised. Keep what is marked as the user's marked that way, and mark nothing else as theirs. Name a file and the part to read rather than retype it. It is recorded as that member's assignment.`,
+				`Never contradict an instruction the chat itself gave a member: a steer or message the chat sent a member is part of its assignment, and so is what a successor inherited from its predecessor; check team_roster before you tell a member what not to do. A member whose row says it waits for its brief has been given nothing yet: if the chat has started it, continue from what the chat said instead of briefing over it. Direct a teammate only where its assignment leaves a gap or it is blocked. The split, the order and routine choices are yours to decide.`,
 				...operatorAndRest,
 			];
 		return [
@@ -464,7 +481,8 @@ export function memberHeaderLines(
 ): string[] {
 	const mark = (m: HeaderMember) => (m.duty ? ` (${m.duty})` : "");
 	// Only the coordinator is shown its teammates' assignments: it routes that work.
-	const assigned = (o: HeaderMember) => (member.duty === "coordinator" && !o.duty ? assignmentLines(o, "  ") : []);
+	const briefs = coordination.briefing !== undefined && coordination.briefing !== "off";
+	const assigned = (o: HeaderMember) => (member.duty === "coordinator" && !o.duty ? [...(briefs ? [`  ${kindText(o)}`] : []), ...assignmentLines(o, "  ")] : []);
 	return [
 		"[Team assignment from the parent Pi session]",
 		`Team: ${team.name} (${team.id})`,
@@ -535,20 +553,28 @@ export function checkStandingRoles(d: TeamDefaultsFile, members: readonly TeamMe
 	}
 }
 
-/** The coordinator's task with the switch off: today's words, byte for byte. */
+/** A legacy team's coordinator task (recorded without briefing): today's words, byte for byte. */
 export const COORDINATOR_TASK =
 	"Coordinate this team toward the objective. Check team_roster and read each teammate's assigned task: that is the work you route. Unblock it (team_steer or team_msg only where a teammate is blocked or its assignment leaves a gap; never invent, replace or cancel a task), then end your turn: teammates' reports and questions arrive here as new messages. Verify their work against their assignments, keep them moving, report milestones with team_report, and finish with the team's outcome as your final answer.";
 /**
- * Its task with the switch on (§app.teams/briefing): it is the one who assigns, so its first turn is
- * briefs. The mode changes only how many come now — every member, or the one whose work is next.
+ * A briefed team's coordinator task (one text for both briefing modes): the standing lines already say how to
+ * brief, so its first message only says to follow them, end the turn, and how to run the team afterwards.
  */
 export function coordinatorTask(briefing: TeamBriefing): string {
 	if (briefing === "off") return COORDINATOR_TASK;
-	const opening = briefing === "one"
-		? "read team_roster and send the brief of the member whose work comes first with team_steer; brief the next when the work needs it, and leave nobody waiting once its work can start"
-		: "read team_roster and write one brief for every member, sending each its brief with team_steer so the team starts together";
-	return `Coordinate this team toward the objective. Every member started with its role alone and waits for its brief: ${opening}. A brief is the task and what done looks like, the decisions that bear on it, shared files and interfaces, the conventions, how to verify, what to report and its place in the order; never contradict an instruction the chat itself gave a member. The brief you send is that member's assignment. Then end your turn: teammates' reports and questions arrive here as new messages. Verify their work against their briefs, decide what is next, keep them moving, report milestones with team_report, and finish with the team's outcome as your final answer.`;
+	return "Coordinate this team toward the objective. Follow the briefing instructions above, then end your turn: teammates' reports and questions and the chat's answers arrive here as new messages. As they arrive, verify results against assignments, decide what is next, keep the team moving, report milestones with team_report, and finish with the team's outcome as your final answer.";
 }
+/** What its task adds when the team builds from an agreed list: the division comes first, and the chat's tasks are its to divide. */
+export const agreedCoordinatorTask = (task: string, drafts: readonly string[]): string =>
+	`${task}\n\nThis team builds from an agreed list (${drafts.join(", ")}). Before you send any brief, write the division as your instructions say (Dividing the promises).`;
+/** The tasks the chat wrote, whole, each under its member's role; empty when it wrote none. */
+export const chatTasksText = (members: readonly { role: string; chatTask?: string }[]): string => {
+	const written = members.filter((m) => m.chatTask?.trim());
+	return written.length ? ["The tasks the chat wrote, for you to divide. None was sent to its member:", ...written.map((m) => `### ${m.role}\n${m.chatTask!.trim()}`)].join("\n\n") : "";
+};
+/** team_create's and team_add's line for such a team. */
+export const agreedTeamLine = (drafts: readonly string[], tasks: boolean): string =>
+	`This team builds from an agreed list (${drafts.join(", ")}). ${tasks ? "The tasks you wrote went to its coordinator, which" : "Its coordinator"} divides the promises and briefs each member; members wait for its brief.`;
 export const MONITOR_TASK =
 	"Run your standing instruction now: call team_roster once, act on anything over a threshold, then schedule your next check with wake_nudge and end your turn.";
 /** A monitor's successor runs the standing instruction, not a worker's "continue the work" task. */
@@ -601,8 +627,12 @@ export const NON_EDITING_KINDS: readonly DelegateProfileId[] = ["planning", "inv
 /** What a non-editing member (and each successor of one) is told; undefined for the kinds that edit. */
 export function noEditLine(kind: DelegateProfileId | undefined): string | undefined {
 	if (!kind || !NON_EDITING_KINDS.includes(kind)) return undefined;
-	return `Your work kind is ${DELEGATE_PROFILE_INFO[kind].label}: do not edit, create or delete project files. Read, search and run read-only commands, and report what you find and propose by message and in your final answer (your handover note is the one file you write).`;
+	return `Your work kind is ${DELEGATE_PROFILE_INFO[kind].label}: do not edit, create or delete project files. Read, search and run read-only commands, and report what you find and propose by message and in your final answer. The only files you write are your handover note and reports: one your brief or instructions name, or the full report a long final answer needs, in this chat's shared folder ($SOVA_SHARED_DIR) or this draft's reports folder.`;
 }
+
+/** A member's kind of work and whether it may edit, as its briefing coordinator is shown it. */
+export const kindText = (m: { kind?: DelegateProfileId; readOnly?: true }): string =>
+	`Kind of work: ${m.kind ? DELEGATE_PROFILE_INFO[m.kind].label : "none named"}; ${noEditLine(m.kind) ? "told not to edit" : m.readOnly ? "has no tool that edits" : "may edit"}`;
 
 /** A synthesized coordinator or monitor as a team member input (duty set; the monitor gets no built-in tools). */
 export function synthesizedMember(duty: MemberDuty, role: string, tuple: WorkerTuple, briefing: TeamBriefing = "off"): TeamMemberInput {
@@ -645,7 +675,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function decodeMember(value: unknown): PersistedMember | undefined {
 	if (!isRecord(value)) return undefined;
-	const { workerId, role, ownedPaths, backend, model, groupId, addedAt, orchestrator, duty, successorOf, modelOverride, kind, unbriefed } = value;
+	const { workerId, role, ownedPaths, backend, model, groupId, addedAt, orchestrator, duty, successorOf, modelOverride, kind, unbriefed, chatTask, readOnly } = value;
 	if (unbriefed !== undefined && unbriefed !== true) return undefined;
 	if (kind !== undefined && !isDelegateProfile(kind)) return undefined;
 	if (modelOverride !== undefined && (!isRecord(modelOverride) || Object.entries(modelOverride).some(([k, v]) => !["backend", "model", "effort"].includes(k) || typeof v !== "string" || v.length > 200 || CONTROL.test(v)))) return undefined;
@@ -665,6 +695,8 @@ function decodeMember(value: unknown): PersistedMember | undefined {
 			...(modelOverride === undefined ? {} : { modelOverride: { ...modelOverride } }),
 			...(kind === undefined ? {} : { kind }),
 			...(unbriefed === true ? { unbriefed: true as const } : {}),
+			...(typeof chatTask === "string" && chatTask ? { chatTask } : {}),
+			...(readOnly === true ? { readOnly: true as const } : {}),
 		};
 	} catch {
 		return undefined;
@@ -687,11 +719,12 @@ export function decodeTeamEntry(data: unknown): TeamEntryData | undefined {
 	const valid = members as PersistedMember[];
 	if (new Set(valid.map((m) => labelKey(m.role))).size !== valid.length) return undefined;
 	if (data.op === "create" && isRecord(data.team)) {
-		const { id, name, objective, createdAt, briefing } = data.team;
+		const { id, name, objective, createdAt, briefing, agreed } = data.team;
+		const drafts = Array.isArray(agreed) ? agreed.filter((d): d is string => typeof d === "string" && d !== "") : [];
 		const mode = briefing === "all" || briefing === "one" ? briefing : undefined;
 		if (typeof id !== "string" || !TEAM_ID.test(id) || typeof createdAt !== "number" || !Number.isFinite(createdAt)) return undefined;
 		try {
-			return { version: 1, op: "create", team: { id, name: checkLabel("name", name), objective: checkObjective(objective), createdAt, ...(mode ? { briefing: mode } : {}) }, members: valid };
+			return { version: 1, op: "create", team: { id, name: checkLabel("name", name), objective: checkObjective(objective), createdAt, ...(mode ? { briefing: mode } : {}), ...(drafts.length ? { agreed: drafts } : {}) }, members: valid };
 		} catch {
 			return undefined;
 		}
@@ -764,8 +797,12 @@ export interface PreparedMember {
 	successorOfId?: string;
 	/** The assignment the coordinator sees (the caller's prompt; a successor's predecessor's). Empty on a member created with its role alone. */
 	task: string;
+	/** Its whole task without the team header around it (`task` is cut to what the roster keeps); absent on a member with none. */
+	brief?: string;
 	/** Created with its role and no task (§app.teams/briefing): nothing has been asked of it yet. */
 	unbriefed?: true;
+	chatTask?: string;
+	readOnly?: true;
 	spec: ComposedMemberSpec;
 }
 /** A session team member as the parent needs it for mediation: who they are and who their siblings are. */
@@ -783,13 +820,16 @@ const copyMember = (m: PersistedMember): PersistedMember => ({
 	...(m.modelOverride ? { modelOverride: { ...m.modelOverride } } : {}),
 	...(m.kind ? { kind: m.kind } : {}),
 	...(m.unbriefed ? { unbriefed: true as const } : {}),
+	...(m.chatTask ? { chatTask: m.chatTask } : {}),
+	...(m.readOnly ? { readOnly: true as const } : {}),
 });
-function coordinationHeader(coordination: { handoffDir: string; defaults: TeamDefaultsFile }, coordinatorRole: string, briefing: TeamBriefing = "off"): CoordinationHeader {
+function coordinationHeader(coordination: { handoffDir: string; defaults: TeamDefaultsFile }, coordinatorRole: string, briefing: TeamBriefing = "off", agreed = false): CoordinationHeader {
 	return {
 		coordinatorRole,
 		handoff: (role) => notePathOf(coordination.handoffDir, role),
 		defaults: coordination.defaults,
 		briefing,
+		...(agreed ? { agreed } : {}),
 	};
 }
 /** A checked member as the spawn path needs it: everyone but the coordinator is wake:false. */
@@ -807,6 +847,7 @@ function prepared(
 	}
 	return {
 		role: m.role, ownedPaths: m.ownedPaths, orchestrator: m.orchestrator, coordinated: routed, spec, task: m.task,
+		...(m.unbriefed ? {} : { brief: m.input.prompt }),
 		modelOverride: m.input.modelOverride ?? (m.duty ? {} : {
 			...(m.input.backend !== undefined ? { backend: m.input.backend } : defaults?.backend !== undefined ? { backend: defaults.backend } : {}),
 			...(spec.model !== undefined ? { model: spec.model } : {}),
@@ -816,6 +857,8 @@ function prepared(
 		...(m.successorOfId ? { successorOfId: m.successorOfId } : {}),
 		...(m.input.kind && !m.duty ? { kind: m.input.kind } : {}),
 		...(m.unbriefed ? { unbriefed: true as const } : {}),
+		...(m.input.chatTask ? { chatTask: m.input.chatTask } : {}),
+		...(m.input.readOnly ? { readOnly: true as const } : {}),
 	};
 }
 
@@ -949,10 +992,10 @@ export class TeamStore {
 		for (const entry of teamEntries(branch)) {
 			if (entry.op === "create") {
 				if (byId.has(entry.team.id) || liveIds.has(entry.team.id)) continue;
-				const { briefing, ...recorded } = entry.team;
+				const { briefing, agreed, ...recorded } = entry.team;
 				const team: TeamRecord = {
 					...recorded, origin: "history", members: [], actions: [],
-					...(briefing ? { coordination: { handoffDir: this.handoffDir(entry.team.id), briefing } } : {}),
+					...(briefing ? { coordination: { handoffDir: this.handoffDir(entry.team.id), briefing, ...(agreed ? { agreed } : {}) } } : {}),
 				};
 				byId.set(team.id, team);
 				restored.push(team);
@@ -1007,7 +1050,7 @@ export class TeamStore {
 		return only;
 	}
 
-	private checkMembers(members: readonly TeamMemberInput[], taken: Set<string>, defaults: TeamDefaults | undefined, roleOnly: boolean, refusal?: "task-from-team"): { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOf?: string; successorOfId?: string; task: string; unbriefed?: true; input: TeamMemberInput }[] {
+	private checkMembers(members: readonly TeamMemberInput[], taken: Set<string>, defaults: TeamDefaults | undefined, roleOnly: boolean, refusal?: "task-from-team"): { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOf?: string; successorOfId?: string; task: string; unbriefed?: true; kind?: DelegateProfileId; readOnly?: true; input: TeamMemberInput }[] {
 		if (!Array.isArray(members) || !members.length) throw new Error("Provide at least one team member.");
 		const seen = new Set<string>();
 		// Each member's note folder is named after its role's slug, which its confinement may write: two roles with one slug would share it.
@@ -1026,11 +1069,11 @@ export class TeamStore {
 			if (takenSlugs.has(slug)) throw new Error(`A role like ${role} (note folder ${roleSlug(role)}) already exists in this team (or is being added concurrently); roles are unique per team.`);
 			seen.add(key);
 			seenSlugs.set(slug, role);
-			// A member created with its role and no task (§app.teams/briefing): with the switch off, a task is still required.
+			// A member created with its role and no task (§app.teams/briefing): a legacy team without briefing still requires a task.
 			if ((typeof input.prompt !== "string" || !input.prompt.trim()) && !roleOnly)
 				throw new Error(
 					refusal === "task-from-team"
-						? `Task for ${role} must not be blank: this team started with Team briefing off; give the member its own task, or create a team with the switch on.`
+						? `Task for ${role} must not be blank: this team was created without team briefing; give the member its own task.`
 						: `Task for ${role} must not be blank.`,
 				);
 			const unbriefed = roleOnly && (typeof input.prompt !== "string" || !input.prompt.trim());
@@ -1041,13 +1084,14 @@ export class TeamStore {
 				role, ownedPaths: checkPaths(role, input.ownedPaths), orchestrator, task: keepText((input.assignment ?? (unbriefed ? "" : input.prompt)).trim(), ASSIGNMENT_KEEP_CHARS),
 				...(unbriefed ? { unbriefed: true as const } : {}),
 				...(input.duty ? { duty: input.duty } : {}), ...(input.successorOf ? { successorOf: input.successorOf } : {}),
-				...(input.successorOfId ? { successorOfId: input.successorOfId } : {}), input,
+				...(input.successorOfId ? { successorOfId: input.successorOfId } : {}),
+				...(input.kind && !input.duty ? { kind: input.kind } : {}), ...(input.readOnly ? { readOnly: true as const } : {}), input,
 			};
 		});
 	}
 
 	/** Validate and reserve a new team. Call release() in finally, whether or not it committed. */
-	prepareCreate(input: { name: string; objective: string; defaults?: TeamDefaults; members: TeamMemberInput[]; coordination: { defaults: TeamDefaultsFile }; briefing?: TeamBriefing }): PreparedCreate {
+	prepareCreate(input: { name: string; objective: string; defaults?: TeamDefaults; members: TeamMemberInput[]; coordination: { defaults: TeamDefaultsFile }; briefing?: TeamBriefing; agreed?: readonly string[] }): PreparedCreate {
 		const name = checkLabel("name", input.name);
 		if (TEAM_ID.test(name)) throw new Error(`Team name ${name} looks like a team ID; choose a descriptive name.`);
 		const objective = checkObjective(input.objective);
@@ -1056,7 +1100,7 @@ export class TeamStore {
 			throw new Error(`A team named ${name} already exists in this session history or is being created; team names are unique.`);
 		if (this.session.length + this.pendingTeams >= MAX_SESSION_TEAMS)
 			throw new Error(`Team limit reached (${MAX_SESSION_TEAMS} per session). Use team_add on an existing team.`);
-		const briefing = input.briefing ?? "off";
+		const briefing = input.briefing ?? "all";
 		const roleOnly = briefing !== "off";
 		const checked = this.checkMembers(input.members, new Set(), input.defaults, roleOnly);
 		if (checked.length > MAX_TEAM_MEMBERS)
@@ -1065,8 +1109,8 @@ export class TeamStore {
 		if (coordinators.length !== 1) throw new Error("A team needs exactly one coordinator.");
 		const teamId = `team_${String(++this.counter).padStart(2, "0")}`;
 		const team = { id: teamId, name, objective };
-		const coordination: TeamCoordination = { handoffDir: this.handoffDir(teamId), briefing };
-		const header = coordinationHeader({ ...coordination, defaults: input.coordination.defaults }, coordinators[0]!.role, briefing);
+		const coordination: TeamCoordination = { handoffDir: this.handoffDir(teamId), briefing, ...(input.agreed?.length ? { agreed: [...input.agreed] } : {}) };
+		const header = coordinationHeader({ ...coordination, defaults: input.coordination.defaults }, coordinators[0]!.role, briefing, coordination.agreed !== undefined);
 		const members = checked.map((m): PreparedMember => {
 			const tooling = memberTooling(memberBackend(m.input, input.defaults));
 			const others = checked.filter((o) => o !== m);
@@ -1114,10 +1158,10 @@ export class TeamStore {
 					: "No member has ended; stop one with agent_kill, then release its seat with team_eject."),
 			);
 		}
-		const existing = team.members.filter((m) => m.ejectedAt === undefined).map((m): HeaderMember => ({ role: m.role, ownedPaths: m.ownedPaths, ...(m.duty ? { duty: m.duty } : {}), ...(m.task ? { task: m.task } : {}), ...(m.steers?.length ? { steers: [...m.steers] } : {}) }));
+		const existing = team.members.filter((m) => m.ejectedAt === undefined).map((m): HeaderMember => ({ role: m.role, ownedPaths: m.ownedPaths, ...(m.duty ? { duty: m.duty } : {}), ...(m.task ? { task: m.task } : {}), ...(m.steers?.length ? { steers: [...m.steers] } : {}), ...(m.kind ? { kind: m.kind } : {}), ...(m.readOnly ? { readOnly: true as const } : {}) }));
 		const coordinatorRole = checked.find((m) => m.duty === "coordinator" && m.successorOf)?.role ?? this.routingCoordinatorRecord(team)?.role;
 		if (!team.coordination || !coordinatorRole) throw new Error(`Team ${team.id} has no coordinator; create a new team with team_create.`);
-		const header = coordinationHeader({ ...team.coordination, defaults: teamDefaults }, coordinatorRole, briefing);
+		const header = coordinationHeader({ ...team.coordination, defaults: teamDefaults }, coordinatorRole, briefing, team.coordination.agreed !== undefined);
 		const composed = checked.map((m): PreparedMember => {
 			const tooling = memberTooling(memberBackend(m.input, team.defaults));
 			const others = [...existing, ...checked.filter((o) => o !== m)];
@@ -1148,7 +1192,7 @@ export class TeamStore {
 		const briefing = prepared.coordination.briefing;
 		return {
 			version: 1, op: "create",
-			team: { id: prepared.teamId, name: prepared.name, objective: prepared.objective, createdAt, ...(briefing && briefing !== "off" ? { briefing } : {}) },
+			team: { id: prepared.teamId, name: prepared.name, objective: prepared.objective, createdAt, ...(briefing && briefing !== "off" ? { briefing } : {}), ...(prepared.coordination.agreed ? { agreed: [...prepared.coordination.agreed] } : {}) },
 			members,
 		};
 	}
@@ -1244,7 +1288,8 @@ export class TeamStore {
 			const from = m.successorOf ? team!.members.find((p) => p.workerId === m.successorOf) : undefined;
 			return {
 				workerId: m.workerId, role: m.role, ...(m.task ? { task: m.task } : {}), ...(m.taskFrom ? { taskFrom: m.taskFrom } : {}),
-				...(m.unbriefed ? { unbriefed: true as const } : {}), steers: [...(m.steers ?? [])], steersOmitted: m.steersOmitted ?? 0,
+				...(m.unbriefed ? { unbriefed: true as const, ...(m.chatTask ? { chatTask: m.chatTask } : {}) } : {}), steers: [...(m.steers ?? [])], steersOmitted: m.steersOmitted ?? 0,
+				...(m.kind ? { kind: m.kind } : {}), ...(m.readOnly ? { readOnly: true as const } : {}),
 				...(from ? { inheritedFrom: `${from.role} (${from.workerId})` } : {}),
 			};
 		});

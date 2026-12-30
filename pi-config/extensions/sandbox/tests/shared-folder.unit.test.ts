@@ -88,6 +88,30 @@ test("b1: file tools may write <shared>/brief.md for an On chat, its On worker, 
 	w.done();
 });
 
+test("spec reports beside the draft are writable by every confined worker in its work tree", () => {
+	const w = world();
+	mkdirSync(join(w.wt, ".sova/spec/drafts/feat"), { recursive: true });
+	const report = join(w.wt, ".sova/spec/drafts/feat/reports/worker.md");
+	const chat = resolveSessionPolicy({ agentDir: w.agentDir, cwd: w.live, sessionId: "0199aaaa-1111-7000-8000-000000000001", tmpDir: join(w.ws, "t"), home: w.home, platform: "linux", worktreeRoots: [w.wt] });
+	assert.ok(chat.ok, chat.ok ? "" : chat.error);
+	const on = parseParentScope(JSON.stringify(parentScopeOf(chat.value)));
+	assert.ok(on.ok);
+	const scopes = [
+		["On worker", on.value, w.live],
+		["On worker narrowed to the worktree", narrowScope(on.value, w.wt), w.wt],
+		["Subagents-only worker in the worktree", writeOnlyScope(w.wt, { shared: w.shared }), w.wt],
+		["Subagents-only worker parsed", parseParentScope(JSON.stringify(writeOnlyScope(w.wt, { shared: w.shared }))).ok ? writeOnlyScope(w.wt, { shared: w.shared }) : undefined, w.wt],
+	] as const;
+	for (const [name, parent, cwd] of scopes) {
+		assert.ok(parent, name);
+		const r = resolvePolicy({ agentDir: w.agentDir, cwd, tmpDir: join(w.ws, "t2"), home: w.home, platform: "linux", parent });
+		assert.ok(r.ok, `${name}: ${r.ok ? "" : r.error}`);
+		assert.equal(writeDenial(r.value, report, { creating: true }), undefined, `${name}: the worker's report beside its draft`);
+		assert.equal(writeDenial(r.value, join(w.wt, ".sova/spec/drafts/feat/reports/check.md"), { creating: true }), undefined, `${name}: division and check there too`);
+	}
+	w.done();
+});
+
 test("a member writes only its own handover note: never another member's, and never hands its note folder on", () => {
 	const w = world();
 	const a = memberNoteDir(w.shared, "chat", "team_01", "builder");

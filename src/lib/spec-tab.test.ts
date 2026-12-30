@@ -366,6 +366,8 @@ test("a promise's changes are only what its records date, oldest first, a decisi
   // A check that wasn't read dates nothing: its entry is left out, and the empty line never says "no check".
   assert.deepEqual(changesOf(promise("p"), []).map((c) => c.text), ["Checked by ana."]);
   assert.deepEqual(changesOf(promise("p"), [], false), []);
+  // q8: a promise whose text carries the fixed open-difference sentence shows its agreed stamp as older than the text.
+  assert.ok(changesOf(promise("p/open", { agreed: { by: "ana", at: "2026-10-01T09:00:00Z", older: true } }), []).some((c) => c.text === "Agreed by ana, older than the text."));
   assert.match(noChangesLine(true), /no check\.$/);
   assert.doesNotMatch(noChangesLine(false), /check/);
   assert.match(CHECK_CHANGE_NOT_READ, /wasn't read/);

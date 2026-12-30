@@ -55,7 +55,8 @@ missing one reads as no check. A draft made from current carries none of current
 
 Every command reads both and gives the same answer on the same spec in either; every reader goes
 through one module, `layout.mjs` (Node standard library only, with `layout.d.mts` for TypeScript
-callers): `readSpecFs`, `readSpecGit` (one `ls-tree` and `cat-file --batch` for a revision), `assemble`,
+callers; it also names what a chat keeps beside a draft (`agreed.md`, `first-wording/`, `reports/`) and tells a
+folder holding only that from a draft, `onlyKeptBeside`): `readSpecFs`, `readSpecGit` (one `ls-tree` and `cat-file --batch` for a revision), `assemble`,
 `serialize`, `recordFileOf`, `readRecords`. Copy it with the other core files. A script that can't import
 it runs `records`, which prints `{layout, meta, records}` (`records` sorted by id; `--at REV` reads a
 revision, `--id` narrows it, an id with no record is `unknown-id`) and never writes.
@@ -162,8 +163,9 @@ Each line has `id`, `title`, `kind`, `labels` (when declared), `bytes` (what `re
 an H1's lede) and `whole` (an H1's lede plus all its H2s), `what` and `whatSource`
 (`prose|blockquote|none`), and, for `out`, `in`, `mentions` and `down`'s `children-about`, `why` and `whySource`
 (`prose|comment|declared|none`; an `about` or `children-about` line takes the note's sentence naming its target, else the requested claim's sentence naming the note (for `children-about`, the H2 it serves, then the H1); `declared` is the `about` field when neither prose nor a comment names it). A record with
-`agreed` adds `agreed: {by, at, built}` (built: `code` plus evidence `reviewed` or `verified`), and
-the text reads `agreed (decision) <at> by <by>, not built` (or `, built`); `read` items carry it too. What is the first prose sentence after the heading: fences, comments,
+`agreed` adds `agreed: {by, at, built}` (built: `code` plus evidence `reviewed` or `verified`), and,
+when the promise's prose carries the fixed open-difference sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word (with `<what was agreed>` in one sentence, even hard-wrapped at single line breaks or inside a list item, never across a blank line, `core/open-difference.mjs`), `older: true`; the text reads `agreed (decision) <at> by <by>, not built` (or `, built`),
+with ` · older than the text` when `older`; `read` items carry it too. What is the first prose sentence after the heading: fences, comments,
 tables, thematic breaks and headings skipped, a blockquote only when nothing else is prose, at least 20 and at most
 200 characters, never code. Why is the first visible-prose sentence of the linking claim naming the
 other, led by a short run-in label right before it in the same paragraph (1-3 plain words ending in

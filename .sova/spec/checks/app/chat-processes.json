@@ -357,15 +357,20 @@
   },
   "§app.chat-processes/workers": {
     "by": "the user (Land)",
-    "at": "2026-12-23T13:24:31.685Z",
-    "commit": "ffc0ce2efd43f87a0e74c398c258754c81e2b60f",
-    "recordSha": "a2e5b69bd9f6fd98268f4e68fa47a5e069cae612a61a03c466634c6642bf6c90",
-    "wordsSha256": "890a3395e0728fad8c580274e20b40428d61403eb0e493caca528648375e5061",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "0a032c3201f63d0b75e927dade1d2946a0d6aad3f57ad529f532ca644c332f83",
+    "wordsSha256": "3bc8f44b4742c1e48c4bc56c508d9ab3b7947eee7606f21c020d532bdba26e87",
     "files": [
+      {
+        "path": "pi-config/extensions/subagents/briefing.test.ts",
+        "state": "present",
+        "sha256": "73f0f6b224d2e2f8ba74930b35524fbd6462eea4cd39540ab768bae698277020"
+      },
       {
         "path": "pi-config/extensions/subagents/chat-worker.ts",
         "state": "present",
-        "sha256": "8966d4c7625fd3a0c8e38f421be016494526cd3f9693b11d1e4d77b6448d7828"
+        "sha256": "291603319700cb10e94db9610470104e349f9b09f1d89cbb226598fe227d3535"
       },
       {
         "path": "pi-config/extensions/subagents/fold.ts",
@@ -375,7 +380,7 @@
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "09bcf43d86105f2d35a7d62742ae261bc2a9d99be4e83bfc9bb2328df69a27b8"
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
       },
       {
         "path": "pi-config/extensions/subagents/registry.ts",
@@ -385,12 +390,22 @@
       {
         "path": "pi-config/extensions/subagents/runner.ts",
         "state": "present",
-        "sha256": "cdc92bd7f491121f17259ac422a453b89d35decc59729fa0eee6425cf3906a55"
+        "sha256": "ccd6fd677042cc1b50e5357b3d5fe45b6e2716dbec8e70dcb67ff5f3717dbdcf"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.test.ts",
+        "state": "present",
+        "sha256": "326226c6a6e4b5d97e886727dae770a408e9709616eef4136a3c035d8223fe8d"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
       },
       {
         "path": "pi-config/extensions/subagents/worker-host.ts",
         "state": "present",
-        "sha256": "c61b09ce301d278d505de1710e733d3b04d737788d1afc2ecf787bf21f107fda"
+        "sha256": "7786a088b0839c35890eaf91557469f387fe1c2a5d77d8407201e5e7219e5853"
       },
       {
         "path": "pi-config/extensions/subagents/worker-load.ts",
@@ -405,27 +420,27 @@
       {
         "path": "server/chat-handle-remote.ts",
         "state": "present",
-        "sha256": "8a19e23a4838dba0a806deb03b6ec2eabfed81f60c528fd16523ba77380f7fcd"
+        "sha256": "3e0c7ee96bacededfc2e50c62ee71a324c7515711d74d71b23e8d09e23fdbcd7"
       },
       {
         "path": "server/chat-handle.ts",
         "state": "present",
-        "sha256": "fbb14f91b7e2647eabd25e373fd0c1c7eeb69f66fdbdd0b1ceb4686d317bf739"
+        "sha256": "113b32ac3a25c1a10e40317db33f943ac2c648712947e7594da99a2e5e7d9998"
       },
       {
         "path": "server/chat-host.test.ts",
         "state": "present",
-        "sha256": "ccee2277260364fbce35b9f22da9c980e4ae05e7e3890cd60b8106a980a44e65"
+        "sha256": "bfa8ba2618e299dd96022d186887b9fffbcdeb357e7604ac1141987b67fa746f"
       },
       {
         "path": "server/chat-host.ts",
         "state": "present",
-        "sha256": "8aa1d6f3b76989d184bb211f5f81291633965ba143e14a84ee3d6af642c706eb"
+        "sha256": "61b0735d24e8d968cb23f714d8d0ed62c44f3df54d87ee2bca1de62f4185ae65"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "d267282206db89fff2ceda9e7921e9d83bf54a964512e7fdc54fd4532fee52df"
+        "sha256": "fd78f648e354395e77e34dc78783fdf9b24112f1de5122da2008e6d3aa8215fd"
       },
       {
         "path": "server/chat-runtime/bun.ts",
@@ -435,7 +450,7 @@
       {
         "path": "server/chat-runtime/host.ts",
         "state": "present",
-        "sha256": "957c60b18e9e6e99069f218d175871d3efae2691f91e7bf1369a04d73793551a"
+        "sha256": "732a12983e4fe279fc79032e6af358d7e5239041ef07e917b9cfb6db34e1df7b"
       },
       {
         "path": "server/chat-runtime/inflight.ts",
@@ -445,7 +460,7 @@
       {
         "path": "server/chat-runtime/methods.ts",
         "state": "present",
-        "sha256": "3f6192063675d346d5aa4b908e23a9d5fc795942013d6c509025a6f4efe0a428"
+        "sha256": "f41d0100f9b30f7ad49f85e1e1ec173bb289a6d34e806c202b59cb6b180c32ab"
       },
       {
         "path": "server/chat-runtime/supervisor.ts",
@@ -530,17 +545,17 @@
       {
         "path": "server/chat-workers.test.ts",
         "state": "present",
-        "sha256": "dac21c56076f7b0d2ad012b1e7af3771d5b5a2ef22362df59b0bdd4fa4f6a034"
+        "sha256": "b163de052d913dbf624d3184aa5f21b31a339e2f4c040d31c60f3e9350fc4908"
       },
       {
         "path": "server/chat-workers.ts",
         "state": "present",
-        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+        "sha256": "652daefe294f4dbac0fcafe1803db68c1a2096306e4cec5600690d3adf48f9f2"
       },
       {
         "path": "server/harness/pi/open.ts",
         "state": "present",
-        "sha256": "0546af4698807ee07683fdaa2d6076e9019b757ee210e6910f4342f6500eb414"
+        "sha256": "f651de0b03478fe17d1603d8cbe493d6fabb5da2f5533eaa6a00089212d53319"
       },
       {
         "path": "server/harness/pi/worker-session.ts",
@@ -555,7 +570,7 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/project-services/drivers.ts",
@@ -565,7 +580,7 @@
       {
         "path": "server/project-services/worker-verbs.test.ts",
         "state": "present",
-        "sha256": "a5de58e698d7c352664bb7948abc0af609a6719e065d2983117c75b0c8c5343b"
+        "sha256": "4b7f6898d576fcd6dd5ae7a06a607d570e523f5b472fd3ae1ec81d090b161f34"
       },
       {
         "path": "server/resource-monitor.ts",
@@ -600,15 +615,15 @@
       {
         "path": "shared/chat-runtime-wire.ts",
         "state": "present",
-        "sha256": "23fdcc0853126c71e5717ca15a58ed6ea40791aa56483e5df8d0cd8c3931fec4"
+        "sha256": "e6460056db60a02472b0067c8670d4511bfc0558b29679ca0de7a5dbda64b802"
       },
       {
         "path": "shared/chat-runtime.ts",
         "state": "present",
-        "sha256": "814ccde3ca26ddb0e1b8bec70a6fe40e5a62736507ea6de1c43ed5fa74489bf2"
+        "sha256": "003b6bae1b8dd89918c19b838dacd271be4b2f712b589e98206435701cea2b5c"
       }
     ],
-    "note": "At 6f80e51e4, compared with the code by reading. Workers get the reload tool and hidden and design kinds never do: extension-dev-tool.test.ts and its integration test passed. The rest was not re-verified."
+    "note": "At 68c573fd5 re-read subagents/index.ts, teams.ts coordinationLines (brief T2 wording line 447), teams.test.ts pinned T2 assertion, chat-worker.ts, index/teams tests: role-only members created unbriefed with no process at creation, a supplied prompt starts the member with that task, legacy teams keep task-per-member start; 68 changes only the coordinator brief wording (copy every limit, decision and turned-down idea word for word under 'From the chat:', keep user-marked as the user's, mark nothing else theirs); matches."
   },
   "§app.chat-processes/workers-details": {
     "by": "the user (Land)",

@@ -95,6 +95,43 @@ export const PAGE = {
       ],
     },
     {
+      id: "teams",
+      title: "Teams",
+      items: [
+        {
+          row: "general.briefing-mode",
+          copy: {
+            hint: "A team keeps the order it started with.",
+            choices: {
+              all: {
+                label: "All at once",
+                hint: "The coordinator briefs everyone in its first turn, except a member waiting for an answer that would change its work.",
+              },
+              one: {
+                label: "One at a time",
+                hint: "It writes a member's brief when the work needs one, so a later member can wait a while.",
+              },
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: "end-review",
+      title: "Spec",
+      items: [
+        {
+          row: "general.end-review",
+          copy: {
+            hint: "An independent worker checks the result against what you agreed before the branch is marked done, and shows you a card of differences.",
+            byState: {
+              off: "Off, the branch is marked done without the end check or differences card; the agreed list, first wording, worker hand-out and worker reports still run.",
+            },
+          },
+        },
+      ],
+    },
+    {
       id: "agents-cpu",
       title: "Agents' CPU",
       items: [

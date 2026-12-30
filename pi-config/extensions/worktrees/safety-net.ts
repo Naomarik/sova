@@ -15,6 +15,8 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { KEPT_BESIDE, onlyKeptBeside, there } from "./draft-files.ts";
+import { entryIsKeptBeside, parsePorcelain } from "../spec/core/porcelain.mjs";
 import { DRAFTS_DIR } from "./own-drafts.ts";
 import { type GitEnvRun, KEEP_LOCAL, setAsideDrafts, trackedDraftFolders } from "./set-aside.ts";
 
@@ -109,24 +111,27 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 		const store = gitDir ? join(gitDir, "sova", "landed-drafts.json") : undefined;
 		const proof = proofs(store && existsSync(store) ? store : undefined, draftsDir);
 		const tracked = existsSync(draftsDir) ? await trackedDraftFolders(git, folder, "HEAD") : [];
-		const missing = [...proof.keys()].filter((n) => !existsSync(join(draftsDir, n)) && !tracked.includes(n));
+		// What a chat keeps beside a draft (its agreed list, first wording and reports) stays when a catch-up deletes the
+		// draft: alone, it is no draft, so the draft is still missing.
+		const gone = (n: string) => !existsSync(join(draftsDir, n)) || onlyKeptBeside(join(draftsDir, n));
+		const missing = [...proof.keys()].filter((n) => gone(n) && !tracked.includes(n));
 		const inGit = tracked.filter((n) => proof.has(n));
 		if (!missing.length && !inGit.length) return { kind: "none" };
 		if ((await git(["cat-file", "-e", `${o.target}^{commit}`], folder)).code !== 0) return { kind: "failed", why: `${o.target} is not a commit`, restored };
 		const head = (await git(["rev-parse", "--verify", "-q", "HEAD"], folder)).stdout.trim();
 		if (!head) return { kind: "failed", why: `${folder} has no commit checked out`, restored };
 		// At rest: nothing uncommitted, except a landed tracked draft's draft.json (a receipt written into it by an older
-		// landing), which the set-aside keeps on disk as it is.
+		// landing), which the set-aside keeps on disk as it is. What a chat keeps beside a draft never counts.
 		const st = await git(["status", "--porcelain", "-z"], folder);
 		if (st.code !== 0) return { kind: "failed", why: `git status failed in ${folder}`, restored };
-		const dirty = st.stdout.split("\0").filter(Boolean);
-		const receiptOnly = (l: string) => {
-			const m = /^ M (.+)$/.exec(l);
-			const parts = m ? m[1]!.split("/") : [];
-			return !!m && parts.length === 5 && `${parts.slice(0, 3).join("/")}` === DRAFTS_DIR && parts[4] === "draft.json" && inGit.includes(parts[3]!);
+		const entries = parsePorcelain(st.stdout, { zero: true });
+		const receiptOnly = (e: { status: string; path: string }) => {
+			const parts = e.path.split("/");
+			return e.status === " M" && parts.length === 5 && `${parts.slice(0, 3).join("/")}` === DRAFTS_DIR && parts[4] === "draft.json" && inGit.includes(parts[3]!);
 		};
-		const work = dirty.filter((l) => !receiptOnly(l));
+		const work = entries.filter((e) => !receiptOnly(e) && !entryIsKeptBeside(e, { cwd: folder }));
 		if (work.length) return { kind: "not-at-rest", why: `${work.length} uncommitted file${work.length === 1 ? "" : "s"}` };
+		const receipts = entries.some(receiptOnly);
 		if ((await git(["rev-parse", "-q", "--verify", "MERGE_HEAD"], folder)).code === 0) return { kind: "not-at-rest", why: "a merge is in progress" };
 
 		const proved = async (n: string, copy: string | undefined): Promise<boolean> => {
@@ -138,7 +143,7 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 		for (const n of missing) {
 			const copy = await deletedByCatchUp(git, folder, n);
 			if (!copy || !(await proved(n, copy))) continue;
-			const r = await git(["restore", `--source=${copy}`, "--worktree", "--", `${DRAFTS_DIR}/${n}`], folder);
+			const r = await git(["restore", `--source=${copy}`, "--worktree", "--", `${DRAFTS_DIR}/${n}`, ...KEPT_BESIDE.filter((k) => there(join(draftsDir, n, k))).map((k) => `:(exclude)${DRAFTS_DIR}/${n}/${k}`)], folder);
 			if (r.code !== 0) return { kind: "failed", why: `restoring draft ${n} failed: ${(r.stderr ?? "").trim()}`, restored };
 			if ((await git(["check-ignore", "-q", "--no-index", "--", `${DRAFTS_DIR}/${n}/draft.json`], folder)).code !== 0) writeFileSync(join(draftsDir, n, ".gitignore"), KEEP_LOCAL);
 			restored.push(n);
@@ -153,7 +158,7 @@ export async function settleLandedDrafts(git: GitEnvRun, folder: string, o: { ta
 			if (touch && !(await contains(git, folder, o.target, touch)) && (await proved(n, touch))) only.push(n);
 		}
 		if (!only.length) return restored.length ? { kind: "settled", restored, setAside: [] } : { kind: "none" };
-		const a = await setAsideDrafts(git, folder, { target: o.target, expect: head, only, force: dirty.length > 0 });
+		const a = await setAsideDrafts(git, folder, { target: o.target, expect: head, only, force: receipts });
 		if (a.kind === "busy") return { kind: "busy", why: a.why, restored };
 		if (a.kind === "failed") return { kind: "failed", why: a.why, restored };
 		if (a.kind === "none") return restored.length ? { kind: "settled", restored, setAside: [] } : { kind: "none" };

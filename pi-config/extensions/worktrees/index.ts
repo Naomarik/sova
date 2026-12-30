@@ -38,6 +38,7 @@ import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_
 import { servedFile, servedKey, servedRoot } from "./served.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
 import { carryAgreedDrafts, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
+import { countUncommitted } from "../spec/core/porcelain.mjs";
 import {
 	activeTrees,
 	canonical,
@@ -203,11 +204,11 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 		return servedAt(paths[0]!);
 	}
 
-	/** How many files are uncommitted in a worktree. */
+	/** How many files are uncommitted in a worktree (what is kept beside a draft never counts). */
 	async function uncommitted(path: string): Promise<number> {
 		const dirty = await git(["status", "--porcelain"], path);
 		if (dirty.code !== 0) throw new GitError(`git status failed in ${path}: ${dirty.stderr.trim()}`);
-		return dirty.stdout.split("\n").filter(Boolean).length;
+		return countUncommitted(dirty.stdout, { cwd: path });
 	}
 
 	/** Whether the queue serves the repo `cwd` is in: false, or the queue's target branch (true: served, target unknown). */

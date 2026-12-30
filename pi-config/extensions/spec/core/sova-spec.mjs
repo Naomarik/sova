@@ -19,7 +19,7 @@ import { whereMain } from "./where.mjs";
 import { splitOf, unitOf } from "./parts.mjs";
 import { readCheckData, withRecordTests, checkMarkOf } from "./checks.mjs";
 import { freshnessReading, freshnessText } from "./freshness.mjs";
-import { ROOT_FILE, assemble, readSpecGit, fixFor, isMerging, mixedFix } from "./layout.mjs";
+import { ROOT_FILE, assemble, readSpecGit, fixFor, isMerging, mixedFix, onlyKeptBeside } from "./layout.mjs";
 
 const ID_SRC = String.raw`§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?/[a-z][a-z-]*`;
 const ID_RE = new RegExp(`^${ID_SRC}$`);
@@ -1043,7 +1043,7 @@ function draftInventory(root, scan, code, limit = Infinity) {
   };
   if (linkOnPath(root, dirRel)) { unread("symlink on drafts path"); return items; }
   let names;
-  try { names = readdirSync(dir).filter((n) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(n)).sort(); }
+  try { names = readdirSync(dir).filter((n) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(n) && !onlyKeptBeside(join(dir, n))).sort(); }
   catch (e) { if (e.code !== "ENOENT") unread(`cannot list drafts (${e.code})`); return items; }
   for (const draft of names) {
     if (scan.scanned >= limit) {

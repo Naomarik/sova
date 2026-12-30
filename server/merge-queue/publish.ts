@@ -5,6 +5,7 @@ import { DRAFTS_DIR } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { draftsToSetAside, type GitEnvRun, SET_ASIDE_SUBJECT, setAsideDrafts } from "../../pi-config/extensions/worktrees/set-aside.ts";
 import { editedOldDrafts } from "./drafts-out";
 import { NO_BACKGROUND_CLEANUP, noBackgroundCleanupEnv } from "../git-no-background";
+import { countUncommitted } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 import { countBetween, type Git, isAncestor, revParse, statusArgs, worktreesOf } from "./guard";
 import { firstParents, landTip } from "./land";
 import { allowedKeys } from "./names-step";
@@ -67,7 +68,7 @@ export async function promoteDocs(git: Git, root: string, o: { branch: string; c
     if (names.length) {
       const quiet = await folderQuiet(git, wt, o.branch);
       if (quiet) return quiet;
-      const s = await setAsideDrafts(run, wt, { target: o.base, expect: o.commit });
+      const s = await setAsideDrafts(run, wt, { target: o.base, expect: o.commit, force: true });
       if (s.kind === "busy") return { kind: "wait", why: s.why };
       if (s.kind === "set-aside") head = at = s.commit;
     }
@@ -195,7 +196,7 @@ async function moveBranch(git: Git, root: string, branch: string, wt: string | u
 async function folderQuiet(git: Git, wt: string, branch: string): Promise<PromoteResult | null> {
   const st = await git(statusArgs("--porcelain"), wt);
   if (st.code !== 0) return { kind: "wait", why: `git status failed in ${wt}` };
-  const n = st.stdout.split("\n").filter(Boolean).length;
+  const n = countUncommitted(st.stdout, { cwd: wt });
   if (n) return { kind: "wait", why: `${wt} has ${n} uncommitted file${n === 1 ? "" : "s"}: the spec docs commit waits until it is clean` };
   const head = (await git(["symbolic-ref", "--quiet", "--short", "HEAD"], wt)).stdout.trim();
   if (head !== branch) return { kind: "wait", why: `${wt} isn't on ${branch} now` };

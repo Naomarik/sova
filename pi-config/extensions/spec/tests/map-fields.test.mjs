@@ -2,7 +2,7 @@
 // embeds, about, core, agreed, members.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cli, write } from "./map-fixture.mjs";
@@ -85,6 +85,17 @@ test("map counts agreed claims that are not built, with decision dates, never ag
   const built = cli(root, ["map", "§x/embedder"]).j;
   assert.equal(built.lines[0].built, true);
   assert.deepEqual(built.counts.agreedNotBuilt, { agreed: 1, notBuilt: 0, oldest: null, newest: null });
+  const openText = "# §x/open — Open\n\nBuilt as asked. It was agreed that more was promised; this is not settled yet.\n";
+  write(root, ".sova/spec/claims/x/open.md", openText);
+  const mf = JSON.parse(readFileSync(join(root, ".sova/spec/manifest.json"), "utf8"));
+  mf.claims["§x/open"] = { kind: "behavior", authority: "accepted", requires: [], agreed: { by: "bo", at: "2026-10-03" } };
+  write(root, ".sova/spec/manifest.json", JSON.stringify(mf));
+  const open = cli(root, ["map", "§x/open"]).j;
+  assert.deepEqual(open.lines[0].agreed, { by: "bo", at: "2026-10-03", older: true });
+  assert.match(cli(root, ["map", "§x/open"], { json: false }).r.stdout, /§x\/open — Open .* · agreed \(decision\) 2026-10-03 by bo, not built · older than the text$/m);
+  write(root, ".sova/spec/claims/x/open.md", "# §x/open — Open\n\nBuilt as asked; it is unanswered.\n");
+  const ordinary = cli(root, ["map", "§x/open"]).j;
+  assert.deepEqual(ordinary.lines[0].agreed, { by: "bo", at: "2026-10-03" }, "ordinary wording never marks the agreed stamp older");
   const none = cli(root, ["map", "g"]).j;
   assert.ok(!("agreedNotBuilt" in none.counts));
   assert.match(cli(root, ["map", "g"], { json: false }).r.stdout, /^agreed-not-built: no record here carries agreed$/m);

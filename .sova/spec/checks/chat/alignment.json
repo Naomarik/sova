@@ -154,6 +154,12 @@
         {
           "test": "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
           "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
+          "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
         },
@@ -299,6 +305,12 @@
           "test": "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
           "state": "passing",
           "revision": "30277cef1313ce29add4747abad0b631bf1777a1",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
+          "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
           "day": "2026-12-28"
         },
         {
@@ -455,6 +467,12 @@
           "test": "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption",
           "state": "passing",
           "revision": "30277cef1313ce29add4747abad0b631bf1777a1",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption",
+          "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
           "day": "2026-12-28"
         },
         {
@@ -690,6 +708,12 @@
         {
           "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
           "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+          "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
         },
@@ -907,6 +931,12 @@
           "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
           "state": "passing",
           "revision": "30277cef1313ce29add4747abad0b631bf1777a1",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
+          "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
           "day": "2026-12-28"
         },
         {
@@ -1142,6 +1172,12 @@
         {
           "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
           "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+          "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
         },
@@ -1359,6 +1395,12 @@
           "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
           "state": "passing",
           "revision": "30277cef1313ce29add4747abad0b631bf1777a1",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
+          "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
           "day": "2026-12-28"
         },
         {
@@ -1595,6 +1637,12 @@
         {
           "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
           "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+          "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
         },
@@ -1817,6 +1865,12 @@
         {
           "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
           "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+          "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
         },
@@ -2034,6 +2088,12 @@
           "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
           "state": "passing",
           "revision": "30277cef1313ce29add4747abad0b631bf1777a1",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
+          "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
           "day": "2026-12-28"
         },
         {
@@ -2209,6 +2269,12 @@
         {
           "test": "pi-config/extensions/mode/align-settings.test.ts > parse: strict — both fields, version 1, nothing unknown; each error names its field",
           "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > parse: strict — both fields, version 1, nothing unknown; each error names its field",
+          "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
         },
@@ -2371,6 +2437,12 @@
         {
           "test": "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical",
           "state": "passing",
+          "revision": "37fa49e5c79ab6ea2314b647e5918f1aa46aa448",
+          "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical",
+          "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
         }
@@ -2471,6 +2543,56 @@
       }
     ],
     "note": "Spec writer: read the card's recommendation line, ticks and picks (AlignDocCard, ChatView, align-picks, recommendedOption), unchanged on this branch; at 807c3579c align-card, align and align-picks tests pass in the project's runner, and align.test.ts checks that a question that fits reads as the option it copies. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
+  },
+  "§chat.alignment/coordinator-card": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "d0102f882fc953d0b52236c38a97b9c7065c312feaac67f5fab03628935d27ca",
+    "wordsSha256": "e550489097037558fa76674192b73a7f1f19a02bba85d9b734cdc46a2b8de652",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align.test.ts",
+        "state": "present",
+        "sha256": "0a4045d644aaf68a1d91de3e27cbc296472d6651d0104a2113ee0a6a138038f1"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "b5352550a1213ff2c9bf54d807d231c9aad43756fbe5403899d54abb47cc924d"
+      },
+      {
+        "path": "pi-config/extensions/mode/events.ts",
+        "state": "present",
+        "sha256": "4f90e52b1aff12cb5c24116bfde6bd7cdc6bd3e011999e9c08a7b38302e67411"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+      }
+    ],
+    "note": "At fda4e01dd re-read align.ts coordinatorCardText/coordinatorCardDoc/OPENING, align/index/engine-hooks tests, modes.test.ts, prompt.ts and AGREED.md: coordinator whole-card rendering and named reference unchanged; fda changed prompt agreed-list paragraph (162/147, cap 180) and AGREED.md (1,311/1,500) wording, modes.test pins, docs/goldens/fixture; matches."
   },
   "§chat.alignment/decision": {
     "by": "the user (Land)",
@@ -2586,6 +2708,71 @@
       }
     ],
     "note": "Spec writer at 807c3579c: compared the text with optionFaults, checkOptions and recommendedOption; align.test.ts 58 pass; direct calls at this commit: a label of bold markers alone and 5 options refused, an older misfit accepted as recorded. A new recommendation alone on an older question with 5 options was tried by direct call at cafae9041 and is covered by align.test.ts here. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
+  },
+  "§chat.alignment/model": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "6ce50c93b4300ffdd27a3147997d393a8369c09e9abc85b2626ef852f3d8fdf9",
+    "wordsSha256": "c35fea753d20c9591b6375484405ff18ab7a93025c7cda1a3d4deb57d0266c93",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "d3eda961f05fe45daaf7356a77b3100ce8da65d67b26d45e661a8b480f1a5fe3"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-settings.test.ts",
+        "state": "present",
+        "sha256": "68f272832187398cfc7f3b09f995c40c42a0ed5e9f39500eeb7697b1b05542da"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-settings.ts",
+        "state": "present",
+        "sha256": "901c8e87c8be7041b10c5511102c4727830767e1ebd6c28f74b376b43497db14"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-tool.ts",
+        "state": "present",
+        "sha256": "c8c3366b2331754dd6d5c846fa2b11709c41f2740a57e07f62edfaad3ae94915"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.test.ts",
+        "state": "present",
+        "sha256": "0a4045d644aaf68a1d91de3e27cbc296472d6651d0104a2113ee0a6a138038f1"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "b5352550a1213ff2c9bf54d807d231c9aad43756fbe5403899d54abb47cc924d"
+      },
+      {
+        "path": "pi-config/extensions/mode/minor.ts",
+        "state": "present",
+        "sha256": "8cab677603dcadc28269e9f59deb8547610b58695190484d8e2657103563d190"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/modes/tests/fixtures/align-flag-off-master.json",
+        "state": "present",
+        "sha256": "59e918eb0172cafcf4a202c48b7a7a439d357cb47256ade5e3024f700140bf38"
+      }
+    ],
+    "note": "At 68c573fd5 re-read minor.ts align block, prompt.ts SPEC_AGREED_PARAGRAPH (162 words)/OFF (147, cap 180) and TEAM_START_INSTRUCTIONS T1, AGREED.md §4, spec-mode/modes tests, fixture and goldens: align general go-ahead rule and AGREED §4 card override unchanged; 68 changes only the T1 team-start sentence in prompt.ts, fixture and goldens; matches."
   },
   "§chat.alignment/session-mark": {
     "by": "the user (Land)",
@@ -2854,45 +3041,40 @@
   },
   "§chat.alignment/worker-handoff": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "9c6a7657997efd992b80d9ce1f2515aec161cc1b1582835a8afacff5224b3514",
-    "wordsSha256": "64dea2515f8d033134dc5760efb23764329455861371bb534804d050188994c2",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "ef625f5b00dd572376bd646608abf4af8add09933daca85564d16fcd811b48fb",
+    "wordsSha256": "61b98a8de2d4c2ec69961e7fc619ef6387b132caa8b2d4f6218a5b360828559c",
     "files": [
       {
-        "path": "pi-config/extensions/mode/align-worker-card.test.ts",
+        "path": "pi-config/extensions/mode/align-settings.test.ts",
         "state": "present",
-        "sha256": "a7987498ced0fd99ac42ec59bf501495723f7d52c180a895abaa417cc720ce77"
-      },
-      {
-        "path": "pi-config/extensions/mode/align-worker-card.ts",
-        "state": "present",
-        "sha256": "2f175d6ba5d164c0cd11f87bd61823cdcc0cfc262df9b659f1567d72a7323c4b"
+        "sha256": "68f272832187398cfc7f3b09f995c40c42a0ed5e9f39500eeb7697b1b05542da"
       },
       {
         "path": "pi-config/extensions/mode/align.test.ts",
         "state": "present",
-        "sha256": "357c030f54d31dfdf1320ee7f5c683fd5c1ae2903617f5e93af9e767e1a8ace6"
+        "sha256": "0a4045d644aaf68a1d91de3e27cbc296472d6651d0104a2113ee0a6a138038f1"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
+        "sha256": "b5352550a1213ff2c9bf54d807d231c9aad43756fbe5403899d54abb47cc924d"
       },
       {
         "path": "pi-config/extensions/mode/events.ts",
         "state": "present",
-        "sha256": "a5f7eb8b78b12d99674fbf720825dc89901fec32708034dee15b24d5335e3a49"
+        "sha256": "4f90e52b1aff12cb5c24116bfde6bd7cdc6bd3e011999e9c08a7b38302e67411"
       },
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "248c4fed8d10cadb1dd882472f76f28a372a8bbf728c3e6106de1fa059de1ab0"
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
       },
       {
         "path": "pi-config/extensions/mode/prompt.ts",
         "state": "present",
-        "sha256": "98fdb5dce3fc924262383bff55ededce4a2b56c6c34c68a29e55374541f59f46"
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
       },
       {
         "path": "pi-config/extensions/sessions/index.ts",
@@ -2910,14 +3092,19 @@
         "sha256": "b82b19b4119ae43f900a356e16bc7c99a42b164d296d7f8a890cadb13b3737eb"
       },
       {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+      },
+      {
         "path": "pi-config/extensions/subagents/index.test.ts",
         "state": "present",
-        "sha256": "d7048ebe2ee71877da11b35477a2e65c84d7c511480e6eded553a21646f2f2d8"
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
       },
       {
         "path": "pi-config/extensions/subagents/index.ts",
         "state": "present",
-        "sha256": "9b56996780caa990e3d9befdc509ef39ddd1df2218c96c101ea674144e024578"
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
       },
       {
         "path": "pi-config/extensions/subagents/registry.ts",
@@ -2930,14 +3117,9 @@
         "sha256": "24e0b3b43695b3c37e7a23978e7bccf12bc248a65778d609fc9005b471e348db"
       },
       {
-        "path": "server/align-worker-card.integration.test.ts",
+        "path": "server/app.ts",
         "state": "present",
-        "sha256": "436d19c05a7d96960e91a0c12334feb203fdfa262559cf60bd66b8c8af01f066"
-      },
-      {
-        "path": "server/align-worker-card.test.ts",
-        "state": "present",
-        "sha256": "d5af2c92036196341344ddde8afed5311f1be0b9422f8ff0d509e5e5b520cc39"
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
       },
       {
         "path": "server/insights-workers.test.ts",
@@ -2947,67 +3129,97 @@
       {
         "path": "server/insights.ts",
         "state": "present",
-        "sha256": "f083889fa3da2989ba7b0bd3b270a8ffb96d236cedc3d92017605c0166408b83"
+        "sha256": "f39e6d5914060a38114a3c49851645e3cee97a834d1a06606b398149145aa309"
       },
       {
         "path": "server/modes/engine-hooks.test.ts",
         "state": "present",
-        "sha256": "06a47f47418fbfdcc0a286c277d2a8c7d7017e865e8b19758784a83ca5e402c7"
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/modes/engine-review.test.ts",
+        "state": "present",
+        "sha256": "f55c29ebec7a95784fc0cdf40f3ed9becbae336db9632d58d819547819456660"
       },
       {
         "path": "server/modes/engine.ts",
         "state": "present",
-        "sha256": "224dd3733f5681847ad5886dba2cd86fd19c91bebeda0f299fdf525959e49480"
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+      },
+      {
+        "path": "server/modes/tests/fixtures/align-flag-off-master.json",
+        "state": "present",
+        "sha256": "59e918eb0172cafcf4a202c48b7a7a439d357cb47256ade5e3024f700140bf38"
+      },
+      {
+        "path": "server/settings-proof/experimental-teams.integration.test.ts",
+        "state": "present",
+        "sha256": "98b23c1a9b8e27c0070eb1f3cc6767e9d01cf889df8bc9c5801d5834da1a5174"
+      },
+      {
+        "path": "server/settings-proof/handoff-worker.test.helper.ts",
+        "state": "present",
+        "sha256": "9a35f2f82ce37785304411532c3f4bb9a6fc1ac22e5f92fe7ce21c695d363cd8"
+      },
+      {
+        "path": "server/settings-proof/receiver-mode-prompt.test.ts",
+        "state": "present",
+        "sha256": "62dbff938ef2f073fa1533f5e6496f108b85e5daa9256d5159d55236ba9857d6"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagent-profiles.test.ts",
+        "state": "present",
+        "sha256": "b664bbe3da83590c9ea3f7d2b3a536d53d8d07a68cbf1747b3b604312035e80f"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-index.test.ts",
+        "state": "present",
+        "sha256": "9a291910ed13cbc3724294ab044eff0cc509601e117261466a7b1395dfc31675"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "477eae44e08cb97df3462f1d0ea51eda5d06af33bc49f1ddb9d9f214d66e3367"
       },
       {
         "path": "server/web-settings.ts",
         "state": "present",
-        "sha256": "95f4ebc41f1956107b65d2407454de5afa8d720aafee3471b1eac955f1d46a10"
+        "sha256": "990302598ac9c21639f1545f1de93063bbcebd4d6f422232537cfe34c5759dde"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
-      },
-      {
-        "path": "src/components/SettingsDialog.tsx",
-        "state": "present",
-        "sha256": "8abe146535b85fc3cf341a295580ed7ac2cecb61f644be484526ac8522eead0a"
+        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
       },
       {
         "path": "src/components/SubagentPane.tsx",
         "state": "present",
-        "sha256": "efd2c1d9f8e9c5d0d1a9fe17ff4acbb0437bac5283992473ffd0926ebbffe4a1"
-      },
-      {
-        "path": "src/lib/experimental-draft.ts",
-        "state": "present",
-        "sha256": "1987e21d524f62c5c49655d195a40a2eff7183f023073c4928285bd7f8bbbc1f"
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930"
       },
       {
         "path": "src/lib/subagent-row-plan-dom.test.ts",
         "state": "present",
-        "sha256": "f5fee1bcf6aa93c72c2cc0b09292a5ec1133bb122b4fd6ebdd04ce36902a2f19"
+        "sha256": "83f80904af16e805ded0781d595846d3ab33d4a1dc8f0d6f11e2b385a641800a"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-experimental.md."
+    "note": "At 68c573fd5 re-read engine.ts workerCardOn/publishWorkerModes, align.ts workerCardText/workerCardPlan, prompt.ts WORKER_CARD_PARAGRAPH/SPEC_AGREED_PARAGRAPH/TEAM_START_INSTRUCTIONS, subagents/index.ts, engine-hooks/align tests, fixture: plan hand-off always on, standalone shortened card/coordinator whole card/member line unchanged; 68 changes only the T1 sentence in prompt.ts, fixture and goldens; matches."
   },
   "§chat/alignment": {
     "by": "the user (Land)",
-    "at": "2026-12-14T23:10:44.838Z",
-    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
-    "recordSha": "25b4782a35c7a620eb58d960efb4a6837b5d69f95016ad0e816b0585c1521849",
-    "wordsSha256": "10a8593eeaf19e61a7a8dd11d0468ada620f0b4539812b5364437ccdb8f2d0d1",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "9a7b1d785127a28b20fad942e4e9a836c1417ad3d61f8fef7c822f7cb32f37c7",
+    "wordsSha256": "9fe12566e8b6cdaa20ad479c1cd2e09717a814d461e1095612842cffd33a11e3",
     "files": [
       {
         "path": "agents/modes/align/overview.md",
         "state": "present",
-        "sha256": "d02bfb486b515d066ff49853bce294d7d32cdf0c857b5291f1a3876d26e0e28f"
+        "sha256": "665c9da901e7d69926647429bce5b56ecdf45a015f0dcac556516884d859cc6f"
       },
       {
         "path": "pi-config/extensions/mode/README.md",
         "state": "present",
-        "sha256": "4e65de8a49c2035ce9c594806e3c197667910ade782d6b28b84ea8d19a242c11"
+        "sha256": "d3eda961f05fe45daaf7356a77b3100ce8da65d67b26d45e661a8b480f1a5fe3"
       },
       {
         "path": "pi-config/extensions/mode/align-settings.ts",
@@ -3017,19 +3229,24 @@
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "eb487290a66e9607e884bcda6dd8ea55f72ecaff20fe708132c7c1e16d5a8393"
+        "sha256": "b5352550a1213ff2c9bf54d807d231c9aad43756fbe5403899d54abb47cc924d"
+      },
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "f31fd9d25c9d0ec8954caa2d7492aca2e7fea889f660796c2100c676ef6c005f"
       },
       {
         "path": "site/src/content/docs/modes/align/index.md",
         "state": "present",
-        "sha256": "afacf97236df65bf9474321e999c35ce23515d22b8c419fd9c97e6743b68bf7a"
+        "sha256": "52b6d0834273c1f6ce46a23d003964d87587fc14b792aaa20d5f3c92da3848d3"
       },
       {
         "path": "src/components/AlignmentSettings.tsx",
         "state": "present",
-        "sha256": "986ab7330bcfb3f67859b59b58afdf196cb905a81d72c6eb2030452cde380612"
+        "sha256": "1c9413516aa7aae9f6af211fc4cf556c498bb321f022e94ad20d328fe716b8b0"
       }
     ],
-    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+    "note": "At fda4e01dd re-read chat/alignment.md surface, mode/README.md spec hand-over paragraph, align.ts and modes/align tests, prompt.ts/AGREED.md: standard plan hand-off, coordinator whole card and no Experimental switch unchanged; fda's mode README adds takeover check, only-after-check fix, caps 1,500/180 and raise-a-cap; AGREED 1,311 words, prompt 162/147; matches."
   }
 }

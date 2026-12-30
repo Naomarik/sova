@@ -11,6 +11,7 @@ const agentDir = mkdtempSync(join(tmpdir(), "sova-mark-readiness-"));
 process.env.PI_CODING_AGENT_DIR = agentDir; // before the modules below compute their paths
 
 import type { SessionSummary, WorktreeReadiness, WorktreeStatus } from "../shared/protocol";
+import { checkedLine, checkedMarkLine } from "../shared/mark-line";
 import type { GitResult } from "./worktrees";
 const r = await import("./merge-readiness");
 const { fileLandingStore, tellsToLand } = await import("./ready-to-land");
@@ -127,6 +128,23 @@ test("unmarked, the clean branch reads Not marked done, whatever Decisions or th
     assert.deepEqual(after[A]?.mark, { commit: HEAD, at: after[A]!.mark!.at, unchecked: "didn't run the browser tests" });
     assert.equal(after[A]?.notReady, undefined);
     assert.equal(after[B]?.landing, undefined, "the other branch keeps its own reading");
+  } finally {
+    done();
+  }
+});
+
+test("the mark's answer quotes the chat's line: as what it didn't check, or, when it says the work was checked, as the row shows it", async () => {
+  const k = rig();
+  try {
+    const path = sessionFile([worktrees(), reply("Finished and committed.")]);
+    const text = async (line: string) => {
+      const a = await k.mark(path, A, "done", {}, line);
+      return a.body.ok ? a.body.text : a.body.error;
+    };
+    assert.ok((await text("the browser tests")).includes(` Its row says what you didn't check: "the browser tests".`));
+    const checked = await text(checkedMarkLine(2));
+    assert.ok(checked.includes(` Its row says: "${checkedLine(checkedMarkLine(2))}".`), checked);
+    assert.doesNotMatch(checked, /didn't check/);
   } finally {
     done();
   }

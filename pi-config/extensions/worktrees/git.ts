@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { onlyFollowed } from "./followed.ts";
 import { DRAFTS_DIR, type GitRun, NO_ANSWER, nonDraftConflicts } from "./own-drafts.ts";
+import { countUncommitted } from "../spec/core/porcelain.mjs";
 import { canonical, type TrackedWorktree, type WorktreeMergeDetails } from "./state.ts";
 
 export interface GitResult {
@@ -504,13 +505,13 @@ export async function mergeWorktree(git: Git, req: MergeRequest): Promise<Omit<W
 		leftOut = made.leftOut;
 		if (checkout) {
 			const dirty = await must(git, ["status", "--porcelain", "--untracked-files=no"], checkout.path);
-			if (dirty) throw new GitError(`${req.target} is checked out at ${checkout.path} with uncommitted changes; commit or clean them first`);
+			if (countUncommitted(dirty, { cwd: checkout.path })) throw new GitError(`${req.target} is checked out at ${checkout.path} with uncommitted changes; commit or clean them first`);
 			const r = await git(["merge", "--ff-only", made.sha], checkout.path);
 			if (r.code !== 0) throw new GitError(`Merging ${req.tree.branch} into ${req.target} failed, nothing changed: ${(r.stdout + r.stderr).trim().split("\n").slice(-4).join(" ")}`);
 		} else await must(git, ["update-ref", "-m", `worktree merge ${req.tree.branch}`, `refs/heads/${req.target}`, made.sha, before], cwd);
 	} else if (checkout) {
 		const dirty = await must(git, ["status", "--porcelain", "--untracked-files=no"], checkout.path);
-		if (dirty) throw new GitError(`${req.target} is checked out at ${checkout.path} with uncommitted changes; commit or clean them first`);
+		if (countUncommitted(dirty, { cwd: checkout.path })) throw new GitError(`${req.target} is checked out at ${checkout.path} with uncommitted changes; commit or clean them first`);
 		const r = await git(["merge", ...(carried ? ["--no-ff"] : []), "--no-edit", "-m", `Merge branch '${req.tree.branch}'`, branchSha], checkout.path);
 		if (r.code !== 0) {
 			await git(["merge", "--abort"], checkout.path);

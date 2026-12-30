@@ -25,7 +25,6 @@ after(() => rmSync(root, { recursive: true, force: true }));
 
 const { registerSubagents } = await import("../../pi-config/extensions/subagents/index.ts");
 const { writeSubagentProfiles, writeProfilesDefault } = await import("../../pi-config/extensions/subagents/subagent-profiles.ts");
-const { writeTeamBriefing } = await import("../../pi-config/extensions/subagents/briefing.ts");
 const { saveDelegate, normalizeDelegate } = await import("../../pi-config/extensions/mode/delegate.ts");
 
 const MODELS = [PROOF_PI_MODEL, PROOF_PI_OTHER, PROOF_PI_BASE, PROOF_PI_SEER].map((ref) => {
@@ -36,11 +35,10 @@ const CHAT_MODEL = PROOF_PI_MODEL;
 
 let seq = 0;
 let stamp = 1_700_000_000;
-/** A scratch agent dir with team briefing off (members carry their own task) and a fresh library. */
+/** A scratch agent dir with a fresh library. */
 function freshDir(): string {
   const dir = join(root, `agent-${++seq}`);
   mkdirSync(dir, { recursive: true });
-  writeTeamBriefing(dir, { on: false, mode: "all" });
   return dir;
 }
 const touch = (file: string) => {

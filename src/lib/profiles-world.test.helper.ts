@@ -8,7 +8,7 @@
 import { HELPER, listingOf, libraryOf, USER_JOINED, PROFILES_R1_OPTIONS, PROFILES_R1_DELEGATE_SETTINGS, PROFILES_R1_TEAM_DEFAULTS, PROFILES_R1_MODELS } from "./profiles-r1-fixtures.test.helper";
 import type { ProfilesListing } from "../../shared/profiles";
 
-const WEB = { experimental: {}, alignment: { review: false }, storage: { chatHomes: true }, teamBriefing: { on: false, mode: "auto" } };
+const WEB = { experimental: {}, alignment: { review: false }, storage: { chatHomes: true } };
 
 /** The R1 listing with the profile's helper half attached (the joined row's library, as the real server sends it).
     The open profile is user:mine (This chat), while the built-in Balanced starts as the default so the Make Default

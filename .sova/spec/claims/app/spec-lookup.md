@@ -214,10 +214,17 @@ or Claude Code, but a team's monitor has a read-only tool for the spec of the pr
   lookups at it, and keep the one shell line for the write tools, which runs the chat's own copy of
   the tools (§tools.spec/mode-reading).
 
-**Finishing review is a separate tool.** The same loadout includes `spec_review` beside `spec`,
-not a write operation on `spec`. It refuses unless Spec is on (for a worker, its own launch settings
-or spec writer brief), with the same local root and draft limits. It writes only the caller's
-session history (§app.harness/state), never the checkout, agreement or evidence for landing.
+**Finishing review is a separate tool.** `spec_review` is a spec-mode tool, listed beside `spec` only
+when Spec is on (for a worker, its own launch settings or spec writer brief); with Spec off it is not
+in the chat's or worker's tool list at all, so it adds nothing to the chat's context. With Spec on its
+description says to finish each affected promise before landing: start a comparison per § id (with its
+draft if any), compare its words with the implementation, then send its version and outcome; update
+only approved changes and differences shown on the card (§tools.spec-agreed/differences-card), restart
+after any edit, record intent separately for each changed version, ask before rewriting stale
+wording, surface any shortfall for decision and never silently weaken a promise, and still record
+landing notes separately. It has the same local root and draft limits, and it refuses unless Spec is on (so a call without Spec on
+is still refused). It writes only the caller's session history (§app.harness/state), never the checkout,
+agreement or evidence for landing.
 
 - `begin` names one §, current or in a draft. It returns a single-use version for that caller,
   root, draft, promise text and record, and the state of its implementation files, including any

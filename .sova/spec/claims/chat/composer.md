@@ -1088,8 +1088,8 @@ them. A row shows:
   branch that conflicts reads Conflicts with {target} ("{n} files") with "Not ready: its chat hasn't
   marked it done". The chat's other work, when there is some, is one quiet muted note under them,
   never the state or the Not ready line, its parts joined with a serial comma and no full stop: "Its
-  chat is working now, has 2 workers running, and has 3 open questions on other work" (alone: "Its
-  chat has 4 open questions on other work"). No card appears in the conversation when a chat marks a
+  chat is working now, has 2 workers running, and has 3 open questions" (alone: "Its
+  chat has 4 open questions"). No card appears in the conversation when a chat marks a
   branch: the rows say it;
 - under those facts, the branch's summary in up to 5 bullets, once written
   (§app.merge-queue/branch-summary);

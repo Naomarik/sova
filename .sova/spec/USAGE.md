@@ -141,6 +141,14 @@ the words of its decisions and named tests. A decision-only
 promotion keeps earlier checks and results, but still needs fresh evidence after a record edit.
 `evidence --test NAME` (repeatable) names a test, never a result.
 
+Two commands keep a feature to what the user agreed (`pi-config/extensions/spec/DRAFTS.md`, "The agreed
+list and the first wording"):
+
+```sh
+node $d reworded composer-paste --root .                # the user's messages no agreed line cites, the real reply behind each line, and what was reworded since
+node $d first-wording composer-paste --root . --write   # once, before the first code edit; prints the agreed list for the chat to show the user
+```
+
 A draft is a proposal. Agreeing on it approves the intent, and makes nothing current. In this repo a
 branch's drafts become official when it lands: the merge round's check (or the `worktree` tool's merge)
 runs `land` after every check passed and commits the docs with the code. What a chat does after

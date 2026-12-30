@@ -266,6 +266,7 @@ for (const width of [1280, 390]) {
     const decisions = page.locator('section[aria-labelledby="spec-promise-decisions"] .spec-item');
     assert.equal(await decisions.count(), 2);
     assert.match(await seen(page.locator(".spec-facts").first()), /Check Checked.*Code The code is unchanged since the check\./);
+    assert.match(await seen(page.locator(".spec-facts").first()), /Agreed By user,.*older than the text/, "an open difference's agreed stamp reads older than the text");
     const prior = await seen(decisions.first());
     assert.match(prior, /^Totals include tax\. Status Replaced.*Decided by user Why chosen Not recorded/);
     assert.match(prior, /Recommended by Not recorded Why recommended Match the invoice\..*Recorded by assistant.*Replaced by Totals include tax and shipping\./);

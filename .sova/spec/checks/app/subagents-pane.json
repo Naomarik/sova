@@ -396,45 +396,50 @@
   },
   "§app.subagents-pane/spec-tab": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "cb738001e6d9692020c05fe4219059bdade07cf9978370b72d42e4dd5feed771",
-    "wordsSha256": "4fc24256f6ece2826a19c703318f610b2369e9d2895d8253fdc9598b39baf70b",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "3088bd1d8549a4d520abfb9f5e7efc6a818d83a25384b74fac138eada12550ff",
+    "wordsSha256": "61253a998ecffa7ad16714ff16f286d3568b55393c7d523fa12d929377258892",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "2888b13c1d15690261b1230d4fe143934dd0a3938114494dafdbb32ac53ec153"
+        "sha256": "6941d6ce055e8aac20e24b0fd3919261cb1f3becc9422986942a1b06bea45f47"
+      },
+      {
+        "path": "pi-config/extensions/spec/WRITING.md",
+        "state": "present",
+        "sha256": "4703ee9014158d61d6caa98f0a5b86e4727fddf712fec2c32905bc809b9447b4"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "5cd36dd4fc5fb3bf35bfa9896f5058875cd83956b134373d3d39a35562ffd654"
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
       },
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "4281b1bf4226f6ccb77d92c8a4c652273c2c058e42c002f56aecc99be779619c"
+        "sha256": "3004e0997a8fcb81fec7c42657beb7db7f3b2a5de7dacb91ee99e28e18f0233a"
       },
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "56c8a4e6e23f66b29f78a5b4a65826c1fd1cda4aff70fcc1c2d15cc9fc7838da"
+        "sha256": "8a2ca88ead480308fc5d19da2a6f1cfe21d78d056cfa87d04718a7de2c56ad0b"
       },
       {
         "path": "server/harness/state-kinds.test.ts",
         "state": "present",
-        "sha256": "de396139b0d3e4b70488a43e6f492bd6fb1be81aabb2fa798b3695f1ebd919f1"
+        "sha256": "cfe40dd0351ab9db0193d50e3de2632405df2e4532e0a64fa703dac12fbb4a3b"
       },
       {
         "path": "server/harness/state-kinds.ts",
         "state": "present",
-        "sha256": "109d223ff70be2831f2776c808ce22c1246a443670d08eb4faa9dae4aa78613e"
+        "sha256": "7cc43ac318f4fb72ba9a2137ff9eb3ceb4b13e45a63344ec1dcdeabb0f6ea1ae"
       },
       {
         "path": "server/insights.ts",
         "state": "present",
-        "sha256": "f4e93188b9230e0b30042fba90b11d23211335e88944f2832982d240db636085"
+        "sha256": "f39e6d5914060a38114a3c49851645e3cee97a834d1a06606b398149145aa309"
       },
       {
         "path": "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
@@ -442,9 +447,19 @@
         "sha256": "b31642da4214982ec17bc9df5f14a237afaf5c554a33dec5f7a38393ee092ed3"
       },
       {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+      },
+      {
         "path": "server/projects/spec.ts",
         "state": "present",
-        "sha256": "eb8a1f19ca16055b90afe49748dc6598c2ad34d9341d42bfa391524977b34c12"
+        "sha256": "fa07e142da72e1f5fd88ad26702518345d29c81a6391260bcac88a1bc9ca8d95"
       },
       {
         "path": "server/session-spec-reads.ts",
@@ -514,7 +529,7 @@
       {
         "path": "server/spec-review.integration.test.ts",
         "state": "present",
-        "sha256": "c9cc1b2e94327506d309fc58dc7bc5e5460243119d7ee3e91e7c87fe44e6fab6"
+        "sha256": "dcce73d264860efc70d29171dfa9dab903fe53f2e16949a0039a57e329cc0d22"
       },
       {
         "path": "server/spec-review.test.ts",
@@ -524,12 +539,12 @@
       {
         "path": "server/spec-review.ts",
         "state": "present",
-        "sha256": "c7ee09b5323128af26d1a4552917b4373f6841fd5296a673c380a9971b5f3eed"
+        "sha256": "54a96ac125c12f22ba16e89b9429d79f38c2a07fd093251a7c0f5d29d31ad394"
       },
       {
         "path": "server/spec-tools.ts",
         "state": "present",
-        "sha256": "260683967f75b9105d53fe372e0e5648cd19266e562b86484b4c64b35ffc0ecd"
+        "sha256": "63ef026edbddfd4e98bc598b49f0d2f6c635d8f69e1e697d71d3cd0f777e087d"
       },
       {
         "path": "shared/session-spec.ts",
@@ -539,7 +554,7 @@
       {
         "path": "src/components/SessionPane.tsx",
         "state": "present",
-        "sha256": "455b53e93bf57440c2976dc9fedfa6ee7b028398bc889e4ce6abb853ef4da282"
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793"
       },
       {
         "path": "src/components/SessionSpec.tsx",
@@ -549,12 +564,12 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "8a3dcb648b5e13db80b9da8ec528557600d6fd1c4ae3883132a0127544489a5f"
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
       },
       {
         "path": "src/lib/pane-tabs.ts",
         "state": "present",
-        "sha256": "b285e0d88304aadfecc1342b23d51921438b0c4f0ac59528e390a7d00695ace6"
+        "sha256": "15b9f979652bae81b5527cabd5c555f1a233876661056bd61fbb8ac587ca55dd"
       },
       {
         "path": "src/lib/session-spec.test.ts",
@@ -572,7 +587,7 @@
         "sha256": "4c641d1ef9a3b5d438627d945bad380643c5a7a58bae1e6f902eb470030d0c89"
       }
     ],
-    "note": "Compared session result pairing and actor summaries with session and browser coverage. Zero matches and no-spec are valid; damaged pages and missing results remain gaps despite later success. Unverified commands and failed attempts stay separate even without rows. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "At 7f2348e6c re-read server/spec-tools.ts/engine.ts syncTool and engine-hooks.test.ts: spec_review is only listed with spec on and spec tab/review wording matches; changed files since fa8f (engine.ts resultText/worktreePaths, engine-hooks tests) don't alter spec tab or review behavior."
   },
   "§app.subagents-pane/tabs": {
     "by": "the user (Land)",
@@ -758,6 +773,96 @@
       }
     ],
     "note": "Compared the changed words with the code. Unit tests cover the order, the kept tab and what shows when it is gone; a browser test covers that the shortcuts stay with Sova's eight. Not tried: several panes side by side, a screen reader. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+  },
+  "§app.subagents-pane/transcript-head": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "64b0c7185be504f90f96079e68605b21b8fbf2450afc963ec749f01f8a0d27b2",
+    "wordsSha256": "7717107833c634b504c4ee5ed528f7a25152fbc1173c8aa17dd50a68ff1da8eb",
+    "files": [
+      {
+        "path": "src/components/ContextGauge.tsx",
+        "state": "present",
+        "sha256": "4237802f710177a03fb59e704bdf1b886e8eaee2f5a824e6dd48e1574692671b"
+      },
+      {
+        "path": "src/components/ContextRing.tsx",
+        "state": "present",
+        "sha256": "a430259f68e8e9d5a2874ab70f27629e12bfa1e8ab949e960b6e988e8ef19e41"
+      },
+      {
+        "path": "src/components/SessionUsage.tsx",
+        "state": "present",
+        "sha256": "bb121ef3e06413c7f29dbc999825042a351373b5506e05611c353d89fbabb754"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/spend.ts",
+        "state": "present",
+        "sha256": "06338e69077237e9551e12d08487f5995d2d5e7a066b30068213403e7f4b6594"
+      },
+      {
+        "path": "src/lib/subagent-row-plan-dom.test.ts",
+        "state": "present",
+        "sha256": "83f80904af16e805ded0781d595846d3ab33d4a1dc8f0d6f11e2b385a641800a"
+      },
+      {
+        "path": "src/lib/workers.test.ts",
+        "state": "present",
+        "sha256": "8fde1b7f2f9d4986c5354c1b674d033ceab8635f2629b961f96447a257e5432b"
+      },
+      {
+        "path": "src/lib/workers.ts",
+        "state": "present",
+        "sha256": "8c1e78b0253df915b7536fcc75fbffd75911e4e3741649b7988ded03842be5fa"
+      }
+    ],
+    "note": "Read SubagentPane.tsx, src/lib/workers.ts capTitle and src/lib/subagent-row-plan-dom.test.ts: the team chip tooltip passes the objective through capTitle at 300 characters; the plan {id} chip is unchanged; the DOM test asserts the 300-character tooltip."
+  },
+  "§app.subagents-pane/transcript-states": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "68c841cc321652a95a27514e8d47bd3ac2533ba0231c9dc835d25b1ec4559d67",
+    "wordsSha256": "fd2fb742641ed979404acd658cc977f0889fedb319fc4963d604dbf2698154b2",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "src/components/ConnectionBanner.tsx",
+        "state": "present",
+        "sha256": "b9c97ca5217b8d79908d456eca1a50d2c45608cf78f2ffd2c0a76b680d981a7d"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      }
+    ],
+    "note": "At 68c573fd5 re-read SubagentPane.tsx, subagents-view copy/tests, teams.ts (T2 brief line): a selected file with no instruction still shows the same empty title and says it waits for its coordinator brief; 68 changes only the T2 coordinator brief sentence in teams.ts; matches."
   },
   "§app.subagents-pane/transcript-view": {
     "by": "the user (Land)",
@@ -983,5 +1088,55 @@
       }
     ],
     "note": "Read WorkerMeta: providerWord for the provider, compactModel for the model, the full id in the title. model-names.test.ts asserts compactModel's Fireworks name. No test shows the row itself. Read again at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+  },
+  "§app.subagents-pane/worker-status": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "1628dc6944f5ea7683923a8dbd180e309e03cf1b6a19d2c52a74987c3c20986a",
+    "wordsSha256": "5ec50eaf12c586d07ce8b9fca9cc9a409c32af53082416a5a106e3f37688f9a3",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f39e6d5914060a38114a3c49851645e3cee97a834d1a06606b398149145aa309"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/insights-teams.test.ts",
+        "state": "present",
+        "sha256": "fd03782432c2abff3ce1b5ef9fec815326794379776cd3dad0c663d30e8f769c"
+      },
+      {
+        "path": "src/lib/insights.ts",
+        "state": "present",
+        "sha256": "3373849971355707c1237b50adf9e5e7cb162b92c68c01d9528a78861a9a4358"
+      }
+    ],
+    "note": "At 68c573fd5 re-read SubagentPane.tsx, insights/teams code, insights-teams/UI tests, teams.ts (T2 brief line): a team member with no instruction shows Waiting for brief (not Working, no pulse/tokens/context/as-of), the team head counts waiting members and working excludes them, legacy teams unchanged; 68 changes only T2 coordinator brief wording in teams.ts; matches."
   }
 }

@@ -24,7 +24,7 @@ export type SetAside =
 	/** Nothing to set aside: no spec, or no draft folder tracked at HEAD that the target lacks. Nothing changed. */
 	| { kind: "none" }
 	/** HEAD moved from `from` to `commit`, whose only change is the removal of `names`' folders from git. */
-	| { kind: "set-aside"; from: string; commit: string; names: string[] }
+	| { kind: "set-aside"; from: string; commit: string; names: string[]; /** The ignore files written over, by draft: what each held, null for none (one already there isn't named). */ ignores?: Record<string, string | null> }
 	/** The folder moved or its index is locked (the chat is at work): nothing changed, try again. */
 	| { kind: "busy"; why: string }
 	/** Git failed (not on a branch, no identity, an unreadable target): nothing changed. */
@@ -62,27 +62,30 @@ async function indexLocked(git: GitEnvRun, cwd: string): Promise<boolean> {
 	return r.code === 0 && !!p && existsSync(isAbsolute(p) ? p : join(cwd, p));
 }
 
-/** Write each folder's ignore file; → an undo that puts back what was there before. */
-function writeIgnores(cwd: string, names: readonly string[]): () => void {
-	const before: Array<[string, string | null]> = [];
+/** Write each folder's ignore file; → what was there before, by draft, and an undo that puts it back. */
+function writeIgnores(cwd: string, names: readonly string[]): { undo: () => void; before: Record<string, string | null> } {
+	const before: Record<string, string | null> = {};
 	for (const n of names) {
 		const p = join(cwd, folder(n), ".gitignore");
 		const had = existsSync(p) ? readFileSync(p, "utf8") : null;
 		if (had?.trim() === "*") continue;
 		if (!existsSync(join(cwd, folder(n)))) continue; // nothing on disk to keep
 		writeFileSync(p, KEEP_LOCAL);
-		before.push([p, had]);
+		before[n] = had;
 	}
-	return () => {
-		for (const [p, had] of before) {
-			try {
-				if (had === null) rmSync(p, { force: true });
-				else writeFileSync(p, had);
-			} catch {
-				/* best effort */
-			}
+	return { before, undo: () => putBackIgnores(cwd, before) };
+}
+
+function putBackIgnores(cwd: string, before: Record<string, string | null>): void {
+	for (const [n, had] of Object.entries(before)) {
+		const p = join(cwd, folder(n), ".gitignore");
+		try {
+			if (had === null) rmSync(p, { force: true });
+			else writeFileSync(p, had);
+		} catch {
+			/* best effort */
 		}
-	};
+	}
 }
 
 /** The identity the commit is made with: git's configured one, else HEAD's committer (so a bare machine still works). */
@@ -117,7 +120,7 @@ export async function setAsideDrafts(git: GitEnvRun, cwd: string, o: { target: s
 	const busy = `${cwd} is busy (git is at work there): its spec drafts couldn't be set aside, try again`;
 	if (await indexLocked(git, cwd)) return { kind: "busy", why: busy };
 	const paths = names.map(folder);
-	const undoIgnores = writeIgnores(cwd, names);
+	const { undo: undoIgnores, before: ignores } = writeIgnores(cwd, names);
 	const tmp = mkdtempSync(join(tmpdir(), "sova-set-aside-"));
 	try {
 		const index = { GIT_INDEX_FILE: join(tmp, "index") };
@@ -147,7 +150,7 @@ export async function setAsideDrafts(git: GitEnvRun, cwd: string, o: { target: s
 			undoIgnores();
 			return { kind: "busy", why: busy };
 		}
-		return { kind: "set-aside", from: head, commit, names };
+		return { kind: "set-aside", from: head, commit, names, ignores };
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}
@@ -155,21 +158,20 @@ export async function setAsideDrafts(git: GitEnvRun, cwd: string, o: { target: s
 
 /**
  * Take a set-aside back (a landing that could not go on): HEAD from `commit` back to `from` (only while it is still
- * there), the folders' index entries put back from `from`, and the ignore files the set-aside wrote removed. → whether
- * it was taken back.
+ * there), the folders' index entries put back from `from`, and each ignore file the set-aside wrote back to what it was
+ * (one a chat edited since is left). → whether it was taken back.
  */
-export async function takeBackSetAside(git: GitEnvRun, cwd: string, s: { from: string; commit: string; names: readonly string[] }): Promise<boolean> {
+export async function takeBackSetAside(git: GitEnvRun, cwd: string, s: { from: string; commit: string; names: readonly string[]; ignores?: Record<string, string | null> }): Promise<boolean> {
 	if ((await git(["update-ref", "-m", "spec drafts set aside: taken back", "HEAD", s.from, s.commit], cwd)).code !== 0) return false;
 	const paths = s.names.map(folder);
 	await git(["reset", "-q", s.from, "--", ...paths], cwd);
-	for (const n of s.names) {
-		const p = join(cwd, folder(n), ".gitignore");
-		const tracked = (await git(["cat-file", "-e", `${s.from}:${folder(n)}/.gitignore`], cwd)).code === 0;
+	const mine = Object.entries(s.ignores ?? {}).filter(([n]) => {
 		try {
-			if (!tracked && existsSync(p) && readFileSync(p, "utf8") === KEEP_LOCAL) rmSync(p, { force: true });
+			return readFileSync(join(cwd, folder(n), ".gitignore"), "utf8") === KEEP_LOCAL;
 		} catch {
-			/* best effort */
+			return false;
 		}
-	}
+	});
+	putBackIgnores(cwd, Object.fromEntries(mine));
 	return true;
 }

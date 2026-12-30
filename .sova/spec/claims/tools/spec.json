@@ -53,7 +53,12 @@
       "pi-config/extensions/spec/tests/agreed-kept.test.mjs",
       "pi-config/extensions/spec/DRAFTS.md",
       "pi-config/extensions/spec/PROMOTE.md",
-      "pi-config/extensions/spec/tests/agree-command.test.mjs"
+      "pi-config/extensions/spec/tests/agree-command.test.mjs",
+      "pi-config/extensions/spec/core/open-difference.mjs",
+      "pi-config/extensions/spec/core/open-difference.d.mts",
+      "pi-config/extensions/spec/tests/open-difference.test.mjs",
+      "pi-config/extensions/spec/core/README.md",
+      "pi-config/extensions/spec/docs/MODE.md"
     ],
     "evidence": "verified",
     "agreed": {
@@ -208,7 +213,12 @@
       "pi-config/extensions/spec/core/checks.mjs",
       "pi-config/extensions/spec/core/freshness.mjs",
       "pi-config/extensions/spec/core/fields.mjs",
-      "pi-config/extensions/spec/tests/decision-entries.test.mjs"
+      "pi-config/extensions/spec/tests/decision-entries.test.mjs",
+      "pi-config/extensions/spec/core/open-difference.mjs",
+      "pi-config/extensions/spec/core/open-difference.d.mts",
+      "pi-config/extensions/spec/tests/open-difference.test.mjs",
+      "pi-config/extensions/spec/docs/MODE.md",
+      "site/src/content/docs/modes/spec.md"
     ],
     "agreed": {
       "by": "user",
@@ -625,7 +635,16 @@
       "pi-config/extensions/spec/docs/GOALS.md",
       "server/modes/golden/cases/c21-spec-census.json",
       "server/modes/golden/cases/c23-spec-reads-one-source.json",
-      "pi-config/extensions/spec/tests/kept-check.test.mjs"
+      "pi-config/extensions/spec/tests/kept-check.test.mjs",
+      "pi-config/extensions/spec/AGREED.md",
+      "server/spec-tools.ts",
+      "server/modes/engine.ts",
+      "server/modes/engine-hooks.test.ts",
+      "site/src/content/docs/modes/spec.md",
+      "server/project-services/worker-verbs.test.ts",
+      "pi-config/extensions/mode/README.md",
+      "pi-config/extensions/spec/README.md",
+      "agents/modes/spec/overview.md"
     ],
     "agreed": {
       "by": "user",
@@ -724,7 +743,10 @@
   },
   "§tools.spec/no-turn-end-check": {
     "kind": "behavior",
-    "requires": [],
+    "requires": [
+      "§tools.spec-agreed/list",
+      "§tools.spec-agreed/differences-card"
+    ],
     "authority": "accepted",
     "code": [
       "pi-config/extensions/spec/WRITING.md",
@@ -745,7 +767,12 @@
       "src/components/ChatView.tsx",
       "src/lib/api.ts",
       "src/app.css",
-      "pi-config/extensions/spec/PROMOTE.md"
+      "pi-config/extensions/spec/PROMOTE.md",
+      "pi-config/extensions/spec/AGREED.md",
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "pi-config/extensions/mode/end-review.ts",
+      "pi-config/extensions/spec/docs/MODE.md"
     ],
     "evidence": "reviewed",
     "agreed": {
@@ -882,7 +909,12 @@
       "pi-config/extensions/spec/tests/toc.test.mjs",
       "pi-config/extensions/spec/core/README.md",
       "pi-config/extensions/spec/core/parts.mjs",
-      "pi-config/extensions/spec/tests/parts.test.mjs"
+      "pi-config/extensions/spec/tests/parts.test.mjs",
+      "pi-config/extensions/spec/core/open-difference.mjs",
+      "pi-config/extensions/spec/core/open-difference.d.mts",
+      "pi-config/extensions/spec/tests/open-difference.test.mjs",
+      "pi-config/extensions/spec/docs/MODE.md",
+      "site/src/content/docs/modes/spec.md"
     ],
     "agreed": {
       "by": "user",
@@ -928,7 +960,12 @@
       "pi-config/extensions/spec/tests/map-fields.test.mjs",
       "pi-config/extensions/spec/tests/map-not-owned.test.mjs",
       "pi-config/extensions/spec/core/freshness.mjs",
-      "pi-config/extensions/spec/core/checks.mjs"
+      "pi-config/extensions/spec/core/checks.mjs",
+      "pi-config/extensions/spec/core/open-difference.mjs",
+      "pi-config/extensions/spec/core/open-difference.d.mts",
+      "pi-config/extensions/spec/tests/open-difference.test.mjs",
+      "pi-config/extensions/spec/docs/MODE.md",
+      "site/src/content/docs/modes/spec.md"
     ],
     "agreed": {
       "by": "naomarik",
@@ -1074,7 +1111,8 @@
       "§tools.spec/mode-reading",
       "§tools.spec/census-note",
       "§tools.spec/align-agree",
-      "§chat.mode-menu/minor-toggle-keeps-prompt"
+      "§chat.mode-menu/minor-toggle-keeps-prompt",
+      "§tools/spec-agreed"
     ],
     "code": [
       "pi-config/extensions/mode/spec-mode.md",
@@ -1090,7 +1128,16 @@
       "scripts/spec-pointers.test.ts",
       "pi-config/extensions/spec/docs/MODE.md",
       "server/harness/pi/modes.ts",
-      "pi-config/extensions/mode/spec-mode.test.ts"
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "pi-config/extensions/spec/AGREED.md",
+      "server/modes/engine.ts",
+      "server/modes/port.ts",
+      "server/modes/engine-hooks.test.ts",
+      "pi-config/extensions/spec/docs/CHANGELOG.md",
+      "pi-config/extensions/mode/README.md",
+      "pi-config/extensions/spec/README.md",
+      "agents/modes/spec/overview.md",
+      "site/src/content/docs/modes/spec.md"
     ],
     "agreed": {
       "by": "user",

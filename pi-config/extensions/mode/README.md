@@ -136,25 +136,48 @@ writer**).
   the agent says it is claiming the exemption. The documentation changes only
   through drafts; a promotion `conflict` is per declaration, and it is
   re-applied in a new draft from current. The discipline itself is two
-  files, each one copy: [`spec-mode.md`](spec-mode.md), the short
+  files, plus a third for chats, each one copy: [`spec-mode.md`](spec-mode.md), the short
   finding-your-way part that rides every turn, and
   [`../spec/WRITING.md`](../spec/WRITING.md), the writing procedure (drafts,
-  agreeing, verification notes, landing, a worker's duties). `minor.ts` reads
+  agreeing, verification notes, landing, a worker's duties). The third,
+  [`../spec/AGREED.md`](../spec/AGREED.md), says how a chat lists what the user
+  decided, builds against that list, never builds a workaround and calls it
+  met, checks built work it takes over before changing code, fixes simple differences back only after the check has reported and shows the rest before it calls the work done; a chat's spec block ends with one paragraph on it
+  (`SPEC_AGREED_PARAGRAPH`, `prompt.ts`), never a worker's, nor in a chat whose
+  tools run on another machine. Both are capped (1,500 words for `AGREED.md`,
+  180 for the paragraph): raise a cap before dropping a word that carries a rule. `minor.ts` reads
   `spec-mode.md` at load: the injected block is that file byte for byte, minus
   trailing whitespace, and its one `sh` block is the shell prefix `minor.ts`
   exports as `SPEC_CORE_SHELL`. A missing, repeated or multi-line block fails
   the load. The writing procedure never enters the prompt: the short part
   tells the agent to read `$core/../WRITING.md` before its first edit that
   changes behavior, and the session's first `[spec census]` note of any kind,
-  or an `align` go-ahead, hands it over once (`CensusHook.takeProcedure`)
-  unless the agent read it itself; a compaction re-arms it, and a reopened
-  session restores it from its history (`procedureToldIn`). A project may
+  an `align` go-ahead, or a main chat's first tool call whose input or result
+  text names `.sova/spec/drafts/<name>` (or the drafts folder itself), when
+  that draft holds an agreed list (`agreed.md`), or that runs the draft tool on
+  the named draft (with its `--root`, resolved under those bases) or the `spec` tool with that `draft`
+  argument, hands it over once (`CensusHook.takeProcedure`,
+  `touchesListedDraft`) unless the agent read it itself; a plain path match is
+  the whole search, so naming a path by accident only hands it over early. A
+  relative path is tried under the call's folders (its cwd, `cd`, `git -C`,
+  `--root` and an edit's folder) and every active worktree the chat tracks,
+  deduplicated and capped, so a takeover chat in the main checkout finds a
+  draft in its attached worktree. The
+  draft touch is a main chat's alone, does nothing for a draft without an
+  agreed list or once `AGREED.md` was read or the procedure handed, and
+  nothing with spec off. A
+  compaction re-arms it, and a reopened
+  session restores it from its history (`procedureToldIn`). A chat's hand-over
+  is followed by `AGREED.md` under the same rules, tracked apart; a worker's
+  never is. A worker given an agreed list (`../subagents/agreed-handout.ts`) is
+  told of later changes to it by `agreed-watch.ts`. A project may
   point its agents at both files without the mode; Sova's `AGENTS.md` does. The tools it runs without asking are the three linked into
   the agent directory (`<agent dir>/extensions/spec/core/`, resolved like pi's
   own agent dir: an exact `~` or a leading `~/` is home), always through that
   `sh` recipe, never a guessed path. A copy inside the
-  project is read and asked about first. Replies carry one requested spec line, "Also updates §X:
-  <what>" (below), and nothing checks it: a turn ends when the model stops, with no re-prompt, warning, record or card about
+  project is read and asked about first. Replies carry "Also updates §X:
+  <what>" (below) and, where the chat keeps an agreed list, that list and how the
+  result compares with it; nothing checks either: a turn ends when the model stops, with no re-prompt, warning, record or card about
   its spec changes. A foreign § (one that existed before the task started) that
   the change contradicts or visibly extends is updated in the task's draft
   without asking and listed in the reply ("Also updates §X: <what>").
@@ -769,6 +792,19 @@ independent of Delegate:
   rendered as Delegate renders a profile with no worker. The paragraph is the
   session's alone: a worker is never offered a writer (see **Workers**).
 
+## End review
+
+`~/.pi/agent/end-review.json` (`end-review.ts`) is the normal per-computer **End review** switch, on
+by default (Settings → General → Spec). It stores `{ "version": 1, "on": boolean }`; a missing,
+old, unreadable or unknown-version file reads as on, and only a stored `false` turns it off. It covers
+only the end check and its differences card: on, the prompt paragraph, agreed-list hand-over and done
+mark ask for the check report (`reports/check.md`) and card as written; off, the done gate is skipped,
+the paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and hand-over tell the chat not to run the end check or
+show a differences card and to compare affected promises through `spec_review`. The agreed list, first
+wording, worker hand-out and worker reports still run, and the off paragraph keeps its agreed-list
+steps including "A small change is one line" (only the end-check line is left out). A change is read
+afresh at the next hand-over, prompt and done mark, without a restart.
+
 ## Project minor modes
 
 A project can ship minor modes of its own: `<checkout>/.sova/minor-modes/<id>/MODE.md`, where the
@@ -859,31 +895,41 @@ cannot compile without deciding):
   Never the Delegate block, the align block or bridge, the vis guide, or the
   writer paragraph.
 - **Delivered over the bus** (`events.ts`), like the sandbox's state: the
-  extension emits `mode:worker` `{version: 1, minorModes, prompt?, projectModes?, card?, plan?}` whenever the
+  extension emits `mode:worker` `{version: 1, minorModes, prompt?, projectModes?, card?, coordinatorCard?, plan?}` whenever the
   session's state is resolved or switched, at `/mode sync`, and on
-  `mode:worker-discover`. It follows the active modes, not the prompt head: a
+  `mode:worker-discover` (which may carry `named: ["al_N"]` plan ids from the objective or prompt). It follows the active modes, not the prompt head: a
   minor toggle that reaches the chat only as a hidden note reaches the next
   worker whole. The
   subagents extension appends `prompt` last to each worker's system prompt at
   spawn (pi and Claude Code alike), and takes it afresh at a resume. A switch
   never reaches a running worker.
-- **The plan the chat agreed** (`align.ts` `workerCardText`): while Settings →
-  Experimental's **Hand a chat's plan to its workers** is on (its own file,
-  `align-worker-card.ts`: `<agent dir>/align-worker-card.json`, off unless it
-  says `on`), the event also carries `card` — the alignments the chat is
-  `implementing`, last touched first, at most 3 in full and the rest named by id
-  and title: the title, summary, each decided question's topic and decision, the
-  steps, the technical notes and the findings, and never an option list, a
-  drawing, a recommendation, a rejected alternative, a review record or a
-  dropped question. The subagents extension appends it after `prompt`, hands a
+- **The plan the chat agreed** (`align.ts` `workerCardText`,
+  `coordinatorCardText`, `workerCardPlan`): standard, always on (no switch and
+  no file), the event carries `card` (the shortened slice for a chat's own
+  worker: title, summary, each decided question's topic and decision, open
+  ones marked open, steps, technical notes, findings and "Turned down: do not
+  build these"; never an option, drawing, recommendation's why, review or
+  dropped question), `coordinatorCard` (the whole card for a team's coordinator,
+  a sibling of `toMarkdown` with T6's opening, every field labelled, decisions
+  first, taken letter only when recorded, earlier answers and dropped
+  questions void, review blockers, no id counters) and `plan` (`{id, title}`).
+  Among implementing alignments the last touched leads, at most 3 are in full
+  and the rest named; a non-implementing plan named by id (`al_N`) in the
+  objective or prompt rides on `mode:worker-discover` `named` and is attached
+  as reference only under its own heading and opening (never a dropped plan).
+  The subagents extension appends the right one after `prompt`, hands a
   coordinated team's member one line naming its coordinator instead
-  (`workerCardHeldText`), and records `plan` (`{id, title}`) with the worker so
-  its row can name what it started from. The card is not a mode: `minorModes`
-  and the modes chip are untouched. A chat that is implementing an alignment
-  also has one paragraph of its own text say so (`WORKER_CARD_PARAGRAPH`, or
-  the Delegate+align bridge's clause in its place), because otherwise the chat
-  retypes the plan into every brief. Off, no event field appears and every text
-  is exactly today's bytes.
+  (`workerCardHeldText`; when only a named reference plan is handed over,
+  `workerCardReferenceHeldText`), and records `plan` with the worker so its row can
+  name what it started from. The card is not a mode: `minorModes` and the modes
+  chip are untouched. A chat that is implementing an alignment also has one
+  paragraph of its own text say so (`WORKER_CARD_PARAGRAPH`, or the
+  Delegate+align bridge's clause in its place), every main chat has T1's
+  team-start paragraph (`TEAM_START_INSTRUCTIONS`, inside Delegate's block or
+  once in a normal chat's section), and T5's paragraph names the whole card
+  for a coordinator and the shortened card for a standalone worker. A worker
+  already running keeps what it started with; the old Experimental
+  `align-worker-card.json` is ignored and left on disk.
 - **The worker role.** A worker on its worktree's own agent dir loads that
   tree's copy of this extension. The worker marker (`subagents/worker-mark.ts`,
   loaded first) answers `subagents:worker-discover`, which this extension asks
@@ -913,7 +959,6 @@ node --test routing.test.ts   # primary → fallback → ask, discovery failure,
 node --test spec.test.ts      # the spec writer file: parsing, persistence, per-turn re-read
 node --test align-settings.test.ts # mode-align.json: strict parse, tolerant read, profile override, the paragraphs, the trigger per Eagerness, the style and eagerness notes, visToolsWanted
 node --test align.test.ts     # alignments: ops, strict input and import, hints, fold, echo, note, nudge heuristic, legacy entries, the slice a chat hands its workers
-node --test align-worker-card.test.ts # the Experimental plan hand-off's file: strict parse, tolerant read (absent or foreign = off), atomic write, refusal to overwrite a person's file
 node --test review.test.ts    # adversarial review: the review and close_blocker ops, slots, guards, the record's normalization, the reviewer prompt
 node --test spec-guard.test.ts # the census: digest, per tree (real Git + spec tools), failure once per cause, write guard, drift note, command detection
 node tests/spec-worker.mjs    # real pi session loading only spec-worker.ts (a pi worker's -e): the census digest; no turn-end check, no ledger

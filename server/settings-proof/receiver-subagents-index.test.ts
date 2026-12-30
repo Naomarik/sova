@@ -24,7 +24,7 @@ after(() => rmSync(root, { recursive: true, force: true }));
 const { registerSubagents } = await import("../../pi-config/extensions/subagents/index.ts");
 const { MODE_WORKER_EVENT } = await import("../../pi-config/extensions/mode/events.ts");
 const { workerCardHeldText } = await import("../../pi-config/extensions/mode/align.ts");
-const { writeTeamBriefing } = await import("../../pi-config/extensions/subagents/briefing.ts");
+const { writeTeamBriefingMode } = await import("../../pi-config/extensions/subagents/briefing.ts");
 const { writeSubagentProfiles, writeProfilesDefault } = await import("../../pi-config/extensions/subagents/subagent-profiles.ts");
 // The model policy's store owner parser: policy fixtures go through it so its key names are the owner's.
 const { parseModelPolicy } = await import("../model-policy");
@@ -124,69 +124,59 @@ function harness(agentDir: string, options: Record<string, unknown> = {}) {
   };
 }
 
-test("team briefing and its mode: team_create follows the file at each create, and a team keeps its own mode", async () => {
+test("team briefing and its mode: team_create always makes role-only members, reads the normal mode at each create, and a team keeps its own mode", async () => {
   const agentDir = freshAgentDir();
   const h = harness(agentDir);
   try {
-    // Off: a member named by its role alone is refused.
-    writeTeamBriefing(agentDir, { on: false, mode: "all" });
-    await assert.rejects(
-      () => h.call("team_create", { name: "OffTeam", objective: "ship it", members: [{ role: "dev" }] }),
-      /has no prompt: give every member its own task/,
-      "off: every member needs its task",
-    );
-    assert.equal(h.workers.length, 0, "nothing started");
-
-    // On, all at once: a role-only member is accepted, waits for its brief, and the coordinator is told to brief everyone.
-    writeTeamBriefing(agentDir, { on: true, mode: "all" });
+    // Default All at once: a role-only member is accepted, waits for its brief, and the coordinator is told to brief everyone.
     await h.call("team_create", { name: "AllTeam", objective: "ship it", members: [{ role: "dev" }] });
     assert.equal(h.workers.length, 3, "coordinator, dev and monitor start");
-    assert.ok(h.workers.some((w) => /write one brief for every member/.test(String(w.task ?? ""))), "the coordinator is told to brief every member at once");
+    assert.ok(h.workers.some((w) => /brief every member whose brief is still owed/.test(String(w.task ?? ""))), "the coordinator is told to brief every member at once");
     assert.ok(h.workers.some((w) => w.unbriefed === true), "the role-only member waits for its brief");
     const allEntry = h.appended.find((e) => e.customType === "subagents-team-v1" && (e.data as any).op === "create" && (e.data as any).team.name === "AllTeam");
     assert.equal((allEntry?.data as any).team.briefing, "all", "the team records the mode it was created with");
 
-    // On, one at a time: the next create's coordinator is told to brief one at a time, recorded as one.
-    writeTeamBriefing(agentDir, { on: true, mode: "one" });
+    // One at a time: the next create's coordinator is told to brief one at a time, recorded as one.
+    assert.equal(writeTeamBriefingMode(agentDir, "one"), null);
     await h.call("team_create", { name: "OneTeam", objective: "ship it", members: [{ role: "qa" }] });
     assert.ok(h.workers.some((w) => /brief the next when the work needs it/.test(String(w.task ?? ""))), "the coordinator is told to brief one at a time");
     const oneEntry = h.appended.find((e) => e.customType === "subagents-team-v1" && (e.data as any).op === "create" && (e.data as any).team.name === "OneTeam");
     assert.equal((oneEntry?.data as any).team.briefing, "one");
 
-    // The switch is turned off after the team was made: team_add follows the team's own mode, not the setting now.
-    writeTeamBriefing(agentDir, { on: false, mode: "all" });
+    // The normal setting changes to All at once after the team was made: team_add follows the team's own mode, not the setting now.
+    assert.equal(writeTeamBriefingMode(agentDir, "all"), null);
     const before = h.workers.length;
     await h.call("team_add", { team: "OneTeam", members: [{ role: "ops" }] });
     assert.equal(h.workers.length, before + 1, "the taskless member was added under the team's recorded briefing mode");
     assert.equal(h.workers.at(-1).unbriefed, true, "it waits for its coordinator's brief");
-    // And a new team created while off still refuses a role-only member.
-    await assert.rejects(
-      () => h.call("team_create", { name: "OffAgain", objective: "ship it", members: [{ role: "dev" }] }),
-      /has no prompt: give every member its own task/,
-      "the switch is read at each create",
-    );
+    // A team created now still takes a role-only member, All at once.
+    await h.call("team_create", { name: "AllAgain", objective: "ship it", members: [{ role: "dev" }] });
+    assert.ok(h.workers.some((w) => /brief every member whose brief is still owed/.test(String(w.task ?? ""))), "the setting is read at each create");
+    // An old saved off file turns nothing off: team briefing is always on.
+    writeFileSync(join(agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: false, mode: "one" }));
+    await h.call("team_create", { name: "OldOffIgnored", objective: "ship it", members: [{ role: "dev2" }] });
+    assert.equal(h.workers.some((w) => w.name === "dev2" && w.unbriefed === true), true, "a role-only member is still made with old on:false on disk");
   } finally {
     await h.close();
   }
 });
 
-test("plan hand-off: a worker's prompt carries the event's card; off leaves today's prompt exactly; a team member gets the holder line instead", async () => {
+test("plan hand-off (always on): a worker's prompt carries the event's card; a team member gets the holder line instead", async () => {
   const agentDir = freshAgentDir();
   const h = harness(agentDir);
   try {
     const CARD = "# The plan this chat is implementing\n\n1. Do the thing.";
-    // The record the chat's mode engine publishes while the switch is on.
+    // The record the chat's mode engine publishes while a plan is being implemented.
     h.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: ["align"], prompt: "MODE PROMPT", card: CARD, plan: { id: "al_1", title: "Plan" } });
     await h.call("agent_spawn", { prompt: "do it", wake: false });
     assert.equal(h.workers.at(-1).systemPrompt, `MODE PROMPT\n\n${CARD}`, "the card is appended after the mode prompt, with a blank line");
 
-    // The record with no card (switch off): the worker's prompt is exactly today's bytes.
+    // The record with no card (nothing implemented): the worker's prompt is exactly today's bytes.
     h.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: ["align"], prompt: "MODE PROMPT" });
     await h.call("agent_spawn", { prompt: "do it", wake: false });
     assert.equal(h.workers.at(-1).systemPrompt, "MODE PROMPT", "no card: prompt unchanged");
 
     // A coordinated team: its coordinator gets the card, an ordinary member gets the holder line, the monitor none.
-    writeTeamBriefing(agentDir, { on: false, mode: "all" });
     h.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: ["align"], prompt: "MODE PROMPT", card: CARD, plan: { id: "al_2", title: "Plan" } });
     const start = h.workers.length;
     await h.call("team_create", { name: "CardTeam", objective: "ship it", members: [{ role: "dev", prompt: "build it" }] });
@@ -284,7 +274,6 @@ test("profiles.helpers: a team member's work kind is routed on the library profi
   const lib = (routine: string) => ({ version: 1, profiles: [{ id: "mine", name: "Mine", delegate: routes(routine), teams: null, members: null, specWriter: null }] });
   writeSubagentProfiles(dir, lib("ollama-cloud/qwen3-coder"));
   writeProfilesDefault(dir, { version: 1, default: "mine" });
-  writeTeamBriefing(dir, { on: false, mode: "all" });
   const h = harness(dir);
   try {
     const memberModel = (teamName: string) => {

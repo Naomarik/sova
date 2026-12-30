@@ -181,6 +181,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
               {(a) => (
                 <>
                   By {a().by}, <Stamp at={a().at} />
+                  {a().older ? ", older than the text" : ""}
                 </>
               )}
             </Show>

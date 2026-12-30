@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 776 |
+| Routes registered | 780 |
 | Routes a catalogue entry points at | 268 |
 | Catalogue entries | 346 |
 | Class: Peer protocol | 59 |
@@ -29,7 +29,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: A card view's own calls | 5 |
 | Class: An extension's own signal | 1 |
 | Class: Middleware and fallbacks | 2 |
-| Class: Left as is, by choice | 301 |
+| Class: Left as is, by choice | 305 |
 | Class: Page plumbing | 37 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
@@ -635,7 +635,7 @@ An extension's program telling Sova that its answer for one of its places change
 | `ALL /*` | full |
 | `ALL /api/*` | full |
 
-### Left as is, by choice (301)
+### Left as is, by choice (305)
 
 Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inventory/scan.ts`). A route there that a catalogue entry points at stays a command; the rest are not pending, and a new route there needs no entry.
 
@@ -868,6 +868,8 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/settings/decisions/probe` | admin |
 | `PUT /api/settings/delegate` | admin |
 | `GET /api/settings/delegate/options` | sessions |
+| `GET /api/settings/end-review` | sessions |
+| `PUT /api/settings/end-review` | admin |
 | `GET /api/settings/keybindings` | sessions |
 | `PUT /api/settings/keybindings` | admin |
 | `PUT /api/settings/memory` | admin |
@@ -888,6 +890,8 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/settings/subagents/restore` | admin |
 | `PUT /api/settings/summarizer` | admin |
 | `PUT /api/settings/team` | admin |
+| `GET /api/settings/team-briefing-mode` | sessions |
+| `PUT /api/settings/team-briefing-mode` | admin |
 | `GET /api/settings/team/options` | sessions |
 | `GET /api/shares-overview` | sessions |
 | `GET /api/themes` | sessions |

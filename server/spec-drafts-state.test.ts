@@ -3,12 +3,14 @@
 // temp folders shaped as the draft tool writes them: draft.json, base/, spec/.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { promotionClaims } from "../pi-config/extensions/spec/core/official.mjs";
+import { carryDraft } from "./draft-carry";
+import { copyDraftForRun } from "./merge-queue/landed-drafts";
 import { scratchRoot } from "./test-scratch";
-import { draftCache, draftSettle, draftsFingerprint, draftsHash, draftsLeft, draftsStamp, draftWork, landedReceiptOf, unofficialDrafts } from "./spec-drafts-state";
+import { draftCache, draftNamesIn, draftSettle, draftsFingerprint, draftsHash, draftsLeft, draftsStamp, draftWork, landedReceiptOf, unofficialDrafts } from "./spec-drafts-state";
 
 const draftCount = (dir: string) => unofficialDrafts(dir)?.length;
 
@@ -373,4 +375,103 @@ test("a folder with no drafts, or whose answer stands, waits behind no other fol
   assert.deepEqual(answers, [undefined, ["feat"], undefined]);
   assert.equal(draftWork.folders, start, "no folder was judged");
   assert.equal(draftWork.turns, turns, "and no folder took a turn");
+});
+
+/** What a chat may leave beside a draft (its agreed list, its first wording, the reports, a stray folder), in every state it can be in;
+ *  `whole`: the entries a copy can't take. */
+const BESIDE: { what: string; put: (d: string) => void; uncopied: string[] }[] = [
+  { what: "as a chat writes them", put: (d) => (put(join(d, "agreed.md"), "- A1. x\n"), put(join(d, "first-wording", F), "first\n"), put(join(d, "reports", "worker.md"), "# Report: worker\n")), uncopied: [] },
+  { what: "rubbish", put: (d) => (put(join(d, "agreed.md"), "\0{{{\n"), put(join(d, "first-wording", "manifest.json"), "{"), put(join(d, "reports", "a.md"), "\0")), uncopied: [] },
+  { what: "a folder for the list, a file for the wording", put: (d) => (put(join(d, "agreed.md", "x"), "x"), put(join(d, "first-wording"), "x"), put(join(d, "reports", "check.md"), "checked\n")), uncopied: [] },
+  { what: "links to nothing", put: (d) => (symlinkSync("gone", join(d, "agreed.md")), symlinkSync("gone", join(d, "first-wording")), symlinkSync("gone", join(d, "reports"))), uncopied: [] },
+  {
+    what: "unreadable",
+    put: (d) => {
+      put(join(d, "agreed.md"), "- A1. x\n");
+      put(join(d, "first-wording", F), "first\n");
+      put(join(d, "reports", "worker.md"), "# Report: worker\n");
+      put(join(d, "stray.txt"), "x");
+      for (const n of ["agreed.md", "stray.txt", "first-wording", "reports"]) chmodSync(join(d, n), 0);
+    },
+    uncopied: ["agreed.md", "first-wording", "reports", "stray.txt"],
+  },
+];
+/** Readable again, so the scratch folder can go. */
+const readable = (d: string) => {
+  for (const n of ["agreed.md", "stray.txt", "first-wording", "reports"]) if (statSync(join(d, n), { throwIfNoEntry: false })) chmodSync(join(d, n), 0o700);
+};
+
+test("what a chat keeps beside a draft is never read and never a change, whatever state it is in; the draft's own files are", async () => {
+  for (const b of BESIDE) {
+    const wt = tree();
+    draft(wt, "feat", file("x says another."));
+    const all = () => ({ left: unofficialDrafts(wt), hash: draftsHash(wt), stamp: draftsStamp(wt), print: draftsFingerprint(wt) });
+    const before = all();
+    b.put(dir(wt, "feat"));
+    assert.deepEqual(all(), before, `${b.what}: put there`);
+    readable(dir(wt, "feat"));
+    for (const n of ["agreed.md", "first-wording", "reports"]) rmSync(join(dir(wt, "feat"), n), { recursive: true, force: true });
+    put(join(dir(wt, "feat"), "agreed.md"), "- A1. another\n");
+    put(join(dir(wt, "feat"), "reports", "other.md"), "another\n");
+    assert.deepEqual(all(), before, `${b.what}: changed midway`);
+    const d = JSON.parse(readFileSync(join(dir(wt, "feat"), "draft.json"), "utf8"));
+    writeFileSync(join(dir(wt, "feat"), "draft.json"), JSON.stringify({ ...d, evidence: [{ note: "ran it" }] }));
+    const noted = all();
+    assert.notEqual(noted.print, before.print, `${b.what}: a note in the draft is a change`);
+    assert.notEqual(noted.stamp, before.stamp);
+    assert.deepEqual(noted.hash, before.hash);
+  }
+});
+
+test("alone, what a chat keeps beside a draft is no draft: never named, hashed or left to land; a broken draft still is", async () => {
+  const wt = tree();
+  const alone = dir(wt, "gone");
+  BESIDE[0]!.put(alone);
+  put(join(alone, ".gitignore"), "/agreed.md\n");
+  assert.deepEqual(draftNamesIn(wt), []);
+  assert.equal(unofficialDrafts(wt), undefined);
+  assert.equal(draftsHash(wt), undefined);
+  assert.equal(await draftsLeft(wt, async () => false), undefined);
+  const to = join(root, "alone-copy");
+  copyDraftForRun(alone, to);
+  assert.ok(!existsSync(to), "a run copies nothing of it");
+  draft(wt, "feat", file("x says another."));
+  assert.deepEqual([draftNamesIn(wt), unofficialDrafts(wt), draftsHash(wt)?.names], [["feat"], ["feat"], ["feat"]]);
+  // Anything else beside them and it counts, as it does with no list: a list never releases a branch that is held.
+  put(join(alone, "agreed.md~"), "x\n");
+  assert.deepEqual([unofficialDrafts(wt), draftsHash(wt)?.names], [["feat", "gone"], ["feat", "gone"]], "a stray file beside them");
+  rmSync(join(alone, "agreed.md~"));
+  assert.deepEqual(unofficialDrafts(wt), ["feat"]);
+  put(join(alone, "spec", F), file("x half written."));
+  assert.deepEqual([unofficialDrafts(wt), draftsHash(wt)?.names], [["feat", "gone"], ["feat", "gone"]], "a draft whose draft.json is missing holds as before");
+  rmSync(join(alone, "spec"), { recursive: true });
+  assert.deepEqual(unofficialDrafts(wt), ["feat"], "and is none again without it");
+  chmodSync(alone, 0);
+  try {
+    assert.deepEqual(unofficialDrafts(wt), ["feat", "gone"], "a folder nobody can read holds as before, and throws nothing");
+  } finally {
+    chmodSync(alone, 0o700);
+  }
+});
+
+test("a run's copy of a draft holds its own files alone; one carried into a worktree takes the rest along; neither stops at one it can't copy", () => {
+  for (const [i, b] of BESIDE.entries()) {
+    const wt = tree();
+    const d = dir(wt, "conv-x");
+    draft(wt, "conv-x", file("x says another."));
+    b.put(d);
+    const beside = readdirSync(d).filter((x) => !["draft.json", "base", "spec"].includes(x));
+    const to = join(root, `run-copy-${i}`);
+    copyDraftForRun(d, to);
+    assert.deepEqual(readdirSync(to).sort(), ["base", "draft.json", "spec"], b.what);
+    const into = tree();
+    assert.equal(carryDraft(wt, into, "conv-x"), true, b.what);
+    assert.deepEqual(readdirSync(dir(into, "conv-x")).sort(), ["base", "draft.json", "spec", ...beside.filter((x) => !b.uncopied.includes(x))].sort(), b.what);
+    assert.deepEqual(draftsHash(into), draftsHash(wt), b.what);
+    if (i === 0) {
+      assert.equal(readFileSync(join(dir(into, "conv-x"), "first-wording", F), "utf8"), "first\n");
+      assert.equal(readFileSync(join(dir(into, "conv-x"), "reports", "worker.md"), "utf8"), "# Report: worker\n");
+    }
+    readable(d);
+  }
 });

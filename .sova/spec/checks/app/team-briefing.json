@@ -1,0 +1,517 @@
+{
+  "§app.team-briefing/mode": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "b08cac69273f380b2fdf4fd89ee4247fd5fda586eef3b14dbc49ce3920f9974c",
+    "wordsSha256": "c2e76043452e507c5b381eb74269f68d787fc52e1f1a98a32ec5a8a8007a4145",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/briefing.test.ts",
+        "state": "present",
+        "sha256": "73f0f6b224d2e2f8ba74930b35524fbd6462eea4cd39540ab768bae698277020"
+      },
+      {
+        "path": "pi-config/extensions/subagents/briefing.ts",
+        "state": "present",
+        "sha256": "7d59269efe57c36afab6315480147a89a1e6ce546a4cbd84d150035bed1835f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.test.ts",
+        "state": "present",
+        "sha256": "326226c6a6e4b5d97e886727dae770a408e9709616eef4136a3c035d8223fe8d"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
+      },
+      {
+        "path": "server/briefing-mode.ts",
+        "state": "present",
+        "sha256": "b15a4e8337d5563c652aa796c97939e40a3e8bbb6734a3bf90fb02329110288e"
+      },
+      {
+        "path": "server/settings-owners/owners/general.test.helper.ts",
+        "state": "present",
+        "sha256": "4b01d6ce7c897647814075e9b68bede3ff9f17f9464b691dd1172a1f56ec722e"
+      },
+      {
+        "path": "server/settings-owners/stores/team-briefing-mode.test.helper.ts",
+        "state": "present",
+        "sha256": "258504522cbc04ed5b308e4f47a3a6824d50e4878b7d3533cff36cf1c6dcd691"
+      },
+      {
+        "path": "server/settings-proof/bindings/general.test.helper.ts",
+        "state": "present",
+        "sha256": "fb88f642e8cd1d1bf3ba8d7be30574e9dd34de60081f8c217908beb6dd3be30d"
+      },
+      {
+        "path": "server/settings-proof/handoff-team-member.test.helper.ts",
+        "state": "present",
+        "sha256": "45c1e5086341bdccdd3d4e419d7bdcf35c4328a44c4548768f8e596d31fea5f5"
+      },
+      {
+        "path": "server/settings-proof/read-point-team-briefing-mode.test.ts",
+        "state": "present",
+        "sha256": "93e27aab916743fa052ed65b2fc03c4ba907b706794c43ff924d0dac7ebfaad7"
+      },
+      {
+        "path": "server/settings-proof/read-points.test.helper.ts",
+        "state": "present",
+        "sha256": "432c1e00ac4ced10391d70aad43682af6ad58633cd13cfeb85d7b80123b01e42"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-index.test.ts",
+        "state": "present",
+        "sha256": "9a291910ed13cbc3724294ab044eff0cc509601e117261466a7b1395dfc31675"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-teams.test.ts",
+        "state": "present",
+        "sha256": "170cf401923ee5b470b0a353bb22034d17d5e523c93705d2eb347b9fda394f18"
+      },
+      {
+        "path": "server/settings-readers.test.ts",
+        "state": "present",
+        "sha256": "868770f8a64f1f7c10ccfdaa3ce5ba828aa2dff43823c24877e16e91f8170d23"
+      },
+      {
+        "path": "server/settings-readers/readers/team-briefing-mode.test.helper.ts",
+        "state": "present",
+        "sha256": "d3d48b77f559b39c5c0fe2f160fcc642a0a9b85b779a4762ea041e0f74d489c5"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "477eae44e08cb97df3462f1d0ea51eda5d06af33bc49f1ddb9d9f214d66e3367"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "990302598ac9c21639f1545f1de93063bbcebd4d6f422232537cfe34c5759dde"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+      },
+      {
+        "path": "shared/settings/decl-runtime.ts",
+        "state": "present",
+        "sha256": "19b8eeec93e30636c44447a7b6931315ec94ea6468c7cfed6d1e7d5a6075d385"
+      },
+      {
+        "path": "shared/settings/general.ts",
+        "state": "present",
+        "sha256": "6e33c59e84276ef0fcaf146db8ce9e1aa0e3e5b6d60b3db47f40b66ce93dbee6"
+      },
+      {
+        "path": "shared/settings/parity/general.json",
+        "state": "present",
+        "sha256": "daef6eb84b19ca5d550c316782b1bbd567b91da129edb3656ba275a5539ad746"
+      },
+      {
+        "path": "shared/settings/stores.ts",
+        "state": "present",
+        "sha256": "41ae887828e9e89517bd5d001d1ff6d0bf7d051fdb67da651ea9eb2868cca3b8"
+      },
+      {
+        "path": "src/components/GeneralSettings.r1.test.helper.tsx",
+        "state": "present",
+        "sha256": "7c672b6329fdbe3d147f41ace343f5229b97129a7946ca3d2cdf4700140abba9"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "6443765e7d3fc00fac8b46603c358a1aeadc7ae2ab93b1126fa4ae583b526201"
+      },
+      {
+        "path": "src/lib/general-draft.ts",
+        "state": "present",
+        "sha256": "024442516dad44a61cfde3eb3b7f17660fa29781894992912844123513af7d2b"
+      },
+      {
+        "path": "src/lib/settings-forms/general.ts",
+        "state": "present",
+        "sha256": "8440572c093930471d5b8f82d25342c959ccd12b2536fb564016573524873844"
+      },
+      {
+        "path": "src/lib/settings-kit-general.test.ts",
+        "state": "present",
+        "sha256": "d99a83be8f800d428483574809ff3f402c2a4c2a4f36a91a7fbfae458f4cfb0f"
+      },
+      {
+        "path": "src/lib/settings-kit-section-where.test.ts",
+        "state": "present",
+        "sha256": "6ba47c0912ebbcaa5ccc9e95130c82456f98a01d05c3ba43e4359a943e6e1f30"
+      },
+      {
+        "path": "src/lib/settings-pages/general.ts",
+        "state": "present",
+        "sha256": "aba8a3c8abc97fcaefb0f1b31fbf222fea8bb1f49e2ca37ed4c39f60553080fd"
+      },
+      {
+        "path": "src/lib/settings/find-facts.ts",
+        "state": "present",
+        "sha256": "944ad12fd302cae1e83a3e42f7ce96c47cd1e497b612faff9e1c8dfd968ef16d"
+      },
+      {
+        "path": "src/lib/settings/find-table.generated.ts",
+        "state": "present",
+        "sha256": "521b1746dba35e6133c37033b9a6fb79bb09c68f7efdec7c05fd550983ebaa65"
+      }
+    ],
+    "note": "At 68c573fd5 re-read subagents/briefing.ts, server/briefing-mode.ts, shared/settings/general.ts, stores/decl-runtime, protocol/app, General settings page/form, find table, read-point/owner tests, teams.ts/teams.test.ts: general.briefing-mode normal per-computer (all default, one), stored team-briefing-mode.json by briefing.ts, read at team_create, served GET/PUT; unknown reads all, invalid save refused; legacy team-briefing.json only carries one over; 68 changes only T2 brief wording in teams.ts and its pinned test; matches."
+  },
+  "§app.team-briefing/switch": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "fe63b8d24638367177975710c939431d0980534ab651a1c5b028d65dd2736e4b",
+    "wordsSha256": "e8aa16f6ebb89d25b774aeb9c5ce02b06b9d828e96b0dcf70f8c8aae20b013e8",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
+      },
+      {
+        "path": "pi-config/extensions/subagents/briefing.test.ts",
+        "state": "present",
+        "sha256": "73f0f6b224d2e2f8ba74930b35524fbd6462eea4cd39540ab768bae698277020"
+      },
+      {
+        "path": "pi-config/extensions/subagents/briefing.ts",
+        "state": "present",
+        "sha256": "7d59269efe57c36afab6315480147a89a1e6ce546a4cbd84d150035bed1835f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.test.ts",
+        "state": "present",
+        "sha256": "326226c6a6e4b5d97e886727dae770a408e9709616eef4136a3c035d8223fe8d"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
+      },
+      {
+        "path": "server/insights-teams.test.ts",
+        "state": "present",
+        "sha256": "8217b5fc3d715dfb62dcb4761d1261ae9d4791bf8869cd4e8dd0419178e7f703"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f39e6d5914060a38114a3c49851645e3cee97a834d1a06606b398149145aa309"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/settings-owners/stores/team-briefing-mode.test.helper.ts",
+        "state": "present",
+        "sha256": "258504522cbc04ed5b308e4f47a3a6824d50e4878b7d3533cff36cf1c6dcd691"
+      },
+      {
+        "path": "server/settings-proof/experimental-teams.integration.test.ts",
+        "state": "present",
+        "sha256": "98b23c1a9b8e27c0070eb1f3cc6767e9d01cf889df8bc9c5801d5834da1a5174"
+      },
+      {
+        "path": "server/settings-proof/handoff-team-member.test.helper.ts",
+        "state": "present",
+        "sha256": "45c1e5086341bdccdd3d4e419d7bdcf35c4328a44c4548768f8e596d31fea5f5"
+      },
+      {
+        "path": "server/settings-proof/handoff-worker.test.helper.ts",
+        "state": "present",
+        "sha256": "9a35f2f82ce37785304411532c3f4bb9a6fc1ac22e5f92fe7ce21c695d363cd8"
+      },
+      {
+        "path": "server/settings-proof/read-point-team-briefing-mode.test.ts",
+        "state": "present",
+        "sha256": "93e27aab916743fa052ed65b2fc03c4ba907b706794c43ff924d0dac7ebfaad7"
+      },
+      {
+        "path": "server/settings-proof/receiver-mode-prompt.test.ts",
+        "state": "present",
+        "sha256": "62dbff938ef2f073fa1533f5e6496f108b85e5daa9256d5159d55236ba9857d6"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagent-profiles.test.ts",
+        "state": "present",
+        "sha256": "b664bbe3da83590c9ea3f7d2b3a536d53d8d07a68cbf1747b3b604312035e80f"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-index.test.ts",
+        "state": "present",
+        "sha256": "9a291910ed13cbc3724294ab044eff0cc509601e117261466a7b1395dfc31675"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-teams.test.ts",
+        "state": "present",
+        "sha256": "170cf401923ee5b470b0a353bb22034d17d5e523c93705d2eb347b9fda394f18"
+      },
+      {
+        "path": "server/settings-readers/readers/team-briefing-mode.test.helper.ts",
+        "state": "present",
+        "sha256": "d3d48b77f559b39c5c0fe2f160fcc642a0a9b85b779a4762ea041e0f74d489c5"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "477eae44e08cb97df3462f1d0ea51eda5d06af33bc49f1ddb9d9f214d66e3367"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "990302598ac9c21639f1545f1de93063bbcebd4d6f422232537cfe34c5759dde"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+      },
+      {
+        "path": "shared/settings/decl-runtime.ts",
+        "state": "present",
+        "sha256": "19b8eeec93e30636c44447a7b6931315ec94ea6468c7cfed6d1e7d5a6075d385"
+      },
+      {
+        "path": "shared/settings/parity/experimental.json",
+        "state": "present",
+        "sha256": "5c6f95ce06d319da745a7285ac356d96388e3df0584d5c2e7ba3f86030375b48"
+      },
+      {
+        "path": "shared/settings/retired.ts",
+        "state": "present",
+        "sha256": "448cc9347f22700c36c7eb98cb7306ba867f50bd195cc2f2788714cce1b17334"
+      },
+      {
+        "path": "shared/settings/stores.ts",
+        "state": "present",
+        "sha256": "41ae887828e9e89517bd5d001d1ff6d0bf7d051fdb67da651ea9eb2868cca3b8"
+      },
+      {
+        "path": "src/components/ExperimentalSettings.tsx",
+        "state": "present",
+        "sha256": "863712bfd4cc5531f978e2e384d3b53c146678a9dd88e96d5fbe47bec200c062"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      },
+      {
+        "path": "src/lib/experimental-draft.ts",
+        "state": "present",
+        "sha256": "8baff6de9e827f8eb24b095db7a57c2106b6d03e84647e669670a8976971ce9d"
+      },
+      {
+        "path": "src/lib/insights-teams.test.ts",
+        "state": "present",
+        "sha256": "fd03782432c2abff3ce1b5ef9fec815326794379776cd3dad0c663d30e8f769c"
+      },
+      {
+        "path": "src/lib/insights.ts",
+        "state": "present",
+        "sha256": "3373849971355707c1237b50adf9e5e7cb162b92c68c01d9528a78861a9a4358"
+      },
+      {
+        "path": "src/lib/profiles-test-fixture.test.helper.ts",
+        "state": "present",
+        "sha256": "6babc63cfce9044aad2bfc0f088ba0ca84801f9d663e79c24320a32bb56d62f2"
+      },
+      {
+        "path": "src/lib/profiles-world.test.helper.ts",
+        "state": "present",
+        "sha256": "b1cb83b41494edb4fb0571bf32d83a9721a48dc77a5234ef03e27866028b01b6"
+      },
+      {
+        "path": "src/lib/settings-forms/experimental.ts",
+        "state": "present",
+        "sha256": "72b3f97fe5949494287f00f6f1c4e0d6409e50bac5c8e0d3203bfbbb6febe866"
+      },
+      {
+        "path": "src/lib/settings-kit-experimental.test.ts",
+        "state": "present",
+        "sha256": "affb0e143dd537d0ee7eef6a5c21b87bcbcfaf733f246322b114a0f9bb451423"
+      },
+      {
+        "path": "src/lib/settings-kit-r1-experimental.test.ts",
+        "state": "present",
+        "sha256": "eab1631c1f313bb625fedddb7c580735c02314ae622f97a92fb500465a201286"
+      },
+      {
+        "path": "src/lib/settings-kit-section-where.test.ts",
+        "state": "present",
+        "sha256": "6ba47c0912ebbcaa5ccc9e95130c82456f98a01d05c3ba43e4359a943e6e1f30"
+      },
+      {
+        "path": "src/lib/settings-pages/experimental.ts",
+        "state": "present",
+        "sha256": "21835dc3b9b61af95bdf1dcbfb4a6af78dbdb0e8c0cb533864807af0e8611945"
+      }
+    ],
+    "note": "At 68c573fd5 re-read briefing.ts, briefing-mode.ts, web-settings.ts, web-settings.test.ts, read-point-team-briefing-mode tests, teams.test.ts: legacy one-at-a-time carry-over, normal setting precedence, retired keys dropped on GET/ignored on PUT unchanged; 68 changes only the coordinator T2 sentence in teams.ts and its pinned assertion in teams.test.ts; matches."
+  },
+  "§app/team-briefing": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "cf54af89abdbcd586100797b5fc2040153f86d6ac598cf8e30c19a65bee4415a",
+    "wordsSha256": "a2fc59a442b3125dbda621ecad30701b51f346d4a989b3fca0cc8f8bd38d6353",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/briefing.test.ts",
+        "state": "present",
+        "sha256": "73f0f6b224d2e2f8ba74930b35524fbd6462eea4cd39540ab768bae698277020"
+      },
+      {
+        "path": "pi-config/extensions/subagents/briefing.ts",
+        "state": "present",
+        "sha256": "7d59269efe57c36afab6315480147a89a1e6ce546a4cbd84d150035bed1835f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
+      },
+      {
+        "path": "server/briefing-mode.ts",
+        "state": "present",
+        "sha256": "b15a4e8337d5563c652aa796c97939e40a3e8bbb6734a3bf90fb02329110288e"
+      },
+      {
+        "path": "server/settings-owners/stores/team-briefing-mode.test.helper.ts",
+        "state": "present",
+        "sha256": "258504522cbc04ed5b308e4f47a3a6824d50e4878b7d3533cff36cf1c6dcd691"
+      },
+      {
+        "path": "server/settings-proof/handoff-team-member.test.helper.ts",
+        "state": "present",
+        "sha256": "45c1e5086341bdccdd3d4e419d7bdcf35c4328a44c4548768f8e596d31fea5f5"
+      },
+      {
+        "path": "server/settings-proof/read-point-team-briefing-mode.test.ts",
+        "state": "present",
+        "sha256": "93e27aab916743fa052ed65b2fc03c4ba907b706794c43ff924d0dac7ebfaad7"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-teams.test.ts",
+        "state": "present",
+        "sha256": "170cf401923ee5b470b0a353bb22034d17d5e523c93705d2eb347b9fda394f18"
+      },
+      {
+        "path": "server/settings-readers/readers/team-briefing-mode.test.helper.ts",
+        "state": "present",
+        "sha256": "d3d48b77f559b39c5c0fe2f160fcc642a0a9b85b779a4762ea041e0f74d489c5"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "990302598ac9c21639f1545f1de93063bbcebd4d6f422232537cfe34c5759dde"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+      },
+      {
+        "path": "shared/settings/general.ts",
+        "state": "present",
+        "sha256": "6e33c59e84276ef0fcaf146db8ce9e1aa0e3e5b6d60b3db47f40b66ce93dbee6"
+      },
+      {
+        "path": "shared/settings/parity/general.json",
+        "state": "present",
+        "sha256": "daef6eb84b19ca5d550c316782b1bbd567b91da129edb3656ba275a5539ad746"
+      },
+      {
+        "path": "shared/settings/retired.ts",
+        "state": "present",
+        "sha256": "448cc9347f22700c36c7eb98cb7306ba867f50bd195cc2f2788714cce1b17334"
+      },
+      {
+        "path": "shared/settings/stores.ts",
+        "state": "present",
+        "sha256": "41ae887828e9e89517bd5d001d1ff6d0bf7d051fdb67da651ea9eb2868cca3b8"
+      },
+      {
+        "path": "src/components/GeneralSettings.tsx",
+        "state": "present",
+        "sha256": "6443765e7d3fc00fac8b46603c358a1aeadc7ae2ab93b1126fa4ae583b526201"
+      },
+      {
+        "path": "src/lib/general-draft.ts",
+        "state": "present",
+        "sha256": "024442516dad44a61cfde3eb3b7f17660fa29781894992912844123513af7d2b"
+      },
+      {
+        "path": "src/lib/settings-forms/general.ts",
+        "state": "present",
+        "sha256": "8440572c093930471d5b8f82d25342c959ccd12b2536fb564016573524873844"
+      },
+      {
+        "path": "src/lib/settings-pages/general.ts",
+        "state": "present",
+        "sha256": "aba8a3c8abc97fcaefb0f1b31fbf222fea8bb1f49e2ca37ed4c39f60553080fd"
+      },
+      {
+        "path": "src/lib/settings/find-facts.ts",
+        "state": "present",
+        "sha256": "944ad12fd302cae1e83a3e42f7ce96c47cd1e497b612faff9e1c8dfd968ef16d"
+      },
+      {
+        "path": "src/lib/settings/find-table.generated.ts",
+        "state": "present",
+        "sha256": "521b1746dba35e6133c37033b9a6fb79bb09c68f7efdec7c05fd550983ebaa65"
+      }
+    ],
+    "note": "At 68c573fd5 re-read briefing.ts, stores/decl-runtime, web-settings/app, general settings UI/page/form, server/briefing-mode.ts, owner/read-point tests, teams.ts: team briefing is standard with no on/off switch, one normal setting general.briefing-mode in team-briefing-mode.json owned by briefing.ts read by team_create and served by server; old team-briefing.json read only for carry-over; 68 changes only T2 brief wording in teams.ts; matches."
+  }
+}

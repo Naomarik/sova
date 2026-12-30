@@ -28,6 +28,7 @@ import { existsSync, statSync, readFileSync, readdirSync, realpathSync } from "n
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { builtinModules } from "node:module";
+import { uncommittedEntries } from "../pi-config/extensions/spec/core/porcelain.mjs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
 import { NO_ANSWER } from "../pi-config/extensions/worktrees/own-drafts.ts";
@@ -90,17 +91,9 @@ export const execGit: GitRunner = (args, opts) =>
 export const gitRunOf = (git: GitRunner) => (args: string[], cwd: string): Promise<{ code: number; stdout: string }> => git(args, { cwd }).then((r) => ({ code: r.code ?? NO_ANSWER, stdout: r.stdout }));
 
 /** The first line of git's complaint, for `error`. */
-/** How many paths `git status --porcelain` lists, and the first three (a rename's new name). */
-export function porcelainFiles(stdout: string): { count: number; first: string[] } {
-  const paths = stdout
-    .split("\n")
-    .filter((l) => l.trim() !== "")
-    .map((l) => {
-      const p = l.slice(3);
-      const arrow = p.indexOf(" -> ");
-      const name = arrow >= 0 ? p.slice(arrow + 4) : p;
-      return name.startsWith('"') && name.endsWith('"') ? name.slice(1, -1) : name;
-    });
+/** How many paths `git status --porcelain` lists, and the first three (a rename's new name); what is kept beside a draft never counts. */
+export function porcelainFiles(stdout: string, cwd?: string): { count: number; first: string[] } {
+  const paths = uncommittedEntries(stdout, { ...(cwd ? { cwd } : {}) }).map((e) => e.path);
   return { count: paths.length, first: paths.slice(0, 3) };
 }
 
@@ -1054,7 +1047,9 @@ export class WorktreeInsights {
       return folders && `${folders}:${dirtyStamp(layout)}`;
     }, async () => {
       const r = await this.git(cwd, ["status", "--porcelain"]);
-      return r.code === 0 ? { dirty: r.stdout.trim() !== "", files: porcelainFiles(r.stdout) } : { dirty: null, error: gitError("git status", r) };
+      if (r.code !== 0) return { dirty: null, error: gitError("git status", r) };
+      const files = porcelainFiles(r.stdout, cwd);
+      return { dirty: files.count > 0, files };
     }, (v) => v.dirty !== null, ttl);
   }
 

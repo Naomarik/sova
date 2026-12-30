@@ -1,6 +1,7 @@
 import { MERGE_QUEUE_SENT_PREFIX } from "../shared/senders";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { checkedLine } from "../shared/mark-line";
 import { READY_STATES, type ReadyState } from "../shared/ready-asks";
 import type { ReadinessState, WorktreeLanding, WorktreeLandingDocs, WorktreeReadiness } from "../shared/protocol";
 import { writeJsonStore } from "./state-file";
@@ -325,7 +326,8 @@ export function markAnswerText(a: { branch: string; commit: string; served: bool
   const at = `${a.branch} at ${a.commit.slice(0, 7)}`;
   // The chat's own failing check reading holds nothing where the queue's checks run tests (al_1 q1): said, never a hold.
   const caution = a.caution ? ` Caution: ${a.caution.replace(/^Chat's /, "this chat's ")}. That doesn't hold it (the merge queue's checks run after Land), but if it is still true, take the mark back with the undone action and fix it first.` : "";
-  const note = `${a.unchecked ? ` Its row says what you didn't check: "${a.unchecked}".` : ""}${caution}`;
+  const checked = a.unchecked ? checkedLine(a.unchecked) : undefined;
+  const note = `${checked ? ` Its row says: "${checked}".` : a.unchecked ? ` Its row says what you didn't check: "${a.unchecked}".` : ""}${caution}`;
   if (a.served && a.landing?.state === "ready")
     return { state: "ready", text: `Marked ${at} done. It reads Ready to land: the user lands it with Land, or by typing "land it" here (record that with the worktree tool's land action). The mark approves nothing.${note} A new commit of real work takes the mark back; mark it again when that work is finished, or take it back with the undone action if you find a problem.` };
   if (!a.served && !a.notReady && !a.blockers.length)

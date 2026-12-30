@@ -19,7 +19,7 @@ import { markdownViewer, closeMarkdown } from "./markdown-viewer";
 import { noteChatsFolder } from "./chats-folder";
 import { noteAgentCpu } from "./general-state";
 import { PAGE } from "./settings-pages/general";
-import { AGENT_CPU_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, GENERAL_FORM_OPTIONS, UPDATES_FORM } from "./settings-forms/general";
+import { AGENT_CPU_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, END_REVIEW_FORM, GENERAL_FORM_OPTIONS, TEAM_BRIEFING_FORM, UPDATES_FORM } from "./settings-forms/general";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { goBackConfirm } from "./updates";
@@ -173,6 +173,8 @@ function baseRoutes(o: { updates: () => UpdatesState; notes?: () => Response | P
     if (path === "/api/settings" && method === "GET") return json({ storage: { chatHomes: true } });
     if (path === "/api/settings/context-approval" && method === "GET") return json({ allowWithoutAsking: true });
     if (path === "/api/settings/agent-cpu" && method === "GET") return json(CPU);
+    if (path === "/api/settings/team-briefing-mode" && method === "GET") return json({ mode: "all", file: "/agent/team-briefing-mode.json" });
+    if (path === "/api/settings/end-review" && method === "GET") return json({ on: true, file: "/agent/end-review.json" });
     if (path === "/api/updates/notes" && method === "GET") return o.notes?.() ?? json({ error: "no notes route" }, 404);
     if (path === "/api/updates/restart" && method === "POST") return o.restart?.() ?? json({ scheduled: true }, 202);
     if (path === "/api/updates/check" && method === "POST") return o.check?.() ?? json(o.updates());
@@ -181,7 +183,7 @@ function baseRoutes(o: { updates: () => UpdatesState; notes?: () => Response | P
   };
 }
 
-const SPECS: readonly FormSpec<any>[] = [UPDATES_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, AGENT_CPU_FORM];
+const SPECS: readonly FormSpec<any>[] = [UPDATES_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, TEAM_BRIEFING_FORM, END_REVIEW_FORM, AGENT_CPU_FORM];
 function formsOver(t: Transport): FormBinding<any>[] {
   return SPECS.map((spec) => createForm(spec, t, plainCells, GENERAL_FORM_OPTIONS(spec, () => [])));
 }
@@ -317,8 +319,8 @@ test("Restart Sova asks once with today's lines; Cancel sends nothing; Restart N
   const page = () => render(forms, screen);
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.path}`).sort(),
-    ["GET /api/settings", "GET /api/settings/agent-cpu", "GET /api/settings/context-approval", "GET /api/updates"],
-    "open reads each of the four server-backed forms once; browser prefs stay in this browser",
+    ["GET /api/settings", "GET /api/settings/agent-cpu", "GET /api/settings/context-approval", "GET /api/settings/end-review", "GET /api/settings/team-briefing-mode", "GET /api/updates"],
+    "open reads each of the six server-backed forms once; browser prefs stay in this browser",
   );
   assert.match(page(), /data-item="general\.restart"/);
   assert.equal(page().includes("Restart Now"), false, "no confirm before the button is pressed");
@@ -580,6 +582,8 @@ test("Agents' CPU switch and cores box are both off while their save runs, with 
     if (path === "/api/settings" && method === "GET") return json({ storage: { chatHomes: true } });
     if (path === "/api/settings/context-approval" && method === "GET") return json({ allowWithoutAsking: true });
     if (path === "/api/settings/agent-cpu" && method === "GET") return json(CPU);
+    if (path === "/api/settings/team-briefing-mode" && method === "GET") return json({ mode: "all", file: "/agent/team-briefing-mode.json" });
+    if (path === "/api/settings/end-review" && method === "GET") return json({ on: true, file: "/agent/end-review.json" });
     if (path === "/api/settings/agent-cpu" && method === "PUT") return held;
     return undefined;
   });
@@ -617,6 +621,8 @@ test("Agents' CPU switch and cores box are both off while their save runs, with 
     if (path === "/api/settings" && method === "GET") return json({ storage: { chatHomes: true } });
     if (path === "/api/settings/context-approval" && method === "GET") return json({ allowWithoutAsking: true });
     if (path === "/api/settings/agent-cpu" && method === "GET") return json(CPU);
+    if (path === "/api/settings/team-briefing-mode" && method === "GET") return json({ mode: "all", file: "/agent/team-briefing-mode.json" });
+    if (path === "/api/settings/end-review" && method === "GET") return json({ on: true, file: "/agent/end-review.json" });
     if (path === "/api/settings/agent-cpu" && method === "PUT") return held;
     return undefined;
   });
@@ -976,7 +982,7 @@ test("General's Release list is Kit 67's choicesFrom view: live labels in order,
   assert.ok(failed.page().includes('data-item="general.update-source#list-error"') && failed.page().includes("Couldn't list the releases. the repository isn't reachable"), "the list-error line stays");
 });
 
-test("opening General makes today's five reads, once each, and no browser-prefs request", async () => {
+test("opening General makes today's six reads, once each, and no browser-prefs request", async () => {
   reset();
   const seen: string[] = [];
   const answers: Record<string, unknown> = {
@@ -984,6 +990,7 @@ test("opening General makes today's five reads, once each, and no browser-prefs 
     "/api/settings": { storage: { chatHomes: true } },
     "/api/settings/context-approval": { allowWithoutAsking: true },
     "/api/settings/agent-cpu": CPU,
+    "/api/settings/end-review": { on: true, file: "/agent/end-review.json" },
     "/api/chats-folder": folder(),
   };
   let stop: (() => void) | null = null;
@@ -995,11 +1002,11 @@ test("opening General makes today's five reads, once each, and no browser-prefs 
     },
     async () => {
       stop = helper.openGeneral();
-      for (let i = 0; i < 10 && seen.length < 5; i++) await new Promise((r) => setTimeout(r, 0));
+      for (let i = 0; i < 10 && seen.length < 6; i++) await new Promise((r) => setTimeout(r, 0));
     },
   );
   stop!();
-  assert.deepEqual(seen.sort(), ["/api/chats-folder", "/api/settings", "/api/settings/agent-cpu", "/api/settings/context-approval", "/api/updates"], "today's open reads: one each");
+  assert.deepEqual(seen.sort(), ["/api/chats-folder", "/api/settings", "/api/settings/agent-cpu", "/api/settings/context-approval", "/api/settings/end-review", "/api/settings/team-briefing-mode", "/api/updates"], "today's open reads: one each");
 });
 
 test("the Updates block says what runs and its one state, and its heading carries the dot only while an update waits", async () => {

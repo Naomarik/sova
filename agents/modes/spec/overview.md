@@ -1,5 +1,5 @@
 ---
-watches: ["pi-config/extensions/spec/**", "pi-config/extensions/mode/spec*.ts", "pi-config/extensions/mode/spec-mode.md", "pi-config/extensions/subagents/spec-brief.ts", "pi-config/extensions/worktrees/spec.ts"]
+watches: ["pi-config/extensions/spec/**", "pi-config/extensions/mode/spec*.ts", "pi-config/extensions/mode/spec-mode.md", "pi-config/extensions/mode/agreed-watch.ts", "pi-config/extensions/mode/end-review.ts", "pi-config/extensions/subagents/spec-brief.ts", "pi-config/extensions/worktrees/spec.ts"]
 alsoUpdate: ["pi-config/extensions/spec/docs/CHANGELOG.md"]
 ---
 # spec
@@ -14,6 +14,7 @@ the mode's block and, before a behavior change, `pi-config/extensions/spec/WRITI
 |---|---|---|
 | The tools (read-only core, drafts, review) | `pi-config/extensions/spec/core/*.mjs` | [`spec/README.md`](../../../pi-config/extensions/spec/README.md), [`core/README.md`](../../../pi-config/extensions/spec/core/README.md), [`DRAFTS.md`](../../../pi-config/extensions/spec/DRAFTS.md), [`PROMOTE.md`](../../../pi-config/extensions/spec/PROMOTE.md) |
 | The mode's text in two parts: the short one injected while spec is on, the writing procedure handed over once | `pi-config/extensions/mode/spec-mode.md`, `pi-config/extensions/spec/WRITING.md` | (they are the text) |
+| The agreed list: a chat's paragraph and procedure, and what is kept beside a draft (`agreed.md`, `first-wording/`, `reports/`) | `SPEC_AGREED_PARAGRAPH` in `mode/prompt.ts`, `pi-config/extensions/spec/AGREED.md`, `core/agreed.mjs`, `core/replies.mjs` | [`DRAFTS.md`](../../../pi-config/extensions/spec/DRAFTS.md) (the files and the two commands); the hand-out to workers is in the [subagents guide](../../extensions/subagents/overview.md) |
 | The mode's hooks, worker checks and brief | `mode/minor.ts`, `mode/prompt.ts`, `mode/spec-guard.ts`, `mode/spec-worker.ts`, `subagents/spec-brief.ts`, `worktrees/spec.ts` | [`MODE.md`](../../../pi-config/extensions/spec/docs/MODE.md), every piece and how they connect |
 | Goals, history, ledger | `pi-config/extensions/spec/docs/` | [`README.md`](../../../pi-config/extensions/spec/docs/README.md): [`GOALS.md`](../../../pi-config/extensions/spec/docs/GOALS.md), [`EVOLUTION.md`](../../../pi-config/extensions/spec/docs/EVOLUTION.md), [`CHANGELOG.md`](../../../pi-config/extensions/spec/docs/CHANGELOG.md) |
 | Sova's own spec, and how to run the tools in this repo | `.sova/spec/` | [`.sova/spec/README.md`](../../../.sova/spec/README.md), [`.sova/spec/USAGE.md`](../../../.sova/spec/USAGE.md) |
@@ -30,17 +31,26 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   it works in any project, not just Sova; source code carries no `§` ids; it stays light.
 - **The tools stay standalone.** Node standard library only; they import nothing from pi, Sova or the rest of
   pi-config. They are not a pi extension (no `index.ts`).
-- **The mode text is two parts, each one copy.** `spec-mode.md` (finding your way, rides every turn) and
-  `spec/WRITING.md` (the writing procedure, never in the prompt) are the only texts; everything else quotes or loads
-  them. `minor.ts` reads `spec-mode.md` once at load and refuses to load (pi and Sova's server alike) unless it holds
-  exactly one single-line `sh` block. The census hook reads `WRITING.md` from the installed tools at hand-over
-  (`CensusHook.takeProcedure`). `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin both: every flag they spell is parsed by its command, the
-  procedure's `--doc-only` cases are the draft tool's own, and each part's word count is capped. `subagents/spec-brief.ts`
+- **The mode text is two parts, plus a chat's `AGREED.md`, each one copy.** `spec-mode.md` (finding your way, rides
+  every turn), `spec/WRITING.md` (the writing procedure) and `spec/AGREED.md` (the agreed list, chats only), the last
+  two never in the prompt, are the only texts; everything else quotes or loads them, but for a chat's one paragraph
+  on the list (`SPEC_AGREED_PARAGRAPH`, `mode/prompt.ts`). `minor.ts` reads `spec-mode.md` once at load and refuses to load (pi and Sova's server alike) unless it holds
+  exactly one single-line `sh` block. The census hook reads `WRITING.md`, then for a chat `AGREED.md`,
+  from the installed tools at hand-over (`CensusHook.takeProcedure`), including a main chat's first
+  touch of a draft holding an agreed list (`touchesListedDraft`). `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin them: every flag they spell is parsed by its command, the
+  procedure's `--doc-only` cases are the draft tool's own, and each text's word count is capped (`AGREED.md` is 1,311 words under its 1,500-word cap: raise a cap before dropping a word that carries a rule). `subagents/spec-brief.ts`
   quotes rules from both by anchor, so moving a rule can break the worker brief, and `SPEC_WORKER_NOTE` must equal
   the procedure's Workers paragraph.
 - **A change to the short part needs a measured run.** Since al_3 (round 3 of the context test), a change to
   `spec-mode.md` is measured with an arm on the context-test set and its numbers recorded in the CHANGELOG entry; a
-  `WRITING.md` change needs its tests and a changelog entry.
+  `WRITING.md` or `AGREED.md` change needs its tests and a changelog entry.
+- **Nothing kept beside a draft can hold a landing by what it says.** No reading of a draft for landing or readiness
+  opens `agreed.md`, `first-wording/` or `reports/`; in the draft tool only `first-wording` and `reworded` open the
+  first two, and readiness before the done mark only checks that `reports/check.md` exists and is non-empty when spec
+  mode and End review are on and a listed draft holds both the agreed list and its first wording. They never count as uncommitted
+  files in any project, tracked, staged, modified or untracked, with or without an ignore file (`core/porcelain.mjs`).
+  Which files are a draft's own, and which are kept beside it (`agreed.md`, `first-wording/`, `reports/`):
+  `worktrees/draft-files.ts` (worktrees guide).
 - **The spec writer.** `mode-spec.json` (agent dir, `mode/spec.ts`, read by `server/spec-settings.ts`) is the spec
   mode's writer: one backend, model and effort plus an optional fallback, or `null` (the session writes the spec
   itself). It seeds and backs the subagent profiles' spec writer, syncs like the other mode files, and is re-read at
@@ -83,6 +93,9 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
 - **When commands or output change:** `core/README.md`, `spec/README.md`, `DRAFTS.md` / `PROMOTE.md` (the draft
   tool), `.sova/spec/USAGE.md`, the site page `site/src/content/docs/modes/spec.md`, and the usage line
   (`tests/usage.test.mjs` pins it to the commands).
+- **`spec/AGREED.md` or `SPEC_AGREED_PARAGRAPH`:** the caps and pins in `mode/modes.test.ts` and `mode/spec-mode.test.ts`,
+  `mode/spec-guard.test.ts` (the hand-over), the golden cases with spec on, the site page's "Keeping what you agreed",
+  and `subagents/agreed-handout.ts` where it tells a worker the same rule.
 - **`spec-mode.md` or `spec/WRITING.md`:** `mode/modes.test.ts`'s and `mode/spec-mode.test.ts`'s pins, the brief's anchors
   (`subagents/spec-brief.test.ts`), the review flag-off fixture (`server/modes/tests/fixtures/align-flag-off-master.json`, for
   `spec-mode.md`), the site page, and an UPGRADING step.

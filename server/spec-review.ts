@@ -82,7 +82,7 @@ export function specReviewTool(writer: SessionStateWriter, enabled: (ctx: ToolCt
   return {
     name: "spec_review",
     label: "Spec review",
-    description: "With Spec on, you or your spec writer must finish each affected promise before landing. Begin per §id (include draft if any), compare its words with the implementation, then send version + outcome. Update approved changes and restart after any edit. Record intent separately for each changed version. If already stale, ask before rewriting; if short of agreed behavior, surface disagreement for decision, never weaken it. Still record landing notes separately.",
+    description: "With Spec on, you or your spec writer must finish each affected promise before landing. Begin per §id (include draft if any), compare its words with the implementation, then send version + outcome. Update only approved changes and differences shown on the card; restart after any edit. Record intent separately for each changed version. If already stale, ask before rewriting; if short of agreed behavior, surface disagreement for decision, never silently weaken it. Still record landing notes separately.",
     parameters: {
       type: "object",
       properties: {
@@ -138,7 +138,8 @@ export function specReviewTool(writer: SessionStateWriter, enabled: (ctx: ToolCt
         signal?.throwIfAborted();
         saveSpecHistory(writer, { ...base, kind: "review", at: Date.now(), outcome, reason, digest: ticket.digest, files: ticket.files });
       }
-      return answer(outcome === "stale" || outcome === "disagreement" ? "Saved. Ask for a decision before rewriting." : "Saved.");
+      return answer(outcome === "stale" ? "Saved. Ask for a decision before rewriting."
+        : outcome === "disagreement" ? "Saved. Ask for a decision before rewriting, unless you have shown the user this difference." : "Saved.");
     },
   };
 }

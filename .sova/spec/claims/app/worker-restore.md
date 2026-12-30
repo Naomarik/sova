@@ -144,8 +144,9 @@ exception, below.
   spec is re-applied (cwd, model, effort, tools, system prompt, its worktree's agent dir), and the sandbox
   follows the **parent's current** state, exactly as at spawn (§chat.sandbox/workers), and so do the modes it is given: the parent's **current** worker
   modes, not the ones it first started with (§chat.mode-menu/workers), and the plan it is handed is the
-  parent's current implementing alignment when the Experimental plan hand-off is on
-  (§chat.alignment/worker-handoff). So does where it may start: its cwd must still be the session's
+  parent's current implementing alignment (§chat.alignment/worker-handoff), and its agreed list and promises are the draft's as they are now
+  (§tools.spec-agreed/handout), its report kept beside the draft in its `reports/` directory
+  (§tools.spec-agreed/reports). So does where it may start: its cwd must still be the session's
   cwd or inside an active tracked worktree of the current branch (§chat.worktrees/workers). A retired
   worktree holding the session's own folder comes back first, as a message brings it back
   (§chat.worktrees/retirement), fresh from the target, or on its branch as it was where the branch was kept.

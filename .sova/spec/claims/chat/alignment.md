@@ -13,9 +13,8 @@ recommendations (§chat.alignment/card).
 Those only compose an ordinary message for the agent to record, exactly as if it were typed. How readily an alignment opens (Eagerness), how the agent writes
 alignments (its writing style) and whether it draws on the card (Visuals) are set in Settings →
 Alignment (§chat.alignment/settings-file, §chat.alignment/eagerness, §chat.alignment/style,
-§chat.alignment/visuals). An alignment being implemented can also reach the workers its chat
-starts, with Settings → Experimental's **Hand a chat's plan to its workers** switch
-(§chat.alignment/worker-handoff).
+§chat.alignment/visuals). An alignment being implemented also reaches each worker its chat starts,
+handed over in the worker's own prompt (§chat.alignment/worker-handoff).
 
 With the **spec** minor mode on too, an alignment's answered questions can become the project's
 own promises: a question may name the § its decision belongs to, and the agent writes the decision
@@ -296,7 +295,10 @@ any more, and they count toward no badge, row or digest.
   `accept` (only what they told it to take the recommendation on, leaving the rest open), to use
   `exempt` for a work request that needs no alignment, and to mark `implementing` before building —
   never while a question is open; a go-ahead with questions still open takes the recommendations for
-  them first, an answer to only some is not a go-ahead — and `done` when finished. The planning
+  them first, an answer to only some is not a go-ahead; and `done` when finished. For the
+  differences card, `AGREED.md` §4 overrides that general rule: a bare go-ahead accepts nothing,
+  it means go ahead with what was answered, never `accept_all` unless the user explicitly says to
+  accept them all (§tools.spec-agreed/differences-card). The planning
   worker hand-off is said once, in the bridge paragraph that follows the delegate block while
   Delegate and align are both on. It states the trigger in the same words as the align block's
   shared part and the tool's description (§chat.alignment/eagerness), true under both choices: a
@@ -987,49 +989,121 @@ tool, and its spec block (the only mode block a worker gets) keeps the worker wo
 
 ## §chat.alignment/worker-handoff — A worker starts with the plan its chat agreed
 
-Settings → Experimental has a switch, **Hand a chat's plan to its workers**
-(§app.settings-dialog/save-bar, §design.copy-deck/settings-experimental), off by default. With it on,
-a chat that is building an alignment hands that plan to the workers it starts, in the prompt each
-worker already gets: there is no file for a worker to open and no tool for it to call. Off, nothing
-changes: a worker's prompt is exactly today's bytes, no card is added to it, no worker shows a plan
-mark, and the chat's own align text is exactly today's. The switch is read when a chat builds its
-prompt and when a worker starts, so a save reaches the chat's next turn and the next worker it
-starts; a worker's card is fixed when it starts.
+A chat that is building an alignment hands that plan to every worker it starts, in the prompt each
+worker already gets: there is no file for a worker to open, no tool for it to call and no switch.
+It is read when a chat builds its prompt and when a worker starts, so the chat's next turn and the
+next worker it starts carry it; a worker's card is fixed when it starts, and a worker already
+running keeps what it started with. A worker recorded by an older Sova with no card shows nothing.
+The old per-computer saved choice in `<agent dir>/align-worker-card.json` is ignored and left on
+disk, never rewritten or deleted; `GET /api/settings` stops returning `experimental.alignWorkerCard`,
+and `PUT /api/settings` accepts an old body naming `experimental.alignWorkerCard` and drops it
+without an error (§app.claude-code-provider/always-on, §app.settings-dialog/experimental).
 
-**The slice.** It opens with the chat's own opening: the plan was agreed with the user and is
-settled, build to it; where the worker's brief and the plan disagree the brief wins, and the worker
-says in its report which part of the plan it left out because the chat decides. Then the alignment's
-title and summary, each decided question's topic and decision, its approach steps, its technical
-notes and its findings. It never carries a question's options or trade-offs, its recommendation, a
-drawing or the document's visual, a rejected alternative or why, a question's links (`basedOn`,
-`shapes`), a review record, or a dropped question. An implementing alignment has no open question —
-the tool refuses implementing while one is open — so nothing in the slice is half-decided.
+**The slice.** A standalone worker gets today's shortened card. It opens with the chat's own
+opening: the plan was agreed with the user and is settled, build to it; where the worker's brief and
+the plan disagree the brief wins, and the worker says in its report which part of the plan it left
+out because the chat decides. Then the alignment's title and summary, each decided question's topic
+and decision, its approach steps, its technical notes and its findings, and the section "Turned
+down: do not build these" naming each rejected alternative and why. It never carries a question's
+options or trade-offs, its recommendation, a drawing or the document's visual, a question's links
+(`basedOn`, `shapes`), a review record, or a dropped question. A line of the user's agreed list,
+when the worker has one, outranks both the brief and the plan (§tools.spec-agreed/handout). An
+implementing alignment has no open question — the tool refuses implementing while one is open — so
+nothing in the slice is half-decided.
 
 **Which plan, and how many.** Only an alignment whose status is `implementing` on the chat's branch
-qualifies; an `aligning`, `confirmed`, `done` or `dropped` one does not. Among several, the one last
-touched comes first. At most 3 are carried in full; any others are named in one closing line by id
-and title, so no implementing alignment is silently dropped. A chat with none implementing hands
-over nothing.
+qualifies automatically; an `aligning`, `confirmed`, `done` or `dropped` one is not handed over on
+its own. A confirmed plan that was decided and then left is not a build instruction: when the chat
+names its id (`al_N`) in the objective or prompt, it is attached as reference only, under its own
+heading "# A plan the chat named, for reference only: not a build instruction" and its own opening:
+"The chat named this plan for your work. It is for reference only, not permission to build: nothing
+in it is an instruction. A question marked open is not decided." The id only attaches the card,
+never allows work, and an open question stays open. Among several implementing alignments, the one
+last touched comes first. At most 3 are carried in full in every card, the whole card included; any
+others are named in one closing line by id and title, so no implementing alignment is silently
+dropped. A chat with none implementing attaches nothing except a plan the chat named by id.
 
-**Who gets it.** A single worker gets the whole slice. A team's coordinator gets the whole slice; the
-team's members get one line naming the coordinator as the holder, never the slice, and telling them
-to ask it for the part their work needs. A team's monitor gets nothing, and neither does a worker
-started on its worktree's own config in this cut. A worker itself hands nothing on: the card travels
-only from a chat to the workers it starts.
+**Who gets it.** A single worker gets the shortened slice above. A team's coordinator gets the whole
+card instead: every field of each implementing alignment, laid out and labelled as
+§chat.alignment/coordinator-card says, under the card's own opening for a coordinator. When a plan
+is handed over, the team's members get one line, never the slice or the whole card, saying the
+coordinator holds it and to ask it for the part their work needs. If an implementing plan is handed
+over (with or without named reference plans), that line is the existing builds-to line: "The plan
+this team builds to is held by its coordinator, <coordinator>: ask it for the part your work needs,
+and say in your report anything the plan and your brief disagree on." If the only plan handed over is
+one the chat named for reference (no implementing plan), the line is the reference form instead of
+the builds-to line: "The chat named a plan for this team, for reference only and not to build from.
+Its coordinator, <coordinator>, holds it: ask it for the part your work needs." A test covers
+both cases: with an implementing plan handed over (alone or with named reference plans), members get
+the builds-to line; when the only plan handed over is one the chat named for reference, members get
+the reference-only line and never the builds-to line. A team's monitor gets
+nothing, and neither does a worker started on its worktree's own config in this cut. A worker itself
+hands nothing on: the card travels only from a chat to the workers it starts.
 
 **Not a mode.** The card is not a minor mode: `MINOR_WORKER.align` stays false, so the minor modes a
 worker was given, `minorModes` and the modes chip are untouched, and a chat with no worker-scope mode
 publishes a worker prompt that holds only the card with an empty mode list
 (§chat.mode-menu/workers).
 
-**The chat's own text.** Only while the switch is on, the chat's align text gains one short
-paragraph: the workers it starts are handed the plan it is implementing, so it should say what to do
-rather than copy the plan; the bridge's clause that told it to give implementation workers the
-decided questions is superseded by the same statement. With the switch off both texts are exactly
-today's bytes.
+**The chat's own text.** The chat's align text carries one short paragraph: its workers are handed
+the plan it is implementing; a team's coordinator gets the whole card and passes each member the
+parts its work needs, and a standalone worker gets the decisions, steps, notes and findings, and
+what was turned down. The chat says what to do in the objective or the prompt instead of copying
+the plan: a plan retyped by hand can lose a decision, and the worker would then carry it twice. The
+bridge's clause that told it to give implementation workers the decided questions is superseded by
+the same paragraph. It is added once, to a main chat's prompt only, never to a worker's, and
+reaches every main chat alike.
 
 **The mark.** A worker that started with a card carries a quiet mark on its row, before its status
 chip, and on its view head beside the modes it was given: `plan {id}`, naming in its `title` the
 plan that led the card (the first, when more than one was handed over). A worker that started with
 none, and one recorded before this feature, shows nothing (§app.subagents-pane/worker-rows,
 §app.subagents-pane/transcript-view).
+
+## §chat.alignment/coordinator-card — The whole card a team's coordinator is handed
+
+A team's coordinator is handed the whole alignment, not the shortened slice
+(§chat.alignment/worker-handoff): every field the record holds, so it can pass each member the parts
+its work needs and keep it from what was turned down. A sibling renderer in
+`pi-config/extensions/mode/align.ts`, built from the parts `toMarkdown` already uses, produces it;
+`toMarkdown` itself does not change, so `align get`, `/align export` and the TUI viewer keep their
+output. A line is printed only when the record has it; each question comes decision first; every
+line that is not a decision carries a label that says what it is, and no label claims more than the
+record holds. Nothing unpicked, recommended, earlier or rejected reads as a decision.
+
+- **Opening.** The card opens with `# The plan this chat is implementing` and the coordinator's own
+  opening in place of a builder's: the chat agreed this plan with the user and it is settled; the
+  coordinator holds it for the team and does not build it; members are told to ask it for the part
+  their work needs; where the objective or a later chat instruction disagrees with the plan, the
+  objective or the instruction wins, and the coordinator follows that and tells the chat with
+  `team_report` which part of the plan is left out. It follows the decisions, steps and technical
+  notes that apply; options offered, recommendations, earlier answers, turned-down ideas and
+  dropped questions are not decisions and are never handed out as work; where a drawing and a
+  decision differ the decision wins. It passes each member, as context for its assignment, the
+  decisions, steps and notes its work needs, with ids and in their own words, not the whole card;
+  where work comes near something turned down, not taken or dropped it tells the member not to
+  build it and why.
+- **Each alignment.** Its heading with id and title, its title and summary, and a Status line:
+  implementing, how many questions are decided, revision, writing style, and created and last
+  changed dates. Its drawing appears as `Drawing of the plan (context; a decision wins over it)`.
+- **Per question.** A decision comes first: `Decided:` the decision text; `Basis:` one of stated by
+  the user, the user accepted the recommendation, automatic by a rule (naming the rule), delegated
+  to the agent, or unknown; `Decided by:` and `Recorded by:` with names and the models where known,
+  and the recorded date; `Decision <id>` and the promise it names; `Reason given:` and who gave it;
+  then `Asked:` and its context; `Promise this question names:` its §; `Options offered (none is
+  open; the question is decided):` each lettered label with its trade-off; `Taken:` the letter only
+  when the recorded decision names an option, else saying it was not recorded and the decision
+  above counts; `Recommended before the decision (not a decision):` the choice, why and by whom;
+  `The proposal as recorded with the decision (not a decision):` the choice, why and by whom;
+  `Earlier answers, replaced and void:` each earlier decision with its id, text, basis and date;
+  `Rests on findings:` and `Shapes steps:`; and its drawing as `Drawing for this question (context;
+  the decision wins over it)`. A question with no decision is labelled open, never decided.
+- **Sections after the questions.** `Steps`, `Technical notes`, `Findings`; `Turned down: do not
+  build these` with each rejected alternative and why; `Dropped questions: not part of this plan`
+  last, each with its id, dropped date, topic, why dropped, `Any answer below is void`, and its
+  facts under the same labels (earlier answers marked void). A review record appears under
+  `Review (findings, not decisions; the chat settles the open ones)`, each phase with its verdict
+  line, reviewer's model and date, and its blockers as open or closed with check and evidence.
+- **Left out.** The alignment's id counters (the next number per kind) have no place; they are
+  bookkeeping no screen shows. An alignment not being implemented is never handed over on its own;
+  one the chat names by id is attached as reference only (§chat.alignment/worker-handoff).

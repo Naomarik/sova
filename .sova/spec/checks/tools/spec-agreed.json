@@ -1,0 +1,1012 @@
+{
+  "§tools.spec-agreed/check": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "afcefe07a4b2208fb34f7dc83c3ee6cf4a86c6df02a700238770517f7e7b6b6c",
+    "wordsSha256": "9928c1355a77ac21d19a28f6e72b276807b71ee61477d114f673062f1ba5ed0c",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/end-review.ts",
+        "state": "present",
+        "sha256": "95ceff5143b4a7ca57de2700a22996bfc10b59665667386bb839bb66f4cfab93"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-guard.ts",
+        "state": "present",
+        "sha256": "2bda823b6ba173cd67725a4bd109b7ad354819389d55e42c249e72b8ddbc8fd1"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-mode.test.ts",
+        "state": "present",
+        "sha256": "fd128228d3a18ab94fa2ae3f7732c5d89fe30c10db13118231b397119c6acafe"
+      },
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.mjs",
+        "state": "present",
+        "sha256": "35ec0ee8ed9bfb10f810087972d1fea50c395296c08c88b4da3f1035c9bdccb9"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/replies.mjs",
+        "state": "present",
+        "sha256": "1a94c17cba2181f0d9f25135e456bc0a7604cc51fd3ef95bfa81d0766e440fa1"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+        "state": "present",
+        "sha256": "be5816d72999863d376ee6c10b5e942ecd14262847c5a990fa1b015b09e672d7"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/MODE.md",
+        "state": "present",
+        "sha256": "3805a7a965399fa631faed2ded492f46c01a8e971508a77a8c9c237b832fb364"
+      },
+      {
+        "path": "server/done-check-gate.test.ts",
+        "state": "present",
+        "sha256": "12e9008ef921623ea9e8c757d671b3c05474752b5a72d4e37bfd96bb7b241495"
+      },
+      {
+        "path": "server/end-review.ts",
+        "state": "present",
+        "sha256": "16e5b157c5193b27fa3180c55f12ccfce9bec4fec55841335d4b137552402166"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "024d4f8fa0465434d273b7ea1c62dc065a442b5cc724e39f8b690b7b4f2c35fd"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      }
+    ],
+    "note": "At 68c573fd5 re-read AGREED.md §1/§3/§4 (1,311 words cap 1,500), prompt.ts SPEC_AGREED_PARAGRAPH 162/OFF 147 cap 180 and TEAM_START_INSTRUCTIONS T1, spec-mode/modes test pins, spec-guard.ts, agreed.mjs checkRequiredDrafts/documentationOnly/listedDrafts, merge-readiness markBranch, done-check-gate.test.ts, replies/agreed-list tests: gate and reworded rules unchanged; 68 changes only the T1 sentence in prompt.ts, re-recorded fixture/goldens and CHANGELOG/docs; matches."
+  },
+  "§tools.spec-agreed/differences-card": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "eafc27e0d1418e00ab0a488938a218752fb9cd1ee6f3237ee9a7174496fa5b2c",
+    "wordsSha256": "b377ea877e9045e96f44b8ffb9a7ed44b1dd914d590ba085f1b125ece183909c",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/end-review.ts",
+        "state": "present",
+        "sha256": "95ceff5143b4a7ca57de2700a22996bfc10b59665667386bb839bb66f4cfab93"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-guard.ts",
+        "state": "present",
+        "sha256": "2bda823b6ba173cd67725a4bd109b7ad354819389d55e42c249e72b8ddbc8fd1"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-mode.test.ts",
+        "state": "present",
+        "sha256": "fd128228d3a18ab94fa2ae3f7732c5d89fe30c10db13118231b397119c6acafe"
+      },
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/open-difference.d.mts",
+        "state": "present",
+        "sha256": "4c9fed9766444d9f452ffaebc0bad0d79a7d0ccb9366c580eceb61f832096a56"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/open-difference.mjs",
+        "state": "present",
+        "sha256": "5f19458c420c4153821f06b1dc1217901a534ad87ebe15b167ba10b390638a60"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/MODE.md",
+        "state": "present",
+        "sha256": "3805a7a965399fa631faed2ded492f46c01a8e971508a77a8c9c237b832fb364"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/open-difference.test.mjs",
+        "state": "present",
+        "sha256": "ab440b43db4ee3b04f9e1ece3ba1ded159c816522104a775ca88982937841837"
+      },
+      {
+        "path": "server/end-review.ts",
+        "state": "present",
+        "sha256": "16e5b157c5193b27fa3180c55f12ccfce9bec4fec55841335d4b137552402166"
+      },
+      {
+        "path": "server/merge-queue/scenarios-unanswered-difference.integration.test.ts",
+        "state": "present",
+        "sha256": "86179658675878af703d995d80d3aa45b3793a24f94c1c9cbcbbc2037d4cd7cc"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "024d4f8fa0465434d273b7ea1c62dc065a442b5cc724e39f8b690b7b4f2c35fd"
+      },
+      {
+        "path": "server/projects/spec.ts",
+        "state": "present",
+        "sha256": "fa07e142da72e1f5fd88ad26702518345d29c81a6391260bcac88a1bc9ca8d95"
+      },
+      {
+        "path": "shared/mark-line.ts",
+        "state": "present",
+        "sha256": "3cbb0411ce478e78b28bd6fb6d32411e2dce2a4228e245d14f01e6f81cee6d71"
+      },
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "25755b53c256f918a4c8865eeb8756813587076c4db6dcd2ace7a10ba1176587"
+      },
+      {
+        "path": "src/lib/ready-mark.test.ts",
+        "state": "present",
+        "sha256": "5f875c24118bd9890be3fd81f6126b3f79dafb4b1cad55528ffe2a9664bcbf5e"
+      },
+      {
+        "path": "src/lib/ready-mark.ts",
+        "state": "present",
+        "sha256": "18b3c2db53d7ed5ee2b1282dd51a2a7a3dc0f816cf25f6ee2d6128ecb21aed31"
+      }
+    ],
+    "note": "At 68c573fd5 re-read AGREED.md §4, prompt.ts SPEC_AGREED_PARAGRAPH/OFF/T1, spec-mode/modes tests, spec-guard.ts off notice, open-difference.mjs/tests, shared/mark-line.ts, scenarios-unanswered-difference test, MODE/site docs, fixture/goldens: waits/bare-go-ahead/land/fixed sentence/mark line rules unchanged; 68 updates the site spec.md team-briefing line and the T1 sentence in prompt.ts/fixture/goldens; matches."
+  },
+  "§tools.spec-agreed/division": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "946868bfb4740bc931fd8b85502af0be6d238dd72057ab1d1deefefc3a7decca",
+    "wordsSha256": "4c6152da413ec610b0ce1ffd78b25254e5521b9dfe3941d16968723f3c8b3c59",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.test.ts",
+        "state": "present",
+        "sha256": "a887dad3f8e46aca04b15ae4bd3366239156cb663d536230df80e385c81d5ca6"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.test.ts",
+        "state": "present",
+        "sha256": "326226c6a6e4b5d97e886727dae770a408e9709616eef4136a3c035d8223fe8d"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "server/settings-proof/receiver-subagents-teams.test.ts",
+        "state": "present",
+        "sha256": "170cf401923ee5b470b0a353bb22034d17d5e523c93705d2eb347b9fda394f18"
+      }
+    ],
+    "note": "At 68c573fd5 re-read agreed-handout.ts divideRule/standing, teams.ts agreedCoordinatorTask/agreedTeamLine/T2 line, index.ts agreedTeam/toDivide, AGREED.md §2, agreed-handout/index/teams tests, site spec.md: coordinator gets whole list+changed promises, writes division before briefs, § naming, legacy unchanged; 68 changes only T1/T2 wording in prompt.ts/teams.ts and docs/tests/fixture/goldens; matches."
+  },
+  "§tools.spec-agreed/every-spec-chat": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "8b0058dbd652aafc0c46f31fdf8ace54b400717e52652b1c748b02716f9e218f",
+    "wordsSha256": "a0ca2e4f929185009f6635bc1db3be58c7c10d79b3b11356bd1bfb6ed21cda81",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/end-review.ts",
+        "state": "present",
+        "sha256": "95ceff5143b4a7ca57de2700a22996bfc10b59665667386bb839bb66f4cfab93"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-guard.test.ts",
+        "state": "present",
+        "sha256": "38610f56f96055c95d45eeaa53b07e75b2b50e7994600ecb2b7ffebef324bab8"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-guard.ts",
+        "state": "present",
+        "sha256": "2bda823b6ba173cd67725a4bd109b7ad354819389d55e42c249e72b8ddbc8fd1"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-mode.test.ts",
+        "state": "present",
+        "sha256": "fd128228d3a18ab94fa2ae3f7732c5d89fe30c10db13118231b397119c6acafe"
+      },
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/spec/WRITING.md",
+        "state": "present",
+        "sha256": "4703ee9014158d61d6caa98f0a5b86e4727fddf712fec2c32905bc809b9447b4"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
+        "state": "present",
+        "sha256": "91c75eb5fad151a10d08b50e41003d73404d57f1d83f17a4abceb1de39862889"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/MODE.md",
+        "state": "present",
+        "sha256": "3805a7a965399fa631faed2ded492f46c01a8e971508a77a8c9c237b832fb364"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+      },
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "25755b53c256f918a4c8865eeb8756813587076c4db6dcd2ace7a10ba1176587"
+      }
+    ],
+    "note": "At 68c573fd5 re-read prompt.ts SPEC_AGREED_PARAGRAPH (162, cap 180)/OFF (147) and TEAM_START_INSTRUCTIONS T1, spec-mode.test.ts (AGREED cap 1,500 and wording pins), modes.test.ts (cap 180, paragraph once, never worker/remote/off), AGREED.md, spec-guard.ts/engine.ts hand-over, engine-hooks tests, MODE/CHANGELOG/site/README/overview docs, fixture/goldens: list steps/off behavior/End review gating unchanged; 68 changes the T1 sentence in prompt.ts, fixture/goldens and docs; matches."
+  },
+  "§tools.spec-agreed/first-wording": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "d97c5f9f7e2ea8f4789a4ae7906881d0861b1ad503ca17fff668d3d3cee50d87",
+    "wordsSha256": "5449b3ea894c35cd4d40916acbe184983b1ed0e3efed0f6831ea3852ee42cbe3",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/DRAFTS.md",
+        "state": "present",
+        "sha256": "c46edc64fba58869317f4d4d88d623d8f0f21a96b7a4510acdd36f842632d09a"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.d.mts",
+        "state": "present",
+        "sha256": "8b76052b360440afaeaab9b4be3c22a03e98a89429e63c6bc73ff5d8d2f7ebe4"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.mjs",
+        "state": "present",
+        "sha256": "35ec0ee8ed9bfb10f810087972d1fea50c395296c08c88b4da3f1035c9bdccb9"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/replies.mjs",
+        "state": "present",
+        "sha256": "1a94c17cba2181f0d9f25135e456bc0a7604cc51fd3ef95bfa81d0766e440fa1"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+        "state": "present",
+        "sha256": "be5816d72999863d376ee6c10b5e942ecd14262847c5a990fa1b015b09e672d7"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/agreed-list.test.mjs",
+        "state": "present",
+        "sha256": "a6202e086cce654868d8a5891f8ee30a1681532c6576788c45f6a3512738272a"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/fixtures/handed-back.md",
+        "state": "present",
+        "sha256": "1caab74b68ebd8b72d6ba51cc217c906e312ae598876e6b7b9808ea994703b02"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/usage.test.mjs",
+        "state": "present",
+        "sha256": "c6ca656b49d6eeafd61b5b2d1f5d5ad8db36138a224650ddab07ff7e433e7136"
+      }
+    ],
+    "note": "At 7f2348e6c re-read sova-spec-draft.mjs cmdFirstWording/keepBesideLocal/listToShow/rewordedPromises/proseDiff/decisionsSince/cmdReworded/agreedReplies/agreedLines, agreed.mjs parseAgreed/readAgreed, replies.mjs repliesOfSections/typedBeforeShown, DRAFTS.md and agreed-list tests: first-wording copies changed claim/record files once, refuses exists/nothing-to-save, writes .gitignore only when --write and not already ignored, prints list+show sentence when saving or exists; reworded states same/reworded/added/removed/unknown with diff and decisions; agreed reads each header section in its own chat for sources/times/alignments/uncited, flags typed-before per section, unreadable first chat doesn't silence next, missing/unreadable list said; plain output prints chat blocks for multiple sections. Ran reworded at 7f on a temp copy of envB's finished recipe-shopping tree with a second header inserted before A7: exit 0, sections 01a2c2e1.../found (A1-A6, A5 replaced, uncited 3443fed3) and 01a2c322.../found (A7 user, uncited 2ef31f4a/813b9d7b/69385fd4), no findings."
+  },
+  "§tools.spec-agreed/handout": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "d01c785f87f846898a1aa55cd248441cf6fa335ea1f012fd25c64b63e2a2c80a",
+    "wordsSha256": "294310067857cc3fd80545ed1adceb425a6987d80e33036d3f6fe5dd910aa9c4",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/agreed-watch.ts",
+        "state": "present",
+        "sha256": "7551d018b4241a7234e5c700c9fac96856f28e70e3f72b095c6cd2533cd19b37"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-worker.ts",
+        "state": "present",
+        "sha256": "0c545677727b32e13856364192ec042c9ffe2f701ee88fbf4f6ca0df00d179e2"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.d.mts",
+        "state": "present",
+        "sha256": "8b76052b360440afaeaab9b4be3c22a03e98a89429e63c6bc73ff5d8d2f7ebe4"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.mjs",
+        "state": "present",
+        "sha256": "35ec0ee8ed9bfb10f810087972d1fea50c395296c08c88b4da3f1035c9bdccb9"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.test.ts",
+        "state": "present",
+        "sha256": "a887dad3f8e46aca04b15ae4bd3366239156cb663d536230df80e385c81d5ca6"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+      },
+      {
+        "path": "pi-config/extensions/subagents/chat-worker.ts",
+        "state": "present",
+        "sha256": "291603319700cb10e94db9610470104e349f9b09f1d89cbb226598fe227d3535"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/restore.test.ts",
+        "state": "present",
+        "sha256": "f1121df567db787ace35abd42828cbe14f15f06b7dffadbaeeead0584b794c9f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/runner.ts",
+        "state": "present",
+        "sha256": "ccd6fd677042cc1b50e5357b3d5fe45b6e2716dbec8e70dcb67ff5f3717dbdcf"
+      },
+      {
+        "path": "pi-config/extensions/subagents/tests/agreed-tree.ts",
+        "state": "present",
+        "sha256": "9bde0837a8db739a9067d520c014fcd00fb3f3b067e26f86ed8505e40c93d33b"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+      }
+    ],
+    "note": "At 7f2348e6c re-read agreed-handout.ts startHandout/steerHandout/standing/listSection/rule text, agreed-watch.ts listText/AgreedWatch.draftParts, agreed.mjs parseAgreed/listedDrafts, index.ts hand-out hook, engine.ts agreedWatch note, agreed-handout tests incl. new two-section case: worker in own work tree gets listed non-official drafts (brief-named only if names one), standing has whole agreed.md byte-for-byte every header/section, changed promises §+title, reports path, stop/ask; brief gets named or all changed promises whole; mid-way changes send new whole text incl. all headers; resumed gets current; monitor excluded; 7f added test asserting two headers+sections handed verbatim and 3 agreed lines."
+  },
+  "§tools.spec-agreed/list": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "ac10b9062216458237e6e0736dd540495b7d55c247e6efcf0c19fa37435af626",
+    "wordsSha256": "16fa57a4e37eb0534e2ab25bcfd7167a3ba7e2c0b8ed798e3c6f3d2dc69715c4",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-mode.test.ts",
+        "state": "present",
+        "sha256": "fd128228d3a18ab94fa2ae3f7732c5d89fe30c10db13118231b397119c6acafe"
+      },
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.d.mts",
+        "state": "present",
+        "sha256": "8b76052b360440afaeaab9b4be3c22a03e98a89429e63c6bc73ff5d8d2f7ebe4"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.mjs",
+        "state": "present",
+        "sha256": "35ec0ee8ed9bfb10f810087972d1fea50c395296c08c88b4da3f1035c9bdccb9"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/replies.mjs",
+        "state": "present",
+        "sha256": "1a94c17cba2181f0d9f25135e456bc0a7604cc51fd3ef95bfa81d0766e440fa1"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/agreed-list.test.mjs",
+        "state": "present",
+        "sha256": "a6202e086cce654868d8a5891f8ee30a1681532c6576788c45f6a3512738272a"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/fixtures/handed-back.md",
+        "state": "present",
+        "sha256": "1caab74b68ebd8b72d6ba51cc217c906e312ae598876e6b7b9808ea994703b02"
+      }
+    ],
+    "note": "At 68c573fd5 re-read AGREED.md §1 (1,311 words cap 1,500), agreed.mjs parseAgreed/readAgreed, replies.mjs repliesOf/typedBeforeShown/repliesOfSections, agreed-list tests, prompt.ts SPEC_AGREED_PARAGRAPH/T1, spec-mode/modes tests, DRAFTS/MODE/site docs: repeated header sections, accepted/go-ahead/typed-before rules unchanged; 68 changes only T1 wording in prompt.ts and docs/goldens; matches."
+  },
+  "§tools.spec-agreed/never-lands": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "cb3f5338c447bd17ff1ce18326fcfaf52eb8ff955201d6e3b7881e24ceb5167e",
+    "wordsSha256": "ae7cc790612055e166386a7aabae77505bf93204937146bdc8778b763812308c",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/spec-guard.ts",
+        "state": "present",
+        "sha256": "2bda823b6ba173cd67725a4bd109b7ad354819389d55e42c249e72b8ddbc8fd1"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.mjs",
+        "state": "present",
+        "sha256": "35ec0ee8ed9bfb10f810087972d1fea50c395296c08c88b4da3f1035c9bdccb9"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.d.mts",
+        "state": "present",
+        "sha256": "24968229c5d9e1ced6a231ef6c621a8a459711fd66aa117063e454e67d2b7d63"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.mjs",
+        "state": "present",
+        "sha256": "94a82925510be1bb046f84829b8f9dbecc115517c376132dc0b9d9e483830144"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/porcelain.d.mts",
+        "state": "present",
+        "sha256": "13152b8090641e8d465fbf140dc10265b98e96bfb5dd69568f44d6351ca2ea5f"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/porcelain.mjs",
+        "state": "present",
+        "sha256": "439bd2030bc85c0a453d9a0d73842087024df70c02eecf1c3c093e71889ec53b"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+        "state": "present",
+        "sha256": "be5816d72999863d376ee6c10b5e942ecd14262847c5a990fa1b015b09e672d7"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec.mjs",
+        "state": "present",
+        "sha256": "74c18a392543d226ffc3b7753eeb68d7b80df2b36695cc882368cdadfd14deff"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/agreed-list.test.mjs",
+        "state": "present",
+        "sha256": "a6202e086cce654868d8a5891f8ee30a1681532c6576788c45f6a3512738272a"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/draft-files.ts",
+        "state": "present",
+        "sha256": "4ece5cd121a6df5b30f1ed38e6097b1943c9194cead121f5cfb41bfabea252eb"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/git.ts",
+        "state": "present",
+        "sha256": "9d5bdeb3a53f371dc6d986eb5fef6344296f20d41e950b3861eae66d507ae584"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/index.ts",
+        "state": "present",
+        "sha256": "f42c542272683b108cb33658bbfa84d936a583b448fce41758f181debfec0e13"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/safety-net.test.ts",
+        "state": "present",
+        "sha256": "2446e141913c1f80e8b7173f421b4857bdad1c19515bdbf6b12f44c7eb3bb0ec"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/safety-net.ts",
+        "state": "present",
+        "sha256": "6d208d1c960b518a2f29d399b5a926ac13ccaf968d9949624d4ba2c092ee1132"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/set-aside.test.ts",
+        "state": "present",
+        "sha256": "06d70568c581b599ac47b9afbb8039c93cea42b94ab2457f53d4f00feee78ac6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/set-aside.ts",
+        "state": "present",
+        "sha256": "a3f944f335c9feafcfcc89af49af8603fcae76b5dff11771e578a05495b95ca0"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
+        "state": "present",
+        "sha256": "bca06bf3fa619fcdd27497b9b935635bbe6b53ce77d916a69ab93fff08ba8a0c"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec.ts",
+        "state": "present",
+        "sha256": "91ed13879ce5ecf682054c7f6264d2889320302c7bd582634979d42b76234e96"
+      },
+      {
+        "path": "server/chat-runtime/generations.ts",
+        "state": "present",
+        "sha256": "7f3bac9916543ca9303460ac27886e4bf319a1e28b7e6d19fbda86e0406e1733"
+      },
+      {
+        "path": "server/conversation-draft.test.ts",
+        "state": "present",
+        "sha256": "7c56f02b2e4e0a65f8347b8a7f3629ebd03287a3df94b85211e8713575dbbef3"
+      },
+      {
+        "path": "server/done-check-gate.test.ts",
+        "state": "present",
+        "sha256": "12e9008ef921623ea9e8c757d671b3c05474752b5a72d4e37bfd96bb7b241495"
+      },
+      {
+        "path": "server/draft-carry.ts",
+        "state": "present",
+        "sha256": "61ec981fccc058a15ed2c258cb48ee4d069a9a0c610775ea023f4e1a7dd3938d"
+      },
+      {
+        "path": "server/merge-queue/drafts-out.test.ts",
+        "state": "present",
+        "sha256": "3656248467f4302cd0a204f3286a4547840b2cff26281551085e3692ae7d06f1"
+      },
+      {
+        "path": "server/merge-queue/land.ts",
+        "state": "present",
+        "sha256": "26257fefe871b4eabb660c703fa8d4d1737788e761cc01a1018d91d657ad3dd1"
+      },
+      {
+        "path": "server/merge-queue/landed-drafts.ts",
+        "state": "present",
+        "sha256": "43cd36d1de4909e5b83c92e95882a3657a71d2ede28e5cdf607319ca88e307bf"
+      },
+      {
+        "path": "server/merge-queue/publish.ts",
+        "state": "present",
+        "sha256": "b1ebb90110f9f05bb39f6056c11e10ce9bb77cac9e7df10a5eeb124b0446dcb6"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "98694a0141fc7157ca85c75ac5e9ffc87e4dfa46ccb7d8f4d7ec1250d3c3d25c"
+      },
+      {
+        "path": "server/merge-queue/run.ts",
+        "state": "present",
+        "sha256": "8138013cf478db0dcbd68718f500d5b80e9dd6e966938391e9dc2dcf7fa4cf4f"
+      },
+      {
+        "path": "server/merge-queue/scenarios-approval.integration.test.ts",
+        "state": "present",
+        "sha256": "1722b287b51516111d33da35c453c026e658c0a6bde34cdce62ada118698ddd9"
+      },
+      {
+        "path": "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
+        "state": "present",
+        "sha256": "3f81bed84e907296ffdfc41901b7f216464106ab0936c152f2cd254761aa8402"
+      },
+      {
+        "path": "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
+        "state": "present",
+        "sha256": "099918a7ff30644d51c5b545efae38ea0203314e479a42f4a8056b5bc1d6034a"
+      },
+      {
+        "path": "server/merge-queue/scenarios-unanswered-difference.integration.test.ts",
+        "state": "present",
+        "sha256": "86179658675878af703d995d80d3aa45b3793a24f94c1c9cbcbbc2037d4cd7cc"
+      },
+      {
+        "path": "server/merge-queue/setup-map.ts",
+        "state": "present",
+        "sha256": "c09f75e864cfdde5df9285b24aaa146db99085c0c4571be2a9f58a87c32a9f58"
+      },
+      {
+        "path": "server/merge-queue/testing/committed-drafts.test.helper.ts",
+        "state": "present",
+        "sha256": "c3b142c7e03ba2ee1782a25436c7fabea452269694207af5bf8084c2016a6ccd"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "024d4f8fa0465434d273b7ea1c62dc065a442b5cc724e39f8b690b7b4f2c35fd"
+      },
+      {
+        "path": "server/mesh/build-id.ts",
+        "state": "present",
+        "sha256": "4700564e5bb66f8e838531a1048799cbd9a06aec1504ce69ff6f2fe8d0be9cd7"
+      },
+      {
+        "path": "server/porcelain.test.ts",
+        "state": "present",
+        "sha256": "667a71336322a04755df7f1f8b99161d9ddd0bad383c20815dbccccdb623c092"
+      },
+      {
+        "path": "server/project-services/deploy.ts",
+        "state": "present",
+        "sha256": "1083522df5a16f6802293f03997b5fbea3ecbcc10f4eeb8595014d46dec9e519"
+      },
+      {
+        "path": "server/project-services/leftovers.ts",
+        "state": "present",
+        "sha256": "b01fb21a86cf2a68012bff6fa2891d6723a8a34ce927ae961960f113e6a7306f"
+      },
+      {
+        "path": "server/project-worktrees.ts",
+        "state": "present",
+        "sha256": "39819e49b8f1844412d2eaa91c2b1d6b9a058f8724cb03fb0f808d03ac3a32df"
+      },
+      {
+        "path": "server/projects/runtime-routes.ts",
+        "state": "present",
+        "sha256": "a4e3caa3ff1075912a0f900aa919d25f305fefbfe05acfab02991cba052586b4"
+      },
+      {
+        "path": "server/session-offers.ts",
+        "state": "present",
+        "sha256": "0d21beb10f722b588511cc8395dd2224171405bad88d0257dd5993395c41943d"
+      },
+      {
+        "path": "server/session-unlanded.ts",
+        "state": "present",
+        "sha256": "fb2e49a9e522dd9e4ca0cae465705a78e5c7f5cc05b6d8f84dc4c7182d240a8c"
+      },
+      {
+        "path": "server/spec-draft-writer.ts",
+        "state": "present",
+        "sha256": "1435703c11c36814543ca45ab633327581eb258eabac8aa930097d44064d3017"
+      },
+      {
+        "path": "server/spec-drafts-state.test.ts",
+        "state": "present",
+        "sha256": "af4204e437f933fb0bee4449be6a42a3363b9d08c8f74999ee52993c1aaf29d9"
+      },
+      {
+        "path": "server/spec-drafts-state.ts",
+        "state": "present",
+        "sha256": "5bdd12d80bc5f721da986d20df9cf6b5a40c29a7a31fb13e3bdb67f6c73aa522"
+      },
+      {
+        "path": "server/spec-observations.ts",
+        "state": "present",
+        "sha256": "21ecd39d53402afefbefb55d0952e50c3aa0dd499d7d4f4ec34d47c315667555"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "72aa3009ddeb3b4c0d6d0c8a869c92d2415360c61415e46afffaa1dab213a37f"
+      },
+      {
+        "path": "server/updates/runner.ts",
+        "state": "present",
+        "sha256": "43580a60972f763c49a385609faaba4fe518ef5026225e6ecaf2762ff0399026"
+      },
+      {
+        "path": "server/workspace-git.ts",
+        "state": "present",
+        "sha256": "ad52a09f9d92e6c74cd0ab6edbec4953f692d6fa2d022897a3ac31218e60f633"
+      },
+      {
+        "path": "server/worktree-leftovers-drafts.test.ts",
+        "state": "present",
+        "sha256": "35b1fa2818f16dccbc0670c66fb2b11932f7224dc90a6335b61cabe509ee8fdb"
+      },
+      {
+        "path": "server/worktree-leftovers.ts",
+        "state": "present",
+        "sha256": "de6bf407974a5f8a8d87ada883cac596f830a7a0033eaea02fdc3146f1ccbc98"
+      },
+      {
+        "path": "server/worktrees.ts",
+        "state": "present",
+        "sha256": "403fe950f7b442a520062810e508fcf800e16924917522bf8d44a1f5892d5078"
+      }
+    ],
+    "note": "At 7f2348e6c re-read layout.mjs onlyKeptBeside/kept paths, worktrees/draft-files.ts/porcelain/safety-net/spec/set-aside, sova-spec-draft.mjs new/main-branch/keepBesideLocal/land, agreed.mjs parseAgreed (7f change) and checkRequiredDrafts, agreed-list/worktrees/merge tests, q5 sites: kept-beside agreed.md/first-wording/reports/.gitignore never count uncommitted, copies/restore keep them, kept-only folder is no draft, readiness only checks existence/non-empty reports/check.md under gate conditions, no landing reads kept contents; 7f parseAgreed multi-section change does not alter kept-beside/landing rules."
+  },
+  "§tools.spec-agreed/reports": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "7c481b0b6e537c45319c29baeeae4b3bae2f13938cad6ccdaef24a4376907846",
+    "wordsSha256": "63fcd901332a4228d712b01cb0c0e2892a1d8c76b471f2bc74a8e42c5d380e3d",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/agreed-watch.ts",
+        "state": "present",
+        "sha256": "7551d018b4241a7234e5c700c9fac96856f28e70e3f72b095c6cd2533cd19b37"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/shared-folder.ts",
+        "state": "present",
+        "sha256": "ee44c71023ba03c2a37a26b53bdb1f2ab2c970c3c44c34b5da0c2122ac9f65d8"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/shared-folder.unit.test.ts",
+        "state": "present",
+        "sha256": "9b01f6b5ba85fdf06e1158afcc779b8b3ce730fe87abebf381f02344abfe2314"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.d.mts",
+        "state": "present",
+        "sha256": "8b76052b360440afaeaab9b4be3c22a03e98a89429e63c6bc73ff5d8d2f7ebe4"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.mjs",
+        "state": "present",
+        "sha256": "35ec0ee8ed9bfb10f810087972d1fea50c395296c08c88b4da3f1035c9bdccb9"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.d.mts",
+        "state": "present",
+        "sha256": "24968229c5d9e1ced6a231ef6c621a8a459711fd66aa117063e454e67d2b7d63"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.mjs",
+        "state": "present",
+        "sha256": "94a82925510be1bb046f84829b8f9dbecc115517c376132dc0b9d9e483830144"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+        "state": "present",
+        "sha256": "be5816d72999863d376ee6c10b5e942ecd14262847c5a990fa1b015b09e672d7"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/agreed-list.test.mjs",
+        "state": "present",
+        "sha256": "a6202e086cce654868d8a5891f8ee30a1681532c6576788c45f6a3512738272a"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.test.ts",
+        "state": "present",
+        "sha256": "a887dad3f8e46aca04b15ae4bd3366239156cb663d536230df80e385c81d5ca6"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/restore.test.ts",
+        "state": "present",
+        "sha256": "f1121df567db787ace35abd42828cbe14f15f06b7dffadbaeeead0584b794c9f"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "pi-config/extensions/subagents/tests/agreed-tree.ts",
+        "state": "present",
+        "sha256": "9bde0837a8db739a9067d520c014fcd00fb3f3b067e26f86ed8505e40c93d33b"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/draft-files.ts",
+        "state": "present",
+        "sha256": "4ece5cd121a6df5b30f1ed38e6097b1943c9194cead121f5cfb41bfabea252eb"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/safety-net.test.ts",
+        "state": "present",
+        "sha256": "2446e141913c1f80e8b7173f421b4857bdad1c19515bdbf6b12f44c7eb3bb0ec"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/safety-net.ts",
+        "state": "present",
+        "sha256": "6d208d1c960b518a2f29d399b5a926ac13ccaf968d9949624d4ba2c092ee1132"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/set-aside.test.ts",
+        "state": "present",
+        "sha256": "06d70568c581b599ac47b9afbb8039c93cea42b94ab2457f53d4f00feee78ac6"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
+        "state": "present",
+        "sha256": "bca06bf3fa619fcdd27497b9b935635bbe6b53ce77d916a69ab93fff08ba8a0c"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/spec.ts",
+        "state": "present",
+        "sha256": "91ed13879ce5ecf682054c7f6264d2889320302c7bd582634979d42b76234e96"
+      },
+      {
+        "path": "server/draft-carry.ts",
+        "state": "present",
+        "sha256": "61ec981fccc058a15ed2c258cb48ee4d069a9a0c610775ea023f4e1a7dd3938d"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+      },
+      {
+        "path": "server/spec-draft-writer.ts",
+        "state": "present",
+        "sha256": "1435703c11c36814543ca45ab633327581eb258eabac8aa930097d44064d3017"
+      },
+      {
+        "path": "server/spec-drafts-state.ts",
+        "state": "present",
+        "sha256": "5bdd12d80bc5f721da986d20df9cf6b5a40c29a7a31fb13e3bdb67f6c73aa522"
+      }
+    ],
+    "note": "At 68c573fd5 re-read agreed-handout.ts reportsDirOf/takeReport/reportRule/startHandout, index.ts report creation/handout wiring, agreed-watch.ts, layout.mjs/draft-files.ts, sandbox shared-folder tests, agreed-handout/engine-hooks tests, teams.ts: reports live at draft reports/<role>.md, division.md and check.md same folder, report format, no-edit worker final-answer report, confined member draft reports, travel with draft/never land/never uncommitted; 68 changes only T2 coordinator brief sentence in teams.ts; matches."
+  },
+  "§tools.spec-agreed/stop-and-ask": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "62e4254f6fe39205f3316ce49b7c98ee78c197ccf798df22a4d16d4e4fb5269b",
+    "wordsSha256": "274f0f967f749ac811d9a648b9882a70116621890401e9252372e7b9626ab11d",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-mode.test.ts",
+        "state": "present",
+        "sha256": "fd128228d3a18ab94fa2ae3f7732c5d89fe30c10db13118231b397119c6acafe"
+      },
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.test.ts",
+        "state": "present",
+        "sha256": "a887dad3f8e46aca04b15ae4bd3366239156cb663d536230df80e385c81d5ca6"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+      }
+    ],
+    "note": "At 68c573fd5 re-read agreed-handout.ts askRule/rulesText, prompt.ts SPEC_AGREED_PARAGRAPH/OFF/T1, AGREED.md §1-3 (1,311/1,500), agreed-handout/spec-mode tests: stop-and-ask conditions, team_ask/Stopped naming, coordinator/chat answer path unchanged; 68 changes only the T1 sentence in prompt.ts, fixture/goldens and docs; matches."
+  },
+  "§tools/spec-agreed": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "d6320a6343df7447cfd39c9164d06069a1fa8d0ca2ed496fcba59691ecfd0484",
+    "wordsSha256": "123e8328929a25632dd284319f7e766186ceaa8046f97c786b26df7beb8804aa",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/end-review.ts",
+        "state": "present",
+        "sha256": "95ceff5143b4a7ca57de2700a22996bfc10b59665667386bb839bb66f4cfab93"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-guard.ts",
+        "state": "present",
+        "sha256": "2bda823b6ba173cd67725a4bd109b7ad354819389d55e42c249e72b8ddbc8fd1"
+      },
+      {
+        "path": "pi-config/extensions/spec/AGREED.md",
+        "state": "present",
+        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+      },
+      {
+        "path": "pi-config/extensions/spec/WRITING.md",
+        "state": "present",
+        "sha256": "4703ee9014158d61d6caa98f0a5b86e4727fddf712fec2c32905bc809b9447b4"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/agreed.mjs",
+        "state": "present",
+        "sha256": "35ec0ee8ed9bfb10f810087972d1fea50c395296c08c88b4da3f1035c9bdccb9"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.mjs",
+        "state": "present",
+        "sha256": "94a82925510be1bb046f84829b8f9dbecc115517c376132dc0b9d9e483830144"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+        "state": "present",
+        "sha256": "be5816d72999863d376ee6c10b5e942ecd14262847c5a990fa1b015b09e672d7"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/MODE.md",
+        "state": "present",
+        "sha256": "3805a7a965399fa631faed2ded492f46c01a8e971508a77a8c9c237b832fb364"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "467876990f0d48ba113a457434caadb4f1190966146379f08be6b1eaa115c382"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+      },
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "25755b53c256f918a4c8865eeb8756813587076c4db6dcd2ace7a10ba1176587"
+      }
+    ],
+    "note": "At 68c573fd5 re-read AGREED.md (1,311 words cap 1,500; takeover-check sentence §1, 'Only after the check has reported' and 'Not simple, so on the card' §4, fixed sentence/bare-go-ahead/singular mark line kept), prompt.ts SPEC_AGREED_PARAGRAPH 162/OFF 147 cap 180 and TEAM_START_INSTRUCTIONS T1, teams.ts T2 brief line, spec-guard.ts, engine.ts, agreed-handout.ts, agreed.mjs/replies.mjs/sova-spec-draft, end-review.ts, MODE/site/DRAFTS docs, spec-mode/modes tests, fixture and goldens: surface, End review-gated check/card, off behavior and remote exclusion match; 68 updates T1/T2 wording in prompt/teams/docs/tests/fixture/goldens; matches."
+  }
+}

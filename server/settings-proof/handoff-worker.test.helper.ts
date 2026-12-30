@@ -5,10 +5,10 @@
  * (subagents/chat-worker.ts workerStartOf), or the refusal when the policy denies it. Each declared setting of a worker
  * is saved in turn through its screen's own save and the record compared (handoff.test.helper.ts). Unit tier.
  *
- * The plan a chat hands its workers (experimental.plan-to-workers) rides the mode engine's event
- * (server/modes/engine.ts publishWorkerModes), outside this record: the worker witness proves it end to end
- * (experimental-teams.integration.test.ts, its proveOnePlace at workers), and receiver-subagents-index.test.ts proves
- * the receiver (a worker's prompt carries the event's card).
+ * The plan a chat hands its workers rides the mode engine's event (server/modes/engine.ts publishWorkerModes), outside
+ * this record and standard now (§chat.alignment/worker-handoff): the worker witness proves it end to end
+ * (experimental-teams.integration.test.ts), and receiver-subagents-index.test.ts proves the receiver (a worker's
+ * prompt carries the event's card).
  *
  * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app
  * (harness.test.helper.ts proofEnv): a test that imports it and in-process chats and does nothing else takes 2.4 to
@@ -57,12 +57,5 @@ export const OPTIONS: HandOffTestOptions = {
   arrange: {
     // Proof Mine's helpers reach a worker while they are the chat's helper profile: this computer's default one.
     "profiles.helpers": async (env) => writeFileSync(join(env.agentDir, "subagent-profiles-default.json"), JSON.stringify({ version: 1, default: MINE })),
-  },
-
-  outside: {
-    // The plan a chat hands its workers rides the mode engine's event (server/modes/engine.ts publishWorkerModes): proven
-    // at a real worker by the witness's proveOnePlace; its receiver (the worker's prompt carries the event's card) in
-    // receiver-subagents-index.test.ts.
-    "experimental.plan-to-workers × workers changes the record": { provenIn: "server/settings-proof/experimental-teams.integration.test.ts", why: "the mode engine's event, after the start (receiver: receiver-subagents-index.test.ts)" },
   },
 };

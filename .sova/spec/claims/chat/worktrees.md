@@ -983,11 +983,19 @@ and takes the mark back with `worktree undone {path?}` (§chat.worktrees/tool). 
 the branch's head commit at that moment and kept per session and worktree in
 `<state root>/ready-to-land.json`, with the branch, that commit, when it was made and, when the chat
 gave one, a short **not checked** line saying what it didn't verify (one line, at most 300
-characters, a longer one refused). It is refused, with the reason and nothing kept, when the branch
+characters, a longer one refused). A line that starts with "checked;" is shown without "Not checked: "
+before it, on the row and in the mark's answer, and starts with a capital: "Checked; 3 differences not
+settled" (§tools.spec-agreed/differences-card). It is refused, with the reason and nothing kept, when the branch
 has nothing left to land (§chat.worktrees/nothing-left), when its folder has uncommitted files, when
 a commit on the branch has a temporary subject (`TEMP`, `WIP`, `fixup!`, `squash!` or `amend!`,
 §chat.worktrees/readiness), when its head moved since the chat asked, or when the chat isn't the one that owns the branch (a worker,
-an Overseer, a queue chat, a baton, a target session or another chat). Its answer comes at once,
+an Overseer, a queue chat, a baton, a target session or another chat). It is also refused when **End review** is on
+(§app.settings-dialog/end-review), the chat has spec mode on and the branch's work tree carries a draft
+holding both an agreed list (`agreed.md`) and its first wording (`first-wording/`), not yet official,
+with no check report beside it (`reports/check.md`, §tools.spec-agreed/check); drafts without either,
+documentation-only drafts, work exempt from drafts, chats with spec mode off and **End review** off are
+marked done exactly as today, with no check report required. What is kept beside a draft (`agreed.md`,
+`first-wording/`, `reports/`) never counts as an uncommitted file (§tools.spec-agreed/never-lands). Its answer comes at once,
 in the tool's result, read from the branch's own facts below: "Marked {branch} at {sha7} done. It
 reads Ready to land: the user lands it with Land, or by typing "land it" here (record that with the
 worktree tool's land action). The mark approves nothing."; where the chat's own newest check run
@@ -1019,8 +1027,9 @@ A worktree a session tracks in a repository the merge queue serves (§app.merge-
 
 - **its chat marked it done** at that commit, or at an earlier one with only catch-up merges since;
 - git can read it, it has commits of its own left to land (§chat.worktrees/nothing-left), it has **no
-  uncommitted files at all** (the one-or-two-file caveat of ready doesn't apply), at least one commit
-  ahead and no temporary commit subject. A conflict with its base doesn't keep it from Ready to land,
+  uncommitted files at all** (the one-or-two-file caveat of ready doesn't apply; what is kept beside a
+  draft never counts, §tools.spec-agreed/never-lands), at least one commit ahead and no temporary commit
+  subject. A conflict with its base doesn't keep it from Ready to land,
   so a marked branch that only conflicts reads Ready to land, and its chat is never asked to resolve
   the conflict itself (§chat.worktrees/blocks-landing): once the user lands it, the merge thread judges
   the conflict in line (§app.merge-queue/conflicts). The worktree's own readiness still says it
@@ -1037,10 +1046,17 @@ part of this reading: it never keeps a branch from Ready to land or Done, and th
 something real holds** reads Marked done · can't land yet, never In progress or Not marked done, and
 Sova tells its chat what holds it (§chat.worktrees/marked-held).
 
-**The chat's other work never blocks it.** Open alignment questions, a turn running, workers busy:
-none of these keeps a marked branch from Ready to land, in its row, in the mark's answer, or in the
-early read of its drafts (§chat.worktrees/landing-specs). A row shows them as one quiet, muted note
-("Its chat has 4 open questions on other work", "Its chat is working now"), never as its state. It
+**The chat's other work never blocks it.** Open alignment questions (the differences card's open
+questions included), a turn running, workers busy: none of these keeps a marked branch from Ready to
+land, in its row, in the mark's answer, or in the early read of its drafts (§chat.worktrees/landing-specs). The user's own request wins: if the user said something like "don't change any code yet, show me first" or otherwise asked to see differences before fixes, everything goes on the differences card and nothing is fixed automatically. Otherwise, **Only after the check has reported:** the chat fixes any difference that only misses an agreed line and can simply be fixed (restores agreed behaviour; no trade-off, lost feature or cost); **Not simple, so on the card:** it changes how saved data is kept, rebuilds a page or flow, or removes something that was built; if unsure it is simple, it goes on the card. The chat has the fix rechecked by someone other than the fixer, updates `reports/check.md` before the branch is marked done, and says plainly in its reply what was built and what it changed back, in a **Fixed back to what you agreed** list distinct from **Choices made** (naming in a few words any reason a worker's report gave for building the difference); the card then carries only differences that cannot be met, would cost something, or need the user's choice between what was agreed and what was built. Only a difference from a line the user agreed (a **You said** or **You accepted** line) is an open difference; a change to a choice left to us is in **Choices made**, not a card question, and carries no fixed sentence (§tools.spec-agreed/differences-card). A promise carrying an open difference says what was built, then the fixed sentence pattern "It was
+agreed that <what was agreed>; this is not settled yet." word for word, with whitespace between
+words collapsed across single newlines and indentation (not blank lines; `\s+` within the sentence,
+<what was agreed> in one sentence; §tools.spec-agreed/differences-card), and its agreed stamp is
+shown as older than the text only for that fixed sentence pattern. On the differences card a bare
+go-ahead accepts nothing: it means go ahead with what was answered, never `accept_all` unless the
+user explicitly says to accept them all (§tools.spec-agreed/differences-card). Sova's done gate, readiness, the merge queue and Land never read the
+card's answers, and a branch is never held for the card. A row shows them as one quiet, muted note
+("Its chat has 4 open questions", "Its chat is working now"), never as its state. It
 reads the same whether Decisions is on or off and whether the model that judges turns
 (§app.decisions/attention-signals) is answering or down; a turn's outcome plays no part in it.
 
@@ -1104,7 +1120,6 @@ repository. Every reader that writes the reason shows it as is: the Session tab'
 feat/x (ready to land)"), and so do the attention digest's decide item ("Ready to land: feat/x",
 §chat.worktrees/readiness) and the Overseer's roundup (§app.overseer/roundup). The row's badge
 reads ready only from a worktree that is Ready to land or Done (§chat.worktrees/readiness).
-
 ## §chat.worktrees/check-caution — The chat's own check runs: a caution where the queue runs the tests
 
 Where the merge queue serves the repository and the project's required merge checks include a test
@@ -1184,6 +1199,12 @@ chip ("can't land them: <why>"); the free-text `Can't land specs: <why>` line is
 Drafts whose files change after the user approved the branch are the queue's to catch: a change that
 only makes them fit, confirmed by the merge thread, is re-pinned with no new Land; any other waits
 for the user as "Drafts changed since you approved" (§app.merge-queue/after-approval).
+A draft's files, here and wherever Sova asks whether drafts changed, are the draft tool's own
+(`draft.json`, `base/`, `spec/`, `evidence/`): what else sits in its folder, the reports kept beside it
+included (§tools.spec-agreed/reports), is never read for what it holds and never counts as a change
+(§tools.spec-agreed/never-lands); only when **End review** is on and spec mode is on does readiness ask
+whether a draft holding both an agreed list and its first wording has its check report, never opening
+it (§tools.spec-agreed/check).
 
 **After a send-back for its drafts.** When the queue's docs step sent the branch back because its
 drafts don't fit (§app.merge-queue/run), the sent-back commit can be Ready to land again with no new
@@ -1308,7 +1329,9 @@ landed, or a re-pinned fix's set-aside met a busy folder. On other branches a ca
 the folder. Sova settles both. It runs right after a queue landing, after the host merges a request,
 on each reading of a merged branch folder (at most once a minute per folder) and at the end of each
 run of the chat that tracks the worktree. It acts only once the folder is at rest: nothing
-uncommitted, and no merge in progress. It touches only drafts proved landed: a landing receipt whose
+uncommitted (what is kept beside a draft never counts as uncommitted: `agreed.md`, `first-wording/`,
+`reports/`; §tools.spec-agreed/never-lands), and no merge in progress. It touches only drafts proved landed: a
+landing receipt whose
 commit the main branch contains, or recorded promotions whose commit of the draft the main branch
 contains.
 - A landed draft still in Git, last changed by a commit the main branch doesn't hold (after a

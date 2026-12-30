@@ -43,7 +43,7 @@ export const OPTIONS = {
   ],
 };
 const MODELS = [{ ref: "claude-code-cli/claude-sonnet-5-5", provider: "claude-code-cli", id: "claude-sonnet-5-5", name: "Sonnet 5.5", thinkingLevels: ["low", "medium", "high"] }];
-const WEB = { experimental: {}, alignment: { review: false }, storage: { chatHomes: true }, teamBriefing: { on: false, mode: "auto" } };
+const WEB = { experimental: {}, alignment: { review: false }, storage: { chatHomes: true } };
 const DELEGATE = { settings: {}, defaults: {}, profiles: [], backends: OPTIONS.backends, file: "/home/u/.pi/agent/delegate.json" };
 const TEAM = { settings: { version: 1, coordinator: {}, monitor: {}, handover: { retireTimeoutMinutes: 10 } }, defaults: { version: 1, coordinator: {}, monitor: {}, handover: { retireTimeoutMinutes: 10 } }, stored: false, backends: OPTIONS.backends, file: "/home/u/.pi/agent/team-defaults.json" };
 

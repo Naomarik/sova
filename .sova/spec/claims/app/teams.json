@@ -7,7 +7,8 @@
       "§teams.defaults/coordinator",
       "§app.worker-restore/restore",
       "§app.subagents-pane/worker-rows",
-      "§app/team-briefing"
+      "§app/team-briefing",
+      "§tools.spec-agreed/handout"
     ],
     "authority": "accepted",
     "evidence": "unreviewed",
@@ -26,13 +27,52 @@
       "pi-config/extensions/subagents/index.test.ts",
       "pi-config/extensions/subagents/delivery.test.ts",
       "pi-config/extensions/subagents/registry.test.ts",
-      "server/chat-workers.test.ts"
+      "server/chat-workers.test.ts",
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json",
+      "pi-config/extensions/subagents/briefing.test.ts",
+      "server/settings-proof/receiver-subagents-teams.test.ts",
+      "server/settings-proof/receiver-subagents-index.test.ts",
+      "server/settings-proof/handoff-team-member.test.helper.ts",
+      "pi-config/extensions/subagents/agreed-handout.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
       "at": "2026-12-11T17:42Z",
       "source": "pi-session:01a265dc-893b-715e-8649-256085211293#74124aed"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_71123292-c88c-431d-8d19-a4162345d8e3",
+        "at": "2026-12-23T17:50:11.006Z",
+        "statement": "The agent's own choice, not put to the user: whether a team builds from an agreed list is settled when it is created and kept with it.",
+        "reason": "A team whose rules changed while it ran would leave some members with a task and some waiting.",
+        "reasonBy": "spec-writer",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_681673da-c400-4525-9acf-9e7886421ee8",
+        "at": "2026-12-23T17:50:12.934Z",
+        "statement": "The agent's own choice, not put to the user: with Team briefing on, a task the chat writes for a member of such a team goes to its coordinator too.",
+        "reason": "Such a team then works the same way whatever the setting is.",
+        "reasonBy": "spec-writer",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      },
+      {
+        "id": "dec_cf3de649-18fe-4a99-b683-44e33024493d",
+        "at": "2026-12-23T17:50:14.563Z",
+        "statement": "The agent's own choice, not put to the user: with Team briefing off, the coordinator of such a team briefs all its members at once.",
+        "reason": "It is the setting's own default, and nobody waits longer than needed.",
+        "reasonBy": "spec-writer",
+        "basis": "unknown",
+        "recordedBy": "spec-writer",
+        "recordedByModel": "claude-opus-5-6"
+      }
+    ]
   },
   "§app.teams/inbox": {
     "kind": "behavior",
@@ -120,7 +160,8 @@
       "pi-config/extensions/subagents/inbox-lifecycle.test.ts",
       "pi-config/extensions/subagents/index.test.ts",
       "pi-config/extensions/subagents/README.md",
-      "pi-config/docs/native-teams.md"
+      "pi-config/docs/native-teams.md",
+      "pi-config/extensions/subagents/teams.test.ts"
     ]
   },
   "§app.teams/inbox-list": {
@@ -188,12 +229,48 @@
       "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
+  "§app.teams/objective": {
+    "kind": "behavior",
+    "requires": [
+      "§app.teams/briefing",
+      "§app.subagents-pane/transcript-head"
+    ],
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json",
+      "src/components/SubagentPane.tsx",
+      "src/lib/workers.ts",
+      "src/lib/workers.test.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "src/lib/subagent-row-plan-dom.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_721ade7b-8842-4355-97c0-9f7da77b83f5",
+        "at": "2026-12-29T11:03:10.097Z",
+        "statement": "The 4,000-character limit on a team's objective is removed, because it is arbitrary.",
+        "ask": "Should the 4,000-character limit on a team's objective stay?",
+        "chosenOption": "Remove the 4,000-character limit on a team's objective",
+        "basis": "stated",
+        "by": "user",
+        "reason": "It is arbitrary.",
+        "reasonBy": "user",
+        "recordedBy": "spec-writer"
+      }
+    ]
+  },
   "§app.teams/requests": {
     "kind": "behavior",
     "requires": [
       "§app.teams/running-limit",
       "§app.teams/seats",
-      "§app.teams/briefing"
+      "§app.teams/briefing",
+      "§app.teams/objective"
     ],
     "authority": "accepted",
     "evidence": "unreviewed",
@@ -203,7 +280,9 @@
       "pi-config/extensions/subagents/briefing.ts",
       "pi-config/extensions/subagents/README.md",
       "pi-config/docs/native-teams.md",
-      "pi-config/extensions/subagents/index.test.ts"
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json",
+      "pi-config/extensions/subagents/teams.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -338,7 +417,9 @@
     "evidence": "unreviewed",
     "code": [
       "pi-config/extensions/subagents/teams.ts",
-      "pi-config/extensions/subagents/index.ts"
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/teams.test.ts"
     ],
     "notOwned": [
       "§teams.defaults/routing",

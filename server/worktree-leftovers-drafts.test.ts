@@ -67,6 +67,18 @@ test("a caller asking which names to prove never gets a dot-folder: the name a p
   assert.deepEqual(draftNamesIn(dir), ["feature-x"]);
 });
 
+test("an agreed list and reports go with its proved draft; alone they are no draft to prove, and hold the tree as the only copy of them", async () => {
+  const list = ".sova/spec/drafts/feature-x/agreed.md";
+  const report = ".sova/spec/drafts/feature-x/reports/worker.md";
+  const alone = ".sova/spec/drafts/gone/agreed.md";
+  const aloneReports = ".sova/spec/drafts/gone-reports/reports/check.md";
+  const dir = repoWith([PROVED, list, report, alone, aloneReports]);
+  assert.deepEqual(draftNamesIn(dir), ["feature-x"]);
+  const l = await leftovers(dir, undefined, { provedDrafts: draftNamesIn(dir)! });
+  assert.deepEqual(l.ignored.sort(), [alone, aloneReports].sort());
+  assert.ok(l.rebuildable.includes(list) && l.rebuildable.includes(report));
+});
+
 test("the read of skip-worktree and assume-unchanged files failing keeps the tree: what it would have shown can't be known", async () => {
   const dir = repoWith([]);
   const failing: GitRunner = async (args, opts) => (args.includes("-v") ? { code: 128, stdout: "", stderr: "fatal: can't read the index" } : execGit(args, opts));

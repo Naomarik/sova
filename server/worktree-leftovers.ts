@@ -14,6 +14,7 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { WorktreeRemoveAnyway } from "../shared/protocol";
 import { execGit, type GitRunner } from "./worktrees";
+import { uncommittedEntries } from "../pi-config/extensions/spec/core/porcelain.mjs";
 
 /** Dependency and build-output folders and caches: deleted with the tree, rebuilt on demand. */
 const REBUILDABLE_DIRS = new Set([
@@ -129,17 +130,9 @@ export const holdsWork = (l: Leftovers): boolean => !!l.unreadable || l.dirty.le
 
 const firstLine = (s: string, code: number | null): string => s.trim().split("\n")[0]?.trim() || `exit ${code}`;
 
-/** NUL-separated porcelain v1 → paths (a rename's new name). */
-function porcelainPaths(stdout: string): string[] {
-  const out: string[] = [];
-  const parts = stdout.split("\0");
-  for (let i = 0; i < parts.length; i++) {
-    const e = parts[i];
-    if (!e || e.length < 4) continue;
-    out.push(e.slice(3));
-    if (e[0] === "R" || e[0] === "C") i++;
-  }
-  return out;
+/** NUL-separated porcelain v1 → uncommitted paths (a rename's new name), what is kept beside a draft left out. */
+function porcelainPaths(stdout: string, cwd: string): string[] {
+  return uncommittedEntries(stdout, { zero: true, cwd }).map((e) => e.path);
 }
 
 class Unreadable extends Error {}
@@ -387,7 +380,7 @@ export async function leftovers(dir: string, git: GitRunner = execGit, opts: Lef
     const m = /^([ +U])[0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(line);
     if (m) submodules.push({ path: m[2]!, kind: "repository" });
   }
-  return sorted(dir, { status: [...porcelainPaths(st.stdout), ...flagged], ignored: ig.stdout.split("\0"), submodules }, opts);
+  return sorted(dir, { status: [...porcelainPaths(st.stdout, dir), ...flagged], ignored: ig.stdout.split("\0"), submodules }, opts);
 }
 
 /** check-ignore's argv at one go. */

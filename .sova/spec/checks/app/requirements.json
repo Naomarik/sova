@@ -1,0 +1,72 @@
+{
+  "§app.requirements/conversation-drafts": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "749a09eadd0695932b2209515db8ee6be4a6740842a191cab402ec22ac534c96",
+    "wordsSha256": "8be25b295e05672627f49ba99553048fdfd7ce13abd9a90b6b679d66bdbb7d1a",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/core/layout.mjs",
+        "state": "present",
+        "sha256": "94a82925510be1bb046f84829b8f9dbecc115517c376132dc0b9d9e483830144"
+      },
+      {
+        "path": "pi-config/extensions/worktrees/draft-files.ts",
+        "state": "present",
+        "sha256": "4ece5cd121a6df5b30f1ed38e6097b1943c9194cead121f5cfb41bfabea252eb"
+      },
+      {
+        "path": "server/conversation-draft-store.ts",
+        "state": "present",
+        "sha256": "95a3d6b8f75ffd4548ab45aea0b629af86a453cd47aa72b10d596dcf8b338257"
+      },
+      {
+        "path": "server/conversation-draft-tools.test.ts",
+        "state": "present",
+        "sha256": "2a989fe2cb7f5204e52e1d26e7bc46c2b1a076a17fc1da699ece749dd45e802f"
+      },
+      {
+        "path": "server/conversation-draft-tools.ts",
+        "state": "present",
+        "sha256": "9866c5c8708f4ac2d95dc8d6493e9927a1fa8cc9214ad4433477086c3c3d7272"
+      },
+      {
+        "path": "server/conversation-draft.integration.test.ts",
+        "state": "present",
+        "sha256": "fa4bddade53b37ff50b03cf510bc97e2f8bd70d9368f75e07d872b6af150c341"
+      },
+      {
+        "path": "server/conversation-draft.test.ts",
+        "state": "present",
+        "sha256": "7c56f02b2e4e0a65f8347b8a7f3629ebd03287a3df94b85211e8713575dbbef3"
+      },
+      {
+        "path": "server/conversation-draft.ts",
+        "state": "present",
+        "sha256": "5458d3318ad2353c390c09c35c3befbd230809a2ce4b99769038c01a18db631c"
+      },
+      {
+        "path": "server/spec-draft-writer.ts",
+        "state": "present",
+        "sha256": "1435703c11c36814543ca45ab633327581eb258eabac8aa930097d44064d3017"
+      },
+      {
+        "path": "server/spec-drafts-state.ts",
+        "state": "present",
+        "sha256": "5bdd12d80bc5f721da986d20df9cf6b5a40c29a7a31fb13e3bdb67f6c73aa522"
+      },
+      {
+        "path": "shared/baton.ts",
+        "state": "present",
+        "sha256": "1bfb1447398a2e2595d572efdcd8997b7596ba35450c85976259c1a2d0cd879d"
+      },
+      {
+        "path": "shared/conversation-drafts.ts",
+        "state": "present",
+        "sha256": "dd25b0cf094ffa4b616ec4bdd63b2db4d5cef4b4e2c582b329a5472f1350c6bf"
+      }
+    ],
+    "note": "Read server/spec-drafts-state.ts, spec-draft-writer.ts, worktrees/draft-files.ts and conversation-draft tests: rebuilding a conversation draft from the current spec and items keeps agreed.md, first-wording/ and reports/ beside it; copy/set-aside never treat kept-beside files as draft parts."
+  }
+}

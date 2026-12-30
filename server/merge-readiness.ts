@@ -1,6 +1,6 @@
 import { createHash, type Hash } from "node:crypto";
 import { isQuietChat } from "../shared/quiet-chats";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, lstatSync, statSync } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,11 +29,14 @@ import { extensionCautions, failedAnswerText, type FinishedBranch, type MarkedTr
 import type { BranchCaution } from "../shared/ready-asks";
 import { onlyFollowed } from "../pi-config/extensions/worktrees/followed.ts";
 import { isWithin } from "../pi-config/extensions/worktrees/state.ts";
+import { countUncommitted } from "../pi-config/extensions/spec/core/porcelain.mjs";
 import { isAbsolute, resolve as resolvePath } from "node:path";
 import { atLineStart, BranchScan, lineHead, lineMay, toHEntry } from "./harness/pi/reader";
 import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
+import { checkRequiredDrafts } from "../pi-config/extensions/spec/core/agreed.mjs";
+import { endReviewOn } from "../pi-config/extensions/mode/end-review.ts";
 import { settleDraftsSoon } from "./settle-drafts";
 import { commonDirOfTree, DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, gitRunOf, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
 import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
@@ -490,7 +493,8 @@ export function scanLine(line: string, checkIds: Set<string>): ScanEntry | null 
 
 /** The facts of a branch (root first). */
 export function factsOf(branch: readonly ScanEntry[]): FileFacts {
-  const set = stateViewOf(branch).latest(WORKTREES)?.data;
+  const view = stateViewOf(branch);
+  const set = view.latest(WORKTREES)?.data;
   const merges: MergeCard[] = [];
   let lastCheck: FileFacts["lastCheck"];
   const byKind = new Map<string, LastCheck & { cd?: string | null }>();
@@ -1446,8 +1450,26 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
   if (head !== req.commit) return refuse(409, `${req.branch}'s head moved: it is at ${head.slice(0, 7)} now, not ${req.commit.slice(0, 7)}. Call worktree done again to mark the newest commit. ${nothing}`);
   const branch = (await git(["symbolic-ref", "--short", "-q", "HEAD"])).stdout.trim();
   if (branch && branch !== req.branch) return refuse(409, `${tree.path} is on ${branch}, not ${req.branch}. ${nothing}`);
-  const dirty = (await git(["status", "--porcelain"])).stdout.split("\n").filter(Boolean).length;
+  const dirty = countUncommitted((await git(["status", "--porcelain"])).stdout, { cwd: tree.path });
   if (dirty) return refuse(409, `${req.branch} has ${dirty} uncommitted file${dirty === 1 ? "" : "s"}: a mark is for a commit. Commit or remove them, then call worktree done again. ${nothing}`);
+  // The end check before the done mark (§tools.spec-agreed/check): spec mode on and a draft holding both an agreed list
+  // and its first wording, not official, each need a non-empty reports/check.md. Existence and size only, never content.
+  {
+    const { readBranch } = await import("./harness/pi/reader");
+    const { chatModeOf } = await import("./mode-state");
+    const specOn = chatModeOf(stateViewOf(await readBranch(s.path).catch(() => []))).minorModes.includes("spec");
+    if (specOn && endReviewOn()) {
+      const missing = checkRequiredDrafts(tree.path).filter((name) => {
+        try {
+          const st = lstatSync(join(tree.path, ".sova/spec/drafts", name, "reports", "check.md"));
+          return !(st.isFile() && !st.isSymbolicLink() && st.size > 0);
+        } catch {
+          return true;
+        }
+      });
+      if (missing.length) return refuse(409, `${req.branch} needs the end check before it can be marked done: ${missing.length === 1 ? `draft ${missing[0]} has` : `drafts ${missing.join(", ")} have`} no non-empty reports/check.md (the check has not run, or wrote nothing). Run the check, then call worktree done again. ${nothing}`);
+    }
+  }
   const before = deps.landing.mark(s.id, tree.path);
   try {
     deps.landing.setMark(s.id, tree.path, { branch: req.branch, commit: head, at: deps.now(), ...(req.unchecked ? { unchecked: req.unchecked } : {}) });

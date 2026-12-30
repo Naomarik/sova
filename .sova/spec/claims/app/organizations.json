@@ -577,7 +577,10 @@
       "src/lib/spec-tab.ts",
       "src/lib/wire-samples/peer.v1.json",
       "src/lib/wire-samples/transcript.v2.json",
-      "src/spec-tab.css"
+      "src/spec-tab.css",
+      "pi-config/extensions/spec/core/open-difference.mjs",
+      "pi-config/extensions/spec/core/open-difference.d.mts",
+      "pi-config/extensions/spec/tests/open-difference.test.mjs"
     ],
     "decisions": [
       {

@@ -6,6 +6,7 @@ import { aboutNotes } from "./fields.mjs";
 import { mask, namedIn, whatOf, whyOf, titleOf, sizeOf, kb, fingerprintOf, tokenFor, decodeToken, boundedRefusal, emit, sizeIn, isBuilt, mixedCause }
   from "./toc.mjs";
 import { marksText as marksTextFrom } from "./checks.mjs";
+import { hasOpenDifference } from "./open-difference.mjs";
 
 const ID_RE = /^§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?\/[a-z][a-z-]*$/;
 
@@ -160,8 +161,8 @@ export const agreedText = (a) => (a
   ? `agreed (decision), not built: ${a.notBuilt} of ${a.agreed} agreed${a.notBuilt ? ` · decided ${a.oldest}${a.newest !== a.oldest ? ` … ${a.newest}` : ""}` : ""}`
   : "agreed-not-built: no record here carries agreed");
 // One record's agreement, as the views print it: who decided and when, never that they read this text.
-export const agreementOf = (rec) => { const a = agreedOf(rec); return a ? { agreed: { by: rec.agreed.by, at: a.at }, built: isBuilt(rec) } : {}; };
-export const agreementText = (e) => (e.agreed ? ` · agreed (decision) ${e.agreed.at} by ${e.agreed.by}, ${e.built ? "built" : "not built"}` : "");
+export const agreementOf = (rec, text = "") => { const a = agreedOf(rec); return a ? { agreed: { by: rec.agreed.by, at: a.at, ...(hasOpenDifference(text) ? { older: true } : {}) }, built: isBuilt(rec) } : {}; };
+export const agreementText = (e) => (e.agreed ? ` · agreed (decision) ${e.agreed.at} by ${e.agreed.by}, ${e.built ? "built" : "not built"}${e.agreed.older ? " · older than the text" : ""}` : "");
 
 // ---------------------------------------------------------------- bounded pages
 // Lines that fit the budget, then a cursor bound to every computed line. build(lines, at) → envelope.

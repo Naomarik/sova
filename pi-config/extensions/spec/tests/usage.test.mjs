@@ -53,3 +53,13 @@ test("the core commands and an unknown or missing command end their usage error 
     else assert.equal(j.message, "unknown flag --bogus");
   }
 });
+
+test("the draft tool's usage line names every command it takes", () => {
+  const src = readFileSync(resolve(dirname(CORE), "sova-spec-draft.mjs"), "utf8"), table = /const cmds = \{([^}]*)\}/.exec(src);
+  assert.ok(table, "the dispatch table is where the test expects it");
+  const cmds = [...table[1].matchAll(/(?:^|,)\s*"?([a-z-]+)"?:/g)].map((m) => m[1]);
+  assert.ok(cmds.includes("first-wording") && cmds.includes("reworded") && cmds.includes("land"));
+  const r = spawnSync(process.execPath, [resolve(dirname(CORE), "sova-spec-draft.mjs"), "--json"], { encoding: "utf8" });
+  const usage = JSON.parse(r.stdout).findings[0].message;
+  for (const c of cmds) assert.match(usage, new RegExp(`[<|] ?${c}\\b`), c);
+});

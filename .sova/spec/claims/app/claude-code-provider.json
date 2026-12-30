@@ -20,7 +20,20 @@
       "pi-config/extensions/claude-code/catalog-store.ts",
       "src/lib/experimental-draft.ts",
       "src/components/SettingsDialog.tsx",
-      "pi-config/extensions/mode/align-worker-card.ts"
+      "shared/settings/retired.ts",
+      "src/lib/settings-forms/experimental.ts",
+      "shared/settings/experimental.ts",
+      "shared/settings/parity/experimental.json",
+      "shared/settings/stores.ts",
+      "shared/settings/decl-runtime.ts",
+      "pi-config/extensions/subagents/briefing.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "server/modes/engine.ts",
+      "src/components/ExperimentalSettings.tsx",
+      "src/lib/settings-pages/experimental.ts",
+      "src/lib/settings-kit-experimental.test.ts",
+      "src/lib/settings-kit-r1-experimental.test.ts",
+      "server/settings-proof/experimental-teams.integration.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

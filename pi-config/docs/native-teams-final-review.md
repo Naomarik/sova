@@ -160,8 +160,7 @@ No commits, no `/reload`, no paid/live model calls were made during this review.
 
 - `/team` bare never sends anything (B1, and the corresponding offline test); `/team <objective>`
   sends exactly one `customType: "team-plan"` message via `deliverAs: "followUp", triggerTurn:
-  true`, is control-character-stripped and truncated at `MAX_OBJECTIVE_CHARS` with an explicit
-  truncation note (`planObjective`, `index.ts:1309-1315`), and reports queued-vs-idle honestly
+  true`, is control-character-stripped and never cut (no length limit; `planObjective`, `index.ts`), and reports queued-vs-idle honestly
   based on `ctx.isIdle()` (with a defensive fallback to `true` only for host contexts/tests that
   don't implement `isIdle` — the real `ExtensionContext.isIdle` is a required method in the
   installed `pi-coding-agent` type declarations, so this fallback is dead code in production, not

@@ -496,7 +496,8 @@ runs outside it.
 
 Each top-level chat has one folder that the chat, every worker it starts (pi or Claude Code, at
 any depth) and every member of its teams can read and write, confined or not. It is where they
-leave files for each other: briefs, reports, alignment files and team handover notes.
+leave files for each other: briefs, reports, alignment files and team handover notes. Spec mode's
+worker reports, the division and the check are kept beside the draft instead (§tools.spec-agreed/reports).
 
 - **Where.** For a chat with a home, its home's `shared/` (§app.chat-homes/layout), the one part
   of a home its tools may write (§app.chat-homes/sole-writer). For an older chat,

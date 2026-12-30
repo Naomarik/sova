@@ -195,6 +195,7 @@ function state(shows: readonly string[], fx: Fx) {
 
 const updatesForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Updates")!;
 const browserForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Sidebar and transcript")!;
+const endReviewForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "End review")!;
 const pickSource = (source: { kind: string; branch?: string; tag?: string }) => (forms: readonly FormBinding<any>[]) =>
   updatesForm(forms).field("general.update-source" as never).pick(source as never);
 
@@ -206,6 +207,14 @@ const BACK_STATE = checked(
 );
 
 export const GENERAL_STATES = {
+  // ---- Spec -----------------------------------------------------------------------------------------------------
+  "end review off": state(["general.end-review#off"], {
+    edit: (forms) => {
+      const f = endReviewForm(forms).field("general.end-review" as never);
+      f.pick(false as never);
+    },
+  }),
+
   // ---- Sidebar and transcript ----------------------------------------------------------------------------------
   "recent repaired": state(["general.recent-count#repair"], {
     edit: (forms) => {
@@ -373,6 +382,16 @@ export const GENERAL_STATES = {
   }),
   "auto refused": state(["general.auto-upgrade#refused"], { updates: updates({ autoRefusal: "v0.19.0 was put back last time, so it isn't installed again automatically. Upgrade by hand to try it again." }) }),
   "notes available": state(["general.version#built-in-notes"], { updates: updates({ notesAvailable: true }) }),
+  // The live release list, with no source picked: primes the release choices' view without holding a release
+  // (so Upgrade automatically stays usable while another form saves).
+  "release choices": state(["general.update-source#release"], {
+    updates: updates({
+      releases: {
+        at: ISO,
+        releases: [release("v0.19.0", { newest: true }), release("v0.18.2", { running: true, date: "2026-09-01" }), release("v0.17.0", { withdrawn: { why: "bad build", at: ISO }, date: "2026-08-01" })],
+      } satisfies UpdateReleaseList,
+    }),
+  }),
   "release list": state(["general.update-source", "general.update-source#release", "general.update-source#listing", "general.auto-upgrade"], {
     updates: updates({
       releases: {

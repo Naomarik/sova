@@ -1,4 +1,149 @@
 {
+  "§app.claude-code-provider/always-on": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "0ff141c9c51b9673e79b14b4c820c26718d2408a8ab79fc981d1366217c757e8",
+    "wordsSha256": "bfc5c53a5b9fc6e3f17d3c271b9007f59fb3336ada19cefb3f1b76ffb7a9cf60",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/catalog-store.ts",
+        "state": "present",
+        "sha256": "df67fdeca38b90be2a1a2a4d9ac5755a2276c6dcb01b5a27ffaa185f7c2e6d13"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/index.ts",
+        "state": "present",
+        "sha256": "6d7832e257d4fcaf367b9792c9a6b7330af5f694f5161168108ef82884ba15df"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/subagents/briefing.ts",
+        "state": "present",
+        "sha256": "7d59269efe57c36afab6315480147a89a1e6ce546a4cbd84d150035bed1835f4"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "fd78f648e354395e77e34dc78783fdf9b24112f1de5122da2008e6d3aa8215fd"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/models.ts",
+        "state": "present",
+        "sha256": "a93cfedac5800af95639037ae4fce0c51e23133ce7dfb587fa13aace6c174227"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+      },
+      {
+        "path": "server/project-coding-runtime.test.ts",
+        "state": "present",
+        "sha256": "9961f5d75d3437b3e1f796bd362cca7f9214cd45f9d9105091bb3c1670123d87"
+      },
+      {
+        "path": "server/settings-proof/experimental-teams.integration.test.ts",
+        "state": "present",
+        "sha256": "98b23c1a9b8e27c0070eb1f3cc6767e9d01cf889df8bc9c5801d5834da1a5174"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "477eae44e08cb97df3462f1d0ea51eda5d06af33bc49f1ddb9d9f214d66e3367"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "990302598ac9c21639f1545f1de93063bbcebd4d6f422232537cfe34c5759dde"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+      },
+      {
+        "path": "shared/settings/decl-runtime.ts",
+        "state": "present",
+        "sha256": "19b8eeec93e30636c44447a7b6931315ec94ea6468c7cfed6d1e7d5a6075d385"
+      },
+      {
+        "path": "shared/settings/experimental.ts",
+        "state": "present",
+        "sha256": "bfd6add4ef5257d1d7b2ef85b79269838ae4274fae360fd21f2b860bfbd8cf38"
+      },
+      {
+        "path": "shared/settings/parity/experimental.json",
+        "state": "present",
+        "sha256": "5c6f95ce06d319da745a7285ac356d96388e3df0584d5c2e7ba3f86030375b48"
+      },
+      {
+        "path": "shared/settings/retired.ts",
+        "state": "present",
+        "sha256": "448cc9347f22700c36c7eb98cb7306ba867f50bd195cc2f2788714cce1b17334"
+      },
+      {
+        "path": "shared/settings/stores.ts",
+        "state": "present",
+        "sha256": "41ae887828e9e89517bd5d001d1ff6d0bf7d051fdb67da651ea9eb2868cca3b8"
+      },
+      {
+        "path": "src/components/ExperimentalSettings.tsx",
+        "state": "present",
+        "sha256": "863712bfd4cc5531f978e2e384d3b53c146678a9dd88e96d5fbe47bec200c062"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "8583136d51b6e10ec3894b835780bf431acbe1f3202a2525693219de9858a9c4"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+      },
+      {
+        "path": "src/lib/experimental-draft.ts",
+        "state": "present",
+        "sha256": "8baff6de9e827f8eb24b095db7a57c2106b6d03e84647e669670a8976971ce9d"
+      },
+      {
+        "path": "src/lib/settings-forms/experimental.ts",
+        "state": "present",
+        "sha256": "72b3f97fe5949494287f00f6f1c4e0d6409e50bac5c8e0d3203bfbbb6febe866"
+      },
+      {
+        "path": "src/lib/settings-kit-experimental.test.ts",
+        "state": "present",
+        "sha256": "affb0e143dd537d0ee7eef6a5c21b87bcbcfaf733f246322b114a0f9bb451423"
+      },
+      {
+        "path": "src/lib/settings-kit-r1-experimental.test.ts",
+        "state": "present",
+        "sha256": "eab1631c1f313bb625fedddb7c580735c02314ae622f97a92fb500465a201286"
+      },
+      {
+        "path": "src/lib/settings-pages/experimental.ts",
+        "state": "present",
+        "sha256": "21835dc3b9b61af95bdf1dcbfb4a6af78dbdb0e8c0cb533864807af0e8611945"
+      }
+    ],
+    "note": "At 68c573fd5 re-read web-settings.ts readWebSettings/writeWebSettings/EXPERIMENTAL_FLAGS, web-settings.test.ts, shared/protocol.ts, prompt.ts (TEAM_START_INSTRUCTIONS T1; SPEC_AGREED_PARAGRAPH 162 words/OFF 147 under cap 180), AGREED.md, fixture and goldens: provider and retired Experimental-key behavior unchanged; 68 changes only the T1 team-start sentence (copy the user's decisions and limits word for word under 'The user said:', additions outside it), re-recorded fixture/goldens and docs; matches."
+  },
   "§app.claude-code-provider/catalog": {
     "by": "the user (Land)",
     "at": "2026-12-22T10:08:35.912Z",

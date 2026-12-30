@@ -21,6 +21,8 @@ node $d diff NAME [--against base|current]              --root DIR [--json]
 node $d check NAME [--base REV] [--all]                 --root DIR [--json]
 node $d evidence NAME --id '§x' [--id …] --by WHO --verification TEXT \
         (--commit REV | --snapshot | --doc-only) [--path P]… [--log FILE] [--write]   --root DIR [--json]
+node $d first-wording NAME [--write]                    --root DIR [--json]
+node $d reworded NAME                                   --root DIR [--json]
 node $d agree NAME --id '§x' [--id …] --by WHO --verification TEXT [--source REF] [--at ISO] [--write]   --root DIR [--json]
 node $d promote NAME (--id '§x'… | --all) [--meta KEY]… [--file PATH]… [--plan SHA] [--write]  --root DIR [--json]
 node $d land --commit REV --by WHO --verification TEXT [--draft NAME]… [--share-results FILE --prior SHA] [--write] --root DIR [--json]
@@ -44,6 +46,10 @@ Nothing is written without `--write`. Quote IDs, because `§` is not a shell wor
   spec/         the proposal: edit manifest.json and claim files here
   evidence/     tool-owned: objects/<sha256> snapshot bytes and logs
   attachments/  free-form, ignored by the tool and never promoted
+  agreed.md     the agreed list, kept by the chat ("The agreed list and the first wording")
+  first-wording/  the promises as first written, saved by `first-wording --write`
+  reports/      worker reports, the division and the check, kept beside the draft
+  .gitignore    untracked: keeps those three (or the whole kept draft) out of Git
 .sova/spec/drafts/.lock   held while any command writes
 .sova/spec/drafts/.txn/   exists only while a promotion is in flight or was interrupted
 ```
@@ -208,6 +214,83 @@ The machine can't tell which label is correct.
    manifest setting both changed keeps the draft's. Its answer: `rebased`, `merged` (current's changes
    brought in), `conflicts` (`{id, file, kind: "prose" | "file" | "record"}`). Exit 0 clean or nothing to
    do, 1 with conflicts. Notes and evidence stay bound to what the chat wrote.
+
+## The agreed list and the first wording
+
+A chat may keep three things beside a draft: `agreed.md`, what the user decided and the reply each decision came
+from; `first-wording/`, the promises as written before building; and `reports/`, the workers' reports, the division
+and the check, kept there by the chat and its workers (which Sova gives write access there). Only `first-wording`
+and `reworded` read the list and first wording, and Sova's hand-out to workers reads `agreed.md`; no landing
+command reads any of them. Missing, wrong or unreadable, they change no answer, exit code or fingerprint;
+`refresh` leaves them where they are, and only deleting the draft deletes them. A folder where they and their
+ignore file are all there is is not a draft to any command (with anything else in it, it counts as it would
+without them), though `new` still refuses its name: run `new` first, then write `agreed.md`.
+
+**`first-wording NAME [--write]`** copies each claim file and record file under `spec/` that holds a promise the
+draft adds or changes to the same path under `first-wording/` (with `manifest.json` when the records live
+there). Without `--write` it lists `ids` and `files`. It refuses, exit 1, with `first-wording-exists` (saved
+once, never overwritten or added to) or `nothing-to-save` (the draft adds or changes no promise yet). With
+`--write`, refused so or not, it also writes an untracked `.gitignore` in the draft's folder that ignores
+`agreed.md`, `first-wording/`, `reports/` and itself (`localRule`), unless Git ignores them already; an ignore
+file that is there is left as it is (`localRuleLeft`). The ignore file is only for Git's own sake: the list,
+first wording and reports never count as uncommitted files in any project, tracked, staged, modified or untracked, with
+or without an ignore file (the draft tool and Sova filter them from every `git status --porcelain` count:
+`core/porcelain.mjs`). When it saves, and whenever it answers `first-wording-exists`, it also hands the
+chat its list back (`agreed`: `show`, the sentence "Show this list to the user in a message now, before any code.", and
+`text`, `agreed.md` whole; plain output prints both). A list that can't be read is said in one sentence
+(`agreed.state` `unreadable`), as is an empty one (`empty`), and changes nothing else; a draft with no list answers without `agreed`.
+
+**`reworded NAME`** never writes. `promises` has one `state` for each promise the draft or its first wording changes from
+the base, with the prose's `diff` and the `decisions` recorded since: `same`, `reworded`, `added` (changed only
+after the first wording was saved; its diff is from the base) or `removed`. Only prose counts: a change to a record
+alone is `same`. With no first wording, or one that can't be read, `message` says so and every state is `unknown`;
+so is one promise the draft deletes from a file the first wording doesn't hold (`why`).
+
+`agreed` gives each line of the list (`state`: `cited`, `unsourced` or `replaced`, a line struck through
+whole) with each message id it cites and its own `chat`, looked up in that chat (its file in a Sova chat home or
+pi's sessions, as `agree` finds one). A header line `Replies are message ids in chat <id>.` applies to every line
+below it until the next such header; a list taken over from another chat adds its own header before its first new
+line. `agreed.sections` gives each header's section (`chat`, `chatState`, `why`/`message`, `lines`, `unlisted`,
+`unlistedLeftOut`, `early`), each looked up in its own chat for messages, typed times, alignments, uncited replies
+and the timed check, so an unreadable or missing chat doesn't silence the others; top-level fields mirror the one
+section's, and with several sections `lines` holds every line and `unlisted` every readable section's messages (each
+with its `chat`). One header keeps the fields exactly as before.
+
+| `sources[].state` | What is there |
+|---|---|
+| `user` | A message the user typed: `at` (the entry's time), `typedAt` (when the message record says it was typed, when it has one), `text`, and `before`: the end of what the agent had last said, and the alignment `questions` it had last shown, each with its time. `undone`: the chat was rewound past it. |
+| `not-user` | Something else, with `by`: a wake-up, another session, a chat queue, the Overseer, the merge queue, a worker's brief, the agent itself. |
+| `not-found` | No such message or chat, or an id several entries start with (`why`). |
+| `unreadable` | The chat's file can't be read (`why`). |
+
+Who sent a message is read from the marks a session file has: the sender marker beside it, or how a machine's
+message starts. `unlisted` gives the user's messages no line cites, oldest first: the first they typed in the
+chat and the newest 40; `unlistedLeftOut` (`count`, `afterFirst`, `message`) says how many were left out between, or
+before them when a line cites that first message. With no `agreed.md` yet, `agreed.state` is `none` and `unlisted` gives what the user has
+said so far in the chat `$SPEC_AGREE_SOURCE` names (`pi-session:<chat id>#…`); without it, `message` says it
+can't tell which chat. Texts are cut at 2,000 characters (`cut` says so). It says what is there, never whether the
+reply agrees, except timing: for each `You accepted` line, `findings` flags it `typed before this was shown`
+(code `agreed-typed-before-shown`, naming the line and message) when the cited message's typed time is before
+the alignment's creation or question time it replies to was shown in the session's align tool results; when
+either time can't be found or compared it says nothing about the timing. A line struck through is listed as
+replaced and owes nothing. Exit 0 whatever it finds; 2 when the draft can't be read.
+
+`agreed.md` reads like this; ids go in parentheses, outside the user's quoted words:
+
+```text
+Replies are message ids in chat <session id>.
+
+- A1. You said (ab12cd34): "their words"
+- A2. You accepted (ef56ab78, "yes, b", replying to question 2): …
+- ~~A3. You said (0a1b2c3d): …~~ (replaced 2026-12-23 by A4)
+
+Replies are message ids in chat <another session id>.
+
+- A4. You said (1122aabb): "their next words"
+```
+
+`core/agreed.mjs` reads the list and the promises a draft changes, for hosts too (`agreed.d.mts`); no
+landing reads a draft through it.
 
 ## What promotion checks, all before any write
 

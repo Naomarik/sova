@@ -5,7 +5,6 @@ import { ALIGN_EAGERNESS_LABELS, ALIGN_STYLE_LABELS, type AlignEagerness, type A
 import { ALIGN_STYLE_PARAGRAPHS, ALIGN_TRIGGER_LEAD, ALIGN_TRIGGER_PARAGRAPHS, ALIGN_TRIGGER_SHARED, buildMinorPrompt, MINOR_MODES, promptedMinorModes, VIS_GUIDE_DIR, workerMinorModes, type AlignPromptOptions, type MinorMode } from "./minor.ts";
 import { agentSlotReason, routeAll, TURNED_OFF, usable, type ProfileRoute, type SlotRoute } from "./routing.ts";
 import { CREATE_INSTRUCTIONS } from "./create/guide.ts";
-import { teamBriefingOn } from "../subagents/briefing.ts";
 import { orchestrates, type Mode, type ModeState } from "./state.ts";
 import { WORKER_MODES_CAP, type ProjectModeRef, type ProjectModeSnapshot } from "./project-format.ts";
 import { foldToolNames } from "./slim-tools.ts";
@@ -56,11 +55,15 @@ function profileLine(route: ProfileRoute): string {
 const TEAM_KINDS = "Name a kind for every team member (planning, investigation, routine or complex), picked by these same rules; name a member model only when the user gave one. ";
 const TEAM_KINDS_OFF = "A team member's kind (kind: planning, investigation, routine or complex) is optional here: no profile routes it, and a member with no model runs on yours. ";
 
-/** Delegate's sentence on whose job a worker's prompt is, and the variant Settings → Experimental's team briefing switch
-    replaces it with (§app.teams/briefing): with it on, a team member starts with its role alone and its coordinator
-    writes its brief and starts it, so the chat writes no per-member prompt; a standalone worker keeps every part. */
-export const WORKER_PROMPTS = "Worker prompts are self-contained: goal, files, conventions, verification, report-back.";
-export const WORKER_PROMPTS_BRIEFED = "Standalone workers' prompts are self-contained: goal, files, conventions, verification, report-back. A team member gets none from your hand: it starts with its role alone, and the team's coordinator writes each member's brief and starts it, so say what the team is for in the objective and leave each member's work to the coordinator.";
+/** The chat's team-start instructions (T1's team part): what a team's objective must hold, because its coordinator has
+    not seen the conversation and every member carries the objective. It rides Delegate's (and Create's) block and is
+    added once to every other main chat's prompt; a worker is never told it. */
+export const TEAM_START_INSTRUCTIONS = "When you create a team, name each member with a role and no prompt: the team's coordinator writes each member's brief and starts it. It has not seen this conversation, and every member carries the objective, so keep it short: the goal, what done looks like, how to check it, where to work and what must not be done. Copy the user's decisions and limits word for word under \"The user said:\", and keep anything you add or assume outside it. Add what applies: findings, attempts, what was turned down and why; open questions and who decides. Name files to read by absolute path. Check the objective against the user's limits before you create the team. Before adding a member, tell the coordinator what is new and why with agent_steer.";
+
+/** Delegate's sentence on whose job a worker's prompt is (§app.teams/briefing): team briefing is standard, so a team
+    member starts with its role alone and its coordinator writes its brief and starts it, while a standalone worker
+    keeps every part of its prompt. */
+export const WORKER_PROMPTS_BRIEFED = `Standalone workers' prompts are self-contained: goal, files, conventions, verification, report-back. ${TEAM_START_INSTRUCTIONS}`;
 
 const DELEGATE_INSTRUCTIONS = `# Mode: delegate
 
@@ -88,22 +91,20 @@ ${DELEGATE_PROFILES.map((profile) => `- ${DELEGATE_PROFILE_INFO[profile].label} 
 
 /**
  * The delegate block. No routes (the chat has no helper profile) names the kinds and keeps workers on the chat's own model.
- * `teamBriefing` is Settings → Experimental's team-briefing switch as it stands now, read here at each
- * composition (§app.teams/briefing): off, today's text word for word; on, the chat writes no team member
- * a prompt because its coordinator does. A caller may pass the value it has instead (a test, or a caller
- * that read the file once for several blocks).
+ * Team briefing is standard (§app.teams/briefing): a team member starts with its role alone and its coordinator
+ * writes its brief and starts it, so the chat writes no team member a prompt.
  */
-export function buildDelegatePrompt(routes: readonly ProfileRoute[], teamBriefing = teamBriefingOn()): string {
+export function buildDelegatePrompt(routes: readonly ProfileRoute[]): string {
 	if (routes.length === 0)
 		return DELEGATE_INSTRUCTIONS.replace("routed by the profiles below", "on this chat's own model unless there is a reason to name another")
 			.replace("Profiles — pass the backend, model and effort exactly as written:\n{PROFILES}", DELEGATE_OFF_KINDS)
 			.replace(/If a spawn fails because its model is unavailable, retry once[^\n]*? never substitute one of your own\. /, "If a spawn fails because its model is unavailable, say so and pick another, or ask the user. ")
 			.replace("that choice wins over the profile;", "that choice wins;")
 			.replace(TEAM_KINDS, TEAM_KINDS_OFF)
-			.replace("{WORKER_PROMPTS}", teamBriefing ? WORKER_PROMPTS_BRIEFED : WORKER_PROMPTS);
+			.replace("{WORKER_PROMPTS}", WORKER_PROMPTS_BRIEFED);
 	const byProfile = new Map(routes.map((route) => [route.profile, route]));
 	const lines = DELEGATE_PROFILES.map((profile) => byProfile.get(profile)).filter((route): route is ProfileRoute => route !== undefined).map(profileLine);
-	return DELEGATE_INSTRUCTIONS.replace("{PROFILES}", lines.join("\n")).replace("{WORKER_PROMPTS}", teamBriefing ? WORKER_PROMPTS_BRIEFED : WORKER_PROMPTS);
+	return DELEGATE_INSTRUCTIONS.replace("{PROFILES}", lines.join("\n")).replace("{WORKER_PROMPTS}", WORKER_PROMPTS_BRIEFED);
 }
 
 /**
@@ -113,27 +114,25 @@ export function buildDelegatePrompt(routes: readonly ProfileRoute[], teamBriefin
 export const PLANNER_VISUALS_PARAGRAPH = `Drawings: where a picture explains faster than words (a wireframe for a simple screen or a flow across screens; an html prototype for a screen beyond a simple one; a flow, state or steps for a change in behaviour), give that question, or the alignment, a "visual", at most 3 in all. In the Project manager writing style never use the code, tree or layers kinds. Before drawing a kind, read shared.md and <kind>.md in ${VIS_GUIDE_DIR} and use only that syntax.`;
 
 /**
- * The sentence a main chat gets in place of the bridge's "give implementation workers the decided questions" clause while
- * Settings → Experimental hands its plan to its workers (§chat.alignment/worker-handoff): every worker it starts already
- * carries the plan, so the chat says what to do instead of copying the plan into each brief, where a decision can drop out.
+ * The sentence a main chat gets in place of the bridge's "give implementation workers the decided questions" clause
+ * (§chat.alignment/worker-handoff): every worker it starts already carries the plan, so the chat says what to do
+ * instead of copying the plan into each brief, where a decision can drop out.
  */
-export const WORKER_CARD_PARAGRAPH = `Your workers are handed the plan you are implementing, with the decisions, the steps, the technical notes and the findings. Say what to do in each brief instead of copying the plan into it: a plan retyped by hand can lose a decision, and the worker would then carry it twice.`;
+export const WORKER_CARD_PARAGRAPH = `Your workers are handed the plan you are implementing. A team's coordinator gets the whole card and passes each member the parts its work needs; a standalone worker gets the decisions, steps, notes and findings, and what was turned down. Say what to do in the objective or the prompt instead of copying the plan into it: a plan retyped by hand can lose a decision, and the worker would then carry it twice.`;
 
 /**
  * Appended to the delegate block while align is also on. Without it the delegate block's "delegate all
  * else" wins: the orchestrator spawns an implementation worker before any alignment is recorded, or
  * relays a planning worker's report as a freeform plan. The planning worker's whole hand-off is said
  * here, once. `visuals` (the chat's, fixed at its start): the file schema carries `visual`, and the
- * worker's prompt gets the drawing paragraph, so the import brings the drawings with it. `workerCard`
- * (the Experimental switch, §chat.alignment/worker-handoff): its workers are handed the plan themselves, so
- * the clause that told the chat to give implementation workers the decided questions is superseded by
- * WORKER_CARD_PARAGRAPH.
+ * worker's prompt gets the drawing paragraph, so the import brings the drawings with it. The plan
+ * hand-off supersedes the clause that told the chat to give implementation workers the decided questions.
  */
-export function buildDelegateAlignBridge(visuals = false, workerCard = false): string {
+export function buildDelegateAlignBridge(visuals = false): string {
 	const draw = visuals ? ` Visuals are on: also copy this paragraph word for word into its prompt:\n\n${PLANNER_VISUALS_PARAGRAPH}` : "";
-	// The one clause the switch supersedes: with it on, the workers are handed the plan themselves, and the chat is told
-	// so here, in the clause's place (WORKER_CARD_PARAGRAPH), so it says what to do instead of copying the plan.
-	const handout = ` ${workerCard ? WORKER_CARD_PARAGRAPH : "Give implementation workers the decided questions (align get)."}`;
+	// The clause the plan hand-off supersedes: the workers are handed the plan themselves, and the chat is told so
+	// here, in the clause's place (WORKER_CARD_PARAGRAPH), so it says what to do instead of copying the plan.
+	const handout = ` ${WORKER_CARD_PARAGRAPH}`;
 	// When an alignment opens is said once, in the align block. The hand-off keeps the words whose cutting made the chat
 	// dig before it spawned: the shared folder every worker has, and that the planning worker does the investigating.
 	// It also says outright that the chat does no searching of its own before the spawn: the delegate block's
@@ -176,23 +175,26 @@ export function composePrompt(
 	align?: AlignPromptOptions,
 	/** The head's project mode blocks (their saved copies' text), in turn-on order: after every built-in. */
 	projectBlocks: readonly string[] = [],
-	/** Settings → Experimental hands the plan to this chat's workers (§chat.alignment/worker-handoff): the chat is told
-	    once, in the bridge in a Delegate+align chat, else in WORKER_CARD_PARAGRAPH. Off: today's bytes, untouched. */
-	workerCard = false,
-	/** Settings → Experimental's team-briefing switch as it stands now (§app.teams/briefing), read here unless passed. */
-	teamBriefing = teamBriefingOn(),
+	/** The spec block's agreed-list paragraph (SPEC_AGREED_PARAGRAPH). False only where the chat's tools run on another
+	    machine: Sova can't read its draft there (§tools/spec-agreed). */
+	agreedList = true,
+	/** End review (§app.settings-dialog/end-review): on the paragraph tells the chat to have the result checked and show
+	    differences; off it says not to run the end check or show a differences card and to compare through `spec_review`. */
+	endReview = true,
 ): string | undefined {
 	const blocks: string[] = [];
-	// The switch's sentence, said once: the align bridge carries it in a Delegate chat, in place of its own clause.
+	// The plan hand-off's sentence, said once: the align bridge carries it in a Delegate chat, in place of its own clause.
 	const saidByBridge = orchestrates(state.mode) && state.minorModes.includes("align");
 	if (orchestrates(state.mode)) {
-		const delegate = buildDelegatePrompt(routes, teamBriefing);
-		blocks.push(state.minorModes.includes("align") ? `${delegate}\n\n${buildDelegateAlignBridge(align?.visuals === true, workerCard)}` : delegate);
+		const delegate = buildDelegatePrompt(routes);
+		blocks.push(state.minorModes.includes("align") ? `${delegate}\n\n${buildDelegateAlignBridge(align?.visuals === true)}` : delegate);
 	}
 	// Create's own block follows Delegate's, whole, and changes none of it.
 	if (state.mode === "create") blocks.push(CREATE_INSTRUCTIONS);
-	for (const minor of promptedMinorModes(headMinors)) blocks.push(minorBlock(minor, writer, false, align));
-	if (workerCard === true && !saidByBridge) blocks.push(WORKER_CARD_PARAGRAPH);
+	for (const minor of promptedMinorModes(headMinors)) blocks.push(minorBlock(minor, writer, false, align, agreedList, endReview));
+	// Every main chat outside Delegate and Create is told how to start a team too; Delegate's own block already carries it.
+	if (!orchestrates(state.mode)) blocks.push(TEAM_START_INSTRUCTIONS);
+	if (!saidByBridge) blocks.push(WORKER_CARD_PARAGRAPH);
 	blocks.push(...projectBlocks);
 	if (blocks.length === 0) return undefined;
 	// A main chat has agent_ops / team_ops in place of the agent_* / team_* tools: the section names those.
@@ -270,11 +272,22 @@ export function workerProjectModes(builtIn: number, snapshots: readonly ProjectM
 	return snapshots.filter((snapshot) => snapshot.workers).slice(0, Math.max(0, WORKER_MODES_CAP - builtIn));
 }
 
-/** One minor mode's block exactly as the prompt carries it: spec gains the writer paragraph while a writer is set, align its style and Visuals. */
-function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions): string {
+/**
+ * A main chat's paragraph after its spec block (§tools.spec-agreed/every-spec-chat), never a worker's: what the user
+ * decided is listed and shown before any code, and checked before the work is called done. The whole procedure is
+ * `spec/AGREED.md`, handed over after the writing procedure (spec-guard.ts). modes.test.ts caps both.
+ */
+export const SPEC_AGREED_PARAGRAPH = `Before code for a behavior change, or before checking or finishing work that has an agreed list, read \`$core/../AGREED.md\`. List what the user decided in the draft's \`agreed.md\`, each line citing its message, and show it in a message before any code. "You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one, even if they saw it and didn't object; "up to you" accepts nothing. When an agreed line can't be met, stop and ask: never build a workaround and call it met. A small change is one line. With End review on, have the result checked against the list before calling the work done, showing the user each difference; a small change you check yourself. After the check, fix simple differences, recheck, and say what changed back. A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither.`;
+
+/** The same paragraph when End review is off: no end check and no differences card; the affected promises are compared through `spec_review` as spec mode does today. */
+export const SPEC_AGREED_PARAGRAPH_OFF = `Before code for a behavior change, or before checking or finishing work that has an agreed list, read \`$core/../AGREED.md\`. List what the user decided in the draft's \`agreed.md\`, each line citing its message, and show it in a message before any code. "You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one, even if they saw it and didn't object; "up to you" accepts nothing. When an agreed line can't be met, stop and ask: never build a workaround and call it met. A small change is one line. End review is off: do not run an end check or show a differences card; compare affected promises with the code through \`spec_review\` instead. A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither.`;
+
+/** One minor mode's block exactly as the prompt carries it: spec gains the agreed-list paragraph (unless `agreedList` is off) and the writer paragraph while a writer is set, align its style and Visuals. */
+function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions, agreedList = true, endReview = true): string {
 	if (worker) return buildWorkerMinorPrompt(minor);
 	const block = buildMinorPrompt(minor, align);
-	return minor === "spec" && writer ? `${block}\n\n${buildSpecWriterPrompt(writer)}` : block;
+	if (minor !== "spec") return block;
+	return [block, agreedList ? (endReview ? SPEC_AGREED_PARAGRAPH : SPEC_AGREED_PARAGRAPH_OFF) : undefined, writer ? buildSpecWriterPrompt(writer) : undefined].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -286,7 +299,7 @@ function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, 
  * `guides` in the result: the modes whose whole block this note carries. `worker`: a block goes in
  * its worker form (composeWorkerPrompt), and the caller passes only worker-scope modes. A promptless mode
  * (MINOR_PROMPTLESS) is never told. `align`: the style and Visuals
- * an align block this note carries is built with (the ones in effect now).
+ * an align block this note carries is built with (the ones in effect now). `agreedList`: as composePrompt's.
  */
 export function buildModeNote(
 	told: readonly MinorMode[],
@@ -295,6 +308,8 @@ export function buildModeNote(
 	writer: SlotRoute | null = null,
 	worker = false,
 	align?: AlignPromptOptions,
+	agreedList = true,
+	endReview = true,
 ): { text: string; guides: MinorMode[] } | undefined {
 	const where = (minor: MinorMode) => (known.head.includes(minor) ? "in your system prompt" : "given earlier in this conversation");
 	const parts: string[] = [];
@@ -311,7 +326,7 @@ export function buildModeNote(
 				parts.push(`Mode change: the user turned the ${minor} minor mode back on. Its instructions (the "# Minor mode: ${minor}" block ${where(minor)}) apply again from now on.`);
 			} else {
 				guides.push(minor);
-				parts.push(`Mode change: the user turned the ${minor} minor mode on. Its instructions follow and apply from now on, as if they were part of your system prompt.\n\n${minorBlock(minor, writer, worker, align)}`);
+				parts.push(`Mode change: the user turned the ${minor} minor mode on. Its instructions follow and apply from now on, as if they were part of your system prompt.\n\n${minorBlock(minor, writer, worker, align, agreedList, endReview)}`);
 			}
 		}
 	}

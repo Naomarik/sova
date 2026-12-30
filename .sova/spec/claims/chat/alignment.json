@@ -81,6 +81,26 @@
       "source": "pi-session:01a16c33-7e87-7753-a545-666b1e9f7f6f#9bc439b4"
     }
   },
+  "§chat.alignment/coordinator-card": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.alignment/worker-handoff",
+      "§chat.alignment/document",
+      "§chat.alignment/decision"
+    ],
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "pi-config/extensions/mode/align.ts",
+      "pi-config/extensions/mode/align.test.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/mode/events.ts",
+      "server/modes/engine.ts",
+      "server/modes/engine-hooks.test.ts"
+    ]
+  },
   "§chat.alignment/decision": {
     "agreed": {
       "by": "user",
@@ -530,20 +550,17 @@
     "code": [
       "pi-config/extensions/mode/align.ts",
       "pi-config/extensions/mode/align.test.ts",
-      "pi-config/extensions/mode/align-worker-card.ts",
-      "pi-config/extensions/mode/align-worker-card.test.ts",
       "pi-config/extensions/mode/events.ts",
       "pi-config/extensions/mode/prompt.ts",
       "pi-config/extensions/mode/modes.test.ts",
       "server/modes/engine.ts",
       "server/modes/engine-hooks.test.ts",
       "server/web-settings.ts",
-      "server/align-worker-card.test.ts",
+      "server/web-settings.test.ts",
+      "server/app.ts",
       "server/insights.ts",
       "server/insights-workers.test.ts",
       "shared/protocol.ts",
-      "src/lib/experimental-draft.ts",
-      "src/components/SettingsDialog.tsx",
       "src/components/SubagentPane.tsx",
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/index.test.ts",
@@ -552,15 +569,21 @@
       "pi-config/extensions/sessions/schema.ts",
       "pi-config/extensions/sessions/workers.ts",
       "pi-config/extensions/sessions/index.ts",
-      "server/align-worker-card.integration.test.ts",
-      "src/lib/subagent-row-plan-dom.test.ts"
+      "server/settings-proof/experimental-teams.integration.test.ts",
+      "src/lib/subagent-row-plan-dom.test.ts",
+      "pi-config/extensions/subagents/agreed-handout.ts",
+      "server/settings-proof/handoff-worker.test.helper.ts",
+      "server/settings-proof/receiver-mode-prompt.test.ts",
+      "server/settings-proof/receiver-subagents-index.test.ts",
+      "server/settings-proof/receiver-subagent-profiles.test.ts",
+      "server/modes/engine-review.test.ts",
+      "server/modes/tests/fixtures/align-flag-off-master.json",
+      "pi-config/extensions/mode/align-settings.test.ts"
     ],
     "requires": [
       "§chat.alignment/document",
       "§chat.alignment/state",
       "§chat.mode-menu/workers",
-      "§app.settings-dialog/save-bar",
-      "§design.copy-deck/settings-experimental",
       "§app.subagents-pane/transcript-view",
       "§app.subagents-pane/worker-rows"
     ],
@@ -568,7 +591,50 @@
       "by": "naomarik",
       "at": "2026-12-11T18:07Z",
       "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_7c43321e-341a-43d8-b68b-fbb42879df36",
+        "ask": "What should a single worker, with no team, get from the alignment card?",
+        "chosenOption": "Today's card plus what was turned down",
+        "recommendation": "Today's card plus what was turned down",
+        "rationale": "It closes the real risk without handing a builder options that were never chosen.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-29T10:44:05.910Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Today's card plus what was turned down"
+      },
+      {
+        "id": "dec_37fbf9b3-3ad1-4293-8ccf-817e99c6d325",
+        "at": "2026-12-29T11:03:09.653Z",
+        "statement": "The coordinator gets everything on the alignment card.",
+        "ask": "What should a team's coordinator get from the alignment card?",
+        "chosenOption": "Everything on the alignment card",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_6551639c-25db-49ce-a44f-30be077b9316",
+        "at": "2026-12-29T11:03:13.875Z",
+        "statement": "The agent's own choice, not put to the user: the coordinator's whole-card text comes from a sibling renderer of toMarkdown that labels every non-decision line, leaves out id counters and marks dropped questions void.",
+        "ask": "How should the coordinator's whole card be rendered?",
+        "chosenOption": "A sibling renderer of toMarkdown with every non-decision line labelled, id counters left out and dropped questions marked void",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_d6d45e81-acca-43b7-806a-96cabca74876",
+        "at": "2026-12-29T11:03:14.342Z",
+        "statement": "The agent's own choice, not put to the user: a confirmed plan not being built is handed over only when the chat names it, as reference only, and three cards stay in full with the rest named.",
+        "ask": "How should confirmed plans and more than three cards be handed over?",
+        "chosenOption": "Named confirmed plans as reference only; three cards in full and the rest named",
+        "basis": "unknown",
+        "recordedBy": "spec-writer"
+      }
+    ]
   },
   "§chat/alignment": {
     "agreed": {
@@ -583,7 +649,8 @@
       "src/components/AlignmentSettings.tsx",
       "pi-config/extensions/mode/align-settings.ts",
       "agents/modes/align/overview.md",
-      "site/src/content/docs/modes/align/index.md"
+      "site/src/content/docs/modes/align/index.md",
+      "pi-config/extensions/subagents/README.md"
     ],
     "evidence": "verified",
     "kind": "surface",

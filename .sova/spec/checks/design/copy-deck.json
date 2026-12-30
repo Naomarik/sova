@@ -241,6 +241,22 @@
     ],
     "note": "The label Model instructions is in the Context tab's section labels and its unit test. Later commits changed no behaviour: a88c2850b moves one import, 75dbe04c2 splits a test file, de56925ee corrects a test. Team-reported, not run by me: at 75dbe04c2 on a clean clone, 23,611 unit and 2,895 integration tests pass without systemd; with real systemd 2,909 integration tests pass and 16 fail, 15 of them the forks test's own fault (it read the stop script's words, and since de56925ee checks the processes) and 1, T19, a team-message test older than this branch. At de56925ee with systemd, 2,925 integration tests pass, 0 fail (the team's run). At 771554f50 with systemd, run by the main chat: typecheck and build pass, 24,145 unit and 3,207 integration tests pass, 0 fail. The chat that asked for this review ran the model-instructions unit, chat and wire test files itself, 69 pass, and reports an independent review of the diff with no blocking issue."
   },
+  "§design.copy-deck/end-review": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "0f5710c2f5d13d6a526abcac5b2fa1791c1a1cfdfd0dbebfa03d3c7e440b2c35",
+    "wordsSha256": "a2397d5efd4aef0d356e6be4e361a84c0342a65d9788a4a7b1ff4159797c9855",
+    "files": [
+      {
+        "path": "src/lib/settings-pages/general.ts",
+        "state": "present",
+        "sha256": "aba8a3c8abc97fcaefb0f1b31fbf222fea8bb1f49e2ca37ed4c39f60553080fd",
+        "oid": "41725748195ab318173e67846753485ce2b7e139"
+      }
+    ],
+    "note": "Read settings-pages/general.ts End review section and copy deck: label End review, hint 'An independent worker checks...' and off hint match the page copy; staged with General's form; no buttons in the section; matches design copy."
+  },
   "§design.copy-deck/gallery-tab": {
     "by": "the user (Land)",
     "at": "2026-12-23T21:40:17.583Z",
@@ -471,10 +487,10 @@
   },
   "§design.copy-deck/merge-queue": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
-    "recordSha": "80596fc73441cb9a97342e5b79f3622072d57177b2c2de3ac9603fa97e51fbe9",
-    "wordsSha256": "13af9eb6199c2e694784d00fba59ef694b8797db2c21454583f4dcae0d41600d",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "b76809f378ea795133fedc75dc1535f4450ba9959215afdaad2ce9de0365d558",
+    "wordsSha256": "db4ff8ebc5e48829540b77fb0c5bde3d53133cc64e2b4a812b96c76abfbd9030",
     "files": [
       {
         "path": "server/merge-queue/attribute.ts",
@@ -503,14 +519,14 @@
       {
         "path": "server/merge-queue/queue.ts",
         "state": "present",
-        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33",
-        "oid": "aa9c960ac887b5f5579b8293a02ba006c55e45ec"
+        "sha256": "98694a0141fc7157ca85c75ac5e9ffc87e4dfa46ccb7d8f4d7ec1250d3c3d25c",
+        "oid": "ecdaef0287187ce92654574c9c807083128c6299"
       },
       {
         "path": "server/merge-queue/run.ts",
         "state": "present",
-        "sha256": "7a9f7b82ea947e69b532bf46f413b5c6b68315c387c7cfd11ded3dcfe639ffcc",
-        "oid": "ae9aa3fe9c8365f9b5b103f244f9f39205cb3b5d"
+        "sha256": "8138013cf478db0dcbd68718f500d5b80e9dd6e966938391e9dc2dcf7fa4cf4f",
+        "oid": "1520fd296fad6149127b2afe4d09d1d849d7e42a"
       },
       {
         "path": "server/merge-queue/scan-routes.ts",
@@ -635,8 +651,8 @@
       {
         "path": "src/components/WorktreesModal.tsx",
         "state": "present",
-        "sha256": "073e9c1bd6462bc002f52d401a206164118baa7215df5e55c95a464b5ada9dc9",
-        "oid": "b07772a34622797ae0c9746afa080aecebbad52e"
+        "sha256": "68821e0600caa08bbdaa8124b4fc86a5c5189f7ab614551183e2a99904ebb608",
+        "oid": "8193e671d4e2b5e3f34f3a404de95aa83cfd1145"
       },
       {
         "path": "src/lib/branch-place.ts",
@@ -689,8 +705,8 @@
       {
         "path": "src/lib/merge-queue.ts",
         "state": "present",
-        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594",
-        "oid": "cf0274615fc2b1eb04c878ebaa02b70eae92636d"
+        "sha256": "a4eb1b8eee1f9dc8343ad3337b542726f7068df9bd8a95fe6019480287936499",
+        "oid": "d9547cc064fb9d8603179a0d02cdd93fc197dbd0"
       },
       {
         "path": "src/lib/merge-review-card.ts",
@@ -711,10 +727,22 @@
         "oid": "0ca7edd7e5c8b28a1e879e1b7a6d82873c23689e"
       },
       {
+        "path": "src/lib/ready-mark-row.test.ts",
+        "state": "present",
+        "sha256": "a34c3728ceaa2a66fd41698baa9e2a9ed6569b6c69ac1c5862c02489c500b187",
+        "oid": "78573bbdb77f4c231d888cd7df078b46fe1b83d4"
+      },
+      {
+        "path": "src/lib/ready-mark.test.ts",
+        "state": "present",
+        "sha256": "5f875c24118bd9890be3fd81f6126b3f79dafb4b1cad55528ffe2a9664bcbf5e",
+        "oid": "e1147ee1f2f85a4eed03d6410c52eaded1196661"
+      },
+      {
         "path": "src/lib/ready-mark.ts",
         "state": "present",
-        "sha256": "8ed50afc7d41f146635ae15c82c7f1badfe5cbfa53cda8f948e6791fc8adc769",
-        "oid": "bec2d5ba08983a2b80e49e6979de53a8e0c9d2d3"
+        "sha256": "18b3c2db53d7ed5ee2b1282dd51a2a7a3dc0f816cf25f6ee2d6128ecb21aed31",
+        "oid": "63547e9bd5f5740f56cfa205bc0b61fdd24ca8fa"
       },
       {
         "path": "src/lib/worktrees.ts",
@@ -723,7 +751,7 @@
         "oid": "9737039dbdc6bc56da8a00f70d213a316c7bc5ea"
       }
     ],
-    "note": "Compared the changed rows with the words in the code. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "Read src/lib/ready-mark.ts, WorktreesModal.tsx and ready-mark tests: quiet note copy is 'Its chat has {n} open questions' / 'Its chat is working now' without 'on other work'; other merge-queue copy unchanged; tests assert the row note."
   },
   "§design.copy-deck/message-actions": {
     "by": "the user (Land)",
@@ -1044,12 +1072,31 @@
   },
   "§design.copy-deck/settings-experimental": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "8dd3c8bf12bbb997a5df1ffca1ab1efed1a620ed6a3aa09776ba0609d1cafe30",
-    "wordsSha256": "0c88c7dda9d9945ef9267fac84be28d10ca523f48e3e92a9e998d4ba8e5baa07",
-    "files": [],
-    "note": "Prose carried from the Settings team drafts (screen renames, Hand-off defaults, Settings frame); quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review screen-experimental.md."
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "b44e04d551977d9670ceb6b6313fcd269c5c9d73885c6669675ea83da38f96c6",
+    "wordsSha256": "17479cc454b993dee563e2211d74bb5a8280032f3ac50be6e4d6d1e04e8b67b6",
+    "files": [
+      {
+        "path": "shared/settings/parity/experimental.json",
+        "state": "present",
+        "sha256": "5c6f95ce06d319da745a7285ac356d96388e3df0584d5c2e7ba3f86030375b48",
+        "oid": "479541bf1a762111c53f093c421215ce5f4c26bd"
+      },
+      {
+        "path": "src/components/ExperimentalSettings.tsx",
+        "state": "present",
+        "sha256": "863712bfd4cc5531f978e2e384d3b53c146678a9dd88e96d5fbe47bec200c062",
+        "oid": "f08594682853695311ed9a110e51da2b96b3aaf1"
+      },
+      {
+        "path": "src/lib/settings-pages/experimental.ts",
+        "state": "present",
+        "sha256": "21835dc3b9b61af95bdf1dcbfb4a6af78dbdb0e8c0cb533864807af0e8611945",
+        "oid": "679db2fcbedb4efc6db4f9edc70495876c2fe32a"
+      }
+    ],
+    "note": "Read settings-pages/experimental.ts, ExperimentalSettings.tsx, experimental form/page and experimental parity/test files: copy deck now lists only Antigravity switch/hint/risk/account and load/save errors; team briefing, mode and plan hand-off rows are removed; save-error copy drops the partial-save sentence."
   },
   "§design.copy-deck/settings-extensions": {
     "by": "the user (Land)",
@@ -1358,6 +1405,138 @@
       }
     ],
     "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the Overseer button's title in Sidebar.tsx, which adds its key in brackets through withKey. Master's scratch-session wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: sidebar hover text."
+  },
+  "§design.copy-deck/subagents-pane": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "5fc148671485e2768589e7444ec698f56fa79c412445a3309cea2736e960d5e7",
+    "wordsSha256": "4d8514ef24d8201261a9ddaf9d7f1d10f2ea59e2fed7905574386c7f4f2d1489",
+    "files": [
+      {
+        "path": "src/components/BackgroundJobs.tsx",
+        "state": "present",
+        "sha256": "4d5ffd52bb36a9aa57fa319751eb2f6f2fe72e43a29d34706dc0182faab20ca2",
+        "oid": "c124c96b34587a01ef5fdab7be8d1b7f42bf73a8"
+      },
+      {
+        "path": "src/components/CostBreakdown.tsx",
+        "state": "present",
+        "sha256": "c01635223fe2ec4540bdd06875f7411e154b63642bd92968b6af036405900ebc",
+        "oid": "c5e5029a5fafe28f622fee3406b2f6240828d631"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "345fcc3027a191d319bf4baae2a094fa123040fa14e2638b2c32c97e549e8793",
+        "oid": "d2f20a8628169e453ca442394a8638c7c504b9b9"
+      },
+      {
+        "path": "src/components/SessionUsage.tsx",
+        "state": "present",
+        "sha256": "bb121ef3e06413c7f29dbc999825042a351373b5506e05611c353d89fbabb754",
+        "oid": "d84f314e1c8e93563f79fd30821f16f3fae7759d"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930",
+        "oid": "d3084cb5a4a2794faef9e35f92407450edfc6bb5"
+      },
+      {
+        "path": "src/lib/background-jobs.browser.test.ts",
+        "state": "present",
+        "sha256": "f0117d2e850a802d0e0a83f5c0ab2f7280a19eedfe1fa3eae6af6fa76d74c5a3",
+        "oid": "143e4b3c8eff4044620c4db3974e516ab4097c59"
+      },
+      {
+        "path": "src/lib/background-jobs.test.ts",
+        "state": "present",
+        "sha256": "866a9877e995ab16cb3902d922b2d126aa06b2945f1bd3274ee2f28a25a53765",
+        "oid": "1eb6decc8360b121ae84253f8937165c2e0c98be"
+      },
+      {
+        "path": "src/lib/background-jobs.ts",
+        "state": "present",
+        "sha256": "0e5d25d250bf1654a7cf6e399339d81300b554c581486faf37e9e2c99fbcf303",
+        "oid": "40d7883c9ae7c2e680366707e87951ed6567b0a4"
+      },
+      {
+        "path": "src/lib/cost-history.ts",
+        "state": "present",
+        "sha256": "9376350d6d56adc496f79fd4d2684b73b6d482df7e42c9c092343e965460bf83",
+        "oid": "83d458dc5fe09599821a7b4a56b668e5f383b22b"
+      },
+      {
+        "path": "src/lib/insights.ts",
+        "state": "present",
+        "sha256": "3373849971355707c1237b50adf9e5e7cb162b92c68c01d9528a78861a9a4358",
+        "oid": "717c923b29debe01075aeab96b885be07f2581ef"
+      },
+      {
+        "path": "src/lib/spend.ts",
+        "state": "present",
+        "sha256": "06338e69077237e9551e12d08487f5995d2d5e7a066b30068213403e7f4b6594",
+        "oid": "c48c34573c493ecab4d1adbc084fa388e4f659b2"
+      }
+    ],
+    "note": "Read SubagentPane.tsx and subagents-pane/view copy tests: Row status chips list Waiting for brief pointing to app.teams/briefing; team head waiting chip/copy unchanged; all other copy unchanged."
+  },
+  "§design.copy-deck/subagents-view": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "f6cacecf84601789d3e9373aa69deb637a6a2a6b4784b14f508c1de7f4a1bfd3",
+    "wordsSha256": "a6f97ac6808b01cd76c7e312fd7b7bdadb75a817a35a8ab3d1c91c58d983ac3a",
+    "files": [
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "1fec12195502fbbe4c93cc4422db5ba2c3ca9bc171289d98e7afe53fb78c9930",
+        "oid": "d3084cb5a4a2794faef9e35f92407450edfc6bb5"
+      },
+      {
+        "path": "src/components/TeamInbox.tsx",
+        "state": "present",
+        "sha256": "1f3a1de8792d66365040618ed233f1c20d1dc6d7dc363e9b67ae3cb850213877",
+        "oid": "81f02e45e51143e7ddaa801567aaa4040165b197"
+      },
+      {
+        "path": "src/lib/insights.ts",
+        "state": "present",
+        "sha256": "3373849971355707c1237b50adf9e5e7cb162b92c68c01d9528a78861a9a4358",
+        "oid": "717c923b29debe01075aeab96b885be07f2581ef"
+      },
+      {
+        "path": "src/lib/team-inbox.ts",
+        "state": "present",
+        "sha256": "720d59385b361497a7672253def51676d130b3940397cdd9883a9e4d56f1e4a1",
+        "oid": "46de323c2c5dcd1ce858001cd5624c8b869dc8da"
+      },
+      {
+        "path": "src/lib/workers.ts",
+        "state": "present",
+        "sha256": "8c1e78b0253df915b7536fcc75fbffd75911e4e3741649b7988ded03842be5fa",
+        "oid": "a8ac0359a2280e7ea586aff80dcf78ba938b55c9"
+      }
+    ],
+    "note": "Read SubagentPane.tsx, TeamInbox.tsx, workers.ts and copy tests: empty transcript for a member with no instruction uses the same title and body 'It\\'s waiting for its coordinator\\'s brief. Nothing runs until it arrives.'; reference points to app.teams/briefing; other view copy unchanged."
+  },
+  "§design.copy-deck/team-briefing-mode": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "e67f91dec7a15a3584d85cf3b9aac5876c49d2f55d539502326a3c02095e79e8",
+    "wordsSha256": "fc0b0586d402c909d4f6c362da35651975d49005e3dffa29f96b0df45bc687b5",
+    "files": [
+      {
+        "path": "src/lib/settings-pages/general.ts",
+        "state": "present",
+        "sha256": "aba8a3c8abc97fcaefb0f1b31fbf222fea8bb1f49e2ca37ed4c39f60553080fd",
+        "oid": "41725748195ab318173e67846753485ce2b7e139"
+      }
+    ],
+    "note": "Read settings-pages/general.ts Teams row and copy deck: setting label How the coordinator briefs, All at once (default) and One at a time with the exact hints and the hint 'A team keeps the order it started with.'; staged with General form; no Experimental text."
   },
   "§design.copy-deck/timeline-tab": {
     "by": "the user (Land)",

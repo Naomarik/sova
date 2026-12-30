@@ -207,8 +207,9 @@ an enclosing repository ignores the whole project, no file is left out and `cens
 
 ## §tools.spec/mode-reading — Spec mode teaches contents first, then one passage
 
-The spec minor mode's guide is two parts (§tools.spec/writing-on-demand): a short part that rides
-every turn and the writing procedure, handed over once when the agent starts to change behavior.
+The spec minor mode's guide is two parts, plus `AGREED.md` for chats (§tools.spec/writing-on-demand): a short part that rides
+every turn and the writing procedure, handed over once when the agent starts to change behavior or
+at the first tool call touching a draft holding an agreed list.
 The short part teaches finding your way: search, read, verify each claim in the code it lists (where
 claim and code disagree, the agent says so), and cite a file or commit for every finding, reporting
 the product, not the procedure; the writing procedure holds the full reading steps below again, with
@@ -261,9 +262,11 @@ census note's `No draft yet` line says the same. While coding, the guide relies 
 (§tools.spec/census-note), with no rule of one file per edit and no census run by hand. Before
 finishing it reads each § the census note's unread line (§tools.spec/unread-landed) marks read
 first; its command lists the rest. Before landing the chat or its writer compares affected promises
-with the implementation. Update approved changes only, ask before correcting pre-existing drift and
-flag shortfalls for decision rather than weakening promises. Where offered, use `spec_review` per §
-and version, repeat after edits and record intent separately. The guide names no project's merge
+with the implementation. Update only approved changes and differences shown on the card
+(§tools.spec-agreed/differences-card), ask before correcting pre-existing drift and
+flag shortfalls for decision rather than silently weakening promises. With spec on, use `spec_review` per §
+and version (it is listed only then, §app.spec-lookup/spec-tool), and its description says the same rule;
+repeat after edits and record intent separately. The guide names no project's merge
 process: report what wasn't verified, and don't call a branch done or ready to land until each
 changed promise has its note. It says too that a draft its branch landed without lands
 with that branch's next Land.
@@ -279,8 +282,11 @@ writing procedure has a cap of its own (1290).
 
 ## §tools.spec/no-turn-end-check — A turn ends when the model stops
 
-Replies carry no spec lines but one, "Also updates §X: <what>" (below), which nothing checks;
-no `Also changes:`, `Plumbing:`, `Deferred:` or `Spec check override:` line is asked for or checked. A turn with spec on ends when the model stops, as one
+Nothing checks a reply for what it says of the spec. It carries "Also updates §X: <what>" (below) and,
+where the chat keeps an agreed list, that list (§tools.spec-agreed/list), the one line saying the work
+was checked and all of it is met, and, when no card carries them, the lists **Choices made**,
+**Reworded** and **Still open** (§tools.spec-agreed/differences-card). The agent's instructions ask for these; no
+`Also changes:`, `Plumbing:`, `Deferred:` or `Spec check override:` line is asked for or checked. A turn with spec on ends when the model stops, as one
 with spec off does: nothing re-prompts it, and ending a turn adds no warning, toast, hidden note,
 session record or card about its spec changes, in a pi session, a pi worker or a Claude Code worker.
 No worker ledger passes to the parent. In Sova each actor's own session can keep draft changes and
@@ -445,7 +451,14 @@ an `agreed` current doesn't have, or replaces current's, is refused (`agreed-uns
 `agreed` has no `source`, or a `source` that is a description rather than a reference in the form
 `agree` takes (§tools.spec/agree-command), and refused (`agreed-source-unresolved`) when that source is
 a `pi-session:` reference that does not resolve to a user message as `agree` checks it; an `agreed` current already has, kept as it is, needs none. It names who decided and when, not that they read the
-record's current words; no tool checks what the prose means. A later promotion may reword the prose
+record's current words; no tool checks what the prose means. When the record's text contains the fixed
+open-difference sentence pattern "It was agreed that <what was agreed>; this is not settled yet."
+word for word, with whitespace between words collapsed across single newlines and indentation (not
+blank lines; `\s+` within the sentence, with <what was agreed> in one sentence;
+§tools.spec-agreed/differences-card), its
+`agreed` stamp is shown as older than the text, never as simply agreeing with it. It is shown that way
+only when that fixed sentence pattern is present, never for other wording such as unanswered,
+unsettled, not answered, haven't answered or without an answer. A later promotion may reword the prose
 and keep `agreed`. A change of meaning needs a new agreement: the go-ahead of the task that changes it
 is that agreement, with `by` set to whoever gave it, and it replaces `agreed`: a promotion may replace the `agreed` of a record current already has only when
 the same promotion also changes that record's prose and the new `at` is not earlier than the old
@@ -593,7 +606,7 @@ nor invalidates the promise's behavior, makes no check stale and writes no check
 
 ## §tools.spec/writing-on-demand — The writing procedure reaches a session once, when it starts to change behavior
 
-The spec mode's guide is in two parts, each one copy. The short part, `mode/spec-mode.md`, rides
+The spec mode's guide is in two parts, plus `AGREED.md` for chats, each one copy. The short part, `mode/spec-mode.md`, rides
 every turn of every session and worker with spec on: finding your way (search, read, verify in
 the code, cite files). The writing procedure, `spec/WRITING.md` beside `PROMOTE.md` (the agent
 opens it as `$core/../WRITING.md`), holds everything about drafts, agreeing, evidence, promoting
@@ -604,12 +617,28 @@ The procedure reaches a session once per chat, at whichever comes first. The fir
 reading it itself: a read of a file named `WRITING.md`, or a shell command that prints one. The
 second is the session's first `[spec census]` note of any kind. The third, with align on too, is
 the `align` result that sets an alignment implementing, after its Agree step
-(§tools.spec/align-agree). The census note and the align result carry it as text appended to that
-tool result, headed as the writing procedure, said once, with the file's path. The text comes from
-the copy beside the tools the chat's `$core` line names: in a Sova chat, the chat's own copy of
-Sova's tools (§tools.spec/mode-reading). When that file is missing, they carry only a one-line pointer to it.
+(§tools.spec/align-agree). The fourth is, for a main spec-on chat, the first tool call whose input
+or result text names a draft holding an agreed list (`agreed.md`): a `.sova/spec/drafts/<name>` path
+(or the drafts folder alone, standing for any listed draft), such as a read or listing of its
+`agreed.md`, `first-wording/` or `reports/`; a run of the draft tool on that draft (status, check,
+diff, reworded, first-wording, evidence, decision, land, drafts, and the like; with `--root` or cwd,
+a run naming no draft counts for the whole project), or the `spec` tool with that `draft`. A relative
+path is tried under the call's folders (its cwd, a shell `cd` or `git -C`, `--root`, an edit's
+folder) and every active worktree the chat tracks, deduplicated and capped. The path search is a
+plain match over the call's input and result text, not shell parsing, so naming a path by accident
+only hands it over early. That hand-over is attached to the tool's result
+like the census note, before the chat's next step. This fourth hand-over happens for a main chat
+only, never a worker; it does nothing for a draft without an agreed list, or once the chat has read
+or been handed `AGREED.md`; with spec off nothing is handed. The census
+note, the align result and that draft touch carry it as text appended to the tool result, headed as
+the writing procedure, said once, with the file's path. The text comes from the copy beside the
+tools the chat's `$core` line names: in a Sova chat, the chat's own copy of Sova's tools
+(§tools.spec/mode-reading). When that file is missing, they carry only a one-line pointer to it.
 After the session is compacted it is handed over again at the next of those moments, even if it
-was read or handed over before. It never goes into the system prompt or the mode section, so a
+was read or handed over before. A chat's hand-over is followed by `AGREED.md`, from the same folder
+and under the same rules: how the agreed list is kept and checked (§tools/spec-agreed), including
+the notice when **End review** is off. A worker never gets that file
+(§tools.spec-agreed/handout is its part). It never goes into the system prompt or the mode section, so a
 Claude Code chat never restarts for it (§chat.mode-menu/minor-toggle-keeps-prompt).
 
 A pi worker, a Claude Code worker included, gets it the same way through its own census
@@ -1000,7 +1029,7 @@ answer (`localRule`). It ignores itself too, so `git add -A` there never stages 
 and the rule is never committed: drafts made there stay uncommitted on this computer
 (§chat.worktrees/drafts-never-land). No Git setting changes and no project file is added.
 
-- A linked worktree has its own drafts folder and gets no rule: its drafts stay ordinary files of
+- A linked worktree has its own drafts folder and gets no rule from `new`: its drafts stay ordinary files of
   its branch, which it may commit.
 - Nothing is written where Git already ignores the drafts (Sova's own repository), nor where the
   rule is there already.
@@ -1153,7 +1182,13 @@ saying so. Every view counts its claims whose record carries `agreed` and that a
 meaning a `code` list plus the `evidence` label `reviewed` or `verified` (the draft tool's rule), with
 the earliest and latest `agreed.at` among them as dates, never as ages, and how many claims carry
 `agreed` in all. `agreed` records who made the decision and when, never that anyone read the
-current words. When no record in view carries `agreed`, the map says so and the JSON has no count, so
+current words. When a promise's text contains the fixed open-difference sentence pattern, "It was
+agreed that <what was agreed>; this is not settled yet." word for word, with whitespace between
+words collapsed across single newlines and indentation (not blank lines; `\s+` within the sentence,
+<what was agreed> in one sentence; §tools.spec-agreed/differences-card), any `agreed` stamp on it is
+shown as older than the
+text, never as simply agreeing with its current words; it is shown that way only for that fixed
+sentence pattern, never for other wording. When no record in view carries `agreed`, the map says so and the JSON has no count, so
 an absent count never reads as zero.
 
 Each area whose record carries `notOwned` (§tools.spec/record-fields) shows, under its what line, a
@@ -1377,7 +1412,13 @@ failing that, exactly "not mentioned in this claim's text". The JSON says which 
 carries `agreed` shows who made the decision and when, never that they read its current words, and
 whether it is built (it maps `code` and its
 `evidence` is `reviewed` or `verified`), as "agreed (decision) <at> by <by>, not built" or ", built", the wording `map` uses, so an
-agreed promise not yet built never reads like a built one. The decision references in JSON, here
+agreed promise not yet built never reads like a built one. When the promise's text contains the fixed
+open-difference sentence pattern, "It was agreed that <what was agreed>; this is not settled yet."
+word for word, with whitespace between words collapsed across single newlines and indentation (not
+blank lines; `\s+` within the sentence, <what was agreed> in one sentence;
+§tools.spec-agreed/differences-card), the
+stamp is shown as older than the text, never as simply agreeing with its current words; it is shown
+that way only for that fixed sentence pattern, never for other wording. The decision references in JSON, here
 and in `where`, identify current choices only, newest first, by id, basis and time. They count
 replaced entries separately from current entries left out for space; the references carry no
 answer or identity (§tools.spec/single-read).
@@ -1411,7 +1452,11 @@ carries the always-on frame outside the budget (§tools.spec/frame). For an H1 t
 is its lede, the text before its first H2; `--whole`
 returns the lede and then every H2 of the file in declaration order, each as its own passage. The
 text is byte-for-byte the passage the `scope` API supplies, with its id, kind, title, file, lines,
-any declared labels and any `agreed` record, shown as in the contents view, and the code files its
+any declared labels and any `agreed` record (shown as in the contents view, including as older than the
+text only when the promise's words contain the fixed sentence pattern "It was agreed that <what was
+agreed>; this is not settled yet." word for word, with whitespace between words collapsed across
+single newlines and indentation (not blank lines; `\s+` within the sentence, <what was agreed> in one
+sentence)), and the code files its
 record lists: the first 12 paths, each marked when it is missing or refused, then how many more there
 are, so a builder learns which files keep the promise without the whole closure's code list. An
 area's H1 whose record carries `notOwned` (§tools.spec/record-fields) also shows, on the passage's

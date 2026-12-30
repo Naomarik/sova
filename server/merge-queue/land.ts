@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { NO_BACKGROUND_CLEANUP, noBackgroundCleanupEnv } from "../git-no-background";
 import { type Git, isAncestor, revParse, statusArgs, worktreesOf } from "./guard";
+import { uncommittedEntries } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 import type { ScanFacts } from "../../shared/merge-queue";
 
 /**
@@ -23,8 +24,8 @@ export type LandResult =
 export async function dirtyWhy(git: Git, dir: string): Promise<string | null> {
   const st = await git(statusArgs("--porcelain", "--untracked-files=no"), dir);
   if (st.code !== 0) return `git status failed in ${dir}: ${st.stderr.trim().split("\n")[0] ?? ""}`;
-  const files = st.stdout.split("\n").filter(Boolean);
-  if (files.length) return `${dir} has uncommitted changes (${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 3).map((l) => l.slice(3)).join(", ")}${files.length > 3 ? ", …" : ""})`;
+  const files = uncommittedEntries(st.stdout, { cwd: dir });
+  if (files.length) return `${dir} has uncommitted changes (${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 3).map((e) => e.path).join(", ")}${files.length > 3 ? ", …" : ""})`;
   for (const ref of ["MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]) {
     if (await revParse(git, dir, ref)) return `${dir} has a ${ref === "MERGE_HEAD" ? "merge" : ref === "REBASE_HEAD" ? "rebase" : ref === "CHERRY_PICK_HEAD" ? "cherry-pick" : "revert"} in progress`;
   }

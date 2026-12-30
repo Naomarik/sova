@@ -13,7 +13,6 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -58,7 +57,6 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -79,9 +77,9 @@
         "rules": "@e389a39a8404dc13",
         "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:tree-mode>\n</cwd>",
-        "mode": "@2a933c3c3baab15d"
+        "mode": "@eb883d88fe437a66"
        },
-       "toolsAdded": "@ddca8f2573430cf6"
+       "toolsAdded": "@3cabe1e3d1405bfc"
       },
       {
        "role": "user",
@@ -141,7 +139,7 @@
        "content": [
         {
          "type": "text",
-         "text": "@fbcfbd01cba14ce5"
+         "text": "@ac6f42e6de15487a"
         }
        ],
        "details": {
@@ -177,7 +175,6 @@
     "search_web",
     "read_link",
     "spec",
-    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -193,9 +190,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:tree-mode>\n</cwd>",
-       "mode": "@2a933c3c3baab15d"
+       "mode": "@eb883d88fe437a66"
       },
-      "toolsAdded": "@709d1a48dad0949d"
+      "toolsAdded": "@30c0e19ff4ccc95d"
      }
     }
    ],
@@ -263,7 +260,7 @@
         "docs": "@7ac29a1ce1499f33",
         "cwd": "<cwd>\n<ws:tree-mode>\n</cwd>"
        },
-       "toolsAdded": "@a0cba15876baa279"
+       "toolsAdded": "@c62286a250d41abd"
       },
       {
        "role": "user",
@@ -292,8 +289,7 @@
     "edit",
     "write",
     "project_verbs",
-    "spec",
-    "spec_review"
+    "spec"
    ],
    "entries": [
     {
@@ -308,7 +304,7 @@
        "docs": "@7ac29a1ce1499f33",
        "cwd": "<cwd>\n<ws:tree-mode>\n</cwd>"
       },
-      "toolsAdded": "@ad9024d4b25d5b9d"
+      "toolsAdded": "@e96b02c3c5894723"
      }
     }
    ],

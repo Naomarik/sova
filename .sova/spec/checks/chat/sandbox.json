@@ -289,6 +289,91 @@
     ],
     "note": "server/sandbox-seed.ts and its call in server/index.ts at 5cd508670: each missing template file per platform, written whole, never replacing, failure logged. Not run by me."
   },
+  "§chat.sandbox/shared-folder": {
+    "by": "the user (Land)",
+    "at": "2026-12-30T08:02:35.523Z",
+    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "recordSha": "e5c5855585f377a7bcd0712976a956a58abcbeb1c516e4e697f8879216cafa12",
+    "wordsSha256": "ae4f042503110abac7e022eb8734e7f0cd0d2892fb0cbf5c5ea3998aa2693ce8",
+    "files": [
+      {
+        "path": "package.json",
+        "state": "present",
+        "sha256": "c0671edc9ac30fe794e080942e5bd1974dc9312f9ebeebcca7773f619c3501b7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/README.md",
+        "state": "present",
+        "sha256": "276fc8327e10a57c2c2c3cc9694e7df0023f52ed405a190de226471fac3b19d7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/index.ts",
+        "state": "present",
+        "sha256": "a3b271e80bfbaa10b229dc03518d24d694c531800887b338abd39fd8b9e7f92f"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/policy.ts",
+        "state": "present",
+        "sha256": "5bd824cfab5b497c0590645392870a46f402bd7c2efc2ee86d596fbd2b4491a8"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/session-policy.ts",
+        "state": "present",
+        "sha256": "ec7ac218fe143046d8e2245f7518806f86b4d5d21e590a11e175389731484f92"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/shared-folder.ts",
+        "state": "present",
+        "sha256": "ee44c71023ba03c2a37a26b53bdb1f2ab2c970c3c44c34b5da0c2122ac9f65d8"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/state.ts",
+        "state": "present",
+        "sha256": "35b415679d09eed767f856904b7160c3849213011f72aefb8f921121dcb53d51"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/index.unit.test.ts",
+        "state": "present",
+        "sha256": "85f157762b3742a5ae08e6e8255c20db7d973d8f77f760ad4d2759cf4db246b7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/session-policy.unit.test.ts",
+        "state": "present",
+        "sha256": "efc19d0ac314af0df1f87790aedb3e263ceabbf0bf6298684345cc0a11ba79a9"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/shared-folder-bwrap.unit.test.ts",
+        "state": "present",
+        "sha256": "84d3671f07cb4848b59ee640645f79781f5119baacc760bfb0b59bb000002b79"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/shared-folder.unit.test.ts",
+        "state": "present",
+        "sha256": "9b01f6b5ba85fdf06e1158afcc779b8b3ce730fe87abebf381f02344abfe2314"
+      },
+      {
+        "path": "pi-config/extensions/subagents/agreed-handout.ts",
+        "state": "present",
+        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "200201c756f4cc7c4acd5dee6a6388adde691788df6386833a0a8c52533c08ab"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "b64acfbb3a968e2c003f0e5a790f2392904d5d8fd5002a5a8c3e361c83faf0f4"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "a3690bd661dfffd1da69e06143e0403a390620506aafe30e01b1dd09aa63869c"
+      }
+    ],
+    "note": "Read sandbox/shared-folder.ts, policy/scope tests and agreed-handout.ts: shared folder stays writable to chat/workers; spec worker reports, division and check are kept in the draft reports/ folder instead; sandbox shared-folder unit test allows confined workers to write draft reports; shared-folder copy updated."
+  },
   "§chat.sandbox/workers": {
     "by": "the user (Land)",
     "at": "2026-12-24T12:50:10.465Z",

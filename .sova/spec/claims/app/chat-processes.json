@@ -657,7 +657,10 @@
       "pi-config/extensions/subagents/worker-load.ts",
       "server/chat-host.test.ts",
       "server/start-notes.ts",
-      "server/start-notes.test.ts"
+      "server/start-notes.test.ts",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/briefing.test.ts"
     ],
     "requires": [
       "§app/chat-processes",

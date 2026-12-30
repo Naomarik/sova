@@ -122,6 +122,16 @@
       "§chat/create-mode"
     ]
   },
+  "§design.copy-deck/end-review": {
+    "kind": "note",
+    "authority": "accepted",
+    "about": [
+      "§app.settings-dialog/end-review"
+    ],
+    "code": [
+      "src/lib/settings-pages/general.ts"
+    ]
+  },
   "§design.copy-deck/forms": {
     "kind": "note",
     "authority": "accepted",
@@ -310,7 +320,9 @@
       "server/merge-queue/scan-routes.ts",
       "server/merge-queue/settings-edit.ts",
       "src/lib/merge-standing.ts",
-      "src/lib/merge-answers.test.ts"
+      "src/lib/merge-answers.test.ts",
+      "src/lib/ready-mark.test.ts",
+      "src/lib/ready-mark-row.test.ts"
     ]
   },
   "§design.copy-deck/merge-queue-chats": {
@@ -695,6 +707,11 @@
     "evidence": "reviewed",
     "about": [
       "§app.settings-dialog/save-bar"
+    ],
+    "code": [
+      "src/lib/settings-pages/experimental.ts",
+      "src/components/ExperimentalSettings.tsx",
+      "shared/settings/parity/experimental.json"
     ]
   },
   "§design.copy-deck/settings-extensions": {
@@ -864,7 +881,8 @@
       "src/components/BackgroundJobs.tsx",
       "src/lib/background-jobs.ts",
       "src/lib/background-jobs.test.ts",
-      "src/lib/background-jobs.browser.test.ts"
+      "src/lib/background-jobs.browser.test.ts",
+      "src/lib/insights.ts"
     ]
   },
   "§design.copy-deck/subagents-view": {
@@ -880,6 +898,16 @@
       "src/lib/team-inbox.ts",
       "src/lib/insights.ts",
       "src/lib/workers.ts"
+    ]
+  },
+  "§design.copy-deck/team-briefing-mode": {
+    "kind": "note",
+    "authority": "accepted",
+    "about": [
+      "§app.team-briefing/mode"
+    ],
+    "code": [
+      "src/lib/settings-pages/general.ts"
     ]
   },
   "§design.copy-deck/time-spent": {

@@ -14,8 +14,10 @@ is the discipline, in two parts: [`../mode/spec-mode.md`](../mode/spec-mode.md),
 the short finding-your-way part that rides every turn, and
 [`WRITING.md`](WRITING.md), the writing procedure (drafts, agreeing, evidence,
 promoting, a worker's duties) an agent reads before its first edit that
-changes behavior, or is handed once by the mode's census note or an
-alignment's go-ahead. A project may point its agents at both files without
+changes behavior, or is handed once by the mode's census note, an
+alignment's go-ahead, or a main chat's first touch of a draft holding an agreed
+list. A chat, never a worker, is handed [`AGREED.md`](AGREED.md)
+with it: how it keeps and checks the list of what the user agreed. A project may point its agents at both files without
 the mode, as Sova's `AGENTS.md` does; that instruction alone does not activate
 the mode's automatic checks, so it must name `WRITING.md` itself. With the mode on, its hooks run
 census and change checks. Sova's requirements reconciler is another consumer:
@@ -31,14 +33,19 @@ to assert that those decisions have been implemented.
 | `core/checks.mjs`, `core/checks.d.mts` | The kept check (§tools.spec/kept-check): what a landing verified, kept in `checks/<area>.json` beside the records, in a file no reader takes for a record and no record's fingerprint covers |
 | `core/named-tests.mjs` | Named tests (§tools.spec/named-tests): the tests a promise names and every result a trusted runner observed for them, kept in the promise's check file, and the one derivation of what they say at a revision. It imports nothing and runs nothing |
 | `core/freshness.mjs` | Freshness (§tools.spec/freshness): each promise's own words dated against its own code from Git history, per promise, never per claim file |
+| `core/porcelain.mjs` | The one reader of `git status --porcelain` that leaves what a chat keeps beside a draft (`agreed.md`, `first-wording/`, `reports/`) out of every uncommitted count, whatever Git's tracking or ignore state |
+| `core/open-difference.mjs` | Whether a promise's prose contains the fixed open-difference sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word (with `<what was agreed>` in one sentence, even hard-wrapped at single line breaks or inside a list item, never across a blank line), so its agreed stamp reads older than the text; ordinary wording never triggers it |
 | `core/packet.mjs` | The standalone core's bounded packet serialization and stateless navigation module |
 | `core/toc.mjs`, `core/read.mjs` | Pull: `toc`, a one-hop contents view (what, why, size per line), and `read`, one exact passage without its chain |
 | `core/fields.mjs` | The optional record fields `embeds`, `core` (the always-on frame stream, capped at 12,000 bytes), `about` and `notOwned` (what an area does not own, by owner) |
 | `core/graph.mjs`, `core/map.mjs`, `core/where.mjs` | Look: `map` (every area on one page), `where` (the claims for a file or a name, plus claims ranked by a topic's words; `core/topic.mjs` ranks; `core/parts.mjs` reads a split topic and its parts as one), `impact --near` (one reverse hop) and `graph --json` (the computed graph, paged) |
 | `core/README.md` | The core's reference: commands, exit codes, the manifest format it reads, evidence states |
 | `core/sova-spec-draft.mjs` | Drafts: full-copy proposals of `.sova/spec`, their evidence, and guarded promotion into the current docs |
+| `core/agreed.mjs`, `core/agreed.d.mts` | What a chat keeps beside a draft: the agreed list read into its lines and sections (each `Replies are message ids in chat <id>.` header starts a section and applies until the next; every line carries its `chat`), the promises a draft changes with their words, and the drafts of a work tree that hold a list. For `reworded` and Sova's hand-out to workers; no landing reads a draft through it |
+| `core/replies.mjs` | The user's real reply behind each agreed line, the messages no line cites, and the typed-before-shown check, read from each section's own chat's saved conversation, for `reworded` |
 | `DRAFTS.md` | The draft workflow's reference |
-| `WRITING.md` | The writing procedure: the spec mode's second part, read before the first behavior-changing edit (`$core/../WRITING.md`) and handed over once per chat by the census note or an alignment's go-ahead |
+| `WRITING.md` | The writing procedure: the spec mode's second part, read before the first behavior-changing edit (`$core/../WRITING.md`) and handed over once per chat by the census note, an alignment's go-ahead or the first touch of a draft holding an agreed list |
+| `AGREED.md` | For chats: the agreed list, from writing it to showing each remaining difference, checking built work it takes over before changing code, after the check fixing simple differences back and saying so, never building a workaround and calling it met (`$core/../AGREED.md`); handed over after `WRITING.md`, never to a worker |
 | `PROMOTE.md` | What promotion needs that the draft tool can't check; the spec mode points at it before a commit |
 | `core/sova-spec-review.mjs` | The review companion: `prepare`, `record`, `status`. It keeps the exact bytes a review compared |
 | `tests/*.test.mjs` | Black-box fixture tests that spawn the CLIs against temporary projects |
@@ -172,6 +179,8 @@ node core/sova-spec-draft.mjs status NAME --root DIR [--json]
 node core/sova-spec-draft.mjs diff NAME [--against base|current] --root DIR [--json]
 node core/sova-spec-draft.mjs check NAME --root DIR [--json]
 node core/sova-spec-draft.mjs decision NAME --id '<§id>' (--decision JSON | --from-align JSON) --root DIR [--write] [--json]
+node core/sova-spec-draft.mjs first-wording NAME --root DIR [--write] [--json]
+node core/sova-spec-draft.mjs reworded NAME --root DIR [--json]
 node core/sova-spec-draft.mjs evidence NAME --id '<§id>' --by WHO --verification TEXT \
   (--commit REV | --snapshot | --doc-only | --note) [--test NAME]... [--path P] [--log FILE] --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs agree NAME --id '<§id>' --by WHO --verification TEXT [--source REF] [--at ISO] \

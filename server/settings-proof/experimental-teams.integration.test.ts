@@ -1,23 +1,17 @@
 // Run: pnpm test:int server/settings-proof/experimental-teams.integration.test.ts
-// Settings → Experimental's worker seam (al_1 seam list: the real-process witness for workers, R5 layer 3). Hand a
-// chat's plan to its workers, proven where a worker starts. On a whole hermetic server
-// (server/testing/hermetic-server.ts) whose chats run in a process of their own with pi-config's subagents extension,
-// a chat with align on agrees a plan and marks it implementing (the stand-in model calls `align`), then starts a
-// worker (it calls `agent_ops` spawn): the spawn asks the chat's mode engine for the plan
-// (pi-config/extensions/subagents/index.ts → server/modes/engine.ts, which reads the switch then), and the worker's
-// first model request carries it, or not. A loopback recorder before the stand-in keeps every request, so the
-// worker's own one is read. The switch is saved as the screen's Save Changes saves it (the binding's save,
-// bindings/experimental.test.helper.ts). The proof's rule is settings-proof/engine.test.helper.ts, narrowed to this
-// follower (proveOnePlace); a chat open across the save, its plan agreed before it, starts its next worker by the
-// switch then (the repaired case, 29df171bc). Also accounts.api-keys × workers, by proveOnePlace with the binding's
-// save going through Accounts' own key route (PUT /api/settings/accounts/keys/mock for a key, DELETE for Remove Key, with the operator's page cookie):
-// a worker's own pi process reads the agent dir's auth.json at each request, so its request's Authorization header
-// is the effect; a worker started before the save follows the key saved after at its next request, and a worker
-// started once key 1 is saved carries key 1 at its first request and follows each later save at its next request.
-// The team places this file used to carry (Team briefing, How the coordinator briefs) are covered in the unit tier:
-// the layer 1 record handoff-team-member.test.ts (and handoff.test.helper.ts's generated stability/undeclared checks)
-// and the layer 2 contracts receiver-subagents-teams.test.ts (experimental.team-briefing, experimental.briefing-mode)
-// and receiver-subagents-index.test.ts ("team briefing and its mode").
+// The worker seam (al_1 seam list: the real-process witness for workers, R5 layer 3). Plan hand-off is standard
+// (§chat.alignment/worker-handoff): on a whole hermetic server (server/testing/hermetic-server.ts) whose chats run in a
+// process of their own with pi-config's subagents extension, a chat with align on agrees a plan and marks it
+// implementing (the stand-in model calls `align`), then starts a worker (it calls `agent_ops` spawn): the spawn asks
+// the chat's mode engine for the plan (pi-config/extensions/subagents/index.ts → server/modes/engine.ts), and the
+// worker's first model request carries it, with no switch and even with an old align-worker-card.json on:false beside
+// it. A worker already running keeps the plan it started with (none, when started before any implementing plan). A
+// loopback recorder before the stand-in keeps every request, so the worker's own one is read. Also accounts.api-keys ×
+// workers, by proveOnePlace with the binding's save going through Accounts' own key route (PUT
+// /api/settings/accounts/keys/mock for a key, DELETE for Remove Key, with the operator's page cookie): a worker's own
+// pi process reads the agent dir's auth.json at each request, so its request's Authorization header is the effect; a
+// worker started before the save follows the key saved after at its next request, and a worker started once key 1 is
+// saved carries key 1 at its first request and follows each later save at its next request.
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
@@ -26,7 +20,6 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { SETTINGS } from "../../shared/settings";
 import { startHermeticServer, type HermeticServer } from "../testing/hermetic-server";
-import { EXPERIMENTAL_BINDINGS } from "./bindings/experimental.test.helper";
 import { proveOnePlace, type PlaceProof, type ProofEnv, type SettingBinding } from "./engine.test.helper";
 
 /** What a worker handed the plan starts with (pi-config/extensions/mode/align.ts CARD_OPENING's first line). */
@@ -134,7 +127,7 @@ let workers = 0;
 const startedWorkers: Worker[] = [];
 type Worker = { task: string; id: string };
 /** The chat starts a worker (agent_ops spawn, as its model calls it): the worker's task and id. */
-async function aWorker(c: Chat): Promise<Worker> {
+async function aWorker(c: Chat, track = true): Promise<Worker> {
   const n = ++workers;
   const task = `Worker task ${n}: say done.`;
   await turn(c, call("agent_ops", { op: "spawn", prompt: task, name: `w${n}`, wake: false }));
@@ -142,7 +135,7 @@ async function aWorker(c: Chat): Promise<Worker> {
   const id = said && new RegExp(`(ag_\\d+)\\s+w${n}\\s`).exec(said)?.[1];
   if (!id) throw new Error(`worker w${n} wasn't started`);
   const worker = { task, id };
-  startedWorkers.push(worker);
+  if (track) startedWorkers.push(worker);
   return worker;
 }
 /** The worker's own model requests (its first user message is its task; the chat's carries the call around it). */
@@ -156,8 +149,8 @@ const requestsOf = (w: Worker) =>
 /** Whether the request carries the chat's plan: its system prompt holds the card. */
 const carriesPlan = (body: string) => messagesOf(body).filter((m) => m.role === "system" || m.role === "developer").map(textOf).join("\n").includes(CARD_OPENING);
 /** Whether a new worker the chat starts is handed the plan, at its first model request. */
-async function newWorkerHandedPlan(c: Chat): Promise<boolean> {
-  const w = await aWorker(c);
+async function newWorkerHandedPlan(c: Chat, track = true): Promise<boolean> {
+  const w = await aWorker(c, track);
   return carriesPlan((await until(`${w.id}'s first request`, () => requestsOf(w)[0])).body);
 }
 let steers = 0;
@@ -188,20 +181,9 @@ async function steeredAuthorization(c: Chat, w: Worker): Promise<string> {
   ).authorization ?? "";
 }
 
-/** One chat for the whole proof, its plan agreed once, before the first save: each save's worker is its next one. */
+/** One chat for the whole proof, its plan agreed once: each worker it starts is its next one. */
 let chat: Promise<Chat> | undefined;
 const theChat = () => (chat ??= aChatWithPlan());
-
-const PLACE: PlaceProof<boolean, boolean> = {
-  seam: "pi-config/extensions/subagents/index.ts spawnBatch (mode:worker-discover asks the chat's engine, server/modes/engine.ts, which reads align-worker-card.json then) → whether a worker's first model request carries the chat's agreed plan",
-  // The same chat across every save (the repaired case): its next worker is started by the switch as saved then.
-  observe: async () => newWorkerHandedPlan(await theChat()),
-  expect: (v) => v,
-  // A worker already running keeps what it started with: given more work after the save, its next request is as its first.
-  opened: { take: async () => aWorker(await theChat()), observe: async (h) => steeredHandedPlan(await theChat(), h as Worker) },
-};
-/** The binding's own save (Save Changes' PUT /api/settings); its in-process world (prepare) is not this server's. */
-const binding: SettingBinding = { save: EXPERIMENTAL_BINDINGS["experimental.plan-to-workers"].save, places: {} };
 
 /** How many key saves the binding has made: after the first, a second worker is started (with a key already saved). */
 let keySaves = 0;
@@ -252,8 +234,22 @@ const API_KEY_PLACE: PlaceProof<Record<string, string>, string> = {
   },
 };
 
-test("Hand a chat's plan to its workers: on, the next worker a chat starts is handed its agreed plan; off, it isn't", { timeout: 600_000 }, async () => {
-  assert.deepEqual(await proveOnePlace(SETTINGS["experimental.plan-to-workers"], "workers", "pi-config/extensions/subagents/index.ts", binding, PLACE, env), []);
+test("plan hand-off is standard: a chat's next worker carries its agreed plan with no switch; an old saved off is ignored; a running worker keeps what it started with", { timeout: 600_000 }, async () => {
+  // An old Experimental file saying off never turns the hand-off off; the old file is left on disk.
+  const cardFile = join(s.agentDir, "align-worker-card.json");
+  writeFileSync(cardFile, JSON.stringify({ version: 1, on: false }));
+  assert.equal(await newWorkerHandedPlan(await theChat()), true, "the next worker carries the plan with no switch and old on:false on disk");
+  assert.equal(readFileSync(cardFile, "utf8"), JSON.stringify({ version: 1, on: false }), "the old file is untouched");
+
+  // A worker started before any plan exists keeps what it started with: after the chat agrees a plan, the running
+  // worker still carries none, while a worker the chat starts next carries it.
+  const c = await aChat();
+  await ok(env.request(`/api/mode?path=${encodeURIComponent(c.path)}`, post({ mode: "normal", minorModes: ["align"] })), "align on");
+  const early = await aWorker(c, false);
+  assert.equal(carriesPlan((await until(`${early.id}'s first request`, () => requestsOf(early)[0])).body), false, "no implementing plan yet: no card");
+  await turn(c, call("align", { ops: [{ op: "create", title: "Export settings", summary: "Let the user download the settings as a file.", findings: ["Settings live per machine."], approach: ["Add an Export button."], technical: ["Reuse streamJsonl."], rejected: [{ option: "Copy by hand", why: "too slow" }], questions: [{ topic: "Format", ask: "Which format?", options: [{ label: "CSV", tradeoff: "plain" }, { label: "JSON", tradeoff: "nested" }], recommendation: { choice: "CSV", why: "plainer" } }] }] }));
+  await turn(c, call("align", { ops: [{ op: "accept_all" }, { op: "status", to: "implementing" }] }));
+  assert.equal(await steeredHandedPlan(c, early), false, "a worker already running keeps what it started with");
 
   // accounts.api-keys × workers (R5 layer 3): the key is saved through Accounts' own key route, and the worker's
   // own pi process sends with it.

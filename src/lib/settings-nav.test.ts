@@ -137,11 +137,11 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
   for (const plain of ["#/settings/overseer", "#/settings/merge-queue/prj_abc", "#/settings/accounts/claude", "#/settings/overseer/section/Bad", "#/nope"]) {
     assert.equal(settingsHashNamesSection(plain), false, plain);
   }
-  // The facts a section's condition names, injected: Team briefing off, this computer can limit the agents' CPU,
+  // The facts a section's condition names, injected: this computer can limit the agents' CPU,
   // the Jev key comes from its file, Public links' route at its no-file default (Free) so Cloudflare Free shows (the
   // other route sections list on their own routes), Voice's status Ready (so its ready sections show). A test needs
   // no server for them.
-  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "public-links.route": "quick", "voice.status": "ready" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  await loadSettingsSections({ facts: { values: { "public-links.route": "quick", "voice.status": "ready" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
   const READY_SECTIONS = ["engine", "models", "this-device", "other-devices", "maintenance"];
   // The ready face, explicitly: Setup is the one hidden Voice section and the five ready sections open at themselves.
   const voiceReady = settingsSections("voice");
@@ -176,7 +176,7 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
   }
   assert.deepEqual(hidden, ["public-links/account", "public-links/gateway", "public-links/hosts-sending", "public-links/through", "voice/setup"], "under these facts only Public links' other route sections and Voice's Setup are hidden");
   // And the other voice face, explicitly: not installed shows Setup and hides the five ready sections (each hidden one still opens Voice with a reason).
-  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "voice.status": "not-installed" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  await loadSettingsSections({ facts: { values: { "voice.status": "not-installed" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
   const voiceSetupFace = settingsSections("voice");
   assert.deepEqual(voiceSetupFace.filter((s) => !s.hidden).map((s) => s.id), ["setup"], "not installed: Setup alone is shown");
   assert.deepEqual(voiceSetupFace.filter((s) => s.hidden).map((s) => s.id), READY_SECTIONS, "not installed: the five ready sections are hidden");

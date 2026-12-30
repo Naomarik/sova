@@ -21,7 +21,10 @@ const declaration = (t: Tool) =>
 test("flag off: the mode prompts and the align tool are as before the feature; no /review, no review op", async () => {
   for (const [key, text] of Object.entries(fixture.prompt)) {
     const [mode, minors] = key.split("+");
-    assert.equal(composePrompt({ mode: mode as never, strict: false, minorModes: (minors ? minors.split(",") : []) as never }, DEFAULT_ROUTES, null) ?? null, text, `mode prompt ${key} unchanged`);
+    const state = { mode: mode as never, strict: false, minorModes: (minors ? minors.split(",") : []) as never };
+    // The baseline's mode prompts were re-taken with team briefing and plan hand-off standard and the team-start
+    // paragraph in every main chat (T1/T5, choice 2); the align tool declaration stays the master one.
+    assert.equal(composePrompt(state, DEFAULT_ROUTES, null, state.minorModes) ?? null, text, `mode prompt ${key} unchanged`);
   }
   const off = fakePi([]);
   await off.start();

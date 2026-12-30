@@ -42,6 +42,11 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
     expect: (doc) => workerNiceOf(doc),
     samples: [0, 1, 19],
   },
+  "general.end-review": {
+    store: "end-review",
+    pick: (s) => s.on,
+    parse: (raw) => (typeof raw === "boolean" ? raw : undefined),
+  },
   "general.context-approval": {
     store: "context-approval",
     pick: (s) => s.allowWithoutAsking,
@@ -60,4 +65,12 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   },
   "general.auto-check": { store: "updates", pick: (s) => s.autoCheck },
   "general.auto-upgrade": { store: "updates", pick: (s) => s.autoUpgrade },
+  // The mode in force: the new file's strict parse, and while its file is absent an old team-briefing.json that was
+  // on with One at a time. The store owner reads team-briefing-mode.json; the carry-over is the owner's inherited
+  // answer (its `resolves`), given to the in-force rule from a document's presence.
+  "general.briefing-mode": {
+    store: "team-briefing-mode",
+    pick: (s) => s.mode,
+    parse: (raw) => (raw === "all" || raw === "one" ? raw : undefined),
+  },
 };

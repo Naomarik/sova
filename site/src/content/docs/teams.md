@@ -17,8 +17,14 @@ Teams aren't Delegate's alone: the agent can start one in any major mode.
 
 A team starts with:
 
-- **a name and a shared objective**, which every member is given;
-- **one role per member**, such as `api`, `web` or `checker`, each with its own task;
+- **a name and a shared objective**, which every member is given. Your chat writes it with what the
+  team's coordinator needs, because the coordinator has not seen your conversation: the goal, what
+  done looks like, how to check it, where to work and what must not be done. Copy your decisions and
+  limits word for word under **The user said:**, and keep anything you add or assume outside it. Add
+  what applies: findings, attempts, what was turned down and why; open questions and who decides.
+  Files are named by absolute path. There is no length limit;
+- **one role per member**, such as `api`, `web` or `checker`, named with its role alone; the team's
+  coordinator writes each member's brief and starts it (see [Team briefing](#team-briefing));
 - **declared ownership**: the files or folders each member owns. Every member is told what it owns
   and what each teammate owns. It's a plan, not a lock: members share one folder, and they keep
   out of each other's paths unless their task says otherwise.
@@ -32,21 +38,44 @@ Members start together or not at all: every member is checked first, and if one 
 keeps running. A chat runs at most 24 workers at once, idle ones and a team's coordinator and
 monitor included, and a team seats at most 24 members.
 
-## Team briefing (Experimental)
+## Team briefing
 
-With **Team briefing** on in Settings → Experimental (off by default), your chat names each member
-with its role alone, and the coordinator writes each brief. A member then starts like a new chat:
-its role, the team, what each teammate owns and its tools are its standing instructions, but it runs
-nothing, makes no model call and reads **Waiting for brief** until it is told what to do. Only a
-direct instruction starts it: the coordinator's first message to it, its brief, or your chat's own.
-A teammate's message meanwhile waits and arrives with that first instruction. The brief is recorded
-as the member's assignment, so its handover note and a successor carry it. A member whose program
-can't start says so when its brief arrives, and the rest of the team carries on. A waiting member
-stays waiting across a restart.
+Team briefing is Sova's standard way a team starts. Your chat names each member with its role alone,
+and the coordinator writes each brief. A member then starts like a new chat: its role, the team, what
+each teammate owns and its tools are its standing instructions, but it runs nothing, makes no model
+call and reads **Waiting for brief** until it is told what to do. Only a direct instruction starts
+it: the coordinator's first message to it, its brief, or your chat's own. A teammate's message
+meanwhile waits and arrives with that first instruction. The brief is recorded as the member's
+assignment, so its handover note and a successor carry it. A member whose program can't start says so
+when its brief arrives, and the rest of the team carries on. A waiting member stays waiting across a
+restart. There is no switch: a team created before this change keeps the way it was created.
 
-**How the coordinator briefs** chooses whether it briefs every member at once in its first turn (the
-default) or one at a time as the work needs it. A team keeps Team briefing on or off as it was when
-the team was created. Off, every member gets its own task and starts at once, as before.
+Before briefing, the coordinator reads the objective, any file it tells it to read, any plan or
+agreed list it was given, and its roster, then looks at the project only for what the briefs need
+(the files each part touches, where parts meet, how the work is checked). It asks your chat when a
+fact, limit or decision is missing or two conflict, neither what it read nor the project settles it,
+and it changes what a member does; or when the objective needs work no member can take. It never
+guesses those, and it holds only the member whose work depends on the answer. Each brief says the
+task and what done looks like, the decisions and limits that bear on it and what was turned down
+where it bears on its work, shared files and interfaces, conventions, verification, what to report
+and to whom, and its place in the order. It says: Copy every limit, decision and turned-down idea
+that bears on it under **From the chat:**, word for word, never summarised. Keep what is marked as
+yours marked that way, and mark nothing else as yours. A Planning & specs or Investigation member never edits project
+files; it may write its handover note and reports in the chat's shared folder or the draft's reports
+folder. The coordinator also sees each member's kind of work and whether it is told not to edit.
+
+**How the coordinator briefs** in Settings → General chooses whether it briefs every member whose
+brief is still owed in its first turn (the default, except a member waiting for an answer that would
+change its work) or one at a time as the work needs it. It is a normal setting on this computer, read
+when a team is created: a team keeps the mode it was started with, and changing the setting reaches
+only the next team you start. A computer whose old setting was on with One at a time chosen carries
+that choice over to the new setting.
+
+**A team that builds from a list of what you agreed** is briefed by its coordinator like any new
+team, and its coordinator also divides the promises. Any tasks your chat wrote go to the coordinator,
+not to the members. It writes down who has each one before anyone builds, then briefs each member, all
+at once or one at a time as the team's mode says; until then they read **Waiting for brief**. This is
+settled when the team is created, so a team you already had when the list was written stays as it was.
 
 ## How members talk
 
@@ -96,7 +125,8 @@ none (the built-in OpenAI profile, for one), the coordinator runs on your chat's
 - **It sees the whole team.** It's given every member's assignment, and its roster shows each
   member's state, how full its context is and how many items it has open.
 - **It steers by role.** It can redirect a member's current task, or queue a follow-up, with
-  `team_steer`. It never invents work, and never cancels what your chat assigned.
+  `team_steer`. It never invents work, and never cancels what your chat assigned. In a team that
+  builds from an agreed list it may move work between members, and tells your chat what it moved.
 - **It answers the team's questions.** A member's `team_ask` goes to the coordinator, and its
   answer comes back as a reply.
 - **It's the one voice back to your chat.** Members' results go to the coordinator, not to you.

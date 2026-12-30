@@ -210,15 +210,22 @@ can write too.
 
 ## Handing a plan to its workers
 
-Settings → Experimental has **Hand a chat's plan to its workers**, off until you turn it on. On, a
-chat that is building a plan you agreed to (an alignment it has moved to implementing) hands that
-plan to each worker it starts, so it doesn't have to retype the decisions into every brief: the
-title, the summary, each decided question with your answer, the steps, the technical notes and the
-findings. The options you chose between, the drawings and the alternatives you turned down stay on
-its card, where you read them, and never reach a worker. A team's coordinator gets the whole plan;
-the rest of the team is told it's held by the coordinator and asks it for what they need. The
+A chat that is building a plan you agreed to (an alignment it has moved to implementing) hands that
+plan to each worker it starts, so it doesn't have to retype the decisions into every brief. A single
+worker gets the shortened card: the title, the summary, each decided question with your answer, the
+steps, the technical notes, the findings, and what was turned down. A team's coordinator gets the
+whole card — every field, each question decision first and every non-decision line labelled (the
+options offered and which was taken, the recommendation, the earlier answers, what was turned down,
+dropped questions, and the review) — so nothing unpicked, recommended, turned down or dropped reads
+as a decision. It passes each member the parts its work needs; the rest of the team is told the plan
+is held by the coordinator and asks it for what they need; if the only plan handed over is one the
+chat named for reference (nothing being built yet), members are told that plainly instead. The
 worker's row in its session view carries a quiet mark naming the plan it started from.
 
-Off, nothing changes: a worker gets its brief alone, and the chat's own instructions read exactly as
-they did before. Turning it on is safe to undo, and a worker already running keeps what it started
-with.
+A plan that is not being built is never handed over on its own. If the chat names its id (`al_N`) in
+the objective or a prompt, it rides along for reference only, under its own heading that says it is
+not a build instruction. At most three plans are carried in full; any others are named by id and
+title.
+
+This is Sova's standard way a chat hands work over; there is no switch. A worker already running
+keeps what it started with.

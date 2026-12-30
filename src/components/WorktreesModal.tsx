@@ -52,13 +52,13 @@ export function QueueChip(props: { row: Pick<QueueRow, "label" | "tone" | "live"
 }
 
 /** "Chat: marked done at abc1234", "Not checked: …", "Code: …": each a line, its label muted, so the chat's say-so reads
-    apart from the code's facts. The "Not ready" line is the row's reason, and the quiet note goes last; neither here. */
+    apart from the code's facts ("Checked; 2 differences not settled" has no label). The "Not ready" line is the row's reason, and the quiet note goes last; neither here. */
 export function MarkLinesView(props: { mark: MarkLines; class?: string }) {
   const line = (text: string) => {
-    const at = text.indexOf(": ");
+    const label = /^(Chat|Not checked|Code):/.exec(text)?.[0];
     return (
       <p class={props.class ?? "list-meta wt-queue-reason"}>
-        <span class="text-muted">{text.slice(0, at + 1)}</span> {text.slice(at + 2)}
+        {label ? <><span class="text-muted">{label}</span> {text.slice(label.length + 1)}</> : text}
       </p>
     );
   };

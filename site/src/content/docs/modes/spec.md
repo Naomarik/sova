@@ -19,7 +19,10 @@ draft.
 Spec is a minor mode: turn it on in the chat's mode menu (see [Modes](/docs/modes/)), in either
 major mode. While it's on, the agent follows a guide in two parts. A short **finding-your-way**
 part rides every turn. The **writing procedure** (drafts, agreement, evidence, promotion) reaches
-the agent once, when it starts to change what the product does.
+the agent once, when it starts to change what the product does or when your chat first touches a
+draft that has an agreed list. Your chat's agent also
+gets a short paragraph every turn, and a second procedure with the first, for
+[keeping what you agreed](#keeping-what-you-agreed); workers get neither.
 
 ## Finding its way
 
@@ -49,7 +52,9 @@ remote machine, use the tools installed in their own agent folder.
 
 Before its first edit that changes what the product does, the agent reads the writing procedure.
 If it hasn't read it by then, the procedure arrives once on its own, with the first spec note after
-an edit or with your go-ahead on an alignment. After the chat is compacted it arrives again. It
+an edit, with your go-ahead on an alignment, or on the first tool result of a chat that reads or
+lists a draft holding an agreed list (its list, first wording or reports) or runs a draft command on
+it. After the chat is compacted it arrives again. It
 never changes the chat's instructions, so a Claude Code chat doesn't restart for it.
 
 The procedure has the agent read the claims the task touches, one passage at a time. It then
@@ -98,7 +103,7 @@ numbers or names in a promise you agreed to without a new agreement, promotion p
 
 ## Finishing
 
-Before landing, the chat or its spec writer compares the affected promises with the implementation. It updates approved wording, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
+Before landing, the chat or its spec writer compares the affected promises with the implementation, using the `spec_review` tool (listed only while spec is on; it is not in the chat's or a worker's tool list with spec off). It updates only approved changes and differences shown on the differences card, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision, never weakening a promise silently. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
 
 Once the agent stops editing, its next tool call carries one more line, the
 **unread** line. It names the claims the agent's own changed files land in that the agent hasn't read
@@ -123,8 +128,10 @@ itself before its last commit; drafts made on the default branch in the project'
 uncommitted there (Git ignores them in that folder only). A draft whose branch already landed without it lands with that
 branch's next Land.
 
-A turn with spec on ends when the model stops, as one with spec off does. Nothing re-prompts it,
-and the "Also updates" line is the only spec line a reply carries; nothing checks it.
+A turn with spec on ends when the model stops, as one with spec off does. Nothing re-prompts it, and
+nothing checks what a reply says about the spec. The agent is asked to include the "Also updates"
+lines and, where it keeps a list of what you agreed, that list and how the result compares with it
+(see [Keeping what you agreed](#keeping-what-you-agreed)).
 
 The tools check structure: that a claim exists, maps to files and is labelled. No check proves a
 claim is true. That is still a reading of the code. Two readings a claim's line shows beside its labels
@@ -155,12 +162,168 @@ guide gets a brief quoting the rules from both parts. The note says:
   the branch;
 - its final report lists each claim it updated that existed before the task.
 
+When the draft has a list of what you agreed, the worker is given that too, and leaves the draft and
+its notes to the chat unless its brief says otherwise (see
+[What workers are given](#what-workers-are-given)).
+
 When a worker that wrote code finishes, its summary carries one line naming the claims its changes
 landed in, and the changed files no claim covers.
 
 A worker gets the modes its parent has when it starts, so turning spec on or off later doesn't reach
 a worker that's already running. A team's monitor gets no guide. A worker that runs on its worktree's
 own agent folder has spec only while its parent has it on, too.
+
+## Keeping what you agreed
+
+With spec on, the agent writes down what you decided before it builds, builds against that, and shows
+you each place the result differs before it calls the work done. There is nothing to switch on. A
+small change stays small: one request is one line in the reply that says what the agent is about to
+do, and one line at the end if nothing differs.
+
+### The agreed list
+
+Before any code, the agent shows you the **agreed list** in a message and asks you to correct it. The
+list starts with what you asked for and each point you said mattered, then your answers. Each line
+names the message of yours it came from:
+
+- **You said** holds your own words, quoted or closely put.
+- **You accepted** is a choice the agent offered. It counts only when you typed the reply yourself,
+  after you were shown that exact choice, and the reply answers it.
+
+A "go" or "looks good" accepts what the message it answers showed, and nothing asked elsewhere or
+later. "Your recs" accepts the recommendations you were shown. "Up to you" accepts nothing: it leaves
+those choices to the agent, and they're recorded as its own. Silence, pressing Land and the agent's own recommendation never count as your answer. Neither
+does a message in the chat that you didn't type, such as one from another session or the merge queue.
+
+Everything else sits apart from your decisions. **Left to us** holds what you left open or handed back, and small
+things nobody raised. **Needs you** holds what matters and you haven't answered, and only the work
+that rests on it waits. If you already said to build and nothing needs you, the agent shows the list
+and carries on.
+
+To change the list, say so in the chat. Your new decision becomes a new line, and what it replaces
+stays, struck through.
+
+Taking over from another chat: add your own `Replies are message ids in chat ...` line before your first
+new line. Each header names the chat its message ids are in and applies to every line below it until the
+next such header, so a list that passes between chats is checked against each chat's own messages.
+
+Taking over work that is already built: run the check before changing any code, whatever the reports say.
+
+### What workers are given
+
+Sova gives each worker that has spec the whole agreed list and the full text of the promises its brief
+names, or of every promise the draft changes when the brief names none. A line you agreed outranks
+the brief. The chat's answer says what was handed over.
+
+If the list or one of its promises changes while a worker runs, a worker that can edit files gets the
+new text at its next step; the chat tells the others. A worker that was already running when the list
+was first written gets it with the next instruction that names one of the promises.
+
+When a team does the work, its coordinator divides the promises before anyone builds, writes down
+who has each one, then briefs each member. If nobody can take one, your chat is told why. Team briefing
+is Sova's standard way a team starts: your chat writes an objective carrying what the coordinator needs
+because it has not seen the conversation, the coordinator reads it and looks at the project, asks you
+when a fact, limit or decision is missing (holding only the member whose work depends on the answer),
+and briefs each member, copying every limit, decision and turned-down idea that bears on its work
+under "From the chat:" word for word, never summarised ([Teams](/docs/teams/#team-briefing)).
+
+Each worker is asked to report on its own part, promise by promise: what it built, whether the promise is met,
+what it chose and why, and what it didn't check. A worker that can write files keeps its report beside the draft,
+in the draft folder's `reports/` directory, with the division and the check's report; they travel with the draft and
+never land. A Planning & specs or Investigation member, which edits no project files, may write its handover note
+and reports there or in the chat's shared folder.
+
+### When a worker stops and asks
+
+Where your decisions leave something open, a worker takes the simple answer and reports it. It stops
+that part and asks when a line you agreed can't be met, when meeting it would break another, or when
+it can't tell whether a choice is yours. Its other parts go on. The question reaches you in the chat,
+with what can't be done, why, and the options. Nobody else answers it for you. The agent never builds a
+workaround and calls it met.
+
+### Where the result differs
+
+With **End review** on (a normal per-computer setting, on by default), before it calls the work done the
+agent has it compared with your list and the promises, by a worker that built none of it. An agent that
+did the whole job alone may compare it itself, and says so.
+
+Only after the check has reported, before showing differences, the chat fixes any difference that only misses
+an agreed line and is simple to fix when it makes sense: it restores the agreed behaviour with no trade-off, lost
+feature or cost. Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or
+removes something that was built. If it is unsure whether the fix is simple, the difference goes on the card. If you
+asked to see differences first (for example "don't change any code yet, show me first"), everything goes on the
+card and the chat fixes nothing automatically. The checker still reports every difference, simple or not. Someone other than the fixer rechecks
+what each fix touched (the check's worker where one ran, which updates `reports/check.md` before done). Only
+differences that cannot be met, would cost something, or need your choice between agreed and built go on the
+card. The chat's reply says plainly what was built and lists what it changed back under **Fixed back to what you
+agreed**; when a worker's report gave a reason for building a difference differently, the line names that reason
+in a few words so you can still prefer the built way.
+
+With align on, the differences come as an ordinary alignment card, titled for example "5 places where
+this work differs from what you agreed". Each difference is one question: what was agreed, what was
+built, why, and what it costs. The chat waits while any question is unanswered, until every question is
+answered, you explicitly say to go ahead with what you answered (the questions left open then stay
+open), or you ask to land or land it. Sova never holds the mark, readiness or Land for the card's
+answers. On this card a bare go-ahead accepts nothing: it means go ahead with what was answered.
+Never accept_all here unless the user says to accept them all. What you answer decides what happens:
+
+| Your answer | What happens |
+|---|---|
+| Accept it as built | When reconciled, the promise is rewritten to match what was built, and your decision is recorded on it. The agreed list gets the new line. |
+| Change it to what was agreed | When reconciled, it goes back to be fixed, and that part is compared again by someone other than the fixer. |
+| Left open | Nothing is accepted, and no decision is recorded. The promise says what was built, then the fixed sentence word for word, with `<what was agreed>` one sentence: `It was agreed that <what was agreed>; this is not settled yet.` The question stays open on the card; any agreed stamp stays, shown as older than the text only when that exact sentence is present. |
+| Land with the card open (any answer or none) | What was built lands and no answer is applied: no fix, no accepted decision, no decision and no other promise change. Each open difference's promise says what was built, then the fixed sentence word for word: `It was agreed that <what was agreed>; this is not settled yet.` Nothing else in the promise changes. The chat says plainly that the answers given so far were not applied, marks the branch done with the line `checked; N differences not settled` (1: `checked; 1 difference not settled`; N counts every open difference on the card, answered-but-not-applied ones included), keeps the card open, and then lands. |
+
+The fixed sentence is only for an agreed line (You said or You accepted); a change to a choice left to us (Left to us) is not an agreed line and belongs under **Choices made**, not as a question on the card.
+
+You can ignore the card and land: the branch lands what was built, each open difference's promise
+says what was built then carries the fixed sentence, and the answers given so far are not applied. You can still accept a
+difference, or ask for the change, later, because the card stays open.
+
+The card is the whole report of what remains different. Under **Findings** it also lists the small **choices
+made** along the way, the promises **reworded** since they were first written, each with why, and anything that
+wasn't checked. The reply beside it is a sentence or two that names the card, says plainly what was built, and
+carries any **Fixed back to what you agreed** list.
+
+There is no card when nothing differs: the agent says in one line that the work was checked against
+what you agreed and all of it is met. It says so only when the whole comparison ran. If it fixed simple
+differences first, its reply still says what was built and lists them. With align off
+there is no card either: the differences come in the reply as numbered questions with lettered
+options, and you answer there. Without a card, the reply carries the choices made, what was reworded
+and what is **still open**, each only when there is something to list.
+
+If the comparison couldn't run, the agent says the work was not checked, and why.
+
+### What it never does
+
+Land is always yours, at any time. With spec mode on and **End review** on, Sova requires a non-empty
+check report (`reports/check.md`) before the branch can be marked done only when the branch's work tree
+carries a draft holding both an agreed list and its first wording (not yet official and not
+documentation-only); it reads only that the file is there and not empty, never what it says, and never
+waits for the card's answers. Drafts without both, documentation-only drafts, work exempt from drafts,
+chats with spec off and **End review** off mark done exactly as before. The card and the chat's waiting
+never hold the mark, readiness or Land: Sova's gate, readiness, the merge queue and Land never read the
+card's answers. The agreed list, the first wording of the promises and the workers' reports (the
+division and the check among them) are kept beside the draft and never land: only the official spec
+does, with the decisions recorded on its promises.
+
+They never count as uncommitted files in any project, whether Git tracks, stages or modifies them, and
+whether or not an ignore file exists or `first-wording --write` has run. `first-wording --write` writes
+an ignore file only as a convenience for Git. A folder holding only those files and its ignore file is
+no draft. Whatever copies, sets aside, restores or recovers a draft keeps `agreed.md`, `first-wording/`
+and `reports/` byte for byte; only deleting the draft or its worktree removes them.
+
+With **End review** off (Settings, not Experimental), there is no end check, no check report
+requirement and no differences card: the chat is not told to run them and compares affected promises
+with the code through the normal `spec_review` path. The agreed list, first wording, worker hand-out of
+the list and promises, division and worker reports still run; the agreed-list paragraph keeps its
+agreed-list steps, including the read instruction beginning "Before code for a behavior change,
+or before checking or finishing work that has an agreed list, read ..." and "A small change is one
+line" (only the end-check line is left out).
+
+Work that started without an agreed list finishes as it began. Work that doesn't change what the
+product does has no list, and neither does writing down what existing code already does. A chat whose
+tools run on another machine doesn't get any of this.
 
 ## Project coding sessions
 

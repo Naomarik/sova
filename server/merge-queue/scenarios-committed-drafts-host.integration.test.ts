@@ -9,7 +9,7 @@ import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
 import { draftsLeftOutWords } from "../../shared/merge-queue";
 import { writeOverride } from "./strategy";
-import { ancestor, assertSetAside, catchUp, clean, commitDrafts, DRAFTS, draftTree, keptFiles, oldDraftOnTarget, specKeptInGit } from "./testing/committed-drafts.test.helper";
+import { ancestor, assertSetAside, catchUp, clean, commitDrafts, DRAFTS, draftTree, firstWording, keptFiles, oldDraftOnTarget, specKeptInGit, writeList, writeReports } from "./testing/committed-drafts.test.helper";
 
 /**
  * Spec drafts a project keeps in git (al_1 revision 2), landed the host's way: a request (pull request) or a pushed
@@ -206,6 +206,35 @@ for (const how of ["github-pr", "push-branch"] as const) {
       assert.deepEqual(draftTree(fx, tip2, fx.origin), old);
       assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
       assert.equal(clean(b.checkout), "");
+    });
+
+    test("an agreed list, first wording and reports beside the draft, ignored or not: published, never pushed, left as they are", async () => {
+      for (const ignored of [true, false]) {
+        const { fx, h, old } = await hostSetup(how);
+        const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
+        fx.draft(b.checkout, "doc");
+        writeList(b.checkout, "doc");
+        writeReports(b.checkout, "doc");
+        if (ignored) firstWording(b.checkout, "doc");
+        else {
+          const dir = join(b.checkout, DRAFTS, "doc");
+          mkdirSync(join(dir, "first-wording/claims/b"), { recursive: true });
+          writeFileSync(join(dir, "first-wording/claims/b/doc.md"), "# §b/doc\n\nThe doc feature does its one thing.\n");
+        }
+        if (ignored) commitDrafts(b.checkout, "doc: its spec draft");
+        else {
+          git(b.checkout, ["add", "--", `${DRAFTS}/doc/draft.json`, `${DRAFTS}/doc/base`, `${DRAFTS}/doc/spec`]);
+          git(b.checkout, ["commit", "-q", "-m", "doc: its spec draft"]);
+        }
+        const before = keptFiles(b.checkout, "doc", { receipt: false });
+        const { pushed } = await publish(fx, h, how, b.branch);
+        assert.deepEqual(draftTree(fx, pushed, fx.origin), old);
+        assert.equal(git(fx.origin, ["log", "--format=%H", pushed, "--", ...["agreed.md", "first-wording", "reports", ".gitignore"].map((n) => `${DRAFTS}/doc/${n}`)]), "", "in no pushed commit");
+        assert.match(claimOn(fx, pushed, "doc") ?? "", /does its one thing/);
+        assert.ok(before["agreed.md"] && before["first-wording/claims/b/doc.md"] && before["reports/check.md"] && before["reports/worker.md"]);
+        assert.deepEqual(keptFiles(b.checkout, "doc", { receipt: false }), before);
+        if (ignored) assert.equal(clean(b.checkout), "");
+      }
     });
 
     test("q8: a branch's removal of an old draft lands", async () => {

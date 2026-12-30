@@ -3,6 +3,7 @@
 // (§chat.worktrees/ready-to-land). Drawn with Solid's SSR build (src/lib/align-card-ssr.mjs), as session-row.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { checkedLine, checkedMarkLine } from "../../shared/mark-line";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -42,11 +43,17 @@ const draw = (w: QueueWorktree): string =>
 
 test("a marked, ready row: Ready to land, the chat's mark, what it didn't check, the code's facts, the quiet note, Land", () => {
   const text = draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: "the Safari layout" }, chat: { openQuestions: 4 } }) }));
-  for (const line of ["Ready to land", "Chat: marked done at c0ffee1", "Not checked: the Safari layout", "Code: nothing uncommitted · 3 commits ahead · checks passed", "Its chat has 4 open questions on other work", "Land"])
+  for (const line of ["Ready to land", "Chat: marked done at c0ffee1", "Not checked: the Safari layout", "Code: nothing uncommitted · 3 commits ahead · checks passed", "Its chat has 4 open questions", "Land"])
     assert.ok(text.includes(line), `${line}\n---\n${text}`);
   assert.doesNotMatch(text, /Not ready/);
   // Reading order: the chat's say-so, then the code, then the note.
   assert.ok(text.indexOf("Chat: marked") < text.indexOf("Code:") && text.indexOf("Code:") < text.indexOf("Its chat has"), text);
+});
+
+test("a mark that says it was checked: its line whole, with no Not checked before it", () => {
+  const text = draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: checkedMarkLine(1) } }) }));
+  assert.ok(text.split("\n").includes(checkedLine(checkedMarkLine(1))!), text);
+  assert.doesNotMatch(text, /Not checked/);
 });
 
 test("an unmarked clean row: Not marked done, its one reason, Land kept", () => {

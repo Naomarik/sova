@@ -8,7 +8,7 @@
 // Harness-neutral: the engine speaks ModePort (the runtime) and ModeCtx (one event's context), both in
 // port.ts; server/harness/pi/modes.ts wires pi's events to the methods below. The pure modules (state,
 // prompt, minor, align, routing, spec-guard, project-*) are the extension's own, imported, never copied,
-// so the old extension (the Experimental switch off) and this engine read and write the same formats.
+// so an older extension and this engine read and write the same formats.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -20,6 +20,7 @@ import {
   looksLikeUncapturedPlan,
   marksChangeRequest,
   openDocsOf,
+  coordinatorCardText,
   reviewRequestMessage,
   workerCardPlan,
   workerCardText,
@@ -28,12 +29,11 @@ import {
   type AlignReviewPhase,
   type LegacyAlignDoc,
 } from "../../pi-config/extensions/mode/align.ts";
-import { alignWorkerCardOn } from "../../pi-config/extensions/mode/align-worker-card.ts";
 import type { AlignToolHost } from "../../pi-config/extensions/mode/align-tool.ts";
 import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { reviewStartText } from "../../pi-config/extensions/mode/review-prompt.ts";
 import { delegateKey, type DelegateBackend } from "../../pi-config/extensions/mode/delegate.ts";
-import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
+import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerDiscoverEvent, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
 import {
   adoptableMinorModes,
   isMinorMode,
@@ -58,7 +58,9 @@ import { agentSlotReason, backendsOf, routeAll, routeNotice, routeWriter, slotNo
 import { SPEC_WRITER_LABEL, specBackends, specKey } from "../../pi-config/extensions/mode/spec.ts";
 import { NO_HELPER_PROFILE_FLAG, OFF_PROFILE_ID, pickableHelpers, profilesReader, resolveSubagents, type ResolvedSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { readConnectedAccounts } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
-import { CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
+import { AGREED_STATE_ENV, AgreedWatch } from "../../pi-config/extensions/mode/agreed-watch.ts";
+import { AGREED_PROCEDURE_FILE, CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, toolText, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
+import { endReviewOn } from "../../pi-config/extensions/mode/end-review.ts";
 import {
   activeOf,
   DEFAULT_MODES,
@@ -252,6 +254,8 @@ export class ModeEngine {
   private reviewRegistered = false;
   private readonly specCensus: CensusHook;
   private readonly specWrites = new SpecWriteGuard();
+  /** What a worker was handed of an agreed list and its promises, and whether it changed since. */
+  private readonly agreedWatch = new AgreedWatch(() => this.env[AGREED_STATE_ENV]);
   private readonly hoistedNotes = new Map<string, string[]>();
   private readonly hoistedProcedure = new Map<string, string>();
   /** The align tool's host (align-tool.ts), registered by the adapter. */
@@ -268,7 +272,7 @@ export class ModeEngine {
     this.stateFile = join(opts.agentDir, "mode.json");
     this.active = activeOf(loadState(this.stateFile));
     this.readProfiles = profilesReader(opts.agentDir);
-    this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole });
+    this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole, endReview: () => endReviewOn(this.opts.agentDir) });
 
     port.on(WORKER_ROLE_EVENT, (data) => {
       if ((data as { version?: unknown } | null)?.version === 1) this.workerRole = true;
@@ -298,7 +302,8 @@ export class ModeEngine {
   listen(): void {
     const port = this.port;
     port.on(MODE_WORKER_DISCOVER_EVENT, (data) => {
-      if ((data as { version?: unknown } | null)?.version === 1) this.publishWorkerModes();
+      const ask = parseModeWorkerDiscoverEvent(data);
+      if (ask) this.publishWorkerModes(ask.named);
     });
     port.on(MODE_DISCOVER_EVENT, () => this.publishActive());
     port.on(REMOTE_SESSION_EVENT, (data) => {
@@ -355,10 +360,6 @@ export class ModeEngine {
   private specOn(): boolean {
     return hasMinor(this.active, "spec") && this.remoteTarget === undefined;
   }
-  /** Settings → Experimental's "Hand a chat's plan to its workers" as its file holds it now (off unless it says on). */
-  private workerCardOn(): boolean {
-    return alignWorkerCardOn(this.opts.agentDir);
-  }
   private censusOff(): boolean {
     return this.env.PI_SPEC_CENSUS_HOOK === "0";
   }
@@ -376,7 +377,7 @@ export class ModeEngine {
     this.syncHostSection();
   }
 
-  private publishWorkerModes(): void {
+  private publishWorkerModes(named: readonly string[] = []): void {
     const minors = workerMinorModes(this.active.minorModes);
     // Asked as a worker starts: one started or resumed now gets an extension's mode as it stands now, or nothing of it.
     if (!this.workerRole) this.syncOwned();
@@ -388,16 +389,19 @@ export class ModeEngine {
         });
     const projects = workerProjectModes(minors.length, copies);
     const prompt = composeWorkerPrompt(this.active, copies);
-    // The plan the chat hands its workers (§chat.alignment/worker-handoff): read from the Experimental switch's
-    // file at every publish, so a save reaches the next worker a chat starts. A worker hands nothing on.
-    const card = this.workerRole || !this.workerCardOn() ? undefined : workerCardText(this.alignDocs);
-    const plan = card === undefined ? undefined : workerCardPlan(this.alignDocs);
+    // The plan the chat hands its workers (§chat.alignment/worker-handoff; §chat.alignment/coordinator-card):
+    // standard, read at every publish, so the next worker a chat starts carries it; plans the chat named by id
+    // ride on the discovery question before each start as reference only. A worker hands nothing on.
+    const card = this.workerRole ? undefined : workerCardText(this.alignDocs, named);
+    const coordinatorCard = this.workerRole ? undefined : coordinatorCardText(this.alignDocs, named);
+    const plan = card === undefined && coordinatorCard === undefined ? undefined : workerCardPlan(this.alignDocs, named);
     const event: ModeWorkerEvent = {
       version: 1,
       minorModes: minors,
       ...(prompt === undefined ? {} : { prompt }),
       ...(projects.length > 0 ? { projectModes: projects } : {}),
       ...(card === undefined ? {} : { card }),
+      ...(coordinatorCard === undefined ? {} : { coordinatorCard }),
       ...(plan === undefined ? {} : { plan }),
     };
     try {
@@ -505,7 +509,8 @@ export class ModeEngine {
       this.headMinors(),
       this.alignOptions(this.headStyle ?? now!.style, this.headEagerness ?? now!.eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
-      this.workerCardOn(),
+      this.remoteTarget === undefined,
+      endReviewOn(this.opts.agentDir),
     );
     return this.port.flag(REPLY_SHAPE_OFF_FLAG) === true ? blocks : withReplyShape(blocks);
   }
@@ -542,7 +547,7 @@ export class ModeEngine {
     const worker = this.workerRole;
     const note = worker
       ? buildModeNote(workerMinorModes(this.told), workerMinorModes(this.active.minorModes), { head: workerMinorModes(head), guides: this.guides }, null, true)
-      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness));
+      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.remoteTarget === undefined, endReviewOn(this.opts.agentDir));
     const instruction = this.writerInstruction();
     const routeNote =
       !worker && this.active.minorModes.includes("spec") && !head.includes("spec") && !note?.guides.includes("spec") && this.toldWriter !== instruction
@@ -754,6 +759,7 @@ export class ModeEngine {
     if (minor === "spec") this.recomputeRoutes();
     this.syncHostSection();
     if (minor === "align") this.syncAlignTool();
+    if (minor === "spec") this.syncSpecReviewTool();
     if ((minor === "vis" || minor === "align") && !this.running) this.syncVisGuideTool();
     ctx.notify(`Minor mode: ${minor} ${on ? "on" : "off"}`, "info");
     if (minor === "spec") {
@@ -1008,6 +1014,10 @@ export class ModeEngine {
   private syncAlignTool(): void {
     this.syncTool(ALIGN_TOOL, hasMinor(this.active, "align"));
   }
+  /** `spec_review` is a spec-mode tool, in the loadout only while Spec is on (§app.spec-lookup/spec-tool). */
+  private syncSpecReviewTool(): void {
+    this.syncTool("spec_review", hasMinor(this.active, "spec"));
+  }
   private syncVisGuideTool(): void {
     this.syncTool(VIS_GUIDE_TOOL_NAME, visToolsWanted(this.active.minorModes, this.alignVisuals));
   }
@@ -1098,6 +1108,7 @@ export class ModeEngine {
     this.syncAlignTool();
     this.syncVisGuideTool();
     this.syncCreateGuideTool();
+    this.syncSpecReviewTool();
     this.syncProjectTools();
     this.recomputeRoutes();
     this.syncHostSection();
@@ -1121,12 +1132,16 @@ export class ModeEngine {
   sessionStart(reason: string | undefined, ctx: ModeCtx): void {
     this.running = false;
     let told = false;
+    let agreedTold = false;
     try {
       told = ctx.branch.procedureTold();
+      agreedTold = ctx.branch.procedureTold(AGREED_PROCEDURE_FILE);
     } catch {
       told = false;
+      agreedTold = false;
     }
-    this.specCensus.reset(told);
+    this.specCensus.reset(told, agreedTold);
+    this.agreedWatch.reset();
     this.toldWriter = undefined;
     this.reviewFlag = this.port.flag(REVIEW_FLAG) === true;
     this.registerReview();
@@ -1259,6 +1274,7 @@ export class ModeEngine {
     this.headEagerness = undefined;
     this.toldEagerness = undefined;
     this.specCensus.rearmProcedure();
+    if (this.workerRole) this.agreedWatch.rearm();
     this.syncHostSection();
   }
 
@@ -1298,6 +1314,12 @@ export class ModeEngine {
     } catch {
       commands = [];
     }
+    let worktreePaths: string[] = [];
+    try {
+      worktreePaths = ctx.branch.worktreePaths();
+    } catch {
+      worktreePaths = [];
+    }
     const { text: census, failure, procedure } = await this.specCensus.after({
       id: event.toolCallId,
       cwd: ctx.cwd(),
@@ -1307,17 +1329,21 @@ export class ModeEngine {
       signal: ctx.signal(),
       commands,
       sessionStart: ctx.sessionStartedAt(),
+      resultText: toolText(event.content),
+      ...(worktreePaths.length ? { worktreePaths } : {}),
     });
     writeLanded(this.env[LANDED_FILE_ENV], this.specCensus.snapshot());
     const text = [forbidden, driftNote(event.toolName, event.input, event.content), census, failure].filter(Boolean).join("\n");
     const parent = event.parentToolCallId;
+    // Not on a call inside another: the model never reads that result.
+    const agreed = this.workerRole && typeof parent !== "string" ? this.agreedWatch.note(event.toolName, event.input, ctx.cwd()) : undefined;
     if (typeof parent === "string" && text) this.hoistedNotes.set(parent, [...(this.hoistedNotes.get(parent) ?? []), text]);
     if (typeof parent === "string" && procedure) this.hoistedProcedure.set(parent, procedure);
     const hoisted = this.hoistedNotes.get(event.toolCallId);
     this.hoistedNotes.delete(event.toolCallId);
     const handedOver = this.hoistedProcedure.get(event.toolCallId) ?? procedure;
     this.hoistedProcedure.delete(event.toolCallId);
-    const all = [[...new Set((hoisted ?? []).flatMap((t) => t.split("\n")))].join("\n"), text, handedOver ? `\n${handedOver}` : ""].filter(Boolean).join("\n");
+    const all = [[...new Set((hoisted ?? []).flatMap((t) => t.split("\n")))].join("\n"), text, handedOver ? `\n${handedOver}` : "", agreed].filter(Boolean).join("\n");
     if (!all) return undefined;
     const structured = event.structuredContent;
     return { content: [...event.content, { type: "text" as const, text: all }], ...(structured !== undefined ? { structuredContent: structured } : {}) };

@@ -12,7 +12,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -58,9 +57,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@2a933c3c3baab15d"
+       "mode": "@eb883d88fe437a66"
       },
-      "toolsAdded": "@ddca8f2573430cf6"
+      "toolsAdded": "@3cabe1e3d1405bfc"
      },
      {
       "role": "user",
@@ -84,7 +83,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -100,9 +98,9 @@
       "rules": "@e389a39a8404dc13",
       "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-      "mode": "@2a933c3c3baab15d"
+      "mode": "@eb883d88fe437a66"
      },
-     "toolsAdded": "@709d1a48dad0949d"
+     "toolsAdded": "@30c0e19ff4ccc95d"
     }
    }
   ],
@@ -121,7 +119,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "vis_guide",
@@ -222,7 +219,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "vis_guide",
@@ -273,9 +269,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
-   "team_ops"
+   "team_ops",
+   "spec_review"
   ],
   "entries": [
    {
@@ -355,6 +351,63 @@
       "sections": {
        "tools": "@1352f4279038e813"
       },
+      "toolsAdded": [
+       {
+        "name": "spec_review",
+        "description": "@f3acabfa75e56346",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "root": {
+           "type": "string"
+          },
+          "draft": {
+           "type": "string"
+          },
+          "outcome": {
+           "type": "string",
+           "enum": [
+            "begin",
+            "intent",
+            "unchanged",
+            "updated",
+            "stale",
+            "disagreement"
+           ],
+           "description": "unchanged = no wording change needed"
+          },
+          "files": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+          },
+          "version": {
+           "type": "string",
+           "description": "From begin (not needed for intent)"
+          },
+          "authored": {
+           "type": "boolean",
+           "description": "intent: true only to attest you made this exact draft change, including via shell"
+          },
+          "reason": {
+           "type": "string",
+           "maxLength": 600,
+           "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+          }
+         },
+         "required": [
+          "id",
+          "outcome"
+         ],
+         "additionalProperties": false
+        }
+       }
+      ],
       "toolsRemoved": [
        {
         "name": "vis_guide"
@@ -384,7 +437,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@fdc94134edd8aaf7"
+        "text": "@d26cc4d1f2d3ae8c"
        }
       ]
      }
@@ -401,9 +454,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
-   "team_ops"
+   "team_ops",
+   "spec_review"
   ],
   "entries": [
    {
@@ -414,6 +467,60 @@
      "sections": {
       "tools": "@1352f4279038e813"
      },
+     "toolsAdded": [
+      {
+       "name": "spec_review",
+       "description": "@f3acabfa75e56346",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "root": {
+          "type": "string"
+         },
+         "draft": {
+          "type": "string"
+         },
+         "outcome": {
+          "type": "string",
+          "enum": [
+           "begin",
+           "intent",
+           "unchanged",
+           "updated",
+           "stale",
+           "disagreement"
+          ],
+          "description": "unchanged = no wording change needed"
+         },
+         "files": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+         },
+         "version": {
+          "type": "string",
+          "description": "From begin (not needed for intent)"
+         },
+         "authored": {
+          "type": "boolean",
+          "description": "intent: true only to attest you made this exact draft change, including via shell"
+         },
+         "reason": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+         }
+        },
+        "required": [
+         "id",
+         "outcome"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ],
      "toolsRemoved": [
       {
        "name": "vis_guide"
@@ -433,7 +540,7 @@
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@fdc94134edd8aaf7",
+    "content": "@d26cc4d1f2d3ae8c",
     "display": false,
     "details": {
      "v": 1,
@@ -461,9 +568,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
-   "team_ops"
+   "team_ops",
+   "spec_review"
   ],
   "entries": [
    {
@@ -522,7 +629,7 @@
       "role": "system",
       "content": "",
       "sections": {
-       "mode": "@314227609b6fd759"
+       "mode": "@aa906199c8e0bba4"
       }
      },
      {
@@ -547,9 +654,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
-   "team_ops"
+   "team_ops",
+   "spec_review"
   ],
   "entries": [
    {
@@ -558,7 +665,7 @@
      "role": "system",
      "content": "",
      "sections": {
-      "mode": "@314227609b6fd759"
+      "mode": "@aa906199c8e0bba4"
      }
     }
    }
@@ -580,9 +687,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -645,7 +752,7 @@
       "content": "",
       "sections": {
        "tools": "@0bcd720c63875ca0",
-       "mode": "@1a7cd3b2730c6e28"
+       "mode": "@6d348ee2bf1408fc"
       },
       "toolsAdded": [
        {
@@ -709,9 +816,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -722,7 +829,7 @@
      "content": "",
      "sections": {
       "tools": "@0bcd720c63875ca0",
-      "mode": "@1a7cd3b2730c6e28"
+      "mode": "@6d348ee2bf1408fc"
      },
      "toolsAdded": [
       {
@@ -794,9 +901,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -857,7 +964,7 @@
       "role": "system",
       "content": "",
       "sections": {
-       "mode": "@2a933c3c3baab15d"
+       "mode": "@eb883d88fe437a66"
       }
      },
      {
@@ -882,9 +989,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -894,7 +1001,7 @@
      "role": "system",
      "content": "",
      "sections": {
-      "mode": "@2a933c3c3baab15d"
+      "mode": "@eb883d88fe437a66"
      }
     }
    }
@@ -914,9 +1021,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [
@@ -995,9 +1102,9 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
+   "spec_review",
    "align"
   ],
   "entries": [],

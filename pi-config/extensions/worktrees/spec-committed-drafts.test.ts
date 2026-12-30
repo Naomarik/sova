@@ -8,12 +8,14 @@
 // Asserted on trees and files.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { runGit } from "./git.ts";
 import worktrees from "./index.ts";
+import { carryAgreedDrafts } from "./spec.ts";
 
 const DRAFT_TOOL = fileURLToPath(new URL("../spec/core/sova-spec-draft.mjs", import.meta.url));
 const DRAFTS = ".sova/spec/drafts";
@@ -475,6 +477,205 @@ test("a committed draft edited since, uncommitted: the merge takes it as it is o
 		assert.match(kept(t, "ed")["spec/claims/b/ed.md"] ?? "", /edited uncommitted/, "and kept in the folder");
 		assert.deepEqual(draftTree(r.main, "master"), []);
 		assert.equal(status(r.main), "");
+	} finally {
+		r.done();
+	}
+});
+
+/** What a chat may keep beside draft `dir`, in each state it can be in, its ignore file with it. */
+const BESIDE: Record<string, (dir: string) => void> = {
+	"as written": (d) => (put(d, "agreed.md", "- A1. x\n"), put(d, "first-wording/claims/b/x.md", "first\n"), put(d, "reports/worker.md", "# Report: worker\n")),
+	"a folder for the list, links to nothing for the wording and reports": (d) => (put(d, "agreed.md/x", "x"), symlinkSync("gone", join(d, "first-wording")), symlinkSync("gone", join(d, "reports"))),
+	unreadable: (d) => {
+		put(d, "agreed.md", "\0{{");
+		put(d, "first-wording/claims/b/x.md", "first\n");
+		put(d, "reports/worker.md", "# Report: worker\n");
+		chmodSync(join(d, "agreed.md"), 0);
+		chmodSync(join(d, "first-wording"), 0);
+		chmodSync(join(d, "reports"), 0);
+	},
+};
+const IGNORE = "/agreed.md\n/first-wording/\n/first-wording\n/reports/\n/reports\n/.gitignore\n";
+/** The very same entries, never moved, copied or written: inode and times. */
+const same = (d: string) => ["agreed.md", "first-wording", "reports"].map((n) => { const s = lstatSync(join(d, n)); return [n, s.ino, s.mode, s.mtimeMs]; });
+
+test("what a chat keeps beside a draft: a refused merge and one taken back leave it untouched, and in any state it stops no merge", async () => {
+	for (const [what, beside] of Object.entries(BESIDE)) {
+		const r = repo();
+		const d = join(r.root, ".worktrees", "repo-kept", DRAFTS, "kept");
+		try {
+			const { f, c } = await started(r);
+			const { t, head } = await branchCommittingDraft(f, c, r, "kept");
+			beside(d);
+			writeFileSync(join(d, ".gitignore"), IGNORE);
+			const was = same(d);
+			// Refused by the draft tool, after the set-aside: its note is older than its prose.
+			const prose = readFileSync(join(d, "spec/claims/b/kept.md"), "utf8");
+			put(d, "spec/claims/b/kept.md", `${prose}\nMore.\n`);
+			const no = await f.call(c, { action: "merge", path: t });
+			assert.equal(no.ok, false, `${what}: ${no.text}`);
+			assert.match(no.text, /§b\/kept/, `${what}: the draft is what doesn't fit`);
+			assert.equal(sh(t, "rev-parse", "HEAD"), head, `${what}: the set-aside taken back`);
+			assert.deepEqual(same(d), was, `${what}: untouched by the refusal`);
+			assert.equal(readFileSync(join(d, ".gitignore"), "utf8"), IGNORE, what);
+			assert.equal(readFileSync(join(d, "spec/claims/b/kept.md"), "utf8"), `${prose}\nMore.\n`, `${what}: the draft as it was`);
+			put(d, "spec/claims/b/kept.md", prose);
+			assert.equal(status(t), "", what);
+			const yes = await f.call(c, { action: "merge", path: t });
+			assert.ok(yes.ok, `${what}: ${yes.text}`);
+			assert.deepEqual(same(d), was, `${what}: untouched by the landing`);
+			assert.deepEqual(draftTree(r.main, "master"), [], what);
+			assert.equal(status(t), "", what);
+		} finally {
+			for (const n of ["agreed.md", "first-wording", "reports"]) if (existsSync(join(d, n))) chmodSync(join(d, n), 0o700);
+			r.done();
+		}
+	}
+});
+
+test("putBack, by both its ways in (land refuses, the docs commit clashes with master): the draft as it was, the agreed list and first wording byte for byte", async () => {
+	for (const way of ["land refuses", "docs clash"] as const) {
+		const r = repo();
+		try {
+			const { f, c } = await started(r);
+			const { t, head } = await branchCommittingDraft(f, c, r, "kept");
+			const d = join(t, DRAFTS, "kept");
+			const bytes: Record<string, Buffer> = { "agreed.md": Buffer.from([0x2d, 0x20, 0x41, 0x31, 0, 0xff, 0x0d, 0x0a]), "first-wording/manifest.json": Buffer.from("{}"), "first-wording/claims/b/kept.md": Buffer.from("# first\r\n"), "reports/worker.md": Buffer.from("# Report\r\n"), "reports/check.md": Buffer.from("checked\n") };
+			for (const [n, b] of Object.entries(bytes)) {
+				mkdirSync(dirname(join(d, n)), { recursive: true });
+				writeFileSync(join(d, n), b);
+			}
+			writeFileSync(join(d, ".gitignore"), IGNORE);
+			if (way === "land refuses") put(d, "spec/claims/b/kept.md", "# §b/kept\n\nReworded after its note.\n");
+			else {
+				put(r.main, ".sova/spec/claims/b/kept.md", "# §b/kept\n\nAnother landing's words.\n");
+				sh(r.main, "add", "-A");
+				sh(r.main, "commit", "-q", "-m", "master: §b/kept by another landing");
+			}
+			const master = sh(r.main, "rev-parse", "master");
+			const before = kept(t, "kept");
+			const m = await f.call(c, { action: "merge", path: t });
+			assert.equal(m.ok, false, `${way}: ${m.text}`);
+			assert.match(m.text, way === "docs clash" ? /changed on master since the drafts were made/ : /changed in the draft after its verification note/, way);
+			for (const [n, b] of Object.entries(bytes)) assert.ok(readFileSync(join(d, n)).equals(b), `${way}: ${n}`);
+			assert.deepEqual(kept(t, "kept"), before, `${way}: every file of the folder`);
+			assert.equal(readFileSync(join(d, ".gitignore"), "utf8"), IGNORE, way);
+			assert.deepEqual([sh(t, "rev-parse", "HEAD"), sh(r.main, "rev-parse", "master")], [head, master], way);
+		} finally {
+			r.done();
+		}
+	}
+});
+
+test("a draft carried into a new worktree takes along what a chat keeps beside it; one that can't be copied stops nothing", async () => {
+	for (const [what, beside] of Object.entries(BESIDE)) {
+		const r = repo();
+		const d = join(r.main, DRAFTS, "told");
+		try {
+			const id = draft(r.main, "told");
+			const file = join(d, "spec/manifest.json");
+			const m = JSON.parse(readFileSync(file, "utf8"));
+			m.claims[id].agreed = { by: "the user", at: "2026-12-23", source: "session s1" };
+			writeFileSync(file, JSON.stringify(m, null, 2) + "\n");
+			beside(d);
+			const to = join(r.root, "wt");
+			sh(r.main, "worktree", "add", "-q", "-b", "feat", to);
+			assert.deepEqual(await carryAgreedDrafts(runGit, { from: r.main, to }), ["told"], what);
+			const got = readdirSync(join(to, DRAFTS, "told")).filter((n) => ["agreed.md", "first-wording", "draft.json"].includes(n)).sort();
+			assert.deepEqual(got, what === "unreadable" ? ["draft.json"] : ["agreed.md", "draft.json", "first-wording"], what);
+			if (what === "as written") assert.equal(readFileSync(join(to, DRAFTS, "told", "agreed.md"), "utf8"), "- A1. x\n");
+		} finally {
+			for (const n of ["agreed.md", "first-wording", "reports"]) if (existsSync(join(d, n))) chmodSync(join(d, n), 0o700);
+			r.done();
+		}
+	}
+});
+
+test("a folder holding only what a chat keeps beside a draft is no draft to the merge: nothing made official, nothing said of it, and it stays", async () => {
+	const r = repo();
+	try {
+		const { f, c } = await started(r);
+		await f.call(c, { action: "create", name: "alone" });
+		const t = join(r.root, ".worktrees", "repo-alone");
+		const d = join(t, DRAFTS, "alone");
+		BESIDE["as written"]!(d);
+		writeFileSync(join(d, ".gitignore"), IGNORE);
+		const was = same(d);
+		put(t, "lib/top.txt", "top v2\n");
+		sh(t, "commit", "-q", "-am", "top: code only");
+		const head = sh(t, "rev-parse", "HEAD");
+		const m = await f.call(c, { action: "merge", path: t });
+		assert.ok(m.ok, m.text);
+		assert.match(m.text, /^Merged feat\/alone into master at \w+, 1 commit, \+1 −1 \(fast-forward\)\.\nThis session's worktrees:/, "the answer of a merge with no draft");
+		assert.equal(sh(t, "rev-parse", "HEAD"), head, "no docs commit, no set-aside");
+		assert.equal(show(r.main, "master", "lib/top.txt"), "top v2\n");
+		assert.deepEqual(same(d), was);
+		assert.equal(status(t), "");
+	} finally {
+		r.done();
+	}
+});
+
+test("an agreed list, first wording and reports beside a committed draft never count as uncommitted: done is taken with no ignore file, untracked, tracked, staged or modified", async () => {
+	for (const state of ["untracked", "tracked-clean", "modified-tracked", "staged"] as const) {
+		const r = repo();
+		try {
+			const f = fakePi();
+			let asked = 0;
+			worktrees(f.pi, { mark: async () => (asked++, { ok: true, state: "ready", text: "Marked." }) });
+			const c = f.ctx(r.main);
+			await f.fire("session_start", c);
+			await f.call(c, { action: "create", name: "kept" });
+			const t = join(r.root, ".worktrees", "repo-kept");
+			draft(t, "kept");
+			sh(t, "add", "--", ...["draft.json", "base", "spec"].map((n) => `${DRAFTS}/kept/${n}`));
+			sh(t, "commit", "-q", "-m", "kept: its draft");
+			put(t, `${DRAFTS}/kept/agreed.md`, "- A1. x\n");
+			put(t, `${DRAFTS}/kept/first-wording/claims/b/kept.md`, "first\n");
+			put(t, `${DRAFTS}/kept/reports/check.md`, "checked\n");
+			put(t, `${DRAFTS}/kept/reports/worker.md`, "# Report\n");
+			if (state === "tracked-clean" || state === "modified-tracked") {
+				sh(t, "add", "--", `${DRAFTS}/kept/agreed.md`, `${DRAFTS}/kept/first-wording`, `${DRAFTS}/kept/reports`);
+				sh(t, "commit", "-q", "-m", "kept: its kept files");
+				if (state === "modified-tracked") put(t, `${DRAFTS}/kept/agreed.md`, "- A1. changed\n");
+			} else if (state === "staged") {
+				sh(t, "add", "--", `${DRAFTS}/kept/agreed.md`, `${DRAFTS}/kept/first-wording`, `${DRAFTS}/kept/reports`);
+			}
+			const yes = await f.call(c, { action: "done", path: "feat/kept" });
+			assert.ok(yes.ok, `${state}: ${yes.text}`);
+			assert.equal(asked, 1, state);
+			assert.equal(readFileSync(join(t, DRAFTS, "kept", "reports/check.md"), "utf8"), "checked\n", state);
+			assert.equal(readFileSync(join(t, DRAFTS, "kept", "first-wording/claims/b/kept.md"), "utf8"), "first\n", state);
+			assert.ok(readFileSync(join(t, DRAFTS, "kept", "agreed.md"), "utf8").startsWith("- A1."), state);
+		} finally {
+			r.done();
+		}
+	}
+});
+
+test("first-wording --write still writes Git's ignore file without changing what Sova counts as uncommitted", async () => {
+	const r = repo();
+	try {
+		const f = fakePi();
+		let asked = 0;
+		worktrees(f.pi, { mark: async () => (asked++, { ok: true, state: "ready", text: "Marked." }) });
+		const c = f.ctx(r.main);
+		await f.fire("session_start", c);
+		await f.call(c, { action: "create", name: "kept" });
+		const t = join(r.root, ".worktrees", "repo-kept");
+		draft(t, "kept");
+		sh(t, "add", "--", ...["draft.json", "base", "spec"].map((n) => `${DRAFTS}/kept/${n}`));
+		sh(t, "commit", "-q", "-m", "kept: its draft");
+		put(t, `${DRAFTS}/kept/agreed.md`, "- A1. x\n");
+		put(t, `${DRAFTS}/kept/reports/check.md`, "checked\n");
+		const yes = await f.call(c, { action: "done", path: "feat/kept" });
+		assert.ok(yes.ok, yes.text);
+		assert.equal(asked, 1);
+		const run = draftTool(t, "first-wording", "kept", "--write");
+		assert.equal(run.exit, 0, JSON.stringify(run));
+		assert.match(run.localRule ?? "", /\.gitignore$/);
+		assert.match(readFileSync(join(t, DRAFTS, "kept", ".gitignore"), "utf8"), /^\/agreed\.md$/m);
+		assert.equal(status(t), "", "Git shows none of them");
 	} finally {
 		r.done();
 	}

@@ -86,7 +86,7 @@ open `/agents` to watch the run group (teams also appear there as runs labeled
   (`customType: "team-plan"`, `display: true`, `deliverAs: "followUp"`,
   `triggerTurn: true`) so the parent plans the team with the `team_*` tools. If
   the parent is busy, the message is queued and you are told so. The objective
-  is sanitized and capped at 4000 characters.
+  is control-character-stripped and never cut: it has no length limit.
 
 ## Tools
 
@@ -99,13 +99,13 @@ control path as the `agent_*` tools.
 ```text
 team_create {
   name,                                    // unique, ≤ 64 chars, single line
-  objective,                               // ≤ 4000 chars; detail belongs in files you reference
+  objective,                               // no length limit; its coordinator has not seen the conversation, so carry what it needs
   defaults?: { backend?, model?, effort?, backendOptions? },
   members: TeamMember[1..8]
 }
 TeamMember {
   role,                                    // unique in team; becomes the worker name
-  prompt,                                  // self-contained; the team header is prepended
+  prompt?,                                 // optional; leave it out and the member waits for its coordinator's brief; the team header is prepended
   ownedPaths?,                             // ≤ 32 entries, ≤ 512 chars each, single line
   backend?, model?, effort?, tools?, systemPrompt?, cwd?, wake?, backendOptions?,
   extensions?                              // agent_spawn's rules; loaded beside the team tools
@@ -119,7 +119,7 @@ TeamMember {
   way, never dropped, `orchestrator` included: no member the chat names is
   the lead. A member takes `extensions` by `agent_spawn`'s rules.
 - `members` given as a JSON string of a list of objects is read as that list.
-  A missing role, prompt, name or objective is refused, never filled in. These
+  A missing role, name or objective is refused, never filled in; a member's prompt is optional. These
   checks run before pi's schema check, so no refusal is in the schema's words.
 - **Atomicity:** the whole batch is validated before any worker starts; a
   failure on any member rolls the batch back (bounded 10s wait, workers stay
@@ -350,7 +350,7 @@ Guarantees, enforced by `team-widget.test.ts`:
 | Retained finished workers | 50 |
 | Recorded actions per team | 50 (ring; last 10 shown) |
 | Team name / role length | 64 chars, single line, no control characters |
-| Objective | 4000 chars |
+| Objective | no length limit |
 | Declared paths | 32 × 512 chars, single line |
 | Action/error previews | 200 / 500 chars |
 

@@ -32,7 +32,7 @@ export function experimentalViews(form: FormBinding<any>): Readonly<Record<strin
 /** Experimental's views over the page's live form. */
 export const EXPERIMENTAL_VIEWS = experimentalViews(experimentalForm);
 
-/** The page's row drawers (Kit item 68): its three feature parts are groups, imported here so their code lands in this screen's chunk. */
+/** The page's row drawers (Kit item 68): its one feature part is a group, imported here so its code lands in this screen's chunk. */
 export const EXPERIMENTAL_ROW_DRAWERS = { group: GROUP_DRAWER };
 
 /**

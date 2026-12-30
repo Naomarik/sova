@@ -129,16 +129,31 @@ recognised by the `mode` folder, never by an `index.ts` in it). The announcement
 "sova"` are still stamped for a subagents copy on older code, and no longer read here; a hostless pi terminal has
 no modes, so its `useWorktreeConfig` worker gets no mode slot.
 
-**The plan a chat hands over** (§chat.alignment/worker-handoff; the mode side is [modes/align](../../modes/align/overview.md)).
-While Settings → Experimental's **Hand a chat's plan to its workers** is on, a chat implementing an alignment
-publishes it on the same `mode:worker` event as `card`, and this extension appends it after `prompt`: a chat's own
-worker and a team's coordinator get the whole slice, and a coordinated team's member gets one line naming its
-coordinator as the holder (`workerCardHeldText`, mode/align.ts) — never the slice. The plan a worker started from is
-recorded with it, in its live snapshot (`plan`) and in its durable record (`worker-transcript.ts` `WorkerManifest.plan`,
-written by `registry.ts` at publication and at a resume), so Sova's row can name it. Off, or with nothing being
-implemented, the event carries no `card` and every worker's prompt is exactly today's bytes. Each spawn asks for the event
-again (`mode:worker-discover`) before it takes its snapshot, so a save of the switch reaches the next worker; pi's bus
-calls listeners as it emits, so the engine has answered by then.
+**The plan a chat hands over** (§chat.alignment/worker-handoff, §chat.alignment/coordinator-card; the mode side is
+[modes/align](../../modes/align/overview.md)). Standard, always on: a chat implementing an alignment publishes it on the
+same `mode:worker` event as `card` (the shortened slice, with what was turned down), `coordinatorCard` (the whole card
+for a team's coordinator; §chat.alignment/coordinator-card) and `plan` (`{id, title}`). This extension appends the
+right one after `prompt`: a chat's own worker gets `card`; a team's coordinator gets `coordinatorCard` (or `card` when
+an older engine sent only that); a coordinated team's member gets one line naming its coordinator as the holder
+(`workerCardHeldText`, mode/align.ts), or the reference form (`workerCardReferenceHeldText`) when only a named
+reference plan is handed over — never a card; the monitor and a `useWorktreeConfig` worker get nothing. A plan
+id (`al_N`) the chat names in the objective or a prompt rides on the discovery question (`mode:worker-discover`
+`named`), so the engine can attach that non-implementing alignment as reference only. The plan a worker started from is
+recorded with it, in its live snapshot (`plan`) and in its durable record (`worker-transcript.ts`
+`WorkerManifest.plan`, written by `registry.ts` at publication and at a resume), so Sova's row can name it. With
+nothing being implemented and none named, the event carries no `card`. Each spawn asks for the event again before it
+takes its snapshot, so a plan or mode change reaches the next worker; pi's bus calls listeners as it emits, so the
+engine has answered by then. The old Experimental file `align-worker-card.json` is ignored and left on disk.
+
+**The agreed hand-out** (§tools.spec-agreed/handout, /division; the README has the rules). `agreed-handout.ts` composes
+what a spec worker is given of a draft's `agreed.md` and changed promises; `mode/agreed-watch.ts` holds the per-worker
+state file and the midway note, run by `mode/spec-worker.ts` and, for a worker on its worktree's own agent dir, by
+`server/modes/engine.ts`. Drafts are read only through `spec/core/agreed.mjs`. Added text goes after the brief
+(`afterTask`, or inside `laneSteer`), never into the recorded task. Its environment name, `SOVA_SPEC_AGREED_FILE`, is in
+both lists of what a test must not inherit (`scripts/test-env.mjs`, claude-code's `tests/chat-env.mjs`), with
+`SOVA_SHARED_DIR`: spec workers' report files are kept beside the draft in its tree, in `.sova/spec/drafts/<draft>/reports/`,
+not in the shared folder. A test that turns spec on runs in a folder under no spec,
+or on `tests/agreed-tree.ts`; this checkout may hold a listed draft of its own.
 
 **Slim tools** (`slim.ts`; [modes](../../modes/overview.md) says who gets the flag). At `session_start`, a chat whose
 `slim-tools` flag is `fold` (every main chat Sova hosts) registers the 13 agent_* and team_* tools again hidden
@@ -159,9 +174,9 @@ they are (`tests/agent-team-tools.json` pins them). `SLIM_ADDED_TOOLS` must stay
 - A message to the chat (a wake, a team notice, a planning message): send it through `sendToChat` in `index.ts`, never
   `pi.sendMessage`, so a main chat reads the tools it has (`agent_ops wait`, not `agent_wait`) (`main-chat.ts`; `server/slim-tools-messages.test.ts`
   fails otherwise). A wake or question line that `server/reports.ts` parses: both name forms there.
-- The plan a chat hands its workers (`card`, `plan` on the mode event): its slice and its switch are the mode
-  folder's ([modes/align](../../modes/align/overview.md)), the line a team's member gets is this extension's
-  `index.test.ts`, and the row's mark runs through `sessions/schema.ts`, `workers.ts`, `sessions/index.ts` and Sova's
-  `server/insights.ts` into `WorkerInfo.plan` (§app.subagents-pane/worker-rows).
+- The plan a chat hands its workers (`card`, `coordinatorCard`, `plan` on the mode event, and `named` on the discovery
+  question): its text is the mode folder's ([modes/align](../../modes/align/overview.md)), the line a team's member gets
+  is this extension's `index.test.ts`, and the row's mark runs through `sessions/schema.ts`, `workers.ts`,
+  `sessions/index.ts` and Sova's `server/insights.ts` into `WorkerInfo.plan` (§app.subagents-pane/worker-rows).
 - `spec-brief.ts` quotes `mode/spec-mode.md` by anchor: when the guide moves, run its test
   (`spec-brief.test.ts`; see [modes/spec](../../modes/spec/overview.md)).

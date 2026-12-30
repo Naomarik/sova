@@ -27,6 +27,7 @@ import { policyDenial, readPolicy } from "../../../pi-config/extensions/subagent
 import { pickEntryFor, restorePick } from "../../../pi-config/extensions/subagents/subagent-profiles.ts";
 import type { MinorMode } from "../../../pi-config/extensions/mode/minor.ts";
 import { registerSlimToolsFlag, slimToolsOf } from "../../../pi-config/extensions/mode/slim-tools.ts";
+import { activeTrees, restoreActive as restoreWorktrees } from "../../../pi-config/extensions/worktrees/state.ts";
 import { ModeEngine, NO_HELPER_PROFILE_FLAG, REPLY_SHAPE_OFF_FLAG, REVIEW_FLAG, VISUALS_FLAG, type ModeSource } from "../../modes/engine";
 import type { ModeCtx, ModePort } from "../../modes/port";
 import type { PiExtensionAPI } from "./extension-types";
@@ -97,8 +98,9 @@ function modeCtx(ctx: ExtensionContext, probe: WorkerProbe, extra?: () => Record
       align: () => foldAlignments(branch()),
       pick: () => restorePick(branch() as never),
       pickEntry: (profile) => pickEntryFor(branch() as never, profile),
-      procedureTold: () => procedureToldIn(branch()),
+      procedureTold: (file) => procedureToldIn(branch(), file),
       bashCommands: () => bashCommands(branch()),
+      worktreePaths: () => activeTrees(restoreWorktrees(branch())).map((t) => t.path),
       setAgreeSource: (specOn) => setAgreeSource(sm, specOn),
     },
     sessionStartedAt: () => sm.getHeader()?.timestamp,

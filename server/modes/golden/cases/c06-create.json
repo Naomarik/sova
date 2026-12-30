@@ -12,7 +12,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -56,7 +55,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
@@ -112,9 +110,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@5fa666d3c3a1b566"
+       "mode": "@1e73d7e787ac165b"
       },
-      "toolsAdded": "@a57cbb6f40c63e96"
+      "toolsAdded": "@d1898b0506883e65"
      },
      {
       "role": "user",
@@ -138,7 +136,6 @@
    "search_web",
    "read_link",
    "spec",
-   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
@@ -165,9 +162,9 @@
       "rules": "@e389a39a8404dc13",
       "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-      "mode": "@5fa666d3c3a1b566"
+      "mode": "@1e73d7e787ac165b"
      },
-     "toolsAdded": "@859dda188c0eee70"
+     "toolsAdded": "@df6730a5eeac4d0d"
     }
    }
   ],

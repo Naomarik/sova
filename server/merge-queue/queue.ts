@@ -7,6 +7,7 @@ import { copyShapeOf } from "./copy";
 import { hostProblem } from "./host-sendback";
 import { heldLine, HOLDING_STATES, isStrict, mayStart, permuteSlots, rankOf, strictBarrier, strictPlan, waitsForWords } from "./strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { countUncommitted } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import {
@@ -1824,7 +1825,7 @@ export class ProjectQueue {
       const facts = await this.rowFactsOf(head, w, await listedRow(w));
       if (!draftsOnly && facts.temp) continue;
       const st = await this.git(statusArgs("--porcelain"), w.path);
-      if (st.code !== 0 || st.stdout.trim()) continue;
+      if (st.code !== 0 || countUncommitted(st.stdout, { cwd: w.path }) > 0) continue;
       const owner = ownerId(await this.deps.ownerOf?.(this.root, w.branch, w.path).catch(() => null));
       const lines = await this.rowLinesOf(head, facts);
       out.push({ branch: w.branch, worktree: w.path, commit: w.head, ahead: facts.ahead, ...lines, ...(draftsOnly ? { draftsOnly } : {}), ...(left ? { left: { whole: left.whole, code: left.codeOnly } } : { left: { whole: "unknown", code: "unknown" } }), ...(facts.headAt ? { headAt: facts.headAt } : {}), ...(owner ? { session: owner.session, ...(owner.archived ? { sessionArchived: true as const } : {}) } : {}) });
@@ -1971,7 +1972,7 @@ export class ProjectQueue {
     if (/^temp\b/i.test(subject)) return `its newest commit is a temporary commit ("${subject.slice(0, 60)}")`;
     if (wt && existsSync(wt)) {
       const st = await this.git(statusArgs("--porcelain"), wt);
-      const n = st.code === 0 ? st.stdout.split("\n").filter(Boolean).length : 0;
+      const n = st.code === 0 ? countUncommitted(st.stdout, { cwd: wt }) : 0;
       if (n) return `${n} uncommitted file${n === 1 ? "" : "s"} in its folder: commit or remove them first`;
     }
     return null;
@@ -2047,7 +2048,7 @@ export class ProjectQueue {
       const dryRunFirst = !!untried && req.by !== "release";
       if (wt && commit === tip) {
         const st = await this.git(statusArgs("--porcelain"), wt);
-        const n = st.stdout.split("\n").filter(Boolean).length;
+        const n = st.code === 0 ? countUncommitted(st.stdout, { cwd: wt }) : 0;
         if (st.code === 0 && n) {
           this.deps.uncommittedSeen?.(wt);
           throw new MergeFailure("invalid-request", `${branch} has ${n} uncommitted file${n === 1 ? "" : "s"} in ${wt}: Land is for a commit; commit or remove them first`);
@@ -3043,7 +3044,7 @@ export class ProjectQueue {
     if (wt) {
       const st = await this.git(statusArgs("--porcelain"), wt);
       if (st.code !== 0) return `its folder ${wt} can't be read`;
-      const n = st.stdout.split("\n").filter(Boolean).length;
+      const n = countUncommitted(st.stdout, { cwd: wt });
       if (n) return `${n} uncommitted file${n === 1 ? "" : "s"} in its folder`;
       const m = await this.git([...NO_BACKGROUND_CLEANUP, "merge", "--ff-only", "--quiet", fix], wt);
       return m.code === 0 ? null : `git merge --ff-only failed: ${(m.stderr || m.stdout).trim().split("\n")[0] || `exit ${m.code}`}`;
@@ -3922,7 +3923,7 @@ export class ProjectQueue {
     const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
     if (wt && commit === tip) {
       const st = await this.git(statusArgs("--porcelain"), wt);
-      const n = st.code === 0 ? st.stdout.split("\n").filter(Boolean).length : 0;
+      const n = st.code === 0 ? countUncommitted(st.stdout, { cwd: wt }) : 0;
       if (n) return `${n} uncommitted file${n === 1 ? "" : "s"} in its folder: commit or remove them`;
     }
     const subject = (await this.git(["log", "-1", "--format=%s", commit], this.root)).stdout.trim();
@@ -5202,7 +5203,7 @@ export class ProjectQueue {
    */
   private async setAside(wt: string, targetHead: string, commit: string): Promise<SetAside> {
     const run: GitEnvRun = (args, cwd, env) => this.git(args, cwd, env ? { env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env } } : undefined);
-    const s = await setAsideDrafts(run, wt, { target: targetHead, expect: commit }).catch((e: unknown) => ({ kind: "failed" as const, why: String((e as Error)?.message ?? e) }));
+    const s = await setAsideDrafts(run, wt, { target: targetHead, expect: commit, force: true }).catch((e: unknown) => ({ kind: "failed" as const, why: String((e as Error)?.message ?? e) }));
     if (s.kind === "failed") this.log(`spec drafts not set aside in ${wt}: ${s.why}`);
     return s;
   }

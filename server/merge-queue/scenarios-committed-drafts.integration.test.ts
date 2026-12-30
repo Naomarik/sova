@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { APP, LIST_PLUS, resolution, settled, setup } from "./testing/scenario-kit";
@@ -9,7 +9,7 @@ import type { QueueHarness } from "./testing/harness";
 import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
 import { draftsLeftOutWords } from "../../shared/merge-queue";
-import { ancestor, assertSetAside, catchUp, claimAt, clean, commitDrafts, DRAFTS, draftTree, keptFiles, oldDraftOnTarget, raceInFolder, specKeptInGit } from "./testing/committed-drafts.test.helper";
+import { ancestor, assertSetAside, catchUp, claimAt, clean, commitDrafts, DRAFTS, draftTree, firstWording, keptFiles, oldDraftOnTarget, raceInFolder, specKeptInGit, writeList, writeReports } from "./testing/committed-drafts.test.helper";
 
 /**
  * Spec drafts a project keeps in git (al_1 revision 2), landed by the queue on this machine: a merge commit, or one
@@ -268,6 +268,47 @@ describe("old drafts on the target, and the folder at the instant of Land", () =
     assert.equal(done.commit, aside, "the set-aside commit is what landed");
     assert.deepEqual(draftTree(fx, fx.head()), old);
     assert.match(claimAt(fx, fx.head(), "doc") ?? "", /does its one thing/);
+  });
+
+  test("an agreed list and reports beside the draft never count as uncommitted files, with no ignore file at all: Land taken, kept and in no commit", async () => {
+    const { fx, h } = await setup();
+    const { b, old } = await committedDraftBranch(fx);
+    writeList(b.checkout, "doc");
+    writeReports(b.checkout, "doc");
+    mkdirSync(join(b.checkout, DRAFTS, "doc", "first-wording/claims/b"), { recursive: true });
+    writeFileSync(join(b.checkout, DRAFTS, "doc", "first-wording/claims/b/doc.md"), "# §b/doc\n\nThe doc feature does its one thing.\n");
+    assert.match(clean(b.checkout), /agreed\.md/, "Git still shows them");
+    await land(h, b.branch);
+    assert.deepEqual(draftTree(fx, fx.head()), old);
+    assert.equal(git(fx.project, ["log", "--all", "--format=%H", "--", `${DRAFTS}/doc/agreed.md`, `${DRAFTS}/doc/first-wording`, `${DRAFTS}/doc/reports`, `${DRAFTS}/doc/.gitignore`]), "", "in no commit of any branch");
+    const kept = keptFiles(b.checkout, "doc");
+    assert.equal(kept["agreed.md"], "- A1. x\n");
+    assert.match(kept["first-wording/claims/b/doc.md"] ?? "", /does its one thing/);
+    assert.equal(kept["reports/worker.md"], "# Report: worker\n");
+    assert.equal(kept["reports/division.md"], "- A1: worker\n");
+    assert.equal(kept["reports/check.md"], "checked\n");
+    assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
+  });
+
+  test("kept-beside files tracked, staged or modified in Git never count as uncommitted at Land; a non-covering ignore file changes nothing", async () => {
+    for (const mode of ["tracked-modified", "staged", "non-covering-ignore"] as const) {
+      const { fx, h } = await setup();
+      const { b, old } = await committedDraftBranch(fx);
+      writeList(b.checkout, "doc");
+      writeReports(b.checkout, "doc");
+      if (mode === "tracked-modified") {
+        git(b.checkout, ["add", "-f", "--", `${DRAFTS}/doc/agreed.md`, `${DRAFTS}/doc/reports`]);
+        git(b.checkout, ["commit", "-q", "-m", "doc: kept files tracked"]);
+        writeFileSync(join(b.checkout, DRAFTS, "doc", "agreed.md"), "- A1. changed\n");
+      } else if (mode === "staged") {
+        git(b.checkout, ["add", "-f", "--", `${DRAFTS}/doc/agreed.md`, `${DRAFTS}/doc/reports`]);
+      } else {
+        writeFileSync(join(b.checkout, DRAFTS, "doc", ".gitignore"), "# covers nothing\n");
+      }
+      await land(h, b.branch);
+      assert.deepEqual(draftTree(fx, fx.head()), old, mode);
+      assert.equal(readFileSync(join(b.checkout, DRAFTS, "doc", "reports", "check.md"), "utf8"), "checked\n", mode);
+    }
   });
 
   test("the folder busy at Land (git's index lock): refused as busy, nothing changed; Land afterwards goes through", async () => {

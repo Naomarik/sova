@@ -17,6 +17,7 @@ import { realGit } from "../project-services/engine";
 import { buildSid, engineOf, projectSid, readProject, runtimeSid } from "./spaces";
 import { hostOf, isOrgHostOpen } from "../org-engine";
 import type { Envelope } from "../org-envelope";
+import { countUncommitted } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 
 /**
  * The software registry's routes (§app/project-runtime): `GET /api/projects/:pid/runtime` (the registry, read
@@ -164,7 +165,7 @@ function liveVerbsDeps(app: Hono<any>, c?: Context): VerbsDeps {
     },
     dirty: async (worktree) => {
       const r = await realGit(["status", "--porcelain", "--untracked-files=normal"], worktree);
-      return r.code === 0 && r.stdout.trim().length > 0;
+      return r.code === 0 && countUncommitted(r.stdout, { cwd: worktree }) > 0;
     },
     deliver: async (path, text) => void (await (await (await import("../chat-handle")).acquireChatHandle(path)).deliverToAgent(text)),
     removeEmpty: removeEmptyRun,

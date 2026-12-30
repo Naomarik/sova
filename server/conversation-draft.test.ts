@@ -131,6 +131,22 @@ describe("catching up", () => {
     assert.deepEqual(cd.draftChangesOf(root, again.draft).map((c) => c.id), [first.items[0]!.recordId]);
   });
 
+  test("made again on the newer spec, the draft keeps the agreed list, first wording and reports a chat keeps beside it, with their ignore file", async () => {
+    const root = seed("kept-beside");
+    const first = await cd.catchUpDraft(root, SID, [item(1, "Galleries per class.")]);
+    const dir = join(root, ".sova/spec/drafts", first.draft);
+    mkdirSync(join(dir, "first-wording/claims"), { recursive: true });
+    mkdirSync(join(dir, "reports"), { recursive: true });
+    const beside = { "agreed.md": "- A1. x\n", "first-wording/claims/a.md": "first\n", "reports/check.md": "checked\n", "reports/worker.md": "# Report: worker\n", ".gitignore": "/agreed.md\n" };
+    for (const [p, t] of Object.entries(beside)) writeFileSync(join(dir, p), t);
+    writeFileSync(join(dir, "stray.txt"), "x");
+    await cd.catchUpDraft(root, SID, [...first.items, item(2, "A contact form.")]);
+    for (const [p, t] of Object.entries(beside)) assert.equal(readFileSync(join(dir, p), "utf8"), t, p);
+    assert.ok(!existsSync(join(dir, "stray.txt")), "the draft itself was made again");
+    assert.equal(cd.draftChangesOf(root, first.draft).length, 2);
+    assert.deepEqual(readdirSync(join(root, ".sova/spec/drafts")), [first.draft], "nothing left over beside it");
+  });
+
   test("a record id another conversation took in current meanwhile moves to a free slug", async () => {
     const root = seed("slug");
     const first = await cd.catchUpDraft(root, SID, [item(1, "Galleries per class.")]);

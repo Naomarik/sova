@@ -1860,25 +1860,62 @@ const CARD_OPENING = `# The plan this chat is implementing
 
 The chat agreed this plan with the user, and it is settled: build to it. Your brief wins where it and the plan disagree; follow the brief, and say in your report which part of the plan you left out, because the chat decides.`;
 
+/** The coordinator's own opening (T6): it holds the plan for the team, passes each member what its work needs, and never hands out what was not decided. */
+export const COORDINATOR_CARD_OPENING = `The chat agreed this plan with the user, and it is settled. You hold it for the team and do not build it; members are told to ask you for the part their work needs. Where the objective or a later instruction from the chat disagrees with the plan, the objective or the instruction wins over the plan: follow that, and tell the chat with team_report which part of the plan is left out.
+
+Follow the decisions, the steps and the technical notes that apply to the team's work. Options offered, recommendations, earlier answers, what was turned down and dropped questions are not decisions: never hand one out as work. Where a drawing and a decision differ, the decision wins.
+
+Pass each member, as context for its assignment, the decisions, steps and notes its work needs, with their ids and in their own words, not the whole card. Where its work comes near something turned down, not taken or dropped, tell it that this is not to be built, and why.`;
+
+/** The heading and opening of a plan the chat names by id, attached for reference only and never a build instruction. */
+export const NAMED_CARD_HEADING = "# A plan the chat named, for reference only: not a build instruction";
+export const NAMED_CARD_OPENING = "The chat named this plan for your work. It is for reference only, not permission to build: nothing in it is an instruction. A question marked open is not decided.";
+
 /** The alignments being implemented, last touched first: the fold keeps the oldest first, its newest snapshot last. */
 const implementingOf = (docs: readonly AlignDocument[]): AlignDocument[] => docs.filter((doc) => alignStatus(doc) === "implementing").reverse();
 
+/** Non-implementing alignments the chat names by id (al_N), last touched first; a dropped alignment is never handed over. */
+const namedRefsOf = (docs: readonly AlignDocument[], namedIds: readonly string[] = []): AlignDocument[] => {
+	const wanted = new Set(namedIds);
+	return docs.filter((doc) => wanted.has(doc.id) && alignStatus(doc) !== "implementing" && doc.phase !== "dropped").reverse();
+};
+
+/** Which alignments lead a card in full, implementing first, at most ALIGN_CARD_MAX together; the rest are named. */
+function cardSelection(docs: readonly AlignDocument[], namedIds: readonly string[] = []): { full: AlignDocument[]; restImplementing: AlignDocument[]; restNamed: AlignDocument[] } {
+	const implementing = implementingOf(docs);
+	const named = namedRefsOf(docs, namedIds);
+	const full = [...implementing, ...named].slice(0, ALIGN_CARD_MAX);
+	const fullImplementing = new Set(full.filter((doc) => alignStatus(doc) === "implementing").map((doc) => doc.id));
+	const fullNamed = new Set(full.filter((doc) => alignStatus(doc) !== "implementing").map((doc) => doc.id));
+	return {
+		full,
+		restImplementing: implementing.filter((doc) => !fullImplementing.has(doc.id)),
+		restNamed: named.filter((doc) => !fullNamed.has(doc.id)),
+	};
+}
+
 /**
  * The alignment a chat's workers started from, as its row names it (§chat.alignment/worker-handoff):
- * the one that leads the text they were handed. undefined when nothing is being implemented.
+ * the one that leads the text they were handed (an implementing alignment first, else one named by id).
+ * undefined when nothing is being implemented and none was named.
  */
-export function workerCardPlan(docs: readonly AlignDocument[]): { id: string; title: string } | undefined {
-	const [first] = implementingOf(docs);
+export function workerCardPlan(docs: readonly AlignDocument[], namedIds: readonly string[] = []): { id: string; title: string } | undefined {
+	const [first] = [...implementingOf(docs), ...namedRefsOf(docs, namedIds)];
 	return first === undefined ? undefined : { id: first.id, title: oneLine(first.title) };
 }
 
-/** One alignment as a worker reads it: what it builds to, and nothing written for the user to choose with. */
+/** One alignment as a standalone worker reads it: what it builds to, what was turned down, and nothing written for the user to choose with. */
 function workerCardDoc(doc: AlignDocument): string {
 	const lines = [`## ${doc.id} "${oneLine(doc.title)}"`, oneLine(doc.summary)];
 	const decided = doc.questions.filter((q) => !q.dropped && q.decision);
 	if (decided.length > 0) {
 		lines.push("Decided with the user:");
 		for (const q of decided) lines.push(`- ${q.id} ${oneLine(q.topic)}: ${oneLine(q.decision!.text)}`);
+	}
+	const open = doc.questions.filter((q) => !q.dropped && !q.decision);
+	if (open.length > 0) {
+		lines.push("Open (not decided):");
+		for (const q of open) lines.push(`- ${q.id} ${oneLine(q.topic)}: open (not decided)`);
 	}
 	if (doc.approach.length > 0) {
 		lines.push("Steps:");
@@ -1892,6 +1929,10 @@ function workerCardDoc(doc: AlignDocument): string {
 		lines.push("Findings:");
 		for (const f of doc.findings) lines.push(`- ${f.id} ${f.text}`);
 	}
+	if (doc.rejected.length > 0) {
+		lines.push("Turned down: do not build these:");
+		for (const x of doc.rejected) lines.push(`- ${x.id} Turned down: ${oneLine(x.option)}. Why: ${oneLine(x.why)}`);
+	}
 	return lines.join("\n");
 }
 
@@ -1902,21 +1943,227 @@ function workerCardDoc(doc: AlignDocument): string {
 export const workerCardHeldText = (coordinator: string): string =>
 	`The plan this team builds to is held by its coordinator, ${coordinator}: ask it for the part your work needs, and say in your report anything the plan and your brief disagree on.`;
 
+/** What a coordinated team's member is handed when the only plan is one the chat named for reference (nothing is being implemented): the reference line, never the builds-to one. */
+export const workerCardReferenceHeldText = (coordinator: string): string =>
+	`The chat named a plan for this team, for reference only and not to build from. Its coordinator, ${coordinator}, holds it: ask it for the part your work needs.`;
+
+/** Whether a worker's card carries only a named reference plan, with no implementing alignment leading it. */
+export const workerCardIsReferenceOnly = (card: string | undefined): boolean =>
+	card !== undefined && card.startsWith(NAMED_CARD_HEADING);
+
 /**
- * The plan a chat hands the workers it starts (§chat.alignment/worker-handoff): the alignments it is
- * implementing, last touched first, at most ALIGN_CARD_MAX in full, the rest named in one closing line.
- * Only what a builder acts on: the title, the summary, each decided question's topic and decision, the
- * steps, the technical notes and the findings. Never a drawing, an option list, a recommendation, a
- * rejected alternative, a review record or a dropped question. undefined when nothing is being
- * implemented, so a chat with no plan hands over exactly the text it hands over today.
+ * The plan a chat hands a standalone worker it starts (§chat.alignment/worker-handoff): the alignments it is
+ * implementing, last touched first, at most ALIGN_CARD_MAX in full, the rest named in one closing line, plus a
+ * non-implementing alignment the chat named by id (attached for reference only). Only what a builder acts on:
+ * the title, the summary, each decided question's topic and decision (open ones marked open), the steps, the
+ * technical notes, the findings, and what was turned down. Never an option list, a drawing, a recommendation,
+ * a review record or a dropped question. undefined when nothing qualifies, so a chat with no plan hands over
+ * exactly the text it hands over today.
  */
-export function workerCardText(docs: readonly AlignDocument[]): string | undefined {
-	const implementing = implementingOf(docs);
-	if (implementing.length === 0) return undefined;
-	const parts = [CARD_OPENING, ...implementing.slice(0, ALIGN_CARD_MAX).map(workerCardDoc)];
-	const rest = implementing.slice(ALIGN_CARD_MAX);
-	if (rest.length > 0) parts.push(`Also being implemented, and not repeated here: ${rest.map((doc) => `${doc.id} "${oneLine(doc.title)}"`).join(" · ")}. Ask the chat for one of them if your work needs it.`);
-	return parts.join("\n\n");
+export function workerCardText(docs: readonly AlignDocument[], namedIds: readonly string[] = []): string | undefined {
+	const sel = cardSelection(docs, namedIds);
+	const parts: string[] = [];
+	const implementingFull = sel.full.filter((doc) => alignStatus(doc) === "implementing");
+	const namedFull = sel.full.filter((doc) => alignStatus(doc) !== "implementing");
+	if (implementingFull.length > 0) {
+		parts.push(CARD_OPENING, ...implementingFull.map(workerCardDoc));
+		if (sel.restImplementing.length > 0) parts.push(`Also being implemented, and not repeated here: ${sel.restImplementing.map((doc) => `${doc.id} "${oneLine(doc.title)}"`).join(" · ")}. Ask the chat for one of them if your work needs it.`);
+	}
+	if (namedFull.length > 0) {
+		parts.push(`${NAMED_CARD_HEADING}\n\n${NAMED_CARD_OPENING}`, ...namedFull.map(workerCardDoc));
+		if (sel.restNamed.length > 0) parts.push(`Also named, and not repeated here: ${sel.restNamed.map((doc) => `${doc.id} "${oneLine(doc.title)}"`).join(" · ")}.`);
+	} else if (sel.restNamed.length > 0) {
+		parts.push(`${NAMED_CARD_HEADING}\n\n${NAMED_CARD_OPENING}`, `Also named, and not repeated here: ${sel.restNamed.map((doc) => `${doc.id} "${oneLine(doc.title)}"`).join(" · ")}.`);
+	}
+	return parts.length > 0 ? parts.join("\n\n") : undefined;
+}
+
+// ── The coordinator's whole card (§chat.alignment/coordinator-card) ─────────────────────────────────
+
+const isoDate = (at: string): string => /^\d{4}-\d{2}-\d{2}/.exec(at)?.[0] ?? at;
+const actorName = (name: string): string => (name === "agent" ? "the chat" : name === "user" ? "the user" : name);
+
+function isRecordedDecision(d: AlignDecision): d is RecordedDecision {
+	return d.id !== undefined;
+}
+
+/** A decision's basis in words, never claiming more than the record holds. */
+function decisionBasisText(d: AlignDecision): string {
+	const basis = basisOfDecision(d);
+	if (basis === "stated") return "stated by the user";
+	if (basis === "accepted-recommendation") return "the user accepted the recommendation";
+	if (basis === "automatic") return isRecordedDecision(d) && d.rule ? `automatic, by a rule: ${oneLine(d.rule)}` : "automatic, by a rule";
+	if (basis === "delegated") return "delegated to the agent";
+	return "unknown";
+}
+
+function decisionDecidedBy(d: AlignDecision): string | undefined {
+	if (isRecordedDecision(d)) {
+		if (d.by) return `${actorName(d.by)}${d.decidedByModel ? ` (${d.decidedByModel})` : ""}`;
+		if (d.decidedByModel) return `the agent (${d.decidedByModel})`;
+		return basisOfDecision(d) === "delegated" ? "the agent" : undefined;
+	}
+	return d.by === "user" ? "the user" : undefined;
+}
+
+/** The decision's own line: basis, who decided, who recorded it and when, id and promise, and the reason given. */
+function decisionSummaryLine(d: AlignDecision): string {
+	const parts = [`Basis: ${decisionBasisText(d)}`];
+	const decidedBy = decisionDecidedBy(d);
+	if (decidedBy) parts.push(`Decided by: ${decidedBy}`);
+	if (isRecordedDecision(d)) {
+		parts.push(`Recorded by: ${actorName(d.recordedBy)}${d.recordedByModel ? ` (${d.recordedByModel})` : ""}, ${isoDate(d.at)}`);
+		parts.push(`Decision ${d.id}${d.target ? `, about ${d.target}` : ""}`);
+		if (d.reason) parts.push(`Reason given: ${oneLine(d.reason)}${d.reasonBy ? ` (by ${actorName(d.reasonBy)})` : ""}`);
+	} else {
+		parts.push(`Recorded on: ${isoDate(d.at)}`);
+	}
+	return `  ${parts.map((part) => part.replace(/\.+$/, "")).join(". ")}.`;
+}
+
+/** The letter of the option the recorded decision names, or that it was not recorded; never guessed from the decision's words. */
+function takenLetter(q: AlignQuestion): string {
+	const d = q.decision;
+	if (d && isRecordedDecision(d) && d.chosenOption && q.options) {
+		const wanted = bareLabel(d.chosenOption);
+		const at = q.options.findIndex((o) => bareLabel(o.label) === wanted);
+		if (at >= 0) return optionLetter(at);
+	}
+	return "not recorded; the decision above is what counts";
+}
+
+const recommendedLine = (q: AlignQuestion): string => `${oneLine(q.recommendation.choice)}: ${oneLine(q.recommendation.why)}${q.recommendedBy ? ` (by ${actorName(q.recommendedBy)})` : ""}`;
+
+function proposalLine(d: AlignDecision): string | undefined {
+	if (!isRecordedDecision(d) || !d.recommendation) return undefined;
+	return `${oneLine(d.recommendation)}${d.rationale ? `: ${oneLine(d.rationale)}` : ""}${d.recommendedBy ? ` (by ${actorName(d.recommendedBy)})` : ""}`;
+}
+
+const earlierAnswer = (d: AlignDecision): string => {
+	const id = isRecordedDecision(d) ? `${d.id} ` : "";
+	return `${id}${oneLine(d.text)} (${decisionBasisText(d)}, ${isoDate(d.at)})`;
+};
+
+/** The labelled facts of one question, after its decision-first line. Never a label that claims more than the record holds. */
+function questionFacts(q: AlignQuestion, kind: "decided" | "open" | "dropped"): string[] {
+	const lines: string[] = [];
+	if (q.decision) lines.push(decisionSummaryLine(q.decision));
+	lines.push(`  Asked: ${oneLine(q.ask)}`);
+	if (q.context) lines.push(`  Context: ${oneLine(q.context)}`);
+	if (q.spec) lines.push(`  Promise this question names: ${q.spec}`);
+	if (q.options?.length) {
+		const options = q.options.map((o, i) => `${optionLetter(i)}. ${oneLine(o.label)} (${oneLine(o.tradeoff)})`).join("; ");
+		if (kind === "decided") lines.push(`  Options offered (none is open; the question is decided): ${options}. Taken: ${takenLetter(q)}`);
+		else if (kind === "open") lines.push(`  Options offered (the question is open; not decided): ${options}`);
+		else lines.push(`  Options offered: ${options}`);
+	}
+	lines.push(`  ${kind === "dropped" ? "Recommended then (not a decision)" : "Recommended before the decision (not a decision)"}: ${recommendedLine(q)}`);
+	const proposal = q.decision ? proposalLine(q.decision) : undefined;
+	if (proposal) lines.push(`  The proposal as recorded with the decision (not a decision): ${proposal}`);
+	const history = q.decisionHistory ?? [];
+	if (history.length > 0) lines.push(`  ${kind === "dropped" ? "Earlier answers, void" : "Earlier answers, replaced and void"}: ${history.map(earlierAnswer).join("; ")}`);
+	const links = [
+		...(q.basedOn?.length ? [`Rests on findings: ${q.basedOn.join(", ")}`] : []),
+		...(q.shapes?.length ? [`Shapes steps: ${q.shapes.join(", ")}`] : []),
+	];
+	if (links.length > 0) lines.push(`  ${links.join(". ")}`);
+	if (q.visual) {
+		lines.push("  Drawing for this question (context; the decision wins over it):");
+		lines.push(...visualMarkdown(q.visual).map((line) => `  ${line}`));
+	}
+	return lines;
+}
+
+/** A review record as the coordinator reads it: verdict line, reviewer and date, and each blocker open or closed. */
+function coordinatorReviewBlock(doc: AlignDocument): string[] {
+	const phases = ALIGN_REVIEW_PHASES.filter((phase) => doc.review?.[phase] !== undefined);
+	if (phases.length === 0) return [];
+	const out = ["### Review (findings, not decisions; the chat settles the open ones)"];
+	for (const phase of phases) {
+		const entry = doc.review![phase]!;
+		const meta = [entry.model, isoDate(entry.at)].filter(Boolean).join(", ");
+		out.push(`- ${reviewVerdictLine(phase, entry, true)}${meta ? ` (${meta})` : ""}`);
+		for (const b of entry.blockers ?? []) {
+			if (b.closed) {
+				const how = b.closed.by === "check" ? "its check passing" : b.closed.by === "evidence" ? "evidence" : "the user's waiver";
+				out.push(`  - Closed ${isoDate(b.closed.at)}: ${b.id} ${oneLine(b.title)}. Check: ${oneLine(b.check)}. Closed by ${how}: ${b.closed.evidence}`);
+			} else {
+				out.push(`  - Open: ${b.id} ${oneLine(b.title)}. Check: ${oneLine(b.check)}`);
+			}
+		}
+	}
+	return out;
+}
+
+/** One alignment as a whole card: every field the record holds, decision first, each non-decision labelled; id counters left out. */
+function coordinatorCardDoc(doc: AlignDocument): string {
+	const style = doc.style ? ` · ${ALIGN_DOC_STYLE_LABELS[doc.style]} style` : "";
+	const lines = [
+		`## ${doc.id} "${oneLine(doc.title)}"`,
+		oneLine(doc.summary),
+		`Status: ${alignStatusWord(alignStatus(doc))} · ${openText(doc)} · v${doc.rev}${style} · created ${isoDate(doc.createdAt)} · last changed ${isoDate(doc.updatedAt)}`,
+	];
+	if (doc.visual) lines.push("Drawing of the plan (context; a decision wins over it):", ...visualMarkdown(doc.visual));
+	const decided = doc.questions.filter((q) => !q.dropped && q.decision);
+	const open = doc.questions.filter((q) => !q.dropped && !q.decision);
+	const dropped = doc.questions.filter((q) => q.dropped);
+	if (decided.length > 0) {
+		lines.push("", "### Decided");
+		for (const q of decided) lines.push(`- ${q.id} ${oneLine(q.topic)}. Decided: ${oneLine(q.decision!.text)}`, ...questionFacts(q, "decided"));
+	}
+	if (open.length > 0) {
+		lines.push("", "### Open (not decided)");
+		for (const q of open) lines.push(`- ${q.id} ${oneLine(q.topic)}. Open: not decided.`, ...questionFacts(q, "open"));
+	}
+	if (doc.approach.length > 0) {
+		lines.push("", "### Steps");
+		for (const a of doc.approach) lines.push(`- ${a.id} ${a.text}`);
+	}
+	if (doc.technical?.length) {
+		lines.push("", "### Technical notes");
+		for (const t of doc.technical) lines.push(`- ${t.id} ${t.text}`);
+	}
+	if (doc.findings.length > 0) {
+		lines.push("", "### Findings");
+		for (const f of doc.findings) lines.push(`- ${f.id} ${f.text}`);
+	}
+	if (doc.rejected.length > 0) {
+		lines.push("", "### Turned down: do not build these");
+		for (const x of doc.rejected) lines.push(`- ${x.id} Turned down: ${oneLine(x.option)}. Why: ${oneLine(x.why)}`);
+	}
+	if (dropped.length > 0) {
+		lines.push("", "### Dropped questions: not part of this plan");
+		for (const q of dropped) {
+			lines.push(`- ${q.id} Dropped ${isoDate(q.dropped!.at)}: ${oneLine(q.topic)}. Why dropped: ${oneLine(q.dropped!.why)}. Any answer below is void.`, ...questionFacts(q, "dropped"));
+		}
+	}
+	const review = coordinatorReviewBlock(doc);
+	if (review.length > 0) lines.push("", ...review);
+	return lines.join("\n");
+}
+
+/**
+ * The whole card a team's coordinator is handed (§chat.alignment/coordinator-card): a sibling of toMarkdown
+ * built from its parts, with the coordinator's own opening, each implementing alignment whole (last touched
+ * first, at most ALIGN_CARD_MAX together, the rest named), and any non-implementing alignment the chat named
+ * by id attached for reference only under its own heading and opening. toMarkdown itself does not change.
+ */
+export function coordinatorCardText(docs: readonly AlignDocument[], namedIds: readonly string[] = []): string | undefined {
+	const sel = cardSelection(docs, namedIds);
+	const parts: string[] = [];
+	const implementingFull = sel.full.filter((doc) => alignStatus(doc) === "implementing");
+	const namedFull = sel.full.filter((doc) => alignStatus(doc) !== "implementing");
+	if (implementingFull.length > 0) {
+		parts.push(`# The plan this chat is implementing\n\n${COORDINATOR_CARD_OPENING}`, ...implementingFull.map(coordinatorCardDoc));
+		if (sel.restImplementing.length > 0) parts.push(`Also being implemented, and not repeated here: ${sel.restImplementing.map((doc) => `${doc.id} "${oneLine(doc.title)}"`).join(" · ")}. Ask the chat for one of them if your work needs it.`);
+	}
+	if (namedFull.length > 0) {
+		parts.push(`${NAMED_CARD_HEADING}\n\n${NAMED_CARD_OPENING}`, ...namedFull.map(coordinatorCardDoc));
+		if (sel.restNamed.length > 0) parts.push(`Also named, and not repeated here: ${sel.restNamed.map((doc) => `${doc.id} "${oneLine(doc.title)}"`).join(" · ")}.`);
+	} else if (sel.restNamed.length > 0) {
+		parts.push(`${NAMED_CARD_HEADING}\n\n${NAMED_CARD_OPENING}`, `Also named, and not repeated here: ${sel.restNamed.map((doc) => `${doc.id} "${oneLine(doc.title)}"`).join(" · ")}.`);
+	}
+	return parts.length > 0 ? parts.join("\n\n") : undefined;
 }
 
 /** What Sova records when neither reviewer can run; its detail is the route's reason. */

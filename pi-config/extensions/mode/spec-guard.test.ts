@@ -38,9 +38,13 @@ import {
 	parseRanked,
 	UNREAD_PREFIX,
 	PROCEDURE_HEAD,
+	AGREED_PROCEDURE_FILE,
+	AGREED_PROCEDURE_HEAD,
+	agreedProcedurePath,
 	procedurePath,
 	procedureToldIn,
 	readsProcedure,
+	touchesListedDraft,
 	workerFirst,
 	type CensusView,
 	type RankedView,
@@ -340,6 +344,7 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		git("add", "-A");
 		git("commit", "-qm", "base");
 		const writing = readFileSync(procedurePath(CORE), "utf8").trimEnd();
+		const agreed = `${AGREED_PROCEDURE_HEAD}; also at ${agreedProcedurePath(CORE)}):\n\n${readFileSync(join(CORE, "..", "AGREED.md"), "utf8").trimEnd()}`;
 		assert.equal(procedurePath(CORE), join(CORE, "..", "WRITING.md"), "the copy beside the trusted tools: $core/../WRITING.md");
 		let n = 0;
 		const edit = async (hook: CensusHook, toolName = "bash") => {
@@ -353,7 +358,7 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		put("README.md", "changed\n");
 		const first = await hook.after({ cwd: project, toolName: "bash", input: { command: "true" } });
 		assert.ok(first.text?.startsWith(DIGEST_TAG), "the census note itself is unchanged");
-		assert.equal(first.procedure, `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}`);
+		assert.equal(first.procedure, `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}\n\n${agreed}`, "a chat's: the writing procedure, then the agreed list's");
 		assert.ok(!first.text?.includes(PROCEDURE_HEAD), "never folded into the digest's own lines");
 		// Once per session: later notes don't repeat it.
 		const second = await edit(hook);
@@ -363,7 +368,8 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		hook.rearmProcedure();
 		const silent = await hook.after({ cwd: project, toolName: "bash", input: { command: "true" } });
 		assert.equal(silent.procedure, undefined, "a call with no note hands nothing over");
-		assert.ok((await edit(hook)).procedure?.startsWith(PROCEDURE_HEAD), "after a compaction, with the next note");
+		const rearmed = (await edit(hook)).procedure;
+		assert.ok(rearmed?.startsWith(PROCEDURE_HEAD) && rearmed.endsWith(agreed), "after a compaction, with the next note, both");
 
 		// The agent read it itself first: no hand-over. A read tool, or a shell command that prints it.
 		for (const [toolName, input] of [["read", { path: procedurePath(CORE) }], ["bash", { command: 'core=/a/core; cat "$core/../WRITING.md"' }]] as const) {
@@ -372,26 +378,43 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 			assert.deepEqual(await reader.after({ cwd: project, toolName, input }), {}, `${toolName}: the read itself is no note`);
 			const note = await edit(reader);
 			assert.ok(note.text?.startsWith(DIGEST_TAG));
-			assert.equal(note.procedure, undefined, `${toolName}: read first, never handed over`);
+			assert.equal(note.procedure, agreed, `${toolName}: read first, never handed over; the agreed list's, unread, still is`);
+			assert.equal((await edit(reader)).procedure, undefined, `${toolName}: and that once`);
 			// F4: read, then compacted, then a note: it is handed over again.
 			reader.rearmProcedure();
 			assert.ok((await edit(reader)).procedure?.includes(writing), `${toolName}: read before a compaction is not read after it`);
 		}
 
+		// It read only the agreed list's: the writing procedure alone. Both: nothing.
+		const other = new CensusHook({ core: () => CORE });
+		await other.prime(project);
+		await other.after({ cwd: project, toolName: "read", input: { path: agreedProcedurePath(CORE) } });
+		assert.equal((await edit(other)).procedure, `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}`);
+		const both = new CensusHook({ core: () => CORE });
+		await both.prime(project);
+		await both.after({ cwd: project, toolName: "bash", input: { command: 'cat "$core/../WRITING.md" "$core/../AGREED.md"' } });
+		assert.equal((await edit(both)).procedure, undefined);
+
 		// A reopened session whose history shows it told starts told; reset() alone starts untold.
 		const reopened = new CensusHook({ core: () => CORE });
-		reopened.reset(true);
+		reopened.reset(true, true);
 		await reopened.prime(project);
 		assert.equal((await edit(reopened)).procedure, undefined);
+		reopened.reset(true);
+		await reopened.prime(project);
+		assert.equal((await edit(reopened)).procedure, agreed, "a chat told only the writing procedure (before this file existed) gets the other");
 		reopened.reset();
 		await reopened.prime(project);
 		assert.ok((await edit(reopened)).procedure);
 
 		// An older install without the file: a one-line pointer, still once.
-		const missing: SpecIO = { ...localIO, readFile: (path) => (path.endsWith("WRITING.md") ? (() => { throw new Error("ENOENT"); })() : localIO.readFile(path)) };
+		const missing: SpecIO = { ...localIO, readFile: (path) => (/(WRITING|AGREED)\.md$/.test(path) ? (() => { throw new Error("ENOENT"); })() : localIO.readFile(path)) };
 		const older = new CensusHook({ io: missing, core: () => CORE });
 		await older.prime(project);
-		assert.equal((await edit(older)).procedure, `${PROCEDURE_HEAD}): before your next edit that changes behavior, read ${procedurePath(CORE)}.`);
+		assert.equal(
+			(await edit(older)).procedure,
+			`${PROCEDURE_HEAD}): before your next edit that changes behavior, read ${procedurePath(CORE)}.\n\n${AGREED_PROCEDURE_HEAD}): before your next edit that changes behavior, read ${agreedProcedurePath(CORE)}.`,
+		);
 		assert.equal((await edit(older)).procedure, undefined);
 
 		// A worker: its Workers section first.
@@ -401,8 +424,220 @@ test("the writing procedure: handed over whole with the first note of any kind, 
 		assert.ok(told.startsWith(`${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}; you are a worker, so its Workers section comes first):\n\n## Workers\n`), told.slice(0, 200));
 		assert.ok(told.includes("If you are a worker: a parent session started you"));
 		assert.equal(told.split("\n").filter((l) => l.startsWith("Before coding:")).length, 1, "the whole procedure still follows");
+		// Never the agreed list's: not with its own hand-over, not after it, not after a compaction.
+		assert.equal((await edit(worker)).procedure, undefined, "nothing left to hand a worker");
+		worker.rearmProcedure();
+		for (const text of [told, (await edit(worker)).procedure!]) assert.ok(text.startsWith(PROCEDURE_HEAD) && !text.includes(AGREED_PROCEDURE_HEAD));
 	} finally {
 		rmSync(project, { recursive: true, force: true });
+	}
+});
+
+test("a main chat's first touch of a draft holding an agreed list hands over WRITING.md and AGREED.md once, and a second touch gets nothing", async () => {
+	mkdirSync(scratchRoot, { recursive: true });
+	const project = mkdtempSync(join(scratchRoot, "spec-listed-"));
+	try {
+		const put = (rel: string, text: string) => {
+			mkdirSync(dirname(join(project, rel)), { recursive: true });
+			writeFileSync(join(project, rel), text);
+		};
+		const git = (...args: string[]) =>
+			assert.equal(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-C", project, ...args]).status, 0, `git ${args.join(" ")}`);
+		put(".sova/spec/manifest.json", JSON.stringify({ formatVersion: 1, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] }, boundary: { include: ["src"], exclude: [] }, claims: { "§app/shell": { kind: "surface", code: ["src/App.tsx"] } } }));
+		put(".sova/spec/claims/app/shell.md", "# §app/shell\n\nShell.\n");
+		put("src/App.tsx", "1\n");
+		put("README.md", "r\n");
+		put(".sova/spec/.gitignore", "/drafts/\n");
+		put(".sova/spec/drafts/feat/draft.json", "{}\n");
+		put(".sova/spec/drafts/feat/agreed.md", "- A1. You said (ab12cd34): \"x\".\n");
+		put(".sova/spec/drafts/feat/first-wording/claims/app/shell.md", "# §app/shell\n");
+		put(".sova/spec/drafts/feat/reports/check.md", "checked\n");
+		put(".sova/spec/drafts/plain/draft.json", "{}\n");
+		put(".sova/spec/drafts/plain/reports/check.md", "checked\n");
+		git("init", "-q", "-b", "master");
+		git("add", "-A");
+		git("commit", "-qm", "base");
+
+		const writing = readFileSync(procedurePath(CORE), "utf8").trimEnd();
+		const agreed = `${AGREED_PROCEDURE_HEAD}; also at ${agreedProcedurePath(CORE)}):\n\n${readFileSync(join(CORE, "..", "AGREED.md"), "utf8").trimEnd()}`;
+		const full = `${PROCEDURE_HEAD}; also at ${procedurePath(CORE)}):\n\n${writing}\n\n${agreed}`;
+		const tool = join(CORE, "sova-spec-draft.mjs");
+		const touch = (hook: CensusHook, toolName = "read", input: unknown = { path: ".sova/spec/drafts/feat/agreed.md" }, resultText?: string) =>
+			hook.after({ cwd: project, toolName, input, ...(resultText ? { resultText } : {}) });
+		const readOf = (path: string) => ({ path });
+
+		// Reading the draft's list: the writing procedure and AGREED.md, attached to that call's result; a second touch gets nothing.
+		let hook = new CensusHook({ core: () => CORE });
+		let r = await touch(hook);
+		assert.equal(r.procedure, full, "the pair, whole, on the first read of the list");
+		assert.equal(r.text, undefined, "no census note: the hand-over rides the call's result");
+		assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/reports/check.md")), {}, "second touch: nothing");
+		assert.deepEqual(await touch(hook, "bash", { command: "cat .sova/spec/drafts/feat/agreed.md" }), {}, "still nothing");
+
+		// Reading first-wording, listing reports, a shell read/list, each as a first touch.
+		for (const [toolName, input] of [
+			["read", readOf(".sova/spec/drafts/feat/first-wording/claims/app/shell.md")],
+			["read", readOf(join(project, ".sova/spec/drafts/feat/agreed.md"))],
+			["ls", { path: ".sova/spec/drafts/feat/reports" }],
+			["ls", { path: ".sova/spec/drafts" }],
+			["grep", { pattern: "A1", path: ".sova/spec/drafts/feat/reports" }],
+			["find", { pattern: "*.md", path: ".sova/spec/drafts/feat" }],
+			["bash", { command: `cat .sova/spec/drafts/feat/agreed.md` }],
+			["bash", { command: `ls .sova/spec/drafts/feat/reports` }],
+			["bash", { command: `cd ${project} && grep -n A1 .sova/spec/drafts/feat/agreed.md` }],
+			["spec", { op: "read", id: "§app/shell", draft: "feat" }],
+			["spec", { op: "read", id: "§app/shell", draft: "feat", root: project }],
+		] as [string, unknown][]) {
+			hook = new CensusHook({ core: () => CORE });
+			assert.equal((await touch(hook, toolName, input)).procedure, full, `${toolName} ${JSON.stringify(input)}: first touch hands it over`);
+			assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md")), {}, `${toolName}: the second touch gets nothing`);
+		}
+
+		// Ordinary shell calls that name the draft path only in their input text or its result text.
+		const textTouches: [string, string, string?][] = [
+			["bash", "for f in .sova/spec/drafts/feat/reports/*.md; do cat $f; done"],
+			["bash", "D=.sova/spec/drafts/feat; cat $D/agreed.md"],
+			["bash", `find .sova/spec -name "*.md"`, ".sova/spec/drafts/feat/agreed.md\n.sova/spec/drafts/plain/reports/check.md\n"],
+			["bash", "ls -R .sova", ".sova:\n\n.sova/spec:\ndrafts\n\n.sova/spec/drafts:\nfeat  plain\n\n.sova/spec/drafts/feat:\nagreed.md  draft.json\n"],
+		];
+		for (const [toolName, command, resultText] of textTouches) {
+			hook = new CensusHook({ core: () => CORE });
+			assert.equal((await touch(hook, toolName, { command }, resultText)).procedure, full, `${command}: first touch hands it over`);
+			assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md")), {}, `${command}: once`);
+		}
+
+		// Running the draft tool on the listed draft: status, check, reworded, evidence, decision, land, drafts.
+		const runs = [
+			`node "${tool}" status feat --root ${project} --json`,
+			`node "${tool}" check feat --root ${project} --json`,
+			`node "${tool}" diff feat --root ${project} --json`,
+			`node "${tool}" reworded feat --root ${project} --json`,
+			`node "${tool}" first-wording feat --root ${project} --json`,
+			`node "${tool}" evidence feat --id '§a/b' --by t --verification v --note --root ${project} --json`,
+			`node "${tool}" decision feat --id '§a/b' --decision '{}' --root ${project} --json`,
+			`node "${tool}" land --commit HEAD --by t --verification v --draft feat --root ${project} --json`,
+			`node "${tool}" drafts --root ${project} --json`,
+		];
+		for (const command of runs) {
+			hook = new CensusHook({ core: () => CORE });
+			assert.ok((await touch(hook, "bash", { command })).procedure?.startsWith(PROCEDURE_HEAD), command);
+			assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md")), {}, `${command}: once`);
+		}
+		// The draft tool through a variable path, as a chat runs its copy of the tools.
+		hook = new CensusHook({ core: () => CORE });
+		assert.ok((await touch(hook, "bash", { command: `d="${tool}"; node $d status feat --root . --json` })).procedure?.startsWith(PROCEDURE_HEAD), "a variable path runs the draft tool too");
+
+		// A draft without an agreed list hands nothing, and leaves the listed draft's first touch still to come.
+		hook = new CensusHook({ core: () => CORE });
+		assert.deepEqual(await touch(hook, "read", readOf(".sova/spec/drafts/plain/reports/check.md")), {}, "no agreed list: nothing");
+		assert.deepEqual(await touch(hook, "bash", { command: `node "${tool}" status plain --root ${project} --json` }), {}, "no agreed list via the draft tool: nothing");
+		assert.deepEqual(await touch(hook, "bash", { command: `node "${tool}" status nope --root ${project} --json` }), {}, "no such draft: nothing");
+		assert.equal((await touch(hook, "read", readOf(".sova/spec/drafts/feat/agreed.md"))).procedure, full, "the listed draft still gets its first touch later");
+
+		// A worker hands nothing over on a draft touch (its own procedure comes with its first census note).
+		hook = new CensusHook({ core: () => CORE, worker: true });
+		assert.deepEqual(await touch(hook), {}, "worker read: nothing");
+		assert.deepEqual(await touch(hook, "bash", { command: `node "${tool}" status feat --root ${project} --json` }), {}, "worker draft tool: nothing");
+
+		// Already read AGREED.md: the draft touch gets nothing. Already read WRITING.md alone: only AGREED.md follows.
+		hook = new CensusHook({ core: () => CORE });
+		assert.deepEqual(await touch(hook, "read", readOf(agreedProcedurePath(CORE))), {}, "reading AGREED.md itself is no note");
+		assert.deepEqual(await touch(hook), {}, "already read AGREED.md: the draft touch gets nothing");
+		hook = new CensusHook({ core: () => CORE });
+		await touch(hook, "read", readOf(procedurePath(CORE)));
+		assert.equal((await touch(hook)).procedure, agreed, "read WRITING.md itself: the unread AGREED.md still follows");
+
+		// A compaction re-arms it: the next draft touch hands it over again.
+		hook = new CensusHook({ core: () => CORE });
+		assert.equal((await touch(hook)).procedure, full);
+		assert.deepEqual(await touch(hook), {}, "said once before compaction");
+		hook.rearmProcedure();
+		assert.equal((await touch(hook)).procedure, full, "again after a compaction");
+
+		// End review off: the agreed list's hand-over carries its notice.
+		hook = new CensusHook({ core: () => CORE, endReview: () => false });
+		const off = (await touch(hook)).procedure!;
+		assert.ok(off.includes("End review is off on this computer: do not run the end check and do not show a differences card"), off);
+		assert.ok(off.includes(AGREED_PROCEDURE_HEAD), "AGREED.md still follows the notice");
+
+		// A census hand-over already made: no draft touch second hand-over.
+		hook = new CensusHook({ core: () => CORE });
+		await hook.prime(project);
+		put("README.md", "changed\n");
+		assert.equal((await hook.after({ cwd: project, toolName: "bash", input: { command: "true" } })).procedure, full);
+		assert.deepEqual(await touch(hook), {}, "already handed over with the census note");
+
+		// A plain draft path in the input or result text: naming one by accident (echo) counts as one early hand-over.
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "bash", input: { command: `echo .sova/spec/drafts/feat/agreed.md` } }), true);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "bash", input: { command: "find .sova/spec -name '*.md'" }, resultText: ".sova/spec/drafts/feat/agreed.md\n" }), true);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "bash", input: { command: "true" }, resultText: ".sova/spec/drafts/plain/reports/check.md\n" }), false, "a draft without an agreed list: nothing");
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: "src/App.tsx" } }), false);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: ".sova/spec/drafts/plain/reports/check.md" } }), false);
+		assert.equal(await touchesListedDraft({ cwd: project, toolName: "read", input: { path: ".sova/spec/drafts/feat/agreed.md" } }), true);
+	} finally {
+		rmSync(project, { recursive: true, force: true });
+	}
+});
+
+test("a takeover chat outside a worktree hands over on a relative draft path in input or result text; the call's folders and tracked worktrees are bases", async () => {
+	mkdirSync(scratchRoot, { recursive: true });
+	const root = mkdtempSync(join(scratchRoot, "spec-bases-"));
+	const main = join(root, "main");
+	const wt = join(root, "wt");
+	const wt2 = join(root, "wt2");
+	try {
+		const put = (at: string, rel: string, text: string) => {
+			mkdirSync(dirname(join(at, rel)), { recursive: true });
+			writeFileSync(join(at, rel), text);
+		};
+		const git = (at: string, ...args: string[]) =>
+			assert.equal(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-C", at, ...args]).status, 0, args.join(" "));
+		put(main, "README.md", "r\n");
+		git(main, "init", "-q", "-b", "master");
+		git(main, "add", "-A");
+		git(main, "commit", "-qm", "base");
+		git(main, "worktree", "add", "-q", "-b", "feat", wt);
+		git(main, "worktree", "add", "-q", "-b", "other", wt2);
+		put(wt, ".sova/spec/drafts/spec-agreed/agreed.md", "- A1. You said (ab12cd34): \"x\".\n");
+		put(main, ".sova/spec/drafts/spec-agreed/draft.json", "{}\n");
+		put(wt2, ".sova/spec/drafts/plain/draft.json", "{}\n");
+
+		const call = (command: string, opts: { resultText?: string; worktreePaths?: string[] } = {}) =>
+			touchesListedDraft({ cwd: main, toolName: "bash", input: { command }, ...opts });
+		const firstThree: [string, string][] = [
+			[`cd ${wt} && cat .sova/spec/drafts/spec-agreed/agreed.md`, ""],
+			[`cd ${wt} && find .sova/spec/drafts -name agreed.md`, ".sova/spec/drafts/spec-agreed/agreed.md\n"],
+			[`git -C ${wt} status --short --ignored`, "?? .sova/spec/drafts/spec-agreed/agreed.md\n"],
+		];
+		for (const [command, resultText] of firstThree) {
+			assert.equal(await call(command, { resultText }), true, `without tracked worktrees: ${command}`);
+			assert.equal(await call(command, { resultText, worktreePaths: [wt] }), true, `with tracked worktrees: ${command}`);
+		}
+		const variable = `W="${wt}"; cd "$W"; ls .sova/spec/drafts/spec-agreed`;
+		assert.equal(await call(variable), false, "the variable form needs the tracked worktree");
+		assert.equal(await call(variable, { worktreePaths: [wt] }), true, "the variable form resolves against the tracked worktree");
+
+		// Two trees where the same draft exists and only the worktree's holds agreed.md; a second worktree holds neither.
+		assert.equal(await call(`git -C ${wt} status --short --ignored`, { resultText: "?? .sova/spec/drafts/spec-agreed/agreed.md\n", worktreePaths: [wt2, wt] }), true, "the listed tree is checked after unlisted ones");
+		assert.equal(await call(`git -C ${wt2} status --short --ignored`, { resultText: "?? .sova/spec/drafts/plain/draft.json\n", worktreePaths: [wt2, wt] }), false, "a draft without an agreed list: nothing");
+		assert.equal(await touchesListedDraft({ cwd: main, toolName: "read", input: { path: ".sova/spec/drafts/spec-agreed/agreed.md" }, worktreePaths: [wt] }), true, "a relative read path under the tracked worktree");
+
+		// Repeated names are deduplicated before any file is looked at; unique names are capped.
+		const repeated = Array.from({ length: 20_000 }, () => ".sova/spec/drafts/plain").join(" ");
+		let exists = 0;
+		const counting: SpecIO = { ...localIO, exists: (p) => (exists++, localIO.exists(p)) };
+		const started = Date.now();
+		assert.equal(await touchesListedDraft({ cwd: main, toolName: "bash", input: { command: `echo ${repeated}` }, worktreePaths: [wt] }, counting), false);
+		const elapsed = Date.now() - started;
+		assert.ok(exists <= 2, `deduplicated: ${exists} exists calls`);
+		assert.ok(elapsed < 2000, `bounded cost: ${elapsed} ms`);
+		let manyExists = 0;
+		const countingMany: SpecIO = { ...localIO, exists: (p) => (manyExists++, localIO.exists(p)) };
+		const many = Array.from({ length: 500 }, (_, i) => `.sova/spec/drafts/plain${i}`).join(" ");
+		assert.equal(await touchesListedDraft({ cwd: main, toolName: "bash", input: { command: `echo ${many}` }, worktreePaths: [wt] }, countingMany), false);
+		assert.ok(manyExists <= 128, `capped unique names: ${manyExists} exists calls`);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
 	}
 });
 
@@ -417,12 +652,19 @@ test("readsProcedure, workerFirst and procedureToldIn: a self-read, a worker's o
 	assert.ok(!readsProcedure("edit", { path: "/p/WRITING.md" }), "an edit is no read");
 	assert.equal(workerFirst("# T\n\nA.\n\n## Workers\n\nW.\n"), "## Workers\n\nW.\n\n# T\n\nA.");
 	assert.equal(workerFirst("# T\n\nA."), "# T\n\nA.", "no Workers section: as it is");
+	// The agreed list's file, by name: neither stands for the other.
+	assert.ok(readsProcedure("read", { path: "/a/spec/AGREED.md" }, AGREED_PROCEDURE_FILE));
+	assert.ok(!readsProcedure("read", { path: "/a/spec/WRITING.md" }, AGREED_PROCEDURE_FILE));
+	assert.ok(!readsProcedure("read", { path: "/a/spec/AGREED.md" }));
 	const result = (text: string) => ({ type: "message", message: { role: "toolResult", content: [{ type: "text", text }] } });
 	const call = (name: string, args: object) => ({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", name, arguments: args }] } });
 	assert.equal(procedureToldIn([]), false);
 	assert.equal(procedureToldIn([result(`out\n${DIGEST_TAG} x\n\n${PROCEDURE_HEAD}; also at /c/../WRITING.md):\n\nbody`)]), true, "handed over in a tool result");
 	assert.equal(procedureToldIn([call("read", { path: "/a/spec/WRITING.md" })]), true, "read by the agent");
 	assert.equal(procedureToldIn([result(`${PROCEDURE_HEAD}; …`), { type: "compaction" }]), false, "a compaction starts afresh");
+	assert.equal(procedureToldIn([result(`${PROCEDURE_HEAD}; …`)], AGREED_PROCEDURE_FILE), false);
+	assert.equal(procedureToldIn([result(`${AGREED_PROCEDURE_HEAD}; …`)], AGREED_PROCEDURE_FILE), true);
+	assert.equal(procedureToldIn([call("read", { path: "/a/spec/AGREED.md" }), { type: "compaction" }], AGREED_PROCEDURE_FILE), false);
 	assert.equal(procedureToldIn([{ type: "compaction" }, call("bash", { command: "cat x/WRITING.md" })]), true);
 	assert.equal(procedureToldIn([{ type: "message", message: { role: "user", content: [{ type: "text", text: PROCEDURE_HEAD }] } }]), false, "only a tool result counts, never a user's words");
 });

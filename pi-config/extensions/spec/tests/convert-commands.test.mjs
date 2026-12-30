@@ -114,6 +114,12 @@ describe("Sova's real spec answers the same before and after the cutover", { ski
       // The label-spot marks a promise's line carries (§tools.spec/kept-check, §tools.spec/freshness) are additive too:
       // a tool that predates them prints none, and between two of this branch's they are compared.
       if (!JSON.stringify(a).includes('"marks"')) b = withoutMarks(b);
+      // The agreed stamp's older-than-text mark (§tools.spec/agreed-promotion) is additive likewise: a tool that
+      // predates it prints no `older`, and between two of this branch's it is compared.
+      if (crossVersion && !JSON.stringify(a).includes('"older"')) {
+        const withoutOlder = (v) => JSON.parse(JSON.stringify(v), (k, x) => (k === "older" ? undefined : x));
+        b = withoutOlder(b);
+      }
       // The notice now names decisions and test names. Accept only this exact wording change across versions.
       if (crossVersion && args[0] === "where" &&
           a.topicNotice === "A topic row is a ranked match of the query's words in the claim's text, never proof of what the claim covers: read it to judge." &&

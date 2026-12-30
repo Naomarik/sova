@@ -1,5 +1,6 @@
-import { cpSync, existsSync, mkdirSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
+import { carryDraftFolder } from "../pi-config/extensions/worktrees/draft-files.ts";
 import { type Git, runGit } from "../pi-config/extensions/worktrees/git.ts";
 
 /**
@@ -33,7 +34,8 @@ export function carryDraft(root: string, into: string, name: string): boolean {
   const to = join(draftsOf(into), name);
   if (!existsSync(join(from, "draft.json")) || existsSync(to)) return false;
   mkdirSync(draftsOf(into), { recursive: true });
-  cpSync(from, to, { recursive: true, errorOnExist: true, force: false, verbatimSymlinks: true });
+  // An agreed list, first wording or reports beside it go along; one that can't be copied stops nothing.
+  carryDraftFolder(from, to, { verbatimSymlinks: true });
   return true;
 }
 

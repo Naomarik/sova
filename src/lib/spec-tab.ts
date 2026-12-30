@@ -370,7 +370,7 @@ export interface SpecChange {
 /** What the records date for one promise, oldest first, undated last: its agreement, each decision and what it replaced, its check. */
 export function changesOf(p: SpecPromise, decisions: readonly SpecDecision[], /** False: its check wasn't read, so no check is dated here. */ checkRead = true): SpecChange[] {
   const out: SpecChange[] = [];
-  if (p.agreed) out.push({ at: p.agreed.at, text: `Agreed by ${p.agreed.by}.` });
+  if (p.agreed) out.push({ at: p.agreed.at, text: `Agreed by ${p.agreed.by}${p.agreed.older ? ", older than the text" : ""}.` });
   for (const d of decisions) out.push({ at: d.at, text: d.supersedes ? "A decision replaced an earlier one." : "A decision was recorded.", outside: !d.inPeriod });
   if (checkRead && p.check.at) out.push({ at: p.check.at, text: p.check.by ? `Checked by ${p.check.by}.` : "Checked." });
   const t = (c: SpecChange) => (c.at ? Date.parse(c.at) : NaN);

@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { draftOfficial } from "../../pi-config/extensions/spec/core/official.mjs";
-import { draftSpecHash, landedReceiptOf, receiptStoreOf, storedDraftJson, storedReceipts, storeLandedReceipt, withDraftsLock, writeLandedReceipt } from "../spec-drafts-state";
+import { copyDraftParts } from "../../pi-config/extensions/worktrees/draft-files.ts";
+import { draftNamesIn, draftSpecHash, landedReceiptOf, receiptStoreOf, storedDraftJson, storedReceipts, storeLandedReceipt, withDraftsLock, writeLandedReceipt } from "../spec-drafts-state";
 import { type Git, isAncestor } from "./guard";
 
 /** The run folder's record of what its docs step made official: the spec commit and, per draft, its hash as landed
@@ -68,10 +69,12 @@ export async function recordLandedDrafts(o: { git: Git; root: string; runDir: st
   return wrote;
 }
 
-/** A branch folder's draft copied for a run (the approval's snapshot, a dry run): whole, with what the receipt store
+/** A branch folder's draft copied for a run (the approval's snapshot, a dry run): its own files alone
+ *  (draft-files.ts; an agreed list or first wording beside it stays out), with what the receipt store
  *  keeps for it written into the copy's draft.json, so the spec tool in the merge copy sees what already landed. */
 export function copyDraftForRun(from: string, to: string): void {
-  cpSync(from, to, { recursive: true });
+  copyDraftParts(from, to);
+  if (!existsSync(to)) return;
   if (!storedReceipts(receiptStoreOf(from)).drafts[basename(from)]) return;
   const d = storedDraftJson(from);
   if (d) writeFileSync(join(to, "draft.json"), JSON.stringify(d, null, 2) + "\n");
@@ -98,13 +101,7 @@ export async function backfillLandedDrafts(o: { worktree: string; commit: string
   if (!commit) throw new Error(`${o.commit} is not a commit in ${o.worktree}`);
   if (g(["merge-base", "--is-ancestor", commit, `refs/heads/${o.target}`]).status !== 0) throw new Error(`${commit.slice(0, 9)} is not on ${o.target}`);
   const draftsDir = join(o.worktree, ".sova", "spec", "drafts");
-  const all = (() => {
-    try {
-      return readdirSync(draftsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort();
-    } catch {
-      return [];
-    }
-  })();
+  const all = draftNamesIn(o.worktree) ?? [];
   const names = o.names?.length ? o.names : all;
   for (const n of names) if (!all.includes(n)) throw new Error(`no draft ${n} in ${draftsDir}`);
   const tmp = mkdtempSync(join(tmpdir(), "sova-landed-spec-"));

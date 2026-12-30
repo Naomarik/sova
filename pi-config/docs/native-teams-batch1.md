@@ -81,7 +81,7 @@ before in-memory commit, all inside `spawnBatch.beforeCommit`, so failed batches
 `createEntry` / `addEntry` / `commitCreate` / `commitAdd` / `find` (exact IDs never fall back to names) /
 `recordAction` / `settleAction` / `recordEviction` / `teamOf` / `views(observe)` / `clear`. Bounds:
 16 session teams, 16 history teams, 24 members/team (committed + pending), 50 actions/team,
-64-char labels, 4000-char objective, 32 owned paths of 512 chars. `prepare*` APIs return reservations with
+64-char labels, an objective with no length limit, 32 owned paths of 512 chars. `prepare*` APIs return reservations with
 `release()` (called in `finally` by the tools) covering the async validate→commit gap against concurrent
 duplicate names/roles; consumed IDs are never handed out again within the session. `views()` returns
 detached copies with per-member `available`/`availability` (`retained` | `pruned` | `previous-session`),

@@ -1507,9 +1507,330 @@ hashes are not on master; they are listed only to map old references.
     output and was repeated without tuning. Unlike the final dev run, the held-out run preceded
     the fix that lets `where` find test names recorded only in check data.
 
+### 2026-12-23
+
+**Spec mode keeps what the user agreed** (branch `feat/spec-agreed`, alignment al_1; not on master yet).
+
+- Goal: 1 (decide what we build before we build it) and 4 (code and spec agree after building). A chat lists what
+  the user decided, each line with the message it came from, builds against it, and shows each difference
+  before it calls the work done. Constraint 1 holds for the texts and the tools, which name no project; the hand-out to
+  workers and the lookup of cited messages read Sova's and pi's own files. Constraint 5: the three things kept
+  beside a draft never land, and nobody keeps them up to date.
+- Changed:
+  - `AGREED.md` (new, chats only, its 1,200-word cap): the list, the first wording, the division, the check, the card
+    of differences. `WRITING.md` names it and drops a few words to stay under its cap (1,290 of 1,290).
+  - `mode/prompt.ts`: `SPEC_AGREED_PARAGRAPH` (148 words, cap 150) after a chat's spec block; never a worker's, nor where
+    the chat's tools run on another machine. `spec-mode.md` is unchanged.
+  - `mode/spec-guard.ts`: a chat's hand-over is `WRITING.md`, then `AGREED.md`, tracked apart; a compaction re-arms both.
+  - `core/sova-spec-draft.mjs`: `first-wording NAME [--write]` saves the promises as first written, once, and keeps
+    the list and that copy out of Git with an untracked `.gitignore` in the draft's folder; `reworded NAME` compares them
+    with the draft now and shows the real message behind each agreed line (`core/agreed.mjs`, `core/replies.mjs`,
+    new). It also gives the user's messages no line cites: the chat's first message and the newest 40, saying how many
+    it left out between, also before there is a list (the chat is then the one `SPEC_AGREE_SOURCE` names).
+    `first-wording --write` prints the list with one sentence: show it to the user before any code. A folder that holds only these files is no draft to any command (`core/layout.mjs` `onlyKeptBeside`).
+  - `subagents/agreed-handout.ts`, `mode/agreed-watch.ts` (new): Sova hands each spec worker the list and its
+    promises, word for word, and tells a worker with a census when they change. A team that builds from a list is always
+    briefed by its coordinator, whatever the Team briefing setting is; the setting's hint says so.
+  - `worktrees/draft-files.ts` (new): what counts as a draft's own files. Landing, readiness and the merge queue read
+    and copy only those, and no copy or restore of a draft loses the rest. Rebuilding a conversation's draft used to
+    delete its whole folder; it now keeps them too.
+  - `DRAFTS.md`, `README.md`, `core/README.md`, `MODE.md`, `.sova/spec/USAGE.md`, the site's Spec and Teams pages.
+- The user may ignore the card of differences and land. The chat marks the branch done once the check has run and the
+  card is shown, or it has said why it couldn't check; it doesn't wait for the answers, and the mark's line says
+  how many are missing, when some are. Until a difference is answered, its promise says what was built and, in one sentence, what was
+  agreed and that the user hasn't answered; it is never recorded as accepted, and the question stays open on the card.
+  (The first build, 1bb104b31, waited for the answers and kept the agreed wording alone.) Sova shows
+  that line as "Checked; {n} differences not settled", without the "Not checked: " it puts before a line that doesn't
+  start with "checked;". What Land allows is unchanged. `WRITING.md` now lets a promise be updated for a difference
+  shown to the user as well as for an approved change, and says never to weaken one silently. The description of Sova's `spec_review`
+  tool says the same; it is the one text given to a chat that also changes with spec off, since the tool is offered then too.
+- The first run with a real model (DeepSeek V4.1 Flash), on the first build (1bb104b31), found three faults:
+  - The list left out the user's opening request, and `reworded` didn't show it: it gave only messages from the first
+    cited one on, and none before there was a list. It now gives earlier ones too, and `AGREED.md` starts the list with
+    the request and each point the user said mattered.
+  - The user handed the remaining choices back ("the rest is up to you"), and the list gained six "You accepted" lines
+    for them. The likely cause: align's instructions let a go-ahead take the chat's recommendations, so the chat ran
+    `accept` on those six questions. `AGREED.md` now says that handing a choice back accepts nothing: those choices are
+    Left to us, and the chat runs `decide` on them as `delegated`, never `accept` or `accept_all`; "your recs" accepts
+    what was shown. Align's own text is unchanged; changing it is a possible follow-up.
+  - The chat didn't show the user the list in a message before code. `first-wording --write` now prints it and says to.
+  - No model has run the changed texts and commands yet, so whether the fixes work is open.
+- Limits:
+  - Everything asked of a chat or a worker is instruction, and nothing enforces it.
+  - Where a project keeps drafts in Git, the list counts as an uncommitted file until `first-wording --write` has run,
+    and still does where the draft's folder already has an ignore file that doesn't cover it.
+  - A coordinator whose members' work trees hold two differing copies of one draft isn't told of a later change to the second.
+- §: 34, by `sova-spec.mjs foreign --base 7fa24482a --spec .sova/spec/drafts/spec-agreed/spec` on the draft.
+  - Created: +§tools/spec-agreed, +§tools.spec-agreed/check, +§tools.spec-agreed/differences-card,
+    +§tools.spec-agreed/division, +§tools.spec-agreed/every-spec-chat, +§tools.spec-agreed/first-wording,
+    +§tools.spec-agreed/handout, +§tools.spec-agreed/list, +§tools.spec-agreed/never-lands,
+    +§tools.spec-agreed/reports, +§tools.spec-agreed/stop-and-ask.
+  - Changed: §app.requirements/conversation-drafts, §app.subagents-pane/spec-tab, §app.team-briefing/mode, §app.team-briefing/switch,
+    §app.teams/briefing, §app.teams/requests, §app.worker-restore/resume, §app/teams, §chat.alignment/worker-handoff,
+    §chat.mode-menu/team-briefs, §chat.mode-menu/workers, §chat.worktrees/drafts-safety-net,
+    §chat.worktrees/landing-specs, §chat.worktrees/ready-to-land, §design.copy-deck/settings-experimental, §site.docs/spec-mode, §site.docs/teams,
+    §teams.defaults/coordinator, §teams.defaults/coordinator-assigns, §tools.spec/main-checkout-drafts,
+    §tools.spec/mode-reading, §tools.spec/no-turn-end-check, §tools.spec/writing-on-demand.
+- Numbers: none measured; no ranking or reading command changed. The replay suite was not run on the branch.
+
+### 2026-12-29
+
+**Worker reports beside the draft** (branch `feat/spec-agreed`, al_2 q1; not on master yet).
+
+- Goal: 4 (code and spec agree after building). Worker reports, the division and the check now live in the draft
+  folder's own `reports/` directory (`.sova/spec/drafts/<draft>/reports/<role or name>.md`, `division.md`,
+  `check.md`), where Sova gives them write access as part of the worker's work tree, instead of the chat's shared
+  folder. They travel with the draft when it is carried, rebuilt, set aside or put back, are never read or copied
+  for a landing, and `first-wording --write`'s ignore file covers `reports/` too. `reports/` is kept beside the
+  draft like `agreed.md` and `first-wording/`: alone with them and its ignore file it is no draft, and a folder
+  holding only it is not one either. `agreed-handout.ts`, `mode/agreed-watch.ts` (old state with one shared
+  `reportsDir` still reads safely), `subagents/index.ts` (shared-folder line no longer says reports go there),
+  `spec/core/layout.mjs`, `sova-spec-draft.mjs`, `worktrees/draft-files.ts`, `safety-net.ts`, `spec.ts`,
+  `server/draft-carry.ts`, `spec-drafts-state.ts`, `spec-draft-writer.ts`, `sandbox/shared-folder.ts` (comment),
+  `AGREED.md` (still within its 1,200-word cap), docs (`DRAFTS.md`, `core/README.md`, `MODE.md`, `subagents/README.md`,
+  `worktrees/README.md`, subagents and spec overviews, the Spec and Worktrees site pages) and their tests changed;
+  mode recordings re-taken.
+- §: 11 for this decision, by `sova-spec.mjs foreign --base b1005d078 --spec .sova/spec/drafts/spec-agreed/spec` on
+  the draft: created `§tools/spec-agreed`, `§tools.spec-agreed/handout`, `§tools.spec-agreed/reports`,
+  `§tools.spec-agreed/division`, `§tools.spec-agreed/check`, `§tools.spec-agreed/never-lands`; changed
+  `§chat.worktrees/landing-specs`, `§chat.worktrees/drafts-safety-net`, `§app.requirements/conversation-drafts`,
+  `§app.worker-restore/resume`, `§chat.sandbox/shared-folder`.
+- Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
+**Team briefing and plan hand-off are standard; their Experimental switches retired** (branch `feat/spec-agreed`, al_3; not on master yet).
+
+- Goal: 1 (decide what we build before we build it) and 4 (code and spec agree after building). Team briefing is now
+  Sova's standard way every new team starts: members are created from their roles alone, wait for their coordinator's
+  brief and are started by it. One normal per-computer setting, **How the coordinator briefs** (Settings → General →
+  Teams; All at once by default, One at a time), is read when a team is created (`<agent dir>/team-briefing-mode.json`,
+  owned by the subagents extension). A team started before keeps the way it started (recorded One at a time, or a legacy
+  team recorded without briefing); an old `team-briefing.json` with `on: true` and `mode: "one"` carries over as the
+  setting's initial value, every other old file (`on: false` included) is ignored, and old files are never rewritten or
+  deleted. Plan hand-off is always on: a chat building an implementing alignment hands it to each worker it starts
+  (`workerCardText`, `workerCardPlan`, `workerCardHeldText`), and its own text carries `WORKER_CARD_PARAGRAPH` (in the
+  Delegate+align bridge's clause place) once; the old `align-worker-card.json` is ignored and left on disk. Settings →
+  Experimental keeps only Antigravity (Google); `GET /api/settings` stops returning `teamBriefing` and
+  `experimental.alignWorkerCard`, and `PUT /api/settings` drops old bodies' retired keys without error. The agreed-list
+  rule is the ordinary path (coordinator always divides and briefs). Chats and team tools no longer mention the switches;
+  prompts, tool descriptions, docs (`teams`, `align`, `spec` site pages; subagents/mode READMEs and overviews), the copy
+  deck and the shared recordings were updated.
+- §: added `§design.copy-deck/team-briefing-mode`; changed `§app/team-briefing`, `§app.team-briefing/switch`,
+  `§app.team-briefing/mode`, `§app/teams`, `§app.teams/briefing`, `§app.teams/requests`, `§app.teams/inbox-lifecycle`,
+  `§teams.defaults/coordinator`, `§teams.defaults/coordinator-assigns`, `§teams.defaults/member-kinds`,
+  `§teams.defaults/routing`, `§chat/alignment`, `§chat.alignment/worker-handoff`, `§chat.mode-menu/team-briefs`,
+  `§chat.mode-menu/workers`, `§app.settings-dialog`, `§app.settings-dialog/experimental`, `§app.settings-dialog/save-bar`,
+  `§app.claude-code-provider/always-on`, `§app.worker-restore/resume`, `§app.chat-processes/workers`,
+  `§app.subagents-pane/worker-status`, `§app.subagents-pane/transcript-states`, `§design.copy-deck/settings-experimental`,
+  `§design.copy-deck/subagents-pane`, `§design.copy-deck/subagents-view`, `§site.docs/teams`, `§site.docs/align`,
+  `§tools.spec-agreed/division` (from the draft's changed records; `sova-spec.mjs foreign --base 7f1eb0f41 --spec
+  .sova/spec/drafts/spec-agreed/spec`).
+- Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
+**End-of-work check, kept-beside files, the differences card and spec review; End review a normal setting** (branch `feat/spec-agreed`, al_2 q4-q10 and al_4; not on master yet).
+
+- Goal: 4 (code and spec agree after building). With spec mode on and **End review** on, Sova refuses the done mark until every listed draft holding both the agreed list (`agreed.md`) and its first wording (`first-wording/`), not official and not documentation-only, has a non-empty `reports/check.md`; it reads only existence and size (`server/merge-readiness.ts`, `core/agreed.mjs` `checkRequiredDrafts`). Drafts begun without both, documentation-only drafts, work exempt from drafts, chats with spec off and End review off mark done as before. **End review** is a normal per-computer switch on by default in Settings → General → Spec (`general.end-review`, `<agent dir>/end-review.json` `{version: 1, on: boolean}`, owner `pi-config/extensions/mode/end-review.ts`, server adapter `server/end-review.ts`, GET/PUT `/api/settings/end-review`, `EndReviewInfo`); a missing, old, unreadable or unknown-version file reads as on, only a stored off turns it off. Off, no end check or differences card runs and the done gate is skipped: the prompt paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and agreed-list hand-over tell the chat not to run the end check or show a card and to compare affected promises through `spec_review`; the agreed list, first wording, worker hand-out and reports still run. Settings proof covers the setting×places (`general.end-review`, open-chats: `server/modes/engine.ts`, `server/merge-readiness.ts`). What a chat keeps beside a draft (`agreed.md`, `first-wording/`, `reports/`) never counts as uncommitted files in any project, tracked, staged, modified or untracked, with or without an ignore file: one porcelain reader (`core/porcelain.mjs`) filters every status count (done mark, readiness, merge queue, Land, publishing, safety net, cleanup, setup map, observations); `first-wording --write` still writes `.gitignore` for Git's convenience only. The chat waits while any card question is unanswered, until every question is answered, the user explicitly says to go ahead with what they answered (the rest stay open), or the user asks to land or lands; Sova never holds the mark, readiness or Land for card answers, and a bare land applies no answer (no fix, decision or other promise change), gives each open difference's promise what was built then the fixed sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word, says the answers so far were not applied, keeps the card open, marks done with `checked; N differences not settled` (1: `checked; 1 difference not settled`; N counting every open difference including answered-but-not-applied ones) and lands. Open differences' promises say what was built then carry that fixed sentence word for word, with `<what was agreed>` one sentence (go-ahead left-open too); an agreed stamp reads older than the text only for that exact sentence pattern (`core/open-difference.mjs`, matching hard-wrapped prose at single line breaks or list-item indentation, never across a blank line, and never ordinary words like unanswered or unsettled; `older: true` in `toc`/`read`/`map`/Spec tab). `spec_review` is registered inactive and listed only while spec is on, for chats and workers; the mark line's count phrase lives in `shared/mark-line.ts` (`checkedMarkLine`). `AGREED.md` (still within its 1,200-word cap: a three-row differences table and chat-only waiting rule), the prompt paragraph (its off variant keeps "A small change is one line"), `WRITING.md` (still 1,290 words), docs and site pages were updated, and the mode recordings re-taken.
+- §: from the draft's changed records (al_2 q4-q10): `§tools.spec-agreed/check`, `/differences-card`, `/never-lands`, `/first-wording`, `/every-spec-chat`, `§tools/spec-agreed`; `§chat.worktrees/ready-to-land`, `/landing-specs`, `/drafts-safety-net`; `§app.spec-lookup/spec-tool`, `§app.subagents-pane/spec-tab`, `§app.organizations/project-spec`; `§tools.spec/mode-reading`, `§tools.spec/contents-view`, `§tools.spec/spec-map`, `§tools.spec/single-read`, `§tools.spec/agreed-promotion`; `§chat.composer/worktrees-control`, `§design.copy-deck/merge-queue`, `§site.docs/spec-mode` (`sova-spec.mjs foreign --base f80aa3f31 --spec .sova/spec/drafts/spec-agreed/spec`).
+- Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
+**Team start instructions, the whole card for coordinators and no objective limit** (branch `feat/spec-agreed`, team start proposal; not on master yet).
+
+- Goal: 1 (decide what we build before we build it) and 4 (code and spec agree after building). Team start texts T1–T4, T7
+  are in place and read only by their own audience: the chat (T1) names each member with a role and no prompt, states what
+  the objective must carry because its coordinator has not seen the conversation, and checks it against the user's limits;
+  T1's team part also reaches every main chat outside Delegate and Create once, and the `/team` message carries its
+  unconditional line. The coordinator reads the objective, files it names, any plan or agreed list and its roster,
+  looks only for what briefs need, asks the chat with `team_ask` and holds only the members that depend on the answer,
+  copies the chat's limits, decisions and turned-down ideas under "From the chat:", and its first task has no mode branch
+  (T2–T4). Planning & Investigation members may write reports in the chat's shared folder or the draft's reports folder
+  (T7); every briefing coordinator sees each member's kind of work in its header, roster and `team_add` notice (choice 4).
+  A standalone worker gets the shortened card plus "Turned down: do not build these" (choice 5); a team's coordinator gets
+  a whole card from a new sibling renderer (`coordinatorCardText`, T6's opening, every field labelled, decisions first,
+  taken letter only when recorded, earlier answers and dropped questions void, reviews with open/closed blockers, no id
+  counters, `toMarkdown` unchanged; S2); a non-implementing plan the chat names by id attaches as reference only under
+  its own heading and opening (choice 6), with at most 3 cards in full (choice 7). The 4,000-character objective limit is
+  gone from the schema, `checkObjective` (creation and restore), `/team` truncation and docs (S1); the Subagents pane's
+  team chip tooltip is cut to 300 characters (choice 10). Dead switch flags (`teamBriefing`, `workerCard`) and their
+  duplicate texts are gone; `TEAM_START_INSTRUCTIONS` reaches normal main chats via `composePrompt`. Team tool
+  descriptions, guidelines, the objective field and the `/team` message carry the standard wording without on/off
+  phrases; tests, pinned tool definitions, the review fixture, docs/site pages and mode goldens were updated.
+- §: `+§chat.alignment/coordinator-card`, `+§app.teams/objective`; changed `§chat.alignment/worker-handoff`,
+  `§teams.defaults/coordinator-assigns`, `§teams.defaults/member-kinds`, `§app.teams/briefing`, `§app.teams/requests`,
+  `§chat.mode-menu/team-briefs`, `§chat.mode-menu/delegate-teams`, `§chat.mode-menu/workers`,
+  `§tools.spec-agreed/reports`, `§app.subagents-pane/transcript-head`, `§site.docs/teams`, `§site.docs/align`,
+  `§app.team-briefing/mode` (from the draft's changed records; `sova-spec.mjs foreign --base b2f696af6 --spec
+  .sova/spec/drafts/spec-agreed/spec`). The replay suite was not run.
+
+**Partner review fixes: fixed open-difference sentence, chat-only wait, named reference line** (branch `feat/spec-agreed`, not on master yet).
+
+- Goal: 4 (code and spec agree after building). An open difference's promise says what was built then carries the exact
+  fixed sentence `It was agreed that <what was agreed>; this is not settled yet.` (with `<what was agreed>` one
+  sentence); an agreed stamp reads older than the text only for that exact pattern, never for ordinary wording
+  (`core/open-difference.mjs`; negative test over the repo's current official claims, positive, hard-wrapped,
+  list-item and ordinary-wording tests). `AGREED.md` §4 is a three-row table (all answered / go ahead with these /
+  land) with the shared rule that the chat waits and does not mark done while questions are open, while Sova never
+  holds the mark, readiness or Land; bare land applies no answer and no other promise change, gives each open
+  difference's promise what was built then the fixed sentence, says the answers so far were not applied, keeps the
+  card open, marks done `unchecked`: `checked; N differences not settled` (1: `checked; 1 difference not settled`) with N counting every open difference
+  including answered-but-not-applied ones, then lands. `SPEC_AGREED_PARAGRAPH_OFF` keeps
+  the agreed-list steps including "A small change is one line"; the off hand-over says so too. A team's coordinator
+  wording now says it divides promises before anyone builds, then briefs members. A coordinated team's member handed only a named reference plan gets
+  `workerCardReferenceHeldText` ("The chat named a plan for this team, for reference only and not to build from...")
+  instead of the builds-to holder line; an implementing plan plus a named one keeps the builds-to line. Behavior tests
+  in `scenarios-unanswered-difference.integration.test.ts` cover bare land, go-ahead and every-answer promises and
+  decisions; docs, site pages, READMEs, mode tests and goldens updated.
+- §: from the draft's changed records (partner review 3/4): `§tools.spec-agreed/differences-card`,
+  `§tools.spec-agreed/every-spec-chat`, `§tools.spec/agreed-promotion`, `§tools.spec/contents-view`,
+  `§tools.spec/spec-map`, `§tools.spec/single-read`, `§app.organizations/project-spec`,
+  `§chat.worktrees/ready-to-land`, `§site.docs/spec-mode`, `§app.settings-dialog/end-review`,
+  `§chat.alignment/worker-handoff`, `§site.docs/teams` (`sova-spec.mjs foreign --base 3562f29fe --spec
+  .sova/spec/drafts/spec-agreed/spec`). The replay suite was not run.
+
+**Partner review 5 fixes: built then fixed sentence, hard-wrapped open-difference matcher** (branch `feat/spec-agreed`, not on master yet).
+
+- Goal: 4 (code and spec agree after building). When a difference stays open (left open after go-ahead, or any bare land with the card open), its promise now says what was built, then the fixed sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word; nothing else in the promise changes (`AGREED.md` §4 kept within its 1,200-word cap, MODE.md, site Spec page, docs and behavior tests). `core/open-difference.mjs` collapses single line breaks and indentation as whitespace before matching the fixed sentence (still within one sentence, never across a blank line, never ordinary wording), so hard-wrapped claims and list-item prose read as open; `toc`/`read`/`map`/Spec tab show the agreed stamp older than the text only for that sentence. Mode goldens re-recorded from the changed `AGREED.md` hand-over.
+- §: from the draft's changed records (partner review 5): `§tools.spec-agreed/differences-card`, `§tools.spec-agreed/check`,
+  `§chat.worktrees/ready-to-land`, `§site.docs/spec-mode`, `§app.settings-dialog/end-review`,
+  `§app.organizations/project-spec`, `§tools.spec/contents-view`, `§tools.spec/single-read`, `§tools.spec/spec-map`
+  (no draft edits here; spec writers own the draft). The replay suite was not run.
+
+**Run 4 card fixes: singular mark example, bare go-ahead accepts nothing on the differences card** (branch `feat/spec-agreed`, not on master yet).
+
+- Goal: 4 (code and spec agree after building). `AGREED.md` §4 (then 999 words) restores the singular mark-line example in both rows (`checked; N differences not settled`, 1: `checked; 1 difference not settled`) and adds: "On this card a bare go-ahead accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to accept them all." — overriding align's default accept_all when a late go-ahead about the agreed list arrives while the differences card is open. `MODE.md`, the site Spec page and this changelog mirror the wording; `spec-mode.test.ts` pins the rule and both singular examples (word cap still enforced). Mode goldens re-recorded.
+- §: from the draft's changed records (Run 4 follow-up): `§tools.spec-agreed/differences-card`, `§tools.spec-agreed/check`,
+  `§chat.worktrees/ready-to-land`, `§site.docs/spec-mode`, `§app.settings-dialog/end-review`,
+  `§app.organizations/project-spec`, `§tools.spec/contents-view`, `§tools.spec/single-read`, `§tools.spec/spec-map`
+  (no draft edits here; spec writers own the draft). The replay suite was not run.
+
+**AGREED cap raised to 1,200 words; restored sentences and delegated-choice rule** (branch `feat/spec-agreed`, not on master yet).
+
+- Goal: 4 (code and spec agree after building). `AGREED.md` is 1,091 words under a raised 1,200-word cap (test, `MODE.md`, `agents/modes/spec/overview.md`). The squeeze that broke prose is undone: `Every behavior change has a list of the user's decisions.`; `A small ask is one line, in the reply saying what you'll do, without asking or waiting.`; `Tasks go to it, not members; tell the user of any promise nobody can take.`; `Start one worker that didn't build, coordinate or write its promises, with these steps in its brief`; and the other abbreviated lines around §1–§3 are clear again. §4 adds the delegated-choice rule: the fixed sentence is only for an agreed line (`You said` or `You accepted`); a change to a choice left to us (`Left to us`) is not an agreed line and belongs under **Choices made**, not as a question on the card. `MODE.md`, the site Spec page, `agents/modes/spec/overview.md` and pinned tests mirror it; mode goldens re-recorded.
+- §: from the draft's changed records (cap/restore follow-up): `§tools.spec-agreed/differences-card`, `§tools.spec-agreed/check`,
+  `§chat.worktrees/ready-to-land`, `§site.docs/spec-mode`, `§app.settings-dialog/end-review`,
+  `§app.organizations/project-spec`, `§tools.spec/contents-view`, `§tools.spec/single-read`, `§tools.spec/spec-map`
+  (no draft edits here; spec writers own the draft). The replay suite was not run.
+
+**Run 4 `reworded` time check: flags `You accepted` lines typed before the choice was shown** (branch `feat/spec-agreed`, not on master yet).
+
+- Goal: 4 (code and spec agree after building). For each `You accepted` line in `agreed.md`, `reworded` now compares the cited message's typed time (the session message record's `timestamp`, exposed as `typedAt`) with when the alignment or question it replies to was shown (the align tool result's doc `createdAt`/`updatedAt` or entry time, with the assistant's align tool call as fallback) and adds a `warn` finding (`code: agreed-typed-before-shown`, `id` the line) whose message names the line and message id and says `typed before this was shown` when the typed time is earlier; when either time can't be found or compared (no typed time, unknown alignment or question, ambiguous alignment) it says nothing. `core/replies.mjs` returns `early` timing entries, `sova-spec-draft.mjs` turns them into findings, `DRAFTS.md` documents `typedAt` and the finding, and `tests/agreed-list.test.mjs` covers typed before, typed after, a question shown later, an assistant-call-only session and missing times.
+- §: from the draft's changed records (Run 4 follow-up): `§tools.spec-agreed/list`, `§tools.spec-agreed/first-wording`, `§tools.spec-agreed/check`, `§site.docs/spec-mode` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
+**Takeover chat's first draft touch hands over the procedure; read instruction covers checking work** (branch `feat/spec-agreed`, not on master yet).
+
+- Goal: 4 (code and spec agree after building). A main spec-on chat that takes over a draft without editing code now gets the writing procedure and `AGREED.md` on its first tool result touching a draft holding an agreed list (`agreed.md`) — a plain search of the call's input and result text for `.sova/spec/drafts/<name>` (or the drafts folder), a relative path tried under the call's folders (cwd, `cd`, `git -C`, `--root`, an edit's folder) and every active worktree the chat tracks, deduplicated and capped, running the draft tool on the named draft (or one naming no draft, with `--root`) or the `spec` tool with that `draft` argument — attached like the census note, once, and again after compaction. Never a worker, nothing for a draft without an agreed list, nothing once `AGREED.md` was read or the procedure handed, and nothing with spec off; End review off still adds its notice. `SPEC_AGREED_PARAGRAPH` and `SPEC_AGREED_PARAGRAPH_OFF` now say "Before code for a behavior change, or before checking or finishing work that has an agreed list, read ..."; both stay within the 150-word cap (150 and 147 words). `mode/spec-guard.ts` (`touchesListedDraft`, `CensusHook.after`), MODE.md, mode README, spec README, site Spec page, agents overview, pinned tests and mode goldens updated.
+- §: from the draft's changed records (takeover draft touch follow-up): `§tools.spec/writing-on-demand`, `§tools.spec/mode-reading`, `§tools.spec-agreed/every-spec-chat`, `§app.settings-dialog/end-review`, `§site.docs/spec-mode` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
+**Taken-over agreed lists: a second header line starts its own chat section** (branch `feat/spec-agreed`; not on master yet).
+
+- Goal: 4 (code and spec agree after building). A chat that takes over an agreed list adds its own `Replies are
+  message ids in chat <session id>.` line before its first new line; that header applies to every line below it until
+  the next such header. `parseAgreed` gives each line its `chat` and returns `sections` (each header's chat and its
+  lines; a header alone is a section of its own), keeping one header's `chat` and `lines` as before; `readAgreed`
+  carries `sections` (`agreed.d.mts` updated). `reworded` reads each section in its own chat for messages, typed
+  times, alignments (so `al_1` in two sections resolves to each section's own alignment), uncited replies and the
+  typed-before-shown check, and reports each section independently (`agreed.sections`, each with `chat`, `chatState`,
+  `why`/`message`, `lines`, `unlisted`, `unlistedLeftOut`, `early`; top-level `lines` holds every section's lines and
+  `unlisted` every readable section's messages when several), so an unreadable or missing chat doesn't silence the
+  others. `AGREED.md` adds the takeover sentence (1,112 words, cap 1,200); `MODE.md`, `DRAFTS.md`, `spec/README.md`,
+  the site Spec page and mode goldens updated.
+- §: from the draft's changed records (handover follow-up): `§tools.spec-agreed/list`,
+  `§tools.spec-agreed/first-wording`, `§tools.spec-agreed/check`, `§site.docs/spec-mode` (no draft edits here; spec
+  writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
+### 2026-12-30
+
+**Fix simple differences back before the card and say so** (branch `feat/spec-agreed`, new user decision and partner review; not on master yet).
+
+- Goal: 4 (code and spec agree after building). Before showing differences, the chat fixes a difference that only
+  misses an agreed line and is simple to fix when it makes sense (restores agreed behaviour, no trade-off, lost
+  feature or cost; if unsure it is simple it goes on the card), and rechecks what each fix touched. If the user
+  asked to see differences first (e.g. "don't change any code yet, show me first"), everything goes on the card
+  and the chat fixes nothing automatically. The checker still reports every difference (simple or not). The card
+  carries only differences that cannot be met, would cost something, or need the user's choice between agreed and
+  built. The reply says plainly what was built and lists what it changed back under **Fixed back to what you
+  agreed**; when a worker's report gave a reason for building a difference differently, the line names that reason
+  in a few words so the user can still prefer the built way. A fix back to an agreed line is rechecked by someone
+  other than the fixer (the check's worker where one ran updates `reports/check.md`, and it is updated before
+  done). `AGREED.md` (1,198 words, cap 1,200) adds the rule and updates §3's check report; `SPEC_AGREED_PARAGRAPH`
+  (150 words, cap 150) says to fix simple differences before the card, recheck, and say what changed back;
+  `MODE.md`, the mode and spec READMEs, the site Spec page, pinned tests and mode goldens mirror it.
+- §: from the draft's changed records (fix-it-and-say-so follow-up): `§tools.spec-agreed/check`,
+  `§tools.spec-agreed/differences-card`, `§tools.spec/mode-reading`, `§tools.spec/writing-on-demand`,
+  `§site.docs/spec-mode`, `§app.settings-dialog/end-review` (no draft edits here; spec writers own the draft).
+  Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
+### 2026-12-30
+
+**Raise agreed-list caps; restore trimmed rules; keep fix-and-say-so** (branch `feat/spec-agreed`, partner review 13; not on master yet).
+
+- Goal: 4 (code and spec agree after building). Raise a cap before dropping a word that carries a rule: `AGREED.md`
+  goes from 1,200 to 1,500 words (1,262 words now), and each chat paragraph (`SPEC_AGREED_PARAGRAPH`,
+  `SPEC_AGREED_PARAGRAPH_OFF`) from 150 to 180 words (162 and 147 now). The rule is noted where caps are described
+  (`mode/modes.test.ts`, `mode/spec-mode.test.ts`, `MODE.md`, `agents/modes/spec/overview.md`, this entry). The
+  9885 trims that damaged rules are undone against 9fbfc58ed: the first paragraph again exempts a draft begun with
+  promises but no list or first wording (`Work changing no behavior, a doc draft, or one with promises but no list
+  or first wording needs neither.`); `"Go" covers only what the message it replies to showed, never a question
+  asked elsewhere or not shown.`; `wake-ups, other sessions' messages, queue notes and briefs aren't replies.`;
+  check step 1 keeps `typed by the user after seeing the choice` and `Anything they decided the list lacks is a
+  difference.`; check step 4 keeps `A rewording that changes the promise, unasked by any reply, is a difference.`;
+  `SPEC_AGREED_PARAGRAPH` again says `never build a workaround and call it met.`, `before calling the work done,
+  showing the user each difference` and `no list or check`. The takeover line, the fix-and-say-so rule (simple
+  differences fixed back before the card, the user's "show me first" wins, rechecked by someone other than the fixer,
+  **Fixed back to what you agreed** named in the reply, card only for cannot-meet/cost/choice), the singular mark
+  line, the chat waits / Sova never holds rule and End review on/off all stay. `MODE.md`, the site Spec page,
+  `agents/modes/spec/overview.md`, pinned tests and mode goldens mirror it.
+- §: from the draft's changed records (review 13 follow-up): `§tools.spec-agreed/check`,
+  `§tools.spec-agreed/differences-card`, `§tools.spec/mode-reading`, `§tools.spec/writing-on-demand`,
+  `§site.docs/spec-mode`, `§app.settings-dialog/end-review` (no draft edits here; spec writers own the draft).
+  Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
+### 2026-12-30
+
+**Check before changing code when taking over built work; fix simple differences only after the check; define simple** (branch `feat/spec-agreed`, partner review of fix-and-say-so; not on master yet).
+
+- Goal: 4 (code and spec agree after building). `AGREED.md` §1 adds the takeover line: "Taking over work that is already built: run the check (§3) before changing any code, whatever the reports say." §4's fix rule now starts "Only after the check has reported:" and adds the testable definition: "Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or removes something that was built." Everything else stays (caps 1,500/180; takeover header line; fix-and-say-so rule; fixed sentence; bare go-ahead; singular mark line); `AGREED.md` is 1,311 words (cap 1,500). `SPEC_AGREED_PARAGRAPH` (162 words, cap 180) now says "After the check, fix simple differences, recheck, and say what changed back." (`SPEC_AGREED_PARAGRAPH_OFF` unchanged at 147). `MODE.md`, the mode and spec READMEs, the site Spec page, `agents/modes/spec/overview.md`, pinned tests and mode goldens mirror it.
+- §: from the draft's changed records (fix-after-check follow-up): `§tools.spec-agreed/check`,
+  `§tools.spec-agreed/list`, `§tools.spec-agreed/differences-card`, `§tools.spec/mode-reading`,
+  `§site.docs/spec-mode` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or
+  reading command changed. The replay suite was not run.
+
+**Team-start and coordinator-brief wording: user decisions quoted under "The user said:", briefs copy chat limits word for word** (branch `feat/spec-agreed`, partner T1/T2 wording strengthening; not on master yet).
+
+- Goal: 1 (decide what we build before we build it) and 4 (code and spec agree after building). `TEAM_START_INSTRUCTIONS` (T1) now tells the chat: Copy the user's decisions and limits word for word under "The user said:", and keep anything you add or assume outside it. Add what applies: findings, attempts, what was turned down and why; open questions and who decides. The coordinator's standing brief line (T2) now says: Copy every limit, decision and turned-down idea that bears on it under "From the chat:", word for word, never summarised. Keep what is marked as the user's marked that way, and mark nothing else as theirs. Team-start and team-briefing docs (`site/src/content/docs/teams.md`, `site/src/content/docs/modes/spec.md`), the review fixture and pinned test, and mode/harness goldens were updated.
+- §: from the draft's changed records (partner T1/T2 wording): `§app.teams/briefing`, `§chat.mode-menu/team-briefs`, `§teams.defaults/coordinator-assigns`, `§site.docs/teams` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
+26. **The end check, kept-beside files and `spec_review`** (branch `feat/spec-agreed`). Copy every `core/*.mjs`
+    again, including the new `porcelain.mjs` and `open-difference.mjs`, and take `AGREED.md` and `WRITING.md`.
+    A host that counts uncommitted files from `git status --porcelain` needs `porcelain.mjs`'s filter to keep
+    `agreed.md`, `first-wording/` and `reports/` out of every count; a host that enforces the done mark reads
+    `checkRequiredDrafts` from `agreed.mjs` and only checks that `reports/check.md` exists and is non-empty.
+    `toc`/`read`/`map` items gain `agreed.older: true` only when the promise's prose contains the fixed sentence
+    `It was agreed that <what was agreed>; this is not settled yet.` word for word (with `<what was agreed>` in one
+    sentence, even hard-wrapped at single line breaks or inside a list item, never across a blank line); ordinary
+    wording never triggers it.
+    `spec_review` is listed only with spec on. No command's exit codes changed.
+27. **Taken-over agreed lists** (branch `feat/spec-agreed`). Copy every `core/*.mjs` again, `agreed.mjs`,
+    `replies.mjs` and `agreed.d.mts`, and take `AGREED.md` with its takeover sentence. `parseAgreed`/`readAgreed` now
+    return each line's `chat` and `sections`; `reworded`'s `agreed` adds `sections` and reads each section's chat
+    separately (a single header's top-level fields are as before; with several, `unlisted` aggregates readable
+    sections' messages with their `chat`). A list taken over from another chat adds its own
+    `Replies are message ids in chat <id>.` header before its first new line. No command's exit codes changed.
+28. **Fixing simple differences back** (branch `feat/spec-agreed`). Take `AGREED.md` and the updated
+    `SPEC_AGREED_PARAGRAPH` with the rest of the mode text: before showing differences (or the card), the chat fixes
+    those that only miss an agreed line and are simple to fix when it makes sense, rechecks them through someone
+    other than the fixer, and says what it changed back; a user request to see differences first wins. A project
+    that copies the prompt paragraph gets the new sentence (150 words at the time; the cap is 180 now). No command or exit code changed.
+29. **Agreed-list caps raised** (branch `feat/spec-agreed`). Take `AGREED.md` and the prompt paragraph with the rest
+    of the mode text. The caps are 1,500 words for `AGREED.md` and 180 words for each chat paragraph
+    (`SPEC_AGREED_PARAGRAPH`, `SPEC_AGREED_PARAGRAPH_OFF`): raise a cap before dropping a word that carries a rule.
+    No command or exit code changed.
+30. **Check before changing built work; fix only after the check** (branch `feat/spec-agreed`). Take `AGREED.md`
+    and the updated `SPEC_AGREED_PARAGRAPH` with the rest of the mode text: a chat taking over work already built
+    runs the check before changing any code, whatever the reports say; a chat fixes simple differences only after
+    the check has reported; and a difference is not simple, so on the card, when it changes how saved data is kept,
+    rebuilds a page or flow, or removes something that was built. No command or exit code changed.
 
 The tools are Node standard library only. Nothing is installed.
 
@@ -1763,3 +2084,12 @@ The tools are Node standard library only. Nothing is installed.
     separate from `--whole`. Don't write derived `replacedBy` back into records. `where` and `toc`
     references are current too.
     A `where` topic row can carry `because` for matches on decision text or a named test.
+25. **The agreed list** (branch `feat/spec-agreed`). Copy every `core/*.mjs` again, the new `agreed.mjs` and `replies.mjs`
+    included (and `agreed.d.mts` if a TypeScript host imports it), and take `AGREED.md` together with `WRITING.md`, which now
+    names it. No data migration, and no existing command's exit codes change: a draft with no `agreed.md`, `first-wording/` or
+    `reports/` is an ordinary draft. A project that points its agents at `WRITING.md` without the mode sends its chats to `AGREED.md` too; its
+    hand-out to workers is Sova's, so elsewhere the chat pastes the list and the promises into each brief. A merge process
+    of your own reads and copies only a draft's own files (`draft.json`, `base/`, `spec/`, `evidence/`) and never deletes the
+    rest of its folder. In a project that keeps drafts in Git, `first-wording NAME --write` writes an untracked
+    `.gitignore` in that draft's folder ignoring `agreed.md`, `first-wording/`, `reports/` and itself; never commit
+    it, `agreed.md`, `first-wording/` or `reports/`.

@@ -11,9 +11,7 @@ import { elementsOf, textOf, bannerProblems, R1_NOTES, loadR1Screen, partialStat
 import "./settings-kit/all-declarations.test.helper";
 import type { AlignSettingsInfo, WebSettings } from "../../shared/protocol";
 import { ALIGNMENT_FORM } from "./settings-forms/alignment";
-import { EXPERIMENTAL_FORM } from "./settings-forms/experimental";
 import { PAGE as ALIGNMENT_PAGE } from "./settings-pages/alignment";
-import { PAGE as EXPERIMENTAL_PAGE } from "./settings-pages/experimental";
 
 // ── item 151: multi-form failed read cover ──
 {
@@ -187,12 +185,6 @@ const align = await loadR1Screen("alignment", {
   views: "ALIGNMENT_VIEWS",
   rowDrawers: "ALIGNMENT_ROW_DRAWERS",
 });
-const exp = await loadR1Screen("experimental", {
-  component: new URL("../components/ExperimentalSettings.tsx", import.meta.url),
-  words: "EXPERIMENTAL_WORDS",
-  views: "EXPERIMENTAL_VIEWS",
-  rowDrawers: "EXPERIMENTAL_ROW_DRAWERS",
-});
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -223,32 +215,6 @@ function alignServer() {
     return store === "align" ? Response.json({ settings: s.align, file: "mode-align.json" }) : Response.json({ alignment: { review: s.review } });
   };
   return { s, t };
-}
-
-/** Experimental's one route, PUT /api/settings, failing as the server does when the plan hand-off file refuses. */
-function experimentalServer() {
-  const state = { antigravity: false, alignWorkerCard: false, on: false, mode: "all" as "all" | "one" };
-  const settingsOf = (): WebSettings => ({
-    experimental: { antigravity: state.antigravity, alignWorkerCard: state.alignWorkerCard },
-    alignment: { review: false },
-    storage: { chatHomes: true },
-    teamBriefing: { on: state.on, mode: state.mode, file: "/agent/team-briefing.json" },
-  });
-  const t: Transport = async (path, req) => {
-    assert.equal(path, "/api/settings");
-    if (req?.method === "PUT") {
-      const body = JSON.parse(String(req.body));
-      // What the server writes before the plan hand-off's own file refuses: the settings file (and briefing).
-      state.antigravity = body.experimental?.antigravity ?? state.antigravity;
-      state.on = body.teamBriefing?.on ?? state.on;
-      return Response.json(
-        { error: "The file /agent/align-worker-card.json can't be read (Expected version 1.), so it is left as it is. The rest of this save was written.", partial: true },
-        { status: 400 },
-      );
-    }
-    return Response.json(settingsOf());
-  };
-  return { t };
 }
 
 /** A one-row staged/immediate form whose write answers partial with the given reason. */
@@ -303,25 +269,6 @@ test("item 184 (q14): the other direction and a reason with its own full stop ke
     banner(page, "frame:alignment#save-error")?.body,
     "Expected JSON body { version: 1, style, visuals, eagerness? }. Your other changes were saved.",
     "one full stop after the reason, then the sentence",
-  );
-});
-
-test("item 184: Experimental's server partial sentence is replaced by the kit's q14 sentence (no information lost)", async () => {
-  const { t } = experimentalServer();
-  const form = createForm(EXPERIMENTAL_FORM, t, plainCells);
-  await form.load();
-  form.field("experimental.antigravity").pick(true);
-  form.field("experimental.plan-to-workers").pick(true);
-  const out = await form.save();
-  assert.equal(out.status, "refused");
-  assert.equal(out.partial, true);
-  const page = html(() =>
-    exp.PageView({ page: EXPERIMENTAL_PAGE, forms: [form], words: exp.words, views: exp.views, rowDrawers: exp.rowDrawers } as never),
-  );
-  assert.equal(
-    banner(page, "frame:experimental#save-error")?.body,
-    "The file /agent/align-worker-card.json can't be read (Expected version 1.), so it is left as it is. Your other changes were saved.",
-    "the refusal's own reason, then the kit's q14 sentence (the server's 'rest of this save was written' replaced, not doubled)",
   );
 });
 

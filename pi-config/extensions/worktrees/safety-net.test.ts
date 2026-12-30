@@ -5,10 +5,11 @@
 // itself, for one not proved landed, or in a folder without a spec.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { onlyKeptBeside } from "./draft-files.ts";
 import { runGit } from "./git.ts";
 import { settleLandedDrafts } from "./safety-net.ts";
 import { KEEP_LOCAL, setAsideMessage } from "./set-aside.ts";
@@ -214,5 +215,51 @@ test("nothing happens: work in the folder, git busy, a draft the chat removed it
 		} finally {
 			r.done();
 		}
+	}
+});
+
+test("what a chat keeps beside a landed draft, ignored by git or not, never stops it coming back, and stays byte for byte", async () => {
+	for (const ignored of [true, false]) {
+		const r = repo();
+		try {
+			const text = readFileSync(doc(r.wt), "utf8");
+			put(r.wt, `${DRAFTS}/doc/agreed.md`, "- A1. x\n");
+			put(r.wt, `${DRAFTS}/doc/first-wording/claims/b/doc.md`, "first\n");
+			put(r.wt, `${DRAFTS}/doc/reports/worker.md`, "# Report: worker\n");
+			if (ignored) put(r.wt, `${DRAFTS}/doc/.gitignore`, "/agreed.md\n/first-wording/\n/reports/\n/.gitignore\n");
+			asBuiltMergeLanding(r);
+			otherWork(r.main);
+			catchUp(r.wt);
+			assert.ok(!existsSync(doc(r.wt)) && existsSync(join(r.wt, DRAFTS, "doc", "agreed.md")), "the catch-up deleted the draft and left the list");
+			assert.deepEqual(await settle(r.wt), { kind: "settled", restored: ["doc"], setAside: [] }, `ignored: ${ignored}`);
+			assert.equal(readFileSync(doc(r.wt), "utf8"), text);
+			assert.equal(readFileSync(join(r.wt, DRAFTS, "doc", "agreed.md"), "utf8"), "- A1. x\n");
+			assert.equal(readFileSync(join(r.wt, DRAFTS, "doc", "first-wording/claims/b/doc.md"), "utf8"), "first\n");
+			assert.equal(readFileSync(join(r.wt, DRAFTS, "doc", "reports/worker.md"), "utf8"), "# Report: worker\n");
+			assert.equal(status(r.wt), "");
+		} finally {
+			r.done();
+		}
+	}
+});
+
+test("a draft the chat removed with git rm, its list and wording left beside it: stays removed, and the folder is no draft", async () => {
+	const r = repo();
+	try {
+		const d = join(r.wt, DRAFTS, "doc");
+		put(r.wt, `${DRAFTS}/doc/agreed.md`, "- A1. x\n");
+		put(r.wt, `${DRAFTS}/doc/first-wording/claims/b/doc.md`, "first\n");
+		put(r.wt, `${DRAFTS}/doc/reports/worker.md`, "# Report: worker\n");
+		put(r.wt, `${DRAFTS}/doc/.gitignore`, "/agreed.md\n/first-wording/\n/reports/\n/.gitignore\n");
+		asBuiltMergeLanding(r);
+		sh(r.wt, "rm", "-r", "-q", "--", `${DRAFTS}/doc`);
+		sh(r.wt, "commit", "-q", "-m", "drop the draft");
+		assert.deepEqual(readdirSync(d).sort(), [".gitignore", "agreed.md", "first-wording", "reports"]);
+		assert.deepEqual(await settle(r.wt), { kind: "none" });
+		assert.deepEqual(readdirSync(d).sort(), [".gitignore", "agreed.md", "first-wording", "reports"], "nothing put back, nothing lost");
+		assert.equal(onlyKeptBeside(d), true);
+		assert.equal(status(r.wt), "");
+	} finally {
+		r.done();
 	}
 });

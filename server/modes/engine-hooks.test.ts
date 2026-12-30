@@ -5,7 +5,7 @@
 // project minor modes (the kept copy, the mid-chat note, removed and broken modes, the worker hand-off). Project
 // tools that run a program are engine-project-tools.integration.test.ts's; the other rules, engine-rules.test.ts's.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -15,7 +15,7 @@ const { CREATE_INSTRUCTIONS } = await import("../../pi-config/extensions/mode/cr
 const { ALIGN_NUDGE_MESSAGE } = await import("../../pi-config/extensions/mode/align.ts");
 const { MODE_NOTE_TYPE } = await import("../../pi-config/extensions/mode/state.ts");
 const { PROJECT_SNAPSHOT_TYPE } = await import("../../pi-config/extensions/mode/project-format.ts");
-const { readAlignWorkerCard } = await import("../../pi-config/extensions/mode/align-worker-card.ts");
+const { SPEC_AGREED_PARAGRAPH, SPEC_AGREED_PARAGRAPH_OFF } = await import("../../pi-config/extensions/mode/prompt.ts");
 
 const lastActive = (entries: Entry[]) => (entries.filter((e) => e.customType === "mode").at(-1)?.data as { active?: { mode: string; lastMode?: string } }).active;
 
@@ -338,18 +338,111 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
   assert.match(both.text, /Spec mode is on too, so this go-ahead is the Agree step\. .*sova-spec-draft\.mjs" agree <draft> --id '<§id>'/);
   const handover = both.text.search(/Writing procedure \(once; also at [^)]*\/pi-config\/extensions\/spec\/WRITING\.md\):/);
   assert.ok(handover > both.text.indexOf("the Agree step"), "this copy's writing procedure follows the Agree step");
-  assert.doesNotMatch(both.again, /Writing procedure \(once/, "handed over once");
+  const agreed = both.text.search(/Agreed list procedure \(once; also at [^)]*\/pi-config\/extensions\/spec\/AGREED\.md\):/);
+  assert.ok(agreed > handover, "and the agreed list's follows it");
+  assert.doesNotMatch(both.again, /(Writing|Agreed list) procedure \(once/, "handed over once");
   const alignOnly = await goAhead(["align"]);
   assert.doesNotMatch(alignOnly.text, /Agree step|Use JSON|--from-align/,  "align alone never asks for the agree step");
-  assert.doesNotMatch(alignOnly.text, /Writing procedure/, "nor hands the procedure over");
+  assert.doesNotMatch(alignOnly.text, /Writing procedure|Agreed list|AGREED/, "nor hands the procedure over");
   assert.doesNotMatch(alignOnly.later, /--from-align/);
 });
 
-// ── Hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────────────────────────────
+test("the agreed list's paragraph (§tools.spec-agreed/every-spec-chat): a chat with spec on has it, from its start or from a mid-chat note; one whose tools run on another machine, a worker, or spec off never", async () => {
+  const has = (text: string | undefined) => (text ?? "").includes(SPEC_AGREED_PARAGRAPH);
+  const chat = async (opts: { remote?: boolean; worker?: boolean; late?: boolean }) => {
+    const p = fakePi([], opts.worker ? { worker: true, flags: { minor: "spec" } } : {});
+    if (opts.remote) p.emit("remote:session", { target: "box" });
+    await p.start();
+    const off = opts.worker ? undefined : opts.late ? await p.prompt() : undefined;
+    if (!opts.worker) await p.mode("spec on");
+    const head = await p.prompt();
+    assert.ok(!has(off), "spec off");
+    const text = opts.late ? p.sent.at(-1)?.content : head;
+    assert.match(text ?? "", /# Minor mode: spec/, `the spec block is there (${JSON.stringify(opts)})`);
+    return has(text);
+  };
+  assert.equal(await chat({}), true);
+  assert.equal(await chat({ late: true }), true);
+  assert.equal(await chat({ remote: true }), false);
+  assert.equal(await chat({ remote: true, late: true }), false);
+  assert.equal(await chat({ worker: true }), false);
+});
 
-/** The Experimental switch, where the engine reads it: `<agent dir>/align-worker-card.json`. */
-const workerCardFile = () => join(agentDir, "align-worker-card.json");
-const setWorkerCard = (on: boolean) => writeFileSync(workerCardFile(), JSON.stringify({ version: 1, on }));
+test("a takeover chat's first tool result touching a draft with an agreed list carries the writing procedure and AGREED.md; spec off, a worker and an unlisted draft get none", async () => {
+  const project = mkdtempSync(join(scratch, "draft-touch-"));
+  try {
+    mkdirSync(join(project, ".sova/spec/drafts/feat"), { recursive: true });
+    writeFileSync(join(project, ".sova/spec/drafts/feat/agreed.md"), "- A1. You said (ab12cd34): \"x\".\n");
+    mkdirSync(join(project, ".sova/spec/drafts/plain/reports"), { recursive: true });
+    writeFileSync(join(project, ".sova/spec/drafts/plain/reports/check.md"), "checked\n");
+    const read = (p: ReturnType<typeof fakePi>, path: string) =>
+      p.fire("tool_result", { toolCallId: "t1", toolName: "read", input: { path }, content: [{ type: "text", text: "file" }] }) as Promise<{ content?: { text?: string }[] } | undefined>;
+    const textOf = (r: { content?: { text?: string }[] } | undefined) => (r?.content ?? []).map((b) => b.text ?? "").join("\n");
+
+    const on = fakePi([], { cwd: project });
+    await on.start();
+    await on.mode("spec on");
+    assert.equal(await read(on, ".sova/spec/drafts/plain/reports/check.md"), undefined, "a draft without agreed.md: nothing");
+    const first = textOf(await read(on, ".sova/spec/drafts/feat/agreed.md"));
+    assert.match(first, /Writing procedure \(once; also at [^)]*WRITING\.md\):/);
+    assert.match(first, /Agreed list procedure \(once; also at [^)]*AGREED\.md\):/);
+    assert.equal(await read(on, ".sova/spec/drafts/feat/agreed.md"), undefined, "said once");
+
+    const off = fakePi([], { cwd: project });
+    await off.start();
+    await off.mode("spec off");
+    assert.equal(await read(off, ".sova/spec/drafts/feat/agreed.md"), undefined, "spec off: nothing");
+
+    const working = fakePi([], { cwd: project, worker: true, flags: { minor: "spec" } });
+    await working.start();
+    assert.ok((await working.prompt())?.includes("# Minor mode: spec"), "the worker has spec on");
+    assert.equal(await read(working, ".sova/spec/drafts/feat/agreed.md"), undefined, "a worker: nothing");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("a takeover chat whose cwd is outside its tracked worktree hands over on a relative draft path there", async () => {
+  const root = mkdtempSync(join(scratch, "draft-touch-wt-"));
+  try {
+    const main = join(root, "main");
+    const wt = join(root, "wt");
+    mkdirSync(join(wt, ".sova/spec/drafts/feat"), { recursive: true });
+    mkdirSync(join(main, ".sova/spec/drafts/feat"), { recursive: true });
+    writeFileSync(join(wt, ".sova/spec/drafts/feat/agreed.md"), "- A1. You said (ab12cd34): \"x\".\n");
+    writeFileSync(join(main, ".sova/spec/drafts/feat/draft.json"), "{}\n");
+    const worktreeEntry = {
+      type: "custom",
+      customType: "worktrees",
+      data: { version: 1, trees: [{ path: wt, branch: "feat", base: "abc1234", status: "active", session: "s1", how: "attached", at: Date.now() }] },
+    } satisfies Entry;
+    const textOf = (r: { content?: { text?: string }[] } | undefined) => (r?.content ?? []).map((b) => b.text ?? "").join("\n");
+    const call = (p: ReturnType<typeof fakePi>, command: string, result = "") =>
+      p.fire("tool_result", { toolCallId: "t1", toolName: "bash", input: { command }, content: [{ type: "text", text: result }] }) as Promise<{ content?: { text?: string }[] } | undefined>;
+
+    const attached = fakePi([worktreeEntry], { cwd: main });
+    await attached.start();
+    await attached.mode("spec on");
+    const variable = textOf(await call(attached, `W="${wt}"; cd "$W"; ls .sova/spec/drafts/feat`));
+    assert.match(variable, /Writing procedure \(once; also at [^)]*WRITING\.md\):/);
+    assert.match(variable, /Agreed list procedure \(once; also at [^)]*AGREED\.md\):/);
+    assert.equal(await call(attached, `W="${wt}"; cd "$W"; ls .sova/spec/drafts/feat`), undefined, "once");
+
+    const relative = fakePi([worktreeEntry], { cwd: main });
+    await relative.start();
+    await relative.mode("spec on");
+    assert.match(textOf(await call(relative, "true", "?? .sova/spec/drafts/feat/agreed.md\n")), /Agreed list procedure/, "a relative result path under the tracked worktree");
+
+    const detached = fakePi([], { cwd: main });
+    await detached.start();
+    await detached.mode("spec on");
+    assert.equal(await call(detached, `W="${wt}"; cd "$W"; ls .sova/spec/drafts/feat`), undefined, "no tracked worktree: the variable cannot resolve");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ── Hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────────────────────────────
 
 /** An alignment agreed and set implementing, as the chat's tool records it: two questions, both answered. */
 async function agreedPlan(p: ReturnType<typeof fakePi>) {
@@ -359,47 +452,67 @@ async function agreedPlan(p: ReturnType<typeof fakePi>) {
   await run([{ op: "accept_all" }, { op: "status", to: "implementing" }]);
 }
 
-test("worker card: with the switch off, an implementing alignment leaves the worker event exactly as today — no card, no plan, no prompt", async () => {
-  const p = fakePi([]);
-  await p.start();
-  await p.mode("align on");
-  await agreedPlan(p);
-  assert.equal(readAlignWorkerCard(agentDir).state, "absent", "no file at all");
-  assert.deepEqual(p.workerEvents.at(-1), { version: 1, minorModes: [] }, "today's event, byte for byte");
-  setWorkerCard(false);
-  try {
-    // A saved off is off too: the next align call republishes, and nothing is added.
-    const align = p.tools.get("align")!;
-    await align.execute("c", { ops: [{ op: "edit_doc", title: "Export settings" }] }, undefined, undefined, p.ctx);
-    assert.deepEqual(p.workerEvents.at(-1), { version: 1, minorModes: [] }, "off: today's event, byte for byte");
-  } finally {
-    rmSync(workerCardFile(), { force: true });
-  }
-});
-
-test("worker card: with it on, the plan rides the worker event — a card-only chat publishes it with an empty mode list, and the row's mark names the alignment", async () => {
-  setWorkerCard(true);
+test("worker card is standard: an implementing alignment rides every worker event (card and plan, no switch), and an old saved off is ignored and left on disk", async () => {
+  // An old Experimental file saying off never turns the hand-off off; it is ignored and left byte for byte.
+  const oldFile = join(agentDir, "align-worker-card.json");
+  writeFileSync(oldFile, JSON.stringify({ version: 1, on: false }));
   try {
     const p = fakePi([]);
     await p.start();
     await p.mode("align on");
     await agreedPlan(p);
-    const last = p.workerEvents.at(-1) as { minorModes: string[]; prompt?: string; card?: string; plan?: { id: string; title: string } };
+    const last = p.workerEvents.at(-1) as { minorModes: string[]; prompt?: string; card?: string; coordinatorCard?: string; plan?: { id: string; title: string } };
     assert.deepEqual(last.minorModes, [], "the card is not a mode: no worker-scope mode, and none listed");
     assert.equal("prompt" in last, false, "nothing of the chat's modes reaches a worker here");
     const card = last.card ?? "";
     assert.ok(card.startsWith("# The plan this chat is implementing"), card);
     assert.ok(card.includes("- q1 Format: CSV"), "the decision, not the option list");
-    assert.ok(!card.includes("JSON") && !card.includes("too slow"), "never an option or a turned-down alternative");
+    assert.ok(card.includes("Turned down: do not build these:") && card.includes("Copy by hand"), "the standalone slice names what was turned down");
+    assert.ok(!card.includes("JSON"), "never an option");
+    const whole = last.coordinatorCard ?? "";
+    assert.ok(whole.startsWith("# The plan this chat is implementing"), whole);
+    assert.ok(whole.includes("You hold it for the team and do not build it"), "the coordinator's whole card has T6's opening");
+    assert.ok(whole.includes("Options offered (none is open; the question is decided): a. CSV (plain); b. JSON (nested). Taken: a"), "the coordinator sees the options and the recorded choice");
     assert.deepEqual(last.plan, { id: "al_1", title: "Export settings" }, "the row's mark names the plan");
+    assert.equal(readFileSync(oldFile, "utf8"), JSON.stringify({ version: 1, on: false }), "the old file is untouched");
   } finally {
-    rmSync(workerCardFile(), { force: true });
+    rmSync(oldFile, { force: true });
   }
 });
 
+test("worker card: a plan the chat names by id in a prompt or objective attaches as reference only, on the discovery question before a start", async () => {
+  const p = fakePi([]);
+  await p.start();
+  await p.mode("align on");
+  const align = p.tools.get("align")!;
+  await align.execute("c", { ops: [{ op: "create", title: "Earlier plan", summary: "Decided but not being built.", questions: [{ topic: "Format", ask: "Which?", recommendation: { choice: "CSV", why: "plain" } }] }] }, undefined, undefined, p.ctx);
+  await align.execute("c", { ops: [{ op: "decide", q: "q1", decision: "CSV" }] }, undefined, undefined, p.ctx);
+  assert.equal((p.workerEvents.at(-1) as { card?: string }).card, undefined, "a confirmed plan attaches nothing automatically");
+  p.emit("mode:worker-discover", { version: 1, named: ["al_1"] });
+  const last = p.workerEvents.at(-1) as { card?: string; coordinatorCard?: string };
+  assert.ok(last.card?.startsWith("# A plan the chat named, for reference only: not a build instruction\n\nThe chat named this plan for your work."), last.card);
+  assert.ok(last.card?.includes('- q1 Format: CSV'));
+  assert.ok(last.coordinatorCard?.startsWith("# A plan the chat named, for reference only: not a build instruction"), "the coordinator's whole card carries the reference too");
+  assert.ok(last.coordinatorCard?.includes("Status: confirmed"));
+  p.askWorkerModes();
+  assert.equal((p.workerEvents.at(-1) as { card?: string }).card, undefined, "a start that names no plan carries none of the earlier reference");
+});
+
+test("worker card: an align call republishes the card for the next worker, and a chat with no plan publishes none", async () => {
+  const p = fakePi([]);
+  await p.start();
+  await p.mode("align on");
+  assert.deepEqual(p.workerEvents.at(-1), { version: 1, minorModes: [] }, "no plan: the event is today's bytes");
+  await agreedPlan(p);
+  const align = p.tools.get("align")!;
+  await align.execute("c", { ops: [{ op: "edit_doc", title: "Export settings" }] }, undefined, undefined, p.ctx);
+  const last = p.workerEvents.at(-1) as { card?: string; plan?: { id: string } };
+  assert.ok(last.card?.includes('## al_1 "Export settings"'), "the next event carries the updated plan");
+  assert.deepEqual(last.plan, { id: "al_1", title: "Export settings" });
+});
+
 test("worker card: with spec on, the mode text and the plan are both there (the worker joins them); a restored chat publishes the card at session start", async () => {
-  setWorkerCard(true);
-  try {
+  {
     const entries: Entry[] = [];
     const a = fakePi(entries);
     await a.start();
@@ -411,13 +524,10 @@ test("worker card: with spec on, the mode text and the plan are both there (the 
     assert.ok(last.prompt?.length, "the spec block, as today");
     assert.ok(last.card?.startsWith("# The plan this chat is implementing"), "and the plan beside it");
 
-  } finally {
-    rmSync(workerCardFile(), { force: true });
   }
 });
 
 test("worker card: a chat opened on a branch that already holds an implementing alignment publishes the card at session start, before any prompt", async () => {
-  setWorkerCard(true);
   const AT = "2026-09-28T10:00:00.000Z";
   // What the chat's branch holds: the tool result that agreed and set this alignment implementing.
   const doc = {
@@ -427,20 +537,17 @@ test("worker card: a chat opened on a branch that already holds an implementing 
     phase: "implementing", next: { f: 0, a: 0, x: 0, q: 1 }, rev: 2, createdAt: AT, updatedAt: AT,
   };
   const entries: Entry[] = [{ type: "message", message: { role: "toolResult", toolName: "align", details: { v: 1, doc, changes: [], line: "q1 decided" } } }];
-  try {
+  {
     const p = fakePi(entries);
     await p.start("resume");
     const atStart = p.workerEvents.at(-1) as { card?: string; plan?: { id: string } };
     assert.ok(atStart.card?.includes('## al_1 "Export settings"'), `restored at session start: ${atStart.card}`);
     assert.deepEqual(atStart.plan, { id: "al_1", title: "Export settings" }, "and its mark");
-  } finally {
-    rmSync(workerCardFile(), { force: true });
   }
 });
 
 test("worker card: a worker's own engine publishes no card, whatever its branch holds", async () => {
-  setWorkerCard(true);
-  try {
+  {
     const entries: Entry[] = [];
     const parent = fakePi(entries);
     await parent.start();
@@ -451,7 +558,115 @@ test("worker card: a worker's own engine publishes no card, whatever its branch 
     const last = worker.workerEvents.at(-1) as { card?: string; plan?: unknown };
     assert.equal(last.card, undefined, "a worker hands nothing on");
     assert.equal(last.plan, undefined);
+  }
+});
+
+// ── A worker on its worktree's own agent dir: its agreed list changed midway ────────────────────
+
+test("agreed list: a worker's tool result says what changed, once; a nested call and a chat never do", async () => {
+  const { C, LIST, put, tree } = await import("../../pi-config/extensions/subagents/tests/agreed-tree.ts");
+  const { startHandout } = await import("../../pi-config/extensions/subagents/agreed-handout.ts");
+  const { AGREED_STATE_ENV, writeAgreedState } = await import("../../pi-config/extensions/mode/agreed-watch.ts");
+  const t = tree({ "feature-x": { list: LIST, claims: { "a/b.md": C } } });
+  const file = join(t.root, "state/w.json");
+  const before = process.env[AGREED_STATE_ENV];
+  try {
+    process.env[AGREED_STATE_ENV] = file;
+    writeAgreedState(file, startHandout({ roots: [t.root], worker: { name: "b", writes: true }, brief: "§a.b/c" }).state);
+    await inSova(async () => {
+      const open = async (worker: boolean) => {
+        const p = fakePi([], { cwd: t.root, worker, flags: worker ? { minor: "spec" } : {} });
+        await p.start();
+        if (!worker) await p.mode("spec on");
+        return p;
+      };
+      const read = (p: Awaited<ReturnType<typeof open>>, more: object = {}) => p.fire("tool_result", { toolCallId: "1", toolName: "read", input: { path: "x" }, content: [], ...more });
+      const [w, chat] = [await open(true), await open(false)];
+      assert.equal(await read(w), undefined, "nothing changed: the result as it was");
+      put(join(t.dirOf("feature-x"), "agreed.md"), `${LIST}- A3. You said (ab0114b6): "round"\n`);
+      assert.equal(await read(chat), undefined, "a chat keeps the list itself");
+      assert.equal(await read(w, { parentToolCallId: "0" }), undefined, "a call inside another: its result is never read");
+      assert.match(JSON.stringify(await read(w)), /A3\./);
+      assert.equal(await read(w), undefined, "once");
+      await w.compact();
+      assert.match(JSON.stringify(await read(w)), /Words of c/);
+    });
   } finally {
-    rmSync(workerCardFile(), { force: true });
+    if (before === undefined) delete process.env[AGREED_STATE_ENV];
+    else process.env[AGREED_STATE_ENV] = before;
+  }
+});
+
+test("q9: spec_review is a spec-mode tool: absent with spec off, added on spec on, removed on spec off, restored on reopen", async () => {
+  await inSova(async () => {
+    const entries: Entry[] = [];
+    const p = fakePi(entries);
+    await p.start();
+    assert.ok(!p.activeTools().includes("spec_review"), "spec off: not listed at all");
+    await p.mode("spec on");
+    assert.ok(p.activeTools().includes("spec_review"), "spec on: listed");
+    await p.mode("spec off");
+    assert.ok(!p.activeTools().includes("spec_review"), "spec off again: removed");
+    await p.mode("spec on");
+    const reopened = fakePi(entries);
+    await reopened.start("resume");
+    assert.ok(reopened.activeTools().includes("spec_review"), "reopened with spec on: listed");
+    const off = fakePi([{ type: "custom", customType: "mode", data: { version: 1, active: { version: 1, mode: "normal", strict: false, minorModes: [] } } }]);
+    await off.start("resume");
+    assert.ok(!off.activeTools().includes("spec_review"), "reopened with spec off: absent");
+  });
+});
+
+test("al_4 End review off: the spec paragraph and the agreed-list hand-over tell the chat not to run the end check or show a differences card; on is the default", async () => {
+  const file = join(agentDir, "end-review.json");
+  try {
+    rmSync(file, { force: true });
+    await inSova(async () => {
+      const on = fakePi([]);
+      await on.start();
+      await on.mode("spec on");
+      const onText = (await on.prompt()) ?? "";
+      assert.ok(onText.includes(SPEC_AGREED_PARAGRAPH), "default on: the on paragraph");
+      assert.ok(!onText.includes(SPEC_AGREED_PARAGRAPH_OFF), "default on: never the off one");
+
+      writeFileSync(file, JSON.stringify({ version: 1, on: false }));
+      const off = fakePi([]);
+      await off.start();
+      await off.mode("align on");
+      await off.mode("spec on");
+      const offText = (await off.prompt()) ?? "";
+      assert.ok(offText.includes(SPEC_AGREED_PARAGRAPH_OFF), "off: the off paragraph");
+      assert.ok(!offText.includes(SPEC_AGREED_PARAGRAPH), "off: never told to run the end check and card");
+      assert.match(offText, /do not run an end check or show a differences card; compare affected promises with the code through `spec_review` instead/);
+      const align = off.tools.get("align")!;
+      const run = (ops: unknown[]) => align.execute("c", { ops }, undefined, undefined, off.ctx).then((r) => r.content[0]!.text);
+      await run([{ op: "create", title: "Export", summary: "Add CSV export.", questions: [{ topic: "Format", ask: "Which?", spec: "§files/export", recommendation: { choice: "CSV", why: "plain" } }] }]);
+      const handover = await run([{ op: "decide", q: "q1", decision: "CSV", basis: "stated" }, { op: "status", to: "implementing" }]);
+      assert.match(handover, /End review is off on this computer: do not run the end check and do not show a differences card; compare affected promises with the code through `spec_review` instead\. The agreed list \(including A small change is one line\), first wording, worker hand-out and worker reports still run\./);
+      assert.match(handover, /Agreed list procedure \(once; also at [^)]*AGREED\.md\):/, "the agreed list procedure still runs");
+
+      // The list, its first wording, and the worker hand-out are untouched by the switch: a draft with a list still hands
+      // its lines and changed promise to a worker, and its report file is still made beside the draft.
+      const { C, LIST, put, tree } = await import("../../pi-config/extensions/subagents/tests/agreed-tree.ts");
+      const { startHandout } = await import("../../pi-config/extensions/subagents/agreed-handout.ts");
+      const t = tree({ "feature-off": { list: LIST, claims: { "a/b.md": C } } });
+      put(join(t.dirOf("feature-off"), "first-wording/claims/a/b.md"), C);
+      const hand = startHandout({ roots: [t.root], worker: { name: "b", writes: true }, brief: "§a.b/c" });
+      assert.match(hand.standing, /What the user decided, word for word/);
+      assert.match(hand.standing, /A1\. You said \(ab0114b6\)/);
+      assert.match(hand.brief ?? "", /Words of c/);
+      assert.ok(existsSync(t.reportsOf("feature-off")), "the worker's report is still kept beside the draft");
+      assert.ok(existsSync(join(t.dirOf("feature-off"), "first-wording/claims/a/b.md")), "the first wording stays untouched");
+
+      rmSync(file, { force: true });
+      const back = fakePi([]);
+      await back.start();
+      await back.mode("spec on");
+      const backText = (await back.prompt()) ?? "";
+      assert.ok(backText.includes(SPEC_AGREED_PARAGRAPH), "a missing file reads as on again");
+      assert.ok(!backText.includes(SPEC_AGREED_PARAGRAPH_OFF));
+    });
+  } finally {
+    rmSync(file, { force: true });
   }
 });

@@ -13,6 +13,7 @@ import type { UpgradePlan } from "./runner";
 import { nextCheckDue, parseSource, readUpdatesFile, sameSource, sourceLabel, updatesInForce, writeUpdatesFile, type UpdatesFile } from "./state";
 import { BRANCH_RULE } from "../../shared/branch-name";
 import { problemOf } from "../../shared/form-rules";
+import { countUncommitted } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 
 /**
  * Updates: what runs, the daily check, the settings, and starting an upgrade job.
@@ -414,7 +415,7 @@ export class UpdatesManager {
       const wrong = branchMismatch(f.source, running.branch);
       if (wrong) throw new UpdatesRefusal(wrong);
       const dirty = await git(["status", "--porcelain", "--untracked-files=no"]);
-      const n = dirty.stdout.split("\n").filter((l) => l.trim()).length;
+      const n = countUncommitted(dirty.stdout, { cwd: info.checkout });
       if (dirty.code !== 0) throw new UpdatesRefusal(`git couldn't read your copy: ${firstLine(dirty)}.`);
       if (n > 0) throw new UpdatesRefusal(`Your copy has uncommitted changes in ${n} ${n === 1 ? "file" : "files"}. Commit or stash them, then upgrade.`);
       if ((await git(["merge-base", "--is-ancestor", running.head!, target.sha])).code !== 0) {

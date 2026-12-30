@@ -316,13 +316,66 @@ the worker (the manifest's `modes`, newest start winning; `[]` for none; project
 the built-in ones) and published in the workers snapshot (`modes`, absent for none), which Sova
 shows on the worker's view head.
 
-**The plan a chat hands over** (`§chat.alignment/worker-handoff`; the slice is the mode folder's,
-`../mode/align.ts` `workerCardText`). While Settings → Experimental's plan hand-off is on, the
-announcement also carries `card` (the alignments the chat is implementing) and `plan` (`{id, title}`).
-A chat's own worker and a team's coordinator get `card` appended after the mode text; a coordinated
-team's member gets one line naming its coordinator instead (`workerCardHeldText`); the monitor and a
-`useWorktreeConfig` worker get nothing. The plan a worker was given is recorded with it (`plan` in the
-manifest and in the workers snapshot), so Sova's row can name it.
+**The plan a chat hands over** (`§chat.alignment/worker-handoff`, `§chat.alignment/coordinator-card`; the texts are
+the mode folder's, `../mode/align.ts` `workerCardText` and `coordinatorCardText`). Standard and always on: the
+announcement also carries `card` (the shortened slice with "Turned down: do not build these"), `coordinatorCard` (the
+whole card for a team's coordinator) and `plan` (`{id, title}`). A chat's own worker gets `card` appended after the
+mode text; a team's coordinator gets `coordinatorCard` (or `card` if an older engine sends only that); a coordinated
+team's member gets one line naming its coordinator instead (`workerCardHeldText`), or the reference form
+(`workerCardReferenceHeldText`) when the only plan handed over is one named for reference (not an implementing plan);
+the monitor and a `useWorktreeConfig` worker get nothing. A non-implementing plan id (`al_N`) the chat names in the
+objective or a member's prompt rides on `mode:worker-discover` as `named`, and the engine attaches it as reference only
+under its own heading and opening. The plan a worker was given is recorded with it (`plan` in the manifest and in the workers
+snapshot), so Sova's row can name it.
+
+**The agreed list and its promises** (`§tools.spec-agreed/handout`; `agreed-handout.ts`, `../mode/agreed-watch.ts`).
+A worker that gets the spec block (a `useWorktreeConfig` one included; never a monitor or a remote worker), and whose
+work tree holds a draft with an `agreed.md` that isn't official yet, is also given, by Sova itself:
+- in its system prompt, last: the whole list, the § and title of every promise the draft changes, when to stop and ask,
+  and its own report file (`.sova/spec/drafts/<draft>/reports/<role or name>.md` beside the draft, in its work tree,
+  where Sova gives it write access; taken when it starts; `-2`, `-3` … when another worker has it; a worker that can't
+  write files reports in its final answer). The whole `reports/` folder travels with the draft and never lands;
+- after its brief (`SpawnOptions.afterTask`, or in the steer that carries it): the whole text of the changed promises the
+  brief names by their full §, or of all when it names none. A later instruction adds only promises it wasn't given.
+  None of it is in the recorded task, so the roster, a handover note and a successor repeat the brief alone.
+
+Two listed drafts: the ones the brief names, else both. A successor gets the promises its predecessor was given; a
+resumed worker gets its own in its system prompt, as they are now. The answer of the spawn, steer or resume says what was
+handed over (`Handed to ag_02: draft x, 16 agreed lines and 3 promises (12.4 KB).`), also when the list can't be read,
+which never stops a worker. What a worker was handed is kept in `<agent dir>/spec-hooks/agreed/<worker>.json`, named to it in
+`SOVA_SPEC_AGREED_FILE`: its census (`spec-worker.ts`, or the host's engine) tells it once per change, at its next tool
+result, and gives it all again after a compaction. A worker with no census (read-only) isn't told. With no list,
+every prompt, message and answer is what it was; the file and the variable are there all the same, so a list written
+later reaches a running worker with its brief, or with the next instruction that names a changed promise, together with
+the rules and its report file.
+
+**Team briefing** (`§app.team-briefing`) is standard for every new team: `team_create` always accepts members named with
+their role alone, creates them role-only and waiting for the coordinator's brief, and records the mode it started with
+(`team.briefing`: `"all"` or `"one"`). Its coordinator is told to read the objective, any files it names, any plan or
+agreed list and its roster, look at the project only for what the briefs need, ask the chat with `team_ask` when a
+fact, limit or decision is missing and hold only the member whose work depends on the answer, and copy what came from
+the chat under "From the chat:" (T2/T3); its own first task is the same in both modes (T4); the chat's team-start
+paragraph (T1) is in Delegate/Create and in every other main chat once. A Planning & specs or Investigation member
+reads T7's line naming its handover note, reports in the chat's shared folder or the draft's reports folder. Every
+briefing coordinator's header and roster, and the `team_add` notice, show each non-duty member's `Kind of work: ...;
+told not to edit | has no tool that edits | may edit`; a legacy off team is not changed. The objective has no length
+limit: `checkObjective` refuses only blank or control characters at creation and restore, and `/team <objective>` is
+never cut; the Subagents pane's team chip tooltip is cut to 300 characters like the team heading's. The normal
+per-computer setting **How the coordinator briefs** lives in
+`<agent dir>/team-briefing-mode.json` (`briefing.ts`: `{version: 1, mode: "all" | "one"}`, `teamBriefingMode`, read at
+each `team_create`; the old Experimental `team-briefing.json` is read only for the mode carry-over — `on: true` with
+`mode: "one"` while the new file has no saved value — and is never written or deleted). A team recorded before this
+change keeps its record: a team recorded without briefing (internal `"off"`) keeps assigned-task members, its old
+coordinator words and its `team_add` task requirement, and a team recorded `"one"` finishes that way. The server's
+`server/briefing-mode.ts` exposes the setting at `GET`/`PUT /api/settings/team-briefing-mode`.
+
+**A team that builds from an agreed list** (`§app.teams/briefing`, last rule). When spec is on and a named member's work
+tree holds a listed draft, `team_create` makes the team role-only as in every new team (in the normal briefing mode
+the computer has set), and records it (`team.agreed`, the drafts; `chatTask` on a member, the task the chat wrote). No task is sent to
+a member: they go whole to the coordinator, which gets every promise and is told to write
+`reports/division.md` in the draft's folder before any brief. Its task and `team_roster` name each member's kind of work and whether it
+may edit (`kindText`; `readOnly` on a member whose named tools edit nothing); a briefing team without a list shows them too.
+`team_add` and a successor follow the record, not the setting.
 
 A project mode's tools follow only to a local pi worker that has `bash` and isn't a
 `useWorktreeConfig` worker: the parent's copies are written to a file (`PROJECT_TOOLS_FILE_ENV`)
@@ -535,8 +588,8 @@ same kind under the chat's profile at that moment; when that can't run, or the r
 kind (named with no helper profile, or saved before kinds), the successor keeps its predecessor's model and
 the handover says so. Planning & specs and Investigation members, and every successor of one,
 are told in their prompt not to edit project files. `count`, `fork`, `agentType`,
-`orchestrator` and other unknown settings are refused, naming the setting; a missing role,
-prompt, team name or objective is refused, never filled in. `defaults` takes `backend`, `model`,
+`orchestrator` and other unknown settings are refused, naming the setting; a member's prompt is
+optional on a new team (a member named with its role alone waits for its brief); a missing role, team name or objective is refused, never filled in. The objective has no length limit and is never cut. `defaults` takes `backend`, `model`,
 `effort` and `backendOptions`; any other key (`coordinator` and `monitor` included) is refused.
 Every team gets a coordinator and a monitor from Sova, so the chat names only the members who
 do the work and each team runs 2 more workers than it names; small independent jobs are cheaper

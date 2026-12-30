@@ -24,6 +24,7 @@ import { scratchCopiesIn } from "./merge-queue/scratch";
 import { parseWorktreeList, treeRecords } from "./worktree-cleanup";
 import { commonDirOfTree, gitDirOfTree } from "./worktrees";
 import { worktreesOf } from "./worktrees-state";
+import { countUncommitted } from "../pi-config/extensions/spec/core/porcelain.mjs";
 
 const LINE = /^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) .*?(\d+) [+-]\d{4}(?:\t(.*))?$/;
 const ZERO = /^0+$/;
@@ -240,7 +241,7 @@ async function leftFiles(git: Git, dir: string, page: boolean): Promise<boolean 
   const at = Date.now();
   // Every untracked file, whatever the user's git leaves out of a status; a folder that is gone holds none.
   const files = existsSync(dir)
-    ? git(["-c", "core.fsmonitor=false", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"], dir).then((r) => (r.code === 0 ? !!r.stdout.trim() : null), () => null)
+    ? git(["-c", "core.fsmonitor=false", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"], dir).then((r) => (r.code === 0 ? countUncommitted(r.stdout, { cwd: dir }) > 0 : null), () => null)
     : Promise.resolve(false);
   // A start's failure is its own: the page then asks for itself.
   if (page || (await files) !== null) {

@@ -6,6 +6,7 @@ import { CHECKS_DIR, checkFileOf, checkMarkOf, localResultsOf, namedTestsOf, rea
 import { decisionsOf } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, dirKindsOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
+import { hasOpenDifference } from "../../pi-config/extensions/spec/core/open-difference.mjs";
 import type { SpecActivityAnswer, SpecActivityPromise, SpecLocalDecisions, SpecRecordedDecision } from "../../shared/spec-activity";
 import type { SpecCount, SpecDecision, SpecDetailAnswer, SpecInterval, SpecPromise, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 import { OrgError } from "../org-error";
@@ -377,7 +378,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
       authority: typeof record.authority === "string" ? record.authority : undefined,
       evidence: typeof record.evidence === "string" ? record.evidence : undefined,
     },
-    agreed: typeof agreed?.by === "string" && agreedAt ? { by: agreed.by, at: agreedAt } : undefined,
+    agreed: typeof agreed?.by === "string" && agreedAt ? { by: agreed.by, at: agreedAt, ...(hasOpenDifference(text) ? { older: true as const } : {}) } : undefined,
     // Its check file wasn't read: whether a check is kept is unknown, so it reads neither checked nor unchecked.
     check: notRead ? { mark: "not-read", binding: "no-check" } : {
       mark, binding: !check ? "no-check" : mark === "checked" ? "matches" : "changed",

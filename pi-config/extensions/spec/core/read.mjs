@@ -30,7 +30,7 @@ const DECISIONS_SHOWN = 4096;
 function passage(ctx, id, embeddedIn, codeState, reading) {
   const d = ctx.decls.get(id), rec = ctx.claims.get(id), parts = splitOf(ctx).down.get(id);
   const view = decisionView(rec, id);
-  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec), ...(view ? view.take(view.within(DECISIONS_SHOWN)) : {}), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
+  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec, d.text), ...(view ? view.take(view.within(DECISIONS_SHOWN)) : {}), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
     ...(embeddedIn ? { embeddedIn } : {}), ...(parts ? { parts: parts.map((p) => ({ id: p, title: titleOf(ctx.decls.get(p)), ...labelsOf(ctx.claims.get(p)) })) } : {}), text: d.text };
 }
 

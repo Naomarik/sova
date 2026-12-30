@@ -6,9 +6,9 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { git } from "./repo";
+import { git, REPO_ROOT } from "./repo";
 import type { Fixture } from "./repo";
 
 export const DRAFTS = ".sova/spec/drafts";
@@ -25,6 +25,26 @@ export async function specKeptInGit(fx: Fixture): Promise<void> {
   git(fx.project, ["commit", "-q", "-m", "fixture: drafts are not ignored"]);
   if (fx.opts.remote !== false) git(fx.project, ["push", "-q", "origin", fx.target]);
   assert.equal(git(fx.project, ["check-ignore", "-q", "--no-index", `${DRAFTS}/x/draft.json`], { allowFail: true }), "");
+}
+
+/** What a chat keeps beside draft `name` in `cwd`: its agreed list, as it writes one. */
+export function writeList(cwd: string, name: string): void {
+  mkdirSync(join(cwd, DRAFTS, name), { recursive: true });
+  writeFileSync(join(cwd, DRAFTS, name, "agreed.md"), "- A1. x\n");
+}
+/** What a chat's workers keep beside draft `name` in `cwd`: its reports directory, with the division and the check. */
+export function writeReports(cwd: string, name: string): void {
+  const dir = join(cwd, DRAFTS, name, "reports");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "worker.md"), "# Report: worker\n");
+  writeFileSync(join(dir, "division.md"), "- A1: worker\n");
+  writeFileSync(join(dir, "check.md"), "checked\n");
+}
+
+/** The draft tool's `first-wording NAME --write`: the promises as first written, and the list kept out of git. */
+export function firstWording(cwd: string, name: string): void {
+  const r = spawnSync(process.execPath, [join(REPO_ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs"), "first-wording", name, "--write", "--root", cwd, "--json"], { cwd, encoding: "utf8" });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
 }
 
 /** Commit every draft file in `cwd` (what a chat does when it commits its work). */

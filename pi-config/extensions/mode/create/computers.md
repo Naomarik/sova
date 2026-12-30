@@ -128,12 +128,12 @@ The whole file, with one target:
 
 ## Experimental switches
 
-- Change: nothing today: Settings → Experimental has no features right now.
+- Change: Antigravity (Google), an unfinished model provider, turned on or off. Team briefing and plan hand-off are standard settings elsewhere.
 - Lives: the Experimental tab of Settings.
-- Approves: nobody: there's no change to approve.
-- By: None.
-- Live: never, today.
-- Check: the tab says so.
+- Approves: the person, by the switch; its terms warning sits beside it.
+- By: None: it is a switch, not a change to approve.
+- Live: at once for model lists; a running chat keeps its model.
+- Check: Settings → Experimental shows the switch and its warning.
 
 ## Install and service
 

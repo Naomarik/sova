@@ -8,9 +8,8 @@ import { pageTransport, solidCells } from "./settings-kit/solid";
 
 /**
  * Settings → Experimental's one form (§app.settings-dialog/experimental), made by the Settings kit from its FormSpec
- * (src/lib/settings-forms/experimental.ts): Antigravity (Google) in Sova's settings file, Team briefing with its mode
- * in the subagents extension's own file, and Hand a chat's plan to its workers in the mode extension's own file, all
- * staged and written by one PUT when the footer saves. It joins the footer and the close-hold once, here.
+ * (src/lib/settings-forms/experimental.ts): Antigravity (Google) in Sova's settings file, staged and written by one PUT
+ * when the footer saves. It joins the footer and the close-hold once, here.
  */
 export const experimentalForm = createForm(EXPERIMENTAL_FORM, pageTransport, solidCells);
 joinFooter(experimentalForm);

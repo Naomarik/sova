@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { buildCommit, type Machine, realMachine } from "./details-collect";
 import { advertiseCommit, primeFingerprint } from "./hello";
+import { countUncommitted } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 
 // The build this process runs (§mesh.peers/resync, §mesh.details/fields): its commit, whether the
 // checkout's tracked files differed from it, and its protocol hash, recorded together once at boot
@@ -42,7 +43,7 @@ const hash16 = (b: Buffer): string => createHash("sha256").update(b).digest("hex
 export async function checkBuild(commit: string | undefined, protocol: string, root: string, git: Git): Promise<Pick<BootBuild, "dirty" | "verified" | "blocked">> {
   if (!commit) return { dirty: null, verified: null, blocked: "This host's build has no commit on record (no BUILD_COMMIT file and no .git)." };
   const status = await git(["--no-optional-locks", "status", "--porcelain", "--untracked-files=no"], root);
-  const dirty = status === null ? null : status.toString().trim() !== "";
+  const dirty = status === null ? null : countUncommitted(status.toString(), { cwd: root }) > 0;
   const file = await git(["show", `${commit}:shared/protocol.ts`], root);
   const verified = file === null ? null : hash16(file) === protocol;
   const short = commit.slice(0, 12);

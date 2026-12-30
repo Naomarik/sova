@@ -18,6 +18,7 @@ import { resolvedModel } from "./worker-transcript.ts";
 import { MODE_WORKER_EVENT } from "../mode/events.ts";
 import { WAKE_DIR_ENV, cancelWakesBefore, readWakeRecords } from "./wake-store.ts";
 import { profileOff } from "./tests/profile-off.ts";
+import { C, CD, LIST, put, tree as agreedTree } from "./tests/agreed-tree.ts";
 
 const SNAPSHOT = "subagents:workers-snapshot";
 const NO_POLICY_FILE = path.join(os.tmpdir(), "subagents-tests-absent-policy.json");
@@ -194,6 +195,43 @@ test("branches: only the active branch's workers are listed; the Σ covers every
 	assert.deepEqual(m.snapshot().workers.map((w: any) => w.id), ["ag_01", "ag_02", "ag_03"]);
 	assert.deepEqual([m.snapshot().workerUsage.input, m.snapshot().workerUsage.workers], [147, 3]);
 	await m.shutdown();
+});
+
+test("resume: a spec worker starts with its agreed list and the promises it was given as they are now, said in the answer", async () => {
+	const t = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C}\n${CD}` } } });
+	const agentDir = path.join(t.root, "agent");
+	fs.mkdirSync(agentDir);
+	const inherited = process.env.SOVA_SHARED_DIR;
+	process.env.SOVA_SHARED_DIR = path.join(t.root, "shared");
+	const spec = { version: 1, minorModes: ["spec"], prompt: "SPEC BLOCK" };
+	const file = sessionFile();
+	try {
+		const first = manager(file, { agentDir });
+		first.ctx.cwd = t.root;
+		first.start();
+		first.bus.emit(MODE_WORKER_EVENT, spec);
+		await first.call("agent_spawn", { prompt: "Build §a.b/c", name: "solo", tools: ["read", "bash"] });
+		first.workers[0].identify("/nowhere/solo.jsonl");
+		await new Promise((r) => setTimeout(r, 150));
+		first.workers[0].settle();
+		await new Promise((r) => setTimeout(r, 150));
+		const now = C.replace("Words", "New words");
+		put(t.claims("feature-x", "a/b.md"), `${now}\n${CD}`);
+		const m = manager(file, { agentDir });
+		m.ctx.cwd = t.root;
+		m.start();
+		m.bus.emit(MODE_WORKER_EVENT, spec);
+		await until(() => (m.snapshot()?.workers ?? []).length === 1, "restored worker");
+		const out = (await m.call("agent_resume", { id: "ag_01" })).content[0].text;
+		const runner = m.workers.at(-1);
+		assert.ok(runner.systemPrompt.includes(LIST) && runner.systemPrompt.includes(now) && !runner.systemPrompt.includes("Words of cd"));
+		assert.equal(runner.afterTask, undefined, "nothing is sent to it");
+		assert.match(out, /Handed to ag_01: draft feature-x, 2 agreed lines and 1 promise/);
+		assert.deepEqual(fs.readdirSync(path.join(t.dirOf("feature-x"), "reports")), ["solo.md"], "the report it had beside the draft");
+		await m.shutdown();
+	} finally {
+		if (inherited === undefined) delete process.env.SOVA_SHARED_DIR; else process.env.SOVA_SHARED_DIR = inherited;
+	}
 });
 
 test("resume: idle in its own session, no prompt, no completion; usage kept as a base; recorded", async () => {
@@ -410,7 +448,7 @@ test("restart: a paused team stays paused (its resumed monitor is sent the resum
 		assert.match(rejoined.lastSteer, /\[Team team_01 restored while paused\]\n.*your pending wake_nudges ended with it\. Run your standing instruction now: call team_roster;/);
 		await second.call("agent_resume", { id: "ag_01" });
 		const roster = await ask(second.workers.at(-1), { type: "roster" });
-		assert.match(roster.text, /Assignments from the main thread \(the work you route; never replace or cancel it\):\n {4}ag_02 dev:\n {6}\| Write f01-f10\.\n {6}Later instructions from the main thread \(binding: part of dev's assignment; never tell dev they are not its work\), newest last:\n {6}> After f10, also write summary\.txt\./);
+		assert.match(roster.text, /Assignments from the main thread \(the work you route; never replace or cancel it\):\n {4}ag_02 dev:\n {6}Kind of work: [^\n]+\n {6}\| Write f01-f10\.\n {6}Later instructions from the main thread \(binding: part of dev's assignment; never tell dev they are not its work\), newest last:\n {6}> After f10, also write summary\.txt\./);
 		// A resumed non-monitor member is sent nothing, paused team or not.
 		const resumedDev = await second.call("agent_resume", { id: "ag_02" });
 		assert.match(resumedDev.content[0].text, /idle .*nothing was sent to it/);
@@ -643,12 +681,11 @@ test("a parent with a hosted chat publishes a team's due nudges, and not a held 
 });
 
 test("briefing: after a reload a member created with its role alone still waits, and what was held for it is still held", async () => {
-	// A team created with Team briefing on, in a chat that then restarts: the member's "no instruction yet" is
+	// A team created briefed, in a chat that then restarts: the member's "no instruction yet" is
 	// on the team record and folds back, so nothing delivers its held items after the restart either (§app.teams/briefing).
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-brief-reload-"));
 	const agentDir = path.join(root, "agent");
 	fs.mkdirSync(agentDir, { recursive: true });
-	fs.writeFileSync(path.join(agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "all" }));
 	const mail = path.join(root, "mail");
 	const file = sessionFile();
 	try {

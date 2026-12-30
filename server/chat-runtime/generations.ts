@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { buildCommit, realMachine } from "../mesh/details-collect";
 import { agentRoot, stateRoot } from "../state-root";
 import { chatsRoot } from "./supervisor";
+import { uncommittedEntries } from "../../pi-config/extensions/spec/core/porcelain.mjs";
 
 /**
  * Per-chat fixed code (§app.chat-processes/code-generations, al_3 stage 5): a server start copies its
@@ -75,11 +76,11 @@ export async function buildId(repo = REPO, env: NodeJS.ProcessEnv = process.env)
   } catch {
     return commit; // no Git here (a deploy's copy): the stamp is all there is
   }
-  if (!status.length) return commit;
+  if (!uncommittedEntries(status.toString("utf8"), { zero: true, cwd: repo }).length) return commit;
   try {
     const h = createHash("sha256");
     h.update(await git(repo, ["--no-optional-locks", "diff-index", "-p", "--binary", "--no-ext-diff", "--no-textconv", "HEAD"]));
-    for (const path of nulList(await git(repo, ["--no-optional-locks", "ls-files", "-z", "--others", "--exclude-standard"])).sort()) {
+    for (const path of nulList(await git(repo, ["--no-optional-locks", "ls-files", "-z", "--others", "--exclude-standard"])).filter((p) => uncommittedEntries(`?? ${p}\0`, { zero: true, cwd: repo }).length > 0).sort()) {
       h.update(`\0${path}\0`);
       h.update(await readFile(join(repo, path)).catch(() => Buffer.alloc(0)));
     }

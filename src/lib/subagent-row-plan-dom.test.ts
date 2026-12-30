@@ -53,3 +53,31 @@ test("a worker given no plan shows no mark on its row, and its other chip is sti
   assert.doesNotMatch(rowOf(markup, "ag_02"), /plan al_/, "nothing to name");
   assert.match(rowOf(markup, "ag_01"), /plan al_3/, "and the one that has one keeps it");
 });
+
+test("the view head's team chip tooltip is the team's objective, cut to 300 characters like the team heading's", () => {
+  const long = "word ".repeat(200);
+  const w = worker("ag_01", { teamId: "team_01" });
+  const team = {
+    id: "team_01", name: "Crew", objective: long, createdAt: 0, parentPath: "/sessions/one.jsonl", live: true, working: 0,
+    members: [{ workerId: "ag_01", role: "dev", orchestrator: false, backend: "pi", ownedPaths: [], addedAt: 0, worker: w }],
+  };
+  const markup = renderToString(() =>
+    solid.createComponent(SubagentPane as never, {
+      path: "/sessions/one.jsonl",
+      chatWorkers: [w],
+      insight: { data: { teams: [team], workers: [w] }, error: null, pending: false },
+      selected: "ag_01",
+      onSelect: () => {},
+      view: "detail",
+      onView: () => {},
+    } as never),
+  )
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[^>]*-->/g, "");
+  const title = /title="(word (?:word )*…|word[^"]*)"/.exec(markup)?.[1];
+  assert.ok(title, `an objective tooltip is drawn: ${markup.slice(0, 500)}`);
+  assert.ok(title!.length <= 301, `cut to about 300 characters, got ${title!.length}`);
+  assert.ok(title!.endsWith("…"), "with an ellipsis");
+  assert.ok([...markup.matchAll(/title="([^"]*)"/g)].every((m) => !m[1]!.includes(long)), "the whole long objective is not a tooltip");
+  assert.match(markup, /Team · Crew/);
+});

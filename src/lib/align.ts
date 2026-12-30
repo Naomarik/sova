@@ -84,6 +84,10 @@ export const QUESTION_CHIP: Record<AlignQuestionState, AlignChip> = {
   dropped: { label: "Dropped" },
 };
 
+/** A question's chip. On a card of differences, which may be answered or left, an open one carries no warning colour. */
+export const questionChip = (state: AlignQuestionState, calm?: boolean): AlignChip =>
+  calm && state === "open" ? { label: QUESTION_CHIP.open.label } : QUESTION_CHIP[state];
+
 /** "2 of 7 open" · "No questions yet" · "All 3 decided". */
 export function openLabel(doc: AlignDocInfo): string {
   const live = liveCount(doc);

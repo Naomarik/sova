@@ -308,6 +308,10 @@ A question may also
 link to the findings it rests on (`basedOn`: `fN` ids) and the approach steps its
 answer shapes (`shapes`: `aN` ids); absent means none, as on every older document. Ids are never
 reused, so "q3" means one question for the document's life.
+The card of differences spec mode shows at the end of a piece of work (`../spec/AGREED.md`, section 4) carries
+`differences: {draft}`, set by `create` or an import's file and never added or taken off later; Sova's Spec tab knows
+the card by it. A create or import with that card's title (`DIFFERENCES_TITLE`) and no mark is refused, and so is any
+call that leaves a live question of a marked card without a promise's whole § in `spec` (`checkDifferences`).
 
 One call applies a batch of ops to one document, atomically (one bad op fails
 the call, with the reason, and changes nothing). The schema lists the fields once;
@@ -315,7 +319,7 @@ each op checks its own: `create` (inline),
 `import` (`path`: a JSON file a planning worker wrote at an absolute path
 outside the repository, validated strictly; only a regular file up to 256 KB,
 and refused in a remote session, whose files live on the target: create inline
-there; the file takes `technical`, and with Visuals the document's and each
+there; the file takes `technical` and `differences`, and with Visuals the document's and each
 question's `visual`; with Visuals, a create or import that leaves the new
 alignment without a visual adds one line to its answer saying so), `add`, `edit` (a finding's,
 step's or technical note's `text`), `edit_question` (`spec: ""` clears the promise id; `basedOn` and `shapes`

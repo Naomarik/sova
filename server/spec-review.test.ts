@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -7,7 +8,7 @@ import { implementationDigest, implementationStanding, specReviewTool } from "./
 import { SPEC_HISTORY } from "./harness/state-kinds";
 import type { SpecHistoryEvent } from "./spec-history";
 import { stateView } from "./harness/state-view";
-import { comparePromise } from "./spec-comparison";
+import { comparePromise, wordsOnly } from "./spec-comparison";
 
 const id = "§app/shell";
 test("a finishing outcome pins the actor, promise and implementation actually compared, not the files at submission", async () => {
@@ -50,6 +51,7 @@ test("a finishing outcome pins the actor, promise and implementation actually co
     const saved = events.at(-1);
     assert.ok(saved?.kind === "review");
     assert.equal(saved.outcome, outcome);
+    assert.equal(saved.words, wordsOnly(id, (await comparePromise(root, undefined, id))!.after), "which words it was of");
     assert.equal(await implementationStanding(saved), "current");
   }
   const review = events.at(-1);
@@ -66,6 +68,30 @@ test("a finishing outcome pins the actor, promise and implementation actually co
   assert.equal(await implementationStanding(review), "unreadable", "a file nobody may read is not a change");
   enabled = false;
   await assert.rejects(call("begin"), /Spec mode/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("a review in a draft keeps the fingerprint of the words there, not of those it began from", async () => {
+  const root = scratchRoot("review-draft-"), dir = join(root, ".sova/spec/drafts/cart");
+  const manifest = JSON.stringify({ formatVersion: 1, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] }, claims: { [id]: { kind: "surface", code: ["app"] } } });
+  const files = { base: `# ${id} — Shell\n\nOriginal.\n`, spec: `# ${id} — Shell\n\nRewritten.\n` };
+  for (const [at, words] of Object.entries(files)) {
+    mkdirSync(join(dir, at, "claims/app"), { recursive: true });
+    writeFileSync(join(dir, at, "manifest.json"), manifest);
+    writeFileSync(join(dir, at, "claims/app/shell.md"), words);
+  }
+  const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+  writeFileSync(join(dir, "draft.json"), JSON.stringify({ base: { files: { "manifest.json": sha(manifest), "claims/app/shell.md": sha(files.base) } } }));
+  writeFileSync(join(root, "app"), "abc");
+  const events: SpecHistoryEvent[] = [];
+  const tool = specReviewTool({ append(_kind, data) { events.push(data as SpecHistoryEvent); return ""; } }, () => true);
+  const call = async (outcome: "begin" | "updated", version?: string) => ((await tool.execute("call", { id, draft: "cart", outcome, version, reason: "Finding" }, undefined, undefined,
+    { cwd: root, sessionId: "one", state: () => stateView([]), branch: () => [], leafId: () => null })).content[0] as { text: string }).text.match(/version ([\w-]+)/)?.[1];
+  await call("updated", await call("begin"));
+  const [saved] = events, promise = (await comparePromise(root, "cart", id))!;
+  assert.ok(saved?.kind === "review");
+  assert.notEqual(promise.before, promise.after);
+  assert.equal(saved.words, wordsOnly(id, promise.after));
   rmSync(root, { recursive: true, force: true });
 });
 

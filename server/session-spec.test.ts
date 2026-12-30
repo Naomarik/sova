@@ -195,6 +195,29 @@ test('only active worker links count; an absent worker leaves a gap and a worker
   assert.equal((await detail(worker, key)).events.length, 2);
 });
 
+test('a worker still waiting for its brief leaves no gap and shifts no number; a cut record, or entries with no owner, still do', async () => {
+  const MARK = { type: 'custom', customType: 'subagents-worker-session', data: { v: 1 } }, unowned = (n: number) => `Worker ${n}: ownership could not be confirmed.`;
+  const works = () => session([MARK, ...read()]), gaps = async (...workers: string[]) => (await view(session([...workers.map(ref), ...read()]))).gaps;
+  const waiting = session([]), after = works();
+  const file = session([ref(works()), ref(waiting), ref(after), ...read()]);
+  const data = await view(file), actors = async () => (await detail(file, data.groups[0]!.rows[0]!.key)).events.map(e => e.actor);
+  assert.deepEqual([data.gaps, data.warnings, await actors()], [[], [], ['Chat', 'Worker 1', 'Worker 3']]);
+  // Its brief came: the same worker, by the same number.
+  const head = readFileSync(waiting, 'utf8'), [, ...lines] = readFileSync(after, 'utf8').split('\n');
+  writeFileSync(waiting, head + lines.join('\n'));
+  assert.deepEqual([(await view(file)).gaps, await actors()], [[], ['Chat', 'Worker 1', 'Worker 2', 'Worker 3']]);
+  assert.deepEqual(await gaps(session([], true)), [unowned(1)], 'a line after the header that can\'t be read');
+  assert.deepEqual(await gaps(session([]), session(read())), [unowned(2)], 'it did something, and nobody says whose it is');
+  const headless = session([]);
+  writeFileSync(headless, '');
+  assert.deepEqual(await gaps(headless), ['Worker 1: saved record unavailable.']);
+  // One the session list knows, in a copy of its parent's conversation: no boundary to look for yet.
+  const forked = session([]), parent = session([ref(forked), ...read()]);
+  writeFileSync(forked, `${JSON.stringify({ ...JSON.parse(readFileSync(forked, 'utf8')), timestamp: '2026-12-01T09:00:00.000Z', parentSession: parent })}\n`);
+  const listed = { ...deps, listSessions: async () => [{ path: forked, id: 'forked-1', cwd: root, workerSession: true, workerOf: { path: parent, id: 'p', name: 'w' } } as unknown as SessionSummary] };
+  assert.deepEqual((await view(parent, listed)).gaps, []);
+});
+
 test('later reads preserve changes, independent drafts, version reasons and review history after invalidation or cleanup', async () => {
   const file = session([call('c', 'edit', {}), history(), history({ kind: 'intent', reason: 'this reason' }), history({ kind: 'intent', revision: 'old', reason: 'old reason' }),
     history({ kind: 'review', files: ['a.ts'], digest: '1'.repeat(64), outcome: 'updated', reason: 'verified' }),
@@ -462,8 +485,8 @@ test('an open question that names a promise needs the user; its place goes out, 
   const open = await needs([card('al_1', [question('q1'), question('q2', { spec: undefined }), question('q3', { spec: 'the cart' }), question('q4', decided),
     question('q5', { dropped: { why: 'gone', at: '2026-12-01T00:00:00.000Z' } })]), card('al_2', [question('q1', { spec: '§test/other' })])]);
   assert.deepEqual(open.map(({ key, ...need }) => need), [
-    { kind: 'question', id: '§test/other', card: 'al_2', question: 'q1', jump: { rowId: 'e1' } },
-    { kind: 'question', id, card: 'al_1', question: 'q1', title: 'Current', jump: { rowId: 'e0' } },
+    { kind: 'question', id: '§test/other', card: 'al_2', question: 'q1', jump: { rowId: 'e1', callId: 'align' } },
+    { kind: 'question', id, card: 'al_1', question: 'q1', title: 'Current', jump: { rowId: 'e0', callId: 'align' } },
   ].map(need => ({ title: undefined, ...need })));
   assert.doesNotMatch(JSON.stringify(open), /secret/);
   assert.deepEqual(await needs([card('al_1', [question('q1')]), card('al_1', [question('q1', decided)])]), [], 'answered');
@@ -476,7 +499,7 @@ test('a current review that asks for a decision needs the user until it is out o
   const stale = [call('c', 'edit', {}), history(), review({ outcome: 'stale' })];
   const data = await view(session(stale), current);
   const row = data.groups[0]!.rows[0]!;
-  assert.deepEqual(data.needs.map(({ key, ...need }) => need), [{ kind: 'stale', id, title: 'Edited', row: row.key, group: data.groups[0]!.key, jump: { rowId: 'e0:0' } }]);
+  assert.deepEqual(data.needs.map(({ key, ...need }) => need), [{ kind: 'stale', id, title: 'Edited', row: row.key, group: data.groups[0]!.key, jump: { rowId: 'e0:0', callId: 'c' } }]);
   assert.doesNotMatch(JSON.stringify(data), /private reason/);
   assert.deepEqual(await needs(stale, { ...current, review: async () => 'code' as const }), []);
   assert.deepEqual(await needs([...stale, review()]), []);
@@ -584,7 +607,7 @@ test('a worker’s review goes to its first finish message after it, else nowher
   const finished = (ms: number) => ({ ...ref(worker), timestamp: new Date(ms).toISOString() });
   for (const [notes, rowId] of [[[at - 1, at + 1, at + 2], 'e1'], [[at - 1], undefined]] as const) {
     const [need] = await needs(notes.map(finished));
-    assert.deepEqual([need!.worker, need!.jump?.rowId], ['Worker 1', rowId]);
+    assert.deepEqual([need!.worker, need!.jump], ['Worker 1', rowId && { rowId }], 'a finish message is no call, and the worker’s own call is not in this chat');
   }
 });
 
@@ -603,4 +626,19 @@ test('the route refuses a bad path, answers a relayed browser not-read, and send
   assert.equal(answer.headers.get('cache-control'), 'no-store');
   assert.equal((await answer.json()).read, 'ok');
   assert.deepEqual(calls, [local]);
+});
+
+test('the route passes a part’s name and keys on, and refuses a part it doesn’t know or one with no work', async () => {
+  const app = new Hono();
+  const asks: unknown[] = [];
+  registerSessionSpecRoutes(app, async (_, ask) => { asks.push(ask); return { read: 'not-read', why: 'x' }; });
+  const url = `/api/sessions/spec?path=${encodeURIComponent(join(folder, 'route.jsonl'))}`;
+  for (const bad of ['&part=spec&work=k', '&part=agreed', '&part=&work=k', '&part=../agreed.md&work=k']) assert.equal((await app.request(url + bad)).status, 400, bad);
+  assert.equal((await app.request(`${url}&part=agreed&work=k`, { headers: { [RELAYED_HEADER]: '1' } })).status, 200);
+  assert.deepEqual(asks, [], 'a relayed browser reads nothing');
+  const answer = await app.request(`${url}&part=report&work=k&report=r`);
+  assert.equal(answer.headers.get('cache-control'), 'no-store');
+  await app.request(`${url}&part=check&work=k`);
+  await app.request(`${url}&detail=d`);
+  assert.deepEqual(asks, [{ part: 'report', work: 'k', report: 'r' }, { part: 'check', work: 'k' }, 'd']);
 });

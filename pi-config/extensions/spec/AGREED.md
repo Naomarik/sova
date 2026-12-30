@@ -44,7 +44,7 @@ Never commit or delete the list, first wording or reports: what is kept beside a
 
 Alone: record each choice as a decision on its promise.
 
-In each worker's brief name its promises by §; Sova adds their words and list.
+In each worker's brief name its promises by §; Sova adds their words and list. Whatever a brief asks for in a report, it keeps one `## §id` heading per promise.
 
 - **Team**: its coordinator divides the promises before anyone builds, then briefs members. Tasks go to it, not members; tell the user of any promise nobody can take.
 - **No team**: write `reports/division.md` beside the draft: per changed promise, workers and parts, or `nobody` and why. Each brief says its part and the rest.
@@ -74,7 +74,7 @@ None after a whole check: "checked against what you agreed: all met", no card.
 
 Only after the check has reported: before showing differences, when it makes sense, the chat fixes a difference that only misses an agreed line and is simple to fix (restores agreed behaviour, no trade-off, lost feature or cost; if unsure it is simple, card). Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or removes something that was built. If the user asked to see differences first (e.g. "don't change any code yet, show me first"), everything goes on the card; fix nothing automatically. Someone other than the fixer rechecks what each fix touched (the check's worker where one ran updates `reports/check.md` before done). The card carries only differences that cannot be met, would cost, or need the user's choice between agreed and built. The reply says plainly what was built and changed back under **Fixed back to what you agreed**, naming in a few words any worker report's reason for building it differently, so the user can still prefer the built way.
 
-Alignment: title "5 places this work differs from what you agreed", summary "Matches 67 of 72; …", one question each (promise in `spec`: agreed, built, why, cost; accept/change). Findings: **Choices made**, **Reworded**, unchecked; reply names only it. No card: reply carries those and **Still open** (unanswered, unchecked), no empty lists; align off: numbered questions, lettered options.
+Alignment: `create` with `differences: "<draft name>"`, which marks it as this card and can't be added later; title "5 places where this work differs from what you agreed" (1: "1 place where this work differs from what you agreed"), summary "Matches 67 of 72; …", one question each (its promise's § in `spec`, always: agreed, built, why, cost; accept/change). Findings: **Choices made**, **Reworded**, unchecked; reply names only it. No card: reply carries those and **Still open** (unanswered, unchecked), no empty lists; align off: numbered questions, lettered options.
 
 **The chat waits** while any question is unanswered: it changes nothing, sends no fix and does not mark done until all are answered, the user says go ahead with what they answered, or asks to land or lands. Sova never holds the mark, readiness or Land for card answers.
 

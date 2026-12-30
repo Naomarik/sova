@@ -94,6 +94,13 @@ test("a block is named by its branch, and has a chip only from the chat's one ro
     ["feat/shop", "No branch", "feat/shop · Worktree removed", "Worktree removed", "Folder shop"]);
 });
 
+test("a branch the queue landed says Landed, also once the queue has dropped its entry; one merged by hand keeps Merged", () => {
+  const base = { path: "/w/shop", branch: "feat/shop", status: "merged", merge: { target: "main", sha: "9c41e07b2", how: "detected", at: 5 }, how: "created", exists: true, hasAgentDir: false, runningWorkers: 0 };
+  const entry = { state: "landed", commit: "3f2a9c1", landed: { sha: "9c41e07b2", at: "2026-12-14T18:12:00.000Z" }, notes: [] };
+  const chip = (over: object, landing: "landed" | "none") => workChip(group("shop", [{ key: "a", id: "§a/b", drafts: [{ draft: "d", status: "landed", landing, check: "never" } as never] }]), [{ ...base, ...over } as unknown as SessionWorktreeInfo]);
+  assert.deepEqual([chip({ queue: entry }, "landed"), chip({}, "landed"), chip({}, "none")].map(c => [c?.key, c?.label]), [["landed", "Landed"], ["landed", "Landed"], ["merged", "Merged"]]);
+});
+
 test("a removed worktree's block has no chip that only says so again, and keeps every other word", () => {
   const says = (gone: SessionWorktreeInfo["gone"], over: Partial<SessionSpecGroup> = { gone: true }) =>
     workChip(group("shop", [], over), [{ path: "/w/shop", branch: "feat/shop", status: "active", how: "created", exists: false, hasAgentDir: false, runningWorkers: 0, gone }])?.label;

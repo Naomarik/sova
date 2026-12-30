@@ -38,7 +38,7 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   exactly one single-line `sh` block. The census hook reads `WRITING.md`, then for a chat `AGREED.md`,
   from the installed tools at hand-over (`CensusHook.takeProcedure`), including a main chat's first
   touch of a draft holding an agreed list (`touchesListedDraft`). `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin them: every flag they spell is parsed by its command, the
-  procedure's `--doc-only` cases are the draft tool's own, and each text's word count is capped (`AGREED.md` is 1,311 words under its 1,500-word cap: raise a cap before dropping a word that carries a rule). `subagents/spec-brief.ts`
+  procedure's `--doc-only` cases are the draft tool's own, and each text's word count is capped (`AGREED.md` is 1,358 words under its 1,500-word cap: raise a cap before dropping a word that carries a rule). `subagents/spec-brief.ts`
   quotes rules from both by anchor, so moving a rule can break the worker brief, and `SPEC_WORKER_NOTE` must equal
   the procedure's Workers paragraph.
 - **A change to the short part needs a measured run.** Since al_3 (round 3 of the context test), a change to
@@ -58,8 +58,11 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
 - **Never run the replay suite while working.** `tests/replay` is a landing check the merge queue runs, one at a time per
   machine, when a landing touches `spec/core/`, `spec/tests/replay/` or `mode/spec-guard.ts`. Without `SOVA_SPEC_REPLAY=1` every test in it skips.
 - **What Sova imports.** `server/spec-drafts-state.ts` imports `core/official.mjs` (types in `official.d.mts`), the
-  one rule for whether a draft is official, and through it `sova-spec.mjs`: both stay free of work at import. An
-  edit to either can break Sova's typecheck and readiness: run `pnpm run typecheck` and `pnpm test` too.
+  one rule for whether a draft is official, and through it `sova-spec.mjs`. `server/merge-readiness.ts`,
+  `server/spec-kept.ts`, `server/spec-draft-rows.ts` (which promises a draft changes, for the Spec tab and the kept copy)
+  and the Spec tab's readers (`server/session-spec-work.ts`, `server/session-spec-blocks.ts`)
+  import `core/agreed.mjs` (types in `agreed.d.mts`). All stay free of work at import. An edit to one can break
+  Sova's typecheck, readiness or Spec tab: run `pnpm run typecheck` and `pnpm test` too.
 - **One copy of the tools.** The spec tools exist only in `core/`, run as `$core`. In a Sova chat `$core` is
   `$SOVA_SPEC_CORE`, the `core/` of the chat's own copy of Sova (set per local chat process in `chatEnv`, passed by
   the sandbox, never forwarded to a remote target, stripped for a worker on a worktree's own `.agent`, scrubbed at

@@ -3,7 +3,7 @@ import { namedIn } from "../lib/model-names";
 import type { AlignDocInfo, AlignQuestionInfo, AlignRowInfo, AlignTriage } from "../../shared/protocol";
 import { stakesChip } from "../lib/align-triage";
 import type { AlignVisualInfo } from "../../shared/protocol";
-import { ALIGN_STATUS_CHIP, alignStatusOf, alignStyleMark, cardSections, footGo, isOpenDoc, openLabel, optionLetter, QUESTION_CHIP, questionStateOf, recommendedOption, visualFence, type AlignCardSection } from "../lib/align";
+import { ALIGN_STATUS_CHIP, alignStatusOf, alignStyleMark, cardSections, footGo, isOpenDoc, openLabel, optionLetter, questionChip, questionStateOf, recommendedOption, visualFence, type AlignCardSection } from "../lib/align";
 import { adversarialReview, planReviewRunning, REVIEW_ABOUT, reviewFoot, reviewLinesOf, reviewPhaseName } from "../lib/align-review";
 import { linksLine, questionLinks, waitsOn, waitsOnMarker, type AlignLinkTarget, type AlignWaitingQuestion } from "../lib/align-links";
 import { placeHelpCard } from "../lib/help-popover";
@@ -191,6 +191,8 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
         <div class="align-doc-titlerow">
           <h3 class="align-doc-title" id={titleId}>
             {props.doc.title}
+            {/* Differences from what was agreed may be answered or left (§app.subagents-pane/spec-tab-differences). */}
+            <Show when={props.doc.differences}>{" "}<span class="align-doc-optional">optional</span></Show>
           </h3>
           <Show when={status()}>{(st) => <Chip tone={st().tone}>{st().label}</Chip>}</Show>
         </div>
@@ -524,7 +526,7 @@ function AlignDocBody(props: { doc: AlignDocInfo; answer?: AlignAnswer | null })
       <For each={sections().filter((s) => s.kind === "technical")}>{(s) => <AlignSection section={s} />}</For>
       <Show when={props.doc.questions.length > 0}>
         <ol class="align-questions" aria-label="Questions">
-          <For each={props.doc.questions}>{(q) => <AlignQuestion q={q} doc={props.doc.id} answer={props.answer} links={props.doc} />}</For>
+          <For each={props.doc.questions}>{(q) => <AlignQuestion q={q} doc={props.doc.id} answer={props.answer} links={props.doc} calm={!!props.doc.differences} />}</For>
         </ol>
       </Show>
       <For each={sections().filter((s) => s.kind !== "approach" && s.kind !== "technical")}>{(s) => <AlignSection section={s} />}</For>
@@ -705,10 +707,10 @@ export function QuestionChoices(props: {
   );
 }
 
-function AlignQuestion(props: { q: AlignQuestionInfo; doc: string; answer?: AlignAnswer | null; links: Pick<AlignDocInfo, "findings" | "approach"> }) {
+function AlignQuestion(props: { q: AlignQuestionInfo; doc: string; answer?: AlignAnswer | null; links: Pick<AlignDocInfo, "findings" | "approach">; /** A card of differences: an open question is no warning. */ calm?: boolean }) {
   const linkState = useContext(AlignLinksContext);
   const state = () => questionStateOf(props.q);
-  const chip = () => QUESTION_CHIP[state()];
+  const chip = () => questionChip(state(), props.calm);
   const take = () => (state() === "open" ? props.answer : null);
   /** The alignment's answer context, as this question's picker. */
   const picker = createMemo((): QuestionPicker | null => {
@@ -727,7 +729,8 @@ function AlignQuestion(props: { q: AlignQuestionInfo; doc: string; answer?: Alig
     const rev = props.answer.current(props.doc)?.rev;
     const t = rev === undefined ? undefined : props.answer.triage(props.doc, rev);
     const st = t?.stakes[props.q.id];
-    return t && st ? stakesChip(st, t) : null;
+    const guess = t && st ? stakesChip(st, t) : null;
+    return guess && props.calm ? { ...guess, tone: "text-muted" } : guess;
   };
   const by = (d: NonNullable<AlignQuestionInfo["decision"]>) => {
     // Only pre-id snapshots used by to record the basis. A person's name never decides the label.

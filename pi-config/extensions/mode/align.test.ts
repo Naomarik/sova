@@ -21,6 +21,7 @@ import {
 	CHANGE_REQUEST_TEXT,
 	marksChangeRequest,
 	foldAlignments,
+	normalizeAlignDocument,
 	nextDocId,
 	normalizeAlignDetails,
 	normalizeAlignEntry,
@@ -239,6 +240,72 @@ test("ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call ap
 			throwsAlign(() => applyAlignCall(docs, { ops: [{ op, ...rest }] }, env), new RegExp(`\\(${op}\\): ${key} is required`));
 		}
 	}
+});
+
+const DIFF_TITLE = "2 places where this work differs from what you agreed";
+const DIFFQ = (topic: string, spec: string | undefined = "§shop.orders/list") => ({ ...Q(topic), ...(spec === undefined ? {} : { spec }) });
+const DIFF_CARD = { op: "create", title: DIFF_TITLE, summary: "Matches 4 of 6; two differ.", differences: "saved-views", questions: [DIFFQ("Sort order"), DIFFQ("Empty page", "§shop.orders.list/empty")] };
+
+test("a card of differences: its mark stays through every later change, a reopened chat and an import, and is never added or taken off", () => {
+	const mark = { draft: "saved-views" };
+	let docs = run([{ ops: [DIFF_CARD] }]).docs;
+	assert.deepEqual(docs[0]!.differences, mark);
+	const steps: unknown[] = [
+		{ op: "edit_doc", title: "Something else", summary: "s" },
+		{ op: "add", findings: ["Choices made: none"], questions: [DIFFQ("Third")] },
+		{ op: "edit_question", q: "q1", ask: "Which order?", spec: "§shop.orders/order" },
+		{ op: "decide", q: "q1", decision: "yes", basis: "stated" },
+		{ op: "drop_question", q: "q3", reason: "fixed" },
+		{ op: "accept", qs: ["q2"] },
+		{ op: "status", to: "implementing" },
+		{ op: "reopen", q: "q2" },
+		{ op: "accept_all" },
+		{ op: "status", to: "done" },
+		{ op: "status", to: "open" },
+		{ op: "drop_alignment", reason: "r" },
+	];
+	for (const op of steps) {
+		const { last } = run([{ doc: "al_1", ops: [op] }], docs);
+		assert.deepEqual(last.details.doc!.differences, mark, JSON.stringify(op));
+		// As a reopened chat reads it: the saved result, folded.
+		docs = foldAlignments([{ type: "message", message: { role: "toolResult", toolName: "align", isError: false, details: JSON.parse(JSON.stringify(last.details)) } }]).docs;
+		assert.deepEqual(docs[0]!.differences, mark, `${JSON.stringify(op)}, read back`);
+	}
+	files["/plans/differences.json"] = JSON.stringify({ ...DIFF_CARD, op: undefined });
+	assert.deepEqual(run([{ ops: [{ op: "import", path: "/plans/differences.json" }] }]).docs[0]!.differences, mark);
+	// Never afterwards, on a marked card or a plain one.
+	const card = run([{ ops: [DIFF_CARD] }]).docs, plain = run([{ ops: [CREATE] }]).docs;
+	for (const start of [card, plain]) {
+		throwsAlign(() => applyAlignCall(start, { ops: [{ op: "edit_doc", title: "t", differences: "other" }] }, env), /edit_doc\): a card of differences is marked when it is made/);
+		throwsAlign(() => applyAlignCall(start, { ops: [{ op: "add", findings: ["x"], differences: "other" }] }, env), /unknown field "differences"/);
+	}
+});
+
+test("a card of differences: refused under its title without the mark, and with a question that names no promise, saying what is missing", () => {
+	const { differences: _, ...unmarked } = DIFF_CARD;
+	for (const title of [DIFF_TITLE, "1 place where this work differs from what you agreed", "5 places this work differs from what you agreed", "**12 PLACES where this work differs from what you agreed**", "Two places where this work differs from what you agreed: the list"]) {
+		throwsAlign(() => applyAlignCall([], { ops: [{ ...unmarked, title }] }, env), /ops\[0\] \(create\): differences is missing/, title);
+		files["/plans/differences.json"] = JSON.stringify({ ...unmarked, op: undefined, title });
+		throwsAlign(() => applyAlignCall([], { ops: [{ op: "import", path: "/plans/differences.json" }] }, env), /^import \/plans\/differences\.json: differences is missing/, title);
+	}
+	for (const title of ["Where this work differs", "Places to eat", "How the two differ from what you agreed"]) assert.equal(run([{ ops: [{ ...unmarked, title }] }]).docs[0]!.differences, undefined, title);
+	for (const spec of [undefined, "later", "§shop.orders/list and §shop.orders/empty", "shop.orders/list"]) {
+		const call = { ...DIFF_CARD, questions: [DIFFQ("Fine"), { ...Q("Bare"), ...(spec === undefined ? {} : { spec }) }] };
+		throwsAlign(() => applyAlignCall([], { ops: [call] }, env), /\(create\): q2 "Bare" names no promise.*every question gives in spec/, String(spec));
+	}
+	// Nor does a later call leave one so; a dropped question asks nothing.
+	const docs = run([{ ops: [DIFF_CARD] }]).docs;
+	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "add", questions: [Q("Late")] }] }, env), /al_1: q3 "Late" names no promise/);
+	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "edit_question", q: "q1", spec: "" }] }, env), /al_1: q1 "Sort order" names no promise/);
+	run([{ ops: [{ op: "drop_question", q: "q1", reason: "fixed" }, { op: "edit_question", q: "q1", spec: "" }] }], docs);
+	for (const differences of ["", "Saved Views", "../saved-views", 5]) throwsAlign(() => applyAlignCall([], { ops: [{ ...DIFF_CARD, differences }] }, env), /differences must be/, String(differences));
+});
+
+test("a document without the mark is what it was, and one with a broken mark isn't read", () => {
+	const plain = run([{ ops: [CREATE] }]).docs[0]!;
+	assert.ok(!("differences" in plain));
+	assert.ok(!("differences" in normalizeAlignDocument(JSON.parse(JSON.stringify(plain)))!));
+	for (const differences of [null, "saved-views", {}, { draft: "../x" }, { draft: 1 }]) assert.equal(normalizeAlignDocument({ ...plain, differences }), undefined, JSON.stringify(differences));
 });
 
 test("readAlignFile: regular files up to the cap, relative to the cwd or absolute; never a pipe, a device or a remote session's path", () => {

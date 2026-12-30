@@ -331,10 +331,12 @@ snapshot), so Sova's row can name it.
 **The agreed list and its promises** (`§tools.spec-agreed/handout`; `agreed-handout.ts`, `../mode/agreed-watch.ts`).
 A worker that gets the spec block (a `useWorktreeConfig` one included; never a monitor or a remote worker), and whose
 work tree holds a draft with an `agreed.md` that isn't official yet, is also given, by Sova itself:
-- in its system prompt, last: the whole list, the § and title of every promise the draft changes, when to stop and ask,
+- in its system prompt, last: the whole list, the § and title of every promise the draft changes, when to stop and ask (a question that opens
+  `Stopped: A<n>` or `Stopped: §id`, which a coordinator keeps when it passes one on: Sova's Spec tab reads it),
   and its own report file (`.sova/spec/drafts/<draft>/reports/<role or name>.md` beside the draft, in its work tree,
   where Sova gives it write access; taken when it starts; `-2`, `-3` … when another worker has it; a worker that can't
-  write files reports in its final answer). The whole `reports/` folder travels with the draft and never lands;
+  write files reports in its final answer). A brief may name another file and ask for more in the report, but the report keeps
+  one `## §id` heading per promise, which is how the Spec tab finds what it covers. The whole `reports/` folder travels with the draft and never lands;
 - after its brief (`SpawnOptions.afterTask`, or in the steer that carries it): the whole text of the changed promises the
   brief names by their full §, or of all when it names none. A later instruction adds only promises it wasn't given.
   None of it is in the recorded task, so the roster, a handover note and a successor repeat the brief alone.

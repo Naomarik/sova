@@ -80,7 +80,7 @@ export function alignOpFields(op: string, form: AlignSlimForm): string {
 const OP_RULES: Record<string, (form: AlignSlimForm) => string> = {
 	change_request: () =>
 		'Mark this run as a change request: the user\'s latest prompt is one the align instructions say opens an alignment. Before anything else in the run; alone in its call or before its other ops. Touches no alignment. Never for a prompt that opens none. note: optional, what was asked, in a few words.',
-	create: (f) => `Start a new alignment (al_N). title: short name of the concern, e.g. "API rate limiting"; summary: one line, what the concern is about.${f.visual ? " visual: the alignment's own drawing, under its summary." : ""}`,
+	create: (f) => `Start a new alignment (al_N). title: short name of the concern, e.g. "API rate limiting"; summary: one line, what the concern is about. differences: only on a card of differences from what the user agreed (AGREED.md section 4), the spec draft's name; every question then names its promise in spec. It can't be added or taken off later.${f.visual ? " visual: the alignment's own drawing, under its summary." : ""}`,
 	import: () =>
 		`Start a new alignment from a JSON file a planning worker wrote. Never retype its content. path: the file's absolute path (the worker writes it outside the repo); a regular file up to ${ALIGN_FILE_MAX_BYTES / 1024} KB holding exactly the alignment file shape the Delegate block quotes. Unknown keys are rejected. Refused in a remote session (tools on a target): there, use create with the file's fields.`,
 	add: () => "Append items to the alignment; they get the next free ids. Give at least one list.",

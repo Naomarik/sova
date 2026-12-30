@@ -26,7 +26,8 @@
 // root-relative path or its basename with extension), plus every file of each slow group whose triggers the
 // change touches (scripts/test-groups.mjs: Chat processes, Tours; a group's file never by its
 // imports alone). --landing keeps every integration file in no group (the everyday set) plus each
-// group a landing runs when triggered (Chat processes, Merge queue, Forms in a browser, Automatic cleanup, Many chats), never Tours (the
+// group a landing runs when triggered (Chat processes, Merge queue, Forms in a browser, Automatic cleanup, Many chats,
+// Settings start records, Spec tab), never Tours (the
 // merge queue's tours rule adds that group through --picked-groups when tour code changes), and prints a line per group it
 // skipped and why; --groups <name,…|all> keeps only those groups' files (no name: a usage error, exit 2);
 // --picked-groups is the merge queue's form (Sova's Slow test group check appends the merge thread's selection): the

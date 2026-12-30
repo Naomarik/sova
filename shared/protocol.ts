@@ -596,6 +596,8 @@ export interface AlignDocInfo {
   style?: "default" | "simplified" | "pm";
   /** The document's own drawing (§chat.alignment/visuals); a question can carry one too. */
   visual?: AlignVisualInfo;
+  /** A card of differences (§chat.alignment/document): the draft it is about. Absent on every other alignment. */
+  differences?: { draft: string };
 }
 
 /** A `vis` drawing on the card: its kind and source, exactly what a `vis` fence would hold. */

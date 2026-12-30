@@ -8,6 +8,7 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { claimTexts, claimUnits, draftOfficial } from "./official.mjs";
 import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, isRecordFile, readSpecFs, recordsIn, ROOT_FILE } from "./layout.mjs";
+import { decisionsOf } from "./fields.mjs";
 import { titleOf } from "./toc.mjs";
 
 export { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR };
@@ -59,21 +60,41 @@ function struckWhole(text) {
   const left = text.replace(/~~[^]*?~~/g, "").replace(/\(\s*replaced\b[^()]*\)/gi, "").replace(/^\s*(?:[-*+]|[0-9]+[.)])\s+/, "").replace(/^(?:\*\*|__)*A[0-9]+\b/, "");
   return !/[\p{L}\p{N}]/u.test(left);
 }
+// What opens a part of its own outside the numbered lines, as a paragraph, a heading, a list item or struck through.
+const OPENS = /^ {0,3}(?:#{1,6}[ \t]+)?(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?(?:~~|\*\*|__)*(?:(left to us|needs you)\b|added \d{4}-)/i;
+const partOf = (l) => { const m = OPENS.exec(l); return !m ? "text" : !m[1] ? "added" : m[1][0].toLowerCase() === "l" ? "left" : "needs"; };
+// The text without the words its head says ("Needs you:", a header's fixed sentence).
+const HEAD_WORDS = /^ {0,3}(?:#{1,6}[ \t]+)?(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?((?:~~|\*\*|__)*)(?:left to us|needs you)\b((?:~~|\*\*|__)*)[ \t]*[:.–—-]?((?:~~|\*\*|__)*)[ \t]*/i;
+const bodyOf = (kind, text) => kind === "chat"
+  ? text.replace(/(?:\breplies are )?\bmessage ids in chat[ \t]+`?[A-Za-z0-9_-]+`?\.?/i, "").trim()
+  // A mark opened before the words and closed later still opens what is left.
+  : text.replace(HEAD_WORDS, (_, before, a, b) => (before.match(/~~|\*\*|__/g) ?? []).filter((m) => !`${a}${b}`.includes(m)).join("")).trim();
 /**
- * agreed.md's lines. → {chat, lines, sections}; text that holds none gives none. Each header line,
+ * agreed.md's lines. → {chat, lines, sections, blocks}; text that holds none gives none. Each header line,
  * "Replies are message ids in chat <id>.", applies to every line below it until the next such header:
  * `chat` is the first header's chat, each line carries its own `chat`, and `sections` cuts the list at
  * each header (a header with no lines is a section of its own; lines before any header have chat null).
+ * `blocks` is the whole file in its order, every line that isn't blank in exactly one of them.
  */
 export function parseAgreed(text) {
   const all = typeof text === "string" ? text.split(/\r?\n/) : [], found = [], sections = [];
-  let open = null, blanks = 0, chat = null, firstChat = null, sec = null;
+  const parts = [];
+  let open = null, blanks = 0, chat = null, firstChat = null, sec = null, part = null;
+  // A line outside the numbered ones: it opens a part, or goes on with the one above it.
+  const beside = (l) => {
+    const kind = partOf(l), list = /^(?:\s+|(?:[-*+]|[0-9]+[.)])[ \t])/.test(l);
+    const goesOn = part && kind === "text" && !/^#{1,6}\s/.test(l) && (part.kind === "text" || !blanks || (part.kind !== "added" && (list || !bodyOf(part.kind, part.rows.join("\n")))));
+    if (goesOn) part.rows.push(...new Array(blanks).fill(""), l);
+    else parts.push(part = { kind, rows: [l] });
+    blanks = 0;
+  };
   for (const l of all) {
     const head = HEADER.exec(l);
     if (head) {
       chat = head[1]; firstChat ??= chat;
       sec = { chat, items: [] }; sections.push(sec);
-      open = null; blanks = 0;
+      open = part = null; blanks = 0;
+      parts.push({ kind: "chat", chat, rows: [l] });
       continue;
     }
     const m = ITEM.exec(l), indent = /^ */.exec(l)[0].length;
@@ -82,13 +103,14 @@ export function parseAgreed(text) {
       const index = found.length;
       found.push(open = { id: m[1], indent, rows: [l], chat, index });
       sec.items.push(index);
+      parts.push({ kind: "line", index }); part = null;
       blanks = 0;
       continue;
     }
-    if (!open) continue;
     if (!l.trim()) { blanks++; continue; }
+    if (!open) { beside(l); continue; }
     // Its wrapped text: indented under it, or right below it and not the start of something else.
-    if (!/^(?: {2,}|\t)/.test(l) && (blanks || ENDS.test(l))) { open = null; continue; }
+    if (!/^(?: {2,}|\t)/.test(l) && (blanks || ENDS.test(l))) { open = null; beside(l); continue; }
     open.rows.push(...new Array(blanks).fill(""), l);
     blanks = 0;
   }
@@ -96,9 +118,21 @@ export function parseAgreed(text) {
     const t = rows.join("\n"), kind = /^\s*(?:[0-9]+[.)])?\W*A[0-9]+[\W_]*you (said|accepted)\b/i.exec(t)?.[1].toLowerCase() ?? null;
     return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(t), chat };
   });
-  return { chat: firstChat, lines, sections: sections.map((s) => ({ chat: s.chat, lines: s.items.map((i) => lines[i]) })) };
+  const blocks = parts.map(({ kind, index, rows, chat }) => {
+    if (kind === "line") return { kind, line: lines[index], text: lines[index].text };
+    const t = rows.join("\n");
+    return { kind, ...(kind === "chat" ? { chat } : {}), text: t, ...(kind === "added" || kind === "text" ? {} : { body: bodyOf(kind, t) }) };
+  });
+  return { chat: firstChat, lines, sections: sections.map((s) => ({ chat: s.chat, lines: s.items.map((i) => lines[i]) })), blocks };
 }
-/** A draft's agreed list. → {state: "none"} | {state: "unreadable", why} | {state: "ok", text, hash, chat, lines, sections} */
+/** The Needs you entries that ask something, as written: not one that is empty, struck through or only says none. */
+export function needsYou(blocks) {
+  return blocks.filter((b) => b.kind === "needs").map((b) => b.body).filter((t) => {
+    const left = t.replace(/~~[^]*?(?:~~|$)(?:[ \t]*\([^()]*\))?/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return left && !/^(?:none|nothing|n a)(?: (?:yet|now|left|open|so far|for now|at the moment|right now))?$/i.test(left);
+  });
+}
+/** A draft's agreed list. → {state: "none"} | {state: "unreadable", why} | {state: "ok", text, hash, chat, lines, sections, blocks} */
 export function readAgreed(draftDir) {
   const r = readPlain(join(String(draftDir), AGREED_FILE));
   if (r.none) return { state: "none" };
@@ -108,6 +142,7 @@ export function readAgreed(draftDir) {
 }
 
 // ---------------------------------------------------------------- the promises a draft changes
+const sizeOf = (p) => { try { const st = lstatSync(p); return st.isFile() ? st.size : -1; } catch { return null; } };
 // Every file under a spec tree, relative; a folder or entry that can't be read is a problem, never silently nothing.
 function filesOf(dir, problems, rel = "") {
   let list;
@@ -121,13 +156,15 @@ const readableRecords = (buf) => { try { return obj(JSON.parse(buf.toString("utf
 /**
  * Spec trees cut into promises by claim (official.mjs cuts them), wherever each one's file is. Files the same in every
  * tree are skipped with `skipSame`; one broken in any tree is left out of them all, or its promises would read as added
- * or removed. → {sides: [{text: id → words, rec: id → {h, file}, at: id → {file, n}, raw: id → record, files}], problems}
+ * or removed. `only`: the files to read, and beside them those whose size or presence differs between the trees (a promise
+ * moved to another file is in one), so a few changed files never cost a read of every tree. → {sides: [{text: id → words, rec: id → {h, file}, at: id → {file, n}, raw: id → record, files}], problems}
  */
-export function promisesIn(dirs, { skipSame = false } = {}) {
-  const problems = [], sides = dirs.map((d) => ({ text: new Map(), rec: new Map(), at: new Map(), raw: new Map(), files: new Set(filesOf(d, problems)) }));
+export function promisesIn(dirs, { skipSame = false, only } = {}) {
+  const wanted = only && new Set(only), problems = [], sides = dirs.map((d) => ({ text: new Map(), rec: new Map(), at: new Map(), raw: new Map(), files: new Set(filesOf(d, problems)) }));
   for (const rel of new Set(sides.flatMap((s) => [...s.files]))) {
     const record = rel === ROOT_FILE || isRecordFile(rel);
     if (!record && !rel.endsWith(".md")) continue;
+    if (wanted && !wanted.has(rel) && new Set(dirs.slice(0, 2).map((d) => sizeOf(join(d, rel)))).size === 1) continue;
     const read = dirs.map((d) => readPlain(join(d, rel)));
     if (skipSame && read.every((r) => r.buf && r.buf.equals(read[0].buf ?? Buffer.alloc(0)))) continue;
     const bad = read.map((r) => r.why ?? (!r.buf ? null : utf8(r.buf) === null ? "it is not text" : record && !readableRecords(r.buf) ? "it is not readable JSON" : null)).find(Boolean);
@@ -168,6 +205,45 @@ export function changedPromises(draftDir) {
     const { sides: [b, p], problems } = promisesIn([join(d, "base"), join(d, "spec")], { skipSame: true });
     return { promises: promisesBetween(b, p, problems), problems };
   } catch (e) { return { promises: [], problems: [{ file: "spec", why: `it can't be read (${e?.code ?? e?.message ?? "error"})` }] }; }
+}
+
+// ---------------------------------------------------------------- the promises against their first wording
+const headingTitle = (text) => text.split("\n", 1)[0].replace(/^#+\s+\S+\s*(?:[—–:-]+\s*)?/, "").trim();
+const decisionsSince = (was, now) => {
+  const had = new Set((decisionsOf(was).decisions ?? []).map((d) => d.id));
+  return (decisionsOf(now).decisions ?? []).filter((d) => !had.has(d.id));
+};
+/**
+ * Each promise the draft or its first wording changes from the draft's base, against that first wording: what the draft
+ * tool's `reworded` and Sova's Spec tab both say. `saved`: whether first-wording/ holds one. `only`: as promisesIn takes it.
+ */
+export function rewordedPromises(dir, saved, { only } = {}) {
+  const { sides: [b, p, f], problems } = promisesIn([join(dir, "base"), join(dir, "spec"), ...(saved ? [join(dir, FIRST_WORDING_DIR)] : [])], { only });
+  const rows = new Map(promisesBetween(b, p, problems).map((x) => [x.id, x]));
+  // By its words; only a promise with none anywhere goes by its record.
+  const has = (s, id) => s.text.has(id) || (s.rec.has(id) && ![b, p, f].some((x) => x?.text.has(id))), txt = (s, id) => s.text.get(id) ?? "";
+  const recordMoved = (id) => f.rec.has(id) && f.rec.get(id).h !== b.rec.get(id)?.h;
+  // What the first wording itself changed from the base, read in the files it kept.
+  const wordsMoved = (id) => (f.text.has(id) || f.files.has(b.at.get(id)?.file)) && txt(f, id) !== txt(b, id);
+  if (f) for (const id of new Set([...f.text.keys(), ...f.rec.keys(), ...b.text.keys()])) if (!rows.has(id) && (wordsMoved(id) || recordMoved(id))) {
+    const at = f.at.get(id) ?? b.at.get(id);
+    rows.set(id, { id, title: headingTitle(txt(f, id) || txt(b, id)), file: at?.file ?? f.rec.get(id).file });
+  }
+  const promises = [...rows.values()].map(({ id, title, file }) => {
+    const row = { id, title, file }, now = txt(p, id), base = txt(b, id);
+    if (!f) return { ...row, state: "unknown" };
+    const decisions = decisionsSince(f.raw.get(id) ?? b.raw.get(id), p.raw.get(id));
+    const out = (state, from, to, why) => ({ ...row, state, ...(why ? { why } : {}), from, to, ...(decisions.length ? { decisions } : {}) });
+    const kept = f.files.has(file), first = txt(f, id), changedFirst = has(f, id) ? first !== base || recordMoved(id) : kept && has(b, id);
+    if (!has(p, id)) {
+      if (has(f, id)) return out("removed", first, "");
+      return kept ? out("same", "", "") : out("unknown", base, "", "the draft deletes it, and its file isn't in the first wording: whether it was deleted before or after that was saved can't be told");
+    }
+    if (changedFirst) return first === now ? out("same", now, now) : out("reworded", first, now);
+    // In no first wording as a change. Its record alone changed since: it reads as it did then.
+    return now === base ? out("same", now, now) : out("added", base, now);
+  });
+  return { promises, problems };
 }
 
 // ---------------------------------------------------------------- the drafts of a work tree that hold a list

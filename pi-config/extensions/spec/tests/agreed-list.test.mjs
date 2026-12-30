@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { layoutFromEnv, writeSpec } from "./spec-fixture.mjs";
-import { agreedStamp, changedPromises, listedDrafts, parseAgreed, readAgreed } from "../core/agreed.mjs";
+import { agreedStamp, changedPromises, listedDrafts, needsYou, parseAgreed, readAgreed, rewordedPromises } from "../core/agreed.mjs";
 import { uncommittedEntries } from "../core/porcelain.mjs";
 import { machineSender, SENT_MARKERS } from "../core/replies.mjs";
 import { SENT_MARKERS as LAND_MARKERS, typedGoAhead } from "../../worktrees/landing.ts";
@@ -71,7 +71,10 @@ Left to us: the names (fd062903).
     ["A1", "said", false, "ab0114b6,fd062903,3981f47b"], ["A2", "accepted", false, "ab0114b6"], ["A3", "accepted", false, "ab0114b6"], ["A4", "said", true, "0d343c69"], ["A5", "said", false, ""]]);
   for (const l of lines) assert.ok(text.includes(l.text), `${l.id} is word for word`);
   assert.ok(lines[1].text.endsWith("  and its reason"));
-  for (const rubbish of ["", "\0\u{1F600}", "- A\n- A1x. no", undefined, null, 7]) assert.deepEqual(parseAgreed(rubbish), { chat: null, lines: [], sections: [] });
+  for (const rubbish of ["", "\0\u{1F600}", "- A\n- A1x. no", undefined, null, 7]) {
+    const { chat, lines, sections } = parseAgreed(rubbish);
+    assert.deepEqual({ chat, lines, sections }, { chat: null, lines: [], sections: [] });
+  }
 });
 
 test("the list's header may repeat: each line and section carries its own chat until the next header", () => {
@@ -101,6 +104,62 @@ const RUBBISH = {
 };
 
 const wipe = (p) => spawnSync("rm", ["-rf", p]); // rmSync leaves a dangling link
+
+test("the list's blocks: the whole file in its order, every line that isn't blank in one of them", () => {
+  const written = `# What we agreed
+
+Before any header, a note
+  that wraps.
+Replies are message ids in chat 01a2-b3. Its first reply is the request.
+
+- A1. You said (ab12cd34): "x"
+  wrapped
+lazily wrapped
+
+  and its reason
+| a | table |
+|---|---|
+
+\`\`\`
+Needs a fence
+\`\`\`
+- ~~A2. You said (ab12cd34): "old"~~ (replaced by A3)
+- A line with no number
+Added 2026-12-23, after reply 90ab12cd:
+
+- A3. You said (90ab12cd): "new"
+- A4. You said (90ab12cd): the message ids in chat 01zz-9 are mine
+
+## Left to us
+
+- file name
+- time zone
+
+A closing remark.
+
+**Needs you:** which colour?
+Asked twice.
+- Needs you: none
+`;
+  const lossless = (t) => t.split(/\r?\n/).filter((l) => l.trim()).join("\n");
+  for (const text of [written, written.replaceAll("\n", "\r\n"), "", "\n\n", "no list here", "Needs you", "- Left to us:"]) {
+    const { blocks } = parseAgreed(text);
+    assert.equal(lossless(blocks.map((b) => b.text).join("\n")), lossless(text), JSON.stringify(text.slice(0, 40)));
+  }
+  const { blocks, lines, sections } = parseAgreed(written);
+  assert.deepEqual(blocks.map((b) => b.kind), ["text", "chat", "line", "text", "line", "text", "added", "line", "chat", "left", "text", "needs", "needs"]);
+  assert.deepEqual(blocks.filter((b) => b.kind === "line").map((b) => b.line), lines, "the numbered lines are the list's own");
+  assert.deepEqual(sections.map((s) => s.chat), ["01a2-b3", "01zz-9"]);
+  assert.deepEqual(blocks.filter((b) => b.kind === "chat").map((b) => [b.chat, b.body]), [["01a2-b3", "Its first reply is the request."], ["01zz-9", '- A4. You said (90ab12cd): the  are mine']], "what a header says beyond its sentence");
+  assert.deepEqual(blocks.filter((b) => "body" in b && b.kind !== "chat").map((b) => [b.kind, b.body]), [["left", "- file name\n- time zone"], ["needs", "which colour?\nAsked twice."], ["needs", "none"]]);
+});
+
+test("Needs you asks only while it holds something: not when empty, none or struck through", () => {
+  const asks = (text) => needsYou(parseAgreed(text).blocks);
+  for (const none of ["Needs you:", "Needs you: none", "**Needs you**: None.", "## Needs you\n\nNothing right now.", "- Needs you: n/a", "Needs you: -", "~~Needs you: which colour?~~", "~~Needs you: which colour?~~ (answered: A7)", "Needs you: ~~which colour?~~ (A7)", "Left to us: which colour", "- A1. You said (ab12cd34): what it needs you to do"]) assert.deepEqual(asks(none), [], none);
+  for (const [text, want] of [["Needs you: which colour?", "which colour?"], ["## Needs you\n\n- which colour?\n- which size?", "- which colour?\n- which size?"], ["Needs you: none of these colours fits, which one?", "none of these colours fits, which one?"], ["- Needs you (before the page): which colour?", "(before the page): which colour?"], ["Needs you: ~~which colour?~~ (A7) which size?", "~~which colour?~~ (A7) which size?"]]) assert.deepEqual(asks(text), [want]);
+  assert.equal(asks("Needs you: a\n\nLeft to us: b\n\nNeeds you: c").length, 2);
+});
 
 test("which drafts hold a list, and the stamp that moves with them", () => {
   const root = project(), list = join(root, DIR, "agreed.md"), names = () => listedDrafts(root).map((d) => `${d.name} ${d.agreed.state}`);
@@ -250,6 +309,27 @@ test("reworded: one state per promise either wording changes, by its words alone
     const r = run(root, "reworded", "feat");
     assert.deepEqual([r.exit, r.firstWording, r.promises.every((x) => x.state === "unknown")], [0, "unreadable", true], what);
   }
+});
+
+test("reworded with only some files read says the same as with all of them, a promise that moved file too, and leaves the rest unread", () => {
+  const root = project(), dir = join(root, DIR), claims = `${DIR}/spec/claims`;
+  say(root, A("Lede.", "One does X, faster."));
+  assert.equal(run(root, "first-wording", "feat", "--write").exit, 0);
+  // One reworded, two moved to a new file with its record left where it is, a promise added since.
+  put(root, `${claims}/a/top.md`, "# §a/top — Top\n\nLede.\n\n## §a.top/one — One thing\n\nOne does X, slower.\n\n## §a.top/new — New\n\nNew.\n");
+  put(root, `${claims}/a/moved.md`, "## §a.top/two — Two\n\nTwo stays.\n");
+  const whole = rewordedPromises(dir, true).promises;
+  assert.deepEqual(whole.map((p) => [p.id, p.state]).sort(), [["§a.top/new", "added"], ["§a.top/one", "reworded"]].sort());
+  assert.deepEqual([whole[0].from, whole[0].to].map((t) => t.split("\n").at(-2)), ["One does X, faster.", "One does X, slower."]);
+  for (const only of [["claims/a/top.md"], ["claims/a/moved.md"], []]) assert.deepEqual(rewordedPromises(dir, true, { only }).promises, whole, `only ${only}`);
+  // The draft tool says it from the same function.
+  assert.deepEqual(run(root, "reworded", "feat").promises.map((p) => [p.id, p.title, p.file, p.state]), whole.map((p) => [p.id, p.title, p.file, p.state]));
+  assert.deepEqual(Object.keys(run(root, "reworded", "feat").promises[0]), ["id", "title", "file", "state", "diff"]);
+  // A file neither wanted nor changed isn't opened: a broken one is only met by the whole read.
+  for (const tree of ["base", "spec"]) put(root, `${DIR}/${tree}/claims/b/other.md`, "\0broken\n");
+  assert.deepEqual(rewordedPromises(dir, true).problems.map((p) => p.file), ["claims/b/other.md"]);
+  assert.deepEqual(rewordedPromises(dir, true, { only: ["claims/a/top.md"] }).problems, []);
+  assert.deepEqual(rewordedPromises(dir, true, { only: ["claims/b/other.md"] }).problems.map((p) => p.file), ["claims/b/other.md"]);
 });
 
 /** A chat's saved file: each step an entry under the one before it, or under `on`. */

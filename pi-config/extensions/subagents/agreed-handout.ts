@@ -133,16 +133,16 @@ const reportRule = (reports: readonly string[]): string => [
 	reports.length
 		? `Keep your own report in ${reports.map((r) => `\`${r}\``).join(" and ")}${reports.length > 1 ? " (one per draft)" : ""}, in the draft's \`${REPORTS_DIR}/\` folder, and add to it as each part is finished.`
 		: "You can't write files, so give your report in your final answer.",
-	"If your brief names another file for your report, or says what goes in it, do that instead.",
-	"One heading per promise you worked on, `## §id`, and under it: **Part** (which part of the promise was yours), **Built** (what, and the files), **Met** (yes; no and why; or only your part, naming who has the rest), **Chose** (each choice the promise left open, why, and what it costs) and **Not checked** (what you didn't verify). Write only about your own work and never edit another worker's report; you needn't label or judge how the result differs from the plan.",
+	"If your brief names another file for your report, use that file. Whatever your brief asks for in it, the report keeps one heading per promise you worked on, `## §id`, and has what the brief asks for as well; only the end check's `check.md` takes the form its brief gives.",
+	"Under each heading: **Part** (which part of the promise was yours), **Built** (what, and the files), **Met** (yes; no and why; or only your part, naming who has the rest), **Chose** (each choice the promise left open, why, and what it costs) and **Not checked** (what you didn't verify). Write only about your own work and never edit another worker's report; you needn't label or judge how the result differs from the plan.",
 	"Leave the rest of the draft and its notes to the chat or its spec writer unless your brief says otherwise, whatever is said above about recording notes there.",
 ].join(" ");
 
 const askRule = (w: HandoutWorker): string => {
 	const how = w.coordinator
-		? "Ask the chat with `team_ask`. When a member asks such a question, pass it to the chat with `team_ask` as the member put it: only the user answers it, never you. Hand the answer back to the member; it goes on the agreed list as a line of its own."
+		? "Ask the chat with `team_ask`, in a question that opens `Stopped: A<n>` or `Stopped: §id`. When a member asks such a question, pass it to the chat with `team_ask` as the member put it, keeping that opening: only the user answers it, never you. Hand the answer back to the member; it goes on the agreed list as a line of its own."
 		: w.teamAsk
-			? "Ask with `team_ask`. Only the user answers it, through your coordinator and the chat; the answer goes on the agreed list as a line of its own, and you continue from that."
+			? "Ask with `team_ask`, in a question that opens `Stopped: A<n>` or `Stopped: §id`. Only the user answers it, through your coordinator and the chat; the answer goes on the agreed list as a line of its own, and you continue from that."
 			: "Ask by ending your turn with an answer that opens `Stopped: A<n>` or `Stopped: §id`. Only the user answers it, through the chat; the answer goes on the agreed list as a line of its own, and you continue from that.";
 	return `**Stop that part and ask** when an agreed line can't be met, when meeting it would break another agreed line, or when you can't tell whether a choice is the user's. Never build a workaround and report the line as met. Say which line, why it can't be done, what you tried, and the options you see. Go on with your other parts. ${how}`;
 };
@@ -155,6 +155,7 @@ const divideRule = (divisions: readonly string[]): string => [
 		"- **None is dropped.** Every changed promise names at least one worker. Write one nobody can take as `nobody`, with why, and tell the chat with `team_report` before building starts. The member list in your task and `team_roster` name each member's kind of work: a promise that needs building and has only members who are told not to edit, or have no tool that edits, counts as nobody's.",
 		"- **A promise may have several workers.** Say in each one's brief which part is its own and who has the others. It is met only when its parts together meet it, so look for the part each may think another has.",
 		"- **Name each promise in a brief by its full §**, never a short form: Sova adds its words after your brief. A brief that names none is followed by every changed promise.",
+		"- **Never ask for a report in another form.** A brief may name the report's file and ask for more in it, but every report keeps one `## §id` heading per promise: the Spec tab finds who reported on what by them.",
 		"- **The tasks the chat wrote are yours to divide.** Keep what they ask for. You may move work between members so that every promise has one, and you tell the chat with `team_report` what you moved. What the chat itself sent a member stays that member's work.",
 		"- **When a promise is added or changed midway**, update the division before the work on it goes on.",
 	].join("\n"),

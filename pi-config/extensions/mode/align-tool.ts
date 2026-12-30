@@ -130,6 +130,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		rejected: list(Type.Object({ option: L("The alternative you considered."), why: L("Why not.") }), "Alternatives you ruled out; each becomes xN."),
 		technical: list(L(), "Technical notes: the files, code and technical detail the other fields leave out (the writing style says when); each becomes tN."),
 		questions: list(question, "Decisions the user must make; each becomes qN."),
+		differences: L("create: only on a card of differences (AGREED.md), the spec draft it is about; every question then needs spec."),
 		path: L("import: the planning worker's JSON file, by absolute path."),
 		id: L(`edit: a finding, step or technical note ("a2"); edit_rejected: "x1"${review ? '; close_blocker: "b1"' : ""}.`),
 		text: L("edit: the item's whole new text."),

@@ -24,7 +24,7 @@ import { SPEC_CORE } from "../spec-runner";
 import { draftSpecHash } from "../spec-drafts-state";
 import { compareVersion, specFile } from "../spec-comparison";
 import { readRunLogText } from "./run-logs";
-import { LANDED_DRAFTS_FILE, type LandedDraftsRecord } from "./landed-drafts";
+import { LANDED_DRAFTS_FILE, landedWords, type LandedDraftsRecord } from "./landed-drafts";
 import { nothingToLandWords } from "./notices";
 import { blameCheck, blameFile, blameSetup, brokenOnTarget, type CheckBlame, type RedRun, summarize } from "./attribute";
 import { type CheckRun, checksOf, countsOf, type CopyScope, envOf, firstOutputLine, freshOf, isTestCheck, type PlannedCheck, picksOf, planChecks, ranNoTest, reusedWords, runCheck, templateVarsOf, testKey } from "./checks";
@@ -1763,7 +1763,7 @@ function keepLandedDrafts(runDir: string, copy: string, commit: string, names: r
     } catch {
       /* no receipt to copy: the landing marker alone */
     }
-    const pins: Record<string, string> = {};
+    const pins: Record<string, string> = {}, versions = new Map<string, { before?: string; after?: string }>();
     const start = previous.get(n);
     for (const item of promotions.slice(start ?? promotions.length)) {
       const p = item as { ids?: unknown; landing?: unknown };
@@ -1771,10 +1771,13 @@ function keepLandedDrafts(runDir: string, copy: string, commit: string, names: r
       for (const id of p.ids) {
         if (typeof id !== "string") continue;
         const v = compareVersion(copy, n, id);
-        if (v?.pin && v.change !== "reverted") pins[id] = v.pin;
+        if (v?.pin && v.change !== "reverted") {
+          pins[id] = v.pin;
+          versions.set(id, v);
+        }
       }
     }
-    drafts[n] = { hash, promotions, pins };
+    drafts[n] = { hash, promotions, pins, ...landedWords(versions) };
   }
   try {
     writeFileSync(join(runDir, LANDED_DRAFTS_FILE), JSON.stringify({ commit, drafts } satisfies LandedDraftsRecord, null, 2) + "\n");

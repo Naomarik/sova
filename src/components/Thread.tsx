@@ -11,7 +11,7 @@ import { modelLabel, prettyJson } from "../lib/format";
 import { isObj, resultDetails as detailsOf, str, toolResultView } from "../lib/message";
 import { toolContent, type ToolSource } from "../lib/tool-content";
 import { focusView, setFocusView } from "../lib/ui-state";
-import { ensureRendered, entryIdOf, JUMP_EVENT, type JumpPart, loadRow, registerReveal, registerRows, registerTranscript, type RevealRow, transcriptRoot } from "../lib/jump";
+import { END_EVENT, ensureRendered, entryIdOf, JUMP_EVENT, type JumpPart, loadRow, registerReveal, registerRows, registerTranscript, type RevealRow, transcriptRoot } from "../lib/jump";
 import { heldOffset, landingOffset, placeOfRow } from "../lib/jump-reveal";
 import { olderStep, type RowTarget } from "../lib/older-rows";
 import type { ScrollSpot } from "../lib/transcript-cache";
@@ -1623,6 +1623,7 @@ export function ThreadScroller(props: {
           node.addEventListener("change", onField, true);
           viewResized?.observe(node);
           node.addEventListener(SWAP_EVENT, holdAcrossSwap);
+          node.addEventListener(END_EVENT, () => resumeFollowing());
           // A jump (lib/jump) lands here: cancelled, to tell it so.
           node.addEventListener(JUMP_EVENT, (e) => {
             const detail = (e as CustomEvent<HTMLElement | JumpPart>).detail;

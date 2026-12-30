@@ -1,3 +1,4 @@
+import { noteEndReviewChanged } from "./end-review-change";
 import { joinFooter } from "./settings-draft";
 import { AGENT_CPU_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, END_REVIEW_FORM, GENERAL_FORM_OPTIONS, TEAM_BRIEFING_FORM, UPDATES_FORM } from "./settings-forms/general";
 import { createForm } from "./settings-kit/form";
@@ -18,5 +19,12 @@ export const updatesForm = createForm(UPDATES_FORM, pageTransport, solidCells, G
 joinFooter(updatesForm);
 export const teamBriefingForm = createForm(TEAM_BRIEFING_FORM, pageTransport, solidCells);
 joinFooter(teamBriefingForm);
-export const endReviewForm = createForm(END_REVIEW_FORM, pageTransport, solidCells);
+export const endReviewForm = createForm({
+  ...END_REVIEW_FORM,
+  async write(...ask: Parameters<typeof END_REVIEW_FORM.write>) {
+    const out = await END_REVIEW_FORM.write(...ask);
+    if (out.ok) noteEndReviewChanged();
+    return out;
+  },
+}, pageTransport, solidCells);
 joinFooter(endReviewForm);

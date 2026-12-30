@@ -153,6 +153,12 @@ export const GENERAL = screen("general", {
         note: "the done mark refuses only while End review is on: the chat's own mode has spec on and a draft holding both an agreed list and its first wording has no non-empty reports/check.md",
         by: ["server/merge-readiness.ts"],
       },
+      {
+        context: "open-chats",
+        when: "at-once",
+        note: "the Spec tab reads it each time it is read: on, an end check that is owed says none is on record yet; off, with neither a check nor a card on record, one line says no end check is needed",
+        by: ["server/session-spec.ts"],
+      },
     ],
   }),
   "general.context-approval": setting<boolean>({

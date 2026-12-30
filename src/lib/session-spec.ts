@@ -1,9 +1,9 @@
 // The Spec tab's words, a row's state, the order, the counts and the paging (§app.subagents-pane/spec-tab; its copy is
 // §design.copy-deck/spec-tab). The server sends facts only. Pure: no Solid, no DOM.
 import type { SessionWorktreeInfo } from "../../shared/protocol";
-import type { SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecChange, SpecDraft, SpecDraftStatus, SpecNeed, SpecOutcome, SpecRead } from "../../shared/session-spec";
+import type { SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecChange, SpecDraft, SpecDraftStatus, SpecNeed, SpecOutcome, SpecRead, SpecWork } from "../../shared/session-spec";
 import { type QueueRow, queueRow } from "./merge-queue";
-import { withoutHeading } from "./spec-prose";
+import { titleText, withoutHeading } from "./spec-prose";
 
 export const SPEC_ROWS = 25;
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -65,48 +65,61 @@ export const draftState = (d: SpecDraftStatus): RowState => {
   const key = stateKey(d);
   return { key, ...STATES[key], note: stateNote(d) };
 };
-/** Decision needed, then conflicts, then whatever needs checking, then Checked, then Landed. */
-function urgency(d: SpecDraftStatus): number {
-  const key = stateKey(d);
+/** How a row differs from what was agreed, by draft: from the questions of that draft's card of differences. */
+export type RowDiffers = ReadonlyMap<string, "open" | "answered">;
+/** Decision needed, nobody can take it, a conflict, a difference not answered, one answered, whatever needs checking,
+    Checked, Landed. */
+function urgency(d: SpecDraftStatus, differs?: RowDiffers): number {
+  const key = stateKey(d), landed = key === "landed", difference = differs?.get(d.draft ?? "");
   if (key === "decision") return 0;
-  if (key === "landed") return 4;
-  if (d.status === "conflict") return 1;
-  return key === "checked" ? 3 : key === "none" ? 5 : 2;
+  if (d.nobody && !landed) return 1;
+  if (d.status === "conflict" && !landed) return 2;
+  if (difference) return difference === "open" ? 3 : 4;
+  return landed ? 7 : key === "checked" ? 6 : key === "none" ? 8 : 5;
 }
 /** The draft the closed row speaks for: the one that needs most. */
-export const leadDraft = (row: Pick<SessionSpecRow, "drafts">): SpecDraftStatus | undefined =>
-  row.drafts.reduce<SpecDraftStatus | undefined>((best, d) => (!best || urgency(d) < urgency(best) ? d : best), undefined);
+export const leadDraft = (row: Pick<SessionSpecRow, "drafts">, differs?: RowDiffers): SpecDraftStatus | undefined =>
+  row.drafts.reduce<SpecDraftStatus | undefined>((best, d) => (!best || urgency(d, differs) < urgency(best, differs) ? d : best), undefined);
 
 export const workersOf = (row: Pick<SessionSpecRow, "drafts">): string[] => [...new Set(row.drafts.flatMap(d => d.workers ?? []))];
 export const byLine = (workers: readonly string[]) => (workers.length ? `By ${workers.join(", ")}` : "");
 export const rowTitle = (row: { title?: string }) => row.title || "Title unavailable";
 
 /** The state in words, for "Also in" and for a reader that hears the row. */
-export function rowWords(row: SessionSpecRow): string {
-  const lead = leadDraft(row);
+export function rowWords(row: SessionSpecRow, differs?: RowDiffers): string {
+  const lead = leadDraft(row, differs);
   if (!lead) return row.read ? readLabel[row.read] : "";
   const state = draftState(lead);
   return [state.label, state.note].filter(Boolean).join(", ") || changeChip(lead)?.label || "";
 }
-export function rowName(row: SessionSpecRow): string {
+export function rowName(row: SessionSpecRow, differs?: RowDiffers, facts: readonly string[] = []): string {
   const chips = [...new Set(row.drafts.map(d => changeChip(d)?.label))];
-  return [rowTitle(row), row.id, ...chips, rowWords(row), byLine(workersOf(row))].filter((w, i, all) => w && all.indexOf(w) === i).join(", ");
+  return [titleText(rowTitle(row)), row.id, ...chips, rowWords(row, differs), byLine(workersOf(row)), ...facts].filter((w, i, all) => w && all.indexOf(w) === i).join(", ");
 }
 
 /* ---- A block of work ---- */
 
 const COUNTED: readonly (SpecChange | undefined)[] = ["added", "rewritten", "removed", "details", "unknown"];
-const isChanged = (row: SessionSpecRow) => row.drafts.some(d => COUNTED.includes(d.change));
+export const isChanged = (row: SessionSpecRow) => row.drafts.some(d => COUNTED.includes(d.change));
 
-/** Where the block's promises stand, from counts alone. "All" is never said while something in it wasn't read. */
-export function blockSentence(rows: readonly SessionSpecRow[]): string {
-  const work = rows.filter(r => r.drafts.length);
-  const stands = (r: SessionSpecRow) => stateKey(leadDraft(r)!);
-  const tally = (list: readonly SessionSpecRow[], ...keys: StateKey[]) => list.filter(r => keys.includes(stands(r))).length;
+const tally = (list: readonly SessionSpecRow[], ...keys: StateKey[]) => list.filter(r => keys.includes(stateKey(leadDraft(r)!))).length;
+/** Some promises its draft changes may not be among the rows: "all" is never said of them. */
+export const rowsMissing = (works: readonly SpecWork[] | undefined): boolean => !!works?.some(w => w.promisesUnread || w.promisesNotKept);
+/** `whole`: everything in the block could be read, its landing history included. */
+function standing(rows: readonly SessionSpecRow[]) {
+  const work = rows.filter(r => r.drafts.length), changed = work.filter(isChanged);
   const unread = tally(work, "unreadable", "unavailable");
-  const whole = !unread && !work.some(r => r.drafts.some(d => d.landing === "unreadable"));
-  const changed = work.filter(isChanged);
-  const n = changed.length, landed = tally(changed, "landed"), checked = tally(changed, "checked"), others = n - landed;
+  return { work, changed, unread, whole: !unread && !work.some(r => r.drafts.some(d => d.landing === "unreadable")), landed: tally(changed, "landed") };
+}
+/** Every changed promise here has landed, and nothing here was left unread. */
+export function allLanded(rows: readonly SessionSpecRow[]): boolean {
+  const { changed, landed, whole } = standing(rows);
+  return whole && !!landed && landed === changed.length;
+}
+/** Where the block's promises stand, from counts alone. "All" is never said while something in it wasn't read. */
+export function blockSentence(rows: readonly SessionSpecRow[], works?: readonly SpecWork[], landingUnread?: boolean): string {
+  const { work, changed, unread, landed, ...read } = standing(rows), whole = read.whole && !landingUnread && !rowsMissing(works);
+  const n = changed.length, checked = tally(changed, "checked"), others = n - landed;
   const out: string[] = [];
   if (!n) {
     const reviewed = tally(work, "checked", "landed");
@@ -139,76 +152,145 @@ export function placeOf(g: Pick<SessionSpecGroup, "branch" | "detached" | "gone"
 }
 export const branchName = (g: Parameters<typeof placeOf>[0]): string => placeOf(g).name;
 
-/** The word the chat's own row for this worktree has (§chat.worktrees/readiness), from the rows the pane holds. No one
-    row, or one nobody has read yet: no chip. Nor one that only says Removed on a block that says so itself. */
-export function workChip(g: Pick<SessionSpecGroup, "branch" | "worktree" | "gone">, trees: readonly SessionWorktreeInfo[]): Pick<QueueRow, "key" | "label" | "tone" | "live"> | undefined {
+/** The chat's own row for this worktree, when exactly one is. */
+export function treeOf(g: Pick<SessionSpecGroup, "branch" | "worktree">, trees: readonly SessionWorktreeInfo[]): SessionWorktreeInfo | undefined {
   const mine = trees.filter(t => g.branch && t.branch === g.branch && t.path.split("/").at(-1) === g.worktree);
-  const row = mine.length === 1 ? queueRow(mine[0]!) : undefined;
+  return mine.length === 1 ? mine[0] : undefined;
+}
+/** The word the chat's own row for this worktree has (§chat.worktrees/readiness), from the rows the pane holds. No one
+    row, or one nobody has read yet: no chip. Nor one that only says Removed on a block that says so itself. The queue
+    drops its oldest entries, and the row then only knows it is merged: a promise the queue proves landed says Landed. */
+export function workChip(g: Pick<SessionSpecGroup, "branch" | "worktree" | "gone" | "rows">, trees: readonly SessionWorktreeInfo[]): Pick<QueueRow, "key" | "label" | "tone" | "live"> | undefined {
+  const tree = treeOf(g, trees), row = tree && queueRow(tree);
+  if (row?.key === "merged" && g.rows.some(r => r.drafts.some(d => d.landing === "landed"))) return { ...row, key: "landed", label: "Landed" };
   return row && row.key !== "no-reading" && !(g.gone && row.key === "removed") ? row : undefined;
 }
 
 /* ---- The page ---- */
 
-export interface SpecBlock { group: SessionSpecGroup; rows: SessionSpecRow[] }
-export interface ReadRow { group: SessionSpecGroup; row: SessionSpecRow }
+/** One draft's part of a block: its work, and the rows that are its own. */
+export interface SpecPiece { list: string; work: SpecWork; rows: SessionSpecRow[] }
+export interface SpecBlock {
+  group: SessionSpecGroup;
+  rows: SessionSpecRow[];
+  /** The work here with an agreed list, one per draft. None: the block reads by its counts alone. */
+  listed: SpecPiece[];
+  /** Cards of differences whose list was never saved. */
+  unlisted: SpecWork[];
+  /** The rows no listed work holds. */
+  rest: SessionSpecRow[];
+}
+/** `list`: the list of rows it stands in, when it was worked on. */
+export interface ReadRow { group: SessionSpecGroup; row: SessionSpecRow; differs?: RowDiffers; list?: string }
 export interface SpecPage {
   projects: { key: string; name: string; blocks: string[] }[];
   blocks: Map<string, SpecBlock>;
+  /** Each list of rows with its own filter and pages: a block's, or one of its works'. */
+  lists: Map<string, { block: string; rows: SessionSpecRow[] }>;
   rows: Map<string, ReadRow>;
   reads: string[];
   matches: string[];
   /** The same promise in another worktree of the same project. */
   elsewhere(key: string): ReadRow[];
 }
+/** Each row's differences: any not answered makes its draft's open; a dropped one is none. */
+function differences(group: SessionSpecGroup): Map<string, Map<string, "open" | "answered">> {
+  const out = new Map<string, Map<string, "open" | "answered">>();
+  for (const work of group.works ?? []) {
+    if (work.differences?.phase === "dropped") continue;
+    for (const q of work.differences?.questions ?? []) {
+      if (!q.row || q.state === "dropped") continue;
+      const mine = out.get(q.row) ?? new Map<string, "open" | "answered">();
+      if (mine.get(work.draft) !== "open") mine.set(work.draft, q.state);
+      out.set(q.row, mine);
+    }
+  }
+  return out;
+}
 export function specPage(groups: readonly SessionSpecGroup[]): SpecPage {
   const projects = new Map<string, SpecPage["projects"][number]>();
   const blocks = new Map<string, SpecBlock>();
+  const lists: SpecPage["lists"] = new Map();
   const rows = new Map<string, ReadRow>();
   const reads: string[] = [], matches: string[] = [];
   for (const group of groups) {
     const work: SessionSpecRow[] = [];
+    const differs = differences(group);
     for (const row of group.rows) {
-      rows.set(row.key, { group, row });
+      rows.set(row.key, { group, row, differs: differs.get(row.key) });
       if (row.drafts.length) work.push(row);
       else (row.read === "match" ? matches : reads).push(row.key);
     }
-    if (!work.length) continue;
+    const listed = (group.works ?? []).filter(w => w.agreed.state !== "none"), unlisted = (group.works ?? []).filter(w => w.agreed.state === "none" && w.differences);
+    if (!work.length && !listed.length && !unlisted.length) continue;
     // Array sort keeps recorded order within one rank.
-    blocks.set(group.key, { group, rows: work.sort((a, b) => urgency(leadDraft(a)!) - urgency(leadDraft(b)!)) });
+    const rank = (r: SessionSpecRow) => urgency(leadDraft(r, differs.get(r.key))!, differs.get(r.key));
+    work.sort((a, b) => rank(a) - rank(b));
+    // One listed draft speaks for the whole block. Several each hold their own rows, a shared one in the first.
+    const held = new Set<string>();
+    const pieces = listed.map((w): SpecPiece => {
+      const own = listed.length === 1 ? work : work.filter(r => !held.has(r.key) && r.drafts.some(d => d.draft === w.draft));
+      for (const r of own) held.add(r.key);
+      return { list: `${group.key}:${w.key}`, work: w, rows: own };
+    });
+    const rest = work.filter(r => !held.has(r.key));
+    blocks.set(group.key, { group, rows: work, listed: pieces, unlisted, rest });
+    for (const { list, rows: own } of [...pieces, { list: group.key, rows: rest }]) {
+      lists.set(list, { block: group.key, rows: own });
+      for (const r of own) rows.get(r.key)!.list = list;
+    }
     const project = projects.get(group.projectKey) ?? { key: group.projectKey, name: group.project, blocks: [] };
     project.blocks.push(group.key);
     projects.set(group.projectKey, project);
   }
-  return { projects: [...projects.values()], blocks, rows, reads, matches,
+  return { projects: [...projects.values()], blocks, lists, rows, reads, matches,
     elsewhere(key) {
       const mine = rows.get(key);
       return mine ? [...rows.values()].filter(r => r.row.id === mine.row.id && r.group.projectKey === mine.group.projectKey && r.group.key !== mine.group.key) : [];
     } };
 }
 
-export type FilterKey = "all" | "decision" | "added" | "rewritten" | "removed";
+export type FilterKey = "all" | "decision" | "differs" | "reworded" | "added" | "rewritten" | "removed";
 export interface SpecFilter { key: FilterKey; label: string; count: number }
-const FILTERS: readonly [FilterKey, string][] = [["all", "All"], ["decision", "Decision needed"], ["added", "New"], ["rewritten", "Changed"], ["removed", "Removed"]];
-const passes = (row: SessionSpecRow, filter: FilterKey) =>
-  filter === "all" || (filter === "decision" ? stateKey(leadDraft(row)!) === "decision" : row.drafts.some(d => d.change === filter));
+const FILTERS: readonly [FilterKey, string][] = [["all", "All"], ["decision", "Decision needed"], ["differs", "Differs"], ["reworded", "Reworded"], ["added", "New"], ["rewritten", "Changed"], ["removed", "Removed"]];
+export const firstMoved = (d: SpecDraftStatus) => d.first === "reworded" || d.first === "added" || d.first === "removed";
+const passes = (row: SessionSpecRow, filter: FilterKey, differs?: RowDiffers) => {
+  switch (filter) {
+    case "all": return true;
+    case "decision": return stateKey(leadDraft(row)!) === "decision";
+    case "differs": return !!differs?.size;
+    case "reworded": return row.drafts.some(firstMoved);
+    default: return row.drafts.some(d => d.change === filter);
+  }
+};
 
 /** One block's rows as chosen: a filter that isn't offered any more reads as All. */
-export function pageRows(rows: readonly SessionSpecRow[], chosen: FilterKey, limit: number) {
+export function pageRows(rows: readonly SessionSpecRow[], chosen: FilterKey, limit: number, differs: (key: string) => RowDiffers | undefined = () => undefined) {
   const filters: SpecFilter[] = rows.length > SPEC_ROWS
-    ? FILTERS.map(([key, label]) => ({ key, label, count: rows.filter(r => passes(r, key)).length })).filter(f => f.count) : [];
+    ? FILTERS.map(([key, label]) => ({ key, label, count: rows.filter(r => passes(r, key, differs(r.key))).length })).filter(f => f.count) : [];
   const filter: FilterKey = filters.some(f => f.key === chosen) ? chosen : "all";
-  const matching = rows.filter(r => passes(r, filter));
+  const matching = rows.filter(r => passes(r, filter, differs(r.key)));
   const shown = matching.slice(0, limit);
   return { filters, filter, shown, next: Math.min(SPEC_ROWS, matching.length - shown.length) };
 }
 
 /* ---- Needs you ---- */
 
-export const needTitle = (n: SpecNeed) => n.title || n.id;
+export function needTitle(n: SpecNeed): string {
+  const promise = n.title || n.id || "";
+  if (n.kind === "stopped") return `${n.name ?? n.worker ?? "Worker"} stopped on ${n.line ?? promise}`;
+  if (n.kind === "waiting") return "What you agreed has a line waiting for you";
+  return n.kind === "nobody" ? `Nobody can take ${promise}` : promise;
+}
+/** These two have no recorded place in the chat: they are answered at its end. */
+export const needsAnswer = (n: SpecNeed): boolean => n.kind === "waiting" || n.kind === "nobody";
 export const needLine = (n: SpecNeed): string => ({
   stale: "The promise's words were already out of date.",
   disagreement: "What was built differs from the promise.",
   question: "A question in the chat is waiting for your answer",
+  stopped: "That part waits for your answer.",
+  waiting: n.text ?? "",
+  nobody: n.text ?? "",
 })[n.kind];
 export const needPlace = (n: SpecNeed): string => (n.kind === "question" ? [n.card, n.question].filter(Boolean).join(" · ") : "");
 

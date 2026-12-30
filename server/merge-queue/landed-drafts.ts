@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { draftOfficial } from "../../pi-config/extensions/spec/core/official.mjs";
 import { copyDraftParts } from "../../pi-config/extensions/worktrees/draft-files.ts";
+import { wordsPin } from "../spec-comparison";
 import { draftNamesIn, draftSpecHash, landedReceiptOf, receiptStoreOf, storedDraftJson, storedReceipts, storeLandedReceipt, withDraftsLock, writeLandedReceipt } from "../spec-drafts-state";
 import { type Git, isAncestor } from "./guard";
 
@@ -12,7 +13,22 @@ import { type Git, isAncestor } from "./guard";
 export const LANDED_DRAFTS_FILE = "docs-landed.json";
 export interface LandedDraftsRecord {
   commit: string;
-  drafts: Record<string, { hash: string; promotions: unknown[]; /** Promise baseline + proposal, only those this run actually promoted. */ pins?: Record<string, string> }>;
+  drafts: Record<string, { hash: string; promotions: unknown[]; /** Promise baseline + proposal, only those this run actually promoted. */ pins?: Record<string, string>;
+    /** The same promises' words and baseline words alone. For Session detail once the draft is gone; the queue never reads it. */
+    words?: Record<string, string> }>;
+}
+
+let wordsOf = wordsPin;
+/** Test seam: how one promise's words are hashed; back to the real one with no argument. */
+export function setWordsPinForTest(fn: typeof wordsPin = wordsPin): void { wordsOf = fn; }
+/** The receipt's `words`, for the promises it has `pins` for. Whatever goes wrong, it is left out: nothing about a landing rests on it. */
+export function landedWords(versions: ReadonlyMap<string, { before?: string; after?: string }>): { words?: Record<string, string> } {
+  try {
+    const words = Object.fromEntries([...versions].map(([id, v]) => [id, wordsOf(id, v.before, v.after)]));
+    return versions.size ? { words } : {};
+  } catch {
+    return {};
+  }
 }
 
 /**

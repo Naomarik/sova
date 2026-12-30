@@ -204,6 +204,8 @@ export interface AlignDocument {
 	style?: AlignDocStyle;
 	/** The document's own drawing (§chat.alignment/visuals). */
 	visual?: AlignVisual;
+	/** A card of differences (§chat.alignment/document): the draft it is about. Set when it is made, never changed. */
+	differences?: { draft: string };
 	createdAt: string;
 	updatedAt: string;
 }
@@ -531,10 +533,27 @@ export interface AlignDocInput {
 	technical: string[];
 	questions: AlignQuestionInput[];
 	visual?: AlignVisual;
+	/** The draft a card of differences is about. */
+	differences?: string;
 }
 
 /** The fields an import's file holds (create takes them too, and `visual` with Visuals on). */
-export const DOC_INPUT_KEYS = ["title", "summary", "findings", "approach", "rejected", "technical", "questions"] as const;
+export const DOC_INPUT_KEYS = ["title", "summary", "findings", "approach", "rejected", "technical", "questions", "differences"] as const;
+
+// ── The card of differences (§chat.alignment/document) ───────────────────────
+
+/** The title every card of differences has (spec/AGREED.md section 4), and the form before "where": such a card needs its mark. */
+export const DIFFERENCES_TITLE = /^\W*[\p{L}\p{N}]+ places? (?:where )?this work differs from what you agreed/iu;
+const DRAFT_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+/** Whether a question's `spec` names a promise: one whole §id and nothing else. */
+const namesPromise = (q: Pick<AlignQuestion, "spec">): boolean => /^§[\w-]+(?:[./][\w-]+)*$/u.test(q.spec?.trim() ?? "");
+
+/** Every live question of a marked card names the promise it is about, however the call left it so. */
+function checkDifferences(doc: AlignDocument, where: string): void {
+	if (!doc.differences) return;
+	const bare = liveQuestionsOf(doc).filter((q) => !namesPromise(q));
+	need(bare.length === 0, `${where}: ${bare.map((q) => `${q.id} ${quoted(q.topic)}`).join(", ")} ${bare.length === 1 ? "names" : "name"} no promise: on a card of differences (differences: "${doc.differences.draft}") every question gives in spec the full §id of the promise that differs`);
+}
 
 /**
  * Strict: every field typed, nothing unknown. `where` prefixes each message ("import /tmp/x.json").
@@ -556,6 +575,12 @@ export function parseDocInput(value: unknown, where: string, visuals = false): A
 		questions: v.questions === undefined ? [] : list(v.questions, `${where}: questions`, (q, at) => questionInput(q, at, visuals)),
 	};
 	if (v.visual !== undefined) doc.visual = visualInput(v.visual, `${where}: visual`);
+	if (v.differences !== undefined) {
+		const draft = text(v.differences, `${where}: differences`);
+		need(DRAFT_NAME.test(draft), `${where}: differences must be the spec draft's name, e.g. "saved-views", not ${quoted(draft)}`);
+		doc.differences = draft;
+	}
+	need(doc.differences !== undefined || !DIFFERENCES_TITLE.test(doc.title), `${where}: differences is missing: a card with this title is a card of differences, so name in differences the spec draft it is about, e.g. "saved-views"`);
 	return doc;
 }
 
@@ -620,7 +645,7 @@ export type AlignOpName = (typeof ALIGN_OPS)[number] | (typeof ALIGN_REVIEW_OPS)
  * op from the same table, so the schema and this check can't disagree (smoke.mjs pins it).
  */
 export const ALIGN_OP_FIELDS: Record<AlignOpName, { required: readonly string[]; optional: readonly string[]; atLeast?: number }> = {
-	create: { required: ["title", "summary"], optional: ["findings", "approach", "rejected", "technical", "questions"] },
+	create: { required: ["title", "summary"], optional: ["findings", "approach", "rejected", "technical", "questions", "differences"] },
 	import: { required: ["path"], optional: [] },
 	add: { required: [], optional: ["findings", "approach", "rejected", "technical", "questions"], atLeast: 1 },
 	edit: { required: ["id", "text"], optional: [] },
@@ -678,6 +703,9 @@ function opShapeHint(o: Record<string, unknown>): string | undefined {
 			if (id !== undefined && itemKind(id) === "x") return `a rejected alternative is changed with {op: "edit_rejected", id: "${id}", option?, why?}`;
 			return undefined;
 		}
+		case "edit_doc":
+			if (o.differences !== undefined) return "a card of differences is marked when it is made (create or import), and never after";
+			return undefined;
 		case "accept":
 			if (o.q === "open" || (Array.isArray(o.q) && o.q.length === 1 && o.q[0] === "open")) return 'every open question is accepted with {op: "accept_all"}; accept takes qs: ["q1", ...]';
 			return undefined;
@@ -772,6 +800,7 @@ function freshDoc(id: string, input: AlignDocInput, now: string, model?: string)
 	};
 	addItems(doc, input, model);
 	if (input.visual) doc.visual = input.visual;
+	if (input.differences) doc.differences = { draft: input.differences };
 	return doc;
 }
 
@@ -1145,6 +1174,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	if (doc && changed) {
 		checkLinks(doc);
 		checkOptions(doc, written, recorded, importPath);
+		checkDifferences(doc, importPath !== undefined ? `import ${importPath}` : creates ? `ops[${lead}] (create)` : doc.id);
 		const n = visualCount(doc);
 		need(n <= ALIGN_VISUALS_MAX, `${doc.id} would carry ${n} visuals: at most ${ALIGN_VISUALS_MAX} per alignment (its questions' and its own); remove one with edit_question or edit_doc {visual: null}`);
 		// The style in effect at the document's latest change (§chat.alignment/document); "default" is Technical.
@@ -1735,6 +1765,11 @@ export function normalizeAlignDocument(v: unknown): AlignDocument | undefined {
 			const visual = normVisual(v.visual);
 			if (!visual) return undefined;
 			doc.visual = visual;
+		}
+		if (v.differences !== undefined) {
+			const d = v.differences;
+			if (!isRecord(d) || !str(d.draft) || !DRAFT_NAME.test(d.draft)) return undefined;
+			doc.differences = { draft: d.draft };
 		}
 		if (v.review !== undefined) {
 			const review = normReview(v.review);

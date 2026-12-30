@@ -113,6 +113,7 @@ for (const [n, mode] of (["bare-land", "go-ahead-open", "every-answer"] as const
       {
         op: "create",
         title: "2 places where this work differs from what you agreed",
+        differences: "doc",
         summary: "Matches 0 of 2 agreed promises; Word export and 30 days of history were not built.",
         questions: [
           {

@@ -224,8 +224,8 @@ who has each one, then briefs each member. If nobody can take one, your chat is 
 is Sova's standard way a team starts: your chat writes an objective carrying what the coordinator needs
 because it has not seen the conversation, the coordinator reads it and looks at the project, asks you
 when a fact, limit or decision is missing (holding only the member whose work depends on the answer),
-and briefs each member, with the limits and turned-down ideas that bear on its work copied under
-"From the chat:" in the words given ([Teams](/docs/teams/#team-briefing)).
+and briefs each member, copying every limit, decision and turned-down idea that bears on its work
+under "From the chat:" word for word, never summarised ([Teams](/docs/teams/#team-briefing)).
 
 Each worker is asked to report on its own part, promise by promise: what it built, whether the promise is met,
 what it chose and why, and what it didn't check. A worker that can write files keeps its report beside the draft,

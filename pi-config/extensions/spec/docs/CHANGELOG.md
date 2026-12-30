@@ -1793,6 +1793,11 @@ hashes are not on master; they are listed only to map old references.
   `§site.docs/spec-mode` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or
   reading command changed. The replay suite was not run.
 
+**Team-start and coordinator-brief wording: user decisions quoted under "The user said:", briefs copy chat limits word for word** (branch `feat/spec-agreed`, partner T1/T2 wording strengthening; not on master yet).
+
+- Goal: 1 (decide what we build before we build it) and 4 (code and spec agree after building). `TEAM_START_INSTRUCTIONS` (T1) now tells the chat: Copy the user's decisions and limits word for word under "The user said:", and keep anything you add or assume outside it. Add what applies: findings, attempts, what was turned down and why; open questions and who decides. The coordinator's standing brief line (T2) now says: Copy every limit, decision and turned-down idea that bears on it under "From the chat:", word for word, never summarised. Keep what is marked as the user's marked that way, and mark nothing else as theirs. Team-start and team-briefing docs (`site/src/content/docs/teams.md`, `site/src/content/docs/modes/spec.md`), the review fixture and pinned test, and mode/harness goldens were updated.
+- §: from the draft's changed records (partner T1/T2 wording): `§app.teams/briefing`, `§chat.mode-menu/team-briefs`, `§teams.defaults/coordinator-assigns`, `§site.docs/teams` (no draft edits here; spec writers own the draft). Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.

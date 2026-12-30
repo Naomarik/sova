@@ -753,7 +753,7 @@ test("coordinator standing text: T2 and T3 for a briefed team, by mode; a legacy
 	assert.match(all, /Never guess one of these, and hold only the members whose work depends on the answer\./);
 	assert.match(all, /Then brief every member whose brief is still owed, sending each its brief with team_steer, so the team starts together\. Only a member you hold for an answer waits: brief it when the answer comes\./);
 	assert.match(all, /A brief says the task and what done looks like, the decisions and limits that bear on it and what was turned down where it bears on its work/);
-	assert.match(all, /Copy the limits, decisions and turned-down ideas that bear on it under "From the chat:", in the words given, user quotes kept\./);
+	assert.match(all, /Copy every limit, decision and turned-down idea that bears on it under "From the chat:", word for word, never summarised\. Keep what is marked as the user's marked that way, and mark nothing else as theirs\./);
 	assert.match(all, /Never contradict an instruction the chat itself gave a member/);
 	assert.match(all, /The split, the order and routine choices are yours to decide\./);
 	assert.doesNotMatch(all, /never invent tasks|never reassign or cancel|ask the operator with team_ask/);

@@ -19,9 +19,10 @@ A team starts with:
 
 - **a name and a shared objective**, which every member is given. Your chat writes it with what the
   team's coordinator needs, because the coordinator has not seen your conversation: the goal, what
-  done looks like, how to check it, where to work and what must not be done; plus, when they apply,
-  your decisions and limits quoted and marked as yours, findings, attempts, what was turned down and
-  why, open questions and who decides, and files named by absolute path. There is no length limit;
+  done looks like, how to check it, where to work and what must not be done. Copy your decisions and
+  limits word for word under **The user said:**, and keep anything you add or assume outside it. Add
+  what applies: findings, attempts, what was turned down and why; open questions and who decides.
+  Files are named by absolute path. There is no length limit;
 - **one role per member**, such as `api`, `web` or `checker`, named with its role alone; the team's
   coordinator writes each member's brief and starts it (see [Team briefing](#team-briefing));
 - **declared ownership**: the files or folders each member owns. Every member is told what it owns
@@ -57,8 +58,9 @@ and it changes what a member does; or when the objective needs work no member ca
 guesses those, and it holds only the member whose work depends on the answer. Each brief says the
 task and what done looks like, the decisions and limits that bear on it and what was turned down
 where it bears on its work, shared files and interfaces, conventions, verification, what to report
-and to whom, and its place in the order. What came from the chat is copied under **From the chat:**
-in the words given, your quotes kept. A Planning & specs or Investigation member never edits project
+and to whom, and its place in the order. It says: Copy every limit, decision and turned-down idea
+that bears on it under **From the chat:**, word for word, never summarised. Keep what is marked as
+yours marked that way, and mark nothing else as yours. A Planning & specs or Investigation member never edits project
 files; it may write its handover note and reports in the chat's shared folder or the draft's reports
 folder. The coordinator also sees each member's kind of work and whether it is told not to edit.
 

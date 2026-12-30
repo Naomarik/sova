@@ -1171,7 +1171,12 @@ dl.public-links-address { display: grid; grid-template-columns: auto 1fr; gap: v
 .composer-notice > .icon { flex: none; margin-top: calc((var(--fs-caption) * var(--lh-caption) - 16px) / 2); color: var(--color-ink-muted); }
 .composer-notice-text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; align-self: center; }
 .composer-notice code { overflow-wrap: anywhere; }
-.composer-notice > .composer-reason-action { margin-block: calc(-1 * var(--space-2)); }
+/* The button never rises above the strip, so it stays clear of the run status row's tap areas; it hangs
+   under it by the composer's gap. The icon and the first line of words stand level with its label. */
+.composer-notice > .composer-reason-action { margin-block: 0 calc(-1 * var(--space-2)); }
+.composer-notice:has(> .composer-reason-action) { --notice-line-top: calc((var(--control-sm) - var(--fs-caption) * var(--lh-caption)) / 2); }
+.composer-notice:has(> .composer-reason-action) > .composer-notice-text { margin-top: var(--notice-line-top); }
+.composer-notice:has(> .composer-reason-action) > .icon { margin-top: calc(var(--notice-line-top) + (var(--fs-caption) * var(--lh-caption) - 16px) / 2); }
 .composer-notice[data-quiet] { display: block; height: 0; padding: 0; margin-top: calc(-1 * var(--space-2)); overflow: hidden; }
 /* A folder's list (not a project), opened from its chat: its two cards, one under the other. */
 .folder-approvals-dialog { max-width: 760px; }

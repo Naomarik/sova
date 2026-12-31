@@ -13,13 +13,13 @@ import { ALIGN_GUIDE_OP, alignCompactDescription, alignGuideText, alignRefusalRu
 import { foldToolNames } from "./slim-tools.ts";
 import {
 	DECISION_BASES,
-	ALIGN_FIX_STEPS,
+	ALIGN_FIX_STEP,
 	ALIGN_REVIEW_STATES,
 	ALIGN_TOOL,
 	AlignError,
 	ALIGN_OPTIONS_RULE,
+	answerStanding,
 	applyAlignCall,
-	openQuestionsOf,
 	projectSafeDecision,
 	type AlignDecision,
 	type AlignDetails,
@@ -97,12 +97,12 @@ export function differenceRecordsText(doc: AlignDocument, given: string): string
 
 /** What `get` adds on a card of differences: its answers' records again, once they are acted on (they came once, maybe before a compaction). */
 export function differenceRecordsAgain(doc: AlignDocument): string {
-	const rows = doc.differences && (doc.phase === "implementing" || !openQuestionsOf(doc).length) ? answerRows(doc) : [];
+	const rows = doc.differences ? answerRows(doc) : [];
 	return rows.length ? [`The decision records of ${doc.id}'s answers, each for its promise once that has its settled words (AGREED.md section 4):`, ...rows.map(({ row }) => row)].join("\n") : "";
 }
 
-/** The answers a card has now, each as its row. */
-const answerRows = (doc: AlignDocument) => doc.questions.flatMap((q) => (q.dropped || !q.decision ? [] : [{ id: q.decision.id, row: decisionRow(q, q.decision) }]));
+/** The answers of a card the user released, each as its row. */
+const answerRows = (doc: AlignDocument) => doc.questions.flatMap((q) => (answerStanding(doc, q) !== "released" ? [] : [{ id: q.decision!.id, row: decisionRow(q, q.decision!) }]));
 const RECORDS_LEAD = "Record each answer's decision below once";
 
 /** The align results on a branch that gave records to write down, as text. */
@@ -193,8 +193,8 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		to: StringEnum(["implementing", "done", "open"] as const, {
 			description: 'status: "implementing" (no question open, except on a card of differences), "done" (finished and verified) or "open" (reopen).',
 		}),
-		step: StringEnum([...ALIGN_FIX_STEPS], { description: "fix, on a card of differences: how far the change this answer asks for got; matches or differs is the second check's result." }),
-		worker: L("fix: who has it, who fixed it, or who checked it again, by name."),
+		step: StringEnum([ALIGN_FIX_STEP], { description: "fix, on a card of differences: the change this answer asks for went back to be made." }),
+		worker: L("fix: who has it, by name."),
 		note: L("change_request: what was asked, in a few words."),
 	};
 	if (visual)

@@ -99,7 +99,7 @@ const OP_RULES: Record<string, (form: AlignSlimForm) => string> = {
 	status: () =>
 		'Move the alignment\'s lifecycle. to: "implementing" when you start building, never while a question is open (each decided, accepted or dropped first, possibly earlier in this call), except on a card of differences, for the answers the user goes ahead with; "done" when the work is finished and verified; "open" to reopen a done or dropped alignment.',
 	fix: () =>
-		'On a card of differences only: how far the change an answer asked for got. step: "sent" when it goes back (worker: who has it, if known); "fixed" once built (worker: who fixed it); then, in a later call, what the second check found, "matches" or "differs" (worker: who checked, never the fixer). worker is a name, not an id. It belongs to the question\'s current answer; reopen clears it.',
+		'On a card of differences only: the change an answer asks for went back to be made. step: "sent"; worker: who has it, if known, a name and not an id. Only for an answer the user released (every question answered, or status implementing on their go-ahead). That it was made, and what the new review found, are recorded by the fixer and the reviewer (spec_review), never here. It belongs to the question\'s current answer; reopen clears it and starts the next round.',
 	exempt: () => "Record that the user's request needs no alignment (a trivial or mechanical change); reason: why. Must be the only op in its call; no doc.",
 	get: () => "Return the alignment as markdown (every open one when there is no doc).",
 	review: () =>

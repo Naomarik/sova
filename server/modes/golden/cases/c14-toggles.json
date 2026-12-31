@@ -549,7 +549,8 @@
      ],
      "guides": [
       "spec"
-     ]
+     ],
+     "endReview": true
     }
    }
   ],
@@ -774,7 +775,7 @@
             "required": [
              "op"
             ],
-            "properties": "@55cb57fc172398df",
+            "properties": "@23e087f18a7d19c8",
             "additionalProperties": false
            },
            "minItems": 1
@@ -851,7 +852,7 @@
            "required": [
             "op"
            ],
-           "properties": "@915c5beaad21b5ba",
+           "properties": "@58ed7ae19c10a5c7",
            "additionalProperties": false
           },
           "minItems": 1
@@ -880,7 +881,8 @@
      "style": "pm",
      "headStyle": "pm",
      "eagerness": "eager",
-     "headEagerness": "eager"
+     "headEagerness": "eager",
+     "endReview": true
     }
    }
   ],

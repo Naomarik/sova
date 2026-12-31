@@ -222,10 +222,6 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
-    },
     "dir": {
      "type": "string",
      "enum": [
@@ -280,7 +276,7 @@
    "required": [
     "op"
    ],
-   "properties": "@2d90132759038d56",
+   "properties": "@04c425cc0b6da7f6",
    "additionalProperties": false
   }
  },
@@ -315,12 +311,130 @@
       "required": [
        "op"
       ],
-      "properties": "@55cb57fc172398df",
+      "properties": "@58ed7ae19c10a5c7",
       "additionalProperties": false
      },
      "minItems": 1
     }
    },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "spec_review",
+  "description": "@f3acabfa75e56346",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "root": {
+     "type": "string"
+    },
+    "draft": {
+     "type": "string"
+    },
+    "outcome": {
+     "type": "string",
+     "enum": [
+      "begin",
+      "intent",
+      "unchanged",
+      "updated",
+      "stale",
+      "disagreement"
+     ],
+     "description": "unchanged = no wording change needed"
+    },
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+    },
+    "version": {
+     "type": "string",
+     "description": "From begin (not needed for intent)"
+    },
+    "authored": {
+     "type": "boolean",
+     "description": "intent: true only to attest you made this exact draft change, including via shell"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 600,
+     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+    }
+   },
+   "required": [
+    "id",
+    "outcome"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "create_guide",
+  "description": "@f71802cf827cb044",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "topic"
+   ],
+   "properties": {
+    "topic": {
+     "type": "string",
+     "enum": [
+      "appearance",
+      "models",
+      "workers",
+      "instructions",
+      "skills",
+      "modes",
+      "profiles",
+      "tools",
+      "extensions",
+      "pi-extensions",
+      "scripts",
+      "safety",
+      "project",
+      "landing",
+      "releases",
+      "playbooks",
+      "automation",
+      "cards",
+      "overseers",
+      "attention",
+      "computers"
+     ],
+     "description": "The topic, as Create's table of contents lists it"
+    },
+    "section": {
+     "type": "string",
+     "enum": [
+      "what",
+      "cast",
+      "choices",
+      "steps",
+      "card",
+      "repeats",
+      "commands",
+      "saving"
+     ],
+     "description": "With topic playbooks: one section of its contents page"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "sova_settings",
+  "description": "@33a84d06d908f213",
+  "parameters": {
+   "type": "object",
+   "properties": "@af5ab0f0f4a33f28",
+   "required": [
+    "op"
+   ],
    "additionalProperties": false
   }
  }

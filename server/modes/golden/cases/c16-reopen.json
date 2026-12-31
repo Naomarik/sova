@@ -113,7 +113,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@27da95aef6b70bd7"
       },
-      "toolsAdded": "@272d1d3f095151f2"
+      "toolsAdded": "@db303e1b7c55360a"
      },
      {
       "role": "user",
@@ -164,7 +164,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@27da95aef6b70bd7"
      },
-     "toolsAdded": "@0287272aece9b0cd"
+     "toolsAdded": "@4e3c1b078c96d103"
     }
    }
   ],
@@ -328,7 +328,8 @@
      ],
      "guides": [
       "vis"
-     ]
+     ],
+     "endReview": true
     }
    }
   ],

@@ -1855,6 +1855,19 @@ hashes are not on master; they are listed only to map old references.
   `§app.settings-dialog/end-review`, `§chat.mode-menu/minor-toggle-keeps-prompt`, `§site.docs/spec-mode`. Numbers: none
   measured; no ranking or reading command changed by these texts.
 
+**A promise's record lists the differences still open on it** (branch `feat/promise-reviews`, 37e153deb; not on master yet).
+
+- Goal: 4 (code and spec agree after building). An optional record field `openFindings` holds the ids of the differences open on
+  a promise or an area's heading. `map`, `toc` and `read` say how many ("2 differences open"; JSON `open`, and `counts.differing`
+  in `map`) and show an `agreed` stamp there as older than the text. No wording of a promise does that any more. `check` refuses
+  a list of another shape. `refresh`, `promote`, `land` and `merge-manifest` merge two sides' lists by their ids, so a list alone
+  never clashes; a change to it alone takes `--doc-only` evidence and writes no check, and a kept check leaves it out, so it
+  stays good. `new` writes `work: "wk_<uuid>"` in `draft.json`. `reworded` names an agreed line whose quote marks don't pair up
+  on one line (`agreed-quote-unpaired`). Exit codes are unchanged.
+- §: `§tools.spec-agreed/open-findings`, `/list`, `/first-wording`, `§tools.spec/record-fields`, `/spec-map`, `/contents-view`,
+  `/single-read`, `/kept-check`, `/draft-refresh`, `/agreed-promotion`. Numbers: none measured; the replay suite's result goes here
+  when it has run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -2161,3 +2174,6 @@ The tools are Node standard library only. Nothing is installed.
     `finding` and `outcome`: Sova's server keeps the record they write to. Elsewhere keep the older two, or do the
     comparison without them. A chat handed the older text keeps it until its next compaction. Promises that carry the old
     fixed sentence need nothing: it is ordinary text until they are next reworded.
+32. **Open differences on a record** (branch `feat/promise-reviews`). Copy every `core/*.mjs` again together: older tools don't know
+    `openFindings` and don't join two sides' lists by their ids. Nothing to migrate, and no new merge driver line. A reader of
+    your own takes `open` for "differs from what was agreed" and stops looking for the old fixed sentence.

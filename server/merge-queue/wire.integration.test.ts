@@ -124,3 +124,21 @@ test("only a listed project with its setup done is served: a listed one with no 
   assert.equal((await worktreePlaceOf(pullTree.path)).label, "Pull Project");
   assert.equal((await worktreeQueueOf(pullTree.path, "feat/pr")).mergeProject?.how, "github-pr");
 });
+
+test("a landing its work's record doesn't have is put there when the server starts, once", async () => {
+  const { startMergeQueue, stopMergeQueue } = await import("./wire");
+  const { projectKey } = await import("./store");
+  const { landingsOnFile } = await import("./landed-works");
+  const { store } = await import("../spec-work/works");
+  const dir = join(agentDir, "sova", "merge-queue", projectKey(repo.root)), e = landingsOnFile(dir)[0]!, work = "wk_wire-1";
+  await stopMergeQueue();
+  writeFileSync(join(dir, "runs", e.runs.at(-1)!, "docs-landed.json"), JSON.stringify({ commit: e.landed!.sha, drafts: { b: { hash: "h", promotions: [], work, pins: { "§b/doc": "p1" }, open: { "§b/doc": [] } } } }));
+  await store.locked([work], () => void store.append(work, { kind: "nobody", root: e.worktree!, promise: "§b/doc", why: "a line to begin with" }, { role: "server" }, { draft: "b" }));
+  const landed = () => { const got = store.read(work); return got && "lines" in got ? got.lines.filter((l) => l.kind === "landed") : []; };
+  for (const _ of [1, 2]) {
+    await startMergeQueue({ listed: () => listedRows });
+    await until(async () => landed().length > 0, "the landing in the record", 20_000);
+    await stopMergeQueue();
+  }
+  assert.deepEqual(landed().map((l) => l.kind === "landed" && [l.run, l.target, l.commit, l.pins]), [[e.runs.at(-1), "master", e.landed!.sha, { "§b/doc": "p1" }]]);
+});

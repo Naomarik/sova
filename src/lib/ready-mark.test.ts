@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorktreeReadiness } from "../../shared/protocol";
 import { type BranchCaution, cautionLineWords, cautionsForLand } from "../../shared/ready-asks";
-import { checkedMarkLine, checkedLine, reviewedLine } from "../../shared/mark-line";
+import { reviewedLine } from "../../shared/mark-line";
 import { cautionsOf, cautionsTitle, chatActivityNote, chatLine, checksWords, codeLine, heldOf, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
 import { controlWords, queueRow, readyParts, readyRowLines, rowButtons, type QueueRowInput } from "./merge-queue";
 
@@ -23,10 +23,7 @@ test("Not checked: only the chat's own words, only with a mark", () => {
 
 test("a line that says it was checked is a sentence of its own; only one that starts so", () => {
   const said = (unchecked: string) => uncheckedLine({ mark: { ...mark, unchecked } });
-  assert.equal(said(checkedMarkLine(3)), checkedLine(checkedMarkLine(3)));
-  assert.equal(checkedLine(checkedMarkLine(3)), "Checked; 3 differences not settled");
-  assert.equal(checkedMarkLine(1), "checked; 1 difference not settled");
-  assert.equal(checkedLine(checkedMarkLine(1)), "Checked; 1 difference not settled");
+  assert.equal(said("checked; 3 differences not settled"), "Checked; 3 differences not settled");
   for (const other of ["checked the docs, not mobile", "mobile; checked; the rest", "Checked nothing"]) assert.equal(said(other), `Not checked: ${other}`);
 });
 

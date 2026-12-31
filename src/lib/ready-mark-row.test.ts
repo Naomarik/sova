@@ -3,7 +3,6 @@
 // (§chat.worktrees/ready-to-land). Drawn with Solid's SSR build (src/lib/align-card-ssr.mjs), as session-row.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkedLine, checkedMarkLine } from "../../shared/mark-line";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -59,8 +58,8 @@ test("a mark whose work was reviewed: Sova's own counts between the mark and wha
 });
 
 test("an older mark that says it was checked: its line whole, with no Not checked before it", () => {
-  const text = draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: checkedMarkLine(1) } }) }));
-  assert.ok(text.split("\n").includes(checkedLine(checkedMarkLine(1))!), text);
+  const text = draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: "checked; 1 difference not settled" } }) }));
+  assert.ok(text.split("\n").includes("Checked; 1 difference not settled"), text);
   assert.doesNotMatch(text, /Not checked/);
 });
 

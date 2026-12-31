@@ -6,7 +6,6 @@ import { basename, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import type { AlignDocument, AlignQuestion } from '../pi-config/extensions/mode/align.ts';
 import type { HEntry } from '../shared/harness';
-import { checkedMarkLine } from '../shared/mark-line';
 import type { SpecNeed } from '../shared/session-spec';
 import { parseWakeNudge } from '../shared/wake';
 import { toHEntry } from './harness/pi/reader';

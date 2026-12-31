@@ -1837,7 +1837,7 @@ export function registerSubagents(
 				const who = spec.name ?? "This worker";
 				if (remote) throw new Error(`${who} can't review: this session runs on a remote target.`);
 				if (!specOn) throw new Error(`${who} can't review: Spec is off in this chat.`);
-				if (spec.fork || spec.useWorktreeConfig) throw new Error(`${who} can't review with ${spec.fork ? "fork" : "useWorktreeConfig"}: a reviewer starts fresh, as Sova starts every other worker.`);
+				if (spec.fork || spec.useWorktreeConfig) throw new Error(`${who} can't review with ${spec.fork ? "fork" : "useWorktreeConfig"}: a reviewer starts fresh.`);
 				review = { draft: reviews, root: (part === "coordinator" ? request.team?.review?.root : undefined) ?? reviewRoot(cwd, reviews, who), duty: part };
 			}
 			// What a remote session's pi worker carries: the remote extension with the flag.

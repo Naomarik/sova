@@ -6,4 +6,3 @@ const NOT_YET = "The review record isn't built yet.";
 export async function putCard(_caller: LedgerCaller, _r: { doc: AlignDocument }): Promise<{ work: WorkId; findings: Record<FindingId, { line?: string; agreed: string }>; sent: Record<string, { to: string; name: string }>; mistaken?: Record<string, string> } | { refused: string } | { unrecorded: string }> {
   return { unrecorded: NOT_YET };
 }
-export async function saveSnapshot(_chat: LedgerCaller, _why: "turn-end" | "removal"): Promise<void> {}

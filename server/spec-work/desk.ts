@@ -2,9 +2,9 @@
 // review tool runs on one of these, inside the record's queue.
 import { join } from "node:path";
 import { canonical, isWithin } from "../../pi-config/extensions/worktrees/state.ts";
-import { checkRequiredDrafts, listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import type { FindingId, LedgerCaller, LedgerFact, LedgerLine, LineBy, LineOf, WorkId } from "../../shared/spec-ledger";
-import { endReviewInfo } from "../end-review";
+import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { decisionsWith, isChoice, type Now, Reviewed, settled, stateOf, subjectsOf } from "./standing";
@@ -54,8 +54,8 @@ export async function placeOf(caller: LedgerCaller, call: { draft?: string; root
   return refuse(`There is no draft ${draft} in ${roots.join(", ")}.`);
 }
 
-/** Whether the done mark needs this draft's reviews. A caller has Spec on, or it wouldn't be one. */
-export const reviewNeeded = (root: string, draft: string): boolean => endReviewInfo().on && checkRequiredDrafts(root).includes(draft);
+/** Whether the done mark needs this draft's reviews, as the mark itself asks. Where it can't be told, they are taken as needed. */
+const isNeeded = async (chat: string, root: string, draft: string): Promise<boolean> => (await reviewNeeded(chat, root, draft)) !== false;
 
 // ── The call at work ─────────────────────────────────────────────────────────
 
@@ -75,7 +75,7 @@ export class Desk {
       const got = store.read(work);
       if (got && isUnread(got)) throw new LedgerBroken(got);
       if (!got && o.reading) refuse(NONE);
-      const now = await nowOf(place.root, place.draft, work, reviewNeeded(place.root, place.draft));
+      const now = await nowOf(place.root, place.draft, work, await isNeeded(caller.chat, place.root, place.draft));
       const desk = new Desk(caller, { ...place, work }, now, "made" in id && typeof id.made === "string" ? id.made : undefined, ours);
       if (!o.reading) desk.snapshot();
       return act(desk);
@@ -110,7 +110,7 @@ export class Desk {
       ...(!held.problems.length && !same(rows, lastOf(mine, (s) => s.rows)?.rows ?? []) ? { rows } : {}),
       ...(!same(beside, lastOf(mine, (s) => s.beside)?.beside) ? { beside } : {}),
     };
-    if (Object.keys(next).length) this.add({ kind: "snapshot", root: this.place.root, ...next }, { ...SERVER, chat: this.caller.chat });
+    if (Object.keys(next).length) this.add({ kind: "snapshot", root: this.place.root, ...next }, { ...SERVER, ...(this.caller.chat ? { chat: this.caller.chat } : {}) });
     this.accepts();
   }
   /** Another work's difference is settled here once the decision that accepts it is on the promise's record in this draft. */

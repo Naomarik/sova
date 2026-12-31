@@ -4,4 +4,6 @@ export { releaseSeat } from "./review-ops";
 export { setSessions, type Sessions } from "./sessions";
 export { reviewTool, type ReviewWho, seatFor } from "./tool";
 export { ensureWork, keptDraft, officialStanding, standing, worksOf } from "./works";
-export { putCard, saveSnapshot } from "./not-yet"; // until each is here
+export { wantedLists } from "./open-lists";
+export { beforeRemoval, saveSnapshot, type Touched } from "./snapshots";
+export { putCard } from "./not-yet"; // until it is here

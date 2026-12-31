@@ -4,9 +4,10 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { LedgerCaller, ReviewCall, ReviewSeat } from "../../shared/spec-ledger";
+import { CLAIMS_POINTER } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { scratchRoot } from "../test-scratch";
 
-const MANIFEST = JSON.stringify({ formatVersion: 2, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] } });
+const MANIFEST = JSON.stringify({ formatVersion: 2, claims: CLAIMS_POINTER, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] } });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export interface Rec { code?: string[]; requires?: string[]; decisions?: object[]; openFindings?: string[]; tests?: string[] }
 /** Every promise is `§shop/<name>` in `claims/shop/<name>.md`; its area is itself, unless its name is "a.b": `§shop.a/b`. */

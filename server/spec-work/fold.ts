@@ -11,7 +11,9 @@ export interface FoldedFinding {
   by: LineBy;
   rounds: RoundStanding[];
   /** The newest of its question's steps, whatever the round. */
-  lastStep?: { step: AnswerItem["step"]; seq: number; made?: string };
+  lastStep?: { step: AnswerItem["step"]; seq: number; source: AnswerItem["source"] };
+  /** Every decision id an answer to it ever had. */
+  decided: Set<string>;
   /** A follow-up's draft has the accepting decision. */
   acceptedThere?: true;
   /** What settled it: a review's checkout, or that of the draft with the decision, and the work it is of when it isn't this one. */
@@ -105,7 +107,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
       if (!begin) break;
       f.reported.set(line.begin, line.seq);
       f.reviews.push({ line, begin, assigned: begin.assign !== undefined });
-      for (const finding of line.found) f.findings.set(finding.id, { finding, subject: begin.subject, root: begin.root, seq: line.seq, at: line.at, by: line.by, rounds: [{ n: 1, began: { seq: line.seq, at: line.at } }] });
+      for (const finding of line.found) f.findings.set(finding.id, { finding, subject: begin.subject, root: begin.root, seq: line.seq, at: line.at, by: line.by, decided: new Set(), rounds: [{ n: 1, began: { seq: line.seq, at: line.at } }] });
       if (!line.moves) break;
       for (const at of line.settled) settle(line, at, begin.root);
       for (const at of line.still) stays(line, at);
@@ -157,7 +159,8 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     const over = !!r.ended || acceptedIn(x, f.decisions);
     // Its question dropped once it is settled changes nothing: there was nothing left to ask.
     if (over && item.step === "dropped") return;
-    x.lastStep = { step: item.step, seq: line.seq, ...(item.source.from === "card" ? { made: item.source.made } : {}) };
+    x.lastStep = { step: item.step, seq: line.seq, source: item.source };
+    if (item.step === "given" && item.decision) x.decided.add(item.decision);
     // Asked again while somebody has the change: whoever has it had it for the answer that no longer stands.
     if (over ? item.step === "asked" || item.step === "given" : item.step === "asked" && r.answer && (r.sent || r.fixed)) r = next(x, line);
     const at = { seq: line.seq, at: line.at };

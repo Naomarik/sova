@@ -66,16 +66,17 @@ export class Desk {
   private looked: Reviewed | undefined;
   private constructor(readonly caller: LedgerCaller, readonly place: Required<Place>, readonly now: Now, private readonly made: string | undefined, private readonly ours: ReadonlySet<WorkId>) {}
 
-  /** Runs `act` with nothing else writing to this record, or to those with differences its promises list. `reading`: adds nothing. */
-  static async at<T>(caller: LedgerCaller, place: Place, act: (d: Desk) => Promise<T>, o: { reading?: true } = {}): Promise<T> {
+  /** Runs `act` with nothing else writing to this record, or to those with differences its promises list. `reading`: adds nothing.
+   * `finds`: differences named by someone who had them from this record before, though no promise lists them now. */
+  static async at<T>(caller: LedgerCaller, place: Place, act: (d: Desk) => Promise<T>, o: { reading?: true; finds?: readonly string[] } = {}): Promise<T> {
     const id = place.work ? { work: place.work } : o.reading ? draftIdentity(place.root, place.draft) : await ensureWork(place.root, place.draft);
     if (!id || "refused" in id || "why" in id || !id.work) return refuse(id && "refused" in id ? id.refused : NONE);
-    const work = id.work, ours = new Set([work, ...[...(await foreignOf(holds(place.root, place.draft), work)).values()].map((x) => x.work)]);
+    const work = id.work, ours = new Set([work, ...[...(await foreignOf(holds(place.root, place.draft), work, o.finds)).values()].map((x) => x.work)]);
     return store.locked([...ours], async () => {
       const got = store.read(work);
       if (got && isUnread(got)) throw new LedgerBroken(got);
       if (!got && o.reading) refuse(NONE);
-      const now = await nowOf(place.root, place.draft, work, await isNeeded(caller.chat, place.root, place.draft));
+      const now = await nowOf(place.root, place.draft, work, await isNeeded(caller.chat, place.root, place.draft), undefined, o.finds);
       const desk = new Desk(caller, { ...place, work }, now, "made" in id && typeof id.made === "string" ? id.made : undefined, ours);
       if (!o.reading) desk.snapshot();
       return act(desk);

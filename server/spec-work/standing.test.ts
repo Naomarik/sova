@@ -262,5 +262,5 @@ test("an agreed line's review goes by the line's text; a line that is replaced h
 });
 
 test("the state of one difference needs its record alone", () => {
-  assert.equal(stateOf({ finding: { id: "f", kind: "differs", agreed: "", built: "", why: "" }, subject: "A1", root: "/", seq: 2, at: "", by: CHAT, rounds: [{ n: 1, began: { seq: 2, at: "" } }] }, fold([])), "found");
+  assert.equal(stateOf({ finding: { id: "f", kind: "differs", agreed: "", built: "", why: "" }, subject: "A1", root: "/", seq: 2, at: "", by: CHAT, decided: new Set(), rounds: [{ n: 1, began: { seq: 2, at: "" } }] }, fold([])), "found");
 });

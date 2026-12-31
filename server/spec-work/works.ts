@@ -49,13 +49,13 @@ export async function ensureWork(root: string, draft: string): Promise<{ work: W
   return got.busy ? { refused: "Another step is writing the project's drafts. Call again in a moment." } : got.value;
 }
 
-/** The differences of other works that a draft's records list. */
-export async function foreignOf(held: HeldDraft | null, own: WorkId): Promise<Now["foreign"]> {
+/** The differences of other works that a draft's records list, with those named. */
+export async function foreignOf(held: HeldDraft | null, own: WorkId, named: readonly FindingId[] = []): Promise<Now["foreign"]> {
   const out = new Map<FindingId, { work: WorkId; from: Folded }>();
-  if (!held) return out;
-  const areas = new Set(held.promises.flatMap((p) => [p.id, held.areaOf(p.id)])), mine = store.read(own);
+  if (!held && !named.length) return out;
+  const areas = new Set(held?.promises.flatMap((p) => [p.id, held.areaOf(p.id)])), mine = store.read(own);
   const own_ = mine && !isUnread(mine) ? fold(mine.lines).findings : undefined;
-  const ids = [...areas].flatMap((id) => [...(held.open.get(id) ?? []), ...(held.openBefore.get(id) ?? [])]).filter((id) => !own_?.has(id));
+  const ids = [...named, ...[...areas].flatMap((id) => [...(held!.open.get(id) ?? []), ...(held!.openBefore.get(id) ?? [])])].filter((id) => !own_?.has(id));
   if (!ids.length) return out;
   const all = await store.index();
   for (const id of new Set(ids)) for (const e of all.values()) {
@@ -68,9 +68,9 @@ export async function foreignOf(held: HeldDraft | null, own: WorkId): Promise<No
 }
 
 /** What a draft and its checkout are now, for one reading of its record. `held`: null where another draft has its name. */
-export async function nowOf(root: string, draft: string, work: WorkId, needed: boolean, code = new ReviewedCode()): Promise<Now> {
+export async function nowOf(root: string, draft: string, work: WorkId, needed: boolean, code = new ReviewedCode(), named: readonly FindingId[] = []): Promise<Now> {
   const there = isThere(root), found = there ? holds(root, draft) : null, held = found && (found.work === undefined || found.work === work) ? found : null;
-  return { root, held, there, commit: there ? await commitOf(root) : null, code, needed, foreign: await foreignOf(held, work), working: (s) => sessions().working(s) };
+  return { root, held, there, commit: there ? await commitOf(root) : null, code, needed, foreign: await foreignOf(held, work, named), working: (s) => sessions().working(s) };
 }
 
 export async function standing(p: { root: string; draft: string; work?: WorkId }, o: { needed: boolean }): Promise<Standing | LedgerUnread | null> {

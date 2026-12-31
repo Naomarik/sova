@@ -8,6 +8,7 @@ import type { QueueHarness } from "./testing/harness";
 import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
 import { draftsLeftOutWords } from "../../shared/merge-queue";
+import { landedWorksOf } from "./landed-works";
 import { writeOverride } from "./strategy";
 import { ancestor, assertSetAside, catchUp, clean, commitDrafts, DRAFTS, draftTree, firstWording, keptFiles, oldDraftOnTarget, specKeptInGit, writeList, writeReports } from "./testing/committed-drafts.test.helper";
 
@@ -141,6 +142,10 @@ for (const how of ["github-pr", "push-branch"] as const) {
       assert.match(claimOn(fx, first.pushed, "doc") ?? "", /does its one thing/, "the pushed branch carries the official spec");
 
       const tip = await merged(fx, h, how, hm, b.branch, first.id);
+      // The host's own commit differs from the run's: the draft's work is told what the run published, at the host's commit.
+      // A pushed branch is never seen to land, so nothing is told of one.
+      const e = await h.waitEntry(first.id, (x) => x.state === (how === "github-pr" ? "landed" : "pushed"));
+      assert.deepEqual(landedWorksOf(qOf(h).store.dir, e).map((x) => [x.landed.commit, Object.keys(x.landed.pins), x.landed.open]), how === "github-pr" ? [[tip, ["§b/doc"], { "§b/doc": [] }]] : []);
       assert.deepEqual(draftTree(fx, tip, fx.origin), old, `the host's ${hm} adds no draft path to the target`);
       assert.match(claimOn(fx, tip, "doc") ?? "", /does its one thing/, "the docs reached the target");
       assert.equal(git(fx.origin, ["show", `${tip}:src/app.txt`]), APP("line 3 changed").trim(), "the code reached the target");

@@ -348,6 +348,7 @@ export interface SpecDifferenceEntry {
   state: SpecDifferenceState;
   round: number; // from 1
   put?: true; // it was put to the user and its question wasn't dropped
+  older?: true; // a question from before differences had an identity: never counted as open
   worker?: string; // who has the change, or fixed it
 }
 /** Replaces SpecDifferences. */

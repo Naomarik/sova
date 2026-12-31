@@ -8,7 +8,7 @@ export const SAID: Record<Verdict, string> = { matches: "matches", differs: "dif
 const STATE: Record<FindingState, string> = {
   found: "found, not put to the user yet", asked: "put to the user, not answered", still: "still there after a fix", waiting: "answered, not released yet", "to-change": "to be changed, nobody has it",
   changing: "being changed", changed: "changed, not reviewed again yet", accepted: "accepted, not on the promise's record yet", dropped: "its question was dropped: it asks the user",
-  "settled-accepted": "accepted", "settled-changed": "changed and reviewed again", "settled-before": "fixed before the user was asked",
+  "settled-accepted": "accepted", "settled-changed": "changed and reviewed again", "settled-before": "fixed before the user was asked", "settled-mistake": "found by mistake",
 };
 export const stateWords = (s: FindingState): string => STATE[s];
 export const nameOf = (s: Subject): string => (s === JOURNEY ? "the journey as a whole" : s);
@@ -68,6 +68,8 @@ export function progress(s: Standing, whole: boolean): string {
   if (open.length) out.push(`Open differences:\n${open.map(listed).join("\n")}`);
   const choices = s.findings.filter((f) => f.kind === "choice" && !f.state.startsWith("settled"));
   if (choices.length) out.push(`Choices left to the chat that came out otherwise. Before the mark, mend the code or reword the promise, unless only a second review found it. List them under Choices made in the reply, never on the card:\n${choices.map(listed).join("\n")}`);
+  const mistaken = s.findings.filter((f) => f.state === "settled-mistake");
+  if (mistaken.length) out.push(`Found by mistake (name each in your reply; one with an open question on a card: drop that question with this reason):\n${mistaken.map((f) => `- ${f.id}${f.line ? ` from ${f.line}` : ""} on ${f.home ?? nameOf(f.subject)}: ${f.rounds.at(-1)!.ended!.why}`).join("\n")}`);
   if (s.questions.length) out.push(`Questions waiting for an answer:\n${s.questions.map((q) => `- ${q.id} from ${q.by.name ?? "a worker"}, ${q.promise ?? q.line ?? ""}: ${q.text}`).join("\n")}`);
   out.push(s.missing.length ? `The done mark waits for: ${some(s.missing.map((m) => `${m.subject ? `${nameOf(m.subject)}: ` : ""}${m.why}`))}.` : "Every review the done mark needs is there.");
   return out.join("\n\n");

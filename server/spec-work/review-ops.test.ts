@@ -318,6 +318,12 @@ test("a difference in an earlier work's promise is shown to its follow-up, whose
   assert.deepEqual([first.state, first.work, there.state, there.work], ["settled-before", w.s.work, "settled-before", w.s.work]);
   assert.equal(later.lines().filter((l) => l.kind === "review").length, 1);
   assert.equal(w.lines().at(-1)!.kind, "from");
+  // As if Sova had stopped after the review was saved and before the first work was told.
+  await store.locked([w.s.work], () => { const file = join(scratchAgentDir, "sova/spec-work", `${w.s.work}.jsonl`), text = readFileSync(file, "utf8").trimEnd(); writeFileSync(file, `${text.slice(0, text.lastIndexOf("\n"))}\n`); });
+  assert.equal((await w.now()).findings[0]!.state, "found");
+  await later.chat.call({ op: "plan" });
+  await later.chat.call({ op: "plan" });
+  assert.deepEqual([(await w.now()).findings[0]!.state, w.lines().filter((l) => l.kind === "from").length], ["settled-before", 1]);
 });
 
 test("a damaged record refuses every call and says so; one that isn't there yet has nothing to report on", async () => {

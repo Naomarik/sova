@@ -24,7 +24,6 @@ export const onCard = (k: Known): boolean => { const r = roundOf(k.x); return r.
 export async function result(caller: LedgerCaller, call: Of<"result">): Promise<string> {
   if (!call.results.length) refuse("Name at least one result.");
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
-    const theirs = new Map<WorkId, FindingRound[]>();
     const items = call.results.map((r): ResultItem => {
       const id = r.id?.trim() ?? "", line = r.line?.trim(), agreed = (x: string) => d.held.lines.some((l) => l.id === x), stopped = r.result === "stopped";
       if (/^A\d+$/.test(id) ? !stopped || !agreed(id) : !d.held.promises.some((p) => p.id === id)) refuse(/^A\d+$/.test(id) ? (agreed(id) ? `A result is of a promise; only stopped can be about ${id} alone.` : `The agreed list has no line ${id} that stands.`) : `${d.place.draft} doesn't change ${id || "a promise with no id"}.`);
@@ -37,7 +36,6 @@ export async function result(caller: LedgerCaller, call: Of<"result">): Promise<
         if (settled(d.state(k))) refuse(`${r.fixes} is settled already.`);
         if (!now.sent || !mineOf(caller).has(now.sent.to)) refuse(now.sent ? `${r.fixes} was given to ${now.sent.name}, not to you.` : `${r.fixes} wasn't given to anyone. The chat records who has it first.`);
         fixes = { find: k.x.finding.id, round: now.n };
-        if (k.work !== d.place.work && r.result === "met") theirs.set(k.work, [...(theirs.get(k.work) ?? []), fixes]);
       }
       return { ...(/^A/.test(id) ? { line: id } : { promise: id }), said: r.result, ...(r.part?.trim() ? { part: r.part.trim() } : {}), ...(stopped ? { question: r.question!.trim(), ...(line ? { line } : {}) } : {}), ...(fixes ? { fixes } : {}) };
     });
@@ -46,7 +44,7 @@ export async function result(caller: LedgerCaller, call: Of<"result">): Promise<
     const names = new Set(items.map((i) => i.promise ?? i.line)), had = lastOf(d.f.resultLines, (l) => l.by.session === caller.session && l.root === d.place.root && l.items.some((i) => names.has(i.promise ?? i.line)));
     if (had && JSON.stringify(had.items) === JSON.stringify(items) && !had.items.some((i, n) => i.said === "stopped" && d.f.asked.get(`${had.seq}.${n}`)?.ended)) return said(had);
     const line = d.add({ kind: "result", root: d.place.root, items }) as LineOf<"result">;
-    for (const [w, fixed] of theirs) d.addTo(w, { kind: "from", work: d.place.work, line: line.seq, root: d.place.root, fixed });
+    d.tell();
     return said(line);
   });
 }

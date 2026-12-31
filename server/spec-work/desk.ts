@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { canonical, isWithin } from "../../pi-config/extensions/worktrees/state.ts";
 import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
-import type { FindingId, LedgerCaller, LedgerFact, LedgerLine, LineBy, LineOf, WorkId } from "../../shared/spec-ledger";
+import type { FindingId, FindingRound, LedgerCaller, LedgerFact, LedgerLine, LineBy, LineOf, WorkId } from "../../shared/spec-ledger";
 import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
@@ -90,7 +90,7 @@ export class Desk {
         const now = await nowOf(place.root, place.draft, place.work, await isNeeded(caller.chat, place.root, place.draft), undefined, o.finds);
         desks.push(new Desk(caller, place, now, made, ours));
       }
-      if (!o.reading) for (const d of desks) d.snapshot();
+      if (!o.reading) for (const d of desks) { d.snapshot(); d.tell(); }
       return act(desks);
     });
   }
@@ -135,6 +135,24 @@ export class Desk {
       if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere || !r.answer.decision || !there.has(decisionAt(x!.finding.home, r.answer.decision))) continue;
       if (this.ours.has(work)) this.addTo(work, { kind: "from", work: this.place.work, line: at, root: this.place.root, accepted: [{ find, round: r.n }] }, SERVER);
     }
+  }
+
+  /**
+   * Tells the records of other works what a review or a fix here did to their differences. The fact is in this record
+   * first; a stop before the other was told is made good by the next call.
+   */
+  tell(): void {
+    if (!this.now.foreign.size) return;
+    const f = this.f, own = this.place.work, theirs = <T extends FindingRound>(at: readonly T[], w: WorkId) => at.filter((x) => this.known(x.find)?.work === w);
+    const each = (seq: number, root: string, by: LineBy, parts: { [K in "fixed" | "still" | "settled" | "mistaken"]?: readonly FindingRound[] }) => {
+      for (const work of this.ours) {
+        const mine = Object.entries(parts).flatMap(([k, at]) => { const some = theirs(at ?? [], work); return some.length ? [[k, some] as const] : []; });
+        const there = mine.length && work !== own ? store.read(work) : null;
+        if (there && !isUnread(there) && !fold(there.lines).told.has(`${own} ${seq}`)) this.addTo(work, { kind: "from", work: own, line: seq, root, ...Object.fromEntries(mine) }, by);
+      }
+    };
+    for (const { line, begin } of f.reviews) if (line.moves) each(line.seq, begin.root, line.by, { still: line.still, settled: line.settled, ...(line.mistaken ? { mistaken: line.mistaken } : {}) });
+    for (const line of f.resultLines) each(line.seq, line.root, line.by, { fixed: line.items.flatMap((i) => (i.fixes && i.said === "met" ? [i.fixes] : [])) });
   }
 
   // ── the differences ────────────────────────────────────────────────────────

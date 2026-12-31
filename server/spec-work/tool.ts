@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { placeOf, Refused } from "./desk";
 import { answer, answered, intent, nobody, result, sent, shown, withdraw } from "./acts";
 import { writeOpen } from "./open-lists";
-import { again, begin, plan, release, report, settles, status, take } from "./review-ops";
+import { again, begin, plan, release, report, secondLook, settles, status, take } from "./review-ops";
 import { LedgerBroken } from "./store";
 import { ensureWork } from "./works";
 
@@ -17,7 +17,7 @@ const whoOf = (c: LedgerCaller): ReviewWho => (c.seat ? (c.seat.duty === "coordi
 /** The caller's conversation, read only by the operation that has to see what the user typed. */
 type Branch = () => readonly HEntry[];
 const RUN: { [K in ReviewOpName]?: (caller: LedgerCaller, call: Extract<ReviewCall, { op: K }>, branch: Branch) => Promise<string> } = {
-  status, plan, settle: settles, again, take, release, begin, report, result, nobody, question_answered: answered, withdraw, intent, sent, shown, answer, write_open: writeOpen,
+  status, plan, settle: settles, again, second_look: secondLook, take, release, begin, report, result, nobody, question_answered: answered, withdraw, intent, sent, shown, answer, write_open: writeOpen,
 };
 
 /** One call of one caller. Throws what the agent is told where it is refused. */

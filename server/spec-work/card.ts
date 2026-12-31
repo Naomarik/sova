@@ -106,7 +106,9 @@ export async function putCard(caller: LedgerCaller, { doc, cards = [] }: { doc: 
       for (const { work, items } of facts) put(work, { kind: "answer", items });
       for (const { k, to, name } of give) put(k.work, { kind: "sent", items: [{ find: k.x.finding.id, round: roundOf(d.known(k.x.finding.id)!.x).n, to, name }] });
       const now = questions.flatMap((q) => { const k = d.known(q.finding!); return k ? [{ q, k, r: roundOf(k.x) }] : []; });
+      const mistaken = Object.fromEntries(now.flatMap(({ q, r }) => (r.ended?.mistaken && !q.dropped && !q.decision ? [[q.id, r.ended.why!]] : [])));
       return {
+        ...(Object.keys(mistaken).length ? { mistaken } : {}),
         work: d.place.work,
         findings: Object.fromEntries(now.map(({ k }) => [k.x.finding.id, { ...(k.x.finding.line ? { line: k.x.finding.line } : {}), agreed: k.x.finding.agreed }])),
         sent: Object.fromEntries(now.flatMap(({ q, r }) => (r.sent && !q.dropped ? [[q.id, { to: r.sent.to, name: r.sent.name }]] : []))),

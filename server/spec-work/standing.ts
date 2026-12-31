@@ -112,6 +112,7 @@ export const isChoice = (x: FoldedFinding) => x.finding.kind === "choice";
 /** How far it is, in the round it is in. `decisions`: those on the promises' records, now or in any snapshot. */
 export function stateOf(x: FoldedFinding, f: Folded, decisions: ReadonlySet<string> = f.decisions): FindingState {
   const r = roundOf(x), asked = x.rounds.some((y) => y.asked || y.answer);
+  if (r.ended?.mistaken) return "settled-mistake";
   if (r.ended?.settled) return asked ? "settled-changed" : "settled-before";
   if (acceptedIn(x, decisions)) return "settled-accepted";
   // An answer given after a fix is about what the fix made of it.
@@ -224,7 +225,7 @@ export async function mendedSubjects(f: Folded, reviewed: Reviewed, known: (id: 
 }
 
 function groupStanding(f: Folded, g: PlanGroup, all: readonly SubjectStanding[], now: Now): GroupStanding {
-  const mine = [...f.assigns.values()].filter((a) => a.line.root === now.root && a.line.job.why !== "last" && a.line.job.g === g.g);
+  const mine = [...f.assigns.values()].filter((a) => a.line.root === now.root && "g" in a.line.job && a.line.job.g === g.g);
   const who = new Map<string, FoldedAssign[]>();
   for (const a of mine) { const had = who.get(a.line.to) ?? []; who.delete(a.line.to); who.set(a.line.to, [...had, a]); }
   return {

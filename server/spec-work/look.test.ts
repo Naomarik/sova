@@ -1,0 +1,126 @@
+// A difference found by mistake: who may say so, the one second look the chat may ask for, and that the user's answer stands.
+import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import type { AlignDocument } from "../../pi-config/extensions/mode/align.ts";
+import type { HEntry } from "../../shared/harness";
+import type { ReviewCall, LedgerCaller, Standing } from "../../shared/spec-ledger";
+import { putCard, setSessions, standing, wantedLists } from "./index";
+import { review } from "./tool";
+import { store } from "./works";
+import { differs, Hands, pid, Shop } from "./work.test.helper";
+
+const shops: Shop[] = [];
+after(() => { for (const s of shops) s.drop(); dropScratchAgentDir(); });
+const TOTAL = pid("total"), refused = (p: Promise<unknown>, why: RegExp) => assert.rejects(p, (e: Error) => { assert.match(e.message, why); return true; });
+let n = 0;
+async function looked(o: { crew?: number } = {}) {
+  const s = new Shop(["total", "tax"], { draft: `look-${++n}` }), id = `c${n}`, tool = (c: LedgerCaller, call: ReviewCall) => review(c, call, () => [{ kind: "user", id: "aaaa1111", blocks: [] } as unknown as HEntry]);
+  shops.push(s);
+  setSessions({ working: () => false, gone: () => false, workerOf: (_, who) => ({ session: `${id}-ben`, worker: who, name: "Ben" }) });
+  const chat = new Hands(s.chat(id), tool), ann = new Hands({ ...s.seat(`${id}-ann`), name: "Ann", chat: id }, tool), eve = new Hands({ ...s.seat(`${id}-eve`), name: "Eve", chat: id }, tool), ben = new Hands({ ...s.worker(`${id}-ben`), name: "Ben", chat: id }, tool);
+  await chat.call({ op: "plan" });
+  await ann.call({ op: "take" });
+  const [a] = await ann.reviews(TOTAL, { result: "differs", found: [differs()] });
+  // Eve is a reviewer of this work too: she takes what Ann left.
+  if ((o.crew ?? 2) > 1) await eve.all();
+  await ann.all();
+  const now = async () => (await standing({ root: s.root, draft: s.draft, work: s.work }, { needed: true })) as Standing;
+  return { s, id, chat, ann, eve, ben, a: a!, now, finding: async () => (await now()).findings.find((f) => f.id === a)!, look: () => chat.call({ op: "second_look", difference: a! }), looks: () => { const got = store.read(s.work); return got && "lines" in got ? got.lines.filter((l) => l.kind === "look").length : 0; } };
+}
+
+test("the chat asks once; another reviewer takes it before anything else, and with why it was none it ends, off the list, and the journey comes again", async () => {
+  const w = await looked();
+  await w.look();
+  await w.look();
+  assert.equal(w.looks(), 1, "asked again before anybody looked, it is the same look");
+  assert.match(await w.ann.call({ op: "take" }), /nothing to take/, "not by the one who found it");
+  const given = await w.eve.call({ op: "take" });
+  assert.match(given, /a second look/);
+  assert.match(given, new RegExp(`${w.a} is no difference. Look for yourself`));
+  const v = await w.eve.begin(TOTAL);
+  await refused(w.eve.report(v, { mistaken: [{ difference: w.a, why: " " }] }), /Say why/);
+  const said = { mistaken: [{ difference: w.a, why: "The numbers are on the next page." }] }, first = await w.eve.report(v, said);
+  assert.equal(await w.eve.report(v, said), first);
+  const f = await w.finding();
+  assert.deepEqual([f.state, f.open, f.listed, f.rounds[0]!.ended?.mistaken, f.rounds[0]!.ended?.why, f.rounds[0]!.ended?.by.name], ["settled-mistake", false, false, true, "The numbers are on the next page.", "Eve"]);
+  assert.deepEqual((await wantedLists(w.s))({ base: {}, now: { [TOTAL]: [w.a] }, records: new Set([TOTAL]) }), {});
+  assert.deepEqual((await w.now()).missing.map((m) => m.subject), ["journey"]);
+  assert.match(await w.chat.call({ op: "status" }), /Found by mistake .*\n- find_\S+ on §shop\/total: The numbers are on the next page\./);
+  await refused(w.look(), /settled already/);
+});
+
+test("a look that finds it again leaves it as it is, and is the only one while nothing changed; one that nobody finished goes to the next", async () => {
+  const w = await looked();
+  await w.look();
+  await w.eve.call({ op: "take" });
+  await w.chat.call({ op: "release", reviewer: "Eve" });
+  assert.equal(await w.look().then(() => w.looks()), 1, "it is still waiting for somebody");
+  assert.match(await w.eve.call({ op: "take" }), /a second look/);
+  await w.eve.reviews(TOTAL, { result: "differs", still: [w.a] });
+  assert.deepEqual([(await w.finding()).state, (await w.finding()).round], ["found", 1]);
+  await refused(w.look(), /looked at a second time already/);
+  w.s.code("total", 2);
+  await refused(w.look(), /changed since .* Call again/);
+  await w.chat.call({ op: "again" });
+  await w.eve.call({ op: "take" });
+  await w.eve.reviews(TOTAL, { result: "differs", still: [w.a] });
+  await w.look();
+  assert.equal(w.looks(), 2, "after a change it may be asked for again");
+});
+
+test("who found it can't take it back, nor who fixed it, nor anyone nobody gave the work; the only reviewer there is may", async () => {
+  const w = await looked(), say = { mistaken: [{ difference: w.a, why: "It is there." }] };
+  w.s.code("total", 2);
+  await w.chat.call({ op: "again" });
+  await w.ann.call({ op: "take" });
+  await refused(w.ann.reviews(TOTAL, say), /You found .* yourself/);
+  await refused(w.chat.report(await w.chat.begin(TOTAL, { draft: w.s.draft }), say), /was given this/);
+  const alone = await looked({ crew: 1 });
+  await alone.look();
+  assert.match(await alone.ann.call({ op: "take" }), /a second look/);
+  await alone.ann.reviews(TOTAL, { mistaken: [{ difference: alone.a, why: "It is there." }] });
+  assert.equal((await alone.finding()).state, "settled-mistake");
+});
+
+test("a difference with a fix waiting may turn out never to have been one", async () => {
+  const w = await looked();
+  await w.chat.call({ op: "sent", differences: [w.a], to: "ag_9" });
+  await w.ben.call({ op: "result", results: [{ id: TOTAL, result: "met", fixes: w.a }] });
+  await w.chat.call({ op: "again" });
+  await w.eve.call({ op: "take" });
+  const v = await w.eve.begin(TOTAL);
+  await refused(w.eve.report(v), /settled, still there, or was found by mistake/);
+  await w.eve.report(v, { mistaken: [{ difference: w.a, why: "It was there before the fix." }] });
+  assert.equal((await w.finding()).state, "settled-mistake");
+});
+
+test("once the user has answered, their answer stands: no look is asked for, and one under way can't end it", async () => {
+  const w = await looked();
+  await w.look();
+  await w.eve.call({ op: "take" });
+  const v = await w.eve.begin(TOTAL);
+  await w.chat.call({ op: "answer", answers: [{ difference: w.a, choice: "change", text: "Change it" }] });
+  await refused(w.look(), /has answered/);
+  await refused(w.eve.report(v, { mistaken: [{ difference: w.a, why: "None." }] }), /their answer stands\. Report again without it/);
+  await w.eve.report(v, { result: "differs", still: [w.a] });
+  assert.equal((await w.finding()).state, "waiting");
+});
+
+test("on a card: its open question is named with why; dropped, nothing moves; answered instead, the answer counts, in a round of its own", async () => {
+  for (const ends of ["dropped", "answered"] as const) {
+    const w = await looked(), doc = { id: "al_1", title: "t", questions: [{ id: "q1", topic: "t", ask: "a", recommendation: { choice: "c", why: "w" }, finding: w.a }], phase: "open", rev: 1, createdAt: "2027-01-01T08:00:00Z", differences: { draft: w.s.draft } } as unknown as AlignDocument;
+    await putCard(w.chat.who, { doc });
+    await w.look();
+    await w.eve.call({ op: "take" });
+    await w.eve.reviews(TOTAL, { mistaken: [{ difference: w.a, why: "It is there." }] });
+    const got = await putCard(w.chat.who, { doc });
+    assert.deepEqual("mistaken" in got && got.mistaken, { q1: "It is there." });
+    assert.deepEqual([(await w.finding()).state, (await w.finding()).open], ["settled-mistake", false], "its open question holds nothing");
+    if (ends === "dropped") doc.questions[0]!.dropped = { why: "It is there.", at: "" };
+    else doc.questions[0]!.decision = { id: "dec_00000000-0000-4000-8000-00000000000a", text: "Change it", ask: "a", basis: "stated", recordedBy: "c", at: "", outcome: "change" };
+    const after = await putCard(w.chat.who, { doc: { ...doc, rev: 3 } }), f = await w.finding();
+    assert.equal("mistaken" in after, false);
+    assert.deepEqual([f.state, f.dropped, f.round], ends === "dropped" ? ["settled-mistake", undefined, 1] : ["to-change", undefined, 2]);
+  }
+});

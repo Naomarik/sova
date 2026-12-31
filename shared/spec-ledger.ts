@@ -177,12 +177,14 @@ export type LedgerFact =
   /** What the draft held: only the parts that changed since the last one. */
   | { kind: "snapshot"; root: string; list?: { hash: string; text: string }; rows?: SnapshotRow[]; beside?: SnapshotBeside }
   | PlanLine
-  /** Work given to one reviewer. `why`: group, last, or again (a second review). */
-  | { kind: "assign"; root: string; plan: number; to: string; seat: string; job: { why: "group" | "again"; g: string } | { why: "last" }; subjects: Subject[] }
+  /** Work given to one reviewer. `why`: group, last, again (a second review) or look (whether one difference is one at all). */
+  | { kind: "assign"; root: string; plan: number; to: string; seat: string; job: { why: "group" | "again"; g: string } | { why: "last" } | ({ why: "look" } & FindingRound); subjects: Subject[] }
   /** Taken back: unfinished begins under it can't be reported any more. What was reported stays. */
   | { kind: "release"; assign: number; why: "ended" | "handed-over" | "asked" }
   /** The chat said the fixes and rewording are in: these are to be reviewed again. */
   | { kind: "again"; root: string; subjects: Subject[] }
+  /** The chat asked for another look at a difference it thinks is none. `subject`: whose review last named it. */
+  | ({ kind: "look"; root: string; subject: Subject } & FindingRound)
   /** Once per set of files and contents. null: the file isn't there. */
   | { kind: "files"; fh: string; files: Record<string, string | null> }
   /** `saw`: the differences open on it then, each with its round and the fix it had by then (that fix's seq in the difference's own record). */
@@ -197,6 +199,8 @@ export type LedgerFact =
       still: FindingRound[];
       /** Shown and found settled: that round ends. */
       settled: FindingRound[];
+      /** Shown and never a difference, with why: that round ends, unless the user had answered it. */
+      mistaken?: (FindingRound & { why: string })[];
       /** Whether its `still` and `settled` end rounds: it counted when it was made. Settled then, for good. */
       moves?: true;
       /** Journey only: the crossing links it checked. */
@@ -215,7 +219,7 @@ export type LedgerFact =
   | { kind: "sent"; items: (FindingRound & { to: string; name: string })[] }
   /** What another work's review, result or snapshot did to a difference of this one: that line is the fact, this one points
    * to it. accepted: the accepting decision is on a promise's record there. */
-  | { kind: "from"; work: WorkId; line: number; root: string; fixed?: FindingRound[]; still?: FindingRound[]; settled?: FindingRound[]; accepted?: FindingRound[] }
+  | { kind: "from"; work: WorkId; line: number; root: string; fixed?: FindingRound[]; still?: FindingRound[]; settled?: FindingRound[]; accepted?: FindingRound[]; mistaken?: (FindingRound & { why: string })[] }
   | { kind: "open-written"; root: string; added: Record<string, FindingId[]>; removed: Record<string, FindingId[]> }
   | MarkLine
   | { kind: "unmark"; mark: string; why: "taken-back" | "new-commit" | "promise-changed" | "undone" }
@@ -279,6 +283,7 @@ export type ReviewOp =
   // the chat
   | { op: "plan" }
   | { op: "again" }
+  | { op: "second_look"; difference: string }
   | { op: "write_open" }
   | { op: "sent"; differences: string[]; to: string }
   | { op: "shown"; differences: string[] }
@@ -296,7 +301,7 @@ export type ReviewOp =
   | {
       op: "report"; version: string; result: Verdict; why?: string; tried: Tried[];
       found?: { kind: FindingKind; line?: string; about?: string; with?: string; agreed: string; built: string; why: string; cost?: string }[];
-      still?: string[]; settled?: string[];
+      still?: string[]; settled?: string[]; mistaken?: { difference: string; why: string }[];
       /** The journey: the crossing links it checked, as `take` numbered them ("L1"). */
       links?: string[];
     }
@@ -320,7 +325,7 @@ export type ReviewState =
 /** How far a difference is, in the round it is in. */
 export type FindingState =
   | "dropped" | "found" | "asked" | "still" | "waiting" | "to-change" | "changing" | "changed" | "accepted" // open
-  | "settled-accepted" | "settled-changed" | "settled-before"; // settled
+  | "settled-accepted" | "settled-changed" | "settled-before" | "settled-mistake"; // settled
 export interface ReviewStanding {
   seq: number;
   /** The work whose record holds it, when it isn't this one. */
@@ -367,7 +372,7 @@ export interface RoundStanding {
   sent?: { seq: number; at: string; to: string; name: string };
   fixed?: { seq: number; at: string; by: LineBy };
   /** The review that ended it. */
-  ended?: { seq: number; at: string; by: LineBy; settled: boolean; why?: string };
+  ended?: { seq: number; at: string; by: LineBy; settled: boolean; /** It never was a difference; `why` says so. */ mistaken?: true; why?: string };
 }
 export interface FindingStanding extends Finding {
   work: WorkId;

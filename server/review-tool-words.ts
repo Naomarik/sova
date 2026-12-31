@@ -12,8 +12,9 @@ const OPS: { [K in ReviewOpName]: { says: string; needs?: Fields<K>[]; takes?: F
   settle: { says: "settle the groups. Name only what moves (move) and what is too large (tooLarge); alone it accepts the proposal", takes: ["move", "tooLarge"] },
   take: { says: "get your work, or the same again with what already has a result", takes: ["part"] },
   begin: { says: "start on one promise, agreed line or the journey: answers a version, the files and the differences open there", needs: ["id"], takes: ["files", "draft", "root"] },
-  report: { says: "record the result, with the version begin gave", needs: ["version", "result", "tried"], takes: ["why", "found", "still", "settled", "links"] },
+  report: { says: "record the result, with the version begin gave", needs: ["version", "result", "tried"], takes: ["why", "found", "still", "settled", "mistaken", "links"] },
   again: { says: "the fixes and rewording are in: what they touched is to be reviewed again", takes: ["draft", "root"] },
+  second_look: { says: "ask once for another look at a difference you think is none", needs: ["difference"], takes: ["draft", "root"] },
   write_open: { says: "have Sova write each promise's list of open differences, before your notes and the mark", takes: ["draft", "root"] },
   sent: { says: "who a difference went to for its fix (to); one asked about on a card takes align's fix instead", needs: ["differences", "to"], takes: ["draft", "root"] },
   shown: { says: "with alignments off: the differences your reply puts to the user", needs: ["differences"], takes: ["draft", "root"] },
@@ -28,7 +29,7 @@ const OPS: { [K in ReviewOpName]: { says: string; needs?: Fields<K>[]; takes?: F
 
 /** What each caller is offered, in the order it uses them. */
 export const OPS_OF: Record<ReviewWho, readonly ReviewOpName[]> = {
-  chat: ["plan", "status", "sent", "again", "write_open", "shown", "answer", "question_answered", "release", "begin", "report", "result", "nobody", "intent"],
+  chat: ["plan", "status", "sent", "again", "second_look", "write_open", "shown", "answer", "question_answered", "release", "begin", "report", "result", "nobody", "intent"],
   "review-coordinator": ["status", "settle", "release"],
   reviewer: ["take", "begin", "report"],
   coordinator: ["nobody", "withdraw", "begin", "report", "result", "intent"],
@@ -74,6 +75,8 @@ const FIELDS = {
   ),
   still: list(text(), "Ids of differences you were shown and found again."),
   settled: list(text(), "Ids of differences you were shown that are gone."),
+  mistaken: list(shape({ difference: text(), why: text() }, ["difference", "why"]), "Differences you were shown that never were one, with why. Not one you found or fixed yourself."),
+  difference: text("Its id: find_…"),
   links: list(text(), "The journey: the links you checked, such as \"L1\"."),
   part: { type: "number", description: "The next part of a long answer." },
   move: list(shape({ ids: list(text()), to: text("A group, \"last\" (agreed lines only) or a new name.") }, ["ids", "to"]), "Promises and agreed lines to put elsewhere. The rest stays as proposed."),

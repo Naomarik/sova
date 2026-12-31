@@ -29,6 +29,7 @@ export interface Folded {
   reported: Map<number, number>;
   reviews: FoldedReview[];
   agains: LineOf<"again">[];
+  looks: LineOf<"look">[];
   files: Map<string, Record<string, string | null>>;
   findings: Map<FindingId, FoldedFinding>;
   resultLines: LineOf<"result">[];
@@ -42,6 +43,8 @@ export interface Folded {
   unmarks: LineOf<"unmark">[];
   replies: Map<number, { session: string; entry: string }>;
   landed: LineOf<"landed">[];
+  /** "<work> <seq>" of each line of another work that this record was told of. */
+  told: Set<string>;
   snapshots: LineOf<"snapshot">[];
   /** "§id dec_…": the decisions a snapshot saw on a promise's record. */
   decisions: Set<string>;
@@ -71,8 +74,8 @@ export function fold(lines: readonly LedgerLine[]): Folded {
 
 function foldAll(lines: readonly LedgerLine[]): Folded {
   const f: Folded = {
-    plans: [], assigns: new Map(), begins: new Map(), reported: new Map(), reviews: [], agains: [], files: new Map(), findings: new Map(), resultLines: [], results: [], questions: [], asked: new Map(),
-    intents: [], marks: [], unmarks: [], replies: new Map(), landed: [], snapshots: [], decisions: new Set(), upto: lines.at(-1)?.seq ?? 1,
+    plans: [], assigns: new Map(), begins: new Map(), reported: new Map(), reviews: [], agains: [], looks: [], files: new Map(), findings: new Map(), resultLines: [], results: [], questions: [], asked: new Map(),
+    intents: [], marks: [], unmarks: [], replies: new Map(), landed: [], told: new Set(), snapshots: [], decisions: new Set(), upto: lines.at(-1)?.seq ?? 1,
   };
   const next = (x: FoldedFinding, line: LedgerLine) => { const r: RoundStanding = { n: x.rounds.length + 1, began: { seq: line.seq, at: line.at } }; x.rounds.push(r); delete x.settledAt; delete x.acceptedThere; return r; };
   const current = ({ find, round }: FindingRound) => { const x = f.findings.get(find); return x && roundOf(x).n === round && !roundOf(x).ended ? { x, r: roundOf(x) } : undefined; };
@@ -89,6 +92,13 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     got.r.ended = { seq: line.seq, at: line.at, by: line.by, settled: false, ...("why" in line && typeof line.why === "string" ? { why: line.why } : {}) };
     next(got.x, line);
   };
+  const never = (line: LedgerLine, at: FindingRound & { why: string }, root: string, work?: WorkId) => {
+    const got = current(at);
+    // Once the user has answered it, their answer stands.
+    if (!got || got.r.answer) return;
+    got.r.ended = { seq: line.seq, at: line.at, by: line.by, settled: true, mistaken: true, why: at.why };
+    got.x.settledAt = { root, seq: line.seq, ...(work ? { work } : {}) };
+  };
   const fixed = (line: LedgerLine, at: FindingRound) => { const got = current(at); if (got) got.r.fixed = { seq: line.seq, at: line.at, by: line.by }; };
 
   for (const line of lines) switch (line.kind) {
@@ -100,6 +110,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     case "assign": f.assigns.set(line.seq, { line }); break;
     case "release": { const a = f.assigns.get(line.assign); if (a) a.released ??= line.seq; break; }
     case "again": f.agains.push(line); break;
+    case "look": f.looks.push(line); break;
     case "files": f.files.set(line.fh, line.files); break;
     case "begin": f.begins.set(line.seq, line); break;
     case "review": {
@@ -111,12 +122,15 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
       if (!line.moves) break;
       for (const at of line.settled) settle(line, at, begin.root);
       for (const at of line.still) stays(line, at);
+      for (const at of line.mistaken ?? []) never(line, at, begin.root);
       break;
     }
     case "from":
+      f.told.add(`${line.work} ${line.line}`);
       for (const at of line.fixed ?? []) fixed(line, at);
       for (const at of line.settled ?? []) settle(line, at, line.root, line.work);
       for (const at of line.still ?? []) stays(line, at);
+      for (const at of line.mistaken ?? []) never(line, at, line.root, line.work);
       for (const at of line.accepted ?? []) { const got = current(at); if (got) { got.x.acceptedThere = true; got.x.settledAt = { root: line.root, seq: line.seq, work: line.work }; } }
       break;
     case "result": {

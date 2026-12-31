@@ -6,13 +6,13 @@ import { JOURNEY } from "../../shared/spec-ledger";
 import { listedDrafts, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { ReviewedCode } from "../session-spec-code";
 import { execGit, gitRunOf, queueTargetOfTree } from "../worktrees";
-import { difference, division, inParts, nameOf, progress, SAID, some } from "./answers";
+import { difference, division, inParts, nameOf, progress, SAID, some, stateWords } from "./answers";
 import { Desk, heldBy, type Known, placeOf, type Place, refuse, rootsFor } from "./desk";
 import { divide, settle, weightOf } from "./division";
 import { fold, type FoldedAssign, lastOf, roundOf } from "./fold";
 import { draftIdentity, holds, officialPromise, sha } from "./held";
 import { sessions } from "./sessions";
-import { about, assignedOnly, covers, crossed, mendedSubjects, openSubjects, planOf, Reviewed, standingOf } from "./standing";
+import { about, assignedOnly, covers, crossed, isChoice, mendedSubjects, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
 import { isUnread, LedgerBroken } from "./store";
 import { byOf, nowOf, officialWork, store } from "./works";
 
@@ -40,9 +40,10 @@ export async function plan(caller: LedgerCaller, call: Of<"plan">): Promise<stri
     const had = planNow(d);
     if (!covers(had, d.held)) d.add({ kind: "plan", ...divide(d.place.root, divided(d), usedGroups(d), had) });
     const now = await standingOf(ledgerOf(d), d.now), guessed = parseAgreed(d.held.list?.text ?? "").lines.filter((l) => l.loose && !l.replaced).map((l) => l.id);
-    const next = !now.plan!.settled ? "Start a review team: its coordinator settles these groups." : now.groups.length > 1 ? "" : "Start one reviewer who built, coordinated and wrote none of it.";
+    const next = !now.plan!.settled ? `Start a review team: team_create with review: "${d.place.draft}", up to 6 reviewers and one more with last: true. Its coordinator settles these groups.`
+      : now.groups.length > 1 ? "It is settled: status says who has what." : `Start one worker with review: "${d.place.draft}" (it built, coordinated and wrote none of it).`;
     return [
-      division(now), ...(next ? [next] : []),
+      division(now), next,
       ...(guessed.length ? [`${some(guessed)}: the quote marks don't pair up on one line, so a line after it may be missing here. Write each on one line, with each quote closed, and call plan again.`] : []),
     ].join("\n\n");
   });
@@ -106,6 +107,11 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
       const line = d.add({ kind: "assign", root: d.place.root, plan: plan.seq, to: caller.session, seat: seat.id, job, subjects }) as LineOf<"assign">;
       return assignment(d, planNow(d)!, d.f.assigns.get(line.seq)!, call.part);
     };
+    const look = await lookFor(d, caller, others, working);
+    if (look) {
+      if (look.held) letGo(d, [look.held], "ended");
+      return give({ why: "look", find: look.line.find, round: look.line.round }, [look.line.subject]);
+    }
     const taken = new Map(others.flatMap((a) => openSubjects(d.f, a).map((s) => [s, a] as const)));
     if (seat.duty !== "last") {
       let idle: { g: string; subjects: Subject[]; again: boolean } | undefined;
@@ -142,6 +148,47 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     return give({ why: "last" }, [...lines, JOURNEY]);
   });
 }
+/** Those who took work here, but for one and who took over from it. */
+const others = (d: Desk, session: string | undefined, caller?: LedgerCaller): boolean => {
+  const same = new Set([session, ...(caller ? [caller.session, ...(caller.took ?? [])] : [])]);
+  return [...d.f.assigns.values()].some((a) => !same.has(a.line.to));
+};
+/** The one that found it says nothing about whether it is one, unless nobody else reviews this work. */
+const findersOwn = (d: Desk, caller: LedgerCaller, k: Known): boolean => {
+  const by = k.x.by.session ?? "";
+  return (by === caller.session || !!caller.took?.includes(by)) && others(d, by, caller);
+};
+/** A look somebody was asked for, that no review under it answered yet. */
+const waits = (d: Desk, l: LineOf<"look">): boolean => {
+  const k = d.known(l.find), r = k && roundOf(k.x);
+  return !!r && r.n === l.round && !r.answer && !r.ended && !d.f.reviews.some((x) => { const a = x.begin.assign === undefined ? undefined : d.f.assigns.get(x.begin.assign)?.line; return a?.job.why === "look" && a.job.find === l.find && a.job.round === l.round && x.line.seq > l.seq; });
+};
+async function lookFor(d: Desk, caller: LedgerCaller, open: readonly FoldedAssign[], working: ReadonlySet<string>): Promise<{ line: LineOf<"look">; held?: FoldedAssign } | undefined> {
+  for (const line of d.f.looks) {
+    if (line.root !== d.place.root || !waits(d, line) || findersOwn(d, caller, d.known(line.find)!)) continue;
+    const held = open.find((a) => a.line.job.why === "look" && a.line.job.find === line.find);
+    if (!held || !working.has(held.line.to)) return { line, ...(held ? { held } : {}) };
+  }
+}
+export async function secondLook(caller: LedgerCaller, call: Of<"second_look">): Promise<string> {
+  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    const id = call.difference.trim(), k = d.known(id) ?? refuse(`${id} is no difference of ${d.place.draft}.`), r = roundOf(k.x);
+    if (isChoice(k.x)) refuse(`${id} is a choice left to you: it needs no second look.`);
+    if (settled(d.state(k))) refuse(`${id} is settled already: ${stateWords(d.state(k))}.`);
+    if (r.answer) refuse(`The user has answered ${id}, so their answer stands.`);
+    const naming = (before = Infinity) => lastOf(d.f.reviews, (v) => v.assigned && v.line.seq < before && v.begin.root === d.place.root && (v.line.found.some((x) => x.id === id) || v.line.still.some((x) => x.find === id)));
+    const last = naming() ?? refuse(`No review of this work has named ${id} yet: whoever reviews its promise is shown it, and can say so.`);
+    const { subject, version } = last.begin, moved = await d.reviewed.moved(version);
+    const said = `Asked for: a reviewer who didn't find ${id} looks whether it is one at all, with take. It leaves the reviews as they are but for ${nameOf(subject)}'s, and the journey comes again after it.`;
+    const had = lastOf(d.f.looks, (l) => l.find === id && l.round === r.n && l.root === d.place.root);
+    if (had && waits(d, had)) return said;
+    if ((await d.reviewed.rev(subject)) !== version.rev || moved.changed || moved.unreadable) refuse(`${nameOf(subject)} or its code changed since ${id} was last seen. Call again: its next review says whether it is still there.`);
+    const then = had && naming(had.seq)?.begin;
+    if (then && (then.subject !== subject || (then.version.rev === version.rev && then.version.files === version.files))) refuse(`${id} was looked at a second time already, and nothing changed since. It stays, and the user decides.`);
+    d.add({ kind: "look", root: d.place.root, find: id, round: r.n, subject });
+    return said;
+  });
+}
 function letGo(d: Desk, them: Iterable<FoldedAssign>, why: LineOf<"release">["why"]): Subject[] {
   const free: Subject[] = [];
   for (const a of them) { free.push(...openSubjects(d.f, a)); d.add({ kind: "release", assign: a.line.seq, why }); }
@@ -173,16 +220,17 @@ async function assignment(d: Desk, plan: LineOf<"plan">, a: FoldedAssign, part?:
   const text = (id: string) => { const p = words.get(id)!; return `${p.change === "removed" ? `[This work removes it. It said:]\n${p.before}` : p.text}`.trim(); };
   const said = (id: string) => { const r = lastOf(d.f.reviews, (x) => x.begin.subject === id && x.begin.root === d.place.root && x.assigned); return r ? `${SAID[r.line.verdict]}${r.line.why ? `: ${r.line.why}` : ""}` : "no result"; };
   const head = [
-    `Your work in the review of ${d.place.draft}: ${last ? "the last part" : `${job.why === "again" ? "a second review in " : ""}group ${job.g}`}. Give each a result of its own: begin, compare, report. One at a time.`,
+    `Your work in the review of ${d.place.draft}: ${last ? "the last part" : job.why === "look" ? "a second look" : `${job.why === "again" ? "a second review in " : ""}group ${job.g}`}. Give each a result of its own: begin, compare, report. One at a time.`,
     ...subjects.map((s) => `- ${nameOf(s)}${s === JOURNEY ? "" : words.has(s) ? ` (${words.get(s)!.change === "added" ? "new" : words.get(s)!.change === "removed" ? "removed" : "changed"})` : ""}${left.includes(s) ? "" : ": has its result"}`),
   ];
   const open = d.unsettled().filter((k) => left.some((s) => s !== JOURNEY && about(k.x, s, held.open.get(s) ?? [], k.work === d.place.work)));
+  if (job.why === "look") head.push(`The chat thinks ${job.find} is no difference. Look for yourself. If it never was one, name it in mistaken with why; if it is one, in still. Your result is of ${nameOf(subjects[0]!)} as a whole.`);
   if (open.length) head.push(`Differences still there:\n${open.map((k) => difference(k, d.state(k))).join("\n")}`);
   for (const s of left) {
     const before = job.why === "group" ? undefined : lastOf(d.f.reviews, (r) => r.assigned && r.begin.subject === s && r.begin.root === d.place.root);
     if (!before) continue;
     const got = await d.reviewed.of(s);
-    head.push(`${nameOf(s)}, reviewed before by ${before.line.by.name ?? "a reviewer"}: ${said(s)}. Tried: ${before.line.tried.map((t) => t.what).join("; ")}. Since then ${got.state === "words" ? (s === JOURNEY ? "the reviews it was made on changed" : words.get(s)?.words === before.begin.version.words ? "its record changed" : "its words changed") : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 20)}` : "a difference on it was fixed"}.`);
+    head.push(`${nameOf(s)}, reviewed before by ${before.line.by.name ?? "a reviewer"}: ${said(s)}. Tried: ${before.line.tried.map((t) => t.what).join("; ")}. ${job.why === "look" ? "Nothing changed since" : `Since then ${got.state === "words" ? (s === JOURNEY ? "the reviews it was made on changed" : words.get(s)?.words === before.begin.version.words ? "its record changed" : "its words changed") : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 20)}` : "a difference on it was fixed"}`}.`);
   }
   if (promises.length) body.push("# The promises", ...promises.map((id) => `${text(id)}\n`));
   const links = plan.links.map((l, i) => ({ l, n: `L${i + 1}` })), across = crossed(plan), crosses = links.filter(({ l }) => across.some(([x, y]) => x === l[0] && y === l[1]));
@@ -308,7 +356,7 @@ function begun(work: WorkId, seq: number, b: LineOf<"begin">, files: string[], s
     ...(b.version.unreadable ? [`${b.version.unreadable} can't be read, so only unchecked can be reported.`] : []),
     ...(note ? [note] : []),
     ...(b.subject === JOURNEY || isLine(b.subject) ? [] : [files.length ? `Its code: ${files.join(", ")}` : "It lists no code. Name in files what you read for it, or say in tried what you read."]),
-    ...(shown.length ? [`Differences still there. Name each you find again in still, each that is gone in settled:\n${shown.join("\n")}`] : []),
+    ...(shown.length ? [`Differences still there. Name each you find again in still, each that is gone in settled${b.assign === undefined ? "" : ", each that never was one in mistaken with why"}:\n${shown.join("\n")}`] : []),
   ].join("\n");
 }
 
@@ -348,8 +396,9 @@ function checked(call: Of<"report">): Said {
   const tried = (call.tried ?? []).filter((t) => t?.what?.trim()).map((t) => ({ how: t.how, what: t.what.trim() }));
   if (!tried.length) refuse("Say in tried what you tried: a test you ran, what you ran, or what you read.");
   if (call.result === "unchecked" && !call.why?.trim()) refuse("Say in why what stopped you from checking it.");
-  const names = [...(call.still ?? []), ...(call.settled ?? [])];
-  if (new Set(names).size !== names.length) refuse("One difference is named twice in still and settled.");
+  const names = [...(call.still ?? []), ...(call.settled ?? []), ...(call.mistaken ?? []).map((m) => m.difference)];
+  if (new Set(names).size !== names.length) refuse("One difference is named twice in still, settled and mistaken.");
+  for (const m of call.mistaken ?? []) if (!m.why?.trim()) refuse(`Say why ${m.difference} was never a difference.`);
   for (const f of call.found ?? []) if (![f.agreed, f.built, f.why].every((x) => x?.trim())) refuse("Each new difference says what was agreed, what was built, and why.");
   if (call.result === "matches" && call.found?.some((f) => f.kind !== "choice")) refuse("It has a new difference, so it differs. Only a choice left to the chat goes with matches.");
   if (call.result === "differs" && !call.found?.length && !call.still?.length) refuse("Name at least one difference: a new one in found, or one you were shown in still.");
@@ -365,7 +414,7 @@ interface Saving {
   promiseOf?(id: string): boolean;
 }
 async function saves(o: Saving): Promise<string> {
-  const { r, b, call, caller, work } = o, f = r.f, { subject } = b, verdict = call.result, still = call.still ?? [], gone = call.settled ?? [];
+  const { r, b, call, caller, work } = o, f = r.f, { subject } = b, verdict = call.result, still = call.still ?? [], gone = call.settled ?? [], never = (call.mistaken ?? []).map((m) => ({ find: m.difference, why: m.why.trim() }));
   const found = (call.found ?? []).map((x): Omit<Finding, "id"> => {
     const line = x.line?.trim() || (isLine(subject) ? subject : undefined), about = x.about?.trim(), other = x.with?.trim();
     if (line && !o.lineOf(line) && line !== subject) refuse(`The agreed list has no line ${line} that stands.`);
@@ -380,10 +429,10 @@ async function saves(o: Saving): Promise<string> {
     return l && crossed(plan!).some(([x, y]) => x === l[0] && y === l[1]) ? l : refuse(`${n} is no link that crosses groups.`);
   });
   const before = f.reported.get(b.seq), bare = (l: Omit<Finding, "id"> & { id?: string }) => { const { id: _, ...rest } = l; return rest; };
-  const says = (l: Pick<LineOf<"review">, "verdict" | "why" | "tried" | "links"> & { found: readonly Omit<Finding, "id">[]; still: readonly string[]; settled: readonly string[] }) => JSON.stringify([l.verdict, l.why ?? "", l.tried, l.found.map(bare), [...l.still].sort(), [...l.settled].sort(), l.links ?? []]);
+  const says = (l: Pick<LineOf<"review">, "verdict" | "why" | "tried" | "links"> & { found: readonly Omit<Finding, "id">[]; still: readonly string[]; settled: readonly string[]; never: readonly { find: string; why: string }[] }) => JSON.stringify([l.verdict, l.why ?? "", l.tried, l.found.map(bare), [...l.still].sort(), [...l.settled].sort(), l.links ?? [], l.never.map((x) => [x.find, x.why]).sort()]);
   if (before !== undefined) {
     const l = f.reviews.find((x) => x.line.seq === before)!.line;
-    if (says({ ...l, still: l.still.map((x) => x.find), settled: l.settled.map((x) => x.find) }) !== says({ verdict, ...(call.why?.trim() ? { why: call.why.trim() } : {}), tried: call.tried, found, still, settled: gone, links })) refuse(`That version has a result already: ${SAID[l.verdict]}. To say something else, begin again.`);
+    if (says({ ...l, still: l.still.map((x) => x.find), settled: l.settled.map((x) => x.find), never: l.mistaken ?? [] }) !== says({ verdict, ...(call.why?.trim() ? { why: call.why.trim() } : {}), tried: call.tried, found, still, settled: gone, never, links })) refuse(`That version has a result already: ${SAID[l.verdict]}. To say something else, begin again.`);
     return savedWords(o, l);
   }
   // What it compared has to be what is there.
@@ -399,27 +448,29 @@ async function saves(o: Saving): Promise<string> {
     if (rd!.n !== s.round || rd!.fixed?.seq !== s.fix || rd!.ended?.settled) return refuse(`${id} moved on since you began. Begin again.`);
     return { find: id, round: s.round };
   };
-  const stillThere = still.map(at), settledNow = gone.map(at);
+  const stillThere = still.map(at), settledNow = gone.map(at), mistaken = never.map((m) => ({ ...at(m.find), why: m.why }));
+  for (const { find } of mistaken) {
+    const k = o.known(find)!, r = roundOf(k.x);
+    if (!o.d || b.assign === undefined) refuse("Only a reviewer who was given this can say that a difference never was one.");
+    if (who.has(r.fixed?.by.session ?? "")) refuse(`${find} was fixed by you: someone else has to say that it never was one.`);
+    if (findersOwn(o.d!, caller, k)) refuse(`You found ${find} yourself: another reviewer has to say that it never was one.`);
+    if (r.answer) refuse(`The user has answered ${find} meanwhile, so their answer stands. Report again without it in mistaken.`);
+  }
   for (const { find } of settledNow) {
     const { x, from } = o.known(find)!, fix = roundOf(x).fixed;
     if (fix && who.has(fix.by.session ?? "")) refuse(`${find} was fixed by you: someone else has to say that it is settled.`);
-    if (!fix && !(await movedSince(r, x, from, b))) refuse(`Nothing changed since ${find} was found, so it can't be settled now. Leave it out of settled, and say under why that you think it was never there; the user decides.`);
+    if (!fix && !(await movedSince(r, x, from, b))) refuse(`Nothing changed since ${find} was found, so it can't be settled now. If it was never a difference, name it in mistaken, with why.`);
   }
   // A fix waits for a word on it, from anyone but who made it.
   if (verdict !== "unchecked") for (const { find } of b.saw) {
     const k = o.known(find), fix = k && roundOf(k.x).fixed;
-    if (fix && !roundOf(k.x).ended && !who.has(fix.by.session ?? "") && !still.includes(find) && !gone.includes(find)) refuse(`${find} was fixed: say whether it is settled or still there.`);
+    if (fix && !roundOf(k.x).ended && !who.has(fix.by.session ?? "") && !still.includes(find) && !gone.includes(find) && !never.some((m) => m.find === find)) refuse(`${find} was fixed: say whether it is settled, still there, or was found by mistake.`);
   }
   const line = o.add({
-    kind: "review", begin: b.seq, verdict, ...(call.why?.trim() ? { why: call.why.trim() } : {}), tried: call.tried, found: found.map((x) => ({ id: `find_${randomUUID()}`, ...x })), still: stillThere, settled: settledNow,
+    kind: "review", begin: b.seq, verdict, ...(call.why?.trim() ? { why: call.why.trim() } : {}), tried: call.tried, found: found.map((x) => ({ id: `find_${randomUUID()}`, ...x })), still: stillThere, settled: settledNow, ...(mistaken.length ? { mistaken } : {}),
     ...(o.counts ? { moves: true as const } : {}), ...(links?.length ? { links } : {}),
   }) as LineOf<"review">;
-  if (o.d && o.counts) {
-    const theirs = new Map<WorkId, { still: FindingRound[]; settled: FindingRound[] }>(), of = (find: string) => { const w = o.known(find)!.work; if (!theirs.has(w)) theirs.set(w, { still: [], settled: [] }); return [w, theirs.get(w)!] as const; };
-    for (const x of stillThere) { const [w, l] = of(x.find); if (w !== work) l.still.push(x); }
-    for (const x of settledNow) { const [w, l] = of(x.find); if (w !== work) l.settled.push(x); }
-    for (const [w, l] of theirs) if (w !== work) o.d.addTo(w, { kind: "from", work, line: line.seq, root: b.root, ...(l.still.length ? { still: l.still } : {}), ...(l.settled.length ? { settled: l.settled } : {}) });
-  }
+  o.d?.tell();
   return savedWords(o, line);
 }
 function savedWords(o: Saving, line: LineOf<"review">): string {

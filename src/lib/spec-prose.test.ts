@@ -55,6 +55,10 @@ test("a report shows as written: numbers and code keep their lines, a table is d
   assert.deepEqual(asWritten("```\nnever closed").map(b => b.kind), ["pre"]);
   assert.deepEqual(asWritten("| not | a table |\n| no dashes | here |").map(b => [b.kind, b.runs[0]!.text]), [["pre", "| not | a table |\n| no dashes | here |"]]);
   assert.deepEqual(asWritten("```\n| a |\n|---|\n```").map(b => b.kind), ["pre"], "code stays code");
+  // One agreed line: a # in what it quotes stays, and no word is lost. A report's own headings are still headings.
+  const quoted = '"first\n# not a head\n- A2. nor a line\nneeds you, left to us\n\nend".';
+  assert.equal(side(asWritten(quoted, false)), quoted.replace("- ", "").replace(/\s/g, ""));
+  assert.ok(asWritten(quoted, false).every(b => b.kind !== "heading") && asWritten(quoted).some(b => b.kind === "heading"));
 });
 
 /* ---- Tables ---- */

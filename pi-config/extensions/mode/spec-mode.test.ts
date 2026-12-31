@@ -145,8 +145,8 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.ok(order[0]! > 0);
 	assert.match(agreed, /One group: start one worker with `review: \{draft\}`\. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders\./);
 	assert.match(agreed, /Nothing found now needs an edit: a new difference goes to the user, a new choice in the reply\. An edit you make anyway needs one more short review\./);
-	assert.match(agreed, /No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done\./);
-	assert.doesNotMatch(agreed, /not settled yet|check yourself|check\.md|turn(ing)? End review off|unchecked`/, "no fixed sentence, no self-check, no report as the gate, no way round it");
+	assert.match(agreed, /No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done\. Don't suggest turning End review off as a way round\./);
+	assert.doesNotMatch(agreed, /not settled yet|check yourself|check\.md|unchecked`/, "no fixed sentence, no self-check, no report as the gate");
 	// The card of differences is optional: marked done with it open, acted on once it is finished, before or after a landing.
 	assert.match(agreed, /\*\*Mark done in the reply that shows the differences\.\*\* Sova counts; type no counts\. The card stays open and optional: the user may answer it, leave it, or land\. Sova never holds the mark, readiness or Land for card answers\./);
 	assert.match(agreed, /\*\*Act on answers only once the card is finished\*\*: all are answered, or the user says go ahead with what they answered\. Until then change no promise and send no fix, before or after a landing\./);

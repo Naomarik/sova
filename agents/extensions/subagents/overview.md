@@ -154,6 +154,8 @@ both lists of what a test must not inherit (`scripts/test-env.mjs`, claude-code'
 `SOVA_SHARED_DIR`: spec workers' report files are kept beside the draft in its tree, in `.sova/spec/drafts/<draft>/reports/`,
 not in the shared folder. A test that turns spec on runs in a folder under no spec,
 or on `tests/agreed-tree.ts`; this checkout may hold a listed draft of its own.
+`review-brief.ts` holds a reviewer's and a review coordinator's rules, words only; who is one is the server's record,
+never a role's name. Every op those texts spell has to be one `spec_review` takes.
 
 **Slim tools** (`slim.ts`; [modes](../../modes/overview.md) says who gets the flag). At `session_start`, a chat whose
 `slim-tools` flag is `fold` (every main chat Sova hosts) registers the 13 agent_* and team_* tools again hidden

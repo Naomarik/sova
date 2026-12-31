@@ -1833,6 +1833,27 @@ hashes are not on master; they are listed only to map old references.
   `§chat.alignment/document`, `§chat.alignment/tool`, `§chat.alignment/slim-tools`, `§app.settings-dialog/end-review`,
   `§site.docs/spec-mode`. Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
 
+### 2027-01-01
+
+**The end check is a review of each changed promise, on record; the fixed sentence is gone** (branch `feat/promise-reviews`; not on master yet).
+
+- Goal: 4 (code and spec agree after building). `AGREED.md` sections 2 to 4: every changed promise, agreed line and the whole
+  journey is reviewed by someone who built none of it, one worker for one group and a review team for more, and never by the
+  chat itself, a one-line change included. The end goes in one order: reviews, simple fixes, rewording to what was built,
+  second reviews, the lists of open differences, notes, mark. One card per piece of work; each question names its recorded
+  difference, and one that is still there after a fix is a reopened question, not a new one. Gone: the fixed sentence, the
+  counts typed into the mark, `reports/check.md` as the gate, the chat checking a small change itself, the reviewer's four
+  steps (they are in the reviewer's own instructions, `subagents/review-brief.ts`). Each agreed line is written unwrapped.
+  1,479 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
+- `WRITING.md`: `spec_review` is `begin`, compare, `report` with `matches`, `differs` or `unchecked`. 1,289 words (cap 1,290).
+- The hand-out: a builder records its results and questions with `spec_review`; its report keeps Built, Chose and Not checked.
+  A reviewer gets the list, the titles and its own rules, and no report file.
+- A change of End review reaches every running chat with spec on at its next turn, once.
+- §: `§tools/spec-agreed`, `§tools.spec-agreed/every-spec-chat`, `/check`, `/differences-card`, `/handout`, `/reports`,
+  `/stop-and-ask`, `/division`, `/review-division`, `/review-team`, `/list`, `§tools.spec/mode-reading`,
+  `§app.settings-dialog/end-review`, `§chat.mode-menu/minor-toggle-keeps-prompt`, `§site.docs/spec-mode`. Numbers: none
+  measured; no ranking or reading command changed by these texts.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -2134,3 +2155,8 @@ The tools are Node standard library only. Nothing is installed.
 27. **Differences after the done mark** (branch `feat/spec-tab-layout`). Take `AGREED.md` with an `align` tool that knows the op
     `fix`. A chat handed the older text keeps it until its next compaction: it goes on waiting for the card's answers before it marks
     done and records no `fix`, which stays valid. Nothing to migrate.
+31. **Reviews in place of the end check's report** (branch `feat/promise-reviews`). Take `AGREED.md` and `WRITING.md` only where
+    `spec_review` takes the ops they name (`plan`, `take`, `begin`, `report`, `again`, `write_open`, …) and `align` takes
+    `finding` and `outcome`: Sova's server keeps the record they write to. Elsewhere keep the older two, or do the
+    comparison without them. A chat handed the older text keeps it until its next compaction. Promises that carry the old
+    fixed sentence need nothing: it is ordinary text until they are next reworded.

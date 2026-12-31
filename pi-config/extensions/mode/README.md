@@ -812,7 +812,7 @@ independent of Delegate:
 by default (Settings → General → Spec). It stores `{ "version": 1, "on": boolean }`; a missing,
 old, unreadable or unknown-version file reads as on, and only a stored `false` turns it off. It covers
 only the end check and its differences card: on, the prompt paragraph, agreed-list hand-over and done
-mark ask for the check report (`reports/check.md`) and card as written (the mark never waits for the card's answers); off, the done gate is skipped,
+mark ask for a review of every changed promise, agreed line and the journey, and the card (the mark never waits for the card's answers); off, no review is required,
 the paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and hand-over tell the chat not to run the end check or
 show a differences card and to compare affected promises through `spec_review`. The agreed list, first
 wording, worker hand-out and worker reports still run, and the off paragraph keeps its agreed-list

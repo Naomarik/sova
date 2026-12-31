@@ -103,67 +103,84 @@ numbers or names in a promise you agreed to without a new agreement, promotion p
 
 ## Finishing
 
-Before landing, the chat or its spec writer compares the affected promises with the implementation, using the `spec_review` tool (listed only while spec is on; it is not in the chat's or a worker's tool list with spec off). It updates only approved changes and differences shown on the differences card, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision, never weakening a promise silently. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
+Before landing, the affected promises are compared with what was built, and each result is recorded with
+the `spec_review` tool (listed only while spec is on; it is not in the chat's or a worker's tool list
+with spec off). A review says **matches**, **differs** or **couldn't check**, what was tried, and which
+wording and code were read. When either changes afterwards, that promise needs a new review. For work with
+[a list of what you agreed](#keeping-what-you-agreed), people who built none of it do this, before the
+branch is marked done. For other work the chat or its spec writer does it, and nothing waits for it.
+
+The agent updates only approved changes and differences shown on the differences card, asks before
+correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision,
+never weakening a promise silently. **No wording change needed** in an older history means someone checked, not just
+that the words stayed the same. A review neither promotes a draft nor blocks landing.
 
 **Session detail → Spec** shows how far that has come, in this order:
 
-1. **Needs you**, only when something does: a promise whose review asks for your decision, or an open
-   question that names a promise. **Show in Chat** goes to the place where you answer it.
+1. **Needs you**, only when something does: a promise with a difference that asks for your decision, or an
+   open question that names a promise. **Show in Chat** goes to the place where you answer it.
 2. One block for each branch the chat worked on, with a line such as "6 promises changed, 4 checked."
    and its promises, each marked **New**, **Changed** or **Removed**. Those that need a decision come
-   first, then those that need checking, then **Checked**, then **Landed**. An edit after a check says
+   first, then those that need checking, then those that were reviewed, then **Landed**. A reviewed one reads
+   **Matches**, **Differs** or **Couldn't check**, and beside it how many differences are open. An edit after a check says
    which: **Words changed since its check** or **Code changed since its check**. Open a promise for its
-   wording before and after, the author's reason when given, and its history. Past 25 promises, filters
+   wording before and after, the author's reason when given, and its history. **Signed Off** says who reviewed
+   it and when, which wording they read, what they tried and what they found. Past 25 promises, filters
    and **Show More** appear.
 3. **Read, not changed**: the promises the chat or its workers only read.
 4. Notes on activity that is missing and lookups that failed.
 
-When the work has [a list of what you agreed](#keeping-what-you-agreed), its block opens with one
-sentence on how far the work has got, in place of the counts. Under it is a line of steps: agreed list,
-promises written, divided, built, end check, marked done, landed. When the end
-check found differences, two more stand apart from the rest, in another colour: **Differences** and
-**Fixes**. They are optional. They come after Landed, or before it when you settled the differences before
-you landed anything. A step with nothing on record is left out once a later one is ticked. Open the line for
-each step's fact and time. A step is ticked for what is on record, never as a sign that the result is right. The rest is in sections that fold, in this order:
+When the work has [a list of what you agreed](#keeping-what-you-agreed), its block opens with one sentence
+on how far the work has got, in place of the counts. Under it is a line of steps: agreed list, promises
+written, divided, built, end check, marked done, landed. When differences were put to you, two more stand
+apart from the rest, in another colour: **Differences** and **Fixes**. They are optional. They come after
+Landed, or before it when you settled the differences before you landed anything. A step with nothing on
+record is left out once a later one is ticked. Open the line for each step's fact and time. A step is ticked
+for what is on record, never as a sign that the result is right. The rest is in sections that fold, in this
+order:
 
-- **Differences** from what you agreed, each with the card's words and its state, such as **Not
-  answered**, **Answered** with your answer, or **Left open** once the branch has landed. A change you
-  asked for says how far it got: **Being changed**, **Changed, not checked again yet**, **Changed and
-  checked again**, or **Checked again: it still differs**. That is what the chat recorded. You read them
-  here and answer them on the card in the chat.
+- **Differences** from what you agreed: for each, what was agreed, what was built, why, what it costs, and
+  how far it is, such as **Not answered**, **Answered** with your answer, or **Left open** once the branch
+  has landed. A change you asked for says how far it got: **To be changed**, **Being changed**,
+  **Changed, not reviewed again yet**, **Changed and reviewed again**, or **Reviewed again: it still
+  differs**, and then a second round begins under the same difference, with the first still shown. Those
+  the chat fixed before asking you stand under a line of their own. You read them here and answer them on
+  the card in the chat, or with align off in the chat itself.
 - **What you agreed**: the whole list, word for word, with what you said in quotes. **Show Reply** goes to the
   message of yours a line cites, when it is in this chat.
 - **Promises**, as above, with every promise the draft changes, however it was edited. Each one also says
-  who reported on it, and **says met** when every report on it opens its answer with a plain yes, otherwise
-  **reported**. That is the worker's own word, not a check. It says when its
-  wording moved: **Reworded since first written**, **Added after the first wording** or **Removed since
-  first written**. An opened promise has the wording **Since First Written**, **Since the Draft Began**
-  and **As It Is Now**, and what each report says about it.
-- **Team**: how the work was divided, and each worker's report to read whole.
-- **End check**: the check's report as written, and what the chat said wasn't checked.
+  what its worker recorded: **Met**, **Met in part**, **Part met** when only a part was theirs, **Not met**,
+  that it stopped with a question, or that no result was recorded. That is the worker's own word, not a
+  check. It says when its wording moved: **Reworded since first written**, **Added after the first wording**
+  or **Removed since first written**. An opened promise has the wording **Since First Written**, **Since the
+  Draft Began** and **As It Is Now**, and what each report says about it.
+- **Team**: how the work was divided, what each worker finished, and its report to read whole.
+- **End check**: a progress bar while the review runs ("31 of 43 reviewed"), then how many match, differ and
+  couldn't be checked. Opened, it shows each group of promises with its reviewer, the lines you agreed, the
+  links between groups and the whole journey, and what the chat said wasn't checked.
 
 Looking at the differences is optional. While one is unanswered and the branch hasn't landed, a
 plain block marked **optional** near the top of the tab says how many there are, and **Review in Chat**
 goes to the card.
-They never sit under Needs you, never mark the chat as waiting for you and never hold a landing. Once the
-branch is marked done or has landed, the block of work says how many are **not settled**, and how many you
-can still answer.
-With align off they are only in the chat's reply: **Open the Reply** goes there, also after the landing
-and in a reopened chat, and the tab can't list them. With
-**End review** off and nothing of it on record, there is no end check to show, and one line says so.
+They never sit under Needs you, never mark the chat as waiting for you and never hold a landing. With
+align off, **Open the Reply** goes to the reply that has them, also after the landing and in a reopened
+chat. With **End review** off, no review is needed, and one line says so.
 
 **Needs you** then also holds a worker that stopped on something you agreed, a line of the list that
 waits for your answer, and a promise nobody can take. For the last two, **Answer in Chat** goes to the
-end of the chat, where you answer.
+end of the chat, where you answer. A worker's question stays until it is answered or the worker no longer
+needs it.
 
-After the worktree is gone, the chat still shows the list you agreed, up to 64 KB of it, and each
-difference with its answer, or that it was left open or dropped. It still lists the same promises, and one
-that landed reads **Landed**. It keeps up to 500 of them for a draft, and says how many more there were. A
-promise's wording is there only when the chat recorded its last change. What a worker changed after the
-chat's last turn is kept only once the chat has another turn. The first wording, the division, the
-reports and the check's report go with the draft and read as not kept. A list the chat never
-saved, as in an older chat, can't be shown once its worktree is gone. The tab is never part of a shared link. Work without an
-agreed list shows its counts and promises, and nothing more.
+After the worktree is gone, the chat still shows the list you agreed, the promises, who signed each one off,
+and each difference with every round and how it ended. That comes from a record Sova keeps of each piece of
+work, on this computer only: it is never in the repository or a shared link, and the same chat opened on
+another computer shows its work without the reviews. It stays when the draft, the worktree, the workers or
+the chat are gone, so words of yours that a list quotes can outlast the chat you typed them in. Sova removes
+it when the work never landed and neither its draft nor any of its chats exists any more. The first wording,
+the division and the reports go with the draft and read as not kept. An older chat shows what it saved
+itself: up to 64 KB of the list and 500 promises for a draft. For its differences it shows your answer, and
+says when it isn't known whether that was applied. Work without an agreed list shows its counts and
+promises, and nothing more.
 
 With spec off, the tab says so and still lists what the chat read or changed earlier. It follows the
 chat, its workers and the branch's landing by itself, and changes nothing.
@@ -178,18 +195,18 @@ states a value the change removed (say, "12 MB" after a limit went to 16 MB) say
 marked read first. The agent reads the ones
 marked first. The line comes once, and again only when a later edit lands in other claims.
 
-When the work is done, the agent checks each promise it changed against what it built and records a
-short note on what it checked. Its drafts become official when its branch lands: after the landing's
-checks pass, the landing makes the branch's own drafts official in one step and commits that with
-the code, so the docs land in the same merge as the code they describe, and there is no second,
-docs-only merge. A branch may commit its drafts; only the official spec reaches the default branch,
-never a draft folder, and drafts already on the default branch are left as they are. Drafts that wouldn't fit (a promise with no note, or one that changed on the default
-branch since) hold the branch and go back to its chat, which fixes them without a new commit. The
-merge queue makes them official in its merge copy before its checks run, so the docs that land were
-tested; pressing Land never records you as agreeing to them. Where nothing lands branches, the agent runs that one step
-itself before its last commit; drafts made on the default branch in the project's main folder stay
-uncommitted there (Git ignores them in that folder only). A draft whose branch already landed without it lands with that
-branch's next Land.
+When the work is done, the agent checks each promise it changed against what it built and records a short
+note on what it checked. Its drafts become official when its branch lands: after the landing's checks pass,
+the landing makes the branch's own drafts official in one step and commits that with the code, so the docs
+land in the same merge as the code they describe, and there is no second, docs-only merge. A branch may
+commit its drafts; only the official spec reaches the default branch, never a draft folder, and drafts
+already on the default branch are left as they are. Drafts that wouldn't fit (a promise with no note, or one
+that changed on the default branch since) hold the branch and go back to its chat, which fixes them without
+a new commit. The merge queue makes them official in its merge copy before its checks run, so the docs that
+land were tested; pressing Land never records you as agreeing to them. Where nothing lands branches, the
+agent runs that one step itself before its last commit; drafts made on the default branch in the project's
+main folder stay uncommitted there (Git ignores them in that folder only). A draft whose branch already
+landed without it lands with that branch's next Land.
 
 A turn with spec on ends when the model stops, as one with spec off does. Nothing re-prompts it, and
 nothing checks what a reply says about the spec. The agent is asked to include the "Also updates"
@@ -253,10 +270,11 @@ names the message of yours it came from:
 - **You accepted** is a choice the agent offered. It counts only when you typed the reply yourself,
   after you were shown that exact choice, and the reply answers it.
 
-A "go" or "looks good" accepts what the message it answers showed, and nothing asked elsewhere or
-later. "Your recs" accepts the recommendations you were shown. "Up to you" accepts nothing: it leaves
-those choices to the agent, and they're recorded as its own. Silence, pressing Land and the agent's own recommendation never count as your answer. Neither
-does a message in the chat that you didn't type, such as one from another session or the merge queue.
+A "go" or "looks good" accepts what the message it answers showed, and nothing asked elsewhere or later.
+"Your recs" accepts the recommendations you were shown. "Up to you" accepts nothing: it leaves those choices
+to the agent, and they're recorded as its own. Silence, pressing Land and the agent's own recommendation
+never count as your answer. Neither does a message in the chat that you didn't type, such as one from
+another session or the merge queue.
 
 Everything else sits apart from your decisions. **Left to us** holds what you left open or handed back, and small
 things nobody raised. **Needs you** holds what matters and you haven't answered, and only the work
@@ -290,67 +308,80 @@ when a fact, limit or decision is missing (holding only the member whose work de
 and briefs each member, copying every limit, decision and turned-down idea that bears on its work
 under "From the chat:" word for word, never summarised ([Teams](/docs/teams/#team-briefing)).
 
-Each worker is asked to report on its own part, promise by promise: what it built, whether the promise is met,
-what it chose and why, and what it didn't check. The report keeps a heading for each promise, whatever else the brief
-asks for in it: the Spec tab finds a promise's reports by them. A worker that can write files keeps its report beside the draft,
-in the draft folder's `reports/` directory, with the division and the check's report; they travel with the draft and
-never land. A Planning & specs or Investigation member, which edits no project files, may write its handover note
-and reports there or in the chat's shared folder.
+Each worker records what it finished, promise by promise: met, met in part, not met, or stopped with a
+question, and whether that is for the whole promise or only its part. A part never counts as the whole.
+Beside that it writes a report: what it built, what it chose and why, and what it didn't check. The report
+keeps a heading for each promise, whatever else the brief asks for in it, so the Spec tab can show each
+promise what was written on it. A worker that can write files keeps its report beside the draft, in the draft
+folder's `reports/` directory, with the division; they travel with the draft and never land. A Planning &
+specs or Investigation member, which edits no project files, may write its handover note and reports there or
+in the chat's shared folder.
 
 ### When a worker stops and asks
 
-Where your decisions leave something open, a worker takes the simple answer and reports it. It stops
-that part and asks when a line you agreed can't be met, when meeting it would break another, or when
-it can't tell whether a choice is yours. Its other parts go on. The question reaches you in the chat,
-with what can't be done, why, and the options, and the Spec tab lists it under **Needs you**. Nobody else answers it for you. The agent never builds a
-workaround and calls it met.
+Where your decisions leave something open, a worker takes the simple answer and reports it. It stops that
+part and asks when a line you agreed can't be met, when meeting it would break another, or when it can't
+tell whether a choice is yours. Its other parts go on. The question reaches you in the chat, with what can't
+be done, why, and the options, and the Spec tab lists it under **Needs you**. Nobody else answers it for
+you. The agent never builds a workaround and calls it met.
 
 ### Where the result differs
 
-With **End review** on (a normal per-computer setting, on by default), before it calls the work done the
-agent has it compared with your list and the promises, by a worker that built none of it. An agent that
-did the whole job alone may compare it itself, and says so.
+With **End review** on (a normal per-computer setting, on by default), the work is reviewed before the agent
+calls it done, by reviewers who built none of it. Each promise the work changed gets a review of its own, and
+so does each line you agreed. The last one looks at the whole journey from end to end, and at the links
+between promises.
 
-Only after the check has reported, before showing differences, the chat fixes any difference that only misses
-an agreed line and is simple to fix when it makes sense: it restores the agreed behaviour with no trade-off, lost
-feature or cost. Not simple, so on the card: it changes how saved data is kept, rebuilds a page or flow, or
-removes something that was built. If it is unsure whether the fix is simple, the difference goes on the card. If you
-asked to see differences first (for example "don't change any code yet, show me first"), everything goes on the
-card and the chat fixes nothing automatically. The checker still reports every difference, simple or not. Someone other than the fixer rechecks
-what each fix touched (the check's worker where one ran, which updates `reports/check.md` before done). Only
-differences that cannot be met, would cost something, or need your choice between agreed and built go on the
-card. The chat's reply says plainly what was built and lists what it changed back under **Fixed back to what you
-agreed**; when a worker's report gave a reason for building a difference differently, the line names that reason
-in a few words so you can still prefer the built way.
+- **Small work gets one reviewer.** More gets a review team: Sova groups the promises by the links between
+  them, the team's coordinator settles the groups and flags one that is too large for one reviewer, and at
+  most six reviewers work at once.
+- **The chat never reviews its own work**, not even a one-line change it made alone. A chat that takes over
+  work already built has it reviewed before it changes any code, whatever the reports say.
+- **Each review says matches, differs or couldn't check**, what was tried, and which version was read. It
+  records who looked at what and what they said. It is no proof that they were right.
 
-With align on, the differences come as an ordinary alignment card, titled for example "5 places where
-this work differs from what you agreed" and marked **optional**. Each difference is one question: what was agreed, what was
-built, why, and what it costs. The chat marks the branch done in the same reply, with the line `checked;
-N differences not settled` (1: `checked; 1 difference not settled`; N counts every difference not settled,
-answered-but-not-applied ones included). Before that it writes into each differing promise what was built,
-then this sentence, word for word, with `<what was agreed>` one sentence: `It was agreed that <what was
-agreed>; this is not settled yet.` Any agreed stamp stays, shown as older than the text only when that exact
-sentence is present.
+Sova refuses to mark the branch done until every promise, every agreed line and the journey has a result for
+the version that is there now. "Differs" and "couldn't check" are results too, so a difference never holds
+the mark. If no reviewer can start, the agent says the work was not reviewed, and why, and the branch isn't
+marked done.
+
+**Only after the check has reported**, the chat fixes what only misses an agreed line and can simply be fixed:
+the fix restores what you agreed, with no trade-off, lost feature or cost. **Not simple, so on the card:** it
+changes how saved data is kept, rebuilds a page or flow, or removes something that was built. If the chat is
+unsure, it goes on the card. If you asked to see differences first (for example "don't change any code yet, show me
+first"), everything goes on the card and nothing is fixed automatically. The reviewers report every
+difference, simple or not, and someone other than the fixer reviews each fixed promise again. The reply says
+what was built and lists what was changed back under **Fixed back to what you agreed**. When a worker's
+report gave a reason for building it differently, the line names that reason in a few words, so you can still
+prefer the built way.
+
+With align on, the rest comes as an ordinary alignment card, titled for example "5 places where this work
+differs from what you agreed" and marked **optional**. A piece of work has one such card, and a difference
+found later is added to it. Each difference is one question: what was agreed, what was built, why, and what
+it costs. Only a difference from a line you agreed becomes a question. Something that was left to the agent
+and came out otherwise is listed under **Choices made**.
+
+The chat marks the branch done in the same reply, with Sova's own count of what the reviews found. Before
+that, each differing promise is reworded to say what was built and reviewed again, briefly. The difference
+stays on the promise's record.
 
 The card is optional. You can answer it, leave it, or land as it is, and it never marks the chat as waiting
 for you. Sova never holds the mark, readiness or Land for the card's answers.
 
 The chat acts on your answers once every question is answered, or once you say to go ahead with what you
-answered. Until then it changes no promise and sends no fix, before or after a landing. On this card a bare
+answered. Until then it changes no promise and sends no fix, before or after a landing. An answer you give
+after going ahead waits in the same way. On this card a bare
 go-ahead accepts nothing: it means go ahead with what was answered. The chat takes its own recommendations
 for all of them only when you say so. What you answer decides what happens:
 
 | Your answer | What happens |
 |---|---|
-| Accept it as built | The promise says only what was built, and your decision is recorded on it. The agreed list gets the new line. |
-| Change it to what was agreed | It goes back to be fixed, and that part is compared again by someone other than the fixer. Until that comparison finds that it matches, the promise keeps what was built and the fixed sentence. Only then it says what you agreed. If it still differs, it comes back as a new question on the same card. |
-| Left open | Nothing is accepted, and no decision is recorded. The promise stays as it was when the branch was marked done, and the question stays open on the card. |
+| Accept it as built | The promise says only what was built, and your decision is recorded on it. That settles the difference. The agreed list gets the new line. |
+| Change it to what was agreed | It goes back to be fixed. The promise is reworded to what you agreed, and someone other than the fixer reviews it again, with every other promise whose code the fix changed. If it matches, the difference is settled. If it still differs, the same question comes back for a second round, and the first stays shown. |
+| Left open | Nothing is accepted, and no decision is recorded. The difference stays on the promise and lands with it. |
 
-The chat records on the card when a change goes back, when it is fixed and by whom, and what the second
-comparison found, so the Spec tab can show it. Then it marks the branch done again with the new count, or
-with no such line when none is left. A fix is new work, so the branch isn't marked done while it is made.
-
-The fixed sentence is only for an agreed line (You said or You accepted); a change to a choice left to us (Left to us) is not an agreed line and belongs under **Choices made**, not as a question on the card.
+Then the chat marks the branch done again. A fix is new work, so the branch isn't marked done while it is
+made; a decision alone changes nothing about the mark.
 
 There are two ways to use the card:
 
@@ -358,11 +389,14 @@ There are two ways to use the card:
 - **After you land.** What was built lands, and landing answers nothing. If you had answered something the
   chat hadn't acted on, its reply says so in one sentence. The card still takes answers: the chat acts on
   them in the same way, as follow-up work, on the same branch while its folder is there, else on a new one.
-  Nothing more lands until you land it. When only a promise's words change, the branch isn't marked again:
-  the chat says it is ready and that you can press Land.
+  Nothing more lands until you land it. When only a promise's words change, it is reviewed again but the
+  branch isn't marked again: the chat says it is ready and that you can press Land.
 
 While a landing is waiting its turn or being checked, the chat changes no promise. It may go on fixing, and
 writes the promises once the branch has landed.
+
+A promise that lands with a difference open says so on the project's Spec page: **Differs from what was
+agreed**, with how many are open. The label stays until the difference is settled and that has landed.
 
 The card is the whole report of what remains different. Under **Findings** it also lists the small **choices
 made** along the way, the promises **reworded** since they were first written, each with why, and anything that
@@ -370,27 +404,22 @@ wasn't checked. The reply beside it is a sentence or two that names the card, sa
 carries any **Fixed back to what you agreed** list.
 
 There is no card when nothing differs: the agent says in one line that the work was checked against
-what you agreed and all of it is met. It says so only when the whole comparison ran. If it fixed simple
+what you agreed and all of it is met. It says so only when everything was reviewed and could be checked. If it fixed simple
 differences first, its reply still says what was built and lists them. With align off
 there is no card either: the differences come in the reply as numbered questions with lettered
-options, and you answer there. The same rules hold, before and after a landing, but nothing records how far a
-change got. Without a card, the reply carries the choices made, what was reworded
+options, and you answer there. The same rules hold, before and after a landing, and the Spec tab lists each
+difference and how it ended, as it does with a card. Without a card, the reply carries the choices made, what was reworded
 and what is **still open**, each only when there is something to list.
-
-If the comparison couldn't run, the agent says the work was not checked, and why.
 
 ### What it never does
 
-Land is always yours, at any time. With spec mode on and **End review** on, Sova requires a non-empty
-check report (`reports/check.md`) before the branch can be marked done only when the branch's work tree
-carries a draft holding both an agreed list and its first wording (not yet official and not
-documentation-only); it reads only that the file is there and not empty, never what it says, and never
-waits for the card's answers. Drafts without both, documentation-only drafts, work exempt from drafts,
-chats with spec off and **End review** off mark done exactly as before. The card
-never holds the mark, readiness or Land: Sova's gate, readiness, the merge queue and Land never read the
-card's answers. The agreed list, the first wording of the promises and the workers' reports (the
-division and the check among them) are kept beside the draft and never land: only the official spec
-does, with the decisions recorded on its promises.
+Land is always yours, at any time. Nothing that is still different holds it, and neither the merge queue nor
+Land asks for a review. The done mark does, with spec mode and **End review** on, and only for a draft that
+has both an agreed list and its first wording and isn't official yet. Drafts without both,
+documentation-only drafts, work exempt from drafts, chats with spec off and **End review** off are marked
+done as before. The agreed list, the first wording of the promises and the workers' reports (the division
+among them) are kept beside the draft and never land: only the official spec does, with the decisions and
+the open differences recorded on its promises.
 
 They never count as uncommitted files in any project, whether Git tracks, stages or modifies them, and
 whether or not an ignore file exists or `first-wording --write` has run. `first-wording --write` writes
@@ -398,13 +427,13 @@ an ignore file only as a convenience for Git. A folder holding only those files 
 no draft. Whatever copies, sets aside, restores or recovers a draft keeps `agreed.md`, `first-wording/`
 and `reports/` byte for byte; only deleting the draft or its worktree removes them.
 
-With **End review** off (Settings, not Experimental), there is no end check, no check report
-requirement and no differences card: the chat is not told to run them and compares affected promises
-with the code through the normal `spec_review` path. The agreed list, first wording, worker hand-out of
-the list and promises, division and worker reports still run; the agreed-list paragraph keeps its
-agreed-list steps, including the read instruction beginning "Before code for a behavior change,
-or before checking or finishing work that has an agreed list, read ..." and "A small change is one
-line" (only the end-check line is left out).
+With **End review** off (Settings, not Experimental), no review is required and there is no differences
+card: the chat is not told to run the check, and compares affected promises with the code itself through the
+normal `spec_review` path. A running chat is told of a change of this setting on its next turn. The agreed
+list, first wording, worker hand-out of the list and promises, division and worker reports still run; the
+agreed-list paragraph keeps its agreed-list steps, including the read instruction beginning "Before code for
+a behavior change, or before checking or finishing work that has an agreed list, read ..." and "A small
+change is one line" (only the end-check line is left out).
 
 Work that started without an agreed list finishes as it began. Work that doesn't change what the
 product does has no list, and neither does writing down what existing code already does. A chat whose
@@ -412,7 +441,7 @@ tools run on another machine doesn't get any of this.
 
 ## Project coding sessions
 
-A project has no coding-mode setting of its own: its coding sessions start in this computer's
-default mode, the one the default profile starts in (**Update {name}** in a chat's mode menu saves it), and the project page names
-it. A coding session has spec only when that default does, and you or an Overseer can turn it on or off
-in a running session, as in any chat.
+A project has no coding-mode setting of its own: its coding sessions start in this computer's default mode,
+the one the default profile starts in (**Update {name}** in a chat's mode menu saves it), and the project
+page names it. A coding session has spec only when that default does, and you or an Overseer can turn it on
+or off in a running session, as in any chat.

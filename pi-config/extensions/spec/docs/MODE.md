@@ -74,53 +74,29 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    enters the system prompt or the `<mode>` section, so a Claude Code chat never restarts for it.
 3b. **The agreed list's procedure.** In a chat, `AGREED.md` follows the writing procedure in the same tool
    result (census note, align go-ahead or draft touch), headed `Agreed list procedure (once; also at <path>)`, with the same pointer when the file is
-   missing. A compaction re-arms both. The list, first wording, worker hand-out and reports are the chat's to
-   do; Sova enforces the end check before the done mark: when spec mode and End review are on, a listed
-   draft holding both `agreed.md` and `first-wording/` (not official, and not documentation-only) must have
-   a non-empty `reports/check.md` (existence and size only, never read; `server/merge-readiness.ts`), and
-   drafts without both, documentation-only drafts, work exempt from drafts and chats with spec off or End
-   review off mark done as before. A chat taking over work that is already built runs the check (§3) before changing any code, whatever the reports
-   say. Only after the check has reported, before showing differences, the chat fixes a difference that only misses an
-   agreed line and is simple to fix when it makes sense (restores agreed behaviour, no trade-off, lost feature or
-   cost; if unsure it is simple it goes on the card); not simple, so on the card: it changes how saved data is kept,
-   rebuilds a page or flow, or removes something that was built. If the user asked to see differences first (e.g. "don't
-   change any code yet, show me first"), everything goes on the card and the chat fixes nothing automatically.
-   The checker still reports every difference (simple or not), and someone other than the fixer rechecks what
-   each fix touched (the check's worker where one ran updates `reports/check.md`, before done). Only differences
-   that cannot be met, would cost something, or need the user's choice between agreed and built go on the card.
-   The reply says plainly what was built and lists what it changed back under **Fixed back to what you agreed**,
-   naming in a few words any reason a worker's report gave for building a difference differently so the user can
-   still prefer the built way. The prompt paragraph (`SPEC_AGREED_PARAGRAPH`, 162 words, cap 180) says after the
-   check, fix simple differences, recheck, and say what changed back; it keeps "never build a workaround and call it met"
-   and that a draft begun without a list finishes as it began, with no list or check. The chat marks the branch done in the
-   reply that shows the differences (the card, or with align off the reply itself): each differing promise first says what was built, then the fixed sentence, and the mark's
-   line is `checked; N differences not settled` (1: `checked; 1 difference not settled`), N counting every difference not
-   settled, answered-but-not-applied ones included. The card stays open and is optional: Sova never holds the mark,
-   readiness or Land for card answers. The chat acts on the answers only once the card is finished: every question
-   answered, or the user says to go ahead with what they answered; until then it changes no promise and sends no fix,
-   before or after a landing. On this card a bare go-ahead accepts nothing: it means go ahead with what was answered.
-   Never accept_all here unless the user says to accept them all. Land answers nothing. The procedure's three-row table
-   covers accept (the promise says only what was built, with the decision and the agreed-list line), change (back to a
-   worker, briefed with the agreed line; the promise keeps what was built and the fixed sentence until someone other
-   than the fixer has checked again, updated `reports/check.md` and found that it matches; one that still differs is a
-   new question) and left open (as marked). The chat records each change on the card with align's `fix` op (`sent`,
-   `fixed`, then in a later call `matches` or `differs`; `mode/README.md`), which is all the Spec tab has to go by; with
-   align off the same rules hold and nothing records it. Then it marks done again with the new count. While the branch's
-   landing is queued or checking it changes no promise, since the approval pins the drafts; after a landing answers are
-   follow-up work, on the same branch while its folder is there, else on a new one, and a change of words alone takes no
-   mark. The fixed sentence is `It was agreed that <what was agreed>; this
-   is not settled yet.` with `<what was agreed>` one sentence; `core/open-difference.mjs` matches only that exact
-   pattern word for word, even hard-wrapped at single line breaks or inside a list item (never across a blank line,
-   and never ordinary words like unanswered or unsettled), and an agreed stamp stays, shown older than the text
-   only when it is there. The fixed sentence is only for an agreed line (`You said` or `You accepted`); a change to
-   a choice left to us (`Left to us`) is not an agreed line and belongs under **Choices made**, not as a question on
-   the card.
-   All of this is governed by the normal per-computer **End review** setting (`end-review.json`,
-   `mode/end-review.ts`, on by default): off, the done gate is skipped, the prompt paragraph
-   (`SPEC_AGREED_PARAGRAPH_OFF`) and the hand-over say not to run the end check or show a differences card, and the
-   affected promises are compared through `spec_review`; the list, first wording, hand-out and reports still run,
-   and the prompt paragraph keeps its agreed-list steps (including the read instruction covering checking or
-   finishing work with an agreed list and "A small change is one line").
+   missing. A compaction re-arms both. `AGREED.md` is the whole procedure; what follows is how it hangs together.
+   - **Who checks.** With **End review** on, every changed promise, agreed line and the whole journey is reviewed by
+     someone who built, coordinated and wrote none of it: one worker started with `review`, or a review team. The chat
+     never reviews its own work. A reviewer's and the review coordinator's instructions are
+     `subagents/review-brief.ts`, put in place of a builder's by `subagents/agreed-handout.ts`; `AGREED.md` doesn't
+     repeat them.
+   - **Where it is recorded.** In one record per piece of work that only Sova's server writes, through `spec_review`
+     (below). No status is read from a promise's words, a report or a file's name.
+   - **The order at the end** is `AGREED.md` section 3: reviews, simple fixes, rewording to what was built, second
+     reviews, the lists of open differences (`write_open`), notes, mark. Nothing found in the second reviews has to be
+     edited, so it can't go round again.
+   - **The mark** is refused until everything has a result for the version there now, whatever the result. Which drafts
+     need it: a listed one with both `agreed.md` and `first-wording/`, not official and not documentation-only, with spec
+     on. It never waits for the card's answers, and neither do readiness or Land.
+   - **The card.** One per piece of work, each question tied to its recorded difference. Answers are acted on once all are
+     given or on the user's go-ahead. A change is recorded on the card only as sent (`fix`); the fixer records the fix and
+     the reviewer the review. A difference that is still there reopens its question for a second round.
+   - **An open difference** is on the promise's record (`openFindings`), and an agreed stamp reads older than the text
+     while one is. Chats once wrote a fixed sentence into the promise instead; it means nothing now.
+   - **End review off** (`end-review.json`, `mode/end-review.ts`, on by default): no review is required, the prompt
+     paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and the hand-over say not to run the check or show a card, and the chat
+     compares the promises itself through `spec_review`. The list, first wording, hand-out and reports still run. A
+     running chat is told of a change once, at its next turn (`buildEndReviewNote`).
 4. **Census while working.** After each tool call (bash included), `CensusHook` compares `git status`.
    - Tools that cannot write are skipped by name (`CENSUS_SKIP_TOOLS`). A skipped call doesn't move the
      baseline.
@@ -176,7 +152,12 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
 
 ## Finishing review in Sova
 
-`WRITING.md` directs the chat or its spec writer to compare each affected promise before landing. With spec on (and only then: the tool is registered inactive and added only while spec is on, never listed with spec off), `spec_review` records `intent` separately and opens a comparison with `begin` (root, draft when applicable, §id, any implementation files beyond the promise's own list). Report the version returned, the finding and `unchanged`, `updated`, `stale` or `disagreement`. A changed promise or implementation requires a fresh comparison. This is the caller's session history, not draft evidence, a promotion or a landing check. The read-only `spec` tool is unchanged.
+`spec_review` is listed only with spec on. `begin` fixes the version of one promise or agreed line (its words, its record and
+the code read for it); after comparing, `report` sends that version back with `matches`, `differs` or `unchecked`, what was
+tried and each difference. An edit to the promise or its code asks for a new review. `intent` records apart why a draft
+changed. Sova takes who is calling from the connection, so no argument says it. In work that needs the review only an
+assigned reviewer's counts; elsewhere the chat's own, or its spec writer's, speaks for the promise. The same call made again
+answers with what was saved. It is no draft evidence, promotion or landing check. The read-only `spec` tool is unchanged.
 
 ## The merge driver, once per clone
 

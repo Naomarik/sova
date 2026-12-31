@@ -34,7 +34,7 @@ Start with their opening request, then points they said mattered, then answers.
 
 **"Up to you" or "whatever you think" accepts nothing**: those go under Left to us as `delegated`; with align on, `decide` them never `accept`/`accept_all`. "Your recs" accepts the recommendations you showed.
 
-`reworded <name>` gives the chat id, uncited and cited message ids; run before and after writing, never guess ids.
+`reworded <name>` gives the chat id, uncited and cited message ids; run before and after writing, never guess ids; rewrite a line whose quote marks it says don't pair up.
 
 Write its promises; then run `first-wording <name> --write` and **show the user the list it prints, in a message before any code**, for correction. Once shown, build if told and no Needs you (a Needs you line holds only its work).
 
@@ -61,13 +61,13 @@ With End review off, skip the check and card: compare affected promises with the
 
 On, every changed promise, every agreed line and the whole journey is reviewed by someone who built, coordinated and wrote none of it. **You never review your own work, not even one line.** Sova refuses the done mark until each has a result for the version there now; "differs" and "couldn't check" are results too. The ops below are `spec_review`'s; `status` says what is missing.
 
-1. **Review.** `plan`. One group: start one worker with `review: {draft}`. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders. Sova tells them how to review; you say how to run the product.
+1. **Review.** `plan`. One group: start one worker with `review: {draft}`. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders. Sova tells them how to review; you say how to run the product. When one ends, ask `status`: work left over goes to another reviewer you start, or to a new team for it, since after a reload the old one takes no new members. What was reviewed stays.
 2. **Fix what is simple**, once all have results: a difference that only misses an agreed line, where the fix restores agreed behaviour with no trade-off, lost feature or cost. Not simple, or unsure: the card. So is changing how saved data is kept, rebuilding a page or flow, or removing something that was built. If the user asked to see differences first ("show me first"), fix nothing. Record `sent {differences, to}` (a worker, or "me"); the fixer records `result` with `fixes`. Where a choice left to us came out otherwise, mend the code or reword the promise.
 3. **Reword** each promise that still differs: it says what was built, nothing about the difference.
 4. **Review again.** `again`, then have a reviewer who fixed none of it `take` its work: steer one still running, else start one. Nothing found now needs an edit: a new difference goes to the user, a new choice in the reply. An edit you make anyway needs one more short review.
 5. **`write_open`**, your notes, then the mark (§4).
 
-No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done.
+No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done. Don't suggest turning End review off as a way round.
 
 ## 4. Differences
 

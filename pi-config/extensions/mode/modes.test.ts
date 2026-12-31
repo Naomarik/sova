@@ -561,7 +561,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	const words = short.split(/\s+/).length;
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
-	assert.match(writing, /With spec on, use `spec_review` \(only then\): `begin` per §id before comparing; report `unchanged`, `updated`, `stale` or `disagreement`/);
+	assert.match(writing, /With spec on, use `spec_review` \(only then\): `begin` per §id and `draft`, compare, then `report`: `matches`, `differs` or `unchecked`\./);
 	assert.match(writing, /Update only approved changes or card differences\. Stale\? Ask before rewriting\. Falls short of agreed behavior\? Surface it for decision, never silently weaken the promise\./);
 	assert.ok(procedureWords <= 1290, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
 	// A decision rewrites the promise it changes where it lives (§tools.spec/rewrite-in-place); with the kept check
@@ -853,14 +853,14 @@ test("the agreed list's paragraph: once, right after the spec block, in the prom
 		assert.match(text, /^Before code for a behavior change, or before checking or finishing work that has an agreed list, read `\$core\/\.\.\/AGREED\.md`/, `${what}: the read instruction covers checking or finishing work with a list`);
 	assert.match(SPEC_AGREED_PARAGRAPH, /A small change is one line\./);
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /A small change is one line\./, "the off paragraph keeps the agreed-list steps including the small-change line");
-	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH_OFF, /With End review on|have the result checked against the list/);
+	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH_OFF, /With End review on|have it checked by reviewers/);
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /End review is off: do not run an end check or show a differences card; compare affected promises with the code through `spec_review` instead\./);
 	for (const [what, text] of [["on", SPEC_AGREED_PARAGRAPH], ["off", SPEC_AGREED_PARAGRAPH_OFF]] as const) {
 		assert.match(text, /never build a workaround and call it met\./, `${what}: both the workaround and calling it met are ruled out`);
 		assert.match(text, /A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither\./, `${what}: a draft begun without a list gets no list or check`);
 	}
-	assert.match(SPEC_AGREED_PARAGRAPH, /before calling the work done, showing the user each difference/);
-	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, recheck, and say what changed back\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /before calling the work done have it checked by reviewers who built none of it, one for a small change too, never yourself, and show the user each difference\./);
+	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, have those reviewed again, and say what changed back\./);
 	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card/);
 	const count = (text: string | undefined) => (text ?? "").split(SPEC_AGREED_PARAGRAPH).length - 1;
 	const spec = buildMinorPrompt("spec");

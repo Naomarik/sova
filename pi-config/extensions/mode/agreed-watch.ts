@@ -37,7 +37,7 @@ export interface AgreedState {
 	unbriefed?: true;
 	/** Who it is, for the rules and the report file a list written after its start brings. Older state files also
 	 *  carried a shared `reportsDir`; reports now live beside each draft (drafts[*].report), so it is ignored. */
-	worker?: { name: string; writes: boolean; teamAsk?: boolean; coordinator?: boolean; reportsDir?: string };
+	worker?: { name: string; writes: boolean; teamAsk?: boolean; coordinator?: boolean; review?: { duty: "alone" | "reviewer" | "last" | "coordinator"; draft: string }; reportsDir?: string };
 	/** The rules as an instruction brought them (it started with no list, so its system prompt has none): given again after a compaction. */
 	rules?: string;
 	drafts: Record<string, DraftHad>;
@@ -168,9 +168,10 @@ export class AgreedWatch {
 			writeJson(toldFile(file), told);
 		}
 		if (!parts.length) return undefined;
+		const review = state.worker?.review;
 		const head = again
-			? `[agreed list] Your history was compacted. This is what you build against, whole, ${asOf(at)}:`
-			: `[agreed list] What you build against changed while you worked. Each text below is whole, ${asOf(at)}. Check the work you have done against it; where it can't be met, stop that part and ask.`;
+			? `[agreed list] Your history was compacted. ${review ? "This is the list the work is reviewed against" : "This is what you build against"}, whole, ${asOf(at)}${review && review.duty !== "coordinator" ? ". Your work itself: call spec_review {\"op\": \"take\"} again, which says what already has a result" : ""}:`
+			: `[agreed list] What ${review ? "the work is reviewed" : "you build"} against changed while you worked. Each text below is whole, ${asOf(at)}. ${review ? "Go by it from here on; what it changes is reviewed again." : "Check the work you have done against it; where it can't be met, stop that part and ask."}`;
 		return [head, ...parts, ...(again && state.rules ? [state.rules] : [])].join("\n\n");
 	}
 

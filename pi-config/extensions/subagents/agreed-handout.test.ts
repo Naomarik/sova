@@ -105,7 +105,7 @@ test("agreed hand-out: a list written after the start brings the rules and a rep
 	put(path.join(t.dirOf("feature-x"), "agreed.md"), LIST);
 	const first = steerHandout(began, "Build §a.b/c");
 	assert.equal(first.state.drafts["feature-x"]!.report, path.join(t.reportsOf("feature-x"), "builder.md"), "each report is beside its own draft");
-	for (const rule of [/An agreed line outranks your brief/, /Stop that part and ask/, /`Stopped: A<n>`/, /feature-x\/reports\/builder\.md/]) assert.match(first.text!, rule);
+	for (const rule of [/An agreed line outranks your brief/, /Stop that part and ask/, /a result `stopped` with your `question`/, /feature-x\/reports\/builder\.md/]) assert.match(first.text!, rule);
 	const more = steerHandout(first.state, "And §a.b/cd");
 	assert.ok(more.text!.includes(CD) && !/Working to it|builder/.test(more.text!), "said once");
 	put(path.join(t.dirOf("feature-y"), "agreed.md"), LIST);
@@ -165,13 +165,20 @@ test("agreed hand-out: each worker its own report file beside the draft; the coo
 		assert.match(text, /Whatever your brief asks for in it, the report keeps one heading per promise you worked on, `## §id`, and has what the brief asks for as well/, who);
 		assert.match(text, /If your brief names another file for your report, use that file\./, `${who}: the file is still the brief's`);
 		assert.doesNotMatch(text, /instead/, `${who}: nothing takes the headings' place`);
-		assert.match(text, /only the end check's `check\.md` takes the form its brief gives/, `${who}: the final check has its own file and form`);
+		assert.doesNotMatch(text, /\*\*Met\*\*|\*\*Part\*\*|Stopped:/, `${who}: no status is written for Sova to read`);
 	}
 	assert.match(divided.standing, /\*\*Never ask for a report in another form\.\*\*.*every report keeps one `## §id` heading per promise/, "nor does a coordinator's brief ask for another");
-	assert.match(start(t, "x", { teamAsk: true }).standing, /Ask with `team_ask`, in a question that opens `Stopped: A<n>` or `Stopped: §id`\./);
-	assert.match(divided.standing, /Ask the chat with `team_ask`, in a question that opens `Stopped: A<n>` or `Stopped: §id`\./, "the coordinator's own question opens the same way");
-	assert.match(divided.standing, /pass it to the chat with `team_ask` as the member put it, keeping that opening/, "and a member's keeps its opening on the way");
-	assert.match(reader.standing, /`Stopped: A<n>` or `Stopped: §id`/, "with no such tool it ends its turn");
+	const asks = /Record it first: a result `stopped` with your `question`.*\(`"id": "A3"`\) when no promise covers it/;
+	assert.match(start(t, "x", { teamAsk: true }).standing, asks);
+	assert.match(start(t, "x", { teamAsk: true }).standing, /Then ask the same with `team_ask`\./);
+	assert.match(reader.standing, asks);
+	assert.match(reader.standing, /Then ask the same by ending your turn with an answer\./, "with no such tool it ends its turn");
+	assert.match(divided.standing, /Ask the chat with `team_ask`\./);
+	assert.match(divided.standing, /pass it to the chat with `team_ask` as the member put it/);
+	// What it finished is a recorded fact; the coordinator builds nothing, so it has none, and records what nobody can take.
+	for (const h of [start(t, "x"), reader]) assert.match(h.standing, /\*\*Record what you finished\*\*.*`met`, `partly`, `not-met` or `stopped`.*say which in `part`/);
+	assert.doesNotMatch(divided.standing, /Record what you finished/);
+	assert.match(divided.standing, /`spec_review \{"op": "nobody", "id": "§a\.b\/c", "why": "…"\}`/);
 });
 
 test("agreed hand-out: an old worker state with one shared reportsDir is still read safely; new reports still go beside the draft", () => {
@@ -217,6 +224,48 @@ test("agreed hand-out: a resumed worker and a successor start with what it was g
 	const successor = start(t, "Continue the work.", { name: "builder-2" }, { prior: first.state });
 	assert.ok(successor.brief!.includes(now) && !successor.brief!.includes(CD));
 	assert.equal(successor.state.drafts["feature-x"]!.report, path.join(t.reportsOf("feature-x"), "builder-2.md"), "a successor starts its own beside the draft");
+});
+
+/** Every spec_review call a text spells, as JSON. */
+const calls = (text: string) => [...text.matchAll(/`spec_review (\{.*?\})`/g)].map((m) => JSON.parse(m[1]!) as Record<string, unknown>);
+
+test("agreed hand-out: a reviewer has the list and the titles, its own rules in place of a builder's, no report file, and no promise from any message", () => {
+	const t = tree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C}\n${CD}` } }, "feature-y": { list: LIST, claims: { "a/z.md": "## §a.z/q — Q\n\nWords of q.\n" } } });
+	for (const duty of ["alone", "reviewer", "last"] as const) {
+		const h = start(t, "Review §a.b/c.", { review: { duty, draft: "feature-x" } });
+		assert.ok(h.standing.includes(LIST) && h.standing.includes("§a.b/cd — The longer one") && !h.standing.includes("feature-y"), `${duty}: the draft it reviews, and no other`);
+		assert.equal(h.brief, undefined, `${duty}: its promises come with the work it takes`);
+		assert.equal(h.state.drafts["feature-x"]!.report, undefined);
+		assert.equal(fs.existsSync(t.reportsOf("feature-x")), false, "and no file is made");
+		for (const rule of [/## Reviewing it/, /\*\*You change nothing\*\*/, /`matches`:/, /`differs`:/, /`unchecked`:/, /Rewording settles no difference from an agreed line; the line's own review says `differs`/, /make the same call again/]) assert.match(h.standing, rule, duty);
+		assert.doesNotMatch(h.standing, /Record what you finished|Keep your own report|Stop that part and ask|Working to it/, `${duty}: none of a builder's`);
+		assert.deepEqual(calls(h.standing).map((c) => c.op), ["take", "begin", "report"], `${duty}: only a reviewer's ops`);
+		assert.equal(/\*\*The last part\*\*/.test(h.standing), duty !== "reviewer");
+		const steered = steerHandout({ ...h.state, unbriefed: true }, "Your brief: §a.b/c, and it runs on port 1.");
+		assert.equal(steered.text, undefined, "nor with a brief that names one");
+		assert.equal(steered.state.unbriefed, undefined);
+	}
+	const lead = start(t, "Run it.", { coordinator: true, review: { duty: "coordinator", draft: "feature-x" } });
+	assert.ok(lead.brief!.includes(C) && lead.brief!.includes(CD) && !lead.brief!.includes("Words of q."), "its coordinator has all of the draft's promises, to place the lines");
+	assert.match(lead.standing, /## Running this review/);
+	assert.deepEqual(calls(lead.standing).map((c) => c.op), ["status", "settle", "release"]);
+	assert.doesNotMatch(lead.standing, /Dividing the promises|Record what you finished/);
+});
+
+test("agreed watch: a reviewer is told of a changed list, never of a promise, and after a compaction where its work is", () => {
+	const t = one();
+	const file = path.join(t.root, "state/r.json");
+	let clock = 1_000;
+	writeAgreedState(file, start(t, "x", { review: { duty: "reviewer", draft: "feature-x" } }, { now: clock }).state, true);
+	const watch = new AgreedWatch(() => file, () => ++clock);
+	put(t.claims("feature-x", "a/b.md"), C.replace("Words", "New words"));
+	assert.equal(watch.note(), undefined);
+	put(path.join(t.dirOf("feature-x"), "agreed.md"), `${LIST}- A3. You said (ab0114b6): "round"\n`);
+	assert.match(watch.note()!, /What the work is reviewed against changed.*A3\./s);
+	watch.rearm();
+	const again = watch.note()!;
+	assert.match(again, /call spec_review \{"op": "take"\} again/);
+	assert.ok(!again.includes("New words"));
 });
 
 test("agreed watch: each change once with the new words whole, a change back too, never the worker's own edit; all again after a compaction", () => {

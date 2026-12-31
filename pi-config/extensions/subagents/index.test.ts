@@ -5440,7 +5440,7 @@ test("agreed hand-out: every spec worker's way in: a spawn, a team at its start,
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "Build §a.b/c" }] });
 		const [coordinator, dev, monitor] = ["coordinator", "dev", "monitor"].map((role) => h.workers.find((w: any) => w.name === role));
 		assert.ok(coordinator.afterTask.includes(C) && coordinator.afterTask.includes(CD), "the coordinator gets every promise");
-		assert.match(dev.systemPrompt, /Ask with `team_ask`/);
+		assert.match(dev.systemPrompt, /Then ask the same with `team_ask`/);
 		await h.ask(coordinator.id, { type: "steer", to: "dev", message: "Build §a.b/c" });
 		assert.ok(dev.lastSteer.message.includes(C) && !dev.lastSteer.message.includes(CD), "a member's come with its brief");
 		assert.deepEqual([(monitor.systemPrompt ?? "").includes("agreed-list"), monitor.afterTask], [false, undefined], "the monitor gets nothing");
@@ -5532,7 +5532,7 @@ test("agreed hand-out: a list written after a worker started, or while a member 
 		const answer = (await h.call("agent_steer", { id: solo.id, message: "Now §a.b/c" })).content[0].text;
 		assert.ok(solo.lastSteer.message.includes(LIST) && solo.lastSteer.message.includes(C) && !solo.lastSteer.message.includes(CD));
 		assert.match(answer, /2 agreed lines and 1 promise/);
-		assert.match(solo.lastSteer.message, /`Stopped: A<n>`/, "with the rules, in its own form");
+		assert.match(solo.lastSteer.message, /a result `stopped` with your `question`/, "with the rules, in its own form");
 		const reportsOf = () => fs.readdirSync(path.join(t.dirOf("feature-x"), "reports"));
 		assert.deepEqual(reportsOf(), ["solo.md"]);
 		const steer = namedMember.steer;
@@ -5542,7 +5542,7 @@ test("agreed hand-out: a list written after a worker started, or while a member 
 		namedMember.steer = steer;
 		await h.ask(coordinator.id, { type: "steer", to: "named", message: "Your brief: §a.b/cd" });
 		assert.ok(namedMember.lastSteer.message.includes(LIST) && namedMember.lastSteer.message.includes(CD) && !namedMember.lastSteer.message.includes(C));
-		assert.match(namedMember.lastSteer.message, /Ask with `team_ask`/);
+		assert.match(namedMember.lastSteer.message, /Then ask the same with `team_ask`/);
 		await h.ask(coordinator.id, { type: "steer", to: "plain", message: "Your brief: build it" });
 		assert.ok([LIST, C, CD].every((text) => plain.lastSteer.message.includes(text)), "a brief that names none brings them all");
 	} finally { await h.cleanup(); }

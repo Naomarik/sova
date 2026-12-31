@@ -13,7 +13,8 @@
     "general.agent-cpu \u00d7 merge-queue: a step's place is fixed as it starts (its program runs in a scope or plainly to its end): the step running across a save is the before of the queue's next step, proven above",
     "general.worker-priority \u00d7 workers: the hook is read at each worker's start and each tool command (pi-config's workerNice, the sandbox prefix): nothing keeps a copy across a save",
     "general.end-review \u00d7 open-chats: the chat's next prompt and hand-over read the switch afresh through endReviewOn; nothing keeps a copy across a save",
-    "general.end-review \u00d7 open-chats: the done mark reads the switch afresh through endReviewOn; nothing keeps a copy across a save"
+    "general.end-review \u00d7 open-chats: the done mark reads the switch afresh through endReviewOn; nothing keeps a copy across a save",
+    "general.end-review \u00d7 open-chats: each read of the tab asks endReviewOn afresh; nothing keeps a copy across a save"
   ],
   "models": [
     "models.providers-off \u00d7 accounts: the row is read from the policy file at each request; nothing holds it",

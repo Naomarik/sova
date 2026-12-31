@@ -80,7 +80,7 @@ export function alignOpFields(op: string, form: AlignSlimForm): string {
 const OP_RULES: Record<string, (form: AlignSlimForm) => string> = {
 	change_request: () =>
 		'Mark this run as a change request: the user\'s latest prompt is one the align instructions say opens an alignment. Before anything else in the run; alone in its call or before its other ops. Touches no alignment. Never for a prompt that opens none. note: optional, what was asked, in a few words.',
-	create: (f) => `Start a new alignment (al_N). title: short name of the concern, e.g. "API rate limiting"; summary: one line, what the concern is about.${f.visual ? " visual: the alignment's own drawing, under its summary." : ""}`,
+	create: (f) => `Start a new alignment (al_N). title: short name of the concern, e.g. "API rate limiting"; summary: one line, what the concern is about. differences: only on a card of differences from what the user agreed (AGREED.md section 4), the spec draft's name; every question then names its promise in spec. It can't be added or taken off later.${f.visual ? " visual: the alignment's own drawing, under its summary." : ""}`,
 	import: () =>
 		`Start a new alignment from a JSON file a planning worker wrote. Never retype its content. path: the file's absolute path (the worker writes it outside the repo); a regular file up to ${ALIGN_FILE_MAX_BYTES / 1024} KB holding exactly the alignment file shape the Delegate block quotes. Unknown keys are rejected. Refused in a remote session (tools on a target): there, use create with the file's fields.`,
 	add: () => "Append items to the alignment; they get the next free ids. Give at least one list.",
@@ -97,7 +97,9 @@ const OP_RULES: Record<string, (form: AlignSlimForm) => string> = {
 	drop_question: () => "Withdraw one question that no longer applies; reason: why it no longer applies.",
 	drop_alignment: () => "Abandon the whole alignment; reason: why it is abandoned.",
 	status: () =>
-		'Move the alignment\'s lifecycle. to: "implementing" when you start building, never while a question is open (each decided, accepted or dropped first, possibly earlier in this call); "done" when the work is finished and verified; "open" to reopen a done or dropped alignment.',
+		'Move the alignment\'s lifecycle. to: "implementing" when you start building, never while a question is open (each decided, accepted or dropped first, possibly earlier in this call), except on a card of differences, for the answers the user goes ahead with; "done" when the work is finished and verified; "open" to reopen a done or dropped alignment.',
+	fix: () =>
+		'On a card of differences only: how far the change an answer asked for got. step: "sent" when it goes back (worker: who has it, if known); "fixed" once built (worker: who fixed it); then, in a later call, what the second check found, "matches" or "differs" (worker: who checked, never the fixer). worker is a name, not an id. It belongs to the question\'s current answer; reopen clears it.',
 	exempt: () => "Record that the user's request needs no alignment (a trivial or mechanical change); reason: why. Must be the only op in its call; no doc.",
 	get: () => "Return the alignment as markdown (every open one when there is no doc).",
 	review: () =>

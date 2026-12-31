@@ -252,14 +252,23 @@ export interface SpecHarness {
   close(o: Opened): Promise<void>;
 }
 
-/** Register the server + Chrome hooks for the calling test file and return its harness. */
-export function specHarness(): SpecHarness {
+/** A test file's own world instead of the shared fixture: what it writes before the server boots, and the project
+    folders to register once it answers. */
+export interface OwnFixture {
+  env?: Record<string, string>;
+  write(dirs: { scratch: string; agentDir: string; work: string }): Promise<{ projects: { root: string; name: string }[] }>;
+}
+
+/** Register the server + Chrome hooks for the calling test file and return its harness. With `own`, `h.fx` is unset. */
+export function specHarness(own?: OwnFixture): SpecHarness {
   const h = {} as SpecHarness;
   before(async () => {
+    let projects: { root: string; name: string }[] = [];
     h.s = await startHermeticServer({
-      env: { SOVA_DIST: APP },
+      env: { SOVA_DIST: APP, ...own?.env },
       prepare: async (dirs) => {
-        h.fx = await writeFixture(dirs);
+        if (own) ({ projects } = await own.write(dirs));
+        else h.fx = await writeFixture(dirs);
       },
     });
     const json = async (method: string, path: string, body?: unknown) => {
@@ -272,6 +281,11 @@ export function specHarness(): SpecHarness {
       assert.ok(r.ok, `${method} ${path}: ${r.status} ${text}`);
       return JSON.parse(text);
     };
+    if (own) {
+      for (const p of projects) await json("POST", "/api/projects", { root: p.root, name: p.name, origin: "folder" });
+      h.browser = await launchTourBrowser();
+      return;
+    }
     const shop = await json("POST", "/api/projects", { root: h.fx.roots.shop, name: "Shop", origin: "folder" });
     const billing = await json("POST", "/api/projects", { root: h.fx.roots.billing, name: "Billing", origin: "folder" });
     h.fx.projects = { shop: shop.project.id, billing: billing.project.id };
@@ -707,7 +721,8 @@ export async function noSideScroll(page: Page): Promise<void> {
   assert.deepEqual(r.over, [], "nothing in the pane reaches past the window");
 }
 
-/** Every visible control in the Spec tab is at least the app's tap minimum tall. */
+/** Every visible control in the Spec tab can be pressed over at least the app's tap minimum in height: the area that
+    answers a press is measured, not the box, since a row's button covers its whole head. */
 export async function controlsTall(page: Page, what: string): Promise<void> {
   const r = await page.evaluate(() => {
     const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tap-min"));
@@ -716,13 +731,18 @@ export async function controlsTall(page: Page, what: string): Promise<void> {
     for (const el of document.querySelectorAll<HTMLElement>("#session-tabpanel :is(button, a[href], select, input)")) {
       if (!el.getClientRects().length) continue;
       n++;
-      const h = el.getBoundingClientRect().height;
-      if (h < min - 0.5) short.push(`${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40) ?? el.tagName}: ${Math.round(h)}px`);
+      el.scrollIntoView({ block: "center" });
+      const b = el.getBoundingClientRect(), x = b.left + Math.min(b.width / 2, 24), mid = b.top + b.height / 2;
+      const mine = (y: number) => { const hit = document.elementFromPoint(x, y); return !!hit && el.contains(hit); };
+      let top = mid, bottom = mid;
+      while (mid - top < min && mine(top - 1)) top--;
+      while (bottom - mid < min && mine(bottom + 1)) bottom++;
+      if (bottom - top < min - 1.5) short.push(`${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 40) ?? el.tagName}: ${Math.round(bottom - top)}px`);
     }
     return { min, short, n };
   });
   assert.ok(r.n > 0, `${what}: controls found`);
-  assert.deepEqual(r.short, [], `${what}: every control at least ${r.min}px tall`);
+  assert.deepEqual(r.short, [], `${what}: every control at least ${r.min}px tall to press`);
 }
 
 /** The append a later turn makes to a saved session file: new entries chained onto the branch's leaf. */
@@ -745,5 +765,5 @@ export function appendSession(path: string, entries: Entry[]): void {
   writeFileSync(path, current.join("\n") + "\n" + lines.join("\n") + "\n");
 }
 
-export { wholeAnswer, partialAnswer, whereAnswer, user, call, result, stateEntry, T, C, P, T0 as NOW };
+export { wholeAnswer, partialAnswer, whereAnswer, user, assistant, call, result, stateEntry, complete, sessionText, write, repo, git, gitIdentity, MANIFEST, SPEC_HISTORY, WORKER_MARK, T, C, P, T0 as NOW };
 export type { Entry };

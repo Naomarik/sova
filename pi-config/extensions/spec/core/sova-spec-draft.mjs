@@ -47,12 +47,12 @@ import { realpathSync, existsSync, mkdtempSync, writeFileSync, rmSync, readdirSy
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
-import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, promisesBetween, promisesIn, readAgreed } from "./agreed.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, readAgreed, rewordedPromises } from "./agreed.mjs";
 import { uncommittedEntries } from "./porcelain.mjs";
 import { repliesOf, repliesOfSections } from "./replies.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
 import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
-import { decisionTextProblem, decisionsOf, decisionsProblem } from "./fields.mjs";
+import { decisionTextProblem, decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
 
@@ -1184,43 +1184,9 @@ function listToShow(dir) {
   return a.state === "none" ? {} : { agreed: a.state === "ok" ? { state: "ok", show: SHOW_LIST, text: a.text } : { state: "unreadable", message: `The agreed list can't be read: ${a.why}.` } };
 }
 
-// Each promise the draft or its first wording changes from the draft's base, against that first wording.
-function rewordedPromises(dir, saved) {
-  const { sides: [b, p, f], problems } = promisesIn([join(dir, "base"), join(dir, "spec"), ...(saved ? [join(dir, FIRST_WORDING_DIR)] : [])]);
-  const rows = new Map(promisesBetween(b, p, problems).map((x) => [x.id, x]));
-  // By its words; only a promise with none anywhere goes by its record.
-  const has = (s, id) => s.text.has(id) || (s.rec.has(id) && ![b, p, f].some((x) => x?.text.has(id))), txt = (s, id) => s.text.get(id) ?? "";
-  const recordMoved = (id) => f.rec.has(id) && f.rec.get(id).h !== b.rec.get(id)?.h;
-  // What the first wording itself changed from the base, read in the files it kept.
-  const wordsMoved = (id) => (f.text.has(id) || f.files.has(b.at.get(id)?.file)) && txt(f, id) !== txt(b, id);
-  if (f) for (const id of new Set([...f.text.keys(), ...f.rec.keys(), ...b.text.keys()])) if (!rows.has(id) && (wordsMoved(id) || recordMoved(id))) {
-    const at = f.at.get(id) ?? b.at.get(id);
-    rows.set(id, { id, title: headingTitle(txt(f, id) || txt(b, id)), file: at?.file ?? f.rec.get(id).file });
-  }
-  const promises = [...rows.values()].map(({ id, title, file }) => {
-    const row = { id, title, file }, now = txt(p, id), base = txt(b, id);
-    if (!f) return { ...row, state: "unknown" };
-    const decisions = decisionsSince(f.raw.get(id) ?? b.raw.get(id), p.raw.get(id));
-    const out = (state, from, to, why) => ({ ...row, state, ...(why ? { why } : {}), diff: proseDiff(from, to), ...(decisions.length ? { decisions } : {}) });
-    const kept = f.files.has(file), first = txt(f, id), changedFirst = has(f, id) ? first !== base || recordMoved(id) : kept && has(b, id);
-    if (!has(p, id)) {
-      if (has(f, id)) return out("removed", first, "");
-      return kept ? out("same", "", "") : out("unknown", base, "", "the draft deletes it, and its file isn't in the first wording: whether it was deleted before or after that was saved can't be told");
-    }
-    if (changedFirst) return first === now ? out("same", now, now) : out("reworded", first, now);
-    // In no first wording as a change. Its record alone changed since: it reads as it did then.
-    return now === base ? out("same", now, now) : out("added", base, now);
-  });
-  return { promises, problems };
-}
 const proseDiff = (from, to) => {
   const [a, b] = [from, to].map((t) => t.replace(/\n$/, ""));
   return a === b ? [] : !a ? b.split("\n").map((l) => `+ ${l}`) : !b ? a.split("\n").map((l) => `- ${l}`) : lineDiff(a, b);
-};
-const headingTitle = (text) => text.split("\n", 1)[0].replace(/^#+\s+\S+\s*(?:[—–:-]+\s*)?/, "").trim();
-const decisionsSince = (was, now) => {
-  const had = new Set((decisionsOf(was).decisions ?? []).map((d) => d.id));
-  return (decisionsOf(now).decisions ?? []).filter((d) => !had.has(d.id));
 };
 async function cmdReworded(root, o) {
   await loadDraft(root, o.name);
@@ -1230,7 +1196,8 @@ async function cmdReworded(root, o) {
   let saved = false, message = "No first wording was saved for this draft, so what was reworded since can't be told.";
   if (st) try { if (!st.isDirectory()) throw new Error("it is not a folder"); saved = (await readdir(at)).length > 0; message = saved ? null : "The first wording holds no file, so what was reworded since can't be told."; }
     catch (e) { message = `The first wording can't be read (${e.code ?? e.message}), so what was reworded since can't be told.`; }
-  const { promises, problems } = rewordedPromises(dir, saved), counts = {}, replies = agreedReplies(dir);
+  const { promises: compared, problems } = rewordedPromises(dir, saved), counts = {}, replies = agreedReplies(dir);
+  const promises = compared.map(({ from, to, decisions, ...p }) => ({ ...p, ...(from === undefined ? {} : { diff: proseDiff(from, to) }), ...(decisions ? { decisions } : {}) }));
   for (const p of promises) counts[p.state] = (counts[p.state] ?? 0) + 1;
   return { exit: 0, name: o.name, draft: draftRel(o.name), firstWording: saved ? "saved" : st ? "unreadable" : "none", ...(message ? { message } : {}), counts, promises,
     ...(problems.length ? { problems } : {}), findings: replies.findings, agreed: replies.agreed };

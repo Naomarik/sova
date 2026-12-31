@@ -308,6 +308,20 @@ A question may also
 link to the findings it rests on (`basedOn`: `fN` ids) and the approach steps its
 answer shapes (`shapes`: `aN` ids); absent means none, as on every older document. Ids are never
 reused, so "q3" means one question for the document's life.
+The card of differences spec mode shows at the end of a piece of work (`../spec/AGREED.md`, section 4) carries
+`differences: {draft}`, set by `create` or an import's file and never added or taken off later; Sova's Spec tab knows
+the card by it. A create or import with that card's title (`DIFFERENCES_TITLE`) and no mark is refused, and so is any
+call that leaves a live question of a marked card without a promise's whole § in `spec` (`checkDifferences`).
+Only such a card takes `fix` `{q, step, worker?}`: how far the change an answer asks for got, kept on the question as
+`fix` (`AlignFix`, the newest step). `sent` (gone back; `worker` may say who has it), `fixed` (`worker`: who fixed it),
+then `matches` or `differs` (`worker`: who checked again). It is refused on an open or dropped question, on an answer
+from before answers had ids, without a needed `worker` or with an unsafe one, for a second check in the same call as the
+fix or before one, and for a second check by the fixer. It belongs to the question's current answer: reopening or
+dropping clears it. A `done` card still takes it. After an answer on such a card, after `fixed`, `matches` and `differs` the
+result says what comes next. It is what the chat says, never proof that the named worker did it.
+Once one question on such a card is answered, `status implementing` is taken with others open, and again later (the user
+goes ahead with what they answered); `done` still needs them all. With spec on, that call or the last answer brings the
+decision records of the answers, each once, and `get` has them again (`differenceRecordsText`, `align-tool.ts`).
 
 One call applies a batch of ops to one document, atomically (one bad op fails
 the call, with the reason, and changes nothing). The schema lists the fields once;
@@ -315,7 +329,7 @@ each op checks its own: `create` (inline),
 `import` (`path`: a JSON file a planning worker wrote at an absolute path
 outside the repository, validated strictly; only a regular file up to 256 KB,
 and refused in a remote session, whose files live on the target: create inline
-there; the file takes `technical`, and with Visuals the document's and each
+there; the file takes `technical` and `differences`, and with Visuals the document's and each
 question's `visual`; with Visuals, a create or import that leaves the new
 alignment without a visual adds one line to its answer saying so), `add`, `edit` (a finding's,
 step's or technical note's `text`), `edit_question` (`spec: ""` clears the promise id; `basedOn` and `shapes`
@@ -328,7 +342,7 @@ adds one closing paragraph naming them: rewrite a step it changes, leave one
 that fits, never re-ask), `accept`
 (`qs`: the recommendation becomes the decision; never over a question already
 decided, which must be reopened first), `accept_all`, `reopen`,
-`drop_question` and `drop_alignment` (each with a `reason`), `status`
+`drop_question` and `drop_alignment` (each with a `reason`), `fix` (a card of differences only, above), `status`
 (`implementing`, `done`, back to `open`), `exempt` (alone, with a `reason`: a
 work request needs no alignment), `change_request` (the change-request mark:
 touches no document, takes an optional `note`, alone or before the call's other
@@ -798,7 +812,7 @@ independent of Delegate:
 by default (Settings → General → Spec). It stores `{ "version": 1, "on": boolean }`; a missing,
 old, unreadable or unknown-version file reads as on, and only a stored `false` turns it off. It covers
 only the end check and its differences card: on, the prompt paragraph, agreed-list hand-over and done
-mark ask for the check report (`reports/check.md`) and card as written; off, the done gate is skipped,
+mark ask for the check report (`reports/check.md`) and card as written (the mark never waits for the card's answers); off, the done gate is skipped,
 the paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and hand-over tell the chat not to run the end check or
 show a differences card and to compare affected promises through `spec_review`. The agreed list, first
 wording, worker hand-out and worker reports still run, and the off paragraph keeps its agreed-list

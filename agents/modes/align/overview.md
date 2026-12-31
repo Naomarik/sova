@@ -21,7 +21,8 @@ alignments as cards and owns its settings file.
 
 **The tool's results.** Each `align` result's `details` is `{v: 1, doc?, changes, line, exempt?}`: the touched
 alignment's whole snapshot, newest per id on the branch wins. Sova reads it for the card, the composer chip and the
-session list (`SessionSummary.align`). `align.ts` (builtins only) holds the shape, its strict check
+session list (`SessionSummary.align` and `alignOpen`; a card of differences is optional, so it is in neither, nor in the
+composer's badge: `differencesCard` says one is open, and what it holds back, §chat.alignment/session-mark). `align.ts` (builtins only) holds the shape, its strict check
 `normalizeAlignDetails` and the one fold `foldAlignments`; `server/transcript.ts` and `server/align-state.ts` import
 it, so the transcript's align row and the session list read what the extension writes with its own code. A feature
 request chat (§app.project-assistant/feature-chats) gets a Sova-served `align` (`server/feature-chat-align.ts`) built
@@ -39,6 +40,12 @@ reaches both.
   time records the decision and, only for delegation, chooses it. Never fill a missing model on reload.
   With spec on, a go-ahead offers the decision JSON for a draft, and new answers during implementation
   offer just those new decisions. The agent exports only if the project has a spec. Align never writes a spec.
+- **A change on a card of differences** (`fix`, `AlignFix`): how far the change an answer asks for got, on the question
+  itself and tied to that answer's id (`decision`), so `retireDecision` clears it and Sova's Spec tab sends one only for
+  the current answer (`server/session-spec-differences.ts`). Its change is an ordinary `edited`, so the card and
+  `shared/protocol.ts` know nothing of it. It is the chat's word, never proof that the named worker did it.
+- **A card of differences can be `implementing` with questions open** (the user's go-ahead with some answers): never read
+  that status as "nothing is open"; go by the open questions.
 - **An option's `tradeoff` is its consequence line**: one plain line on what happens if the user picks it. Sova
   sends it, with the ask and the recommendation, to the alignment card's triage (`server/align-triage.ts`,
   §app.decisions/align-triage: a stakes chip per open question, one decision per card version). Renaming the field
@@ -102,5 +109,6 @@ parse, a reader that reads a missing or malformed file as Project manager with V
 - The plan hand-off: its slice or its wording (`workerCardText`, `coordinatorCardText`, `workerCardHeldText`,
   `workerCardReferenceHeldText`, `WORKER_CARD_PARAGRAPH`, `COORDINATOR_CARD_OPENING`), the named reference on the
   discovery question, and the row's mark (`WorkerInfo.plan`, §app.subagents-pane/worker-rows).
-- With spec on too, the align call that sets an alignment implementing ends with the Agree step (`align-tool.ts`):
+- With spec on too, the align call that sets an alignment implementing ends with the Agree step (`align-tool.ts`),
+  a card of differences with words of its own (`differenceRecordsText`):
   keep it in step with [spec](../spec/overview.md).

@@ -7,7 +7,7 @@ import { lstat, open, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { SessionStateWriter, ToolCtx, ToolSpec } from "../shared/harness";
 import { draftDir, specRootFor, SpecToolRefusal } from "./spec-coding-tool";
-import { comparePromise } from "./spec-comparison";
+import { comparePromise, wordsOnly } from "./spec-comparison";
 import { readSpecHistory, saveSpecHistory, type SpecReview } from "./spec-history";
 
 /** Hash the named working files, not a commit or mtimes. Include absence for a
@@ -54,13 +54,13 @@ export async function implementationDigest(root: string, files: string[]): Promi
   return hash.digest("hex");
 }
 
-/** Caller must first resolve the same id and draft in this actor's allowed root. */
-export async function isReviewCurrent(review: SpecReview, revision: string): Promise<boolean> {
-  if (!revision || revision !== review.revision) return false;
+/** Whether the reviewed files are still what the review saw. A deleted one changed; one that can't
+ * be read says nothing. Caller must first resolve the same promise in this actor's allowed root. */
+export async function implementationStanding(review: SpecReview): Promise<"current" | "code" | "unreadable"> {
   try {
-    return await implementationDigest(review.root, review.files) === review.digest;
+    return await implementationDigest(review.root, review.files) === review.digest ? "current" : "code";
   } catch {
-    return false;
+    return "unreadable";
   }
 }
 
@@ -136,7 +136,7 @@ export function specReviewTool(writer: SessionStateWriter, enabled: (ctx: ToolCt
           throw new SpecToolRefusal("Missing or changed version. Begin again and re-check before reporting.");
         }
         signal?.throwIfAborted();
-        saveSpecHistory(writer, { ...base, kind: "review", at: Date.now(), outcome, reason, digest: ticket.digest, files: ticket.files });
+        saveSpecHistory(writer, { ...base, kind: "review", at: Date.now(), outcome, reason, digest: ticket.digest, files: ticket.files, words: wordsOnly(id, promise.after) });
       }
       return answer(outcome === "stale" ? "Saved. Ask for a decision before rewriting."
         : outcome === "disagreement" ? "Saved. Ask for a decision before rewriting, unless you have shown the user this difference." : "Saved.");

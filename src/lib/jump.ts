@@ -13,6 +13,8 @@ export const JUMP_CLASS = "entry-jumped";
     the bottom, places the row and holds it, and cancels the event to say it did. A `JumpPart` detail
     is placed and held itself, not its row, by its top when it is taller than the view. */
 export const JUMP_EVENT = "sova-jump";
+/** Dispatched on the transcript: go to its end and follow it, as Jump to Latest does. */
+export const END_EVENT = "sova-end";
 export interface JumpPart {
   part: HTMLElement;
 }
@@ -170,6 +172,15 @@ let waitingJump: (() => void) | null = null;
  */
 export function jumpWhenArrived(entryId: string, path: string | null | undefined, missing: () => void): "jumped" | "waiting" | "missing" {
   return arrive(entryId, path, missing, () => jumpToEntry(entryId, path) && "jumped");
+}
+
+/** Goes to the end of the chat, dropping a jump still waiting for older rows. False: no transcript is on screen. */
+export function jumpToEnd(path?: string | null): boolean {
+  waitingJump?.();
+  waitingJump = null;
+  const root = transcriptRoot(path);
+  root?.dispatchEvent(new CustomEvent(END_EVENT));
+  return !!root;
 }
 
 /** `jumpWhenArrived` for any landing: `land` lands, or says false when no row is there. */

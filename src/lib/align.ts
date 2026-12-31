@@ -33,12 +33,13 @@ export const liveCount = (doc: AlignDocInfo): number => doc.questions.filter((q)
 /**
  * The one go button an alignment card's foot draws, given whether the card takes answers (its
  * newest revision, in a chat that does): Go With Recommendations while a question is open; Begin
- * once none is (or there never were any) and building hasn't started; otherwise none.
+ * once none is (or there never were any) and building hasn't started; otherwise none. A card of
+ * differences never has Begin: with every question answered the chat acts on the answers by itself.
  */
 export function footGo(doc: AlignDocInfo, answering: boolean): "recommendations" | "begin" | null {
   if (!answering || !isOpenDoc(doc)) return null;
   if (openCount(doc) > 0) return "recommendations";
-  return doc.phase === "open" ? "begin" : null;
+  return doc.phase === "open" && !doc.differences ? "begin" : null;
 }
 
 /** An option's letter, "a" for the first: the user answers "q3 option a" as "3a". Past z, its number. */
@@ -83,6 +84,10 @@ export const QUESTION_CHIP: Record<AlignQuestionState, AlignChip> = {
   decided: { tone: "success", label: "Decided" },
   dropped: { label: "Dropped" },
 };
+
+/** A question's chip. On a card of differences, which may be answered or left, an open one carries no warning colour. */
+export const questionChip = (state: AlignQuestionState, calm?: boolean): AlignChip =>
+  calm && state === "open" ? { label: QUESTION_CHIP.open.label } : QUESTION_CHIP[state];
 
 /** "2 of 7 open" · "No questions yet" · "All 3 decided". */
 export function openLabel(doc: AlignDocInfo): string {

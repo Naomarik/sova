@@ -81,6 +81,7 @@
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }
+.align-doc-optional { font-size: var(--fs-caption); font-weight: var(--fw-regular); color: var(--color-ink-muted); }
 .align-doc-meta { margin: 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
 .align-doc-summary { margin: 0; color: var(--color-ink); }
 .align-doc-dropped { margin: 0; color: var(--color-ink); }

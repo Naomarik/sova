@@ -92,23 +92,29 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    naming in a few words any reason a worker's report gave for building a difference differently so the user can
    still prefer the built way. The prompt paragraph (`SPEC_AGREED_PARAGRAPH`, 162 words, cap 180) says after the
    check, fix simple differences, recheck, and say what changed back; it keeps "never build a workaround and call it met"
-   and that a draft begun without a list finishes as it began, with no list or check. The chat waits while any card question is unanswered, until every question is
-   answered, the user explicitly says to go ahead with what they answered (the rest stay open), or the user asks
-   to land or lands; Sova never holds the mark, readiness or Land for card answers. On this card a bare go-ahead
-   accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to
-   accept them all. The procedure's three-row table
-   covers all answered (reconcile all), go ahead with these (apply answered ones; each left-open promise says what
-   was built, then the fixed sentence) and land while the card is open (apply no answer and no other promise change;
-   each open difference's promise says what was built, then the fixed sentence, word for word; say answers were not
-   applied; keep the card open; mark done with `checked; N differences not settled` (1: `checked; 1 difference not
-   settled`), N counting every open difference including answered-but-not-applied). The fixed sentence is `It was agreed that <what was agreed>; this
+   and that a draft begun without a list finishes as it began, with no list or check. The chat marks the branch done in the
+   reply that shows the differences (the card, or with align off the reply itself): each differing promise first says what was built, then the fixed sentence, and the mark's
+   line is `checked; N differences not settled` (1: `checked; 1 difference not settled`), N counting every difference not
+   settled, answered-but-not-applied ones included. The card stays open and is optional: Sova never holds the mark,
+   readiness or Land for card answers. The chat acts on the answers only once the card is finished: every question
+   answered, or the user says to go ahead with what they answered; until then it changes no promise and sends no fix,
+   before or after a landing. On this card a bare go-ahead accepts nothing: it means go ahead with what was answered.
+   Never accept_all here unless the user says to accept them all. Land answers nothing. The procedure's three-row table
+   covers accept (the promise says only what was built, with the decision and the agreed-list line), change (back to a
+   worker, briefed with the agreed line; the promise keeps what was built and the fixed sentence until someone other
+   than the fixer has checked again, updated `reports/check.md` and found that it matches; one that still differs is a
+   new question) and left open (as marked). The chat records each change on the card with align's `fix` op (`sent`,
+   `fixed`, then in a later call `matches` or `differs`; `mode/README.md`), which is all the Spec tab has to go by; with
+   align off the same rules hold and nothing records it. Then it marks done again with the new count. While the branch's
+   landing is queued or checking it changes no promise, since the approval pins the drafts; after a landing answers are
+   follow-up work, on the same branch while its folder is there, else on a new one, and a change of words alone takes no
+   mark. The fixed sentence is `It was agreed that <what was agreed>; this
    is not settled yet.` with `<what was agreed>` one sentence; `core/open-difference.mjs` matches only that exact
    pattern word for word, even hard-wrapped at single line breaks or inside a list item (never across a blank line,
    and never ordinary words like unanswered or unsettled), and an agreed stamp stays, shown older than the text
    only when it is there. The fixed sentence is only for an agreed line (`You said` or `You accepted`); a change to
    a choice left to us (`Left to us`) is not an agreed line and belongs under **Choices made**, not as a question on
-   the card. Answers
-   given before an explicit go-ahead are applied; a change is fixed and rechecked by someone other than the fixer.
+   the card.
    All of this is governed by the normal per-computer **End review** setting (`end-review.json`,
    `mode/end-review.ts`, on by default): off, the done gate is skipped, the prompt paragraph
    (`SPEC_AGREED_PARAGRAPH_OFF`) and the hand-over say not to run the end check or show a differences card, and the
@@ -134,6 +140,8 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
    and, for records with no code, records doc-only evidence and promotes them when promote's plan is
    clean), before any code. The build updates the same records. `promote` notes `agreed-kept-on-change` when a later
    change edits an agreed record's numbers or backticked tokens and keeps the old `agreed`.
+   A card of differences gets other words (`differenceRecordsText`), once every question is answered or on a go-ahead with
+   some open: record each answer once, when its promise gets its settled words, not before any code.
 5a. **Where the go-ahead is.** `spec-agree.ts`: before each tool call of a session that is not a worker,
    Sova's mode engine sets `SPEC_AGREE_SOURCE` to `pi-session:<session id>#<entry id>` of the latest user
    message while spec is on (and clears it while off), so the bash tool's `agree` records it as

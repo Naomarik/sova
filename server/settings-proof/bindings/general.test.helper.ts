@@ -719,6 +719,12 @@ const GENERAL_SETTINGS = {
           expect: (v: boolean) => v,
           opened: { none: "the done mark reads the switch afresh through endReviewOn; nothing keeps a copy across a save" },
         },
+        {
+          seam: "server/session-spec.ts liveSessionSpec.endReview (endReviewOn()): whether the Spec tab says an owed end check is not on record yet, or that none is needed",
+          observe: async () => (await import("../../session-spec")).liveSessionSpec.endReview(),
+          expect: (v: boolean) => v,
+          opened: { none: "each read of the tab asks endReviewOn afresh; nothing keeps a copy across a save" },
+        },
       ],
     },
   },

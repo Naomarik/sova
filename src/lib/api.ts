@@ -143,7 +143,7 @@ import { MAX_USAGE_SESSIONS, type PricesInfo, type UsageCosts, type UsageSession
 import type { ProjectRuntimeView, VerbsChatOpened, VerbsChatStatus } from "../../shared/project-runtime";
 import type { ArchiveCopies, ProjectIconInfo, ProjectList, ProjectRegistered, ProjectSummary } from "../../shared/projects";
 import type { SpecDetailAnswer, SpecMetric, SpecView } from "../../shared/spec-view";
-import type { SessionSpecDetail, SessionSpecView } from "../../shared/session-spec";
+import type { SessionSpecDetail, SessionSpecView, SpecPart, SpecPartName } from "../../shared/session-spec";
 import type { CodingStartInput, CodingStartResult, ItemCodeInput, ItemCodeResult, ItemSendInput, ItemSendResult, ProjectOverseerInfo, ProjectOverseerPatch, ProjectWorktrees } from "../../shared/project-overseer";
 import type { HostBrowserAccessChange, HostBrowserAccessResult, HostRename, HostRenameResult, MeshDetails } from "../../shared/mesh-details";
 import type { MeshResync, ResyncJob, ResyncStart } from "../../shared/mesh-resync";
@@ -1797,6 +1797,9 @@ export const getSessionSpec = (path: string, signal: AbortSignal) =>
   request<SessionSpecView>(sessionSpecPath(path), { cache: "no-store", signal });
 export const getSessionSpecDetail = (path: string, key: string, signal: AbortSignal) =>
   request<SessionSpecDetail>(`${sessionSpecPath(path)}&detail=${encodeURIComponent(key)}`, { cache: "no-store", signal });
+/** One part of a piece of work, whole: asked for only once it is opened. */
+export const getSessionSpecPart = (path: string, ask: { part: SpecPartName; work: string; report?: string }, signal: AbortSignal) =>
+  request<SpecPart>(`${sessionSpecPath(path)}&part=${ask.part}&work=${encodeURIComponent(ask.work)}${ask.report ? `&report=${encodeURIComponent(ask.report)}` : ""}`, { cache: "no-store", signal });
 /** Files people sent the project (§app.organizations/files-card). */
 export const getProjectFiles = (projectId: string) => request<ProjectFilesAnswer>(`${projectPath(projectId)}/files`, { cache: "no-store" });
 export const projectFileHref = (projectId: string, id: string): string => `${projectPath(projectId)}/files/${encodeURIComponent(id)}`;

@@ -347,6 +347,38 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
   assert.doesNotMatch(alignOnly.later, /--from-align/);
 });
 
+test("a card of differences: the record handed over with its answer is the one the Spec tab looks for on the promise; it comes again only when asked for", async () => {
+  const entries: { type: string; message?: unknown }[] = [];
+  const p = fakePi(entries as never);
+  await p.start();
+  for (const m of ["align", "spec"]) await p.mode(`${m} on`);
+  const run = async (...ops: unknown[]) => {
+    const r = await p.tools.get("align")!.execute("c", { ops }, undefined, undefined, p.ctx);
+    entries.push({ type: "message", message: { role: "toolResult", toolName: "align", isError: false, content: r.content, details: r.details } });
+    return r;
+  };
+  const records = (text: string) => text.split("\n").filter((l) => l.startsWith('{"spec":')).map((l) => JSON.parse(l) as { spec: string; decision: { target: string; statement: string } });
+  const question = (topic: string, spec: string) => ({ topic, ask: "Keep it?", spec, recommendation: { choice: "Keep it", why: "Small" } });
+  await run({ op: "create", title: "2 places where this work differs from what you agreed", summary: "S.", differences: "boats", questions: [question("Color", "§app.boat/color"), question("Name", "§app.boat/name")] });
+  assert.deepEqual(records((await run({ op: "decide", q: "q1", decision: "Change it", basis: "stated" })).content[0]!.text), []);
+  const all = await run({ op: "accept", qs: ["q2"] }), given = records(all.content[0]!.text);
+  assert.deepEqual(given.map((r) => [r.spec, r.decision.statement]), [["§app.boat/color", "Change it"], ["§app.boat/name", "Keep it"]]);
+  assert.match(all.content[0]!.text, /Writing procedure \(once/, "a go-ahead's hand-over");
+  assert.deepEqual(records((await run({ op: "status", to: "implementing" })).content[0]!.text), []);
+  assert.deepEqual(records((await run({ op: "get" })).content[0]!.text), given, "the same records, asked for");
+
+  // On the promise as `decision --from-align` writes it: the answer as handed over, without its target.
+  const { differencesOf } = await import("../session-spec-differences");
+  const root = join(scratch, "boats"), spec = join(root, ".sova/spec/drafts/boats/spec");
+  mkdirSync(join(spec, "claims/app"), { recursive: true });
+  writeFileSync(join(spec, "manifest.json"), JSON.stringify({ formatVersion: 2, claims: "records live beside each claim file, in claims/**/*.json" }));
+  writeFileSync(join(spec, "claims/app/boat.md"), "# §app/boat — Boats\n\n## §app.boat/color — Color\n\nBlue.\n\n## §app.boat/name — Name\n\nShown.\n");
+  const { target, ...decision } = given[1]!.decision;
+  writeFileSync(join(spec, "claims/app/boat.json"), JSON.stringify({ "§app.boat/color": { kind: "behavior" }, [target]: { kind: "behavior", decisions: [decision] } }));
+  const seen = differencesOf([{ kind: "tool-result", id: "r1", tool: "align", blocks: [], details: all.details }] as never, [{ key: "w", root, draft: "boats", check: "present", readable: true, rows: [] }]);
+  assert.deepEqual(seen.byWork.get("w")!.questions.map((q) => q.on), [undefined, true], "On the promise's record, for the one written down");
+});
+
 test("the agreed list's paragraph (§tools.spec-agreed/every-spec-chat): a chat with spec on has it, from its start or from a mid-chat note; one whose tools run on another machine, a worker, or spec off never", async () => {
   const has = (text: string | undefined) => (text ?? "").includes(SPEC_AGREED_PARAGRAPH);
   const chat = async (opts: { remote?: boolean; worker?: boolean; late?: boolean }) => {

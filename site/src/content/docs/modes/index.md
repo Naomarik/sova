@@ -274,6 +274,7 @@ own instead, on by default. See [Memory](/docs/modes/memory/).
   {name}** on the default profile, from any chat's mode menu, changes it. Either Overseer can start or message a coding session
   in normal or Delegate, with any minor modes (never memory) and profile, for that session only. Create
   is chosen in a chat, so neither can name it. Neither
-  answers alignment questions: while a session waits on your answers, they can't turn its align off.
+  answers alignment questions: while a session waits on your answers, or has a card of differences still open,
+  they can't turn its align off.
   A coding session's mode never names a project mode, and never sets strict. You can still switch a
   coding session yourself from its mode menu, like any chat.

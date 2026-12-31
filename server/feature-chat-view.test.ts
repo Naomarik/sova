@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BATON_HANDOFF_ENTRY } from "../shared/baton";
+import { normalizeAlignDetails } from "../pi-config/extensions/mode/align.ts";
 import { batonView, markupBackstop, redactPhrases } from "./baton-view";
 import { historyOf } from "./harness/pi/reader";
 
@@ -13,7 +14,7 @@ const custom = (id: string, customType: string, data: unknown) => ({ type: "cust
 const at = "2026-10-22T10:00:00.000Z";
 const msg = (id: string, role: string, content: unknown, extra: Record<string, unknown> = {}) => ({ type: "message", id, timestamp: at, message: { role, content, ...extra } });
 
-const MARK = { tech: "TECH-MARK-4471", tool: "TOOL-ARG-MARK-1290", other: "OTHER-RESULT-MARK-3388", phrase: "Falcon Ridge Holdings" };
+const MARK = { tech: "TECH-MARK-4471", tool: "TOOL-ARG-MARK-1290", other: "OTHER-RESULT-MARK-3388", phrase: "Falcon Ridge Holdings", fixer: "FIXER-MARK-7702" };
 
 const doc = (rev: number, extra: Record<string, unknown> = {}) => ({
   id: "al_1",
@@ -59,7 +60,7 @@ const BRANCH = [
   alignResult("r1", doc(1)),
   msg("r2", "toolResult", [{ type: "text", text: MARK.other }], { toolCallId: "tc_x", toolName: "spec_lookup", isError: false, details: { secret: MARK.other } }),
   msg("a2", "assistant", [{ type: "text", text: "Updated." }]),
-  alignResult("r3", doc(2, { questions: [{ ...doc(1).questions[0], decision: { text: "Members only", by: "user", at } }] })),
+  alignResult("r3", doc(2, { questions: [{ ...doc(1).questions[0], decision: { id: "dec_1", text: "Members only", ask: "Who?", basis: "stated", recordedBy: "agent", at }, fix: { decision: "dec_1", step: "sent", at, worker: MARK.fixer } }] })),
 ];
 
 const view = (plans: boolean, phrases: string[] = [MARK.phrase]) =>
@@ -87,11 +88,13 @@ test("a feature request chat's plan crosses once, at its latest change, field by
   assert.deepEqual(Object.keys(p).sort(), ["approach", "doc", "findings", "questions", "rejected", "state", "summary", "title", "visual"], "no technical, review, style, ids or times");
 });
 
-test("never its technical notes, the call, the result's text, or another tool's result", () => {
+test("never its technical notes, the worker a change went back to, the call, the result's text, or another tool's result", () => {
   const text = JSON.stringify(view(true));
-  for (const m of [MARK.tech, MARK.tool, MARK.other, "technical", "toolCall", "spec_lookup", "toolName"]) assert.ok(!text.includes(m), `no ${m}`);
+  for (const m of [MARK.tech, MARK.tool, MARK.other, MARK.fixer, "technical", "toolCall", "spec_lookup", "toolName"]) assert.ok(!text.includes(m), `no ${m}`);
   // Control: the technical note is in the branch the operator reads.
   assert.ok(JSON.stringify(BRANCH).includes(MARK.tech));
+  // And the worker's name is on the document the card is built from, not dropped as malformed.
+  assert.equal(normalizeAlignDetails((BRANCH.at(-1) as ReturnType<typeof alignResult> & { message: { details: unknown } }).message.details)?.doc?.questions[0]?.fix?.worker, MARK.fixer);
 });
 
 test("a drawing goes through the markup backstop: one carrying a secret phrase is withheld", () => {

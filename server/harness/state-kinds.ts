@@ -79,6 +79,8 @@ function kind<T>(type: string, fold: StateFold, parse: (data: unknown) => T | nu
 type SpecVersion = { root: string; draft?: string; id: string; title: string; revision: string; at: number; callId: string };
 export type SpecReview = SpecVersion & {
   kind: "review"; outcome: "unchanged" | "updated" | "stale" | "disagreement"; reason: string; files: string[]; digest: string;
+  /** What the promise said then (wordsOnly in spec-comparison.ts): whether its words moved since, though nobody recorded the edit. Older reviews have none. */
+  words?: string;
 };
 export type SpecHistoryEvent = SpecReview | (SpecVersion & (
   | { kind: "intent"; reason: string }
@@ -100,6 +102,57 @@ export const SPEC_HISTORY = kind<SpecHistoryEvent>("sova-spec-history", "branch-
     } else if (d.kind !== "intent") return null;
   }
   return d as SpecHistoryEvent;
+});
+
+export interface SpecKeptRow { id: string; title: string; change: "added" | "rewritten" | "removed" | "details"; words?: string; /** How many differences its words said aren't settled yet; none, or a copy from before this was kept, says nothing. */ open?: number }
+/** A draft's agreed list as it last stood, and what sat beside it (§app.subagents-pane/spec-tab-kept): what a chat
+    still shows once the draft's folder is gone. `list` and `rows` only when they changed since that draft's newest record. */
+export interface SpecKeptData {
+  v: 1;
+  root: string;
+  draft: string;
+  /** When that draft was made, epoch ms (draft.json's createdAt): another draft can have its name later. */
+  made?: number;
+  at: number;
+  /** hash: of the whole file. text: cut at a line end past 64 KB, and then `cut`. */
+  list?: { hash: string; text: string; cut?: true };
+  /** checkAt: when the check's report was last written, epoch ms: whether a change on the card of differences was checked
+      again after it was fixed. Absent without a report, and in a copy from before this was kept. */
+  beside: { firstWording: boolean; division: boolean; reports: number; check: boolean; checkAt?: number };
+  /** Every promise the draft changes, up to SPEC_KEPT_ROWS. words: wordsPin of its words and baseline, what a landing
+      still proves of a change to words. */
+  rows?: SpecKeptRow[];
+  /** Instead of `rows`, what is different from the rows before it on the branch, so that each step of a long draft costs
+      little: the new and moved ones with their place (`at`), the changed ones, and the ids that are gone. sum: of all the rows as
+      they then stand; when it doesn't fit, a record between was lost. */
+  edits?: { rows: (SpecKeptRow & { at?: number })[]; gone: string[]; sum: string };
+  /** How many more there were than are kept. Goes with `rows` or `edits`. */
+  moreRows?: number;
+}
+/** The kept text's limit, in UTF-8 bytes. */
+export const SPEC_KEPT_BYTES = 64 * 1024;
+export const SPEC_KEPT_ROWS = 500;
+const keptRows = (rows: unknown) => Array.isArray(rows) && rows.length <= SPEC_KEPT_ROWS && rows.every((r) => isRecord(r) && filled(r.id) && r.id.startsWith("§")
+  && typeof r.title === "string" && ["added", "rewritten", "removed", "details"].includes(r.change as string)
+  && (r.words === undefined || (filled(r.words) && /^[0-9a-f]{64}$/.test(r.words))));
+const badOpen = (r: SpecKeptRow) => r.open !== undefined && !(Number.isInteger(r.open) && r.open > 0);
+/** An `open` that makes no sense reads as none, and never costs the list beside it. */
+const openRows = <R extends SpecKeptRow>(rows: R[]): R[] => rows.some(badOpen) ? rows.map((r) => { if (!badOpen(r)) return r; const { open: _, ...rest } = r; return rest as R; }) : rows;
+export const SPEC_KEPT = kind<SpecKeptData>("sova-spec-kept", "branch-list", (d) => {
+  if (!isRecord(d) || d.v !== 1 || !filled(d.root) || !isAbsolute(d.root) || !Number.isFinite(d.at)
+    || !filled(d.draft) || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.draft)) return null;
+  if (d.made !== undefined && !Number.isFinite(d.made)) return null;
+  const b = d.beside, l = d.list, rows = d.rows, e = d.edits;
+  if (!isRecord(b) || ![b.firstWording, b.division, b.check].every((v) => typeof v === "boolean") || !Number.isInteger(b.reports) || b.reports < 0
+    || (b.checkAt !== undefined && !Number.isFinite(b.checkAt))) return null;
+  if (l !== undefined && (!isRecord(l) || !filled(l.hash) || !/^[0-9a-f]{64}$/.test(l.hash) || typeof l.text !== "string"
+    || Buffer.byteLength(l.text) > SPEC_KEPT_BYTES || (l.cut !== undefined && l.cut !== true))) return null;
+  if (rows !== undefined && (e !== undefined || !keptRows(rows))) return null;
+  if (e !== undefined && (!isRecord(e) || !keptRows(e.rows) || !(e.rows as { at?: unknown }[]).every((r) => r.at === undefined || (Number.isInteger(r.at) && (r.at as number) >= 0))
+    || !Array.isArray(e.gone) || !e.gone.every(filled) || !filled(e.sum))) return null;
+  if (d.moreRows !== undefined && (!(rows ?? e) || !Number.isInteger(d.moreRows) || (d.moreRows as number) < 1)) return null;
+  const kept = d as SpecKeptData, all = kept.rows && openRows(kept.rows), some = kept.edits && openRows(kept.edits.rows);
+  return all === kept.rows && some === kept.edits?.rows ? kept : { ...kept, ...(all ? { rows: all } : {}), ...(some ? { edits: { ...kept.edits!, rows: some } } : {}) };
 });
 
 /** A rewind's marker (harness/pi/history-ops `rewindSession`): pi's leaf on reopen, and insights' rewinds. Any body
@@ -392,7 +445,7 @@ export const MEMORY = kind<MemoryChoiceData>("sova-memory", "newest-on-branch", 
 /** Every registered kind, by type. */
 export const STATE_KINDS: ReadonlyMap<string, StateKind<unknown>> = new Map(
   [
-    SPEC_HISTORY, REWIND, TOPIC_DELIVERED, SHELL_CLOSED, SHELL_RUN, FANOUT_MEMBER, PROFILE, CHAT_PROFILE, LOADOUT, MCP_LIST, MCP_NOTE, APPROVAL_PENDING, SESSION_SENT, MEMBER_SENT, OVERSEER, OVERSEER_SENT, OVERSEER_DIALOG_ANSWER,
+    SPEC_HISTORY, SPEC_KEPT, REWIND, TOPIC_DELIVERED, SHELL_CLOSED, SHELL_RUN, FANOUT_MEMBER, PROFILE, CHAT_PROFILE, LOADOUT, MCP_LIST, MCP_NOTE, APPROVAL_PENDING, SESSION_SENT, MEMBER_SENT, OVERSEER, OVERSEER_SENT, OVERSEER_DIALOG_ANSWER,
     GRANT, RULE, REVOKE, GRANT_USE, PROJECT_OVERSEER, PROJECT_ASSISTANT, LINK_MEMBER, CHAT_JOB, ALIGN_LAUNCH,
     BATON, BATON_SENT, BATON_HANDOFF, BATON_OFFER, BATON_LEASE, BATON_DECISION, BATON_DONE, BATON_PROPOSAL, BATON_WRAPUP, TOUR_ATTACHMENT, TOUR_DETACHMENT, DESIGN_RUN, PLAYBOOK_RUN,
     MODE, SUBAGENT_PROFILE, FORK_CACHE, WORKER_SESSION, SANDBOX, WORKTREES, CLAUDE_LOGIN, ALIGN_DOC, MEMORY,

@@ -1,47 +1,36 @@
-import { createEffect, createMemo, createSignal, createUniqueId, For, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js";
-import type { WorkerInfo } from "../../shared/protocol";
-import type { SessionSpecDetail, SessionSpecView, SpecActivity, SpecDraft, SpecDraftStatus } from "../../shared/session-spec";
-import { ApiError, getSessionSpec, getSessionSpecDetail } from "../lib/api";
+import { createEffect, createMemo, createSignal, createUniqueId, For, Index, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js";
+import type { SessionWorktreeInfo, WorkerInfo } from "../../shared/protocol";
+import type { SessionSpecDetail, SessionSpecRow, SessionSpecView, SpecDraft, SpecDraftStatus, SpecJump, SpecNeed, SpecWork } from "../../shared/session-spec";
+import { composerOf } from "../commands/composers";
+import { getSessionSpec, getSessionSpecDetail } from "../lib/api";
+import { endReviewChanged } from "../lib/end-review-change";
 import { stampTime } from "../lib/format";
-import { latestOnly } from "../lib/latest-only";
+import { jumpToEnd, jumpToTarget } from "../lib/jump";
+import { mergeChanged } from "../lib/merge-queue-change";
 import { hostOf } from "../lib/mesh";
 import { specPromiseHref } from "../lib/projects-route";
-import { activityLabel, draftStage, markedWording, outcomeLabel, rowLabel, specLayout } from "../lib/session-spec";
-import { announce, copyText } from "../lib/ui-state";
-import { Banner, CopyButton, Icon } from "./ui";
+import { sessionFeedOpen } from "../lib/session-feed";
+import {
+  blockSentence, branchName, byLine, changeChip, count, draftFacts, draftState, type FilterKey, firstMoved, history, type HistoryLine, leadDraft, needLine, needPlace, needsAnswer, needTitle,
+  pageRows, placeOf, readLabel, rowName, rowTitle, rowWords, SPEC_ROWS, specPage, workChip, workersOf,
+} from "../lib/session-spec";
+import { type Block, headingTitle, prose, proseChanges, titleText, withoutHeading } from "../lib/spec-prose";
+import { draftLanding, type EarlierView, earlierViews, landingOf, liveLine, newerWork, notAnswered, needBranch, optionalBlocks, rowFacts, type WorkContext, workView } from "../lib/spec-work";
+import { announce, copyText, toast } from "../lib/ui-state";
+import { isDrawer } from "./SessionTimeline";
+import { Comparison, Earlier, Left, Live, Optional, Prose, readSpec, RowReports, Sections, sectionId, type SpecTab, Steps, Title } from "./SessionSpecWork";
+import { Chip, CopyButton, Icon } from "./ui";
 import "../session-spec.css";
 
-function readSpec<T extends SessionSpecView | SessionSpecDetail>(fetch: (signal: AbortSignal) => Promise<T>) {
-  const [value, setValue] = createSignal<T>();
-  const [error, setError] = createSignal("");
-  const [busy, setBusy] = createSignal(false);
-  const loader = latestOnly<T>({
-    load(signal) {
-      setBusy(true);
-      return fetch(signal);
-    },
-    apply(answer) {
-      setValue(() => answer);
-      setError("");
-      setBusy(false);
-    },
-    fail(error) {
-      // A server error or a failed fetch can quote a path. Never display the raw response.
-      setError(error instanceof ApiError ? `The server refused the read (HTTP ${error.status}).` : "The server didn't answer.");
-      setBusy(false);
-    },
-  });
-  onCleanup(loader.abort);
-  const failure = () => (
-    <Show when={error()}>
-      <Banner tone="error" title="Couldn't read the saved record." body={`${error()}${value() ? " Showing the last read." : ""}`}
-        action={<button type="button" class="button" disabled={busy()} onClick={loader.trigger}>Try Again</button>} />
-    </Show>
-  );
-  return { value, busy, error, failure, refresh: loader.trigger };
-}
-
-type SpecProps = { path: string; now: number; changed: number; rewound?: number; workers: WorkerInfo[] };
+type SpecProps = {
+  path: string; now: number; changed: number; rewound?: number; workers: WorkerInfo[];
+  /** The chat's own turn is running. */
+  busy: boolean;
+  /** The chat's own worktree rows, for a block's chip and its landing. */
+  worktrees: readonly SessionWorktreeInfo[];
+  /** Closes the pane: a jump from the drawer band would otherwise land behind it. */
+  onClose(): void;
+};
 
 export function SessionSpec(props: SpecProps) {
   return <Show when={props.path} keyed>{path => <SpecSession {...props} path={path} />}</Show>;
@@ -49,14 +38,34 @@ export function SessionSpec(props: SpecProps) {
 
 function SpecSession(props: SpecProps) {
   const remote = hostOf(props.path) !== null;
+  let pane!: HTMLDivElement;
+  /** A refresh can move a row to another place in the order. The one holding the focus keeps it, where it was on screen;
+      a control the refresh took away hands it to the page. */
+  const keepPlace = (update: () => void) => {
+    const held = document.activeElement;
+    const within = held instanceof HTMLElement && held !== pane && pane.contains(held);
+    const top = within ? held.getBoundingClientRect().top : 0;
+    update();
+    if (!within) return;
+    if (!held.isConnected) return pane.focus({ preventScroll: true });
+    if (document.activeElement !== held) held.focus({ preventScroll: true });
+    pane.scrollTop += held.getBoundingClientRect().top - top;
+  };
   const query = readSpec<SessionSpecView>(signal => remote
     ? Promise.resolve({ read: "not-read", why: "This session's files are on another device." })
-    : getSessionSpec(props.path, signal));
-  // A poll can replace every worker object without changing the saved work. Only react to
-  // movement, including a worker finishing independently of its parent, and explicit rewinds.
-  const movement = createMemo(() => JSON.stringify([props.changed, props.rewound,
-    props.workers.map(w => [w.id, w.status, w.lastActivity, w.endedAt])]));
+    : getSessionSpec(props.path, signal), keepPlace);
+  // A poll can replace every worker object without changing the saved work. Only react to movement: the chat's, a worker
+  // finishing independently of its parent, an explicit rewind, and the merge queue's (a landing writes nothing to the
+  // chat; the queue files it before it says so), a done mark, a worktree going away, End review switched in this window.
+  const movement = createMemo(() => JSON.stringify([props.changed, props.rewound, mergeChanged(), endReviewChanged(),
+    props.workers.map(w => [w.id, w.status, w.lastActivity, w.endedAt]),
+    props.worktrees.map(t => [t.path, t.exists, t.status, t.readiness?.mark?.commit])]));
   createEffect(on(movement, query.refresh));
+  // Whatever the queue said while the session feed was down is only on disk.
+  createEffect(on(sessionFeedOpen, open => open && query.refresh(), { defer: true }));
+  /** Pressed Refresh: only that, and the first read, says Reading. A read nobody asked for changes nothing on screen. */
+  const [asked, setAsked] = createSignal(true);
+  createEffect(() => { if (!query.busy()) setAsked(false); });
   const answer = createMemo(() => {
     const view = query.value();
     return view?.read === "ok" ? view : undefined;
@@ -66,27 +75,27 @@ function SpecSession(props: SpecProps) {
     return view?.read === "not-read" ? view.why : undefined;
   };
   return (
-    <div class="session-panel-scroll spec-scroll" tabindex="0">
+    <div class="session-panel-scroll spec-scroll" tabindex="0" ref={pane}>
       <section id="session-spec" class="session-spec" aria-labelledby="sp-spec-label" aria-busy={query.busy()}
         data-spec-session-read={query.value()?.read} data-spec-session-state={query.error() ? "error" : query.value()?.read ?? "pending"}>
         <div class="spread">
           <h3 id="sp-spec-label">Spec, this session</h3>
           <Show when={!remote}>
-            <button type="button" class="button button-ghost spec-refresh" aria-label="Refresh Spec Use" aria-disabled={query.busy()}
-              onClick={() => !query.busy() && query.refresh()}>
-              <Icon name="refresh" small /> {query.busy() ? "Reading…" : "Refresh"}
+            <button type="button" class="button button-ghost spec-refresh" aria-label="Refresh Spec Use" aria-disabled={asked() && query.busy()}
+              onClick={() => { if (asked() && query.busy()) return; setAsked(true); query.refresh(); }}>
+              <Icon name="refresh" small /> {asked() && query.busy() ? "Reading…" : "Refresh"}
             </button>
           </Show>
         </div>
         {query.failure()}
         <Switch>
-          <Match when={why()}>{reason => <Empty why={reason()} />}</Match>
-          <Match when={answer()}>{view => <RecordView view={view()} path={props.path} now={props.now} />}</Match>
+          <Match when={why()}>{reason => <Empty icon="info" title="Not read." body={reason()} />}</Match>
+          <Match when={answer()}>{view => <RecordView view={view()} path={props.path} now={props.now} busy={props.busy} workers={props.workers} worktrees={props.worktrees} onClose={props.onClose} />}</Match>
           <Match when={query.busy()}>
-            <div class="spec-stack" aria-hidden="true">
-              <span class="skeleton skeleton-line" />
-              <For each={[90, 74, 85, 66]}>{width => (
-                <div class="card card-body spec-stack">
+            <div class="stack" aria-hidden="true">
+              <For each={[90, 74]}>{width => (
+                <div class="card card-body stack-2">
+                  <span class="skeleton skeleton-line" style={{ width: "40%" }} />
                   <span class="skeleton skeleton-title" />
                   <span class="skeleton skeleton-line" style={{ width: `${width}%` }} />
                   <span class="skeleton skeleton-line" style={{ width: "50%" }} />
@@ -100,82 +109,157 @@ function SpecSession(props: SpecProps) {
   );
 }
 
-function Empty(props: { why?: string }) {
+function Empty(props: { icon: "info" | "mode-spec"; title: string; body: string }) {
   return <div class="empty">
-    <Icon name={props.why ? "info" : "file"} class="empty-mark" />
-    <h4 class="empty-title">{props.why ? "Not read." : "No promises used yet."}</h4>
-    <p class="empty-body">{props.why ?? "Promises this session or its workers read or change will show here."}</p>
+    <Icon name={props.icon} class="empty-mark" />
+    <h4 class="empty-title">{props.title}</h4>
+    <p class="empty-body">{props.body}</p>
   </div>;
 }
 
-function RecordView(props: { view: Extract<SessionSpecView, { read: "ok" }>; path: string; now: number }) {
-  const layout = createMemo(() => specLayout(props.view.groups));
+const USED = "Promises this session or its workers read or change will show here.";
+/** Nothing recorded, by whether spec is on. A chat whose record doesn't say claims neither. */
+const NOTHING = {
+  on: ["Spec is on. No promises used yet.", USED],
+  off: ["Spec is off in this chat.", "Turn it on in the mode menu to have promises written and checked. Promises the chat reads are still listed here."],
+  unknown: ["No promises used yet.", USED],
+} as const;
+
+type View = Extract<SessionSpecView, { read: "ok" }>;
+function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "busy" | "workers" | "worktrees" | "onClose">) {
+  const page = createMemo(() => specPage(props.view.groups));
   const unverified = createMemo(() => (props.view.warnings ?? []).filter(w => w.kind === "mixed" || w.kind === "unconfirmed"));
   const failures = createMemo(() => (props.view.warnings ?? []).filter(w => w.kind === "lookup-failed" || w.kind === "edit-failed"));
   const actors = createMemo(() => {
     const workers = new Set(unverified().map(w => w.actor));
     const chat = workers.delete("Chat");
-    const count = `${workers.size} worker${workers.size === 1 ? "" : "s"}`;
-    return chat ? (workers.size ? `Chat and ${count}` : "Chat") : count;
+    return chat ? (workers.size ? `Chat and ${count(workers.size, "worker")}` : "Chat") : count(workers.size, "worker");
   });
-  // Key disclosures by opaque identities, never by index, title, branch label or bare promise id.
+  // What the reader opened, chose and paged to, by the wire's opaque keys: a refresh keeps it all.
   const [expanded, setExpanded] = createSignal(new Map<string, boolean>());
   const open = (key: string, initial = false) => expanded().get(key) ?? initial;
   const setOpen = (key: string, value: boolean) => setExpanded(current => new Map(current).set(key, value));
+  const [chosen, setChosen] = createSignal(new Map<string, FilterKey>());
+  const [limits, setLimits] = createSignal(new Map<string, number>());
+  const [views, setViews] = createSignal(new Map<string, WordView>());
+  // By the list the rows stand in: a block's own, or one piece of work's.
+  const listed = (list: string) => pageRows(page().lists.get(list)?.rows ?? [], chosen().get(list) ?? "all", limits().get(list) ?? SPEC_ROWS, key => page().rows.get(key)?.differs);
+  const choose = (list: string, filter: FilterKey) => setChosen(current => new Map(current).set(list, filter));
+  const showTo = (list: string, rows: number) => setLimits(current => new Map(current).set(list, rows));
+  /** Reading in a list keeps its section open, whichever one opens by itself later. */
+  const keepOpen = (list: string | undefined) => { if (list) setOpen(sectionId(list, "promises"), true); };
+
   const toggles = new Map<string, HTMLButtonElement>();
-  function jump(tree: string, key: string) {
-    const group = layout().trees.get(tree)!.group;
-    setOpen(`project:${group.projectKey}`, true);
-    setOpen(`tree:${tree}`, true);
-    if (layout().trees.get(tree)!.matches.includes(key)) setOpen(`search:${tree}`, true);
+  const focusRow = (key: string) => queueMicrotask(() => {
+    const toggle = toggles.get(key);
+    toggle?.focus({ preventScroll: true });
+    toggle?.scrollIntoView({ block: "start" });
+  });
+  /** Opens whatever holds the row (its fold, a filter that hides it, a later page), then the row. */
+  function goTo(key: string) {
+    const target = page().rows.get(key);
+    if (!target) return;
+    const list = target.list;
+    const at = list ? page().lists.get(list)?.rows.findIndex(r => r.key === key) ?? -1 : -1;
+    if (list && at >= 0) {
+      setOpen(`block:${target.group.key}`, true);
+      keepOpen(list);
+      if (!listed(list).shown.some(r => r.key === key)) {
+        choose(list, "all");
+        showTo(list, Math.max(limits().get(list) ?? SPEC_ROWS, Math.ceil((at + 1) / SPEC_ROWS) * SPEC_ROWS));
+      }
+    } else {
+      setOpen("reads", true);
+      if (page().matches.includes(key)) setOpen("matches", true);
+    }
     setOpen(key, true);
-    queueMicrotask(() => {
-      const toggle = toggles.get(key);
-      toggle?.focus({ preventScroll: true });
-      toggle?.scrollIntoView({ block: "start" });
-    });
+    focusRow(key);
   }
-  function Group(p: { id: string; icon: "branch" | "folder" | "search" | "info"; label: string; caption?: string; initial?: boolean; children: JSX.Element }) {
+  const show = (jump: SpecJump) => {
+    const missing = () => toast("That message isn't in the transcript on screen.");
+    // A jump that waits for older rows still closes the drawer: the thread is where it lands.
+    if (jumpToTarget(jump, props.path, missing) === "missing") return;
+    if (isDrawer()) props.onClose();
+  };
+  /** Nothing in the chat was recorded as the place to answer: its end, with the cursor in the message box. */
+  const answerInChat = () => {
+    const { path } = props;
+    if (isDrawer()) props.onClose();
+    jumpToEnd(path);
+    // Closing the drawer hands the focus back to what opened it first.
+    queueMicrotask(() => composerOf(path)?.take());
+  };
+  const tab: SpecTab = { path: props.path, now: () => props.now, version: () => props.view, workers: () => props.workers, open, setOpen, show };
+
+  const context = (group: View["groups"][number], work: SpecWork): WorkContext =>
+    ({ group, align: props.view.align, endReview: props.view.endReview, landing: landingOf(group, props.worktrees), landed: draftLanding(work, group, props.worktrees), newer: newerWork(group, props.worktrees) });
+  const optional = createMemo(() => optionalBlocks(props.view, page(), props.worktrees));
+  const several = () => page().blocks.size > 1;
+  const branchOf = (at: { group?: string; work?: string }) => (several() ? needBranch(at, page()) : undefined);
+  /** Said once, and only where some work has an agreed list. */
+  const live = createMemo(() => [...page().blocks.values()].some(b => b.listed.length) ? liveLine(props.busy, props.workers.filter(w => w.working).length) : "");
+
+  /** A folded part of the page, its head the button. */
+  function Fold(p: { id: string; initial: boolean; head: JSX.Element; caption?: string; children: JSX.Element }) {
     const id = createUniqueId();
-    const shown = () => open(p.id, p.initial ?? true);
+    const shown = () => open(p.id, p.initial);
     return <>
-      <button class="spec-group" type="button" aria-expanded={shown()} aria-controls={id} onClick={() => setOpen(p.id, !shown())}>
-        <Icon name={p.icon} />
-        <span class="spec-group-label">
-          <span class="spec-group-name">{p.label}</span>
-          <Show when={p.caption}><span class="text-caption text-muted">{p.caption}</span></Show>
-        </span>
-        <Icon name="chevron-right" class="spec-chevron" />
+      <button class="spec-fold" type="button" aria-expanded={shown()} aria-controls={id} onClick={() => setOpen(p.id, !shown())}>
+        <Icon name="chevron-right" small class="spec-chevron" />
+        <span class="spec-fold-name">{p.head}</span>
+        <Show when={p.caption}><span class="text-caption text-muted">{p.caption}</span></Show>
       </button>
-      <div class="spec-stack" id={id} hidden={!shown()}><Show when={shown()}>{p.children}</Show></div>
+      <div id={id} class="spec-fold-body" hidden={!shown()}><Show when={shown()}>{p.children}</Show></div>
     </>;
   }
-  function Entry(p: { tree: string; rowKey: string }) {
+
+  function Need(p: { need: SpecNeed; first: boolean }) {
+    const verb = () => (needsAnswer(p.need) ? "Answer in Chat" : "Show in Chat");
+    const line = () => needLine(p.need);
+    return <li class="spec-need" data-need={p.need.kind} data-promise-id={p.need.id}>
+      <div class="spec-need-main">
+        <Show when={branchOf(p.need)}>{branch => <p class="text-mono spec-need-branch">{branch()}</p>}</Show>
+        <h5 class="spec-need-title"><Title text={needTitle(p.need)} /></h5>
+        <p class="text-caption spec-need-line">{line()}<Show when={needPlace(p.need)}>{place => <> · <span class="text-mono spec-need-place">{place()}</span></>}</Show></p>
+        <Show when={!p.need.jump && p.need.worker}><p class="text-caption">Reported by {p.need.name ?? p.need.worker}</p></Show>
+      </div>
+      <Show when={p.need.jump || needsAnswer(p.need)}>
+        <button type="button" class={`button button-sm${p.first ? " button-primary" : ""}`} aria-label={`${verb()}: ${titleText(needTitle(p.need))}`}
+          onClick={() => (needsAnswer(p.need) ? answerInChat() : p.need.jump && show(p.need.jump))}>
+          {verb()}<Icon name="arrow-right" small />
+        </button>
+      </Show>
+    </li>;
+  }
+
+  function Row(p: { rowKey: string; where?: boolean }) {
     const key = p.rowKey;
-    const row = () => layout().rows.get(key)!;
-    const group = () => layout().trees.get(p.tree)!.group;
+    // The answer a row is drawn from can go before the row does: it keeps its last facts for that moment.
+    const mine = createMemo<ReturnType<ReturnType<typeof page>["rows"]["get"]>>(before => page().rows.get(key) ?? before);
+    const row = (): SessionSpecRow => mine()!.row;
+    const differs = () => mine()!.differs;
+    const lead = createMemo(() => leadDraft(row(), differs()));
+    const works = () => mine()!.group.works ?? [];
+    const facts = createMemo(() => rowFacts(row(), works(), differs(), draft => works().some(w => w.draft === draft && !!draftLanding(w, mine()!.group, props.worktrees))));
+    const state = createMemo(() => (lead() ? draftState(lead()!) : undefined));
     const id = createUniqueId();
-    const main = () => row().drafts.length > 0;
     let toggle!: HTMLButtonElement;
     onCleanup(() => { if (toggles.get(key) === toggle) toggles.delete(key); });
     return (
-      <article class={main() ? "card spec-entry" : "spec-entry spec-read"} data-promise={row().id}>
+      <article class="spec-row" classList={{ "spec-read": !lead() }} data-promise={row().id} data-state={state()?.key ?? row().read} data-change={lead() && changeChip(lead()!)?.key}>
         <div class="spec-top">
           <div class="spec-main">
-            <button type="button" ref={el => { toggle = el; toggles.set(key, el); }} class="spec-toggle" aria-expanded={open(key)} aria-controls={id}
-              aria-label={[row().title, row().id, rowLabel(row())].filter(Boolean).join(", ")}
-              onClick={() => {
-                setOpen(key, !open(key));
-                if (open(key)) {
-                  const pane = toggle.closest(".spec-scroll")!;
-                  if (toggle.getBoundingClientRect().top > pane.getBoundingClientRect().bottom - 260) toggle.scrollIntoView({ block: "start" });
-                }
-              }}>
-              <For each={row().drafts}>{d => <Stage draft={d} named={row().drafts.length > 1} />}</For>
-              <span class="spec-name">{row().title || "Title unavailable"}</span>
-            </button>
+            <div class="spec-first">
+              <button type="button" ref={el => { toggle = el; toggles.set(key, el); }} class="spec-toggle" aria-expanded={open(key)} aria-controls={id}
+                aria-label={rowName(row(), differs(), facts().map(f => f.text))} onClick={() => { keepOpen(mine()!.list); setOpen(key, !open(key)); }}><Title text={rowTitle(row())} /></button>
+              <Show when={state()} fallback={<span class="spec-state" data-tone="muted">{row().read && readLabel[row().read!]}</span>}>{s => (
+                <Show when={s().label || s().note}>
+                  <span class="spec-state" data-tone={s().tone}><Show when={s().label}><i class="chip-dot" />{s().label}</Show></span>
+                </Show>
+              )}</Show>
+            </div>
             <div class="spec-id">
-              <Show when={!main()}><span class="chip"><i class="chip-dot" />{rowLabel(row())}</span></Show>
+              <Show when={lead()}>{d => <ChangeMark draft={d()} />}</Show>
               <code>{row().id}</code>
               <CopyButton label={`Copy ${row().id}`} text={() => row().id} iconOnly onCopy={async text => {
                 const ok = await copyText(text, "Copied ID");
@@ -183,185 +267,340 @@ function RecordView(props: { view: Extract<SessionSpecView, { read: "ok" }>; pat
                 return ok;
               }} />
             </div>
+            <Show when={state()?.note || workersOf(row()).length || p.where || facts().some(f => f.key !== "differs")}>
+              <p class="spec-facts text-caption">
+                <Show when={state()?.note}>{note => <span data-note>{note()}</span>}</Show>
+                <Show when={workersOf(row()).length}><span>{byLine(workersOf(row()))}</span></Show>
+                <Show when={p.where}><span class="text-mono">{branchName(mine()!.group)}</span></Show>
+                <For each={facts().filter(f => f.key !== "differs")}>{f => <span data-fact={f.key}>{f.text}</span>}</For>
+              </p>
+            </Show>
+            <For each={facts().filter(f => f.key === "differs")}>{f => <p class="spec-differs text-caption" data-fact="differs">{f.text}</p>}</For>
           </div>
-          <Icon name="chevron-right" class="spec-chevron" />
+          <Icon name="chevron-right" small class="spec-chevron" />
         </div>
-        <For each={layout().others(group(), row().id)}>{other => {
-          const tree = () => layout().trees.get(other.tree)!.group;
-          return <button type="button" class="spec-other" aria-label={`Open ${row().id} in ${tree().worktree}`} onClick={() => jump(other.tree, other.row.key)}>
-            <Icon name="branch" small /><span>Also in <code>{tree().worktree}</code> · {rowLabel(other.row)}</span><Icon name="arrow-right" small />
-          </button>;
-        }}</For>
+        <For each={page().elsewhere(key)}>{other => (
+          <button type="button" class="spec-other" onClick={() => goTo(other.row.key)}>
+            <span>Also in <code>{branchName(other.group)}</code> · {rowWords(other.row, other.differs)}</span><Icon name="arrow-right" small />
+          </button>
+        )}</For>
         <div id={id} class="spec-detail" hidden={!open(key)}>
           <Show when={open(key)}>
-            <Evidence path={props.path} rowKey={key} version={props.view} now={props.now} />
+            <Evidence path={props.path} row={row()} version={props.view} now={props.now} tab={tab}
+              work={draft => works().find(w => w.draft === draft && w.agreed.state !== "none")}
+              view={draft => views().get(`${key}:${draft}`)} onView={(draft, view) => setViews(current => new Map(current).set(`${key}:${draft}`, view))} />
             <Show when={row().projectId}>{project => (
-              <a class="button button-ghost" href={specPromiseHref(project(), row().id)}>Current Promise<Icon name="arrow-right" small /></a>
+              <a class="button button-sm button-ghost spec-link" href={specPromiseHref(project(), row().id)}>Current Promise<Icon name="arrow-right" small /></a>
             )}</Show>
           </Show>
         </div>
       </article>
     );
   }
-  function Tree(p: { tree: string }) {
-    const data = () => layout().trees.get(p.tree)!;
-    const list = (keys: string[]) => <div class="card"><For each={keys}>{key => <Entry tree={p.tree} rowKey={key} />}</For></div>;
-    return <div class="spec-stack">
-      <For each={data().work}>{key => <Entry tree={p.tree} rowKey={key} />}</For>
-      <Show when={data().reads.length}>{list(data().reads)}</Show>
-      <Show when={data().matches.length}>
-        <section><Group id={`search:${p.tree}`} icon="search" initial={layout().onlyMatches} label={`Search matches ${data().matches.length}`}>{list(data().matches)}</Group></section>
+
+  /** One list of promises: its filters, its rows, and the next of them. */
+  function Rows(p: { list: string }) {
+    const list = createMemo(() => listed(p.list));
+    const keys = createMemo(() => list().shown.map(r => r.key));
+    const filters = createMemo(() => list().filters.map(f => f.key), [], { equals: (a, b) => a.join() === b.join() });
+    // The chosen filter's last row went: All is what shows, and it stays chosen.
+    createEffect(() => {
+      if ((chosen().get(p.list) ?? "all") === list().filter) return;
+      choose(p.list, "all");
+      announce("Showing all promises.");
+    });
+    const more = () => {
+      const from = list().shown.length;
+      keepOpen(p.list);
+      showTo(p.list, from + SPEC_ROWS);
+      const next = list().shown[from];
+      if (next) queueMicrotask(() => toggles.get(next.key)?.focus());
+    };
+    return <>
+      <Show when={filters().length}>
+        <div class="spec-filters" role="group" aria-label="Filter promises">
+          <For each={filters()}>{key => {
+            const f = () => list().filters.find(x => x.key === key);
+            return <button type="button" class="spec-filter" data-filter={key} aria-pressed={list().filter === key} onClick={() => { keepOpen(p.list); choose(p.list, key); }}>
+              <Show when={list().filter === key}><Icon name="check" small /></Show>{f()?.label}<span class="text-num">{f()?.count}</span>
+            </button>;
+          }}</For>
+        </div>
       </Show>
+      <For each={keys()}>{key => <Row rowKey={key} />}</For>
+      <Show when={list().next > 0}>
+        <div class="spec-more"><button type="button" class="button" onClick={more}>Show {list().next} More</button></div>
+      </Show>
+    </>;
+  }
+
+  type Block = NonNullable<ReturnType<ReturnType<typeof page>["blocks"]["get"]>>;
+  const viewOf = (b: Block, piece: Block["listed"][number]) => workView(piece.work, piece.rows, context(b.group, piece.work));
+  /** One draft's work with an agreed list, under the block's head: its steps, what was left open, its sections. */
+  function Piece(p: { block: Block; list: string; named: boolean }) {
+    const piece = createMemo<Block["listed"][number]>(before => p.block.listed.find(x => x.list === p.list) ?? before!);
+    const view = createMemo(() => viewOf(p.block, piece()));
+    const earlier = createMemo(() => earlierViews(piece().work, p.block.group));
+    const before = createMemo(() => earlier().map(e => e.work.key), [], { equals: (a, b) => a.join() === b.join() });
+    return <div class="spec-piece" data-draft-work={piece().work.draft} data-source={piece().work.source}>
+      <Show when={p.named}>
+        <p class="spec-piece-name"><code>{piece().work.draft}</code></p>
+        <p class="spec-say">{view().sentence}</p>
+      </Show>
+      <For each={before()}>{key => {
+        const one = createMemo<EarlierView>(last => earlier().find(e => e.work.key === key) ?? last!);
+        return <Earlier id={`earlier:${p.list}:${key}`} view={one()} tab={tab} />;
+      }}</For>
+      <Steps id={`steps:${p.list}`} view={view()} tab={tab} />
+      <Show when={view().left}>{left => <Left left={left()} tab={tab} />}</Show>
+      <Show when={view().reviewOff}><p class="spec-review-off text-caption">End review is off in Settings, so no end check is needed.</p></Show>
+      <Sections tab={tab} work={piece().work} view={view()} list={p.list} rows={piece().rows} landed={!!context(p.block.group, piece().work).landed} promises={() => <Rows list={p.list} />} />
     </div>;
   }
+  /** A card of differences whose list was never saved: its differences, and nothing said of the list. */
+  function Unlisted(p: { block: Block; work: string }) {
+    const work = createMemo<SpecWork>(before => p.block.unlisted.find(w => w.key === p.work) ?? before!);
+    const view = createMemo(() => {
+      const whole = workView(work(), p.block.rest, context(p.block.group, work()));
+      return { ...whole, sections: whole.sections.filter(s => s.key === "differences") };
+    });
+    return <div class="spec-piece" data-draft-work={work().draft}>
+      <Show when={notAnswered(work(), context(p.block.group, work()))}>{left => <Left left={left()} tab={tab} />}</Show>
+      <Sections tab={tab} work={work()} view={view()} list={`${p.block.group.key}:${p.work}`} rows={p.block.rest} landed={!!context(p.block.group, work()).landed} promises={() => null} />
+    </div>;
+  }
+
+  function Work(p: { block: string }) {
+    const block = createMemo<ReturnType<ReturnType<typeof page>["blocks"]["get"]>>(before => page().blocks.get(p.block) ?? before);
+    const chip = createMemo(() => workChip(block()!.group, props.worktrees));
+    const id = createUniqueId();
+    const folds = several;
+    const shown = () => !folds() || open(`block:${p.block}`, true);
+    const pieces = createMemo(() => block()!.listed.map(x => x.list), [], { equals: (a, b) => a.join() === b.join() });
+    const loose = createMemo(() => block()!.unlisted.map(w => w.key), [], { equals: (a, b) => a.join() === b.join() });
+    // One list speaks for the block; several speak for themselves, under the block's counts.
+    const say = () => (block()!.listed.length === 1 ? viewOf(block()!, block()!.listed[0]!).sentence : blockSentence(block()!.rows, block()!.group.works, block()!.group.landingUnread));
+    const Head = () => <>
+      <Icon name={placeOf(block()!.group).icon} small />
+      <span class="spec-branch">{branchName(block()!.group)}</span>
+      <Show when={chip()}>{c => <span class="spec-chip" data-work={c().key}><Chip tone={c().tone === "neutral" ? undefined : c().tone as "info"} live={c().live}>{c().label}</Chip></span>}</Show>
+    </>;
+    return <section class="card spec-work" data-worktree={block()!.group.worktree} data-branch={block()!.group.branch} data-listed={pieces().length ? "" : undefined} aria-labelledby={`${id}-name`}>
+      <h4 class="spec-work-head" id={`${id}-name`}>
+        <Show when={folds()} fallback={<span class="spec-work-name"><Head /></span>}>
+          <button type="button" class="spec-work-name" aria-expanded={shown()} aria-controls={id} onClick={() => setOpen(`block:${p.block}`, !shown())}>
+            <Icon name="chevron-right" small class="spec-chevron" /><Head />
+          </button>
+        </Show>
+      </h4>
+      <p class="spec-say">{say()}</p>
+      <Show when={!several() && live()}>{text => <Live text={text()} />}</Show>
+      <div id={id} class="spec-rows" hidden={!shown()}>
+        <Show when={shown()}>
+          <For each={pieces()}>{list => <Piece block={block()!} list={list} named={pieces().length > 1} />}</For>
+          <For each={loose()}>{work => <Unlisted block={block()!} work={work} />}</For>
+          <Rows list={p.block} />
+        </Show>
+      </div>
+    </section>;
+  }
+
+  const many = () => props.view.groups.length > 1;
+  const Matches = () => <Fold id="matches" initial={page().rows.size === page().matches.length} head={`Search matches ${page().matches.length}`}>
+    <For each={page().matches}>{key => <Row rowKey={key} where={many()} />}</For>
+  </Fold>;
   return <div class="stack">
+    <Show when={props.view.needs.length}>
+      <section class="spec-needs" aria-labelledby="sp-spec-needs">
+        <h4 class="spec-eyebrow" id="sp-spec-needs"><i class="chip-dot" />Needs you</h4>
+        <ul><Index each={props.view.needs}>{(need, i) => <Need need={need()} first={i === 0} />}</Index></ul>
+      </section>
+    </Show>
+    <Index each={optional()}>{block => <Optional block={block()} branch={branchOf(block())} tab={tab} />}</Index>
+    <Show when={several() && live()}>{text => <Live text={text()} />}</Show>
+    <Show when={props.view.spec === "off" && (page().rows.size || page().blocks.size)}><p class="spec-off">Spec is off in this chat. What it read or changed earlier is below.</p></Show>
+    <For each={page().projects.map(p => p.key)}>{key => {
+      const project = () => page().projects.find(p => p.key === key);
+      return <section class="stack" data-project={project()?.name}>
+        <Show when={page().projects.length > 1}>
+          <h4 class="spec-project"><Icon name="folder" small /><span>{project()?.name}</span><span class="text-caption text-muted">{count(project()?.blocks.length ?? 0, "branch", "branches")}</span></h4>
+        </Show>
+        <For each={project()?.blocks}>{block => <Work block={block} />}</For>
+      </section>;
+    }}</For>
+    <Show when={page().reads.length} fallback={<Show when={page().matches.length}><section class="card" data-reads><Matches /></section></Show>}>
+      <section class="card" data-reads>
+        <Fold id="reads" initial={![...page().blocks.values()].some(b => b.rows.length)} head="Read, not changed" caption={count(page().reads.length, "promise")}>
+          <For each={page().reads}>{key => <Row rowKey={key} where={many()} />}</For>
+          <Show when={page().matches.length}><Matches /></Show>
+        </Fold>
+      </section>
+    </Show>
+    {/* Off is a fact whatever else is missing. "Nothing used yet" isn't, once something couldn't be read. */}
+    <Show when={!page().rows.size && !page().blocks.size && (props.view.spec === "off" || (!props.view.gaps.length && !props.view.warnings?.length))}>
+      <Empty icon="mode-spec" title={NOTHING[props.view.spec][0]} body={NOTHING[props.view.spec][1]} />
+    </Show>
     <Show when={props.view.gaps.length}>
-      <Banner tone="warn" title="Some activity is missing." body={<For each={props.view.gaps}>{gap => <p>{gap}</p>}</For>} />
+      <div class="banner spec-gaps" role="status">
+        <Icon name="alert-triangle" class="banner-icon" />
+        <div class="banner-main">
+          <p class="banner-title">Some activity is missing.</p>
+          <div class="banner-body"><For each={props.view.gaps}>{gap => <p>{gap}</p>}</For></div>
+        </div>
+      </div>
     </Show>
     <Show when={failures().length}>
-      <div class="text-caption" role="group" aria-label="Failed attempts">
-        <For each={failures()}>{w => <p>
-          {w.actor}: {w.count} {w.kind === "edit-failed" ? "draft edit" : "lookup"}{w.count === 1 ? "" : "s"} failed.
-        </p>}</For>
+      <div class="spec-notes text-caption" role="group" aria-label="Failed attempts">
+        <For each={failures()}>{w => <p>{w.actor}: {count(w.count, w.kind === "edit-failed" ? "draft edit" : "lookup")} failed.</p>}</For>
       </div>
     </Show>
     <Show when={unverified().length}>
-      <section>
-        <Group id="unverified" icon="info" initial={false} label="Unverified lookups" caption={actors()}>
-          <div class="text-caption">
-            <p>These lookups don’t count as reads.</p>
+      <section class="card" data-unverified>
+        <Fold id="unverified" initial={false} head="Unverified lookups" caption={actors()}>
+          <div class="spec-notes text-caption spec-fold-text">
+            <p>These lookups don't count as reads.</p>
             <For each={unverified()}>{w => <p>
-              {w.actor}: {w.count} lookup{w.count === 1 ? "" : "s"} · {w.kind === "mixed"
-                ? "Several commands shared a result."
-                : "The saved result doesn’t show which passages arrived."}
+              {w.actor}: {count(w.count, "lookup")} · {w.kind === "mixed" ? "Several commands shared a result." : "The saved result doesn't show which passages arrived."}
             </p>}</For>
           </div>
-        </Group>
+        </Fold>
       </section>
-    </Show>
-    <Show when={layout().rows.size} fallback={!props.view.gaps.length && !props.view.warnings?.length && <Empty />}>
-      <p class="spec-summary" role="status">{layout().summary}</p>
-      <Show when={layout().trees.size > 1} fallback={<Tree tree={Array.from(layout().trees.keys())[0]!} />}>
-        <For each={Array.from(layout().projects.keys())}>{project => {
-          const data = () => layout().projects.get(project)!;
-          return <section data-project={data().name}>
-            <Group icon="folder" label={data().name} id={`project:${project}`} caption={`${data().trees.length} worktree${data().trees.length === 1 ? "" : "s"} · ${data().count} ${data().count === 1 ? "entry" : "entries"}`}>
-              <For each={data().trees}>{key => {
-                const tree = () => layout().trees.get(key)!;
-                return <section data-worktree={tree().group.worktree}>
-                  <Group icon="branch" label={tree().group.worktree} id={`tree:${key}`} caption={`${tree().group.rows.length} promise${tree().group.rows.length === 1 ? "" : "s"}`}>
-                    <Tree tree={key} />
-                  </Group>
-                </section>;
-              }}</For>
-            </Group>
-          </section>;
-        }}</For>
-      </Show>
     </Show>
     <footer class="spec-foot text-caption text-muted"><Icon name="info" small />This session and its linked workers.</footer>
   </div>;
 }
 
-function Stage(props: { draft: SpecDraftStatus; named: boolean }) {
-  const stage = createMemo(() => draftStage(props.draft));
-  return <span class="spec-stage">
-    <span class={`chip chip-solid chip-${stage().tone}`}><i class="chip-dot" />{stage().label}</span>
-    <Show when={props.named}><code>{props.draft.draft ?? "Current promise"}</code></Show>
-    <span class="spec-progress">
-      <span class="spec-steps" aria-hidden="true" classList={{ landed: props.draft.landing === "landed" }}>
-        <i classList={{ reached: !!props.draft.draft && props.draft.change !== "reverted" }} />
-        <i classList={{ reached: props.draft.checked }} />
-        <i classList={{ reached: props.draft.landing === "landed" }} />
-      </span>
-      {stage().short}
-    </span>
-  </span>;
+function ChangeMark(props: { draft: SpecDraftStatus }) {
+  return <Show when={changeChip(props.draft)}>{c => (
+    <span class={`chip${c().tone ? ` chip-solid chip-${c().tone}` : ""}`} data-kind={c().key}><i class="chip-dot" />{c().label}</span>
+  )}</Show>;
 }
 
-function Evidence(props: { path: string; rowKey: string; version: SessionSpecView; now: number }) {
-  const query = readSpec(signal => getSessionSpecDetail(props.path, props.rowKey, signal));
+type WordView = "changes" | "before" | "after" | "first";
+const VIEWS: Record<WordView, string> = { changes: "Changes", before: "Before", after: "After", first: "" };
+/** With an agreed list: what changed since the draft began is one of three. */
+const LISTED: Record<WordView, string> = { first: "Since First Written", changes: "Since the Draft Began", after: "As It Is Now", before: "" };
+type Views = { view(draft: string): WordView | undefined; onView(draft: string, view: WordView): void };
+
+function Evidence(props: { path: string; row: SessionSpecRow; version: SessionSpecView; now: number; tab: SpecTab; work(draft: string): SpecWork | undefined } & Views) {
+  const query = readSpec(signal => getSessionSpecDetail(props.path, props.row.key, signal));
   createEffect(on(() => props.version, query.refresh));
-  return <div aria-busy={query.busy()}>
+  const detail = createMemo(() => {
+    const value = query.value();
+    return value?.read === "ok" ? value : undefined;
+  });
+  const why = () => {
+    const value = query.value();
+    return value?.read === "not-read" ? value.why : "";
+  };
+  // By name, not by object: a reread keeps each draft's part of the page, and the focus in it.
+  const names = createMemo(() => detail()?.drafts.map(d => d.draft ?? "") ?? [], [], { equals: (a, b) => a.join("\n") === b.join("\n") });
+  const lines = createMemo(() => (detail() ? history(detail()!, props.row) : []));
+  return <div class="stack" aria-busy={query.busy()}>
     {query.failure()}
     <Show when={query.busy() && !query.value()}><p role="status">Reading history…</p></Show>
-    <Show when={query.value()}>{detail => {
-      const data = () => {
-        const result = detail();
-        return result.read === "ok" ? result : null;
-      };
-      const why = () => {
-        const result = detail();
-        return result.read === "not-read" ? result.why : "";
-      };
-      return <Show when={data()} fallback={<p>Not read. {why()}</p>}>
-        <h4>Stages</h4>
+    <Show when={why()}><p>Not read. {why()}</p></Show>
+    <Show when={detail()}>
+      <For each={names()}>{name => {
+        const draft = createMemo<SpecDraft | undefined>(before => detail()?.drafts.find(d => (d.draft ?? "") === name) ?? before);
+        return <Draft draft={draft()!} named={names().length > 1} row={props.row} view={props.view(name)} onView={view => props.onView(name, view)} listed={!!props.work(name)} tab={props.tab}
+          reports={<Show when={props.work(name)}>{work => <RowReports tab={props.tab} id={props.row.id} work={work()} draft={props.row.drafts.find(d => d.draft === name) ?? draft()!} />}</Show>} />;
+      }}</For>
+      <section class="stack-2">
+        <h5 class="spec-eyebrow">History</h5>
         <ol class="spec-history">
-          <For each={data()?.events} fallback={<li>History unavailable.</li>}>{event => <EventLine event={event} now={props.now} />}</For>
+          <Index each={lines()} fallback={<li>History unavailable.</li>}>{line => <Line line={line()} row={props.row} now={props.now} tables={!!props.work(line().event.draft ?? "")} />}</Index>
         </ol>
-        <For each={data()?.drafts}>{draft => <Draft draft={draft} />}</For>
-      </Show>;
-    }}</Show>
+      </section>
+    </Show>
   </div>;
 }
 
-function EventLine(props: { event: SpecActivity; now: number }) {
-  const event = props.event;
-  const confirmed = ["read", "change", "review", "intent"].includes(event.kind);
-  return <li data-event={event.kind}>
-    <span class="spec-marker" classList={{ confirmed }} aria-hidden="true">{confirmed && <Icon name="check" small />}</span>
-    <div>
-      <div class="spec-event-title">{activityLabel(event)}
-        <Show when={event.at} fallback={<span class="text-caption text-muted">Time not recorded</span>}>
+function Line(props: { line: HistoryLine; row: SessionSpecRow; now: number; tables: boolean }) {
+  const event = () => props.line.event;
+  return <li data-event={event().kind} data-mark={props.line.mark}>
+    <span class="spec-marker" aria-hidden="true">
+      <Show when={props.line.mark !== "none"}><Icon name={props.line.mark === "warn" ? "alert-triangle" : "check"} small /></Show>
+    </span>
+    <div class="spec-event">
+      <div class="spec-event-title">{props.line.label}
+        <Show when={event().at} fallback={<span class="text-caption text-muted">Time not recorded</span>}>
           {at => <time datetime={at()} title={at()}>{stampTime(at(), props.now)}</time>}
         </Show>
       </div>
-      <p class="text-caption">{event.actor}{event.draft && <> · <code>{event.draft}</code></>}</p>
-      <Show when={event.reason}><p class="spec-prose">{event.reason}</p></Show>
-      <Show when={event.wording} fallback={(event.kind === "read" || event.kind === "partial") && <p>Wording unavailable.</p>}>
-        <p class="spec-prose">{event.wording}</p>
+      <p class="text-caption text-muted">{event().actor}<Show when={event().draft}> · <code>{event().draft}</code></Show></p>
+      <Show when={props.line.reason}><p>{props.line.reason}</p></Show>
+      <Show when={props.line.wording} fallback={props.line.missing && <p>Wording unavailable.</p>}>
+        {wording => <Prose blocks={prose(withoutHeading(wording(), props.row.id, [props.row.title]), props.tables)} />}
       </Show>
     </div>
   </li>;
 }
 
-function Draft(props: { draft: SpecDraft }) {
-  const draft = props.draft;
-  const stage = draftStage(draft);
-  const [mode, setMode] = createSignal("Changes");
-  const words = markedWording(draft.before, draft.after);
-  return <section class="spec-draft stack-2" data-draft={draft.draft ?? ""}>
-    <h4>{draft.draft ? <>Draft · <code>{draft.draft}</code></> : "Current promise"}</h4>
-    <p>{stage.label} · {draft.draft && <>{stage.state} · </>}{stage.review} · {stage.landing}</p>
-    <Show when={draft.outcome}>{outcome => <p>{outcomeLabel[outcome()]}</p>}</Show>
-    <Show when={draft.reason}><p class="spec-prose"><strong>Why</strong> · {draft.reason}</p></Show>
-    <Show when={draft.draft && draft.change !== "reverted"}>
-      <div class="spread spec-word-head">
-        <h4>Wording</h4>
-        <div class="spec-views" role="group" aria-label="Wording view">
-          <For each={["Changes", "Before", "After"]}>{view => (
-            <button type="button" class="button button-ghost" aria-pressed={mode() === view} onClick={() => setMode(view)}>{view}</button>
-          )}</For>
-        </div>
-      </div>
-      <div class="spec-diff">
-        <For each={(["Before", "After"] as const)}>{side => {
-          const old = side === "Before";
-          const absent = old ? draft.change === "added" : draft.change === "removed";
-          const changed = () => mode() === "Changes" && words[side].some(part => part.mark);
-          return <Show when={mode() === "Changes" || mode() === side}>
-            <div data-side={side}>
-              <h5>{side} · {old ? "when this draft began" : "this version"}</h5>
-              <div class="spec-words">
-                <Show when={changed()}><span aria-hidden="true">{old ? "−" : "+"}</span></Show>
-                <p class="spec-prose"><For each={words[side]} fallback={absent ? (old ? "New promise. No earlier wording." : "Promise removed.") : "Wording unavailable."}>
-                  {part => <Show when={changed() && part.mark} fallback={part.text}>{old ? <del>{part.text}</del> : <ins>{part.text}</ins>}</Show>}
-                </For></p>
-              </div>
+function Draft(props: { draft: SpecDraft; named: boolean; row: SessionSpecRow; view?: WordView; onView(view: WordView): void; listed: boolean; tab: SpecTab; reports: JSX.Element }) {
+  const change = () => props.draft.change;
+  const facts = createMemo(() => draftFacts(props.draft, !props.named));
+  /** New and Removed have one side: there is nothing to switch between. */
+  const sided = () => !!props.draft.before && !!props.draft.after && change() !== "added" && change() !== "removed";
+  /** Its first wording, when one was saved and it has words: what it can be compared with beside the draft's start. */
+  const first = () => (props.listed && !lost() && props.draft.firstWords) || undefined;
+  /** With an agreed list: changed, and its words now are gone with the draft. The old ones alone never stand in for them. */
+  const lost = () => props.listed && !props.draft.after && change() !== "removed" && (change() !== "reverted" || (props.draft.first === "reworded" && !props.draft.before));
+  /** With an agreed list: its words now, with nothing on record to compare them with. */
+  const alone = () => props.listed && !!props.draft.after && !props.draft.before && change() !== "added" && !back();
+  /** Put back since it was first written: only what the first wording had is there to show. */
+  const back = () => change() === "reverted";
+  const offered = (): WordView[] => [...(first() ? ["first" as const] : []), ...(alone() ? ["after" as const] : !sided() || back() ? [] : props.listed ? ["changes", "after"] as const : ["changes", "before", "after"] as const)];
+  /** What was reworded since it was first written opens on that. */
+  const view = (): WordView => {
+    if (back()) return "first";
+    const chosen = props.view ?? (firstMoved(props.draft) ? "first" : "changes");
+    return offered().includes(chosen) ? chosen : alone() ? "after" : "changes";
+  };
+  const body = (text: string | undefined) => {
+    const titles = [props.draft.before, props.draft.after, props.draft.firstWords].map(headingTitle).filter(Boolean);
+    return text && withoutHeading(text, props.row.id, [...titles, props.row.title]);
+  };
+  const blocks = createMemo((): Block[] => {
+    const before = change() === "added" ? undefined : body(props.draft.before), after = change() === "removed" ? undefined : body(props.draft.after);
+    if (lost()) return [];
+    if (back()) return proseChanges(body(first()) ?? "", after ?? before ?? "", props.listed);
+    if (view() === "first") return proseChanges(body(first()) ?? "", after ?? "", props.listed);
+    if (view() === "before") return prose(before ?? "", props.listed);
+    if (view() === "after") return prose(after ?? "", props.listed);
+    if (before && after) return proseChanges(before, after, props.listed);
+    // One side alone: a new promise reads as itself, a removed one is struck through.
+    return change() === "removed" && before ? proseChanges(before, "", props.listed) : prose(after ?? before ?? "", props.listed);
+  });
+  /** Two wordings side by side, with an agreed list: what stayed the same folds. */
+  const compared = () => props.listed && (view() === "first" || (view() === "changes" && sided()));
+  const note = () => (lost() ? "Wording unavailable." : view() === "first" ? "" : change() === "added" ? "New promise. No earlier wording." : change() === "removed" ? "Promise removed." : !blocks().length ? "Wording unavailable." : "");
+  return <section class="spec-draft stack" data-draft={props.draft.draft ?? ""}>
+    <div class="stack-2">
+      <Show when={props.named}>
+        <p class="spec-draft-name"><code>{props.draft.draft ?? "Current promise"}</code><ChangeMark draft={props.draft} /></p>
+      </Show>
+      <Show when={facts().length}><p class="spec-facts text-caption"><For each={facts()}>{fact => <span>{fact}</span>}</For></p></Show>
+    </div>
+    <Show when={props.draft.draft && change() && (!back() || first() || lost())}>
+      <div class="stack-2">
+        <div class="spec-word-head">
+          <h5 class="spec-eyebrow">Wording</h5>
+          <Show when={offered().length}>
+            <div class="spec-views" role="group" aria-label="Wording view">
+              <For each={offered()}>{name => (
+                <button type="button" aria-pressed={view() === name} onClick={() => props.onView(sided() || view() !== name ? name : "changes")}>{(props.listed ? LISTED : VIEWS)[name]}</button>
+              )}</For>
             </div>
-          </Show>;
-        }}</For>
+          </Show>
+        </div>
+        <Show when={blocks().length}><div class="spec-words" data-view={view()}>
+          <Show when={compared()} fallback={<Prose blocks={blocks()} />}><Comparison blocks={blocks()} id={`unchanged:${props.row.key}:${props.draft.draft ?? ""}:${view()}`} tab={props.tab} /></Show>
+        </div></Show>
+        <Show when={note()}><p class="text-caption text-muted">{note()}</p></Show>
       </div>
     </Show>
+    {props.reports}
+    <Show when={props.draft.reason}><div class="stack-2"><h5 class="spec-eyebrow">Why</h5><p>{props.draft.reason}</p></div></Show>
   </section>;
 }

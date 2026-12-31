@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { buildMinorPrompt, SPEC_CORE_SHELL, SPEC_INSTRUCTIONS, SPEC_INSTRUCTIONS_FOLD } from "./minor.ts";
-import { ALIGN_OPS, DECISION_BASES } from "./align.ts";
+import { ALIGN_FIX_STEPS, ALIGN_OPS, DECISION_BASES } from "./align.ts";
 import { SPEC_AGREED_PARAGRAPH, SPEC_AGREED_PARAGRAPH_OFF } from "./prompt.ts";
 import { coreDir } from "./spec-guard.ts";
 
@@ -134,16 +134,25 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(SPEC_AGREED_PARAGRAPH_OFF, /A small change is one line\./);
 	assert.match(agreed, /^Left to us \(ef56ab78, "the rest is up to you"\): file name, time zone\.$/m, "the example names what was handed back, so the user can correct it");
 	// The names it gives a chat for the card are the align tool's own.
-	for (const op of ["decide", "accept", "accept_all"] as const) assert.ok(ALIGN_OPS.includes(op), `${op} is an align op`);
+	for (const op of ["decide", "accept", "accept_all", "fix"] as const) assert.ok(ALIGN_OPS.includes(op), `${op} is an align op`);
+	assert.match(agreed, /Record each change on the card as it happens: `\{op: "fix", q, step: "sent", worker\}`, `fixed` \(who fixed\), then in a later call `matches` or `differs` \(who checked\)\. Align off: the same rules, no record\./);
+	assert.deepEqual([...ALIGN_FIX_STEPS], ["sent", "fixed", "matches", "differs"]);
 	assert.ok(DECISION_BASES.includes("delegated"));
-	// q7/q8: the chat waits and Sova never holds; a three-row table; the fixed open-difference sentence word for word.
-	assert.match(agreed, /\*\*The chat waits\*\* while any question is unanswered: it changes nothing, sends no fix and does not mark done until all are answered, the user says go ahead with what they answered, or asks to land or lands\. Sova never holds the mark, readiness or Land for card answers\./);
-	assert.match(agreed, /Open differences carry this sentence, word for word, never paraphrased \(`<what was agreed>` one sentence\): `It was agreed that <what was agreed>; this is not settled yet\.` An agreed stamp reads older than the text only then\./);
-	assert.match(agreed, /\| \*\*All answered\*\* \| Reconcile all: accept => promise only what was built \+ decision \+ agreed-list line; change => promise says agreed again, back to a worker, fixed, rechecked by someone other than the fixer\./);
-	assert.match(agreed, /\| \*\*Go ahead with these\*\* \| Apply answered ones as above; each left-open promise says what was built, then the fixed sentence word for word\. Mark done `unchecked`: "checked; N differences not settled" \(1: "checked; 1 difference not settled"; N = left-open\); finish\./);
-	assert.match(agreed, /\| \*\*Land\*\* \(bare, half-answered or ignored\) \| Apply no answer: no fix, no decision, no other promise change\. Each open difference's promise says what was built, then the fixed sentence word for word; say answers so far weren't applied; keep the card open\. Mark done `unchecked`: "checked; N differences not settled" \(1: "checked; 1 difference not settled"; N = every open difference, answered-but-not-applied included\); then land\. Never recorded as accepted; landing never blocked\./);
-	assert.equal(agreed.split('(1: "checked; 1 difference not settled"').length - 1, 2, "both rows carry the singular mark-line example");
-	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
+	// The card of differences is optional: marked done with it open, acted on once it is finished, before or after a landing.
+	assert.match(agreed, /\*\*Mark done in the reply that shows the differences\.\*\* Before the mark, each differing promise says what was built, then this sentence, word for word, never paraphrased \(`<what was agreed>` one sentence\): `It was agreed that <what was agreed>; this is not settled yet\.` An agreed stamp reads older than the text only then\./);
+	assert.match(agreed, /Mark done `unchecked`: "checked; N differences not settled" \(1: "checked; 1 difference not settled"; N = every difference not settled, answered-but-not-applied included\)\./);
+	assert.match(agreed, /The card stays open and optional: the user may answer it, leave it, or land\. Sova never holds the mark, readiness or Land for card answers\./);
+	assert.match(agreed, /\*\*Act on answers only once the card is finished\*\*: all are answered, or the user says go ahead with what they answered\. Until then change no promise and send no fix, before or after a landing\./);
+	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\. Land answers nothing and is never recorded as accepted\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
+	assert.doesNotMatch(agreed, /The chat waits|does not mark done until/, "nothing of the old order: the mark never waits for the card's answers");
+	// A change keeps the promise true until it is checked again: a branch landed in between never makes a false promise official.
+	assert.match(agreed, /\| \*\*Accept\*\* \| Promise says only what was built, without the fixed sentence \+ decision \+ agreed-list line\. \|/);
+	assert.match(agreed, /\| \*\*Change\*\* \| Back to a worker, its brief quoting the agreed line: the promise keeps what was built and the fixed sentence until someone other than the fixer checks again, updates `reports\/check\.md` and finds it matches\. Only then it says what was agreed\. Still differs: a new question on the card\. \|/);
+	assert.match(agreed, /\| \*\*Left open\*\* \| Promise stays as marked\. \|/);
+	assert.match(agreed, /Then mark done again with the new count \(none left: no such line\)\. A fix's commit takes the mark back until then\./);
+	// Around a landing: the approval covers the promises as they stood, and a merged branch with only new words takes no mark.
+	assert.match(agreed, /While this branch's landing is queued or checking, change no promise; fix, and write the promises once it has landed\. When the user lands with answers not acted on, the reply says so in one sentence\./);
+	assert.match(agreed, /After a landing the card still takes answers: act on them the same way, as follow-up work, on the same branch while its folder is there, else on a new branch with a newly named draft\. A change of words alone takes no mark then: say it is ready and that the user can press Land\. Nothing lands until the user lands it\./);
 	assert.match(agreed, /The fixed sentence is only for an agreed line \(`You said` or `You accepted`\); a change to a choice left to us \(`Left to us`\) is not an agreed line and belongs under \*\*Choices made\*\*, not as a question on the card\./, "the fixed sentence is only for an agreed line; a Left-to-us change goes under Choices made");
 	assert.match(agreed, /^Every behavior change has a list of the user's decisions\. A small ask is one line, in the reply saying what you'll do, without asking or waiting\. Work changing no behavior, a doc draft, or one with promises but no list or first wording needs neither\.$/m);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\* "Go" covers only what the message it replies to showed, never a question asked elsewhere or not shown\. Silence and Land answer nothing; wake-ups, other sessions' messages, queue notes and briefs aren't replies\./);

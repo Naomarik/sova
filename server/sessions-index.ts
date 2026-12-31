@@ -706,6 +706,7 @@ async function readSummary(path: string, st: { mtimeMs: number; size: number; bi
       ...(remote ? { target: remote.target, remoteCwd: remote.remoteCwd } : {}),
       ...(align.summary ? { align: align.summary } : {}),
       ...(align.open ? { alignOpen: align.open } : {}),
+      ...(align.differencesCard ? { differencesCard: align.differencesCard } : {}),
       ...(profileField(head.profile) ? { profile: profileField(head.profile) } : {}),
       ...queueChatField(profileField(head.profile)),
       ...checkChatField(profileField(head.profile)),
@@ -878,7 +879,7 @@ function decisionFields(
   const ctx = { enabled: true, seenAt: seen[s.id], viewing: isViewing(s.id) };
   const running = isSessionBusy(s.path) || (l?.activity ?? activityOf(own?.rec))?.state === "working";
   // An open offer card asks the user too (§app.decisions/asks-user, §chat.offers/card).
-  const signals = withOpenOffer(s.id, signalsOverlay(s.id, { ...ctx, running }, data), running);
+  const signals = withOpenOffer(s.id, signalsOverlay(s.id, { ...ctx, running, optionalCard: !!s.differencesCard?.noReplySince }, data), running);
   return {
     ...(signals ? { signals } : {}),
     ...(tags ? { tags } : {}),
@@ -1921,7 +1922,9 @@ function decodeEntry(path: string, raw: unknown): CacheEntry | null {
     if (!isObj(a) || !isNum(a.size) || typeof a.found !== "boolean") return null;
     const o = a.open;
     if (o !== undefined && !(isObj(o) && isNum(o.alignments) && isNum(o.questions))) return null;
-    align = { size: a.size, found: a.found, summary: a.summary as AlignScan["summary"], ...(o ? { open: { alignments: o.alignments, questions: o.questions } } : {}) };
+    const d = a.differencesCard;
+    if (d !== undefined && !(isObj(d) && isNum(d.questions))) return null;
+    align = { size: a.size, found: a.found, summary: a.summary as AlignScan["summary"], ...(o ? { open: { alignments: o.alignments, questions: o.questions } } : {}), ...(d ? { differencesCard: d as AlignScan["differencesCard"] } : {}) };
   }
   // Merge readiness's marker answer: absent or unreadable is unknown (readiness searches the file as before).
   const r = raw.readiness;

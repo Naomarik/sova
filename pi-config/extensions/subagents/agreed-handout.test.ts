@@ -160,8 +160,17 @@ test("agreed hand-out: each worker its own report file beside the draft; the coo
 	assert.ok(divided.standing.includes(path.join(reports, "division.md")), "the division goes in the same folder");
 	assert.match(divided.standing, /It is no project file, so writing it is yours\./, "the division rule still reads true with reports beside the draft");
 	assert.ok(divided.standing.includes(divided.state.drafts["feature-x"]!.report!), "the coordinator's report too");
-	assert.match(start(t, "Write only .sova/spec/drafts/feature-x/reports/check.md").standing, /If your brief names another file for your report, or says what goes in it, do that instead\./, "the final check's worker has its own file and form");
-	assert.match(start(t, "x", { teamAsk: true }).standing, /Ask with `team_ask`/);
+	// The Spec tab finds a report's promises by these headings alone: a brief adds to them and never replaces them.
+	for (const [who, text] of [["a worker", start(t, "Report what changed, what you ran and what you did not verify.").standing], ["the coordinator", divided.standing], ["one that can't write files", reader.standing]] as const) {
+		assert.match(text, /Whatever your brief asks for in it, the report keeps one heading per promise you worked on, `## §id`, and has what the brief asks for as well/, who);
+		assert.match(text, /If your brief names another file for your report, use that file\./, `${who}: the file is still the brief's`);
+		assert.doesNotMatch(text, /instead/, `${who}: nothing takes the headings' place`);
+		assert.match(text, /only the end check's `check\.md` takes the form its brief gives/, `${who}: the final check has its own file and form`);
+	}
+	assert.match(divided.standing, /\*\*Never ask for a report in another form\.\*\*.*every report keeps one `## §id` heading per promise/, "nor does a coordinator's brief ask for another");
+	assert.match(start(t, "x", { teamAsk: true }).standing, /Ask with `team_ask`, in a question that opens `Stopped: A<n>` or `Stopped: §id`\./);
+	assert.match(divided.standing, /Ask the chat with `team_ask`, in a question that opens `Stopped: A<n>` or `Stopped: §id`\./, "the coordinator's own question opens the same way");
+	assert.match(divided.standing, /pass it to the chat with `team_ask` as the member put it, keeping that opening/, "and a member's keeps its opening on the way");
 	assert.match(reader.standing, /`Stopped: A<n>` or `Stopped: §id`/, "with no such tool it ends its turn");
 });
 

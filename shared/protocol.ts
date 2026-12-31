@@ -596,6 +596,8 @@ export interface AlignDocInfo {
   style?: "default" | "simplified" | "pm";
   /** The document's own drawing (§chat.alignment/visuals); a question can carry one too. */
   visual?: AlignVisualInfo;
+  /** A card of differences (§chat.alignment/document): the draft it is about. Absent on every other alignment. */
+  differences?: { draft: string };
 }
 
 /** A `vis` drawing on the card: its kind and source, exactly what a `vis` fence would hold. */
@@ -5726,13 +5728,24 @@ export interface SessionAlignOpen {
   questions: number;
 }
 
+/** A chat's open card of differences (§chat.alignment/session-mark): optional, so never in `align` or `alignOpen`. */
+export interface SessionDifferencesCard {
+  /** Its open questions, at least one. */
+  questions: number;
+  /** Align is on, so the user can answer it: an Overseer may not turn align off (§app.project-overseer/coding-mode). */
+  alignOn?: true;
+  /** The user has written nothing since the chat last changed the card: two of Sova's guesses are held back
+      meanwhile (§app.decisions/asks-user; the server leaves them out of `signals`). */
+  noReplySince?: true;
+}
+
 // Declaration merge: what SessionSummary gains beyond its core fields. `signals`, `workerSignals`
 // and `tags` are overlays listSessions sets from the stores, never from the (mtime,size) cache;
 // `align` is read from the file itself and cached with the summary. Absent = not classified,
 // feature off, nothing waiting, or an older server.
 export interface SessionSummary {
-  /** The session's open alignments while it waits on the user (§chat.alignment/session-mark), folded
-      from its file's `align` tool results along the active branch (server/align-state.ts, read
+  /** The session's open alignments while it waits on the user (§chat.alignment/session-mark), a card
+      of differences left out: folded from its file's `align` tool results along the active branch (server/align-state.ts, read
       incrementally), deterministic, no model. Present only while an alignment is open (not done
       or dropped), align is on (the newest `mode` entry on the branch), and the newest align result
       that changed a document comes after the user's last prompt (a wake nudge or link message is
@@ -5747,6 +5760,8 @@ export interface SessionSummary {
       with the summary. Absent when no alignment is open, and from older servers. `align`, not this,
       drives Needs you and push. */
   alignOpen?: SessionAlignOpen;
+  /** Its open card of differences, folded with `align` from the same read; absent with none, and from older servers. */
+  differencesCard?: SessionDifferencesCard;
   signals?: SessionSignals;
   /** Worker checks of this session's subagents: how many look stuck; details are in the attention
       digest. (A worker that ended in an error is the digest's deterministic "worker-error".) */

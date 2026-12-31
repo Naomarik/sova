@@ -708,8 +708,9 @@ export interface ReadinessDeps {
   /** The drafts' hash (spec-drafts-state draftsHash): Sova's try of the drafts runs once per head and hash. */
   draftsHash?: (dir: string) => DraftsHash | undefined;
   /** Sova's try of a tree's drafts at a head and drafts hash, the way the landing will (§chat.worktrees/ready-to-land):
-      the answer once known, else "pending" (it is started, and `done` runs when it has answered). */
-  docsPreview?: (dir: string, head: string, hash: string, done: () => void) => DocsPreview | "pending";
+      the answer once known, else "pending" (it is started, and `done` runs when it has answered). `again`: a new try,
+      whatever is known already. */
+  docsPreview?: (dir: string, head: string, hash: string, done: () => void, again?: true) => DocsPreview | "pending";
   /** The chats' done marks, and the once-per-commit notes. */
   landing: LandingStore;
   /** A served tree read Ready to land at a commit (each reading; the listener dedupes): the merge queue writes its
@@ -2146,24 +2147,53 @@ const placeWords = async (path: string): Promise<{ place?: string }> => {
   return label ? { place: label } : {};
 };
 
-/** Once per head commit, tell a session whose finished branch's drafts wouldn't land with it what doesn't fit
-    (§chat.worktrees/ready-to-land): never the user, never again for that commit. */
+/** Tries for a request about a tree's drafts under way (askAboutDrafts), by chat, tree, commit and the chat's file as it was. */
+const draftAsks = new Set<string>();
+
+/** Tell an idle chat once per head commit what doesn't fit in the drafts of a branch it finished
+    (§chat.worktrees/landing-specs). An answer from while it worked may name what it has fixed since, or be of a try that
+    failed by itself, so what is sent rests on a try begun now. Nothing is sent when a turn began meanwhile: the reading
+    at its end asks for itself. The chat counts as told only once the request is sent. */
+async function askAboutDrafts(s: SessionSummary, t: { path: string; branch: string }, commit: string): Promise<void> {
+  const file = cache.get(s.path)?.file, key = [s.path, t.path, commit, file].join("\n");
+  if (draftAsks.has(key)) return;
+  draftAsks.add(key);
+  const attempt = (done: () => void, again?: true) => deps.docsPreview!(t.path, commit, deps.draftsHash?.(t.path)?.hash ?? "", done, again);
+  const stands = () => {
+    const c = cache.get(s.path), row = (queued.get(s.path) ?? active.get(s.path))?.row ?? c?.row;
+    return !!row && !runningNow(row) && !row.archived && !row.live && c?.file === file && fileInput(row).file === file && !deps.approvedAt?.(t.path, t.branch, commit) && deps.landing.nudgeDue(s.id, t.path, commit);
+  };
+  try {
+    await new Promise<void>((done) => { if (attempt(done, true) !== "pending") done(); });
+    const place = await placeWords(t.path);
+    // As the drafts are now: changed since that try began, they are tried again, and that answer reads the chat again.
+    const answer = attempt(() => requeue(s.path));
+    if (answer === "pending") return;
+    if (!answer.problems.length) return requeue(s.path); // its row said they don't fit
+    if (!stands()) return;
+    const id = await deps.nudge!(s.path, docsNudgeText(t.branch, commit, answer.problems), { kind: "drafts", branch: t.branch, ...place });
+    deps.landing.nudge(s.id, t.path, commit);
+    if (typeof id === "string") deps.landing.asked(s.id, t.path, commit, id, "drafts");
+  } catch (err) {
+    console.warn(`[readiness] docs nudge to ${s.path}: ${(err as Error).message}`);
+  } finally {
+    draftAsks.delete(key);
+  }
+}
+
+/** Once per head commit, tell a session whose finished branch's drafts wouldn't land with it what doesn't fit, when it
+    is idle (§chat.worktrees/landing-specs): never the user, never again for that commit. */
 async function nudgeSpecs(s: SessionSummary, value: SessionReadiness): Promise<void> {
   const send = deps.nudge;
   if (!send || s.archived || s.live) return;
-  const unfit = (t: SessionReadiness["trees"][number]) => t.landing?.state === "specs" && !t.landing.specsWhy && !!t.landing.docs?.problems?.length;
-  const places = new Map(await Promise.all(value.trees.filter(unfit).map(async (t) => [t.path, await placeWords(t.path)] as const)));
+  const idle = !runningNow(s);
   for (const t of value.trees) {
     const l = t.landing;
-    if (l?.state !== "specs" || l.specsWhy || !l.docs?.problems?.length || deps.approvedAt?.(t.path, t.branch, l.commit)) continue;
-    if (!deps.landing.nudge(s.id, t.path, l.commit)) continue;
-    void send(s.path, docsNudgeText(t.branch, l.commit, l.docs.problems), { kind: "drafts", branch: t.branch, ...places.get(t.path) })
-      .then((id) => (typeof id === "string" ? deps.landing.asked(s.id, t.path, l.commit, id, "drafts") : undefined))
-      .catch((err) => console.warn(`[readiness] docs nudge to ${s.path}: ${(err as Error).message}`));
+    if (!idle || l?.state !== "specs" || l.specsWhy || !l.docs?.problems?.length || deps.approvedAt?.(t.path, t.branch, l.commit)) continue;
+    if (deps.docsPreview && deps.landing.nudgeDue(s.id, t.path, l.commit)) void askAboutDrafts(s, t, l.commit);
   }
   // A branch the chat marked done that something of its own still holds: tell it once per head commit, when it is idle
   // or its reply tells the user to land it (al_1 q3). Never the mark reminder: the mark stands.
-  const idle = !runningNow(s);
   for (const h of heldBySession.get(s.path) ?? []) {
     if (!idle && !h.replied) continue;
     if (!deps.landing.tell(s.id, h.path, h.commit)) continue;
@@ -2538,6 +2568,7 @@ export function resetReadiness(): void {
   remindBySession.clear();
   heldBySession.clear();
   failedBySession.clear();
+  draftAsks.clear();
   realWorkSeen.clear();
   restartBySha.clear();
   mergedSeen.clear();

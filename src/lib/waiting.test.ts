@@ -81,6 +81,17 @@ describe("the counts", () => {
   });
 });
 
+describe("a card of differences is optional: nothing here counts it", () => {
+  const card = entry({ ...doc("al_9", [q("q1", "open"), q("q2", "decided")]), differences: { draft: "saved-views" } });
+  test("alone, the badge has nothing to say and the dialog nothing to list; beside others, only they count", () => {
+    assert.deepEqual(waitingCounts([card], 0), { alignments: 0, decided: 0, total: 0, open: 0, cards: 0 });
+    assert.equal(waitingLook(waitingCounts([card], 0), true), "context");
+    assert.deepEqual(waitingAlignments([card]), []);
+    assert.deepEqual(waitingCounts([card, ...two], 1), waitingCounts(two, 1));
+    assert.deepEqual(waitingAlignments([...two, card]), waitingAlignments(two));
+  });
+});
+
 describe("the ring", () => {
   test("the track is 270° of a radius-14 circle, as the reference draws it", () => {
     assert.equal(dash(RING_ARC), "65.97 87.96");

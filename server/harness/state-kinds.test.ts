@@ -77,6 +77,9 @@ import {
   SANDBOX,
   SESSION_SENT,
   MEMBER_SENT,
+  SPEC_KEPT,
+  SPEC_KEPT_BYTES,
+  SPEC_KEPT_ROWS,
   STATE_KINDS,
   SUBAGENT_PROFILE,
   TOUR_DETACHMENT,
@@ -268,6 +271,7 @@ const SAMPLES: Record<string, unknown[]> = {
   "sova-mcp-note": [{ server: "s", how: "failed", reason: "r" }, { server: "" }],
   "sova-approval-pending": [{ kind: "context", path: "/p/sub/AGENTS.md" }, { kind: "skill", path: "/p/s/SKILL.md", name: "s" }, { kind: "context", path: "rel" }],
   "sova-spec-history": [{ root: "/work", id: "§a/b", title: "Example", revision: "r", at: 1, callId: "c", kind: "intent", reason: "New behavior" }, null, { kind: "review" }],
+  "sova-spec-kept": [{ v: 1, root: "/work", draft: "saved-views", at: 1, list: { hash: "a".repeat(64), text: "- A1. You said (ab12cd34): \"blue paper\"." }, beside: { firstWording: true, division: false, reports: 2, check: false } }, { v: 1, root: "/work", draft: "saved-views", at: 2, beside: { firstWording: true, division: true, reports: 2, check: true } }, { v: 1, root: "work", draft: "saved-views", at: 1, beside: { firstWording: true, division: false, reports: 0, check: false } }, { v: 1, root: "/work", draft: "saved-views", at: 1 }, null],
   "sova-rewind": [{ targetId: "aaaa0001", fromLeafId: "aaaa0002" }, { targetId: "aaaa0003" }, null, "x", { targetId: 5, fromLeafId: [] }],
   "sova-topic-delivered": [{ v: 1, targetId: "aaaa0001", topic: "t", batch: 1, items: [] }],
   "sova-shell-closed": [{ targetId: "aaaa0001" }, { targetId: "aaaa0002", why: "limit" }, { targetId: "aaaa0003", why: "other" }, { targetId: "" }, null, { targetId: 5 }],
@@ -538,6 +542,7 @@ describe("the state kind registry", () => {
       "sova-shell-closed sova branch-list",
       "sova-shell-run sova branch-list",
       "sova-spec-history sova branch-list",
+      "sova-spec-kept sova branch-list",
       "sova-topic-delivered sova write-only",
       "sova-tour-attachment sova branch-list",
       "sova-tour-detachment sova branch-list",
@@ -571,6 +576,29 @@ describe("the state kind registry", () => {
     assert.equal(ALIGN_DOC.type, ALIGN_ENTRY_TYPE);
     assert.equal(WORKER_SESSION.type, WORKER_SESSION_ENTRY);
     assert.equal(WORKER_SESSION.type, WORKER_SESSION_MARKER);
+  });
+
+  test("a kept agreed list reads only whole, within its limit and for a draft of an absolute root", () => {
+    const beside = { firstWording: true, division: false, reports: 1, check: false };
+    const list = { hash: "0".repeat(64), text: "é".repeat(SPEC_KEPT_BYTES / 2) };
+    const good = { v: 1, root: "/work", draft: "saved-views", at: 1, list, beside };
+    assert.equal(SPEC_KEPT.parse(good), good);
+    const { list: _, ...without } = good;
+    assert.equal(SPEC_KEPT.parse(without), without, "only what sits beside it changed");
+    const row = { id: "§page/export", title: "Export", change: "added", words: "0".repeat(64) }, rows = Array(SPEC_KEPT_ROWS).fill(row);
+    for (const more of [{ rows: [] }, { rows: [{ ...row, words: undefined }] }, { rows, moreRows: 1 }]) assert.ok(SPEC_KEPT.parse({ ...without, ...more }));
+    const edits = { rows: [{ ...row, at: 0 }, row], gone: ["§page/old"], sum: "0a" };
+    assert.ok(SPEC_KEPT.parse({ ...without, edits, moreRows: 2, made: 1 }));
+    assert.ok(SPEC_KEPT.parse({ ...good, beside: { ...beside, check: true, checkAt: 1 } }));
+    const bad = [
+      { ...good, edits, rows }, ...[{ rows: undefined }, { rows: [{ ...row, at: -1 }] }, { rows: [{ ...row, id: "x" }] }, { gone: [1] }, { gone: undefined }, { sum: "" }].map((x) => ({ ...good, edits: { ...edits, ...x } })),
+      { ...good, rows: {} }, { ...good, rows: [...rows, row] }, { ...good, moreRows: 1 }, { ...good, rows, moreRows: 0 },
+      ...[{ id: "x" }, { title: 1 }, { change: "reverted" }, { words: "x" }].map((x) => ({ ...good, rows: [{ ...row, ...x }] })),
+      { ...good, made: "1" }, { ...good, v: 2 }, { ...good, root: "work" }, { ...good, draft: "../x" }, { ...good, at: "1" }, { ...good, beside: undefined },
+      { ...good, beside: { ...beside, reports: -1 } }, { ...good, beside: { ...beside, check: "yes" } }, { ...good, beside: { ...beside, checkAt: "1" } },
+      { ...good, list: { ...list, hash: "x" } }, { ...good, list: { ...list, cut: false } }, { ...good, list: { ...list, text: `${list.text}x` } },
+    ];
+    for (const d of bad) assert.equal(SPEC_KEPT.parse(d), null, JSON.stringify(d).slice(0, 120));
   });
 
   test("kinds are frozen", () => {

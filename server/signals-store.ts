@@ -398,6 +398,10 @@ export interface OverlayContext {
   viewing: boolean;
   /** The session is mid-turn (a signal is about the turn that finished before it). */
   running: boolean;
+  /** An open card of differences the user hasn't written since (SessionDifferencesCard.noReplySince). It is optional, so
+      a reply that shows one shouldn't read as waiting: an ask to choose between options, and "done, not checked", are
+      held back. Any other ask, or one of no known kind, still shows (§app.decisions/asks-user). */
+  optionalCard?: boolean;
 }
 
 /** Newer than the user's last look. A never-stamped session has not been looked at. */
@@ -419,7 +423,8 @@ export function signalsOverlay(id: string, ctx: OverlayContext, data = readSigna
   // A reply that asks, or says it is done unchecked, waits on the user until they act (a newer turn
   // replaces or drops it), like open questions: a look does not clear it. The other kinds are news,
   // gone once seen.
-  const kinds = unseen(t.at, ctx) ? wire.kinds : wire.kinds.filter((k) => k === "asks-you" || k === "unverified");
+  const held = (k: SignalKind) => !!ctx.optionalCard && (k === "unverified" || (k === "asks-you" && wire.card?.askKind === "choose-between-options"));
+  const kinds = (unseen(t.at, ctx) ? wire.kinds : wire.kinds.filter((k) => k === "asks-you" || k === "unverified")).filter((k) => !held(k));
   return kinds.length ? { ...wire, kinds } : undefined;
 }
 

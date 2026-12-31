@@ -129,14 +129,20 @@ environment every runner starts in, and the hermetic dev server.
   short temp dir for Chrome's sockets, `server/settings-browser-temp.test.helper.ts`, and skips saying why only
   when none is writable), and **Many chats** (`homes-scale`, `server/chat-homes/scale.integration.test.ts`:
   the 5,000-home bench, `scripts/bench-chat-homes/`, with budgets on what is read, triggered by the homes code and
-  the stores and indexes that read every home). Each lists its triggers: the
+  the stores and indexes that read every home), and **Spec tab** (`spec-tab`: Session detail's Spec tab beside a whole
+  piece of work, real chats, workers and a landing on a scripted model in Chrome, `session-spec-run-browser` and its
+  `-run-more-`, `-run-optional-`, `-run-optional-more-` (what becomes of the differences after the mark), `-run-cleanup-` (work
+  cleaned up and gone on with), `-run-others-` and `-run-shell-` siblings, and its every state in pictures, `session-spec-work-looks-browser`; triggered by the tab
+  and by what its facts come from: the draft tool's core, subagents, the worktrees extension, the align and spec mode
+  files, the state kinds, readiness, the queue's landing records and a chat's public share. The tab's other browser files, which share the
+  `session-spec-` prefix, stay everyday). Each lists its triggers: the
   areas whose change can break it (chats, workers, teams, the Overseer, batons, Claude Code and their
   extensions, the harness; tour code), any package or toolchain change, the test setup this guide
   `watches`, and the module itself. Every other integration file is the everyday set. A new slow
   file, or a new area such a test drives from outside, goes in that list.
 - **At landing** the merge queue runs `pnpm test`, then `pnpm test:int -- --landing --base <master>`:
   the everyday set, plus each group a landing runs when the branch triggers it (Chat processes, Merge
-  queue, Forms in a browser, Automatic cleanup, Many chats); `--landing` never adds Tours, but the merge queue's tours rule
+  queue, Forms in a browser, Automatic cleanup, Many chats, Settings start records, Spec tab); `--landing` never adds Tours, but the merge queue's tours rule
   (`.sova/project.json` `merge`) runs that group through the Slow test group check when tour code
   changes, and a release runs it. It names what it skipped. `--groups <name,…|all>` runs only those groups (bare: a usage error), `--picked-groups
   [<name,…|all> …]` is the queue's form (the Slow test group check: the thread's selection appended;

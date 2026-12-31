@@ -38,7 +38,7 @@ export function specFile(root: string, rel: string): string | undefined {
 }
 
 export function passages(body: string): Map<string, string> {
-  const lines = body.split(/\r?\n/);
+  const lines = body.includes("\r") ? body.split(/\r?\n/) : body.split("\n");
   const out = new Map<string, string>();
   for (const { id, lines: [start, end] } of declarationSpans(body)) {
     if (out.has(id)) throw Error("Ambiguous declaration");
@@ -47,13 +47,36 @@ export function passages(body: string): Map<string, string> {
   return out;
 }
 
+/** What one reading of a spec has read and parsed so far, for a caller that compares many promises at once: files of
+ * hundreds of KB hold them, and each would be parsed again for every promise. Never kept past that one reading. */
+export type SpecMemo = Map<string, { value: unknown } | { error: unknown }>;
+function once<T>(memo: SpecMemo | undefined, make: () => T, ...key: unknown[]): T {
+  if (!memo) return make();
+  const at = JSON.stringify(key);
+  let had = memo.get(at);
+  if (!had) {
+    try { had = { value: make() }; } catch (error) { had = { error }; }
+    memo.set(at, had);
+  }
+  if ("error" in had) throw had.error;
+  return had.value as T;
+}
+/** By its content: a draft's base and the project's spec mostly hold the same file. */
+function cutOnce(body: string, memo?: SpecMemo): Map<string, string> {
+  if (!memo) return passages(body);
+  const cuts = once(memo, () => new Map<string, Map<string, string>>(), "passages");
+  let cut = cuts.get(body);
+  if (!cut) cuts.set(body, cut = passages(body));
+  return cut;
+}
+
 interface Side { text?: string; record?: string; files: string[] }
-function side(root: string, prefix: string, id: string, hashes?: Record<string, unknown>): Side {
-  const read = (rel: string) => {
+function side(root: string, prefix: string, id: string, hashes?: Record<string, unknown>, memo?: SpecMemo): Side {
+  const read = (rel: string) => once(memo, () => {
     const body = specFile(root, prefix + rel);
     if (hashes && (body === undefined ? undefined : sha(body)) !== hashes[rel]) throw Error("Baseline lost");
     return body;
-  };
+  }, "file", root, prefix, rel, !!hashes);
   const raw = read(ROOT_FILE);
   if (raw === undefined) {
     if (prefix && !hashes) throw Error("Draft unavailable");
@@ -66,7 +89,8 @@ function side(root: string, prefix: string, id: string, hashes?: Record<string, 
   const kinds = dirKindsOf(manifest);
   const md = claimFileOf(id, kinds);
   const body = read(`${claims}/${md}`);
-  const text = passages(body ?? "").get(id);
+  // By its content: a draft's base and the project's spec mostly hold the same file.
+  const text = cutOnce(body ?? "", memo).get(id);
   let records;
   if (layoutOf(manifest) === 1) {
     records = recordsIn(manifest);
@@ -76,9 +100,11 @@ function side(root: string, prefix: string, id: string, hashes?: Record<string, 
     const rel = recordFileOf(id, kinds);
     const rawRecords = read(`${claims}/${rel}`);
     // Compare even incomplete edits; only an unreadable record map prevents comparison.
-    const pair = assemble(manifest, new Map(rawRecords === undefined ? [] : [[rel, rawRecords]]), new Set(body === undefined ? [] : [md]));
-    if (!pair.manifest || pair.problems.some(p => p.code === "records-unreadable")) throw Error("Invalid records");
-    records = pair.records;
+    records = once(memo, () => {
+      const pair = assemble(manifest, new Map(rawRecords === undefined ? [] : [[rel, rawRecords]]), new Set(body === undefined ? [] : [md]));
+      if (!pair.manifest || pair.problems.some(p => p.code === "records-unreadable")) throw Error("Invalid records");
+      return pair.records;
+    }, "records", root, prefix, rel);
   }
   const record: SpecRecord | undefined = recordsIn(records)[id];
   if (record !== undefined && !object(record)) throw Error("Invalid record");
@@ -86,19 +112,19 @@ function side(root: string, prefix: string, id: string, hashes?: Record<string, 
   return { text, record: canonRecord(record) ?? undefined, files };
 }
 
-function baseline(root: string, draft: string, id: string): Side | undefined {
+function baseline(root: string, draft: string, id: string, memo?: SpecMemo): Side | undefined {
   try {
-    const d = JSON.parse(specFile(root, `drafts/${draft}/draft.json`) ?? "null");
+    const d = once(memo, () => JSON.parse(specFile(root, `drafts/${draft}/draft.json`) ?? "null"), "draft", root, draft);
     if (!object(d?.base?.files) || (!d.base.files[ROOT_FILE] && d.base.specExisted !== false)) return;
-    return side(root, `drafts/${draft}/base/`, id, d.base.files);
+    return side(root, `drafts/${draft}/base/`, id, d.base.files, memo);
   } catch { return; }
 }
 
-export function compareVersion(root: string, draft: string | undefined, id: string, editedFile?: string): PromiseComparison | undefined {
+export function compareVersion(root: string, draft: string | undefined, id: string, editedFile?: string, memo?: SpecMemo): PromiseComparison | undefined {
   if (!validPromise(id) || (draft !== undefined && !/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(draft))) return;
   let proposed: Side;
-  try { proposed = side(root, draft ? `drafts/${draft}/spec/` : "", id); } catch { return; }
-  const base = draft ? baseline(root, draft, id) : proposed;
+  try { proposed = side(root, draft ? `drafts/${draft}/spec/` : "", id, undefined, memo); } catch { return; }
+  const base = draft ? baseline(root, draft, id, memo) : proposed;
   const before = base?.text, after = proposed.text;
   if (editedFile && draft) {
     // Only the canonical file may speak for the ID. A matching key in a fixture,
@@ -120,7 +146,7 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
   let status: PromiseComparison["status"] = "current";
   if (draft && change !== "reverted") {
     try {
-      const current = side(root, "", id);
+      const current = side(root, "", id, undefined, memo);
       // Only changed units can clash; a neighbour, or a new record under unchanged
       // wording, doesn't establish a conflict with a wording-only edit.
       for (const key of ["text", "record"] as const) {
@@ -133,6 +159,12 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
   return { title, revision, files, before, after, change, status, pin };
 }
 
-export async function comparePromise(root: string, draft: string | undefined, id: string) {
-  return compareVersion(root, draft, id);
+/** A promise's words and baseline words alone, without its record: what a landing still proves once its draft is gone. */
+export const wordsPin = (id: string, before: string | undefined, after: string | undefined) => sha(JSON.stringify(["words", id, before ?? null, after ?? null]));
+
+/** A promise's words alone, whatever they began from: what a review was of. */
+export const wordsOnly = (id: string, text: string | undefined) => sha(JSON.stringify([id, text ?? null]));
+
+export async function comparePromise(root: string, draft: string | undefined, id: string, memo?: SpecMemo) {
+  return compareVersion(root, draft, id, undefined, memo);
 }

@@ -4,6 +4,7 @@
 // node:fs/node:path only) so validation, the mode and minor-mode lists and
 // the restore rule have one source of truth. Nothing else from pi-config. See agents/modes/overview.md.
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentRoot } from "./state-root";
 import { MINOR_DESCRIPTIONS, MINOR_MODES } from "../pi-config/extensions/mode/minor.ts";
@@ -241,6 +242,14 @@ export function chatModeOf(state: StateView, file = modeFile()): ModeState {
   const base = loadState(file);
   const active = state.latest(MODE)?.data.active;
   return active ? { ...base, mode: active.mode, strict: active.strict, minorModes: [...active.minorModes], ...(active.lastMode ? { lastMode: active.lastMode } : {}) } : base;
+}
+
+/** chatModeOf for a page that only looks: undefined when the chat pinned no mode and a damaged default can't say which it has. */
+export function savedChatMode(state: StateView, file = modeFile()): ModeState | undefined {
+  if (!state.latest(MODE) && existsSync(file)) {
+    try { JSON.parse(readFileSync(file, "utf8")); } catch { return undefined; }
+  }
+  return chatModeOf(state, file);
 }
 
 /**

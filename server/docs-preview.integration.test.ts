@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { previewDocs } from "./docs-preview";
@@ -37,6 +37,25 @@ async function preview(dir: string, head: string): Promise<DocsPreview> {
     return p === "pending" ? null : p;
   });
 }
+
+test("a try made while the branch's own spec was half written answers for drafts that fit; asked again, they are tried anew and that answer stands", async () => {
+  const fx = new Fixture({ remote: false });
+  fixtures.push(fx);
+  await fx.withSpec();
+  const b = fx.branch("half", { "src/app.txt": "changed\n" }), manifest = join(b.checkout, ".sova/spec/manifest.json"), whole = readFileSync(manifest);
+  fx.draft(b.checkout, "mine");
+  writeFileSync(manifest, "{");
+  const during = await preview(b.checkout, b.commit);
+  assert.equal(during.problems.length, 1, JSON.stringify(during.problems));
+  writeFileSync(manifest, whole);
+  assert.deepEqual(await preview(b.checkout, b.commit), during, "the same drafts: the answer it has");
+  const hash = draftsHash(b.checkout)?.hash ?? "";
+  await new Promise<void>((done) => {
+    assert.equal(previewDocs(b.checkout, b.commit, hash, done, true), "pending");
+    assert.deepEqual(previewDocs(b.checkout, b.commit, hash, () => {}), during, "until it answers");
+  });
+  assert.deepEqual((await preview(b.checkout, b.commit)).problems, []);
+});
 
 describe("Sova's try of the drafts: the branch's own only", () => {
   test("a branch that inherited a draft that doesn't fit, and adds its own that does: only its own is tried, and nothing holds it", async () => {

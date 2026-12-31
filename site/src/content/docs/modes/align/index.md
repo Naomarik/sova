@@ -143,7 +143,9 @@ In a chat Sova runs with align on, the newest card of an open alignment can be a
   first.").
 - **Begin** takes its place once nothing is left to answer (or there never was a question) and
   building hasn't started: it sends `al_N: go ahead.` as your message. It waits on the same things,
-  and it's gone once the alignment is implementing. To change something instead, type it below.
+  and it's gone once the alignment is implementing. To change something instead, type it below. A
+  card of differences (see [Spec](/docs/modes/spec/)) never has it: once you've answered them all,
+  the agent acts on your answers by itself.
 
 None of these change the alignment directly. They write an ordinary message for the agent to
 record, exactly as if you had typed it.
@@ -154,7 +156,8 @@ While an alignment is open, a small badge sits at the left edge of the message b
 as questions are decided, the number in the middle is the questions still open, and the dots under
 it are the open alignments. A numeral on top (I, II, III…) counts any option cards waiting too.
 Press it to open **Waiting on you**: each alignment with its progress and its next open question,
-and **Show in Chat** to jump to its card.
+and **Show in Chat** to jump to its card. A card of differences (see [Spec](/docs/modes/spec/)) is
+optional, so the badge doesn't count it, and neither does anything below.
 
 ## When the agent is waiting on you
 
@@ -201,8 +204,8 @@ or commands there.
 - **The Overseer** is always in normal mode with no minor modes.
 - **A project's coding sessions** start in this computer's default mode, so they have align when
   your default does, and an Overseer can start or switch one with align. Neither Overseer ever
-  answers an alignment's questions: they're yours, and while a session waits on your answers an
-  Overseer can't turn its align off. A playbook run you answer yourself starts with align on.
+  answers an alignment's questions: they're yours, and while a session waits on your answers, or has a card
+  of differences still open, an Overseer can't turn its align off. A playbook run you answer yourself starts with align on.
 
 Workers never get align: aligning is a conversation with you. A planning worker can still write an
 alignment for the agent to import, as a file in the chat's shared folder, which a sandboxed worker

@@ -66,6 +66,8 @@ test("every call the briefs spell out is one that caller's form takes", () => {
     // A reviewer's example of a difference, which stands apart from a call.
     const found = JSON.parse(`{${/`("found": \[.*?\])`/.exec(reviewRules("alone"))![1]}}`) as { found: unknown };
     assert.equal(breaks(found.found, (reviewToolWords("reviewer").parameters as Schema).properties!.found!), undefined);
+    const mistaken = JSON.parse(`{${/`("mistaken": \[.*?\])`/.exec(reviewRules("alone"))![1]}}`) as { mistaken: unknown };
+    assert.equal(breaks(mistaken.mistaken, (reviewToolWords("reviewer").parameters as Schema).properties!.mistaken!), undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -77,7 +79,7 @@ test("the operations the chat's procedures name are the chat's, with the fields 
     assert.match(agreed, new RegExp(`\`${op}\``), op);
     assert.ok(OPS_OF.chat.includes(op), op);
   }
-  for (const [op, fields] of [["sent", ["differences", "to"]], ["nobody", ["id", "why"]]] as const) {
+  for (const [op, fields] of [["sent", ["differences", "to"]], ["second_look", ["difference"]], ["nobody", ["id", "why"]]] as const) {
     assert.ok(agreed.includes(`\`${op} {${fields.join(", ")}}\``), op);
     assert.deepEqual(fieldsOf(op).needs, fields);
   }

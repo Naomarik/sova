@@ -178,7 +178,7 @@ export function linesOf(text: string): HeldLine[] {
   for (const l of parseAgreed(text).lines) if (!l.replaced && !out.has(l.id)) out.set(l.id, { id: l.id, text: l.text, rev: lineRev(l.text) });
   return [...out.values()];
 }
-/** "§app.settings-dialog/end-review" is in the area whose heading is "§app/settings-dialog". */
+/** "§shop.prices/total" is in the area whose heading is "§shop/prices". */
 export function areaOf(id: string, dirKinds: readonly string[] = ["section"]): string {
   const [ns = ""] = id.slice(1).split("/"), parts = ns.split(".");
   return parts.length > 1 && !dirKinds.includes(parts[0]!) ? `§${parts[0]}/${parts[1]}` : id;

@@ -14,7 +14,7 @@ import {
   type LandHow,
   type CheckPick,
   type ChecksDeclared,
-  ENTRY_OPEN,
+  ENTRY_ON_HOST, ENTRY_OPEN,
   WAITING_FOR_USER,
   type LandingQueueCut,
   type MergeAnswer,
@@ -692,6 +692,7 @@ export class ProjectQueue {
         const e = this.q?.entries.find((x) => x.branch === branch && (ENTRY_OPEN.includes(x.state) || (x.state === "needs-fix" && !superseded(this.q.entries, x))));
         return e ? { id: e.id, state: e.state } : null;
       },
+      stands: (branch) => !!this.q?.entries.some((x) => x.branch === branch && (ENTRY_OPEN.includes(x.state) || ENTRY_ON_HOST.includes(x.state))),
       // In line, checking or waiting for the user, or landed: never Approved · waiting for a fix or back with its chat,
       // which still get their requests (§chat.worktrees/blocks-landing).
       approvedAt: (branch, head) => !!this.q?.entries.some((x) => x.branch === branch && x.commit === head && x.state !== "with-chat" && (ENTRY_OPEN.includes(x.state) || x.state === "landed" || x.state === "requested" || x.state === "pushed")),

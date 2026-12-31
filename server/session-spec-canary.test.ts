@@ -279,3 +279,30 @@ test('with cards off the way to the reply that has the differences is there in e
   n = 1000;
   assert.equal(await jump(says('Three differences.'), done('ccccccc')), 'Three differences.');
 });
+
+test('the check\'s report deleted, emptied or half deleted: with cards off the way to the reply stays; whether a change was checked again is told as before', async () => {
+  const mode = { type: 'custom', customType: 'mode', data: { active: { version: 1, mode: 'normal', strict: false, minorModes: ['spec'] } } };
+  const decision = { id: 'dec_1', ask: 'Add it?', basis: 'stated', recordedBy: 'agent', at: T(5), text: 'Add it', chosenOption: 'Add it' };
+  for (const spoil of ['deleted', 'emptied', 'half deleted'] as const) for (const newest of ['the newest copy has its time', 'and one kept since without it']) {
+    n = 0;
+    const why = `${spoil}, ${newest}`, w = byShell('no-report', `It exports.\n\n${OPEN}`), draft = join(w.at, '.sova/spec/drafts/views'), check = join(draft, 'reports/check.md');
+    const done = (commit: string, unchecked?: string) => result('worktree', { mark: { action: 'done', branch: 'feat/x', commit, state: 'marked', ...(unchecked ? { unchecked } : {}) }, trees: [{ path: w.at, branch: 'feat/x' }] });
+    const { kept, entries, turnEnds } = await keeper(w.at);
+    const read = async (...more: Record<string, unknown>[]) => { n = 0; const view = await readSessionSpec(chatIn(w.at, [mode, ...more, ...entries()]), w.deps); assert.ok(view.read === 'ok'); return view.groups[0]!.works![0]!; };
+    const wrote = (m: number) => { put(check, 'All looked at.\n'); utimesSync(check, Date.parse(T(m)) / 1000, Date.parse(T(m)) / 1000); turnEnds(); };
+    // One question asked for a change, fixed at `m`, with the report then said to be before it, after it, or neither.
+    const report = async (m: number) => (await read(result('align', { v: 1, changes: [], line: '', doc: { ...REST, phase: 'open', differences: { draft: 'views' }, questions: [{ id: 'q1', topic: 'Date', ask: 'Add it?', spec: P, options: [], recommendation: { choice: 'Add it', why: 'w' }, decision,
+      fix: { decision: 'dec_1', step: 'matches', at: T(9), fixedAt: T(m), worker: 'fixer', checker: 'x' } }] } }))).differences!.questions[0]!.fix!.report;
+    // The second check's time is the one that counts: `Building.` came before it, minute 2.
+    wrote(1); wrote(3);
+    if (spoil === 'emptied') put(check, ''); else rmSync(join(draft, 'reports'), { recursive: true });
+    // Fewer files count once they are seen twice alike.
+    if (newest !== 'the newest copy has its time') { turnEnds(); turnEnds(); assert.equal(kept.at(-1)!.data.beside.checkAt, undefined, why); }
+    if (spoil === 'half deleted') { rmSync(join(draft, 'agreed.md')); rmSync(join(draft, 'draft.json')); }
+    const text = async (...more: Record<string, unknown>[]) => { const id = (await read(...more)).reply?.rowId; return id && (more[Number(id.slice(1)) - 1]!.message as { content: { text: string }[] }).content[0]!.text; };
+    assert.equal(await text(says('Building.'), says('Two differences.'), done('ccccccc'), says('Later.')), 'Two differences.', why);
+    assert.equal(await text(says('Building.'), says('Checked.'), done('aaaaaaa', 'checked; 1 difference not settled'), says('1. The flag.'), says('Later.')), '1. The flag.', `${why}: marked with a count, by the mark`);
+    const known = newest === 'the newest copy has its time';
+    assert.deepEqual([await report(2), await report(4)], [known ? 'after' : undefined, known && spoil === 'half deleted' ? 'before' : undefined], why);
+  }
+});

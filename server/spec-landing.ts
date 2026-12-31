@@ -11,12 +11,14 @@ type Result = "unknown" | "landed" | "unreadable";
 /** Whether a landing of this session, in the change's own worktree, made this change official. */
 export interface LandingReader {
   (projectRoot: string, sessionId: string, event: SpecHistoryEvent, words?: string): Promise<Result>;
-  /** The newest landing of this session in this worktree, with its specs or without; undefined: none is on record. Rejects when the history can't be read. */
-  newest?(projectRoot: string, sessionId: string, worktree: string): Promise<{ target: string; commit: string; at?: string } | undefined>;
+  /** The newest landing of this session in this worktree, with its specs or without; undefined: none is on record.
+   * `before`, epoch ms: of those from before then, one that doesn't say when it landed included. Rejects when the history can't be read. */
+  newest?(projectRoot: string, sessionId: string, worktree: string, before?: number): Promise<{ target: string; commit: string; at?: string } | undefined>;
   /** The first landing of one draft, whatever landed since: the first whose receipt names it, else the first that names no
    * draft at all and was approved (landed, where that isn't known) at or after the draft was made (`made`, epoch ms). One
-   * from before that is of an earlier draft, though it may name one so called. Rejects as `newest` does. */
-  first?(projectRoot: string, sessionId: string, worktree: string, draft: string, made?: number): Promise<{ target: string; commit: string; at?: string; approvedAt?: string } | undefined>;
+   * from before that is of an earlier draft, though it may name one so called. `before`, epoch ms: when the next draft of
+   * the name was made, from when on neither is this one's. Rejects as `newest` does. */
+  first?(projectRoot: string, sessionId: string, worktree: string, draft: string, made?: number, before?: number): Promise<{ target: string; commit: string; at?: string; approvedAt?: string } | undefined>;
 }
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
@@ -69,22 +71,22 @@ export function createLandingReader(state = stateRoot()): LandingReader {
     } catch { return "unreadable"; }
   };
   return Object.assign(read, {
-    newest: async (projectRoot: string, sessionId: string, worktree: string) => {
+    newest: async (projectRoot: string, sessionId: string, worktree: string, before = Infinity) => {
       const all = sessionId ? await landedIn(dirOf(projectRoot), sessionId, worktree) : [];
-      const last = all.sort((a, b) => timeOf(a) - timeOf(b)).at(-1);
+      const last = all.filter(e => !(timeOf(e) >= before)).sort((a, b) => timeOf(a) - timeOf(b)).at(-1);
       return last && wire(last);
     },
-    first: async (projectRoot: string, sessionId: string, worktree: string, draft: string, made?: number) => {
+    first: async (projectRoot: string, sessionId: string, worktree: string, draft: string, made?: number, before?: number) => {
       const dir = dirOf(projectRoot), ms = (at: string | undefined) => { const t = Date.parse(at ?? ""); return Number.isFinite(t) ? t : undefined; };
-      const landed = (e: Landed) => ms(e.landed.at), after = (at: number | undefined) => at === undefined ? made === undefined : ofDraft(at, made);
+      const landed = (e: Landed) => ms(e.landed.at), its = (at: number | undefined) => at === undefined ? made === undefined && before === undefined : ofDraft(at, made) && (before === undefined || at < before);
       const all = (sessionId ? await landedIn(dir, sessionId, worktree) : []).sort((a, b) => (landed(a) ?? Infinity) < (landed(b) ?? Infinity) ? -1 : 1);
       let found: Landed | undefined, unnamed: Landed | undefined;
       for (const e of all) {
         let drafts: string[];
         // Nobody can say which drafts one with an unreadable receipt landed.
         try { drafts = Object.keys(await receiptOf(dir, e) ?? {}); } catch { continue; }
-        if (drafts.includes(draft) && after(landed(e))) { found = e; break; }
-        if (!drafts.length && after(ms(e.approval?.at) ?? landed(e))) unnamed ??= e;
+        if (drafts.includes(draft) && its(landed(e))) { found = e; break; }
+        if (!drafts.length && its(ms(e.approval?.at) ?? landed(e))) unnamed ??= e;
       }
       found ??= unnamed;
       return found && { ...wire(found), ...(found.approval?.at ? { approvedAt: found.approval.at } : {}) };

@@ -7,7 +7,7 @@ import { endReviewOn } from '../pi-config/extensions/mode/end-review.ts';
 import { canonical, isWithin } from '../pi-config/extensions/worktrees/state.ts';
 import type { HEntry } from '../shared/harness';
 import type { SessionSummary } from '../shared/protocol';
-import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecCheck, SpecDraft, SpecLookupWarning, SpecMark, SpecOutcome, SpecPart, SpecPartName, SpecRead } from '../shared/session-spec';
+import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecCheck, SpecDraft, SpecEarlier, SpecLookupWarning, SpecMark, SpecOutcome, SpecPart, SpecPartName, SpecRead } from '../shared/session-spec';
 import { branchWorkers } from './insights';
 import { stateView } from './harness/state-view';
 import { savedChatMode } from './mode-state';
@@ -22,13 +22,13 @@ import { draftDir, specRootFor, SPEC_CODING_TOOL } from './spec-coding-tool';
 import { comparePromise, wordsOnly, wordsPin, type PromiseComparison, type SpecMemo } from './spec-comparison';
 import { readSpecHistory, type SpecHistoryEvent, type SpecReview } from './spec-history';
 import { createLandingReader } from './spec-landing';
-import { checkFacts, checkOwed, cleanAll, cleanWork, readDrafted, readWorkPart, rowFacts, worksAt } from './session-spec-blocks';
+import { checkFacts, checkOwed, cleanAll, cleanWork, readDrafted, readKeptList, readWorkPart, rowFacts, worksAt } from './session-spec-blocks';
 import { branchFacts } from './session-spec-branch';
 import { ReviewedCode } from './session-spec-code';
 import { alignCards, differencesOf, differenceWords, doneMarks, replyWith, type DifferenceWork } from './session-spec-differences';
 import { needsOf, nameWorkers, oneNamed, openPromiseQuestions, shownActors, stoppedNeeds, workerNames, workNeeds, type DecisionReview, type StopWork, type WorkAsks } from './session-spec-needs';
 import { object, passageReader } from './session-spec-reads';
-import { cut, draftPath, draftThere, scrub, unlistedWork, type Drafted, type WorkFacts } from './session-spec-work';
+import { cut, draftPath, draftThere, iso, scrub, unlistedWork, type Drafted, type DraftedRow, type WorkFacts } from './session-spec-work';
 import { pendingDraftIds } from './spec-draft-capture';
 import { openSentences } from './spec-draft-rows';
 import { draftMade, keptWorks, ofDraft, trackedRoot, type KeptWork } from './spec-kept';
@@ -76,7 +76,6 @@ interface Group {
 export interface PartAsk { part: SpecPartName; work: string; report?: string }
 const UNAVAILABLE = 'A spec source is unavailable.';
 const key = (...parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24);
-const iso = (ms: number) => Number.isFinite(ms) && Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString() : undefined;
 const time = (h: HEntry) => iso(Date.parse(h.at ?? '')) ?? ('sentAt' in h ? iso(h.sentAt ?? NaN) : undefined);
 const strength: SpecRead[] = ['missing', 'unreadable', 'no-spec', 'failed', 'match', 'partial', 'read'];
 const draftName = (name: unknown) => {
@@ -576,15 +575,23 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   // A removed worktree whose folder was named by hand no longer says whose it was. The queue's record still can.
   for (const group of groups.values()) {
     if (group.project || !group.worked || existsSync(group.root)) continue;
-    const changes = [...group.rows.values()].flatMap(row => [...row.facts.values()]).filter(f => f.event.kind === 'change').map(f => ({ event: f.event, words: wordsOf(f.event) }));
-    for (const { draft, drafted } of group.works) for (const { id, title, change, words } of drafted?.rows.values() ?? []) {
-      if (words && change !== 'details' && change !== 'unknown') changes.push({ event: { kind: 'change', root: group.root, draft, id, title, change, revision: '', callId: '', at: 0 }, words });
-    }
-    for (const project of projects) for (const { event, words } of changes) {
-      if (group.project || await landing(project.root, session, event, words).catch(() => 'unreadable') !== 'landed') continue;
-      group.project = project;
-      Object.assign(group.wire, { projectKey: key(project.id), project: project.name });
-    }
+    const asChanges = (draft: string, rows: Iterable<Pick<DraftedRow, 'id' | 'title' | 'change' | 'words'>>) => [...rows].flatMap(({ id, title, change, words }) =>
+      words && change !== 'details' && change !== 'unknown' ? [{ event: { kind: 'change' as const, root: group.root, draft, id, title, change, revision: '', callId: '', at: 0 }, words }] : []);
+    const recorded = [...group.rows.values()].flatMap(row => [...row.facts.values()]).filter(f => f.event.kind === 'change').map(f => ({ event: f.event, words: wordsOf(f.event) }));
+    const landedIn = async (project: Project, changes: typeof recorded) => {
+      for (const { event, words } of changes) if (await landing(project.root, session, event, words).catch(() => 'unreadable') === 'landed') return true;
+      return false;
+    };
+    const last = [...recorded, ...group.works.flatMap(w => asChanges(w.draft, w.drafted?.rows.values() ?? []))];
+    let project: Project | undefined;
+    for (const p of projects) if (!project && await landedIn(p, last)) project = p;
+    // The last draft of a name may have gone before it landed: then those before it say, if they all say the same.
+    const before = project ? [] : group.works.flatMap(w => (w.earlier ?? []).flatMap(e => asChanges(w.draft, e.copy.rows ?? []))), named: Project[] = [];
+    if (before.length) for (const p of projects) if (await landedIn(p, before)) named.push(p);
+    if (named.length === 1) project = named[0];
+    if (!project) continue;
+    group.project = project;
+    Object.assign(group.wire, { projectKey: key(project.id), project: project.name });
   }
   // Redact known local identifiers even when repeated in wording or a review reason. Don't
   // strip authored relative source references or turn unstructured tool output into prose.
@@ -661,11 +668,11 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   };
   /** Every draft known here, with a list or not, for a card of differences to be matched with. */
   const drafts = () => [...groups.values()].flatMap(group => [...new Set([...group.works.map(w => w.draft), ...touched(group).keys()])].filter(draft => !group.carried?.has(draft)).map(draft => {
-    const at = key('work', group.wire.key, draft), { drafted, made: since } = group.works.find(w => w.draft === draft) ?? {}, made = madeOf(group, draft), mark = markOf(group);
+    const at = key('work', group.wire.key, draft), { drafted, made: since, wire: shown } = group.works.find(w => w.draft === draft) ?? {}, made = madeOf(group, draft), mark = markOf(group);
     const { there, ...written } = checkFacts(group, draft, kept);
     const changedAt = (row: Row) => [...row.facts.values()].flatMap(f => f.event.draft === draft && f.event.kind === 'change' && ofDraft(f.event.at, since) ? [f.event.at] : []);
     return {
-      key: at, root: group.root, draft, readable: group.readable && nextOf(group, draft) === undefined, official: group.project?.root, check: there ? 'present' : 'none', ...written, mark: earlierMark(mark, made) ? undefined : mark,
+      key: at, root: group.root, draft, readable: group.readable && shown?.source !== 'kept', official: group.project?.root, check: there ? 'present' : 'none', ...written, mark: earlierMark(mark, made) ? undefined : mark,
       ...(made === undefined ? {} : { made }), earlier: earlierOf(group, draft, made), later: laterOf(group, draft), landed: firsts.has(at),
       rows: [...group.rows.values()].flatMap(row => {
         const times = changedAt(row), open = (drafted?.kept ? drafted.rows : drafted?.lost)?.get(row.wire.id)?.open;
@@ -680,8 +687,9 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     return said ? { read: 'ok', part: part.part, ...cleanAll(said, cleanText) } : { read: 'not-read', why: 'the card is not in this chat' };
   }
   if (part) {
-    const work = works.find(w => w.wire.key === part.work);
-    return work ? readWorkPart(work, part.part, part.report, { session, branch: own.branch, clean: cleanText })
+    const work = works.find(w => w.wire.key === part.work), from = { session, branch: own.branch, clean: cleanText };
+    const before = part.part === 'agreed' ? works.flatMap(w => w.earlier ?? []).find(e => e.wire.key === part.work) : undefined;
+    return before ? readKeptList(before.copy.list, from) : work ? readWorkPart(work, part.part, part.report, from)
       : { read: 'not-read', why: 'this work is not in the saved history' };
   }
   // A draft with no list is only looked up beside a card, which may be about it.
@@ -716,6 +724,18 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     // The end check and its card are still to come: until this draft is marked done, or landed without a mark.
     const mark = markOf(group), ended = mark && !earlierMark(mark, work.made) ? mark : firsts.get(work.wire.key);
     return !ended || at < Date.parse(ended.at ?? '');
+  };
+  /** An earlier work's own done mark and landing: those from before the next draft of its name was made. Of the mark only
+   * where it is: answers given since can have made its line untrue. */
+  const earlierOn = async (group: Group, draft: string, { wire, from, before }: NonNullable<WorkFacts['earlier']>[number]): Promise<SpecEarlier> => {
+    const mark = group.worked ? marks.during(group.root, branchOf(group), from, before) : undefined, { line: _, left: __, ...at } = mark ?? {} as SpecMark;
+    const first = group.project && await landing.first?.(group.project.root, session, group.root, draft, from, before).catch(() => undefined);
+    // Where the queue's history was read and had none here at all by then, a merge this chat recorded in its time. One the
+    // queue made since is a later work's and takes nothing from it; one from before can be what the chat noticed only then.
+    const none = !first && (!group.project || await landing.newest?.(group.project.root, session, group.root, before).catch(() => null) === undefined);
+    const merge = none ? ownState.list(WORKTREES).flatMap(r => r.data.trees).filter(t => t.merge && isWithin(group.root, canonical(t.path)) && ofDraft(t.merge.at, from) && t.merge.at < before)[0]?.merge : undefined;
+    const landed = first ?? (merge && { target: merge.target, commit: merge.sha.slice(0, 7), at: iso(merge.at) });
+    return { ...wire, ...(mark ? { mark: at } : {}), ...(landed ? { landed: { ...landed, target: cleanText(landed.target) } } : {}) };
   };
   /** Only for work with an agreed list: any other keeps Worker N. */
   const names = works.length ? workerNames(own.branch, workerRecords, cleanText) : new Map<string, string>();
@@ -877,12 +897,13 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
       // Its draft can be official without this chat's queue landing: promoted by hand, or by another chat.
       const settled = marked || landed || (all && changed.every(({ d }) => d.landing === 'landed' || d.status === 'current'));
       const differences = found.byWork.get(at);
+      // Any copy's time of the report finds the reply, though the newest has none. What was checked again never goes by it.
       const reply = minor('align') !== 'off' || differences ? undefined
-        : replyWith(own.branch, group.worked ? marks.firstCounted(group.root, branchOf(group), work.made) : undefined, checkFacts(group, work.draft, kept).written);
+        : replyWith(own.branch, group.worked ? marks.firstCounted(group.root, branchOf(group), work.made) : undefined, checkFacts(group, work.draft, kept).written ?? work.copy?.was.checkAt);
       const made = work.made === undefined ? undefined : iso(work.made);
-      const first = firsts.get(at);
+      const first = firsts.get(at), earlier = await Promise.all((work.earlier ?? []).map(e => earlierOn(group, work.draft, e)));
       wire.works.push({ ...cleanWork(work.wire, cleanText), ...(differences ? { differences } : {}), ...(reply ? { reply } : {}),
-        ...(made ? { made } : {}), ...(mark && !marked ? { earlierMark: true as const } : {}), ...(first ? { landed: { ...first, target: cleanText(first.target) } } : {}),
+        ...(made ? { made } : {}), ...(mark && !marked ? { earlierMark: true as const } : {}), ...(first ? { landed: { ...first, target: cleanText(first.target) } } : {}), ...(earlier.length ? { earlier } : {}),
         ...(checkOwed(work.wire, { spec: minor('spec') === 'on', endReview, settled }) ? { owed: true as const } : {}) });
       const nobody: WorkAsks['nobody'][number][] = [];
       for (const [id, { line, nobody: none }] of work.division) {

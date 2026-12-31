@@ -74,7 +74,8 @@ export interface SpecReport {
   key: string;
   name: string; // whose it is: its first line, else the file's name
   promises: string[]; // the § ids it has a heading for; none: it is in another form, or empty
-  empty?: true; // nothing in it but its title
+  empty?: true; // nothing in it but its title, or nothing at all
+  blank?: true; // nothing at all, not even its title: with `empty`
   at?: string;
   unreadable?: SpecUnread;
 }
@@ -108,13 +109,37 @@ export interface SpecDifferences {
   notApplied?: number; // answered with no `fix`, and the promise still carries the fixed sentence. Not settled: these, the open ones, and each `fix` that isn't `matches` or `over`
   sinceMark?: true; // the card, or a promise it names, moved on after the done mark: the mark's line and count no longer stand. Absent with no mark
 }
+/** What any copy the chat saved of this very draft says was there, whatever is there now: a step that happened stays
+ * ticked by it, and its section says the same. Each only where one says so. No count and no sentence of the block goes by it. */
+export interface SpecWas {
+  promises?: true; // it changed a promise
+  firstWording?: true;
+  division?: true;
+  reports?: number; // the most there were
+  check?: true;
+  checkAt?: string; // the newest time a copy has for the check's report
+}
+/** An earlier draft of the same folder and name, whose block a later one took over: its steps and its list, nothing else.
+ * It asks for nothing and counts nowhere. */
+export interface SpecEarlier {
+  key: string; // for &part=agreed&work=<key>, and nothing else
+  keptAt?: string;
+  agreed: Extract<SpecAgreed, { state: 'ok' }>;
+  promises?: number; // how many it changed, those not kept included. Absent: its copy doesn't say
+  was: SpecWas;
+  mark?: SpecMark; // the newest done mark from while this draft was the one there, unless taken back
+  landed?: SpecWork['landed']; // its first landing, before the next draft of the name was made
+  made?: string;
+}
 /** One draft of one worktree, with an agreed list, or with a card of differences whose list was never saved. */
 export interface SpecWork {
   key: string;
   draft: string;
   source: 'files' | 'kept'; // kept: the draft is gone, this is what the chat's own record holds
-  keptAt?: string; // source kept: when that copy was saved
+  keptAt?: string; // when the chat's copy of the list was saved, where `agreed` is that copy: source kept, and files whose agreed.md is gone or blank
   agreed: SpecAgreed;
+  was?: SpecWas; // absent: the chat saved no copy of this draft. Present, even empty: its list was kept too
+  earlier?: SpecEarlier[]; // oldest first; absent with none
   firstWording: SpecBeside; // present: saved, and it can be compared
   firstUnread?: SpecUnread; // a file the comparison needs can't be read: its promises have no `first`
   division: SpecBeside;

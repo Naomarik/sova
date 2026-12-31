@@ -440,6 +440,48 @@ test('one worktree used again: a landing of an earlier draft, or of others, is n
   assert.equal(await commit({ ...late, at: '2026-12-30T08:30:00.000+01:00' }), undefined, 'half past seven, written another way');
 });
 
+test('the landing of an earlier draft of the name is from before the next one was made: each landing is one draft\u2019s', async () => {
+  // Two drafts of one name in one worktree, made at 08:00 and at 11:00.
+  const both = async (...lands: Parameters<ReturnType<typeof work>['lands']>[0][]) => {
+    const it = lands.reduce((at, l) => at.lands(l), work({ listed: true }).edits('New words.')), { first } = createLandingReader(join(it.history, '../../..'));
+    const commit = async (made?: number, before?: number) => (await first!(it.project, it.session, it.root, DRAFT, made, before))?.commit.slice(0, 1);
+    const [one, two] = [Date.parse(DAY(8)), Date.parse(DAY(11))];
+    assert.equal(await commit(undefined, two), await commit(one, two), 'an earlier one whose time nobody knows');
+    return [await commit(one, two), await commit(two)];
+  };
+  const early = { id: '2', tip: FIRST, at: DAY(10), approved: DAY(9) }, late = { id: '3', tip: SECOND, at: DAY(12), approved: DAY(12) };
+  assert.deepEqual(await both(), [undefined, undefined]);
+  assert.deepEqual(await both(early), ['1', undefined]);
+  assert.deepEqual(await both(late), [undefined, '2']);
+  assert.deepEqual(await both(late, early), ['1', '2']);
+  assert.deepEqual(await both({ ...early, at: DAY(11) }), [undefined, '1'], 'in the moment the next was made');
+  for (const none of [{ withoutSpecs: true as const }, { names: [] }]) assert.deepEqual(await both({ ...early, ...none }, { ...late, ...none }), ['1', '2']);
+  assert.deepEqual(await both({ ...early, names: ['basket'] }), [undefined, undefined]);
+  // One that doesn\u2019t say when it landed is never put down to a draft that has one after it.
+  assert.equal((await both({ ...early, at: 'x', approved: undefined }))[0], undefined);
+});
+
+test('a removed folder that says nothing of its project: an earlier work\u2019s own landing finds it where the last copy\u2019s rows prove none, and never against them', async () => {
+  // Two drafts of one name, written by a shell alone; the first landed, the second was removed before it did.
+  const it = work({ listed: true, byHand: true }).someoneWrites('New words.').keeps().lands({ at: DAY(10) }), row = () => it.entries.at(-1)!.data as { made?: number; rows: { words: string }[] };
+  const first = row(); first.made = Date.parse(DAY(8));
+  const second = it.someoneWrites('Newer words.').keeps() && row(); second.made = Date.parse(DAY(11));
+  const { path, sources, data } = await it.view(true), [group] = data.groups, [shown] = group!.works!;
+  assert.deepEqual([group!.project, shown!.landed, shown!.earlier!.map(e => e.landed?.commit)], ['Shop', undefined, [SHA.slice(0, 7)]]);
+  // Which projects the proof of each copy's words names.
+  const found = async (by: Record<string, string[]>) => {
+    const view = await readSessionSpec(path, { ...sources, projects: () => ['A', 'B'].map(name => ({ id: name, root: join(tmp, `none-${name}`), name })),
+      landings: () => async (root: string, _: string, __: object, words?: string) => words && by[words]?.includes(root.slice(-1)) ? 'landed' : 'unknown' });
+    assert.ok(view.read === 'ok');
+    return view.groups[0]!.project;
+  };
+  const [one, two] = [first.rows[0]!.words, second.rows[0]!.words];
+  assert.equal(await found({ [one]: ['B'] }), 'B');
+  assert.equal(await found({ [one]: ['A'], [two]: ['B'] }), 'B', 'the last copy says another');
+  assert.equal(await found({ [one]: ['A', 'B'] }), 'Outside a project', 'the earlier ones don\u2019t agree');
+  assert.equal(await found({}), 'Outside a project');
+});
+
 test('a receipt that can\u2019t be read names nothing, and a history that can\u2019t be read is no landing of the draft', async () => {
   const spoil = (it: ReturnType<typeof work>, file: string) => { writeFileSync(join(it.history, '..', file), '{'); return it; };
   assert.deepEqual(await firstIn(it => spoil(it.lands({ id: '2', approved: DAY(9) }), `runs/mr_2/${LANDED_DRAFTS_FILE}`)), { landed: undefined, newest: 'aaaaaaa', unread: undefined });

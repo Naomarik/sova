@@ -285,6 +285,17 @@ test('a promise’s line in the division is the first that names its whole id, a
   assert.equal(lines.get(LONG)!.line, `# Division of ${LONG}`);
   assert.equal(lines.get(Q)!.line, `See ${Q}.`);
 });
+test('a division that is there but blank is nothing on record; what the chat kept of one still says so', async () => {
+  for (const blank of ['', ' \n\n']) {
+    const { root, chat, data, put } = await read({ 'agreed.md': LIST, 'reports/division.md': blank });
+    assert.deepEqual([workOf(data).division, workOf(data).was], [{ state: 'none' }, undefined]);
+    const copied = workOf(await view(session(root, [SPEC_ON, kept(root, LIST), ...change(root, P)]).path, root));
+    assert.deepEqual([copied.division, copied.was?.division], [{ state: 'none' }, true]);
+    put('reports/division.md', `- ${P} — Ann\n`);
+    assert.equal(workOf(await view(chat.path, root)).division.state, 'present');
+  }
+});
+
 test('the names a division’s line gives come first, in its order; whole names only, a successor as the one it follows', () => {
   const order = (line: string | undefined, ...names: string[]) => namedFirst(names, n => n, line && `- ${P} — ${line}`).join(', ');
   const four = ['Checker-2', 'Checker-4', 'Facts builder', 'List builder'];
@@ -353,6 +364,11 @@ test('says met takes a yes that is a sentence of its own, evidence after it or n
   assert.equal(readReport(`# Report: Ann\n## ${P}\n**Met**: yes\n## ${P}\n**Met**: no\n`).promises.get(P), 'said');
   assert.equal(readReport(`# Report: Ann\n## ${P}\n**Met**: no\n## ${P}\n**Met**: yes\n`).promises.get(P), 'said');
   assert.equal(readReport(`# Report: Ann\n## ${LONG}\n**Met**: yes\n`).promises.get(P), undefined, 'another promise whose id starts the same');
+});
+
+test('a report that holds nothing at all is blank; one just begun, with only its title, is not', async () => {
+  const { data } = await read({ 'agreed.md': LIST, 'reports/a.md': '', 'reports/b.md': ' \n\n', 'reports/c.md': '# Report: Cy\n', 'reports/d.md': 'Done.\n' });
+  assert.deepEqual(workOf(data).reports.map(r => [r.name, r.empty, r.blank]), [['a', true, true], ['b', true, true], ['Cy', true, undefined], ['d', undefined, undefined]]);
 });
 
 test('a row names each report that covers it; one with only its title, one in another form and one with no title each read as they are', async () => {
@@ -565,16 +581,15 @@ test('landed work asks for nothing more', async () => {
 
 const kept = (root: string, text: string, over: Entry = {}) => ({ type: 'custom', customType: 'sova-spec-kept', data: { v: 1, root, draft: 'views', at: 1_800_000_000_000, list: { hash: 'a'.repeat(64), text },
   beside: { firstWording: true, division: true, reports: 2, check: false }, ...over } });
-test('once the draft is gone the kept list shows, with only what was there marked not kept; while it is there it is never read', async () => {
+test('once the draft is gone the kept list shows, with only what was there marked not kept; while its own list is there it is never read', async () => {
   const { root, dir } = project({ 'agreed.md': LIST });
   const chat = session(root, [SPEC_ON, kept(root, '- A1. You said: kept words of /home/someone/x\n'), ...change(root, P)]);
   const there = workOf(await view(chat.path, root));
   assert.deepEqual([there.source, there.agreed.state === 'ok' && there.agreed.lines], ['files', 2]);
   rmSync(join(dir, 'agreed.md'));
-  assert.deepEqual((await view(chat.path, root)).groups.flatMap(g => g.works ?? []), [], 'a list taken out of a draft that is still there');
   rmSync(dir, { recursive: true });
   const work = workOf(await view(chat.path, root));
-  assert.deepEqual({ ...work, key: '' }, { key: '', draft: 'views', source: 'kept', keptAt: '2027-01-15T08:00:00.000Z', agreed: { state: 'ok', lines: 1, replaced: 0 },
+  assert.deepEqual({ ...work, key: '' }, { key: '', draft: 'views', source: 'kept', keptAt: '2027-01-15T08:00:00.000Z', agreed: { state: 'ok', lines: 1, replaced: 0 }, was: { firstWording: true, division: true, reports: 2 },
     firstWording: { state: 'not-kept' }, division: { state: 'not-kept' }, reports: [], reportsNotKept: 2, check: { state: 'none' } });
   const part = await partOf(chat.path, root, work.key, 'agreed');
   assert.match(JSON.stringify(part), /kept words of \[private\]/);

@@ -2,7 +2,7 @@
 // sentence, steps, sections, the optional differences and a row's extra words. Every word is §design.copy-deck/spec-tab's.
 // The server sends facts only; nothing here says more than one of them. Pure: no Solid, no DOM.
 import type { SessionWorktreeInfo, WorkerInfo } from "../../shared/protocol";
-import type { SessionSpecGroup, SessionSpecRow, SessionSpecView, SpecAgreedBlock, SpecDifference, SpecDifferences, SpecDifferenceWords, SpecJump, SpecMark, SpecReport, SpecUnread, SpecWork } from "../../shared/session-spec";
+import type { SessionSpecGroup, SessionSpecRow, SessionSpecView, SpecAgreedBlock, SpecDifference, SpecDifferences, SpecDifferenceWords, SpecEarlier, SpecJump, SpecMark, SpecReport, SpecUnread, SpecWork } from "../../shared/session-spec";
 import { reportSections } from "../../shared/spec-report";
 import { queueRow, sentence, short } from "./merge-queue";
 import { allLanded, blockSentence, branchName, count, differKey, type DifferKey, firstMoved, isChanged, rowsMissing, type RowDiffers, type SpecPage, treeOf } from "./session-spec";
@@ -61,6 +61,17 @@ export function newerWork(group: SessionSpecGroup, trees: readonly SessionWorktr
 const written = (f: SpecWork["check"]) => f.state === "present" || (f.state === "unreadable" && !!f.tooLong);
 /** The end check's report is there, or was. */
 const checkOn = (w: SpecWork) => written(w.check) || w.check.state === "not-kept";
+/** With cards off the way to the chat's reply stays once there was a report, whatever became of its file. */
+const checkEver = (w: SpecWork) => checkOn(w) || !!w.was?.check;
+/** What was there by the chat's word and isn't any more: gone with the draft, or deleted or emptied while that stands. A
+    part that can't be read isn't gone. */
+export function goneParts(w: StepWork) {
+  const { was } = w, part = (now: SpecWork["check"], had?: boolean) => now.state === "not-kept" || (!!had && (now.state === "none" || now.state === "empty"));
+  return { firstWording: part(w.firstWording, was?.firstWording), division: part(w.division, was?.division), check: part(w.check, was?.check),
+    reports: !!w.reportsNotKept || (!!was?.reports && !w.reports.length && !w.reportsUnread) };
+}
+/** What the main steps go by. An earlier work has it too, from the chat's copy alone. */
+type StepWork = Pick<SpecWork, "agreed" | "was" | "firstWording" | "promisesUnread" | "division" | "reports" | "reportsNotKept" | "reportsUnread" | "check" | "owed">;
 /** This draft was checked: its report says so, or a card of its own, which only follows a check. One it took over from an
     earlier draft with its folder follows that draft's. */
 const wasChecked = (w: SpecWork, differences: number) => checkOn(w) || (differences > 0 && !w.differences?.earlier);
@@ -127,7 +138,7 @@ export function optionalBlocks(view: View, page: SpecPage, trees: readonly Sessi
     for (const work of [...listed.map(p => p.work), ...unlisted]) {
       if (draftLanding(work, group, trees)) { landed.add(work.key); continue; }
       if (work.differences) out.push(optionalCard(work.differences, group.key));
-      else if (view.align === "off" && checkOn(work)) out.push({ key: work.key, title: "The end check has run",
+      else if (view.align === "off" && checkEver(work)) out.push({ key: work.key, title: "The end check has run",
         body: "Alignment cards are off in this chat, so any differences come in the chat's reply. Answer there, tell the chat to go ahead, or land as it is.",
         ...(work.reply && { button: "Open the Reply", jump: work.reply }), group: group.key });
     }
@@ -164,10 +175,11 @@ export type StepState = "done" | "todo" | "not-kept";
 export interface Step { key: StepKey; name: string; state: StepState; fact?: string; at?: string | number }
 export const stepSaid: Record<StepState, string> = { done: "done", todo: "not yet", "not-kept": "not kept" };
 export type SectionKey = "differences" | "agreed" | "promises" | "team" | "check";
-export interface Section { key: SectionKey; name: string; meta: string; at?: string }
+/** `bare`: its line says all there is, so it doesn't open. */
+export interface Section { key: SectionKey; name: string; meta: string; at?: string; bare?: true }
 export interface NotAnswered { text: string; jump?: SpecJump }
-export interface WorkView {
-  sentence: string;
+/** One line of steps, closed and opened. */
+export interface StepsView {
   steps: Step[];
   /** The furthest step anything is on record for, as the closed line says it, and the optional one it names beside it. */
   now: Step;
@@ -175,6 +187,9 @@ export interface WorkView {
   /** Differences and Fixes, apart from the steps: in front of Landed, or after it. */
   optional: Step[];
   optionalFirst: boolean;
+}
+export interface WorkView extends StepsView {
+  sentence: string;
   sections: Section[];
   /** The one that opens by itself. */
   opens?: SectionKey;
@@ -255,73 +270,109 @@ function workSentence(work: SpecWork, ctx: WorkContext, n: number, reported: num
   return `What you agreed is written${l ? `: ${lines(l)}` : ""}. No promise is written yet.`;
 }
 
+interface StepFacts {
+  /** The promises it changes, how many of them have a report, and whether every report says met. */
+  n: number;
+  told: number;
+  met: boolean;
+  marked?: { fact: string; at?: string };
+  landed?: Landing;
+  landingUnread: boolean;
+}
+const stepOf = (key: StepKey, name: string, state: StepState | boolean, fact?: string | false, at?: string | number): Step =>
+  ({ key, name, state: typeof state === "string" ? state : state ? "done" : "todo", ...(fact && { fact }), ...(at && { at }) });
+const listSaid = (agreed: SpecWork["agreed"]) => (agreed.state === "ok" ? dots(!!agreed.lines && lines(agreed.lines), !!agreed.replaced && `${agreed.replaced} replaced`) : "Can't be read");
+const checkSaid = (w: StepWork) => (written(w.check) ? "Report written" : goneParts(w).check ? "Report not kept" : w.check.state === "unreadable" ? "Can't be read" : w.owed ? NONE_YET : "");
+
+/** The main steps of one work, a later or an earlier one. A step is ticked for what is
+    there now, or what any copy the chat saved of that work says was there: a file that went, or can't be read, changes its
+    words alone. Built can be the exception, with a dash: that there were reports doesn't say they said met. */
+function mainSteps(work: StepWork, { n, told, met, marked, landed, landingUnread }: StepFacts): Pick<StepsView, "steps" | "now"> {
+  const { agreed, was, firstWording: first, division, check } = work, gone = goneParts(work), checked = written(check) || gone.check || !!was?.check;
+  const wording = gone.firstWording ? "first wording not kept" : first.state === "present" && "first wording saved";
+  const all = [
+    stepOf("agreed", "Agreed list", agreed.state === "ok" || !!was, listSaid(agreed), agreed.state === "ok" ? agreed.at : undefined),
+    stepOf("promises", "Promises written", n > 0 || !!was?.promises, n ? dots(promises(n), wording) : work.promisesUnread && "Can't be read", n && first.state === "present" ? first.at : undefined),
+  ];
+  if (division.state !== "none" || gone.division) {
+    all.push(stepOf("divided", "Divided", written(division) || gone.division || !!was?.division,
+      written(division) ? "On record" : gone.division ? "Not kept" : "Can't be read", division.state === "present" ? division.at : undefined));
+  }
+  // Where a copy says there were reports, one nobody can read now, or one that went, may have said no: it comes before the count.
+  const proven = checked || !!marked || !!landed, { reports } = work, had = !!was?.reports;
+  const shut = had && (reports.some(r => r.unreadable) || (!!work.reportsUnread && !reports.length)), went = gone.reports || (had && reports.some(r => r.blank));
+  all.push(stepOf("built", "Built", proven || (shut || went ? "not-kept" : n > 0 && told === n && met), shut ? "Can't be read" : went ? "Reports not kept" : told > 0 && `${told} of ${n} promises reported`));
+  if (check.state !== "none" || work.owed || checked) {
+    all.push(stepOf("check", "End check", checked, checkSaid(work), check.state === "present" ? check.at : written(check) ? undefined : was?.checkAt));
+  }
+  all.push(stepOf("marked", "Marked done", !!marked, marked?.fact, marked?.at));
+  all.push(stepOf("landed", "Landed", !!landed, landed ? [landed.target, landed.commit && `at ${landed.commit}`].filter(Boolean).join(" ") : landingUnread && "Can't be read", landed?.at));
+  // Once a later one is ticked, one with nothing on record is left out: never ticked, never an empty place in the line.
+  const ticked = all.map(s => s.state).lastIndexOf("done"), steps = all.filter((s, i) => i > ticked || s.state !== "todo" || (s.fact && s.fact !== NONE_YET));
+  // A step only counts as reached for something on record: a check that is owed isn't, nor one or a landing nobody can read.
+  return { steps, now: steps.filter(s => s.state !== "todo" || (s.fact && s.key !== "landed" && s.key !== "check")).at(-1) ?? steps[0]! };
+}
+
+export interface EarlierView extends StepsView { work: SpecEarlier }
+/** The works whose folder and name this one took over, oldest first, each by what the chat kept of it. The optional steps
+    are the later work's alone. */
+export function earlierViews(work: SpecWork, group: SessionSpecGroup): EarlierView[] {
+  const none = { state: "none" } as const;
+  return (work.earlier ?? []).map(e => ({ work: e, optional: [], optionalFirst: false,
+    ...mainSteps({ agreed: e.agreed, was: e.was, firstWording: none, division: none, reports: [], check: none },
+      { n: e.promises ?? 0, told: 0, met: false, marked: e.mark && { fact: `at ${e.mark.commit}`, at: e.mark.at }, landed: e.landed, landingUnread: landingUnread(group) }) }));
+}
+
 export function workView(work: SpecWork, rows: readonly SessionSpecRow[], whole: WorkContext): WorkView {
   const ctx = forDraft(work, whole);
   const mark = markOf(ctx), { landed, align } = ctx, settled = !!mark || !!landed;
   const mine = ctx.group.rows.filter(r => isChanged(r) && r.drafts.some(d => d.draft === work.draft));
   const told = mine.filter(r => r.drafts.some(d => d.draft === work.draft && d.reports?.length));
-  const n = mine.length, card = work.differences, tally = tallyOf(card, mark), { n: gone, open, answered, notApplied, changing, unsettled, of } = tally, check = checkOn(work);
-  const reviewOff = ctx.endReview === "off" && work.check.state === "none" && !work.owed && !card;
-  const checkMeta = written(work.check) ? "Report written" : work.check.state === "not-kept" ? "Report not kept" : work.check.state === "unreadable" ? "Can't be read" : work.owed ? NONE_YET : "";
-  const all: Step[] = [], optional: Step[] = [];
-  const step = (key: StepKey, name: string, state: StepState | boolean, fact?: string, at?: string | number, into = all) =>
-    void into.push({ key, name, state: typeof state === "string" ? state : state ? "done" : "todo", ...(fact && { fact }), ...(at && { at }) });
-
-  const { agreed } = work, listMeta = agreed.state === "ok" ? dots(!!agreed.lines && lines(agreed.lines), !!agreed.replaced && `${agreed.replaced} replaced`) : "Can't be read";
-  step("agreed", "Agreed list", agreed.state === "ok", listMeta, agreed.state === "ok" ? agreed.at : undefined);
-  const wording = { present: "first wording saved", "not-kept": "first wording not kept", none: "", unreadable: "" }[work.firstWording.state];
-  step("promises", "Promises written", n > 0, n ? dots(promises(n), wording) : work.promisesUnread && "Can't be read", n && work.firstWording.state === "present" ? work.firstWording.at : undefined);
-  const { division } = work;
-  if (division.state !== "none") {
-    step("divided", "Divided", division.state === "not-kept" ? "not-kept" : written(division),
-      written(division) ? "On record" : division.state === "not-kept" ? "Not kept" : division.state === "unreadable" ? "Can't be read" : undefined, division.state === "present" ? division.at : undefined);
-  }
-  if (work.reportsNotKept) step("built", "Built", "not-kept", "Reports not kept");
-  else step("built", "Built", check || settled || (n > 0 && !rowsMissing([work]) && told.length === n && mine.every(r => saysMet(r, [work]))), told.length ? `${told.length} of ${n} promises reported` : undefined);
-  if (work.check.state !== "none" || work.owed) {
-    step("check", "End check", work.check.state === "not-kept" ? "not-kept" : check, checkMeta || undefined,
-      work.check.state === "present" ? work.check.at : undefined);
-  }
+  const n = mine.length, card = work.differences, tally = tallyOf(card, mark), { n: gone, open, answered, notApplied, changing, unsettled, of } = tally, lost = goneParts(work);
+  const reviewOff = ctx.endReview === "off" && work.check.state === "none" && !lost.check && !work.owed && !card;
+  const { steps, now: last } = mainSteps(work, {
+    n, told: told.length, met: !rowsMissing([work]) && mine.every(r => saysMet(r, [work])), landed, landingUnread: landingUnread(ctx.group),
+    marked: mark && { fact: ctx.newer ? `at ${mark.commit}, newer work since` : dots(`at ${mark.commit}`, lineOf(ctx.group.mark, card)), at: mark.at },
+  });
   const byMark = card || reviewOff ? 0 : mark?.left ?? 0;
   const cardMeta = !gone ? "" : settled && unsettled ? `${unsettled} not settled` : answered || settled ? `${answered} of ${gone} answered` : undefined;
-  step("marked", "Marked done", !!mark, mark && (ctx.newer ? `at ${mark.commit}, newer work since` : dots(`at ${mark.commit}`, lineOf(ctx.group.mark, card))), mark?.at);
-  step("landed", "Landed", !!landed, landed ? [landed.target, landed.commit && `at ${landed.commit}`].filter(Boolean).join(" ") : landingUnread(ctx.group) ? "Can't be read" : undefined, landed?.at);
+  const optional: Step[] = [];
   // Neither is ticked before the mark or a landing: an old chat may answer and apply first.
   const over = settled && !open && !notApplied;
   if (gone) {
-    step("differences", "Differences", over, open && landed ? `${open} left open` : open ? (answered ? `${answered} of ${gone} answered` : `${gone} not answered`)
-      : notApplied ? `${notApplied} answered, not applied` : `${gone} answered`, undefined, optional);
+    optional.push(stepOf("differences", "Differences", over, open && landed ? `${open} left open` : open ? (answered ? `${answered} of ${gone} answered` : `${gone} not answered`)
+      : notApplied ? `${notApplied} answered, not applied` : `${gone} answered`));
     if (open || notApplied || tally.changed) {
       const [differs, sent, fixed, said, matches] = (["differs", "sent", "fixed", "said", "matches"] as const).map(key => of(key)) as [number, number, number, number, number];
-      step("fixes", "Fixes", over && !changing, differs ? `${differs} still ${differs === 1 ? "differs" : "differ"}` : sent ? `${sent} being changed` : fixed ? `${fixed} not checked again yet`
-        : said ? `${said} changed, said to be checked again` : matches ? `${matches} changed and checked again` : undefined, undefined, optional);
+      optional.push(stepOf("fixes", "Fixes", over && !changing, differs ? `${differs} still ${differs === 1 ? "differs" : "differ"}` : sent ? `${sent} being changed` : fixed ? `${fixed} not checked again yet`
+        : said ? `${said} changed, said to be checked again` : matches ? `${matches} changed and checked again` : undefined));
     }
-  } else if (byMark) step("differences", "Differences", false, `${byMark} not settled${align === "off" ? ", in the chat's reply" : ""}`, undefined, optional);
-  // Once a later one is ticked, one with nothing on record is left out: never ticked, never an empty place in the line.
-  const ticked = all.map(s => s.state).lastIndexOf("done"), steps = all.filter((s, i) => i > ticked || s.state !== "todo" || (s.fact && s.fact !== NONE_YET));
-  // A step only counts as reached for something on record: a check that is owed isn't, nor a landing nobody can read.
-  const last = steps.filter(s => s.state === "done" || (s.fact && s.state === "todo" && s.key !== "landed" && (s.key !== "check" || check))).at(-1) ?? steps[0]!;
+  } else if (byMark) optional.push(stepOf("differences", "Differences", false, `${byMark} not settled${align === "off" ? ", in the chat's reply" : ""}`));
   // Closed, it doesn't repeat the line that is the sentence above it.
   const now = last.key === "marked" && mark && !ctx.newer && saidByMark(work, ctx) ? { ...last, fact: `at ${mark.commit}` } : last;
 
   const sections: Section[] = [];
-  const replies = !card && align === "off" && (check || byMark > 0);
+  const replies = !card && align === "off" && (checkEver(work) || byMark > 0);
   if (card?.questions.length) sections.push({ key: "differences", name: "Differences", meta: cardMeta ?? `${gone} · optional` });
   else if (replies) sections.push({ key: "differences", name: "Differences", meta: byMark ? `${byMark} not settled` : "" });
-  if (agreed.state !== "none") sections.push({ key: "agreed", name: "What you agreed", meta: listMeta });
+  if (work.agreed.state !== "none") sections.push({ key: "agreed", name: "What you agreed", meta: listSaid(work.agreed) });
   if (rows.length || work.promisesUnread) sections.push({ key: "promises", name: "Promises", meta: rows.length ? String(rows.length) : "Can't be read" });
-  if (division.state !== "none" || work.reports.length || work.reportsNotKept || work.reportsUnread) {
-    sections.push({ key: "team", name: "Team", meta: work.reports.length ? count(work.reports.length, "report") : division.state === "not-kept" || work.reportsNotKept ? "Not kept" : "" });
+  // With the draft still there a part that went is said by its head alone; what else there is to read still opens.
+  const { division } = work, kept = work.source === "kept", notChecked = ctx.group.mark?.line && !opensChecked(ctx.group.mark.line) ? ctx.group.mark.line : undefined;
+  if (division.state !== "none" || work.reports.length || work.reportsUnread || lost.division || lost.reports) {
+    const bare = !kept && division.state === "none" && !work.reports.length && !work.reportsUnread;
+    sections.push({ key: "team", name: "Team", meta: work.reports.length ? count(work.reports.length, "report") : lost.division || lost.reports ? "Not kept" : "", ...(bare && { bare }) });
   }
-  if (work.check.state !== "none" || work.owed) {
-    sections.push({ key: "check", name: "End check", meta: checkMeta, ...(work.check.state === "present" && { at: work.check.at }) });
+  if (work.check.state !== "none" || work.owed || lost.check) {
+    const bare = !kept && lost.check && work.check.state !== "empty" && !notChecked && !writtenAgain(card);
+    sections.push({ key: "check", name: "End check", meta: checkSaid(work), ...(work.check.state === "present" && { at: work.check.at }), ...(bare && { bare }) });
   }
   const again = of("matches"), sentenceNow = [workSentence(work, ctx, n, told.length), again > 0 && `${again} changed and checked again.`].filter(Boolean).join(" ");
   return {
     sentence: sentenceNow, steps, now, beside: besideOf(optional, card), optional, optionalFirst: standFirst(optional, tally, work, ctx), sections,
-    opens: open && !landed ? "differences" : rows.length ? "promises" : agreed.state !== "none" ? "agreed" : undefined,
+    opens: open && !landed ? "differences" : rows.length ? "promises" : work.agreed.state !== "none" ? "agreed" : undefined,
     left: notAnswered(work, ctx, sentenceNow),
-    ...(ctx.group.mark?.line && !opensChecked(ctx.group.mark.line) && { notChecked: ctx.group.mark.line }),
+    ...(notChecked && { notChecked }),
     reviewOff,
   };
 }

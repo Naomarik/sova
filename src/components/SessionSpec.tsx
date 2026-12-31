@@ -15,10 +15,10 @@ import {
   pageRows, placeOf, readLabel, rowName, rowTitle, rowWords, SPEC_ROWS, specPage, workChip, workersOf,
 } from "../lib/session-spec";
 import { type Block, headingTitle, prose, proseChanges, titleText, withoutHeading } from "../lib/spec-prose";
-import { draftLanding, landingOf, liveLine, newerWork, notAnswered, needBranch, optionalBlocks, rowFacts, type WorkContext, workView } from "../lib/spec-work";
+import { draftLanding, type EarlierView, earlierViews, landingOf, liveLine, newerWork, notAnswered, needBranch, optionalBlocks, rowFacts, type WorkContext, workView } from "../lib/spec-work";
 import { announce, copyText, toast } from "../lib/ui-state";
 import { isDrawer } from "./SessionTimeline";
-import { Comparison, Left, Live, Optional, Prose, readSpec, RowReports, Sections, sectionId, type SpecTab, Steps, Title } from "./SessionSpecWork";
+import { Comparison, Earlier, Left, Live, Optional, Prose, readSpec, RowReports, Sections, sectionId, type SpecTab, Steps, Title } from "./SessionSpecWork";
 import { Chip, CopyButton, Icon } from "./ui";
 import "../session-spec.css";
 
@@ -340,11 +340,17 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
   function Piece(p: { block: Block; list: string; named: boolean }) {
     const piece = createMemo<Block["listed"][number]>(before => p.block.listed.find(x => x.list === p.list) ?? before!);
     const view = createMemo(() => viewOf(p.block, piece()));
+    const earlier = createMemo(() => earlierViews(piece().work, p.block.group));
+    const before = createMemo(() => earlier().map(e => e.work.key), [], { equals: (a, b) => a.join() === b.join() });
     return <div class="spec-piece" data-draft-work={piece().work.draft} data-source={piece().work.source}>
       <Show when={p.named}>
         <p class="spec-piece-name"><code>{piece().work.draft}</code></p>
         <p class="spec-say">{view().sentence}</p>
       </Show>
+      <For each={before()}>{key => {
+        const one = createMemo<EarlierView>(last => earlier().find(e => e.work.key === key) ?? last!);
+        return <Earlier id={`earlier:${p.list}:${key}`} view={one()} tab={tab} />;
+      }}</For>
       <Steps id={`steps:${p.list}`} view={view()} tab={tab} />
       <Show when={view().left}>{left => <Left left={left()} tab={tab} />}</Show>
       <Show when={view().reviewOff}><p class="spec-review-off text-caption">End review is off in Settings, so no end check is needed.</p></Show>

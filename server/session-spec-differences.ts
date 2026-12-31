@@ -285,7 +285,7 @@ export function doneMarks(branch: readonly HEntry[]) {
     const paths = (Array.isArray(trees) ? trees : []).map(object).flatMap(t => t.branch === mark.branch && typeof t.path === 'string' ? [canonical(t.path)] : []);
     const line = typeof mark.unchecked === 'string' ? mark.unchecked.trim() : '';
     const left = NOT_SETTLED.exec(line)?.[1];
-    return [{ index, name: mark.branch, path: paths.length === 1 ? paths[0] : undefined, wire: mark.action === 'done' ? {
+    return [{ index, at: Date.parse(h.at ?? ''), name: mark.branch, path: paths.length === 1 ? paths[0] : undefined, wire: mark.action === 'done' ? {
       commit: mark.commit.slice(0, 7), ...(h.at ? { at: h.at } : {}), ...(line ? { line } : {}), ...(left ? { left: Number(left) } : {}), ...(h.id ? { jump: { rowId: h.id } } : {}),
     } : undefined }];
   });
@@ -296,6 +296,12 @@ export function doneMarks(branch: readonly HEntry[]) {
   return {
     /** The newest, when it wasn't taken back. */
     newest: (root: string, name: string | undefined): SpecMark | undefined => at(root, name).at(-1)?.wire,
+    /** The newest from while an earlier draft of the root had its place, when it wasn't taken back in that time; `from` and
+     * `before` in epoch ms. The branch checked out here since can have another name: the worktree the mark names tells too. */
+    during: (root: string, name: string | undefined, from: number | undefined, before: number): SpecMark | undefined => {
+      const here = canonical(root), own = new Set(at(root, name));
+      return marks.filter(m => (own.has(m) || (m.path && isWithin(here, m.path))) && ofDraft(m.at, from) && m.at < before).at(-1)?.wire;
+    },
     /** Where on the branch the first is whose line has a count, taken back since or not, of those of the draft made at `made`. */
     firstCounted: (root: string, name: string | undefined, made: number | undefined): number | undefined =>
       at(root, name).find(m => m.wire?.left !== undefined && ofDraft(Date.parse(m.wire.at ?? ''), made))?.index,

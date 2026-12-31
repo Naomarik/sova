@@ -521,7 +521,7 @@ test("another chat's draft, and a copy from before rows were kept", () => {
   assert.deepEqual(c.end(), []);
   const old = chat(), beside = { firstWording: false, division: false, reports: 0, check: false };
   old.put(SPEC_KEPT.type, { v: 1, root: old.cwd, draft: 'views', at: 5, list: { hash: 'a'.repeat(64), text: 'x' }, beside });
-  assert.deepEqual(old.works(), [{ root: old.cwd, draft: 'views', at: 5, list: { hash: 'a'.repeat(64), text: 'x' }, beside }], 'reads as it did');
+  assert.deepEqual(old.works(), [{ root: old.cwd, draft: 'views', at: 5, list: { hash: 'a'.repeat(64), text: 'x' }, beside, was: {} }], 'reads as it did');
   const more = { v: 1, root: old.cwd, draft: 'views', beside };
   old.put(SPEC_KEPT.type, { ...more, at: 7, rows: [{ id: '§shop.page/a', title: 'A', change: 'details' }] });
   old.put(SPEC_KEPT.type, { ...more, at: 9, list: { hash: 'b'.repeat(64), text: 'y' } });
@@ -615,6 +615,29 @@ test('a draft made again with the same base and the same words is another draft:
   // Its draft.json copied with its time, by hand or from a backup: taken for the first draft.
   make(t - 5000, OTHER);
   assert.equal(c.check().length, 2);
+});
+
+test("what any copy of a draft says was there stays said: whatever the later ones, or older ones that say less, no longer have", () => {
+  const list = { hash: 'a'.repeat(64), text: listBy(HERE, 'x') }, bare = { firstWording: false, division: false, reports: 0, check: false }, row = { id: '§shop.page/a', title: 'A', change: 'rewritten' };
+  const full = { firstWording: true, division: true, reports: 2, check: true, checkAt: 700 }, all = { promises: true, firstWording: true, division: true, reports: 2, check: true, checkAt: 700 };
+  const was = (...records: object[]) => { const c = chat(); records.forEach((r, i) => c.put(SPEC_KEPT.type, { v: 1, root: c.cwd, draft: 'views', at: i + 10, ...(i ? {} : { list }), beside: bare, ...r })); return c.works().map(w => w.was); };
+  const records = [{}, { beside: full }, { rows: [row] }, { rows: [] }, { beside: { ...full, reports: 1, checkAt: 600 } }, { beside: { ...bare, check: true } }];
+  assert.deepEqual(was(...records), [all]);
+  assert.deepEqual(was(...[...records].reverse()), [all], 'in whichever order');
+  // Each record adds what it says and nothing else.
+  assert.deepEqual(was({}), [{}]);
+  assert.deepEqual(was({}, { rows: [] }), [{}], 'read, and none changed');
+  assert.deepEqual(was({ beside: { ...bare, check: true } }), [{ check: true }], 'from before the time was kept');
+  assert.deepEqual(was({}, { edits: { rows: [{ ...row, at: 0 }], gone: [], sum: 'x' } })[0], { promises: true }, 'though the rows before it were lost');
+  // Another draft of the name has its own.
+  assert.deepEqual(was({ made: 1, beside: full }, { made: 9, list }, { made: 9, rows: [row] }), [{ ...all, promises: undefined }, { promises: true }].map(w => JSON.parse(JSON.stringify(w))));
+  // A rewind takes the copies after it along.
+  const c = chat(); c.file('agreed.md', listBy(HERE, 'x')); c.check();
+  const at = c.branch.length;
+  c.file('reports/check.md', 'x'); c.file('reports/ann.md', 'x'); c.check(); rmSync(join(c.draft(), 'reports'), { recursive: true }); c.check(); c.check();
+  assert.deepEqual([c.works()[0]!.beside.check, c.works()[0]!.was.check, c.works()[0]!.was.reports], [false, true, 1]);
+  c.branch.length = at;
+  assert.deepEqual(c.works()[0]!.was, {});
 });
 
 // ---------------------------------------------------------------- a spec below the chat's folder

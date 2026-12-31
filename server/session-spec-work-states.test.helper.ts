@@ -5,7 +5,7 @@ import { realpathSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, Request } from "playwright-core";
 import type { SessionWorktreeInfo } from "../shared/protocol";
-import type { SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SessionSpecView, SpecAgreedBlock, SpecDifference, SpecDifferenceWords, SpecDraftStatus, SpecNeed, SpecPart, SpecWork } from "../shared/session-spec";
+import type { SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SessionSpecView, SpecAgreedBlock, SpecDifference, SpecDifferenceWords, SpecDraftStatus, SpecEarlier, SpecNeed, SpecPart, SpecWork } from "../shared/session-spec";
 import { MANIFEST, type Opened, repo, specHarness, write } from "./session-spec-tab-browser.test.helper";
 
 type View = Extract<SessionSpecView, { read: "ok" }>;
@@ -64,6 +64,10 @@ const sinceMark = (questions: SpecDifference[]) => { const c = card(questions); 
 /** One block with this card. */
 const settling = (differences: Partial<SpecWork>, marked: Partial<SessionSpecGroup>, over: { landed?: Partial<SpecWork>; tree?: Partial<SessionWorktreeInfo>; group?: Partial<SessionSpecGroup>; rows?: (name: string) => Partial<SpecDraftStatus> } = {}): State =>
   ({ view: view([group(rowsOf(n => ({ ...reported(n), ...(over.landed && landed), ...over.rows?.(n) })), [work({ ...team, ...check, ...differences, ...over.landed })], { ...marked, ...over.group })]), trees: [over.tree ?? (over.landed ? landedTree : ready)] });
+/** What a copy says was there, and earlier work of the same folder and name that landed. */
+const WAS = { promises: true, firstWording: true, division: true, reports: 2, check: true, checkAt: at("16:30") } as const;
+const before = (key: string, commit: string, over: Partial<SpecEarlier> = {}): SpecEarlier => ({ key, keptAt: at("12:05"), agreed: { state: "ok", lines: 5, replaced: 1 }, promises: 6, was: WAS,
+  mark: { commit: "77aa001", at: at("12:00") }, landed: { target: "main", commit, at: at("12:10"), approvedAt: at("12:09") }, made: at("09:00"), ...over });
 const read = (n: number): SessionSpecRow[] => Array.from({ length: n }, (_, i) => ({ key: `read-${i}`, id: `§pantry.items/part-${i}`, title: `How items are kept, part ${i + 1}`, projectId: "p1", read: "read", drafts: [] }));
 
 const needs: SpecNeed[] = [
@@ -91,10 +95,10 @@ export const STATES = {
   "align-off-marked": { view: view([group(rowsOf(reported), [work({ ...team, ...check, reply: { rowId: ROWS.after } })], three3)], { align: "off" }), trees: [ready] },
   "review-off": { view: view([group(rowsOf(reported), [work(team)])], { endReview: "off" }), trees: [progress] },
   landed: { view: view([group(rowsOf(n => ({ ...reported(n), ...landed })), [work({ ...team, ...check, ...card(three("answered", "open", "open").map(q => (q.state === "open" ? { ...q, unsettled: true } : q))), ...official })], mark("the phone's own notification sound"))]), trees: [landedTree] },
-  kept: { view: view([group(rowsOf(() => landed), [work({ source: "kept", keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, ...card(three("answered", "answered", "dropped"), "done"), ...official })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
+  kept: { view: view([group(rowsOf(() => landed), [work({ source: "kept", keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, was: WAS, ...card(three("answered", "answered", "dropped"), "done"), ...official })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
     trees: [tree({ exists: false, gone: "merged" })] },
   // Past 500 promises a kept copy leaves some out, and it holds no wording.
-  "kept-more": { view: view([group([...rowsOf(() => landed), { ...row("mail-setting", { change: "rewritten", ...landed }), title: "Where the mail setting was" }], [work({ source: "kept", promisesNotKept: 12, keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, ...card(three("answered", "answered", "dropped"), "done"), ...official })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
+  "kept-more": { view: view([group([...rowsOf(() => landed), { ...row("mail-setting", { change: "rewritten", ...landed }), title: "Where the mail setting was" }], [work({ source: "kept", promisesNotKept: 12, keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, was: WAS, ...card(three("answered", "answered", "dropped"), "done"), ...official })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
     trees: [tree({ exists: false, gone: "merged" })] },
   unread: { view: view([group(rowsOf(n => ({ ...reported(n), first: "unknown" })), [work({ firstWording: { state: "unreadable", why: "it holds no file" }, division: { state: "unreadable", why: "it isn't text" }, check: { state: "unreadable", why: "it is 301 KB", tooLong: true },
     reports: [{ key: "r-Alerts builder", name: "Alerts builder", promises: [], unreadable: { why: "it is a link" } }], reportsUnread: { why: "there are 61, and only the first 50 are read" } })])]), trees: [progress] },
@@ -128,6 +132,14 @@ export const STATES = {
   // A later draft in a folder and on a branch that were used before.
   "earlier-mark": { view: view([group(rowsOf(), [work({ earlierMark: true, owed: true })], mark())]), trees: [tree({ readiness: { state: "in-progress", at: 0 } as never })] },
   "card-taken-over": { view: view([group(rowsOf(), [work({ owed: true, made: at("18:00"), differences: { card: "al_2", phase: "open", earlier: true, jump: { rowId: ROWS.card }, questions: [question(1, "expiry-warning", "answered", { on: true }), question(2, "quiet-hours", "answered", { fix: MATCHES })] } })])]), trees: [progress] },
+  // The same with the first work's line above it; then two such lines above work that is itself cleaned up, one of them never landed.
+  earlier: { view: view([group(rowsOf(), [work({ owed: true, made: at("18:00"), earlier: [before("e1", "9c41e07")], differences: { card: "al_2", phase: "open", earlier: true, jump: { rowId: ROWS.card }, questions: [question(1, "expiry-warning", "answered", { on: true }), question(2, "quiet-hours", "answered", { fix: MATCHES })] } })])]), trees: [progress] },
+  "earlier-two": { view: view([group(rowsOf(() => landed), [work({ source: "kept", keptAt: at("17:05"), firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, was: WAS, made: at("15:00"), ...official,
+    earlier: [before("e1", "", { mark: undefined, landed: undefined, was: { promises: true, reports: 1 }, agreed: { state: "ok", lines: 2, replaced: 0, cut: true }, promises: 1 }), before("e2", "5d20b18")] })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]), trees: [tree({ exists: false, gone: "merged" })] },
+  // Gone before any check: Built alone has a dash.
+  "gone-before-check": { view: view([group(rowsOf(() => ({ status: "unavailable" })), [work({ source: "kept", keptAt: at("15:35"), firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, was: { promises: true, firstWording: true, division: true, reports: 2 } })], { gone: true })]), trees: [tree({ exists: false, gone: "removed" as never })] },
+  // The folder stands, and the list, the division, both reports and the check's report are gone from it.
+  "parts-gone": { view: view([group(rowsOf(), [work({ keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1 }, firstWording: { state: "none" }, was: WAS })], mark())]), trees: [ready] },
 } satisfies Record<string, State>;
 export type StateName = keyof typeof STATES;
 
@@ -174,7 +186,7 @@ export function partOf(ask: URLSearchParams, view: View): SpecPart {
   const lines = (n: number) => AGREED.filter(b => b.kind === "chat" || (b.kind === "line" && Number(b.id.slice(1)) <= n));
   const nobody = view.groups.some(g => g.rows.some(r => r.drafts.some(d => d.nobody)));
   switch (ask.get("part")) {
-    case "agreed": return { read: "ok", part: "agreed", blocks: ask.get("work") === "w9" ? lines(1) : ask.get("work") === "w2" ? lines(2) : AGREED.filter(b => b.kind !== "needs" || view.needs.some(n => n.kind === "waiting")) };
+    case "agreed": return { read: "ok", part: "agreed", blocks: ask.get("work") === "w9" ? lines(1) : ["w2", "e1"].includes(ask.get("work")!) && !(ask.get("work") === "e1" && view.groups[0]!.works![0]!.earlier!.length === 1) ? lines(2) : AGREED.filter(b => b.kind !== "needs" || view.needs.some(n => n.kind === "waiting")) };
     case "division": return { read: "ok", part: "division", text: `# Division\n\n${NAMES.map(n => `- ${idOf(n)} — ${n === "weekly-email" && nobody ? "nobody, the mail service isn't in this project" : n === "sort" || n === "expiring-first" ? "List builder" : "Alerts builder"}`).join("\n")}\n` };
     case "check": return { read: "ok", part: "check", text: CHECK };
     case "report": return { read: "ok", part: "report", text: reportText(view, ask.get("report")!) };

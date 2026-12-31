@@ -15,6 +15,9 @@ type Beside = SpecKeptData['beside'];
 type Edits = NonNullable<SpecKeptData['edits']>;
 type Rows = { rows: KeptRow[]; moreRows?: number };
 
+/** What any record of a draft says was there: a later one takes nothing out. checkAt: the newest, epoch ms. */
+export interface KeptWas { promises?: true; firstWording?: true; division?: true; reports?: number; check?: true; checkAt?: number }
+
 /** One draft of one spec root, from the active branch: its newest list, its newest rows and the newest note of what sat beside it. */
 export interface KeptWork {
   root: string;
@@ -25,6 +28,7 @@ export interface KeptWork {
   at: number;
   list: NonNullable<SpecKeptData['list']>;
   beside: Beside;
+  was: KeptWas;
   /** The promises it changed; [] when it changed none. Undefined in a copy from before rows were kept, or while none could be read. */
   rows?: KeptRow[];
   /** How many more there were than are kept. */
@@ -43,11 +47,12 @@ export function keptWorks(state: StateView): KeptWork[] {
     // A record that can't say which draft it is of goes on with the last one of that name.
     let work = made === undefined ? copies.at(-1) : copyOf(copies, made);
     if (list) {
-      if (!work) { work = {} as KeptWork; copies.push(work); works.push(work); }
+      if (!work) { work = { was: {} } as KeptWork; copies.push(work); works.push(work); }
       Object.assign(work, { root, draft, at, list, beside });
     } else if (!work) continue; // what sat beside a list nobody saved says nothing
     if (made !== undefined) work.made = made;
     work.beside = beside;
+    work.was = withRecord(work.was, beside, !!(rows?.length || edits?.rows.length || moreRows));
     if (rows ?? (edits && work.rows)) Object.assign(work, { rows: rows ?? withEdits(work.rows!, edits!), rowsAt: at, moreRows });
     if (rows) sums.delete(work);
     else if (edits && work.rows) sums.set(work, edits.sum);
@@ -56,6 +61,10 @@ export function keptWorks(state: StateView): KeptWork[] {
   for (const [work, sum] of sums) if (sumOf(work) !== sum) { delete work.rows; delete work.rowsAt; delete work.moreRows; }
   return works;
 }
+const withRecord = (was: KeptWas, { firstWording, division, reports, check, checkAt }: Beside, promises: boolean): KeptWas => ({
+  ...was, ...(promises ? { promises: true } : {}), ...(firstWording ? { firstWording: true } : {}), ...(division ? { division: true } : {}),
+  ...(reports ? { reports: Math.max(reports, was.reports ?? 0) } : {}), ...(check ? { check: true } : {}), ...(checkAt === undefined ? {} : { checkAt: Math.max(checkAt, was.checkAt ?? checkAt) }),
+});
 /** Of the copies of one name in one folder, that of the draft made at `made`. One saved before this was kept is of that
  * draft when it was saved after the draft was made. */
 export function copyOf(copies: readonly KeptWork[], made: number | undefined): KeptWork | undefined {

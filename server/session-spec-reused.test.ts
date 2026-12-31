@@ -2,7 +2,7 @@
 // draft there now or from the chat's copy (§app.subagents-pane/spec-tab-agreed, -kept). The saving half: spec-kept.test.ts.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import type { HEntry } from '../shared/harness';
@@ -55,7 +55,7 @@ function chat(trees?: string[]) {
     },
     /** A change or a review on record, with the versions it was of. */
     record(at: number, data: Record<string, unknown>) { add(SPEC_HISTORY.type, { root: cwd, id: P, title: 'Export', callId: `c${entries.length}`, draft: 'views', at, revision: `v${at}`, ...data }); },
-    entries, deps, extra,
+    entries, deps, extra, path: file,
     async opened(id: string) {
       const path = written(), view = await readSessionSpec(path, deps);
       assert.ok(view.read === 'ok');
@@ -123,11 +123,95 @@ test("where neither draft says when it was made, another chat's list still leave
   assert.ok(!seen.all.includes('secret'));
 });
 
-test('the same draft without its list any more is still read from its files, never from the copy', async () => {
+test("only the list's file gone or blank: the block stays, with this chat's own copy of that very draft's list, until the file can be read again", async () => {
+  const c = chat(), t = Date.now(), file = join(c.dir(), 'agreed.md'), WANTS = `${list(HERE, 'mine')}\n## Needs you\n\n- A header row?\n`;
+  c.deps.mode = () => ({ mode: 'x', minorModes: ['spec', 'align'] }) as never;
+  const seen = async () => { const { shown, view } = await c.tab(), w = view.groups[0]?.works?.[0]; return [shown, w?.agreed.state, !!w?.keptAt, w?.owed, w?.was && Object.keys(w.was), view.needs.map(need => need.kind)]; };
+  c.make(t - 9000, HERE, 'mine'); c.words('It exports a file.', 'It prints.'); put(file, WANTS); put(join(c.dir(), 'first-wording/claims/app/page.md'), claims('It exports.', 'It prints.'));
+  assert.deepEqual(await seen(), [['files: mine'], 'ok', false, true, undefined, ['waiting']], 'before anything was kept');
+  c.turnEnds();
+  const own = [['files: mine'], 'ok', false, true, ['promises', 'firstWording'], ['waiting']], fromCopy = [['files: mine'], 'ok', true, undefined, ['promises', 'firstWording'], []];
+  assert.deepEqual(await seen(), own);
+  for (const spoil of [() => rmSync(file), () => put(file, ''), () => put(file, ' \n\n')]) {
+    spoil();
+    assert.deepEqual(await seen(), fromCopy);
+    c.turnEnds();
+    assert.deepEqual(await seen(), fromCopy, 'and nothing is saved over the copy');
+    put(file, WANTS);
+    assert.deepEqual(await seen(), own, 'back again');
+  }
+  // One that can't be read says so, and what was kept of it still says that it was there.
+  rmSync(file); mkdirSync(file);
+  assert.deepEqual(await seen(), [['files: not read'], 'unreadable', false, true, ['promises', 'firstWording'], []]);
+  // A folder being deleted, whichever of its files goes first; then the folder itself.
+  rmSync(file, { recursive: true });
+  for (const order of [['agreed.md', 'draft.json', 'spec', 'first-wording', 'base', '.'], ['draft.json', 'spec', 'agreed.md', 'base', 'first-wording', '.']]) {
+    c.make(t - 9000, HERE, 'mine'); c.words('It exports a file.', 'It prints.'); put(join(c.dir(), 'first-wording/claims/app/page.md'), claims('It exports.', 'It prints.'));
+    for (const part of order) {
+      rmSync(join(c.dir(), part), { recursive: true });
+      const { shown, view } = await c.tab(), work = view.groups[0]!.works![0]!;
+      const named = existsSync(join(c.dir(), 'draft.json')) || existsSync(join(c.dir(), 'agreed.md'));
+      assert.deepEqual([shown, work.made, work.was], [[named ? 'files: mine' : 'kept: mine'], new Date(t - 9000).toISOString(), { promises: true, firstWording: true }], part);
+    }
+  }
+});
+
+test("a list's file that is gone is never made up for by another draft's copy, nor another chat's draft by this one's", async () => {
+  const t = Date.now(), bare = async (c: ReturnType<typeof chat>) => { rmSync(join(c.dir(), 'agreed.md')); return (await c.tab()).shown; };
+  // A later draft of the name, this chat's own or another's: the earlier one is what it was, a block kept.
+  for (const by of [HERE, OTHER]) {
+    const c = chat();
+    c.make(t - 9000, HERE, 'first'); c.turnEnds();
+    c.make(t + 60_000, by, 'second');
+    if (by === HERE) c.touch(t + 60_001);
+    assert.deepEqual(await bare(c), ['kept: first'], by);
+  }
+  const theirs = chat();
+  theirs.make(t - 9000, OTHER, 'secret'); theirs.turnEnds();
+  assert.deepEqual(await bare(theirs), []);
+  // A copy that doesn't say when its draft was made: of this one when it was saved after this one was made.
+  for (const [made, shown] of [[t - 9000, 'files: mine'], [t + 60_000, 'kept: mine']] as const) {
+    const c = chat();
+    c.make(t - 9000, HERE, 'mine'); c.turnEnds();
+    for (const e of c.entries) delete (e.data as { made?: number }).made;
+    c.make(made, HERE, 'mine');
+    assert.deepEqual(await bare(c), [shown]);
+  }
+});
+
+test("a folder of a name this chat used, with neither a time nor a list in it, may be another chat's: nothing in it is read", async () => {
   const c = chat(), t = Date.now();
-  c.make(t - 9000, HERE, 'mine'); c.touch(t - 8000); c.turnEnds();
+  c.make(t - 9000, HERE, 'mine'); c.words(OPEN, 'It prints.'); c.extra.push(cardAt(t - 8000, YES)); c.turnEnds();
+  rmSync(c.dir(), { recursive: true });
+  const { view: { groups: gone } } = await c.tab();
+  // What another chat's draft of the name holds, as it is being deleted or was never whole.
+  put(join(c.dir(), 'reports/division.md'), `- ${P} — nobody, secret\n`); put(join(c.dir(), 'reports/ann.md'), `# Report: secret\n\n## ${P}\n**Met**: yes\n`); put(join(c.dir(), 'reports/check.md'), 'secret\n');
+  put(join(c.dir(), 'spec/manifest.json'), MANIFEST); put(join(c.dir(), 'spec/claims/app/page.md'), claims('It says secret.', 'It prints.')); put(join(c.dir(), 'spec/claims/app/page.json'), JSON.stringify({ [P]: { kind: 'behavior', decisions: [{ id: 'dec_1' }] } }));
+  for (const blank of [undefined, '', '\n']) {
+    if (blank !== undefined) put(join(c.dir(), 'agreed.md'), blank);
+    const { shown, all, view } = await c.tab();
+    assert.deepEqual([shown, view.groups, view.needs], [['kept: mine'], gone, []]);
+    assert.ok(!all.includes('secret'));
+  }
+});
+
+test("while the list's file is missing, what only the user can settle still shows: a review, a stopped worker and a promise nobody has", async () => {
+  const c = chat(), t = Date.now(), { wordsOnly } = await import('./spec-comparison');
+  c.deps.endReview = () => false; c.deps.review = async () => 'current';
+  c.make(t - 9000, HERE, 'mine'); c.words('It exports a file.', 'It prints in blue.');
+  put(join(c.dir(), 'agreed.md'), `${list(HERE, 'mine')}\n## Needs you\n\n- A header row?\n`); put(join(c.dir(), 'reports/division.md'), `- ${Q} — nobody\n`);
+  const now = (await liveSessionSpec.compare(c.cwd, 'views', P))!;
+  c.record(t - 8000, { ...REVIEW, revision: now.revision, words: wordsOnly(P, now.after) });
+  c.extra.push({ type: 'custom_message', customType: 'team-question', display: true, timestamp: new Date(t - 4000).toISOString(), content: '[Team question from coordinator (ag_02), team_01 — export]\nStopped: A1\n\nx\n\nAnswer with agent_ops steer { id: "ag_02", message: "<answer>" }; the member continues.' });
+  c.turnEnds();
+  const seen = async () => {
+    const { needs, groups: [group] } = (await c.tab()).view, stop = needs.find(need => need.kind === 'stopped');
+    assert.deepEqual([stop?.work, stop?.group], [group!.works![0]!.key, group!.key], 'the stop says which work it is about');
+    return needs.map(need => `${need.kind} ${need.id ?? need.line ?? ''}`.trim()).sort();
+  };
+  assert.deepEqual(await seen(), [`nobody ${Q}`, `stale ${P}`, 'stopped A1', 'waiting']);
   rmSync(join(c.dir(), 'agreed.md'));
-  assert.deepEqual((await c.tab()).shown, []);
+  assert.deepEqual(await seen(), [`nobody ${Q}`, `stale ${P}`, 'stopped A1']);
 });
 
 test("a list in a spec below the chat's folder, or below its worktree, is shown and is still there once the folder went", async () => {
@@ -253,8 +337,8 @@ const YES = { decision: { id: 'dec_1', text: 'Leave', ask: 'Add it?', basis: 'st
 const cardAt = (at: number, q: object = {}, id = 'al_1') => ({ type: 'message', timestamp: new Date(at).toISOString(), message: { role: 'toolResult', toolCallId: `x${at}`, toolName: 'align', content: [], details: { v: 1, changes: [], line: '', doc: { id, title: '1 place where this work differs from what you agreed', summary: 's', findings: [], approach: [], rejected: [], phase: 'open', next: { f: 0, a: 0, x: 0, q: 1 }, rev: 1, createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString(), differences: { draft: 'views' },
   questions: [{ id: 'q1', topic: 'Name', ask: 'Add it?', spec: P, options: [{ label: 'Add', tradeoff: 't' }, { label: 'Leave', tradeoff: 't' }], recommendation: { choice: 'Add', why: 'w' }, ...q }] } } } });
 const markAt = (at: number, path: string, unchecked?: string) => ({ type: 'message', timestamp: new Date(at).toISOString(), message: { role: 'toolResult', toolCallId: `m${at}`, toolName: 'worktree', content: [], details: { mark: { action: 'done', branch: 'feat/x', commit: 'c'.repeat(40), state: 'ready', ...(unchecked ? { unchecked } : {}) }, trees: [{ path, branch: 'feat/x' }] } } });
-/** The first landing of each draft made before it, at these times. */
-const landsAt = (c: ReturnType<typeof chat>, ...times: number[]) => { c.deps.landings = () => Object.assign(async () => 'unknown' as const, { first: async (_: string, __: string, ___: string, ____: string, made?: number) => { const at = times.find(t => t >= (made ?? 0)); return at === undefined ? undefined : { target: 'master', commit: 'aaaaaaa', at: new Date(at).toISOString() }; } }); };
+/** The first landing of each draft made before it and, asked so, before the next one was, at these times. */
+const landsAt = (c: ReturnType<typeof chat>, ...times: number[]) => { c.deps.landings = () => Object.assign(async () => 'unknown' as const, { first: async (_: string, __: string, ___: string, ____: string, made?: number, before = Infinity) => { const at = times.find(t => t >= (made ?? 0) && t < before); return at === undefined ? undefined : { target: 'master', commit: 'aaaaaaa', at: new Date(at).toISOString() }; } }); };
 /** The draft there no longer says when it was made. */
 const undate = (dir: string) => { const file = join(dir, 'draft.json'), { createdAt: _, ...draft } = JSON.parse(readFileSync(file, 'utf8')); put(file, JSON.stringify(draft)); };
 const blocks = (view: { groups: { worktree: string; works?: { source: string; owed?: true; earlierMark?: true; landed?: object; differences?: { card: string; notApplied?: number; sinceMark?: true; questions: { state: string }[] } }[] }[]; cards?: { card: string }[] }) =>
@@ -437,4 +521,131 @@ test("an older draft of the name put in the folder again takes nothing from the 
   c.make(t - 9000, HERE, 'older'); rmSync(join(c.dir(), 'agreed.md'));
   assert.deepEqual((await c.tab()).shown, ['kept: mine']);
   assert.equal((await c.opened(P)).detail!.drafts[0]!.after, after);
+  // Shown by a list of its own again, the one made after it is no earlier work.
+  put(join(c.dir(), 'agreed.md'), list(HERE, 'older'));
+  assert.deepEqual([(await c.tab()).shown, await earlierIn(c)], [['files: older'], []]);
+});
+
+// ---------------------------------------------------------------- the works before the one that has the block
+/** One work's earlier ones, each with its list as opened, there and once the folder is gone. */
+const earlierIn = async (c: ReturnType<typeof chat>) => {
+  const { view } = await c.tab(), [work, ...more] = view.groups.flatMap(g => g.works ?? []);
+  assert.equal(more.length, 0, 'one block for a name');
+  return Promise.all((work!.earlier ?? []).map(async ({ key, ...e }) => {
+    const part = await readSessionSpec(c.path, c.deps, { part: 'agreed', work: key });
+    assert.ok(part.read === 'ok' && part.part === 'agreed');
+    return { ...e, words: part.blocks.flatMap(b => b.kind === 'line' ? [/"([^"]*)"/.exec(b.text)![1]] : []).join(), key };
+  }));
+};
+const at = (ms: number) => new Date(ms).toISOString();
+const undone = (ms: number, path: string) => { const mark = markAt(ms, path); return { ...mark, message: { ...mark.message, details: { ...mark.message.details, mark: { ...mark.message.details.mark, action: 'undone' } } } }; };
+/** A chat that made three drafts of one name in one folder, the last of them there now. */
+function thrice() {
+  const c = chat(), t = Date.now(), made = [t - 9000, t - 6000, t - 3000] as const;
+  put(join(c.cwd, '.git/HEAD'), 'ref: refs/heads/feat/x\n');
+  c.make(made[0], HERE, 'first'); c.words('It exports a file.', 'It prints in blue.');
+  for (const name of ['division', 'ann', 'bo', 'check']) put(join(c.dir(), `reports/${name}.md`), 'x\n');
+  utimesSync(join(c.dir(), 'reports/check.md'), (t - 8000) / 1000, (t - 8000) / 1000);
+  c.turnEnds();
+  c.make(made[1], HERE, 'second'); put(join(c.dir(), 'agreed.md'), `${list(HERE, 'second')}\n## Needs you\n\n- A header row?\n`); c.words('It exports.', 'It prints in red.'); c.turnEnds();
+  c.make(made[2], HERE, 'third'); c.words('It exports two files.', 'It prints.');
+  return { c, t, made };
+}
+
+test('each earlier work of the name stays, oldest first, with what its own copy says and its own mark and landing, the block there or gone', async () => {
+  const { c, t, made } = thrice();
+  c.extra.push(markAt(t - 7000, c.cwd, 'checked; 2 differences not settled'), markAt(t - 5000, c.cwd), undone(t - 4500, c.cwd));
+  landsAt(c, t - 6500, t - 1000);
+  const first = { words: 'first', agreed: { state: 'ok', lines: 1, replaced: 0 }, promises: 2, was: { promises: true, division: true, reports: 2, check: true, checkAt: at(t - 8000) }, made: at(made[0]),
+    mark: { commit: 'ccccccc', at: at(t - 7000), jump: { rowId: 'e1' } }, landed: { target: 'master', commit: 'aaaaaaa', at: at(t - 6500) } };
+  const second = { words: 'second', agreed: { state: 'ok', lines: 1, replaced: 0 }, promises: 1, was: { promises: true }, made: at(made[1]) };
+  const seen = async () => (await earlierIn(c)).map(({ key: _, keptAt, ...e }) => { assert.ok(keptAt); return e; });
+  assert.deepEqual(await seen(), [first, second], 'the second was marked, and that taken back; neither has what came after');
+  const { view } = await c.tab(), [group] = view.groups, [work] = group!.works!;
+  assert.deepEqual([view.needs, group!.rows.map(r => r.id), work!.landed?.at, work!.agreed.state === 'ok' && work!.agreed.lines], [[], [P], at(t - 1000), 1], 'it asks for nothing and is counted nowhere');
+  // Taken back once the next one was made: that was the next one's.
+  c.extra.push(undone(t - 2000, c.cwd));
+  assert.equal((await seen())[0]!.mark?.commit, 'ccccccc');
+  c.turnEnds();
+  for (const gone of [join(c.dir(), 'draft.json'), join(c.dir(), 'agreed.md'), c.dir(), c.cwd]) {
+    rmSync(gone, { recursive: true });
+    assert.deepEqual(await seen(), [first, second], `without ${gone.slice(c.cwd.length)}`);
+  }
+});
+
+test("an earlier work opens its list alone, by its own key, with no path and no chat's id in it", async () => {
+  const c = chat(), t = Date.now(), secret = `/home/canary/x/${OTHER}.jsonl`;
+  c.make(t - 9000, HERE, 'first');
+  put(join(c.dir(), 'agreed.md'), `Replies are message ids in chat not-a-uuid-77. ${secret}\n\n- A1. You said (ab12cd34): "see ${secret} and not-a-uuid-77".\n\nReplies are message ids in chat ${HERE}.\n\n- A2. You said (e0): "mine".\n`);
+  c.turnEnds();
+  c.make(t - 1000, HERE, 'second');
+  const [first] = await earlierIn(c), { all } = await c.tab();
+  assert.equal(first!.words, 'see [private] and [private],mine');
+  assert.doesNotMatch(JSON.stringify([first, all]), /canary|not-a-uuid|019a0000/);
+  assert.ok(!all.includes(root));
+  for (const part of ['check', 'division', 'report', 'differences'] as const) assert.equal((await readSessionSpec(c.path, c.deps, { part, work: first!.key })).read, 'not-read', part);
+  const other = thrice().c, [key] = (await earlierIn(other)).map(e => e.key);
+  assert.equal((await readSessionSpec(c.path, c.deps, { part: 'agreed', work: key! })).read, 'not-read', "another chat's");
+});
+
+test('no earlier work without a copy of it, nor where the draft there does not say when it was made; one whose own time is unknown has what came before the next', async () => {
+  const { c, t } = thrice(), names = async () => (await earlierIn(c)).map(e => `${e.words}${e.mark ? ' marked' : ''}${e.landed ? ' landed' : ''}`);
+  c.extra.push(markAt(t - 8500, c.cwd));
+  landsAt(c, t - 8400);
+  assert.deepEqual(await names(), ['first marked landed', 'second']);
+  const [one] = c.entries.filter(e => e.customType === 'sova-spec-kept').map(e => e.data as { made?: number; at: number });
+  delete one!.made; one!.at = t - 8800;
+  assert.deepEqual([await names(), (await earlierIn(c))[0]!.made], [['first marked landed', 'second'], undefined]);
+  c.extra.push({ ...markAt(t - 5000, c.cwd), timestamp: 'x' });
+  assert.deepEqual(await names(), ['first marked landed', 'second'], 'a mark nobody can place is no earlier work\'s');
+  assert.deepEqual((await earlierIn(chatOnly('second'))), [], 'known by the work in it alone');
+  const lone = chat(), now = Date.now();
+  lone.make(now - 9000, HERE, 'first'); lone.turnEnds(); lone.make(now - 1000, HERE, 'second');
+  assert.equal((await earlierIn(lone)).length, 1);
+  rmSync(lone.dir(), { recursive: true }); put(join(lone.dir(), 'agreed.md'), list(HERE, 'undated'));
+  assert.deepEqual((await lone.tab()).shown, ['files: undated']);
+  assert.deepEqual(await earlierIn(lone), []);
+});
+/** A chat with one draft there and only its work in an earlier one on record. */
+function chatOnly(words: string) { const c = chat(), t = Date.now(); c.touch(t - 9000); c.make(t - 4000, HERE, words); return c; }
+
+test('an earlier work marked under another branch name, or merged by the chat with no queue, keeps both; a landing history that has or hides others lends it nothing', async () => {
+  const c = chat(), t = Date.now(), tree = (more: object) => c.entries.push({ customType: WORKTREES.type, data: { version: 1, trees: [{ path: c.cwd, branch: 'feat/x', base: 'a'.repeat(40), status: 'active', session: HERE, how: 'created', at: 1, ...more }] } });
+  put(join(c.cwd, '.git/HEAD'), 'ref: refs/heads/feat/x\n');
+  c.make(t - 9000, HERE, 'first'); c.turnEnds();
+  c.extra.push(markAt(t - 8000, c.cwd), markAt(t - 7900, join(root, 'elsewhere')));
+  tree({ status: 'merged', merge: { target: 'main', sha: 'd'.repeat(40), how: 'tool', at: t - 7000 } });
+  put(join(c.cwd, '.git/HEAD'), 'ref: refs/heads/feat/next\n');
+  tree({ branch: 'feat/next' });
+  c.make(t - 4000, HERE, 'second');
+  const seen = async () => { const [{ mark, landed }] = await earlierIn(c) as [Awaited<ReturnType<typeof earlierIn>>[number]]; return [mark?.at, landed]; };
+  assert.deepEqual(await seen(), [at(t - 8000), { target: 'main', commit: 'ddddddd', at: at(t - 7000) }]);
+  const none = async () => undefined;
+  for (const newest of [async () => ({ target: 'main', commit: 'eeeeeee' }), async () => { throw new Error('unreadable'); }]) {
+    c.deps.landings = () => Object.assign(async () => 'unknown' as const, { first: none, newest });
+    assert.deepEqual(await seen(), [at(t - 8000), undefined]);
+  }
+});
+
+test('a merge the chat recorded is the earlier work\'s own for as long as the queue had landed nothing here by the next one: a later landing takes nothing from it, one noticed late lends nothing', async () => {
+  const { createLandingReader } = await import('./spec-landing'), { MergeHistory } = await import('./merge-queue/history'), { projectKey } = await import('./merge-queue/store'), { LANDED_DRAFTS_FILE } = await import('./merge-queue/landed-drafts');
+  /** Three drafts, made at 1, 4 and 7. merged: when the chat recorded a merge. queue: when the queue landed, and which drafts; NaN: it doesn't say. */
+  const landed = async (merged: number, ...queue: [at: number, draft: string][]) => {
+    const c = chat(), t = Date.now() - 10_000, state = join(root, `state${n}`), base = join(state, 'merge-queue', projectKey(c.cwd)), hour = (h: number) => t + h * 1000;
+    for (const [i, made] of [1, 4, 7].entries()) { c.make(hour(made), HERE, `${i}`); if (i < 2) c.turnEnds(); }
+    c.entries.push({ customType: WORKTREES.type, data: { version: 1, trees: [{ path: c.cwd, branch: 'feat/x', base: 'a'.repeat(40), status: 'merged', merge: { target: 'master', sha: 'd'.repeat(40), how: 'detected', at: hour(merged) }, session: HERE, how: 'created', at: 1 }] } });
+    for (const [h, draft] of queue) {
+      const sha = String(h || 0).padStart(7, '0').padEnd(40, '0'), when = Number.isNaN(h) ? 'x' : at(hour(h)), run = `mr_${sha.slice(0, 7)}`;
+      new MergeHistory(base).upsert([{ id: `mq_${sha.slice(0, 7)}`, finalAt: at(hour(h || 0)), state: 'landed', entry: { branch: 'feat/x', target: 'master', session: HERE, worktree: c.cwd, approval: {}, runs: [run], landed: { sha, at: when } } }] as never);
+      put(join(base, 'runs', run, LANDED_DRAFTS_FILE), JSON.stringify({ commit: sha, drafts: { [draft]: { hash: 'h', promotions: [], pins: {} } } }));
+    }
+    c.deps.landings = () => createLandingReader(state);
+    return (await earlierIn(c)).map(e => e.landed?.commit);
+  };
+  assert.deepEqual(await landed(2), ['ddddddd', undefined]);
+  assert.deepEqual(await landed(2, [5, 'views']), ['ddddddd', '0000005'], 'the second landed since');
+  assert.deepEqual(await landed(2, [8, 'views']), ['ddddddd', undefined], 'the third did');
+  assert.deepEqual(await landed(2, [3, 'basket']), [undefined, undefined], "another draft's landing, seen as a merge");
+  assert.deepEqual(await landed(5, [2, 'views']), ['0000002', undefined], "the first one's, noticed once the second was made");
+  assert.deepEqual(await landed(2, [NaN, 'basket']), [undefined, undefined], 'one that does not say when');
 });

@@ -113,11 +113,13 @@ export async function byShell(t: Target): Promise<Landed> {
   assert.deepEqual([await rowsOf(tab), await states(tab)], [{ ...ROWS, ...GONE }, ["Landed"]], "each of them landed, recorded or not");
   await nothingPrivate(chat);
   await tab.shot("14-by-shell-landed");
+  const dots = await tab.dots();
   work.remove();
   await tab.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat.", 60_000);
+  assert.deepEqual(await tab.dots(), dots, "each dot as before the clean-up");
   await tab.close();
   t.log?.("and landed: every one, its worktree there and gone");
-  return { path: chat.path, tree: work.tree, branch: work.branch, commit: git(t.project, "rev-parse", "--short=7", "master") };
+  return { path: chat.path, tree: work.tree, branch: work.branch, commit: git(t.project, "rev-parse", "--short=7", "master"), dots };
 }
 
 /** The first landing starts a chat of the queue's own (the merge thread). A server stopped in the middle of that start leaves
@@ -142,6 +144,7 @@ export async function byShellReopened(t: Target, was: Landed) {
   const chat = new LiveChat(t, was.path), before = readFileSync(was.path, "utf8"), tab = await Tab.open(t, was.path);
   await tab.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat.");
   assert.deepEqual([await rowsOf(tab), await states(tab)], [ROWS, ["Landed"]], "the same promises, each landed");
+  assert.deepEqual(await tab.dots(), was.dots, "each dot as before the clean-up, restarted and opened again");
   // Its wording went with the draft; what was recorded of one is not what landed.
   assert.match((await wording(tab, "tide")).row, /Wording unavailable\./);
   const wind = await wording(tab, "wind");
@@ -256,8 +259,10 @@ export async function largeWork(t: Target) {
   const again = await Tab.open(t, chat.path);
   await work.land(again.page, "Boat 40 stays in.", ".sova/spec/claims/app/fleet.md");
   await again.sentenceIs("Landed. The promises are official.", 40_000);
+  const dots = await again.dots();
   work.remove();
   await again.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat.", 60_000);
+  assert.deepEqual(await again.dots(), dots, "each dot as before the clean-up");
   assert.equal(await again.meta("promises"), "41");
   await again.close();
   t.log?.("40 promises by a writer of its own, 12 reports, a 12 KB promise, a compaction and a rewind: all there, landed and kept");
@@ -285,11 +290,14 @@ export async function keptInPieces(t: Target) {
   await chat.say("And on.", [bash("true"), says("Still going.")]);
   assert.equal((await chat.kept()).length, before, "a turn that moved nothing keeps nothing");
   assert.deepEqual(await rows(), now, "after the rewind too");
+  const there = await Tab.open(t, chat.path), ticked = await there.ticked();
+  await there.close();
   work.remove();
   assert.deepEqual(await rows(), now, "and once the draft is gone, put together from its pieces");
   const tab = await Tab.open(t, chat.path);
   await tab.sentenceIs("No landing is on record. What you agreed is kept with this chat.");
   assert.equal(await tab.meta("promises"), "4");
+  assert.deepEqual(await tab.ticked(), ticked, "each ticked step as before the clean-up");
   assert.equal(await text(tab.row("wharf").locator(".spec-toggle")), "A wharf has a map");
   assert.match((await wording(tab, "anchor")).row, /Wording unavailable\./);
   await tab.close();

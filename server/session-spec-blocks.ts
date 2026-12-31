@@ -7,10 +7,10 @@ import { canonical } from '../pi-config/extensions/worktrees/state.ts';
 import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR } from '../pi-config/extensions/spec/core/agreed.mjs';
 import type { HEntry } from '../shared/harness';
 import type { SpecAgreedBlock, SpecDraftStatus, SpecPart, SpecPartName, SpecWork } from '../shared/session-spec';
-import { agreedBlocks, chatsOf, cut, draftPath, draftsWithList, draftThere, firstStates, keptWork, namedFirst, readPart, readWork, type WorkFacts } from './session-spec-work';
+import { agreedBlocks, chatsOf, cut, draftPath, draftsWithList, draftThere, earlierWork, firstStates, keptInstead, keptWork, namedFirst, readPart, readWork, type WorkFacts } from './session-spec-work';
 import { compareVersion, type SpecMemo } from './spec-comparison';
 import { draftRows, type DraftRows } from './spec-draft-rows';
-import { copyOf, draftMade, ownDraft, type KeptWork } from './spec-kept';
+import { copyOf, draftMade, ofDraft, ownDraft, type KeptWork } from './spec-kept';
 
 type Key = (...parts: string[]) => string;
 export type Clean = (text: string) => string;
@@ -29,22 +29,35 @@ export interface WorkRoot {
 
 /** The chat's drafts here with an agreed list: from their folder while it is there, else from the chat's own copy. A name
  * used again is another draft: while the one there now isn't this chat's, its own copy of the earlier one shows. One block
- * for a name: of two drafts of the chat's own, the one there, else the one kept last. */
+ * for a name: of two drafts of the chat's own, the one there, else the one kept last, with those before it beside it. */
 export function worksAt(at: WorkRoot, kept: readonly KeptWork[], session: string, key: Key): WorkFacts[] {
   const copies = kept.filter(k => canonical(k.root) === at.root);
-  /** Those there now that aren't this chat's. */
+  /** Those there now that aren't this chat's, or that nothing in their folder says are. */
   const refused = new Set<string>();
-  const files = !at.readable ? [] : draftsWithList(at.root).flatMap(draft => {
+  const files = !at.readable ? [] : draftsWithList(at.root, new Set(copies.map(k => k.draft))).flatMap(draft => {
     const made = draftMade(draftPath(at.root, draft)), named = copies.filter(k => k.draft === draft), copy = made === undefined ? named.at(-1) : copyOf(named, made);
+    // With neither its time nor its list, what is there could be another chat's: nothing of it is read, and the copy speaks.
+    if (made === undefined && keptInstead(readPart(at.root, draft, AGREED_FILE), copy)) { refused.add(draft); return []; }
     // A folder can hold many chats' drafts: another chat's costs its list alone, never its reports.
     if (!ownDraft({ tracked: at.tracked, chats: chatsOf(at.root, draft), session, made, copy: !!copy, touches: at.touched.get(draft) ?? [] })) { refused.add(draft); return []; }
-    const work = readWork(at.root, draft, key, at.group);
-    return work.wire.agreed.state === 'none' ? [] : [{ ...work, made, ...(copy ? { copy } : {}) }];
+    const work = readWork(at.root, draft, key, at.group, copy);
+    // A folder being deleted can lose its draft.json first: the copy still says when the draft was made.
+    return work.wire.agreed.state === 'none' ? [] : [{ ...work, made: made ?? copy?.made }];
   });
   const newest = new Map(copies.map(k => [k.draft, k]));
   const gone = [...newest.values()].filter(k => !files.some(w => w.draft === k.draft) && (!at.readable || refused.has(k.draft) || !isThere(at.root, k)))
-    .map(k => ({ ...keptWork(at.root, k.draft, k, key, at.group), made: k.made, copy: k }));
-  return [...files, ...gone];
+    .map(k => ({ ...keptWork(at.root, k.draft, k, key, at.group), made: k.made }));
+  return [...files, ...gone].map(work => withEarlier(work, copies, key, at.group));
+}
+/** The chat's copies of the drafts that had a work's folder and name before it. None where nobody can say when it was made. */
+function withEarlier(work: WorkFacts, copies: readonly KeptWork[], key: Key, group: string): WorkFacts {
+  const { made } = work;
+  const before = made === undefined ? [] : copies.filter(k => k.draft === work.draft && k !== work.copy && !ofDraft(k.made ?? k.at, made)).sort((a, b) => (a.made ?? 0) - (b.made ?? 0));
+  if (!before.length) return work;
+  const read = before.map(copy => earlierWork(copy, key, group));
+  return { ...work, chats: [...work.chats, ...read.flatMap(r => r.chats)],
+    // Only the first can be one that doesn't say when it was made: a later copy that didn't went on in the one before it.
+    earlier: before.map((copy, i) => ({ wire: read[i]!.wire, copy, from: copy.made, before: before[i + 1]?.made ?? made! })) };
 }
 
 /** Whether the draft a copy is of is there: not another of its name. One that doesn't say when it was made is taken for it. */
@@ -139,7 +152,7 @@ export function rowFacts(work: WorkFacts, clean: Clean) {
 
 /** A check is owed while the chat could still be refused its done mark for want of one. */
 export const checkOwed = (work: SpecWork, on: { spec: boolean; endReview: boolean; settled: boolean }) =>
-  on.spec && on.endReview && !on.settled && work.source === 'files' && work.agreed.state !== 'none'
+  on.spec && on.endReview && !on.settled && work.source === 'files' && !work.keptAt && work.agreed.state !== 'none'
   && work.firstWording.state === 'present' && work.check.state === 'none';
 
 /** The end check's report here, readable or not, whatever else the draft holds: whether it is on record, and when it was
@@ -176,18 +189,22 @@ const cleanBlock = (block: SpecAgreedBlock, clean: Clean): SpecAgreedBlock => {
   return { ...block, text: clean(block.text), ...('body' in block ? { body: clean(block.body) } : {}) };
 };
 const GONE = 'it is no longer there';
+interface PartFrom { session: string; branch: readonly HEntry[]; clean: Clean }
+/** A list as the chat kept it. */
+export const readKeptList = (list: KeptWork['list'], { session, branch, clean }: PartFrom): SpecPart =>
+  ({ read: 'ok', part: 'agreed', blocks: agreedBlocks(list.text, session, branch).map(b => cleanBlock(b, clean)), ...(list.cut ? { cut: true } : {}) });
 /** One text of a piece of work, whole. `report` is a key this work's own reports have, or nothing is opened. */
-export function readWorkPart(work: WorkFacts, part: Exclude<SpecPartName, 'differences'>, report: string | undefined,
-  from: { session: string; branch: readonly HEntry[]; clean: Clean }): SpecPart {
+export function readWorkPart(work: WorkFacts, part: Exclude<SpecPartName, 'differences'>, report: string | undefined, from: PartFrom): SpecPart {
   const { clean } = from;
   if (work.wire.source === 'kept') {
     const list = part === 'agreed' && work.copy?.list;
-    if (!list) return { read: 'not-read', why: GONE };
-    return { read: 'ok', part: 'agreed', blocks: agreedBlocks(list.text, from.session, from.branch).map(b => cleanBlock(b, clean)), ...(list.cut ? { cut: true } : {}) };
+    return list ? readKeptList(list, from) : { read: 'not-read', why: GONE };
   }
   const file = part === 'agreed' ? AGREED_FILE : part === 'report' ? report && work.files.get(report) : `${part}.md`;
   if (!file) return { read: 'not-read', why: GONE };
   const read = readPart(work.root, work.draft, part === 'agreed' ? file : `${REPORTS_DIR}/${file}`);
+  const saved = part === 'agreed' ? keptInstead(read, work.copy) : undefined;
+  if (saved) return readKeptList(saved, from);
   if (read.state === 'none') return { read: 'not-read', why: GONE };
   if (read.state === 'unreadable') return { read: 'not-read', why: read.why, ...(read.tooLong ? { tooLong: true } : {}) };
   if (part === 'agreed') return { read: 'ok', part, blocks: agreedBlocks(read.text, from.session, from.branch).map(b => cleanBlock(b, clean)) };

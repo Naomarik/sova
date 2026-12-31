@@ -162,7 +162,7 @@ test("the keyboard reaches and opens everything, and each step, section and row 
   assert.deepEqual(await section(page, "differences").locator("[data-question]").evaluateAll(els => els.map(e => e.getAttribute("data-difference"))), ["answered", "unapplied", "open"]);
   o.say(STATES.kept);
   await h.refresh(o);
-  assert.deepEqual((await spec(page).locator(".spec-step-name").evaluateAll(els => els.map(e => e.textContent))).slice(2, 5), ["Divided, not kept", "Built, not kept", "End check, not kept"]);
+  assert.deepEqual((await spec(page).locator(".spec-step-name").evaluateAll(els => els.map(e => e.textContent))).slice(2, 5), ["Divided, done", "Built, done", "End check, done"]);
   assert.match(await seen(spec(page).locator("[data-step=landed]")), /^Landed ?, done main at 9c41e07 Dec 14/, "with its place and time, though the folder is gone");
   await h.close(o);
 });
@@ -361,6 +361,31 @@ test("a promise changed with nothing on record names nobody and says only what i
   await back.locator(".spec-toggle").click();
   await until("its first words", async () => (await seen(back.locator(".spec-words del").first())) === "The app sends a list by post every week.");
   assert.deepEqual(await back.locator(".spec-views button").allInnerTexts(), ["Since First Written"]);
+  await h.close(o);
+});
+
+test("earlier work of the same folder and name is one closed line above, its list read only once it is opened, and open it stays", async () => {
+  const o = await show("earlier"), line = spec(o.page).locator(".spec-steps[data-earlier]"), head = line.locator(".spec-steps-head");
+  assert.deepEqual([await line.count(), await head.getAttribute("aria-expanded"), await seen(line.locator(".spec-steps-line"))], [1, "false", "Earlier work · Landed · main at 9c41e07"]);
+  assert.ok(await line.evaluate(el => el.nextElementSibling!.matches(".spec-steps:not([data-earlier])")), "directly above the later work's own");
+  assert.ok(!o.parts.includes("agreed e1"));
+  await head.click();
+  await until("its list", async () => (await line.locator("[data-line]").count()) === 5);
+  assert.deepEqual(await line.locator(".spec-step-list li").evaluateAll(els => els.map(el => `${el.getAttribute("data-step")} ${el.getAttribute("data-step-state")}: ${(el.querySelector(".spec-step-fact") as HTMLElement).innerText}`)),
+    ["agreed done: 5 lines · 1 replaced", "promises done: 6 promises · first wording not kept", "divided done: Not kept", "built done: Reports not kept", "check done: Report not kept", "marked done: at 77aa001", "landed done: main at 9c41e07"]);
+  assert.equal(await line.locator("[data-optional], [data-question], article").count(), 0, "neither optional step, no difference, no promise");
+  assert.match(await seen(line), /Kept with this chat on Dec 14\. This tab is never part of a shared link\.$/);
+  await h.refresh(o);
+  assert.equal(await head.getAttribute("aria-expanded"), "true");
+  await line.getByRole("button", { name: "Show Reply: A1", exact: true }).click();
+  await until("the reply is in view", () => inView(o.page, ROWS.said));
+  // The later work is what it is without it.
+  const own = async () => [await seen(spec(o.page).locator(".spec-say").first()), await seen(spec(o.page).locator(".spec-steps:not([data-earlier])")), await opened(o.page), await spec(o.page).locator(".spec-needs li, .spec-optional").count(), await spec(o.page).locator("article[data-promise]").count()];
+  const withIt = await own(), { earlier: _, ...rest } = STATES.earlier.view.groups[0]!.works![0]!;
+  o.say({ ...STATES.earlier, view: { ...STATES.earlier.view, groups: [{ ...STATES.earlier.view.groups[0]!, works: [rest] }] } });
+  await h.refresh(o);
+  await until("the line is gone", async () => !(await line.count()));
+  assert.deepEqual(await own(), withIt);
   await h.close(o);
 });
 

@@ -16,7 +16,7 @@ const DIFFER: Record<string, [string, string]> = {
 const FIRST_NAMES = NOT_SETTLED("the crew are listed by first name");
 const CARD = /3 places where this work differs/;
 /** What a later visit needs, after the server was started again. */
-export interface Landed { path: string; tree: string; branch: string; commit: string }
+export interface Landed { path: string; tree: string; branch: string; commit: string; /** Its dots, as read before the worktree went. */ dots?: string[] }
 
 /** The block's chip comes to say what the sentence says. */
 async function chipSays(tab: Tab, want: RegExp, when: string) {
@@ -199,14 +199,17 @@ export async function wholeWay(t: Target): Promise<Landed> {
   did("7 landed with the chat idle, no Refresh");
 
   // ---- 8. the worktree goes; the open tab says what is kept
+  const dots = await tab.dots();
+  assert.deepEqual(dots, ["agreed done", "promises done", "divided done", "built done", "check done", "marked done", "landed done", "differences todo", "fixes todo"]);
   work.remove();
   await until("the open tab reads the kept copy by itself", async () => /kept with this chat/.test(await tab.sentence()), 60_000);
+  assert.deepEqual(await tab.dots(), dots, "each dot as before the clean-up");
   assert.equal(statSync(chat.path).size, size, "reading wrote nothing");
   await chipSays(tab, /^landed · cleaned up$/i, "after removal");
   await onlyOptional(tab, ["crew", "fuel", "deck"], "Landed", "its worktree gone");
   await tab.close();
   did("8 the worktree removed");
-  return { path: chat.path, tree: work.tree, branch: work.branch, commit: git(t.project, "rev-parse", "--short=7", "master") };
+  return { path: chat.path, tree: work.tree, branch: work.branch, commit: git(t.project, "rev-parse", "--short=7", "master"), dots };
 }
 
 /** The same chat, opened again after its worktree went and the server was started anew. */
@@ -218,7 +221,8 @@ export async function reopened(t: Target, was: Landed) {
   const steps = await tab.steps();
   await chipSays(tab, /^landed · cleaned up$/i, "after restart");
   assert.equal(steps.landed, `done: master at ${was.commit}`, "where and at what it landed, though its folder is gone");
-  assert.deepEqual([steps.agreed, steps.promises, steps.divided, steps.built, steps.check], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording not kept", "not-kept: Not kept", "not-kept: Reports not kept", "not-kept: Report not kept"]);
+  assert.deepEqual([steps.agreed, steps.promises, steps.divided, steps.built, steps.check], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording not kept", "done: Not kept", "done: Reports not kept", "done: Report not kept"]);
+  assert.deepEqual(await tab.dots(), was.dots, "each dot as before the clean-up, restarted and opened again");
   const list = await tab.unfold("agreed");
   await until("the kept list", async () => (await list.locator("[data-line]").count()) === 5);
   assert.match(await text(list), /Kept with this chat on .*This tab is never part of a shared link\.$/);
@@ -281,11 +285,13 @@ export async function bareLanding(t: Target) {
   assert.equal(await tab.meta("differences"), "3 not settled");
   await tab.shot("08-bare-landing");
   // The worktree goes: what was answered and never applied still says so.
+  const dots = await tab.dots();
   work.remove();
   const again = await Tab.open(t, chat.path), left = await again.unfold("differences");
   for (const q of ["q1", "q2"]) await until(`${q} still isn't applied`, async () => /Answered, not applied: the promise still says it isn't settled\./.test(await text(left.locator(`[data-question="${q}"]`))));
   assert.match(await text(left.locator('[data-question="q3"]')), /Left open/);
   await again.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat. 3 differences are not settled, and their promises say so.");
+  assert.deepEqual(await again.dots(), dots, "each dot as before the clean-up");
   assert.equal(await again.meta("differences"), "3 not settled");
   await nothingPrivate(chat);
   await again.close();
@@ -313,12 +319,15 @@ export async function landedByShell(t: Target) {
     const landed = listed ? "Landed. The promises are official." : "1 promise changed and landed.";
     await tab.sentenceIs(landed, 40_000);
     await chipSays(tab, /^landed$/i, `after landing (${name})`);
+    const dots = await tab.dots();
+    assert.equal(dots.length > 0, listed, "without a list there is no step line");
     work.remove();
     if (listed) await tab.sentenceIs(`${landed} What you agreed is kept with this chat.`, 60_000);
     await tab.close();
     const again = await Tab.open(t, chat.path);
     await again.sentenceIs(listed ? `${landed} What you agreed is kept with this chat.` : landed);
     await chipSays(again, /^landed · cleaned up$/i, `after removal (${name})`);
+    assert.deepEqual(await again.dots(), dots, "each dot as before the clean-up");
     await again.close();
   }
   // The same, but the words that land are a shell command's, which nobody has on record.
@@ -356,12 +365,15 @@ export async function editedLate(t: Target) {
   await until("the worker's edit is in the draft", () => readFileSync(`${work.dir}/spec/claims/app/boat.md`, "utf8").includes("its mast in feet"), 60_000);
   const row = async () => { const v = await chat.view(); return v.groups.flatMap((g) => g.rows).find((r) => r.id === pid("mast"))!.drafts[0]!; };
   await until("the draft there says so", async () => (await row()).landing !== "landed");
+  const ticked = await tab.ticked();
+  assert.ok(ticked.includes("landed done"), "its first landing stays");
   work.remove();
   assert.equal(JSON.stringify(await chat.kept()), kept, "the chat had no turn since: it kept the landed version");
   assert.notEqual((await row()).landing, "landed", "with the draft gone the edit on record still says so");
   const again = await Tab.open(t, chat.path);
   assert.doesNotMatch(await again.sentence(), /promises are official|promise changed and landed/);
   assert.notEqual(await state(again), "Landed");
+  assert.deepEqual(await again.ticked(), ticked, "each ticked step as before the clean-up");
   await t.model.go("late end");
   await until("the worker's finish is in the chat", () => /Edited after the landing/.test(chat.text()), 60_000);
   assert.notEqual((await row()).landing, "landed");
@@ -390,10 +402,12 @@ export async function namedWorkers(t: Target) {
   await tab.lands(tab.need("Keeper of").getByRole("button"), /eve can't go on|A2/);
   await nothingPrivate(chat);
   await tab.shot("17-named-workers");
+  const ticked = await tab.ticked();
   work.remove();
   const again = await Tab.open(t, chat.path);
   await until("six items still", async () => (await titles(again)).length === 6);
   assert.deepEqual(await said(again), want, "the same once the worktree is gone");
+  assert.deepEqual(await again.ticked(), ticked, "each ticked step as before the clean-up");
   await again.close();
   await tab.close();
   t.log?.("stopped workers by name; twins and a name that is only a path stay Worker N");
@@ -517,10 +531,12 @@ export async function endReviewOff(t: Target): Promise<string> {
   await tab.sentenceIs("Landed. The promises are official.", 40_000);
   await noReview(tab, "landed");
   assert.deepEqual(Object.keys(await tab.steps()), ["agreed", "promises", "built", "marked", "landed"]);
+  const dots = await tab.dots();
   work.remove();
   const again = await Tab.open(t, chat.path);
   await again.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat.");
   await noReview(again, "its worktree gone");
+  assert.deepEqual(await again.dots(), dots, "each dot as before the clean-up");
   await again.close();
   await setEndReview(tab, true);
   await tab.close();
@@ -758,7 +774,10 @@ export async function sameName(t: Target, restart: () => Promise<void>) {
     const rows = await Promise.all(view.groups.flatMap((g) => g.rows).map((r) => call<object>(t, "GET", `${at}&detail=${r.key}`)));
     // A promise only an earlier draft of the name changed is no row of the later one. A copy with no date can't tell them apart.
     if (/"made":/.test(chat.text())) assert.deepEqual(view.groups.flatMap((g) => g.rows).filter((r) => r.drafts.length).map((r) => r.id), [pid(want[0] === "PELICAN" ? "crew" : "deck")], `${when}: its own promise alone`);
-    for (const word of not) assert.equal([JSON.stringify(view), ...lists, JSON.stringify(rows), chat.text()].some((x) => x.includes(word)), false, `${when}: ${word} is the other chat's`);
+    // Of its own two the earlier one is a line above the later, with its own list; without a date nobody can tell that there were two.
+    const before = works.flatMap((w) => w.earlier ?? []), its = await Promise.all(before.map((e) => call<object>(t, "GET", `${at}&part=agreed&work=${e.key}`).then((x) => JSON.stringify(x))));
+    assert.deepEqual(its.map((l) => /PELICAN|HERON|STORK/.exec(l)?.[0]), want[0] === "STORK" && /"made":/.test(chat.text()) ? ["PELICAN"] : [], `${when}: earlier work of the name`);
+    for (const word of not) assert.equal([JSON.stringify(view), ...lists, ...its, JSON.stringify(rows), chat.text()].some((x) => x.includes(word)), false, `${when}: ${word} is the other chat's`);
   };
   const crew = "The crew of a trip are listed by name.", deck = "Every boat's page shows its deck plan.";
   await writes(mine, "PELICAN", crew, "The crew are listed by first name");

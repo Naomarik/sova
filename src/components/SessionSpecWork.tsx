@@ -9,8 +9,8 @@ import { memberStatus } from "../lib/insights";
 import { latestOnly } from "../lib/latest-only";
 import { type Block, asWritten, comparisonParts, type Part, type Run, type Table, tableNames, tableParts, titleRuns } from "../lib/spec-prose";
 import {
-  agreedParts, changeLines, differenceState, lineParts, liveNamed, notKeptLine, type OptionalBlock, reportLine, reportOn, saidLine, type Section, type SectionKey, type Step, stepSaid,
-  unreadLine, type WorkView, writtenAgain,
+  agreedParts, changeLines, differenceState, type EarlierView, goneParts, lineParts, liveNamed, notKeptLine, type OptionalBlock, reportLine, reportOn, saidLine, type Section, type SectionKey, type Step, stepSaid,
+  type StepsView, unreadLine, type WorkView, writtenAgain,
 } from "../lib/spec-work";
 import { Banner, Chip, Icon } from "./ui";
 
@@ -193,22 +193,23 @@ export const Left = (props: { left: NonNullable<WorkView["left"]>; tab: SpecTab 
 
 const stepLine = (s: Step, between = " · ") => [s.name, s.fact].filter(Boolean).join(between);
 /** The steps as they are drawn: the optional ones on their own, in front of Landed or after it. */
-const stepGroups = ({ steps, optional, optionalFirst }: WorkView): { steps: Step[]; optional?: true }[] => {
+const stepGroups = ({ steps, optional, optionalFirst }: StepsView): { steps: Step[]; optional?: true }[] => {
   const cut = optionalFirst ? steps.length - 1 : steps.length;
   return [{ steps: steps.slice(0, cut) }, { steps: optional, optional: true as const }, { steps: steps.slice(cut) }].filter(g => g.steps.length);
 };
-export function Steps(props: { id: string; view: WorkView; tab: SpecTab }) {
+/** `earlier`: the line is that of an earlier work, by its key. `children` stand under its steps once it is opened. */
+export function Steps(props: { id: string; view: StepsView; tab: SpecTab; earlier?: string; children?: JSX.Element }) {
   const id = createUniqueId();
   const shown = () => props.tab.open(props.id);
   const groups = createMemo(() => stepGroups(props.view)), now = () => props.view.now, beside = () => props.view.beside;
-  return <div class="spec-steps">
+  return <div class="spec-steps" data-earlier={props.earlier}>
     <button type="button" class="spec-steps-head" aria-expanded={shown()} aria-controls={id} onClick={() => props.tab.setOpen(props.id, !shown())}
-      aria-label={[`Steps: ${stepLine(now(), ", ")}`, beside() && `Optional: ${stepLine(beside()!, ", ")}`].filter(Boolean).join(", ")}>
+      aria-label={[`${props.earlier ? "Earlier work" : "Steps"}: ${stepLine(now(), ", ")}`, beside() && `Optional: ${stepLine(beside()!, ", ")}`].filter(Boolean).join(", ")}>
       <span class="spec-dot-groups" aria-hidden="true"><For each={groups()}>{g => (
         <span class="spec-dots" data-optional={g.optional && ""}><For each={g.steps}>{s => <i data-dot={s.key} data-step-state={s.state} data-now={s.key === now().key ? "" : undefined} />}</For></span>
       )}</For></span>
-      <span class="spec-steps-line" title={[stepLine(now()), beside() && stepLine(beside()!, ": ")].filter(Boolean).join(" · ")}>
-        <span class="spec-steps-now"><b>{now().name}</b><Show when={now().fact}> · {now().fact}</Show></span>
+      <span class="spec-steps-line" title={[props.earlier && "Earlier work", stepLine(now()), beside() && stepLine(beside()!, ": ")].filter(Boolean).join(" · ")}>
+        <span class="spec-steps-now"><Show when={props.earlier}>Earlier work · </Show><b>{now().name}</b><Show when={now().fact}> · {now().fact}</Show></span>
         <Show when={beside()}>{s => <span class="spec-steps-beside"><i>·</i> {stepLine(s(), ": ")}</span>}</Show>
       </span>
       <Icon name="chevron-right" small class="spec-chevron" />
@@ -226,10 +227,19 @@ export function Steps(props: { id: string; view: WorkView; tab: SpecTab }) {
             </li>}</For>
           </ol>
         </div>}</For></div>
+        {props.children}
       </Show>
     </div>
   </div>;
 }
+
+/** An earlier work of this folder and name: one line, and in it its steps and its agreed list, to read. */
+export const Earlier = (props: { id: string; view: EarlierView; tab: SpecTab }) => <Steps id={props.id} view={props.view} tab={props.tab} earlier={props.view.work.key}>
+  <div class="spec-earlier-list">
+    <h5 class="spec-eyebrow">What you agreed</h5>
+    <Agreed tab={props.tab} work={props.view.work} />
+  </div>
+</Steps>;
 
 /* ---- The sections ---- */
 
@@ -241,14 +251,18 @@ export function Sections(props: WorkProps) {
   return <For each={keys()}>{key => {
     const section = createMemo<Section>(before => props.view.sections.find(s => s.key === key) ?? before!);
     const id = createUniqueId();
-    const shown = () => props.tab.open(sectionId(props.list, key), props.view.opens === key);
+    const shown = () => !section().bare && props.tab.open(sectionId(props.list, key), props.view.opens === key);
+    const Head = () => <>
+      <span class="spec-fold-name">{section().name}</span>
+      <span class="spec-section-meta text-caption">{section().meta}<Show when={section().at}>{at => <> <time datetime={at()}>{stampTime(at(), props.tab.now())}</time></>}</Show></span>
+    </>;
     return <section class="spec-section" data-section={key} aria-labelledby={`${id}-head`}>
       <h5 class="spec-section-title">
-        <button type="button" class="spec-fold" id={`${id}-head`} aria-expanded={shown()} aria-controls={id} onClick={() => props.tab.setOpen(sectionId(props.list, key), !shown())}>
-          <Icon name="chevron-right" small class="spec-chevron" />
-          <span class="spec-fold-name">{section().name}</span>
-          <span class="spec-section-meta text-caption">{section().meta}<Show when={section().at}>{at => <> <time datetime={at()}>{stampTime(at(), props.tab.now())}</time></>}</Show></span>
-        </button>
+        <Show when={!section().bare} fallback={<span class="spec-fold" id={`${id}-head`}><Head /></span>}>
+          <button type="button" class="spec-fold" id={`${id}-head`} aria-expanded={shown()} aria-controls={id} onClick={() => props.tab.setOpen(sectionId(props.list, key), !shown())}>
+            <Icon name="chevron-right" small class="spec-chevron" /><Head />
+          </button>
+        </Show>
       </h5>
       <div id={id} class="spec-section-body" data-rows={key === "promises" ? "" : undefined} hidden={!shown()}>
         <Show when={shown()}>
@@ -319,10 +333,9 @@ function Differences(props: WorkProps) {
   )}</Show>;
 }
 
-function Agreed(props: WorkProps) {
+function Agreed(props: { tab: SpecTab; work: Pick<SpecWork, "key" | "agreed" | "keptAt"> }) {
   const agreed = () => props.work.agreed;
   const unread = () => { const a = agreed(); return a.state === "unreadable" ? a : undefined; };
-  const copy = () => props.work.source === "kept";
   const cut = () => { const a = agreed(); return a.state === "ok" && a.cut; };
   return <>
     <Show when={unread()} fallback={
@@ -335,7 +348,7 @@ function Agreed(props: WorkProps) {
       </>}</Part>
     }>{u => <p class="spec-unread">{unreadLine(u())}</p>}</Show>
     <div class="spec-note">
-      <Show when={copy() && props.work.keptAt}>{at => <p>Kept with this chat on {shortDate(Date.parse(at()), props.tab.now())}.</p>}</Show>
+      <Show when={props.work.keptAt}>{at => <p>Kept with this chat on {shortDate(Date.parse(at()), props.tab.now())}.</p>}</Show>
       <Show when={cut()}><p>The kept copy stops at 64 KB.</p></Show>
       <p>This tab is never part of a shared link.</p>
     </div>
@@ -376,6 +389,8 @@ function liveChip(workers: readonly WorkerInfo[], name: string) {
 
 function Team(props: WorkProps) {
   const division = () => props.work.division;
+  // Said once the draft is gone. While it is there, the head alone says what wasn't kept.
+  const went = () => (props.work.source === "kept" ? goneParts(props.work) : undefined);
   const unread = (u: SpecReport["unreadable"]) => <Show when={u}>{x => <p class="spec-unread">{unreadLine(x())}</p>}</Show>;
   /** A file's button and its text under it. */
   function Read(p: { id: string; label: string; name?: string; head?: JSX.Element; can: boolean; children: JSX.Element }) {
@@ -393,10 +408,10 @@ function Team(props: WorkProps) {
     </>;
   }
   return <div class="spec-team">
-    <Show when={division().state !== "none"}>
+    <Show when={division().state !== "none" || went()?.division}>
       <div class="spec-team-item" data-division={division().state}>
         <Switch>
-          <Match when={division().state === "not-kept"}><p class="spec-note">Who had which promise went with the draft.</p></Match>
+          <Match when={went()?.division}><p class="spec-note">Who had which promise went with the draft.</p></Match>
           <Match when={division().state === "unreadable" && (division() as SpecReport["unreadable"])}>{u => <><span class="spec-team-name">Divided</span>{unread(u())}</>}</Match>
           <Match when={division().state === "present"}>
             <Read id={`division:${props.work.key}`} label="Read Division" can head={<span class="spec-team-name">Divided</span>}>
@@ -420,7 +435,7 @@ function Team(props: WorkProps) {
       </div>;
     }}</For>
     {unread(props.work.reportsUnread)}
-    <Show when={props.work.reportsNotKept}><p class="spec-note">What each worker reported went with the draft.</p></Show>
+    <Show when={went()?.reports}><p class="spec-note">What each worker reported went with the draft.</p></Show>
   </div>;
 }
 
@@ -431,9 +446,9 @@ function Check(props: WorkProps) {
     <Switch>
       <Match when={check().state === "present"}><Part tab={props.tab} work={props.work.key} part="check">{answer => <Doc text={answer().text} />}</Part></Match>
       <Match when={check().state === "empty"}><p class="spec-note">The check's report is empty.</p></Match>
-      <Match when={check().state === "not-kept"}><p class="spec-note">The check's report went with the draft.<Show when={props.work.differences}> Its differences are under Differences.</Show></p></Match>
+      <Match when={props.work.source === "kept" && goneParts(props.work).check}><p class="spec-note">The check's report went with the draft.<Show when={props.work.differences}> Its differences are under Differences.</Show></p></Match>
       <Match when={check().state === "unreadable" && (check() as SpecReport["unreadable"])}>{u => <p class="spec-unread">{unreadLine(u())}</p>}</Match>
-      <Match when={props.work.owed}><p class="spec-note">No end check on record yet.</p></Match>
+      <Match when={props.work.owed && !goneParts(props.work).check}><p class="spec-note">No end check on record yet.</p></Match>
     </Switch>
     <Show when={props.view.notChecked}>{line => <p class="spec-note">Not checked: {line()}</p>}</Show>
   </>;

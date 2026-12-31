@@ -42,7 +42,7 @@ const PROMISES: Record<string, [title: string, body: string]> = {
   wind: ["Wind stops a trip", "Wind over 20 knots stops a trip."],
   moor: ["Moorings are counted", "A dock has 3 moorings."],
   gull: ["Gulls are counted", "Staff count the gulls every morning."],
-  ...Object.fromEntries(["swell", "depth", "speed", "price", "heat", "light", "route", "fare", "hours", "guests", "gear", "sound", "shade", "chart", "delay", "radio", "berth", "meal", "stove", "bell", "knot", "horn", "winch"].map((n) => [n, [`The ${n} is shown`, plain(n)]])),
+  ...Object.fromEntries(["swell", "depth", "speed", "price", "heat", "light", "route", "fare", "hours", "guests", "gear", "sound", "shade", "chart", "delay", "radio", "berth", "meal", "stove", "bell", "knot", "horn", "winch", "ferry", "canoe", "clock"].map((n) => [n, [`The ${n} is shown`, plain(n)]])),
 };
 /** The promises of the runs about differences (session-spec-run-optional.test.helper.ts), all worded alike: as it was, as agreed, as built. */
 export function plain(n: string) { return `A trip's page shows its ${n} in words.`; }
@@ -420,10 +420,26 @@ export class Tab {
     return this.section(key);
   }
   meta(key: string) { return text(this.section(key).locator(".spec-section-meta")); }
+  /** Read the tab again now, for a change on disk that nothing tells the page of. */
+  async refresh() {
+    const idle = async () => (await this.root.getAttribute("aria-busy")) !== "true";
+    await until("nothing is being read", idle);
+    const had = this.reads.length;
+    await this.root.getByRole("button", { name: "Refresh" }).click();
+    // What it answers is on the page before anything is looked at: most of it reads as before.
+    await until("it is read again", async () => this.reads.length > had && (await idle()));
+  }
+  /** This block's own dots, one word each: "agreed done", …; the optional ones too. */
+  dots(): Promise<string[]> {
+    return this.root.locator(".spec-steps:not([data-earlier]) .spec-steps-head i[data-dot]").evaluateAll((els) => els.map((el) => `${el.getAttribute("data-dot")} ${el.getAttribute("data-step-state")}`));
+  }
+  /** The steps that are ticked: a clean-up takes none of them away. What was only owed goes with the folder. */
+  async ticked() { return (await this.dots()).filter((d) => d.endsWith(" done")); }
   async steps(): Promise<Record<string, string>> {
-    const head = this.root.locator(".spec-steps-head");
+    // This block's own line: earlier work of the same name has one above it.
+    const own = this.root.locator(".spec-steps:not([data-earlier])"), head = own.locator(".spec-steps-head");
     if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
-    return Object.fromEntries(await this.root.locator(".spec-step-list li").evaluateAll((els) => els.map((el) => [el.getAttribute("data-step")!, `${el.getAttribute("data-step-state")}: ${(el.querySelector(".spec-step-fact") as HTMLElement).innerText}`])));
+    return Object.fromEntries(await own.locator(".spec-step-list li").evaluateAll((els) => els.map((el) => [el.getAttribute("data-step")!, `${el.getAttribute("data-step-state")}: ${(el.querySelector(".spec-step-fact") as HTMLElement).innerText}`])));
   }
   /** Press a button that goes to a place in the chat, and see that place, marked and on screen. */
   async lands(button: Locator, on: RegExp) {

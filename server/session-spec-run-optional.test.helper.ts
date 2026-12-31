@@ -14,7 +14,7 @@ const line = (left: number) => (left ? `checked; ${left} difference${left === 1 
 const cap = (n: string) => n[0]!.toUpperCase() + n.slice(1);
 
 /** What the tab says of one piece of work. `dots`: its step line as drawn, left to right, the optional ones in brackets. */
-interface Seen {
+export interface Seen {
   dots: string; closed: string; sentence: string; chip: string;
   /** The optional block's title and count, and the quiet line; null: there is none. */
   block: string | null; left: string | null;
@@ -28,7 +28,14 @@ interface Seen {
   again: string | null;
   /** The opened Marked done step's own words. */
   marked: string | null;
+  /** The opened steps' words, commits left out, and the time one shows. */
+  facts: Record<string, string>; times: Record<string, string>;
+  /** The Team and End check sections' own words, a time left out. */
+  team: string | null; check: string | null;
+  /** Earlier work of the same folder and name, a line above each: closed, its dots, its steps' words, and its list, `kept` when it says so. */
+  earlier: Earlier[];
 }
+export interface Earlier { closed: string; dots: string; facts: Record<string, string>; lines: number; kept: boolean }
 /** The opened list's steps, its Optional heads, and what the tab says needs the reader. */
 interface Opened { list: string; optionalHeads: number; needs: number; decisions: string[]; twice: string[] }
 const LETTER: Record<string, string> = { agreed: "A", promises: "P", divided: "V", built: "B", check: "C", marked: "M", landed: "L", differences: "D", fixes: "F" };
@@ -36,15 +43,13 @@ const DOT: Record<string, string> = { done: "●", todo: "○", "not-kept": "–
 /** Behind the marked commit while the branch has a commit newer than its mark. */
 const NEWER = ", newer work since";
 /** The steps before the mark. */
-const BUILT = "A● P● B● C●";
+export const BUILT = "A● P● B● C●";
 
 /** A piece of work whose promises are all worded alike, each built as less than was agreed. */
 export class Settling extends Work {
   constructor(chat: LiveChat, name: string, readonly names: string[], readonly cards = true) { super(chat, name); }
   q(n: string) { return `q${this.names.indexOf(n) + 1}`; }
   private round = 0;
-  /** A worker has a report, which goes with the folder. */
-  private reported = false;
   /** The promise as the draft has it now. */
   says(n: string): string {
     const text = readFileSync(`${this.dir}/spec/claims/app/boat.md`, "utf8");
@@ -59,7 +64,7 @@ export class Settling extends Work {
   fix(q: string, step: string, worker: string): Step { return this.align({ op: "fix", q, step, worker }); }
   /** The change itself, in the code. */
   numbers(n: string): Step { return bash(`cd ${JSON.stringify(this.tree)} && echo 'export const v = 3.${this.round};' > src/${n}.ts && git add src && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -q -m 'The ${n} in numbers too'`); }
-  spawn(name: string, prompt: string): Step { this.reported = true; return { call: "agent_ops", args: { op: "spawn", agents: [{ name, prompt, cwd: this.tree }] } }; }
+  spawn(name: string, prompt: string): Step { return { call: "agent_ops", args: { op: "spawn", agents: [{ name, prompt, cwd: this.tree }] } }; }
   /** Everything up to the reply that shows the differences: the list, the promises, the code, the check, then, in that one
    * reply, each promise with what was built and the sentence, its review, which says that they differ, the card and the mark.
    * `mark` false: the old procedure. `draft` false: the review forgets to name the draft. */
@@ -134,26 +139,47 @@ export class Settling extends Work {
     await until("the queue is done", async () => { const q = (await this.treeRow())?.queue; return q?.state === "landed" && !!q.landed && tip.startsWith(q.landed.sha); }, 30_000);
   }
 
+  /** What this reader opened in each tab. */
+  private static opened = new WeakMap<Tab, Set<string>>();
   /** One reading of the tab, whole: everything in one question to the page, so it is never half from before a change and
    * half from after it. A part that isn't there reads as not there. */
   async seen(tab: Tab, branch = this.branch): Promise<Seen & Opened> {
-    // What is read must be open. What has gone since is no fault: the next reading says so.
-    await tab.root.evaluate((all, branch) => {
-      const root = all.querySelector(`[data-branch="${branch}"]`) ?? all;
-      for (const sel of [".spec-steps-head", ...["differences", "check", "promises"].map((k) => `[data-section="${k}"] .spec-fold`)]) {
-        const head = root.querySelector<HTMLElement>(sel);
-        if (head && head.getAttribute("aria-expanded") !== "true") head.click();
+    const opened = Settling.opened.get(tab) ?? new Set<string>();
+    Settling.opened.set(tab, opened);
+    for (const end = Date.now() + 20_000; ;) {
+      // What is read must be open. What has gone since is no fault: the next reading says so.
+      for (const head of await tab.root.evaluate((all, branch) => {
+        const root = all.querySelector(`[data-branch="${branch}"]`) ?? all;
+        return [".spec-steps-head", ...["differences", "check", "promises"].map((k) => `[data-section="${k}"] button.spec-fold`)].flatMap((sel) => [...root.querySelectorAll<HTMLElement>(sel)].flatMap((head, i) => {
+          if (head.getAttribute("aria-expanded") === "true") return [];
+          head.click();
+          return [`${branch} ${head.closest("[data-earlier]")?.getAttribute("data-earlier") ?? ""}${sel} ${sel === ".spec-steps-head" ? "" : i}`];
+        }));
+      }, branch)) {
+        // What was opened stays so, whatever the tab reads again (§app.subagents-pane/spec-tab-work).
+        assert.ok(!opened.has(head), `${head} was opened, and is folded again`);
+        opened.add(head);
       }
-    }, branch);
-    await until("what was opened is read", async () => !(await tab.root.locator('[data-section] [aria-busy="true"]').count()));
+      await until("what was opened is read", async () => !(await tab.root.locator('[data-section] [aria-busy="true"], [data-earlier] [aria-busy="true"]').count()));
+      const { folded, ...seen } = await this.reads(tab, branch);
+      // Drawn only after the opening above: a draft caught while its folder was being deleted once had no step line for a moment.
+      if (!folded) return seen;
+      assert.ok(Date.now() < end, `${branch}: a part of the tab never stays open`);
+    }
+  }
+  private reads(tab: Tab, branch: string): Promise<Seen & Opened & { folded: boolean }> {
     return tab.root.evaluate((tab, { names, branch, LETTER, DOT }) => {
       // This work's own block: follow-up work on a new branch has another. What stands above the blocks is the whole tab's.
       const root = tab.querySelector(`[data-branch="${branch}"]`) ?? tab, top = (sel: string) => words(tab.querySelector(sel));
+      // Earlier work of the same name stands above, with a step line of its own: never read as this one's.
+      const own = (el: Element) => !el.closest("[data-earlier]");
       const words = (el: Element | null | undefined) => (el ? (el as HTMLElement).innerText.replace(/\s+/g, " ").trim() : null);
-      const one = (sel: string) => words(root.querySelector(sel)), all = (sel: string, at: Element = root) => [...at.querySelectorAll(sel)];
+      const all = (sel: string, at: Element = root) => [...at.querySelectorAll(sel)].filter((el) => at !== root || own(el)), one = (sel: string) => words(all(sel)[0]);
       const hash = (s: string | null) => (s ?? "").replace(/\bat [0-9a-f]{7}\b/g, "at #");
       const dot = (step: string | null, state: string | null) => `${LETTER[step!]}${DOT[state!]}`;
-      const groups = all(".spec-steps-head .spec-dots").map((el) => { const s = all("i", el).map((i) => dot(i.getAttribute("data-dot"), i.getAttribute("data-step-state"))).join(" "); return el.hasAttribute("data-optional") ? `(${s})` : s; });
+      const drawn = (heads: Element[]) => heads.map((el) => { const s = all("i", el).map((i) => dot(i.getAttribute("data-dot"), i.getAttribute("data-step-state"))).join(" "); return el.hasAttribute("data-optional") ? `(${s})` : s; }).join(" ");
+      const facts = (steps: Element[]) => Object.fromEntries(steps.map((el) => [el.getAttribute("data-step"), hash(words(el.querySelector(".spec-step-fact")))]));
+      const steps = all(".spec-step-list li");
       const rows = names.flatMap(([n, id]) => {
         const facts = all('[data-fact="differs"]', root.querySelector(`article[data-promise="${id}"]`) ?? document.createElement("i"));
         return facts.length ? [[n, facts.map(words).join(" | ")]] : [];
@@ -161,12 +187,17 @@ export class Settling extends Work {
       const states = names.flatMap(([n, id]) => { const el = root.querySelector(`article[data-promise="${id}"] .spec-state`); return el ? [[n, words(el)]] : []; });
       const block = top(".spec-optional .spec-need-title");
       return {
-        dots: groups.join(" "), closed: hash(one(".spec-steps-line")), sentence: hash(one(".spec-say")), chip: all("[data-work]").map(words).join("|").toLowerCase(),
+        folded: all(".spec-steps-head, [data-section] button.spec-fold", tab).some((el) => root.contains(el) && el.getAttribute("aria-expanded") !== "true" && !el.closest('[data-section="agreed"], [data-section="team"]')),
+        dots: drawn(all(".spec-steps-head .spec-dots")), closed: hash(one(".spec-steps-line")), sentence: hash(one(".spec-say")), chip: all("[data-work]").map(words).join("|").toLowerCase(),
         block: block && [block, top(".spec-optional .spec-optional-count")].filter(Boolean).join(" "), left: one(".spec-left p"), meta: one('[data-section="differences"] .spec-section-meta'),
         entries: Object.fromEntries(all('[data-section="differences"] [data-question]').map((el) => [el.getAttribute("data-question"), words(el.querySelector(".spec-difference-state"))])),
         rows: Object.fromEntries(rows), states: Object.fromEntries(states), again: /(Written again after|Not written again since) the last fix on record\./.exec(one('[data-section="check"]') ?? "")?.[0] ?? null,
         marked: hash(one('.spec-step-list li[data-step="marked"] .spec-step-fact')) || null,
-        list: all(".spec-step-list li").map((el) => dot(el.getAttribute("data-step"), el.getAttribute("data-step-state"))).join(" "),
+        facts: facts(steps), times: Object.fromEntries(steps.flatMap((el) => { const time = el.querySelector("time")?.getAttribute("datetime"); return time ? [[el.getAttribute("data-step"), time]] : []; })),
+        team: one('[data-section="team"] .spec-section-meta'), check: one('[data-section="check"] .spec-section-meta')?.replace(/^(Report written) .+/, "$1") ?? null,
+        earlier: [...root.querySelectorAll(".spec-steps[data-earlier]")].map((el) => ({ closed: hash(words(el.querySelector(".spec-steps-line"))), dots: drawn(all(".spec-steps-head .spec-dots", el)), facts: facts(all(".spec-step-list li", el)),
+          lines: all(".spec-earlier-list [data-line]", el).length, kept: /Kept with this chat on /.test(words(el.querySelector(".spec-earlier-list")) ?? "") })),
+        list: steps.map((el) => dot(el.getAttribute("data-step"), el.getAttribute("data-step-state"))).join(" "),
         optionalHeads: all(".spec-step-groups h5").filter((h) => /^optional$/i.test(words(h)!)).length, needs: all(".spec-needs li", tab).length,
         // More than one row of a promise here.
         twice: names.flatMap(([n, id]) => (all(`article[data-promise="${id}"]`).length > 1 ? [n] : [])),
@@ -200,6 +231,7 @@ export class Settling extends Work {
     assert.equal(got.needs, 0, `${when}: nothing needs the reader`);
     assert.deepEqual(got.decisions, [], `${when}: nor is a decision wanted: ${JSON.stringify(got.states)}`);
     assert.deepEqual(got.twice, [], `${when}: one row for each promise`);
+    assert.deepEqual(got.earlier, want.earlier ?? [], `${when}: earlier work of the same name`);
     await this.waitsForNobody(tab, when);
     return got;
   }
@@ -224,6 +256,14 @@ export class Settling extends Work {
 
   /** The follow-up draft's own list: the one line the answer made. */
   lists(words: string): Late { return (turn) => ({ call: "write", args: { path: `${this.dir}/agreed.md`, content: `Replies are message ids in chat ${this.chat.id}.\n\n- A1. You accepted (${turn}, "${words}"): ${words}.\n` } }); }
+
+  /** The earlier work's own list, a line above, opened: the first one's four lines, to read, and the way to a reply of the user's. */
+  async earlierList(tab: Tab) {
+    const list = tab.root.locator(".spec-steps[data-earlier] .spec-earlier-list");
+    await this.seen(tab);
+    await until("the earlier work's own list", async () => (await list.locator("[data-line]").count()) === 4 && /Show the deck plan/.test(await text(list)));
+    await tab.lands(list.locator('[data-line="A1"] button'), /Boats need better rules/);
+  }
 
   /** The card of differences, its questions answered, on screen: no Begin and no hint of it, for the chat acts by itself. */
   async noBegin(tab: Tab, when: string) {
@@ -253,25 +293,42 @@ export class Settling extends Work {
     assert.doesNotMatch(trees, /"openQuestions"/, `${when}: the note on its branch's row`);
   }
 
-  /** The worktree goes; what a chat opened again says, and what it is to say once more after a restart. */
+  /** The worktree goes; what a chat opened again says, and what it is to say once more after a restart. Its dots are those read
+   * just before, whatever they were: `want` says them once more, by hand. */
   async goes(tab: Tab, want: Partial<Seen>): Promise<Reopen> {
+    const before = await this.shows(tab, `${this.name}, just before its worktree goes`, { dots: want.dots! });
     this.remove();
-    const all: Partial<Seen> = { ...want, dots: want.dots!.replace(BUILT, this.reported ? "A● P● B– C–" : "A● P● B● C–"), chip: "landed · cleaned up" };
-    await this.shows(tab, `${this.name}, its worktree gone`, all);
+    const all: Partial<Seen> = { ...want, ...keptOf(before), chip: "landed · cleaned up" };
+    const after = await this.shows(tab, `${this.name}, its worktree gone`, all);
+    assert.equal(after.times.check, before.times.check, "the report's time is kept, though the report isn't");
     await nothingPrivate(this.chat);
     await tab.close();
     return { path: this.chat.path, name: this.name, names: this.names, cards: this.cards, want: all };
   }
   /** The follow-up's worktree goes as well. In a page opened anew: the block says nothing new, so an old one proves nothing. */
-  async goesToo(tab: Tab, want: Partial<Seen>, second?: Reopen["second"]) {
+  async goesToo(tab: Tab, want: Partial<Seen>, second?: Reopen["second"]): Promise<Pick<Reopen, "want" | "second">> {
+    const read = (branch: string, dots: string, earlier?: Earlier[]) => this.shows(tab, `${branch}, just before the second worktree goes`, { dots, ...(earlier ? { earlier } : {}) }, branch);
+    const kept = keptOf(await read(this.branch, want.dots!, want.earlier)), mine = { ...want, ...kept, facts: { ...kept.facts, ...want.facts } }, theirs = second && { branch: second.branch, want: { ...second.want, ...keptOf(await read(second.branch, second.want.dots!)) } };
     await tab.close();
     this.remove();
     const anew = await Tab.open(this.chat.t, this.chat.path);
-    await this.shows(anew, `${this.name}, its second worktree gone too`, want);
-    if (second) await this.shows(anew, `${second.branch}, gone too`, second.want, second.branch);
+    await this.shows(anew, `${this.name}, its second worktree gone too`, mine);
+    if (theirs) await this.shows(anew, `${theirs.branch}, gone too`, theirs.want, theirs.branch);
     await nothingPrivate(this.chat);
     await anew.close();
+    return { want: mine, ...(theirs ? { second: theirs } : {}) };
   }
+}
+/** What a clean-up leaves of the step line: every dot as it was, and in words what wasn't kept. */
+export function keptOf({ dots, facts, team, check }: Seen): Pick<Seen, "dots" | "facts" | "team" | "check"> {
+  const reports = !!team && /report/.test(team);
+  return { dots, facts: { ...facts, promises: facts.promises!.replace("first wording saved", "first wording not kept"), ...("divided" in facts ? { divided: "Not kept" } : {}), ...(reports ? { built: "Reports not kept" } : {}), ...("check" in facts && check !== "None on record yet" ? { check: "Report not kept" } : {}) },
+    team: team && "Not kept", check: check && "Report not kept" };
+}
+/** The first work as the line above a follow-up that took its folder and name: what it was before, less the optional pair and the mark's own words. */
+export function earlierOf({ want }: Reopen, lines = 4): Earlier {
+  const { differences: _, fixes: __, ...facts } = want.facts!;
+  return { closed: "Earlier work · Landed · master at #", dots: want.dots!.replace(/ \(.*?\)/, ""), facts: { ...facts, marked: "at #" }, lines, kept: true };
 }
 
 /** What a journey leaves for a visit after the server was started again. */
@@ -280,14 +337,15 @@ export async function openedAgain(t: Target, was: Reopen) {
   const chat = new LiveChat(t, was.path), work = new Settling(chat, was.name, was.names, was.cards), before = chat.text(), tab = await Tab.open(t, was.path);
   await work.shows(tab, `${was.name}, opened again after a restart`, was.want);
   if (was.second) await work.shows(tab, `${was.second.branch}, opened again after a restart`, was.second.want, was.second.branch);
+  if (was.want.earlier) await work.earlierList(tab);
   if (was.reply) await linkLands(tab, was.reply);
   await tab.shot(`40-${was.name}-reopened`);
   await tab.close();
   assert.equal(chat.text(), before, "opening and reading wrote nothing");
 }
 
-const LANDED = "Landed. The promises are official.", KEPT_WITH = " What you agreed is kept with this chat.";
-const chat = (t: Target, minor = ["spec", "align"]) => LiveChat.start(t, t.project, minor);
+export const LANDED = "Landed. The promises are official.", KEPT_WITH = " What you agreed is kept with this chat.";
+export const chat = (t: Target, minor = ["spec", "align"]) => LiveChat.start(t, t.project, minor);
 
 /** The user's first case: landed as it is, then answered in the same chat, fixed on the same branch, and landed again. */
 export async function landedThenFixed(t: Target): Promise<Reopen> {
@@ -533,59 +591,61 @@ export async function goAheadWithSome(t: Target): Promise<Reopen> {
 /** Landed with one open and cleaned up; opened again, accepted, and the wording landed from a new branch, with a draft of the
  * same name. `next`: the new worktree's name; the first one's again unless said. */
 async function acceptedLater(t: Target, name: string, n: string, next: string, landed: string): Promise<Reopen> {
-  const work = new Settling(await chat(t), name, [n]), kept = "A● P● B● C– M● L● (D○ F○)";
+  const work = new Settling(await chat(t), name, [n]), kept = `${BUILT} M● L● (D○ F○)`;
   await work.checked();
   const first = await Tab.open(t, work.chat.path);
   await work.lands(first, n, "open");
-  await work.goes(first, { dots: `${BUILT} M● L● (D○ F○)`, left: "1 not answered. You can still answer it.", entries: { q1: "Left open" } });
+  const was = await work.goes(first, { dots: kept, left: "1 not answered. You can still answer it.", entries: { q1: "Left open" } });
+  // In the first one's folder the new draft has the block, and the first work is a line above it.
+  const above = next === name ? { earlier: [earlierOf(was)] } : {};
   const tab = await Tab.open(t, work.chat.path);
   await work.follows(next, "1a", KEEP);
   await work.shows(tab, "accepted after the clean-up, nothing written yet", { dots: kept, entries: { q1: "Answered, not applied: the promise still says it isn't settled." }, meta: "1 not settled" });
   await work.chat.say("Go on.", [work.draftTool("new"), work.edit(openOf(n), builtOf(n)), () => work.recorded("q1"), ...work.compares([n], "updated", "The user keeps it as it was built."), ...work.notes([n]), work.lists(`the ${n} stays in words only`), says("Its promise says what was built. It is ready, and you can press Land.")]);
-  // Neither marked nor landed yet: nothing is settled by what stands in a draft. In the first one's folder the new draft has the block.
-  await work.shows(tab, "written on the new branch, not landed", next === name ? { dots: "A● P● B○ M○ L○ (D○)", sentence: "1 promise written.", chip: "drafts to land", entries: { q1: `Answered: ${KEEP} On the promise's record.` } }
+  // Neither marked nor landed yet: nothing is settled by what stands in a draft.
+  await work.shows(tab, "written on the new branch, not landed", next === name ? { ...above, dots: "A● P● B○ M○ L○ (D○)", sentence: "1 promise written.", chip: "drafts to land", entries: { q1: `Answered: ${KEEP} On the promise's record.` } }
     : { dots: kept, chip: "landed · cleaned up", entries: { q1: "Answered, not applied: the promise still says it isn't settled." } });
   await work.lands(tab, n, "built");
-  const done: Partial<Seen> = { meta: "1 of 1 answered", entries: { q1: `Answered: ${KEEP} On the promise's record.` }, left: null, block: null, dots: landed };
+  const done: Partial<Seen> = { meta: "1 of 1 answered", entries: { q1: `Answered: ${KEEP} On the promise's record.` }, left: null, block: null, dots: landed, ...above };
   await work.shows(tab, "its words landed from the new branch", { ...done, ...(next === name ? { chip: "landed", sentence: LANDED } : {}) });
   await tab.shot(`39-${name}`);
   // A branch that carried words alone has no commit, and its row says nothing once its folder is gone.
   const gone = { ...done, chip: next === name ? "" : "landed · cleaned up", sentence: `${LANDED}${KEPT_WITH}` };
-  await work.goesToo(tab, gone);
-  return { path: work.chat.path, name: work.name, names: work.names, cards: true, want: gone };
+  if (next === name) await work.earlierList(tab);
+  return { path: work.chat.path, name: work.name, names: work.names, cards: true, ...(await work.goesToo(tab, gone)) };
 }
 /** The user's first case with a clean-up in between: the same folder, branch and draft name are used again. */
 export const acceptedAfterCleanup = (t: Target) => acceptedLater(t, "accepted-later", "stove", "accepted-later", "A● P● B● (D●) L●");
 /** The same with a branch and a folder of another name. */
-export const acceptedElsewhere = (t: Target) => acceptedLater(t, "accepted-elsewhere", "knot", "knot-words", "A● P● B● C– M● L● (D●)");
+export const acceptedElsewhere = (t: Target) => acceptedLater(t, "accepted-elsewhere", "knot", "knot-words", `${BUILT} M● L● (D●)`);
 /** The same with a change instead: fixed on the new branch, checked again there, with a report of that draft's own. */
 async function changedLater(t: Target, name: string, n: string, listed: boolean): Promise<Reopen> {
   const work = new Settling(await chat(t), name, [n]);
   await work.checked();
   const first = await Tab.open(t, work.chat.path);
   await work.lands(first, n, "open");
-  await work.goes(first, { dots: `${BUILT} M● L● (D○ F○)`, entries: { q1: "Left open" } });
+  const was = await work.goes(first, { dots: `${BUILT} M● L● (D○ F○)`, entries: { q1: "Left open" } }), above = listed ? { earlier: [earlierOf(was)] } : {};
   const tab = await Tab.open(t, work.chat.path);
   await work.follows(name, "1b", CHANGE);
   const change = await work.change(n);
   await work.chat.say("Go on.", [work.draftTool("new"), ...(listed ? [work.lists(`the ${n} is in numbers too`)] : []), ...change.sends, says("It is with a worker.")]);
   // With a list of its own the new draft has the block, and starts from nothing; without one the first draft keeps it.
-  const old = "A● P● B● C– M● L●", going = listed ? "A● P○ B○ M○ (D○ F○) L○" : `${old} (D● F○)`;
-  await work.shows(tab, "being changed on the new branch", { dots: going, entries: { q1: `Being changed · ${change.fixer}` } });
+  const old = `${BUILT} M● L●`, going = listed ? "A● P○ B○ M○ (D○ F○) L○" : `${old} (D● F○)`;
+  await work.shows(tab, "being changed on the new branch", { ...above, dots: going, entries: { q1: `Being changed · ${change.fixer}` } });
   await change.fixes();
-  await work.shows(tab, "fixed on the new branch", { dots: going, entries: { q1: "Changed, not checked again yet" }, chip: "not marked done" });
+  if (listed) await work.earlierList(tab);
+  await work.shows(tab, "fixed on the new branch", { ...above, dots: going, entries: { q1: "Changed, not checked again yet" }, chip: "not marked done" });
   await change.checks();
-  const done = { meta: "1 of 1 answered", block: null, left: null, entries: { q1: "Changed and checked again" }, rows: { [n]: "Changed · checked again" } }, again = " 1 changed and checked again.";
+  const done = { ...above, meta: "1 of 1 answered", block: null, left: null, entries: { q1: "Changed and checked again" }, rows: { [n]: "Changed · checked again" } }, again = " 1 changed and checked again.";
   await work.shows(tab, "checked again on the new branch", { ...done, dots: listed ? `${BUILT} M● (D● F●) L○` : `${old} (D● F●)`, chip: "ready to land", ...(listed ? { sentence: `Checked. No open difference on record.${again}` } : {}) });
   await work.lands(tab, n, "agreed");
   const over = listed ? `${BUILT} M● (D● F●) L●` : `${old} (D● F●)`;
   await work.shows(tab, "the change landed from the new branch", { ...done, dots: over, chip: "landed", sentence: listed ? `${LANDED}${again}` : `${LANDED}${KEPT_WITH}${again}` });
   await tab.shot(`39-${name}`);
   // Without a list nothing of the new draft is kept, so nothing knows any more when its report was written.
-  const gone = { ...done, chip: "landed · cleaned up", ...(listed ? { dots: "A● P● B– C– M● (D● F●) L●", sentence: `${LANDED}${KEPT_WITH}${again}` }
-    : { dots: over, sentence: `${LANDED}${KEPT_WITH}`, entries: { q1: "Changed · the chat says it was checked again" }, rows: { [n]: "Changed · said to be checked again" } }) };
-  await work.goesToo(tab, gone);
-  return { path: work.chat.path, name: work.name, names: work.names, cards: true, want: gone };
+  const gone = { ...done, chip: "landed · cleaned up", dots: over, ...(listed ? { sentence: `${LANDED}${KEPT_WITH}${again}` }
+    : { sentence: `${LANDED}${KEPT_WITH}`, facts: { fixes: "1 changed, said to be checked again" }, entries: { q1: "Changed · the chat says it was checked again" }, rows: { [n]: "Changed · said to be checked again" } }) };
+  return { path: work.chat.path, name: work.name, names: work.names, cards: true, ...(await work.goesToo(tab, gone)) };
 }
 export const changedAfterCleanup = (t: Target) => changedLater(t, "changed-later", "bell", true);
 /** The new draft has no agreed list of its own. */
@@ -598,7 +658,7 @@ export async function changedElsewhere(t: Target): Promise<Reopen> {
   await work.checked();
   const first = await Tab.open(t, work.chat.path);
   await work.lands(first, n, "open");
-  const main = "A● P● B● C– M● L●", stays = { chip: "landed · cleaned up", block: null, states: { [n]: "Landed" }, marked: "at #" };
+  const main = `${BUILT} M● L●`, stays = { chip: "landed · cleaned up", block: null, states: { [n]: "Landed" }, marked: "at #" };
   await work.goes(first, { dots: `${BUILT} M● L● (D○ F○)`, left: "1 not answered. You can still answer it.", entries: { q1: "Left open" } });
   const tab = await Tab.open(t, work.chat.path), list = async (when: string) => {
     const lines = tab.root.locator(`[data-branch="${work.branch}"] [data-section="agreed"]`);
@@ -625,13 +685,29 @@ export async function changedElsewhere(t: Target): Promise<Reopen> {
   const over = { entries: {}, chip: "landed", dots: `${BUILT} M● L●`, sentence: LANDED };
   await work.shows(tab, "the follow-up, landed", over, second);
   await tab.shot("39-changed-elsewhere");
-  const gone = { branch: second, want: { ...over, chip: "landed · cleaned up", dots: "A● P● B– C– M● L●", sentence: `${LANDED}${KEPT_WITH}` } };
-  await work.goesToo(tab, done, gone);
-  return { path: work.chat.path, name: work.name, names: work.names, cards: true, want: done, second: gone };
+  const gone = { branch: second, want: { ...over, chip: "landed · cleaned up", sentence: `${LANDED}${KEPT_WITH}` } };
+  return { path: work.chat.path, name: work.name, names: work.names, cards: true, ...(await work.goesToo(tab, done, gone)) };
+}
+
+/** The earlier work's line, opened by the reader, stays open while the page reads again and while the server is started anew,
+ * and what the later work's block and the chat's row say is what they said. */
+export async function earlierStaysOpen(t: Target, was: Reopen, restart: () => Promise<void>) {
+  const work = new Settling(new LiveChat(t, was.path), was.name, was.names), tab = await Tab.open(t, was.path), head = tab.root.locator(".spec-steps[data-earlier] .spec-steps-head");
+  const folded = await tab.root.locator(".spec-steps-head").evaluateAll((els) => els.map((el) => el.getAttribute("aria-expanded")));
+  assert.deepEqual(folded, ["false", "false"], "both lines start closed");
+  await work.shows(tab, "the earlier line opened", was.want);
+  await tab.refresh();
+  await work.shows(tab, "read again with the earlier line open", was.want);
+  await restart();
+  const reads = tab.reads.length;
+  await until("the open page reads again by itself", () => tab.reads.length > reads, 60_000);
+  await work.shows(tab, "the server started anew under the open page", was.want);
+  assert.equal(await head.getAttribute("aria-expanded"), "true");
+  await tab.close();
 }
 
 /** The way to the chat's reply, wherever the tab offers it. */
-async function linkLands(tab: Tab, words: string) {
+export async function linkLands(tab: Tab, words: string) {
   const inside = (await tab.unfold("differences")).getByRole("button", { name: "Open the Reply" });
   assert.equal(await inside.count(), 1, "the way to the reply is there");
   await tab.lands(inside, new RegExp(words));

@@ -132,6 +132,7 @@ button:is(.spec-fold,.spec-work-name,.spec-other):focus-visible { outline-offset
 .spec-dots > i[data-step-state=done] + i[data-step-state=done]::before { background: var(--status-success); }
 .spec-dots[data-optional] > i + i::before, .spec-dots[data-optional] > i[data-step-state=done] + i[data-step-state=done]::before { background: var(--status-info); }
 .spec-step-groups { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-2); }
+.spec-earlier-list { margin-bottom: var(--space-1); padding: 0 var(--space-4) var(--space-4); border-bottom: var(--stroke-thin) solid var(--color-border); }
 .spec-step-list > li {
   position: relative;
   display: grid;
@@ -157,6 +158,8 @@ button:is(.spec-fold,.spec-work-name,.spec-other):focus-visible { outline-offset
 /* Its sections: one line each, folded. */
 .spec-section { border-top: var(--stroke-thin) solid var(--color-border); }
 .spec-section-title { font: inherit; }
+/* A head that says all there is has no chevron, and keeps its place. */
+span.spec-fold { padding-inline-start: calc(var(--space-3) + 16px + var(--space-2)); }
 .spec-section .spec-fold-name { flex: 0 1 auto; color: var(--color-ink); }
 [aria-expanded=true] > .spec-fold-name { font-weight: var(--fw-semibold); }
 .spec-section-meta { flex: 1; min-width: 0; color: var(--color-ink-muted); text-align: end; }

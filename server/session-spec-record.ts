@@ -79,7 +79,7 @@ function roundText(r: RoundStanding, q: AlignQuestion | undefined): SpecDifferen
     n: r.n,
     ...(a ? { answer: { text: a.text ?? d?.text ?? '', ...(option ? { option } : {}), at: a.at, choice: a.choice, released: a.released, from: a.source.from } } : {}),
     ...(fixed ? { fixed: { at: fixed.at, ...(fixed.by.name ? { worker: fixed.by.name } : {}) } } : {}),
-    ...(ended ? { reviewed: { at: ended.at, ...(ended.by.name ? { reviewer: ended.by.name } : {}), settled: ended.settled, ...(ended.why ? { found: ended.why } : {}) } } : {}),
+    ...(ended ? { reviewed: { at: ended.at, ...(ended.by.name ? { reviewer: ended.by.name } : {}), settled: ended.settled, ...(ended.mistaken ? { mistaken: true as const, ...(ended.why ? { why: ended.why } : {}) } : ended.why ? { found: ended.why } : {}) } } : {}),
   };
 }
 /** One recorded difference, whole. */
@@ -111,7 +111,7 @@ function older(card: AlignCard, q: AlignQuestion, side: ChatSide, landed: boolea
 }
 export interface Differing { list: SpecDifferenceList; texts: SpecDifferenceText[] }
 /** Every difference of a work, in its cards' order, then those on no card as they were found; those mended before the user
- * was asked last. `lists`: the ids each promise's record lists. Undefined: there is none, and no card. */
+ * was asked after them, and those found by mistake last. `lists`: the ids each promise's record lists. Undefined: there is none, and no card. */
 export function differing(st: Standing | undefined, side: ChatSide, at: { landed: boolean; lists?: ReadonlyMap<string, readonly string[]> }): Differing | undefined {
   const found = (st?.findings ?? []).filter(f => f.kind !== 'choice'), out: Placed[] = [], done = new Set<string>();
   for (const card of side.cards) for (const q of questionsOf(card)) {
@@ -127,7 +127,7 @@ export function differing(st: Standing | undefined, side: ChatSide, at: { landed
     out.push({ entry: { key, id, ...(row ? { row } : {}), state: 'elsewhere', round: 1 }, text: { key, rounds: [{ n: 1 }] } });
   }
   if (!out.length && !side.cards.length) return;
-  const before = (p: Placed) => p.entry.state === 'settled-before', all = [...out.filter(p => !before(p)), ...out.filter(before)];
+  const place = ({ entry: { state } }: Placed) => (state === 'settled-mistake' ? 2 : state === 'settled-before' ? 1 : 0), all = [0, 1, 2].flatMap(n => out.filter(p => place(p) === n));
   const cards = side.cards.map(c => ({ card: c.doc.id, phase: c.doc.phase, ...placeJump(c) }));
   const jump = cards.at(-1)?.jump ?? last(found.flatMap(f => f.rounds.map(r => r.asked?.reply && side.message(r.asked.reply))), j => j);
   return { list: { cards, list: all.map(p => p.entry), ...(jump ? { jump } : {}) }, texts: all.map(p => p.text) };
@@ -139,7 +139,8 @@ const CHANGING: readonly SpecDifferenceState[] = ['to-change', 'changing', 'chan
 /** `over`: marked done, or landed. `approvedAt`: of this draft's first landing, else when it landed; null: not landed.
  * `known`: the landing history could be read. */
 export function optionalSteps(d: Differing | undefined, at: { over: boolean; approvedAt?: string | null; known: boolean }): SpecOptionalSteps | undefined {
-  const put = (d?.list.list ?? []).filter(e => e.put);
+  // One found by mistake was never the user's to settle.
+  const put = (d?.list.list ?? []).filter(e => e.put && e.state !== 'settled-mistake');
   if (!put.length) return;
   const texts = new Map(d!.texts.map(t => [t.key, t])), rounds = put.flatMap(e => texts.get(e.key)?.rounds ?? []);
   const differences = at.over && put.every(e => ANSWERED.includes(e.state));

@@ -312,6 +312,25 @@ test('with cards off the tab says the same as with them on: each difference, eve
     ['Numbers too.', 'Words only.', 'Nobody built it.', [[1, undefined, undefined, undefined, undefined, undefined, undefined]]]]);
 });
 
+test('a difference found by mistake: last in the list with who said so and why, open nowhere, asked of nobody, and no step for it, on a card or not', async () => {
+  for (const cards of [true, false]) {
+    const it = await begun(), dora = new Hands({ ...it.s.seat(`${it.id}-dora`), chat: it.id, name: 'Dora' }, review);
+    const [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string], [other] = await it.ann.reviews(TAX, { result: 'differs', found: [differs()] }) as [string];
+    await it.ann.all();
+    if (cards) { it.entries.push(card(it, [{ finding: find }])); await it.step(find, 'asked'); }
+    await it.chat.call({ op: 'second_look', difference: find });
+    await dora.call({ op: 'take' });
+    await dora.report(await dora.begin(TOTAL), { mistaken: [{ difference: find, why: 'The numbers are in the footer' }] });
+    it.marks(1);
+    const v = await it.view(), w = v.groups[0]!.works![0]!, part = await it.part('differing');
+    assert.ok(part.read === 'ok' && part.part === 'differing');
+    assert.deepEqual(w.differing!.list.map(d => [d.id, d.state]), [[TAX, 'found'], [TOTAL, 'settled-mistake']], `cards ${cards}: last, though it is on the card`);
+    const { at: _, ...said } = part.differences.at(-1)!.rounds[0]!.reviewed!;
+    assert.deepEqual(said, { reviewer: 'Dora', settled: true, mistaken: true, why: 'The numbers are in the footer' });
+    assert.deepEqual([w.steps, (await it.row()).open, await it.words(), v.needs.map(n => n.id)], [undefined, undefined, 'Matches', [TAX]], other);
+  }
+});
+
 // ---------------------------------------------------------------- once the draft is gone, and a name used again
 test('a reopened chat whose draft went lists the same promises, differences and steps from the record alone', async () => {
   const it = await begun();
@@ -466,8 +485,7 @@ test('a worker\u2019s own tab: what it was asked and what it found itself, nobod
   await it.ann.reviews(TOTAL, { result: 'differs', found: [differs({ kind: 'stale' })] });
   const path = join(folder, `${id}.jsonl`);
   writeFileSync(path, [{ type: 'session', version: 3, id, cwd: it.s.root }, { type: 'custom', customType: 'subagents-worker-session', data: { v: 1, workerId: by.worker } }, MODE].map((l, i) => JSON.stringify(i ? { id: `w${i}`, parentId: i > 1 ? `w${i - 1}` : null, timestamp: new Date(T0).toISOString(), ...l } : l)).join('\n') + '\n');
-  const { records } = liveSessionSpec, wroteIt: typeof records.works = async (s, roots) => (await records.works(s, roots)).map(w => ({ ...w, wrote: 'worker' as const }));
-  const v = await readSessionSpec(path, { ...it.deps(), records: { ...records, works: wroteIt } });
+  const v = await readSessionSpec(path, it.deps());
   assert.ok(v.read === 'ok');
   assert.deepEqual(v.needs.map(n => [n.kind, n.line, n.text]), [['stopped', 'A1', 'Which paper?']]);
 });

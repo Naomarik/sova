@@ -4,9 +4,8 @@ import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHECKS_DIR, checkFileOf, checkMarkOf, localResultsOf, namedTestsOf, readCheckData, testStateAt, withRecordTests, type CheckDataProblem, type KeptCheck, type TestResult } from "../../pi-config/extensions/spec/core/checks.mjs";
 import { decisionsOf } from "../../pi-config/extensions/spec/core/fields.mjs";
-import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, dirKindsOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, dirKindsOf, openIdsOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
-import { hasOpenDifference } from "../../pi-config/extensions/spec/core/open-difference.mjs";
 import type { SpecActivityAnswer, SpecActivityPromise, SpecLocalDecisions, SpecRecordedDecision } from "../../shared/spec-activity";
 import type { SpecCount, SpecDecision, SpecDetailAnswer, SpecInterval, SpecPromise, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 import { OrgError } from "../org-error";
@@ -371,14 +370,15 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
     })),
   }));
   const agreed = record.agreed as { by?: unknown; at?: unknown } | undefined;
-  const agreedAt = recordedTime(agreed?.at);
+  const agreedAt = recordedTime(agreed?.at), open = openIdsOf(record).length;
   const promise: SpecPromise = {
     id, title, file, kind: record.kind, text,
     labels: {
       authority: typeof record.authority === "string" ? record.authority : undefined,
       evidence: typeof record.evidence === "string" ? record.evidence : undefined,
     },
-    agreed: typeof agreed?.by === "string" && agreedAt ? { by: agreed.by, at: agreedAt, ...(hasOpenDifference(text) ? { older: true as const } : {}) } : undefined,
+    agreed: typeof agreed?.by === "string" && agreedAt ? { by: agreed.by, at: agreedAt, ...(open ? { older: true as const } : {}) } : undefined,
+    ...(open ? { open } : {}),
     // Its check file wasn't read: whether a check is kept is unknown, so it reads neither checked nor unchecked.
     check: notRead ? { mark: "not-read", binding: "no-check" } : {
       mark, binding: !check ? "no-check" : mark === "checked" ? "matches" : "changed",
@@ -432,6 +432,14 @@ function snapshot(promises: SpecPromise[], tests: SpecTest[]): SpecCount[] {
 }
 
 const isPromise = (record?: SpecRecord) => record?.kind === "behavior" || record?.kind === "surface";
+
+/** Headings that carry an open difference: something agreed that no promise covers. Never promises, so in no count. */
+function openHeadings(data: Source): NonNullable<SpecView["headings"]> {
+  return Object.entries(data.records ?? {}).flatMap(([id, record]) => {
+    const open = isPromise(record) ? 0 : openIdsOf(record).length, declared = data.declarations.get(id);
+    return open ? [{ id, title: declared?.title ?? "", text: declared?.text ?? "", open }] : [];
+  }).sort((a, b) => (a.id < b.id ? -1 : 1));
+}
 
 function targetGap(data: Source, d: SpecRecordedDecision): SpecUnlinkedReason | "already-on-the-record" {
   if (!d.promise) return "no-target";
@@ -536,7 +544,7 @@ export async function readSpecView(project: { id: string; root: string }, interv
     ? await sessions({ projectId: project.id, projectRoot: project.root, promises: mappings, since: interval.since, until: interval.until })
       .catch(() => unavailable(interval, "Couldn't read this project's local sessions."))
     : unavailable(interval, "This request was relayed. Open the project on its own host to see local sessions.");
-  const { activity } = answer;
+  const { activity } = answer, headings = openHeadings(data);
   const unlinked = unlinkedIn(data, answer.decisions, interval);
   const withChecks = (count: SpecCount): SpecCount => data.checkRead.read === "not-read" && ["checked", "with-tests", "results"].includes(count.id)
     ? { ...count, rows: null, denominator: null, why: data.checkRead.why }
@@ -544,6 +552,6 @@ export async function readSpecView(project: { id: string; root: string }, interv
   return {
     state: !data.records ? "no-spec" : promises.length ? "ok" : "no-records", revisionRead: data.revision, interval,
     snapshot: snapshot(promises, tests).map(withChecks), events: events(decisions, tests, activity, unlinked).map(withChecks),
-    checks: data.checkRead, promises, tests, activity, decisions, unlinked, metrics: activityMetrics(activity),
+    checks: data.checkRead, promises, ...(headings.length ? { headings } : {}), tests, activity, decisions, unlinked, metrics: activityMetrics(activity),
   };
 }

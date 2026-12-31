@@ -75,7 +75,7 @@ None, and all could be checked: "checked against what you agreed: all met", no c
 
 Otherwise one alignment for the work; later differences are added to it. `create` with `differences: "<draft name>"`, which can't be added later; title "5 places where this work differs from what you agreed" (1: "1 place where this work differs from what you agreed"), summary "Matches 67 of 72 agreed promises; …". One question per difference from an agreed line, never for a choice left to us: its promise in `spec`, its `find_…` id in `finding`; what was agreed, built, why, cost, in plain words; options with `outcome` accept or change. Findings: **Choices made**, **Reworded**, unchecked. The reply names only the card and, under **Fixed back to what you agreed**, what you fixed, with any reason a worker's report gave for building it differently, so the user can still prefer that.
 
-No card: the reply carries those lists and **Still open**, no empty ones. Align off: numbered questions, lettered options; record `shown` with them, `answer` when they reply, and the same `answer` with `released: true` once you may act on it.
+No card: the reply carries those lists and **Still open**, no empty ones. Align off: numbered questions, lettered options; record `shown` with them, `answer` when they reply, and the same `answer` with `released: true` once you may act on it, which gives each decision to record: run it as given.
 
 **Mark done in the reply that shows the differences.** Sova counts; type no counts. The card stays open and optional: the user may answer it, leave it, or land. Sova never holds the mark, readiness or Land for card answers.
 

@@ -17,7 +17,7 @@ const OPS: { [K in ReviewOpName]: { says: string; needs?: Fields<K>[]; takes?: F
   write_open: { says: "have Sova write each promise's list of open differences, before your notes and the mark", takes: ["draft", "root"] },
   sent: { says: "who a difference went to for its fix (to); one asked about on a card takes align's fix instead", needs: ["differences", "to"], takes: ["draft", "root"] },
   shown: { says: "with alignments off: the differences your reply puts to the user", needs: ["differences"], takes: ["draft", "root"] },
-  answer: { says: "with alignments off: what the user answered; the same again with released: true once it may be acted on", needs: ["answers"], takes: ["message", "draft", "root"] },
+  answer: { says: "with alignments off: what the user answered; the same again with released: true once it may be acted on, which gives the command that records each accepted one on its promise: run it as given, never write a decision of your own for it", needs: ["answers"], takes: ["message", "draft", "root"] },
   question_answered: { says: "the user answered a worker's question", needs: ["question"], takes: ["draft", "root"] },
   release: { says: "take back what a reviewer that ended left unfinished", needs: ["reviewer"], takes: ["draft", "root"] },
   result: { says: "what you finished of each promise you built, or the fix of a difference", needs: ["results"], takes: ["draft", "root"] },

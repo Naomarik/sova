@@ -113,7 +113,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /Pass the answer to whoever stopped; restart an ended worker\./);
 	// The closing lists never lengthen a reply that names a card (align's rule: a sentence or two): the card's findings carry them, a reply only where there is no card.
 	assert.match(agreed, /Findings: \*\*Choices made\*\*, \*\*Reworded\*\*, unchecked\. The reply names only the card and, under/);
-	assert.match(agreed, /No card: the reply carries those lists and \*\*Still open\*\*, no empty ones\. Align off: numbered questions, lettered options; record `shown` with them, `answer` when they reply, and the same `answer` with `released: true` once you may act on it\./);
+	assert.match(agreed, /No card: the reply carries those lists and \*\*Still open\*\*, no empty ones\. Align off: numbered questions, lettered options; record `shown` with them, `answer` when they reply, and the same `answer` with `released: true` once you may act on it, which gives each decision to record: run it as given\./);
 	// What the first real run got wrong (spec/tests/fixtures/handed-back.md is its right list, for the chat agreed-list.test.mjs holds):
 	// a card of nine questions was answered "q4: yes. The rest is up to you. Go ahead.", and six more were written down as accepted,
 	// with no line for the opening request and the list never shown. Only the text and the format are checked here, never what a model does with them.

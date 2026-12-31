@@ -596,6 +596,14 @@ test('a change of the record alone after a landing, once the draft is gone: thos
   assert.notEqual((await later(landed().shellRecord('decisions', true)).keeps().tab(true)).draft.landing, 'landed');
   assert.equal((await later(landed().shellRecord('decisions', true)).keeps().lands({ id: '2', at: '2027-01-01T10:00:00.000Z' }).tab(true)).words, 'Landed', 'and it landed again');
 });
+test('an old copy, which has no whole version, proves a landing by its words, and that is said', async () => {
+  const landed = () => work({ listed: true }).edits('New words.').lands().keeps();
+  const says = async (it: ReturnType<typeof work>, gone: boolean) => { const { draft } = await it.tab(gone); return [draft.landing, draft.landedWords]; };
+  assert.deepEqual(await says(landed(), false), ['landed', undefined]);
+  assert.deepEqual(await says(landed(), true), ['landed', true]);
+  assert.deepEqual(await says(work({}).edits('New words.').lands(), true), ['landed', undefined], 'no list, and the change on record is that version');
+  assert.deepEqual(await says(work({}).edits('New words.').shellRecord('decisions').lands(), true), ['landed', true], 'its record moved on by a shell');
+});
 test('no count is read from the chat\u2019s line on its mark: whatever it says, the page is sent the same facts and the line itself', async () => {
   const facts = async (line?: string) => {
     const it = work({ listed: true }).edits('New words.'), row = markRow(it, 9000);
@@ -612,4 +620,62 @@ test('a report\u2019s own words are never a status: a yes for a part of a promis
   writeFileSync(join(it.dir, 'reports/ann.md'), `# Report: Ann\n\n## ${P}\n- **Part**: only the button\n- **Met**: Yes. Only my part.\n`);
   const { group } = await it.tab(false);
   assert.deepEqual(group.rows[0]!.drafts[0]!.reports?.map(r => Object.keys(r).sort()), [['name', 'report']]);
+});
+
+// ---------------------------------------------------------------- one moment, one project, one question
+/** An older card's question whose change was made, as the chat recorded it. */
+const FIXED = { ...ANSWERED, decision: { ...ANSWERED.decision, text: 'Change', chosenOption: 'Change' }, fix: { decision: 'dec_1', step: 'fixed', worker: 'Ben', at: '2026-12-30T12:00:00.000Z', fixedAt: '2026-12-30T12:00:00.000Z' } };
+test('a page and its differences in words say which moment they are of: a card that moved on between the two can be told', async () => {
+  const it = work({ listed: true }).edits('New words.'), { path, sources, data } = await it.view(false, [cardRow()]);
+  const words = async () => { for (const part of ['differing', 'differences']) { const got = await readSessionSpec(path, sources, { part: part as never, work: data.groups[0]!.works![0]!.key, card: 'al_1' } as never); if (got.read === 'ok') return got as unknown as { revision?: string }; } return assert.fail('no such part'); };
+  const moment = (data as { revision?: string }).revision;
+  assert.equal((await words()).revision, moment);
+  await it.view(false, [cardRow(), cardRow({ topic: 'Another question' }, { rev: 2 })]);
+  assert.notEqual((await words()).revision, moment, 'q1 is another question by now');
+});
+test('another project\u2019s work on a promise of the same id is no second look at this one\u2019s fix', async () => {
+  const it = work({ listed: true }).edits('New words.'), other = work({ listed: true }).edits('Other words.');
+  // The other work under a name of its own, with its check written after the fix.
+  const there = join(dirname(other.dir), 'till');
+  cpSync(other.dir, there, { recursive: true });
+  rmSync(other.dir, { recursive: true });
+  mkdirSync(join(there, 'reports'));
+  writeFileSync(join(there, 'reports/check.md'), `# Check\n\n## ${P}\nMatches.\n`);
+  const tracks = { type: 'custom', customType: 'worktrees', data: { version: 1, trees: [it, other].map((w, i) => ({ path: w.root, branch: `feat/${i}`, base: SHA, status: 'active', session: it.session, how: 'created', at: 1 })) } };
+  const { data } = await it.view(false, [tracks, cardRow(FIXED)]), mine = data.groups.flatMap(g => g.works ?? []).find(w => w.draft === DRAFT)!;
+  assert.deepEqual(data.groups.flatMap(g => g.works ?? []).map(w => w.draft).sort(), [DRAFT, 'till']);
+  const sent = (mine as { differing?: unknown }).differing ?? (mine as { differences?: unknown }).differences;
+  assert.ok(sent);
+  assert.doesNotMatch(JSON.stringify(sent), /"report":"after"|"settled":true|settled-changed/, 'the change is on record, and no look at it');
+});
+test('a new question about a promise takes nothing from a change that still differed', async () => {
+  const it = work({ listed: true }).edits('New words.'), failed = { ...FIXED, fix: { ...FIXED.fix, step: 'differs', checker: 'Cleo', at: '2026-12-30T13:00:00.000Z' } };
+  const second = { id: 'q2', topic: 'Colour', ask: 'Red?', spec: P, options: [{ label: 'Keep', tradeoff: 'x' }, { label: 'Change', tradeoff: 'y' }], recommendation: { choice: 'Keep', why: 'z' } };
+  const first = cardRow(failed), later = cardRow(failed, { rev: 2, next: { f: 0, a: 0, x: 0, q: 2 } });
+  (later as { message: { details: { doc: { questions: object[] } } } }).message.details.doc.questions.push(second);
+  const sentBy = async (...rows: Row[]) => {
+    const { data } = await it.view(false, rows), w = data.groups[0]!.works![0]! as unknown as { differing?: { list: Row[] }; differences?: { questions: Row[] } };
+    const { unsettled: _, ...q } = (w.differing?.list ?? w.differences!.questions).find(x => x.q === 'q1')!;
+    return [rows.length, (w.differing?.list ?? w.differences!.questions).length, q];
+  };
+  const [, , alone] = await sentBy(first);
+  assert.deepEqual(await sentBy(first, later), [2, 2, alone]);
+});
+/** The work's record, where this code has one: a worker that stopped with a question. */
+async function stops(it: ReturnType<typeof work>, question: string): Promise<void> {
+  const { ensureWork } = await import('./spec-work' as string).catch(() => ({})) as Partial<typeof import('./spec-work')>;
+  if (!ensureWork) return;
+  const { store } = await import('./spec-work/works'), got = await ensureWork(it.root, DRAFT);
+  assert.ok('work' in got);
+  await store.locked([got.work], () => store.append(got.work, { kind: 'result', root: it.root, items: [{ said: 'stopped', line: 'A1', question }] }, { role: 'worker', session: `${it.session}-ann`, chat: it.session, name: 'Ann', worker: 'ag_02' }, { draft: DRAFT }));
+}
+test('a worker\u2019s question is still there after the chat told that worker something else', async () => {
+  const it = work({ listed: true }).edits('New words.');
+  await stops(it, 'Which total?');
+  const question: Row = { type: 'custom_message', customType: 'team-question', display: true, timestamp: '2026-12-30T10:00:00.000Z', content: '[Team question from Ann (ag_02), team_01 \u2014 cart]\nStopped: A1. Which total?\n\nAnswer with agent_ops steer { id: "ag_02", message: "<answer>" }; the member continues.' };
+  const steer: Row[] = [{ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', id: 's1', name: 'agent_ops', arguments: { op: 'steer', id: 'ag_02', message: 'Go on with A2.' } }] } },
+    { type: 'message', message: { role: 'toolResult', toolCallId: 's1', toolName: 'agent_ops', isError: false, content: [] } }];
+  const asked = async (...rows: Row[]) => (await it.view(false, rows)).data.needs.map(n => [n.kind, n.name, n.line]);
+  assert.deepEqual(await asked(question), [['stopped', 'Ann', 'A1']]);
+  assert.deepEqual(await asked(question, ...steer), [['stopped', 'Ann', 'A1']]);
 });

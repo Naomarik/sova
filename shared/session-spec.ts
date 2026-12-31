@@ -11,6 +11,7 @@ export interface SpecDraftStatus {
   change?: SpecChange; // with an agreed list: as the draft itself has it, on the chat's record or not
   status: 'pending' | 'conflict' | 'current' | 'unavailable';
   landing: 'landed' | 'unknown' | 'unreadable'; // landed: the queue's own proof for this version
+  landedWords?: true; // landed, as far as its words: of work from before it had a record, whose whole version nobody kept
   updating?: boolean;
   workers?: string[]; // who changed it, else who reviewed it, in recorded order: Worker or Worker N, with an agreed list the name on the chat's record; the chat isn't listed
   // Only for a draft with an agreed list

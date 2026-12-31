@@ -186,14 +186,16 @@ async function listedDraftOf(ask: DraftAsk, drafted: Drafted): Promise<DraftAnsw
   const change = now && now.change !== 'unknown' ? now.change : past && past.change !== 'details' && past.change !== 'unknown' ? past.change : row ? row.change === 'unknown' ? same?.change ?? row.change : row.change
     : drafted.partial && current && current.change !== 'reverted' ? current.change : changes.length || drafted.undone.has(id) ? 'reverted' : undefined;
   const prove = (event: SpecHistoryEvent, words?: string) => landing(group.project!.root, session, event, words, last?.at).catch(() => 'unreadable' as const);
-  let proof: SpecDraft['landing'] = 'unknown';
+  let proof: SpecDraft['landing'] = 'unknown', byWords = false;
   if (ask.landed?.length) proof = past ? 'unknown' : landedAs(ask.landed, id, row?.pin);
   else if (row && draft && group.project && session && !past && (!now?.after || now.after === same?.after)) {
     // This very version, or with the draft gone these words over this baseline. A change to details alone has no words
     // to tell it from a later one nobody recorded: once the draft is gone nothing proves it.
-    const words = copied && row.change !== 'details' ? row.words : undefined;
-    if (row.pin || words) proof = await prove({ kind: 'change', root: group.root, draft, id, title: row.title, change: row.change, revision: '', callId: '', at: 0, ...(copied ? {} : { pin: row.pin }) }, words);
-    if (proof === 'unknown' && same && !(copied && row.change === 'details')) proof = await prove(same);
+    // A copy that kept the whole version is held against that alone.
+    const words = copied && !row.pin && row.change !== 'details' ? row.words : undefined;
+    if (row.pin || words) proof = await prove({ kind: 'change', root: group.root, draft, id, title: row.title, change: row.change, revision: '', callId: '', at: 0, pin: row.pin }, words);
+    if (proof === 'unknown' && same && !(copied && (row.pin || row.change === 'details'))) proof = await prove(same);
+    byWords = copied && !row.pin && proof === 'landed';
   }
   const { check, review } = await checkOf(facts, current, ask, true);
   // A reason was given for one version. It still is this one's reason while the words are the same.
@@ -206,7 +208,7 @@ async function listedDraftOf(ask: DraftAsk, drafted: Drafted): Promise<DraftAnsw
   const after = copied ? now?.after ?? same?.after : row ? row.after : change && current?.after;
   return {
     wire: {
-      draft, change, status: current?.status ?? (gone ? 'current' : 'unavailable'), landing: proof,
+      draft, change, status: current?.status ?? (gone ? 'current' : 'unavailable'), landing: proof, ...(byWords ? { landedWords: true as const } : {}),
       ...workersOf(events), before, after, reason: stands ? intent!.reason : undefined,
     },
     check, outcome: review?.event.kind === 'review' ? review.event.outcome : undefined, review, reverted: change === 'reverted',
@@ -241,12 +243,13 @@ async function draftOf({ group, id, draft, facts, events, deps, session, landing
   const own = draft ? ownWords(facts) : undefined;
   // A landed worktree is no longer one to work in, but while its folder stands its draft says what landed.
   const today = current ?? (own && group.readable ? await compare() : undefined);
+  let byWords = false;
   const stands = !!own && (today ? today.change !== 'reverted' && today.before === own.before && today.after === own.after : !draftThere(group.root, draft!));
   if (stands && proof === 'unknown' && !landed?.length && group.project && session) {
     // The queue's receipt for the draft's version as it is now. Without a draft, for these words and this baseline; a
     // change of the record alone has none to tell it from another's.
     if (today) proof = today.pin ? await ask({ ...own, pin: today.pin }) : proof;
-    else if (wordsOf(own)) proof = await ask(own, wordsOf(own));
+    else if (wordsOf(own)) { proof = await ask(own, wordsOf(own)); byWords = proof === 'landed'; }
   }
   // Words equal to the baseline also read as reverted in a draft that never touched them, so a change must be on
   // record. Without its baseline a draft can't say; what was recorded for this version still can.
@@ -260,7 +263,7 @@ async function draftOf({ group, id, draft, facts, events, deps, session, landing
     wire: {
       draft, change: wording?.kind === 'change' ? wording.change : changed,
       status: current?.status ?? 'unavailable',
-      landing: proof,
+      landing: proof, ...(byWords ? { landedWords: true as const } : {}),
       ...workersOf(events),
       before: said?.before, after: said?.after,
       reason: reason?.kind === 'intent' ? reason.reason : undefined,

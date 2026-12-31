@@ -163,6 +163,15 @@ test('landed: the row by the version that landed, and what is open then is left 
   it.s.record('tax', { decisions: [{ id: 'dec_9', statement: 'x' }] });
   assert.equal((await it.row(TAX)).landing, 'unknown', 'only its record moved: that version never landed');
 });
+test('the version the record kept is what a landing has to name, also in the queue\u2019s own history once the draft is gone: its words alone don\u2019t do', async () => {
+  const it = await begun(), { draftRows } = await import('./spec-draft-rows'), pins = new Set(draftRows(it.s.root, it.s.draft).rows.map(r => r.pin));
+  it.s.removes();
+  const live = it.deps, by = (is: (pin?: string, words?: string) => boolean) => { it.deps = () => ({ ...live(), landings: () => async (_: string, __: string, e: { pin?: string }, words?: string) => (is(e.pin, words) ? 'landed' : 'unknown') }) as never; };
+  by((_, words) => !!words);
+  assert.equal((await it.row()).landing, 'unknown');
+  by(pin => pins.has(pin));
+  assert.deepEqual([(await it.row()).landing, (await it.row()).landedWords], ['landed', undefined]);
+});
 
 // ---------------------------------------------------------------- builders' results and questions
 const ben = (it: ReturnType<typeof chat>, name = 'Ben'): LineBy => ({ role: 'worker', session: `${it.id}-${name.toLowerCase()}`, chat: it.id, name, worker: name === 'Ben' ? 'ag_2' : 'ag_3' });
@@ -234,6 +243,25 @@ test('with cards off each difference and how it ended is listed the same, and it
   it.s.record('total', { decisions: [{ id: 'dec_1', statement: 'Fine, as it is' }] });
   assert.deepEqual(await seen(), [0, [['settled-accepted', true]], 'r1', true]);
   assert.equal((await it.row()).open, undefined);
+});
+
+test('one chat with work in two projects, both on a promise of the same id: a review in the one says nothing of a fix in the other', async () => {
+  const it = await begun(), other = new Shop(['total', 'tax'], { draft: 'till' });
+  shops.push(other);
+  const [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string];
+  await it.step(find, 'asked');
+  await it.step(find, 'given', { choice: 'change', decision: 'dec_1', text: 'With numbers' });
+  await it.step(find, 'released', { decision: 'dec_1' });
+  await result(it, [{ promise: TOTAL, said: 'met', fixes: { find, round: 1 } }]);
+  await new Hands(other.chat(it.id), review).call({ op: 'plan' });
+  const dora = new Hands({ ...other.seat(`${it.id}-dora`), chat: it.id, name: 'Dora' }, review);
+  await dora.call({ op: 'take' });
+  await dora.reviews(TOTAL);
+  it.marks(1);
+  it.entries.push({ type: 'custom', customType: 'worktrees', data: { version: 1, trees: [it.s.root, other.root].map((path, i) => ({ path, branch: `feat/${i}`, base: SHA, status: 'active', session: it.id, how: 'created', at: 1 })) } });
+  const { groups } = await it.view(), works = groups.flatMap(g => g.works ?? []);
+  assert.deepEqual(works.map(w => [w.draft, w.differing?.list.map(d => d.state), w.steps?.fixes]).sort(), [[it.s.draft, ['changed'], false], ['till', undefined, undefined]].sort());
+  assert.deepEqual(groups.map(g => g.rows.find(r => r.id === TOTAL)!.drafts[0]!.review), ['differs', 'matches']);
 });
 
 /** One difference through 2 rounds: a change that still differs, then accepted; and one never answered. As its card or its reply has it. */

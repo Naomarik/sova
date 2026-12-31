@@ -8,8 +8,8 @@ import { placeOf, Refused } from "./desk";
 import { answer, answered, intent, nobody, result, sent, shown, withdraw } from "./acts";
 import { writeOpen } from "./open-lists";
 import { again, begin, plan, release, report, secondLook, settles, status, take } from "./review-ops";
-import { LedgerBroken } from "./store";
-import { ensureWork } from "./works";
+import { isUnread, LedgerBroken } from "./store";
+import { ensureWork, store } from "./works";
 
 export type ReviewWho = "chat" | "reviewer" | "review-coordinator" | "coordinator" | "worker";
 const whoOf = (c: LedgerCaller): ReviewWho => (c.seat ? (c.seat.duty === "coordinator" ? "review-coordinator" : "reviewer") : c.kind === "chat" ? "chat" : c.coordinator ? "coordinator" : "worker");
@@ -51,6 +51,10 @@ export async function seatFor(chat: LedgerCaller, r: { draft: string; root?: str
   try {
     if (chat.kind !== "chat") return { refused: "Only a chat starts reviewers." };
     const { root, draft } = await placeOf(chat, r), got = await ensureWork(root, draft);
-    return "refused" in got ? got : { seat: { id: randomUUID(), work: got.work, root, draft, duty: r.duty } };
+        if ("refused" in got) return got;
+    // A reviewer that could save nothing isn't started. A work with nothing on record yet is no trouble.
+    const there = store.read(got.work);
+    if (there && isUnread(there)) return { refused: `Sova can't use the record of this work's review: ${there.read === "damaged" ? "it is damaged" : "it can't be read"} (${there.why}).` };
+    return { seat: { id: randomUUID(), work: got.work, root, draft, duty: r.duty } };
   } catch (e) { return { refused: e instanceof Refused ? e.message : `The draft can't be read: ${e instanceof Error ? e.message : String(e)}.` }; }
 }

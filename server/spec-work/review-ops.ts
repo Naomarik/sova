@@ -34,19 +34,24 @@ export async function status(caller: LedgerCaller, call: Of<"status">): Promise<
 
 export async function plan(caller: LedgerCaller, call: Of<"plan">): Promise<string> {
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
-    const broken = [...d.held.problems, ...(d.held.listUnread ? [`agreed.md: ${d.held.listUnread}`] : [])];
-    if (broken.length) refuse(`The draft can't be read whole: ${broken[0]}.`);
-    if (!d.held.promises.length && !d.held.lines.length) refuse("The draft changes no promise and has no agreed line, so there is nothing to review.");
-    const had = planNow(d);
-    if (!covers(had, d.held)) d.add({ kind: "plan", ...divide(d.place.root, divided(d), usedGroups(d), had) });
+    dividesNow(d);
     const now = await standingOf(ledgerOf(d), d.now), guessed = parseAgreed(d.held.list?.text ?? "").lines.filter((l) => l.loose && !l.replaced).map((l) => l.id);
-    const next = !now.plan!.settled ? `Start a review team: team_create with review: "${d.place.draft}", up to 6 reviewers and one more with last: true. Its coordinator settles these groups.`
+    const next = !now.plan!.settled ? `Start a review team: team_create with review: "${d.place.draft}", one reviewer for each group but at most ${AT_ONCE}, and one more with last: true. Its coordinator settles these groups.`
       : now.groups.length > 1 ? "It is settled: status says who has what." : `Start one worker with review: "${d.place.draft}" (it built, coordinated and wrote none of it).`;
     return [
       division(now), next,
       ...(guessed.length ? [`${some(guessed)}: the quote marks don't pair up on one line, so a line after it may be missing here. Write each on one line, with each quote closed, and call plan again.`] : []),
     ].join("\n\n");
   });
+}
+
+/** The division of what the draft holds now: the one there is, or a new version. */
+function dividesNow(d: Desk): void {
+  const broken = [...d.held.problems, ...(d.held.listUnread ? [`agreed.md: ${d.held.listUnread}`] : [])];
+  if (broken.length) refuse(`The draft can't be read whole: ${broken[0]}.`);
+  if (!d.held.promises.length && !d.held.lines.length) refuse("The draft changes no promise and has no agreed line, so there is nothing to review.");
+  const had = planNow(d);
+  if (!covers(had, d.held)) d.add({ kind: "plan", ...divide(d.place.root, divided(d), usedGroups(d), had) });
 }
 
 export async function settles(caller: LedgerCaller, call: Of<"settle">): Promise<string> {
@@ -66,17 +71,23 @@ const plain = ({ root, version, lines, links, groups, last, settled }: Omit<Plan
 export async function again(caller: LedgerCaller, call: Of<"again">): Promise<string> {
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     if (!planNow(d)) refuse("The review isn't divided yet: call plan.");
-    const r = d.reviewed, out = new Map<Subject, string>();
+    // An answer adds an agreed line: what is new gets its place here too, or its reviewer would be sent away.
+    dividesNow(d);
+    const r = d.reviewed, out = new Map<Subject, string>(), fresh: Subject[] = [];
     for (const s of r.others()) {
       const got = await r.of(s);
+      if (!got.current && !got.outdated) fresh.push(s);
       if (got.outdated) out.set(s, got.state === "words" ? "its words changed" : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 5)}` : got.state === "code-unreadable" ? `it was read with a file that can't be read now: ${some(got.files ?? [], 5)}` : "it couldn't be checked at an earlier commit");
     }
     for (const s of await mendedSubjects(d.f, r, (id) => d.known(id)?.x)) if (!out.has(s)) out.set(s, "a difference on it was fixed");
-    if (!out.size && !(await r.of(JOURNEY)).outdated) refuse("Nothing that was reviewed has changed, and no fix waits for a review.");
+    if (!out.size && !fresh.length && !(await r.of(JOURNEY)).outdated) refuse("Nothing that was reviewed has changed, and no fix waits for a review.");
     const subjects = [...out.keys(), JOURNEY], had = lastOf(d.f.agains, (a) => a.root === d.place.root);
     // The same call again, before anything of it was looked at.
-    if (!(had && JSON.stringify(had.subjects) === JSON.stringify(subjects) && !d.f.reviews.some((x) => x.assigned && x.begin.seq > had.seq && subjects.includes(x.begin.subject)))) d.add({ kind: "again", root: d.place.root, subjects });
-    return `To be reviewed again:\n${[...out].map(([s, why]) => `- ${nameOf(s)}: ${why}`).join("\n")}${out.size ? "\n" : ""}- then the journey as a whole.\nA reviewer that is there gets them with take; with none, start one.`;
+    if ((out.size || !fresh.length) && !(had && JSON.stringify(had.subjects) === JSON.stringify(subjects) && !d.f.reviews.some((x) => x.assigned && x.begin.seq > had.seq && subjects.includes(x.begin.subject)))) d.add({ kind: "again", root: d.place.root, subjects });
+    return [
+      ...(out.size ? ["To be reviewed again:", ...[...out].map(([s, why]) => `- ${nameOf(s)}: ${why}`)] : []), ...(fresh.length ? [`With no result yet: ${some(fresh.map(nameOf), 40)}.`] : []), "Then the journey as a whole, last.",
+      `A reviewer that is there gets them with take, but the journey only as the team's last reviewer or when it works alone. With none there, start one.${planNow(d)!.settled ? "" : " The review's coordinator settles the groups first."}`,
+    ].join("\n");
   });
 }
 

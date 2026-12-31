@@ -10,8 +10,16 @@ function missing(path: string): boolean {
   try { return !lstatSync(path, { throwIfNoEntry: false }); } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOTDIR") return true; throw e; }
 }
 
+async function onDisk(session: string): Promise<boolean> {
+  const { listSessionFiles, sessionPathOfId } = await import("../sessions-index");
+  if (await sessionPathOfId(session)) return true;
+  // A listing that finds no chat at all says nothing about one.
+  if (!(await listSessionFiles()).length) throw Error("no chat can be listed");
+  return false;
+}
+
 /** `exists`: whether a chat's conversation is on this computer; it throws where that can't be told. Answers what went. */
-export async function forget(exists: (session: string) => Promise<boolean>): Promise<string[]> {
+export async function forget(exists: (session: string) => Promise<boolean> = onDisk): Promise<string[]> {
   const out: string[] = [];
   for (const e of [...(await store.index()).values()]) try {
     if (e.landed || e.unread) continue;

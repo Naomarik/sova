@@ -223,6 +223,7 @@ test("a fix: whoever has it records it, the subject is reviewed again by someone
   await w.alone.reviews("A2");
   await w.alone.all();
   await refused(w.chat.call({ op: "again" }), /Nothing that was reviewed has changed/);
+  assert.equal(w.kinds().filter((k) => k === "plan" || k === "again").length, 1);
   await store.locked([w.s.work], () => {
     const add = (fact: Parameters<typeof store.append>[1]) => store.append(w.s.work, fact, { role: "worker", session: "fixer", name: "Ben" }, { draft: "" });
     add({ kind: "sent", items: [{ find: a!, round: 1, to: "fixer", name: "Ben" }] });
@@ -289,6 +290,23 @@ test("a set that changes: what there is keeps its place and its reviews, and the
   assert.deepEqual(await w.alone.all(), [[TAX], ["journey"]]);
 });
 
+test("again divides anew by itself when the list or the promises grew, and says what has no result yet", async () => {
+  const w = shop(["total"]);
+  await w.chat.call({ op: "plan" });
+  await w.alone.all();
+  w.s.list([...w.s.lines, "the total is in bold"]);
+  const said = await w.chat.call({ op: "again" });
+  assert.match(said, /^With no result yet: A2\.\nThen the journey/);
+  assert.equal(await w.chat.call({ op: "again" }), said);
+  assert.deepEqual([w.kinds().filter((k) => k === "plan").length, w.kinds().filter((k) => k === "again").length], [2, 0]);
+  assert.deepEqual(await w.alone.all(), [["A2", "journey"]]);
+  w.s.says("total", "The total, reworded.");
+  w.s.adds("tax", "The tax is shown.");
+  assert.match(await w.chat.call({ op: "again" }), /To be reviewed again:\n- §shop\/total: its words changed\nWith no result yet: §shop\/tax\./);
+  assert.deepEqual(await w.alone.all(), [[TOTAL, TAX], ["journey"]]);
+  assert.deepEqual((await w.now()).missing, []);
+});
+
 test("a second chat gets the division there is; a copy of the draft that came to differ is reviewed apart", async () => {
   const w = shop(["total"]), copy = shop(["total"], { draft: w.s.draft, work: w.s.work });
   await w.chat.call({ op: "plan" });
@@ -333,6 +351,8 @@ test("a damaged record refuses every call and says so; one that isn't there yet 
   appendFileSync(join(scratchAgentDir, "sova/spec-work", `${w.s.work}.jsonl`), "{oops}\n");
   await refused(w.alone.call({ op: "take" }), /damaged/);
   await refused(w.chat.call({ op: "plan" }), /damaged/);
+  const seat = await seatFor(w.chat.who, { draft: w.s.draft, duty: "alone" });
+  assert.ok("refused" in seat && /damaged/.test(seat.refused), "and no reviewer is started on it");
 });
 
 test("a call names its draft where it has to, and only in a folder of its own", async () => {

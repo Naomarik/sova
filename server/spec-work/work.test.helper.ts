@@ -62,7 +62,7 @@ export class Shop {
   }
   private plain({ decisions: _d, openFindings: _o, tests: _t, ...rec }: Rec): Rec { return rec; }
   json() {
-    this.put(`${this.dir}/draft.json`, JSON.stringify({ format: "sova-spec-draft/1", name: this.draft, ...(this.work_ ? { work: this.work_ } : {}), createdAt: "2027-01-01T08:00:00.000Z",
+    this.put(`${this.dir}/draft.json`, JSON.stringify({ format: "sova-spec-draft/1", name: this.draft, ...(this.work_ ? { work: this.work_ } : {}), createdAt: "2027-01-01T08:00:00.000Z", evidence: [], promotions: [],
       base: { specExisted: true, files: Object.fromEntries(Object.entries(this.bodies).map(([k, v]) => [k, sha(v)])) } }));
   }
   /** The promise says something else now; null: the draft removes it. */

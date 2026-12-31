@@ -817,7 +817,10 @@ the paragraph (`SPEC_AGREED_PARAGRAPH_OFF`) and hand-over tell the chat not to r
 show a differences card and to compare affected promises through `spec_review`. The agreed list, first
 wording, worker hand-out and worker reports still run, and the off paragraph keeps its agreed-list
 steps including "A small change is one line" (only the end-check line is left out). A change is read
-afresh at the next hand-over, prompt and done mark, without a restart.
+afresh at the next hand-over, prompt and done mark, without a restart. A running chat with spec on is
+told of it once, at its next turn, in a hidden `mode-note` carrying the paragraph that applies now
+(`buildEndReviewNote`; the note's `details.endReview` keeps the value told, so a reopened chat hears only
+what it missed). A turn under way keeps the value it began with.
 
 ## Project minor modes
 

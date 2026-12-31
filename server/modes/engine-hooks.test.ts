@@ -649,6 +649,121 @@ test("q9: spec_review is a spec-mode tool: absent with spec off, added on spec o
   });
 });
 
+test("End review changed later: every running chat with spec on is told once at its next turn, whoever starts it, a reopened chat too", async () => {
+  const file = join(agentDir, "end-review.json");
+  const set = (on: boolean) => writeFileSync(file, JSON.stringify({ version: 1, on }));
+  const normal = (): Entry[] => [{ type: "custom", customType: "mode", data: { active: { version: 1, mode: "normal", strict: false, minorModes: [] } } }];
+  const notices = (p: ReturnType<typeof fakePi>) => p.sent.filter((m) => m.content.includes("End review is now"));
+  try {
+    await inSova(async () => {
+      set(true);
+      const entries = normal();
+      const p = fakePi(entries);
+      await p.start();
+      await p.prompt();
+      await p.mode("spec on");
+      await p.prompt();
+      assert.ok(p.sent.at(-1)!.content.includes(SPEC_AGREED_PARAGRAPH), "spec turned on later: its note has the on paragraph");
+      const section = await p.prompt();
+      assert.equal(notices(p).length, 0, "nothing changed, nothing said");
+      set(false);
+      set(true);
+      await p.prompt();
+      assert.equal(notices(p).length, 0, "switched and switched back between turns: nothing to say");
+
+      set(false);
+      await p.prompt();
+      assert.equal(notices(p).length, 1, "told on the next turn");
+      assert.match(p.sent.at(-1)!.content, /End review is now off\. .*instead of/s);
+      assert.ok(p.sent.at(-1)!.content.includes(SPEC_AGREED_PARAGRAPH_OFF));
+      assert.equal(await p.prompt(), section, "the prompt itself never moved");
+      assert.equal(notices(p).length, 1, "told once");
+
+      set(true);
+      await p.fire("agent_start"); // The queue's wake: no before_agent_start, and it never settles.
+      set(false); // During that turn: it keeps the setting it began with.
+      await p.fire("agent_end");
+      assert.equal(notices(p).length, 2, "a turn the queue starts is told too");
+      assert.ok(notices(p).at(-1)!.content.includes(SPEC_AGREED_PARAGRAPH));
+      await p.fire("agent_start");
+      await p.fire("agent_end");
+      assert.equal(notices(p).length, 3, "and so is the next one the queue starts");
+      assert.ok(notices(p).at(-1)!.content.includes(SPEC_AGREED_PARAGRAPH_OFF));
+
+      set(true);
+      const reopened = fakePi(entries);
+      await reopened.start("resume");
+      await reopened.prompt();
+      assert.equal(notices(reopened).length, 1, "a change made while the chat was closed");
+      assert.ok(reopened.sent.at(-1)!.content.includes(SPEC_AGREED_PARAGRAPH));
+      const again = fakePi(entries);
+      await again.start("resume");
+      await again.prompt();
+      assert.equal(notices(again).length, 0, "a reopened chat isn't told what it heard");
+
+      await again.mode("spec off");
+      await again.prompt();
+      set(false);
+      await again.prompt();
+      assert.equal(notices(again).length, 0, "spec off: nothing about it");
+      await again.mode("spec on");
+      await again.prompt();
+      assert.equal(notices(again).length, 1, "spec back on points at its old block, so the change is said beside it");
+
+      // Saved before the value was: what it was told isn't known, so it is told once.
+      const old = entries.map((e) => (e.customType === MODE_NOTE_TYPE ? { ...e, content: String(e.content).replaceAll("End review is now", ""), details: { ...(e.details as object), endReview: undefined } } : e));
+      const before = fakePi(old);
+      await before.start("resume");
+      await before.prompt();
+      await before.prompt();
+      assert.equal(notices(before).length, 1);
+
+      // A chat that started with spec on: its prompt section follows, and a note says so.
+      set(true);
+      const head = fakePi([], { flags: { minor: "spec" } });
+      await head.start();
+      assert.ok((await head.prompt())?.includes(SPEC_AGREED_PARAGRAPH));
+      assert.equal(notices(head).length, 0);
+      set(false);
+      const now = await head.prompt();
+      assert.ok(now?.includes(SPEC_AGREED_PARAGRAPH_OFF) && !now.includes(SPEC_AGREED_PARAGRAPH));
+      assert.equal(notices(head).length, 1);
+      await head.fire("before_agent_start", { prompt: "go", systemPrompt: "base" });
+      await head.fire("agent_start");
+      set(true);
+      assert.ok(head.engine.modeBlock()?.includes(SPEC_AGREED_PARAGRAPH_OFF), "a turn under way keeps the setting it began with");
+      await head.fire("agent_settled");
+      assert.ok(head.engine.modeBlock()?.includes(SPEC_AGREED_PARAGRAPH));
+      set(false);
+      await head.compact();
+      await head.prompt();
+      assert.equal(notices(head).length, 1, "a compaction rebuilds the prompt: nothing more to say");
+
+      const later = fakePi(normal());
+      await later.start();
+      await later.prompt();
+      set(true);
+      await later.mode("spec on");
+      await later.prompt();
+      assert.ok(later.sent.at(-1)!.content.includes(SPEC_AGREED_PARAGRAPH), "changed before spec was turned on: the block has it as it is");
+      assert.equal(notices(later).length, 0);
+      set(false);
+      await later.compact();
+      assert.ok((await later.prompt())?.includes(SPEC_AGREED_PARAGRAPH_OFF), "changed before a compaction: the rebuilt prompt has it");
+      assert.equal(notices(later).length, 0);
+
+      const worker = fakePi([], { worker: true, flags: { minor: "spec" } });
+      await worker.start();
+      await worker.prompt();
+      set(true);
+      await worker.prompt();
+      assert.equal(notices(worker).length, 0, "a worker never had the paragraph");
+    });
+  } finally {
+    rmSync(file, { force: true });
+  }
+});
+
 test("al_4 End review off: the spec paragraph and the agreed-list hand-over tell the chat not to run the end check or show a differences card; on is the default", async () => {
   const file = join(agentDir, "end-review.json");
   try {

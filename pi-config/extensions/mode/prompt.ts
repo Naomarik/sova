@@ -282,6 +282,14 @@ export const SPEC_AGREED_PARAGRAPH = `Before code for a behavior change, or befo
 /** The same paragraph when End review is off: no end check and no differences card; the affected promises are compared through `spec_review` as spec mode does today. */
 export const SPEC_AGREED_PARAGRAPH_OFF = `Before code for a behavior change, or before checking or finishing work that has an agreed list, read \`$core/../AGREED.md\`. List what the user decided in the draft's \`agreed.md\`, each line citing its message, and show it in a message before any code. "You accepted" needs a message the user typed, after you showed that exact choice, that answers it; your own choice, recommendation or guess is never one, even if they saw it and didn't object; "up to you" accepts nothing. When an agreed line can't be met, stop and ask: never build a workaround and call it met. A small change is one line. End review is off: do not run an end check or show a differences card; compare affected promises with the code through \`spec_review\` instead. A draft begun without a list finishes as it began: no list or check; behavior-unchanging work needs neither.`;
 
+/**
+ * The hidden note for an End review changed after the model was told one: the whole paragraph that applies now, in
+ * place of the one its spec instructions carry and of anything a hand-over said about it.
+ */
+export function buildEndReviewNote(on: boolean): string {
+	return `End review is now ${on ? "on" : "off"}. From now on this paragraph applies instead of the "Before code for a behavior change" paragraph of your spec instructions and of anything said earlier about End review being ${on ? "off" : "on"}:\n\n${on ? SPEC_AGREED_PARAGRAPH : SPEC_AGREED_PARAGRAPH_OFF}`;
+}
+
 /** One minor mode's block exactly as the prompt carries it: spec gains the agreed-list paragraph (unless `agreedList` is off) and the writer paragraph while a writer is set, align its style and Visuals. */
 function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions, agreedList = true, endReview = true): string {
 	if (worker) return buildWorkerMinorPrompt(minor);

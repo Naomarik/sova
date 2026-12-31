@@ -48,7 +48,7 @@ import {
 } from "../../pi-config/extensions/mode/minor.ts";
 import type { AlignEagerness, AlignStyle } from "../../pi-config/extensions/mode/align-settings.ts";
 import { alignInForce, alignValues } from "../align-settings";
-import { applyModeSection, buildAlignEagernessNote, buildAlignStyleNote, buildModeNote, buildProjectModeNote, buildSpecWriterPrompt, composePrompt, composeWorkerPrompt, DEFAULT_ROUTES, withReplyShape, workerProjectModes } from "../../pi-config/extensions/mode/prompt.ts";
+import { applyModeSection, buildAlignEagernessNote, buildAlignStyleNote, buildEndReviewNote, buildModeNote, buildProjectModeNote, buildSpecWriterPrompt, composePrompt, composeWorkerPrompt, DEFAULT_ROUTES, withReplyShape, workerProjectModes } from "../../pi-config/extensions/mode/prompt.ts";
 import { discoverProjectModes, readProjectMode } from "../../pi-config/extensions/mode/project-discovery.ts";
 import { PROJECT_MODE_PREFIX, PROJECT_MODES_DIR, projectModeArg, projectToolName, type ProjectModeListing, type ProjectModeProblem, type ProjectModeRef, type ProjectModeSnapshot, type ProjectModeTool } from "../../pi-config/extensions/mode/project-format.ts";
 import { isApproved } from "../../pi-config/extensions/mode/project-tools-approval.ts";
@@ -234,6 +234,13 @@ export class ModeEngine {
   private routes: readonly ProfileRoute[] = DEFAULT_ROUTES;
   private writerRoute: SlotRoute | null = null;
   private toldWriter: string | undefined;
+  /** End review as the model was last told it; undefined: not known (a compaction, or a chat saved before this was kept). */
+  private toldEndReview: boolean | undefined;
+  /** End review as the run now under way began with it. */
+  private runEndReview = true;
+  /** A run is being prepared (beforeAgentStart). A run that starts without that never settles: its agent_end ends it. */
+  private prepared = false;
+  private woken = false;
   private discoveries: Partial<Record<DelegateBackend, Discovery>> = {};
   private readonly discoveredAt: Partial<Record<DelegateBackend, number>> = {};
   private probedKey: string | undefined;
@@ -272,7 +279,7 @@ export class ModeEngine {
     this.stateFile = join(opts.agentDir, "mode.json");
     this.active = activeOf(loadState(this.stateFile));
     this.readProfiles = profilesReader(opts.agentDir);
-    this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole, endReview: () => endReviewOn(this.opts.agentDir) });
+    this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole, endReview: () => this.endReviewNow() });
 
     port.on(WORKER_ROLE_EVENT, (data) => {
       if ((data as { version?: unknown } | null)?.version === 1) this.workerRole = true;
@@ -510,9 +517,14 @@ export class ModeEngine {
       this.alignOptions(this.headStyle ?? now!.style, this.headEagerness ?? now!.eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
       this.remoteTarget === undefined,
-      endReviewOn(this.opts.agentDir),
+      this.endReviewNow(),
     );
     return this.port.flag(REPLY_SHAPE_OFF_FLAG) === true ? blocks : withReplyShape(blocks);
+  }
+
+  /** End review in force: a run keeps the value it began with. */
+  private endReviewNow(): boolean {
+    return this.running ? this.runEndReview : endReviewOn(this.opts.agentDir);
   }
 
   private fixHead(): void {
@@ -524,6 +536,7 @@ export class ModeEngine {
     this.toldProjects = [...this.projectHead];
     this.projectGuides = [];
     this.toldWriter = this.head.includes("spec") ? this.writerInstruction() : undefined;
+    this.toldEndReview = this.head.includes("spec") ? this.endReviewNow() : undefined;
     if (this.headStyle === undefined || this.headEagerness === undefined) {
       const now = this.alignNow();
       this.headStyle ??= now.style;
@@ -544,10 +557,11 @@ export class ModeEngine {
     const head = this.head;
     if (head === undefined) return undefined;
     const { style, eagerness } = this.alignNow();
+    const endReview = this.endReviewNow();
     const worker = this.workerRole;
     const note = worker
       ? buildModeNote(workerMinorModes(this.told), workerMinorModes(this.active.minorModes), { head: workerMinorModes(head), guides: this.guides }, null, true)
-      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.remoteTarget === undefined, endReviewOn(this.opts.agentDir));
+      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.remoteTarget === undefined, endReview);
     const instruction = this.writerInstruction();
     const routeNote =
       !worker && this.active.minorModes.includes("spec") && !head.includes("spec") && !note?.guides.includes("spec") && this.toldWriter !== instruction
@@ -561,7 +575,13 @@ export class ModeEngine {
     const projectNote = worker
       ? undefined
       : buildProjectModeNote(this.toldProjects, this.liveProjects(), { head: this.projectHead ?? [], guides: this.projectGuides }, this.snapshots, (ext) => this.source.ownerTitle?.(ext) ?? ext);
-    if (!note && !routeNote && !styleNote && !eagernessNote && !projectNote) return undefined;
+    // The agreed-list paragraph is in the prompt or in a note of its own; either way a change is said once, in words
+    // that replace what the chat heard before (its paragraph, or the hand-over's line).
+    const saysEndReview = !worker && this.remoteTarget === undefined && this.active.minorModes.includes("spec");
+    if (saysEndReview && this.toldEndReview === undefined && head.includes("spec")) this.toldEndReview = endReview;
+    const endReviewNote = saysEndReview && !note?.guides.includes("spec") && this.toldEndReview !== endReview ? buildEndReviewNote(endReview) : undefined;
+    if (!note && !routeNote && !styleNote && !eagernessNote && !endReviewNote && !projectNote) return undefined;
+    if (saysEndReview) this.toldEndReview = endReview;
     if (this.active.minorModes.includes("spec")) this.toldWriter = instruction;
     const toldAlignStyle = alignGuide || styleNote !== undefined;
     if (toldAlignStyle) this.toldStyle = style;
@@ -580,7 +600,8 @@ export class ModeEngine {
     };
     if (toldAlignStyle) Object.assign(details, { style, headStyle: this.headStyle ?? style });
     if (toldAlignEagerness) Object.assign(details, { eagerness, headEagerness: this.headEagerness ?? eagerness });
-    const content = [note?.text, projectNote?.text, routeNote, styleNote, eagernessNote].filter(Boolean).join("\n\n");
+    if (saysEndReview) details.endReview = endReview;
+    const content = [note?.text, projectNote?.text, routeNote, endReviewNote, styleNote, eagernessNote].filter(Boolean).join("\n\n");
     return {
       customType: MODE_NOTE_TYPE,
       // A main chat's note names its agent_ops / team_ops, as its mode section does (composePrompt).
@@ -1103,6 +1124,7 @@ export class ModeEngine {
     this.toldStyle = restoredHead.style?.told ?? this.headStyle;
     this.headEagerness = restoredHead.headEagerness;
     this.toldEagerness = restoredHead.eagerness?.told ?? this.headEagerness;
+    this.toldEndReview = restoredHead.endReview;
     if (orchestrates(this.active.mode) && this.active.strict) this.applyStrictTools();
     else this.restoreTools();
     this.syncAlignTool();
@@ -1181,6 +1203,7 @@ export class ModeEngine {
       if (this.probeWanted() && this.routingStale()) void this.refreshRouting(ctx, this.probedKey !== undefined && key !== this.probedKey);
     }
     this.syncOwned();
+    this.prepared = true;
     this.fixHead();
     this.syncVisGuideTool();
     this.syncProjectTools();
@@ -1203,7 +1226,10 @@ export class ModeEngine {
       this.refreshPick(ctx);
       this.recomputeRoutes();
       this.syncOwned();
+      this.runEndReview = endReviewOn(this.opts.agentDir);
       this.running = true;
+      this.woken = !this.prepared;
+      this.prepared = false;
       this.hoistedNotes.clear();
       this.hoistedProcedure.clear();
       if (this.specOn() && !this.censusOff()) await this.specCensus.prime(ctx.cwd());
@@ -1248,6 +1274,11 @@ export class ModeEngine {
     };
   }
 
+  /** A run the queue's wake started is over at its last message: pi never settles it. */
+  agentEnd(): void {
+    if (this.woken) this.running = false;
+  }
+
   agentSettled(): void {
     this.running = false;
     this.runAlignCalls = 0;
@@ -1273,6 +1304,7 @@ export class ModeEngine {
     this.toldStyle = undefined;
     this.headEagerness = undefined;
     this.toldEagerness = undefined;
+    this.toldEndReview = undefined;
     this.specCensus.rearmProcedure();
     if (this.workerRole) this.agreedWatch.rearm();
     this.syncHostSection();

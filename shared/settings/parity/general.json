@@ -424,7 +424,7 @@
     },
     "GEN-085": {
       "kind": "control",
-      "text": "“End review” switch, on by default: “An independent worker checks the result against what you agreed before the branch is marked done, and shows you a card of differences.” — saves: footer; kept: computer, ~a/end-review.json; takes effect at the chat's next hand-over, prompt and done mark; src/lib/settings-pages/general.ts",
+      "text": "“End review” switch, on by default: “Before the branch is marked done, reviewers who built none of it check each changed promise against what you agreed. You get a card of the differences.” — saves: footer; kept: computer, ~a/end-review.json; takes effect at the chat's next hand-over, prompt and done mark; src/lib/settings-pages/general.ts",
       "to": "general.end-review"
     },
     "GEN-086": {

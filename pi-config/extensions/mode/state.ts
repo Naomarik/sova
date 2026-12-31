@@ -287,6 +287,8 @@ export interface ModeNoteDetails {
 	headStyle?: AlignStyle;
 	eagerness?: AlignEagerness;
 	headEagerness?: AlignEagerness;
+	/** End review as this note left it told, on a note sent while spec is on (§app.settings-dialog/end-review). */
+	endReview?: boolean;
 	/** The project modes in effect after it (refs); absent on notes from before project modes, read as none. */
 	projectModes?: ProjectModeRef[];
 	/** The shas of the project mode copies whose whole block it carried. */
@@ -330,6 +332,8 @@ export interface ModeHead {
 	eagerness?: { told: AlignEagerness; head: AlignEagerness };
 	/** The Eagerness the head's align block was built with, by the same rule as headStyle (none recorded: Eager). */
 	headEagerness?: AlignEagerness;
+	/** End review as the newest note since that compaction told it; absent: no note did. */
+	endReview?: boolean;
 	/** The project modes the head was built with, while `head` is set; absent: none. */
 	projectHead?: ProjectModeRef[];
 	/** The project modes the model was last told are on (with `told`). */
@@ -355,6 +359,7 @@ export function restoreHead(entries: readonly { type: string; customType?: strin
 	let recorded: AlignStyle | undefined;
 	let eagerness: ModeHead["eagerness"];
 	let recordedEagerness: AlignEagerness | undefined;
+	let endReview: boolean | undefined;
 	let sent = false;
 	const guides = new Set<MinorMode>();
 	if (!Array.isArray(entries)) return { head, told, guides: [] };
@@ -383,6 +388,7 @@ export function restoreHead(entries: readonly { type: string; customType?: strin
 			if (Array.isArray(details.projectGuides)) for (const sha of details.projectGuides) if (typeof sha === "string") projectGuides.add(sha);
 			if (style === undefined && isAlignStyle(details.style) && isAlignStyle(details.headStyle)) style = { told: details.style, head: details.headStyle };
 			if (eagerness === undefined && isAlignEagerness(details.eagerness) && isAlignEagerness(details.headEagerness)) eagerness = { told: details.eagerness, head: details.headEagerness };
+			if (endReview === undefined && typeof details.endReview === "boolean") endReview = details.endReview;
 			for (const mode of normalizeMinorModes(details.guides)) guides.add(mode);
 			continue;
 		}
@@ -397,7 +403,7 @@ export function restoreHead(entries: readonly { type: string; customType?: strin
 	// A head no entry records equals the active set, but the style it was built with is the entries' to say.
 	const headStyle = style?.head ?? recorded ?? (sent || head !== undefined ? "default" : undefined);
 	const headEagerness = eagerness?.head ?? recordedEagerness ?? (sent || head !== undefined ? "eager" : undefined);
-	const styled = { ...(style ? { style } : {}), ...(headStyle ? { headStyle } : {}), ...(eagerness ? { eagerness } : {}), ...(headEagerness ? { headEagerness } : {}) };
+	const styled = { ...(style ? { style } : {}), ...(headStyle ? { headStyle } : {}), ...(eagerness ? { eagerness } : {}), ...(headEagerness ? { headEagerness } : {}), ...(endReview === undefined ? {} : { endReview }) };
 	if (head === undefined) return { head, told: undefined, guides: [], ...styled };
 	// Project fields only when they say something: absent reads as none (the head fixed, so not "follows the active set").
 	const projectToldNow = told !== undefined ? (projectTold ?? []) : (projectHead ?? []);

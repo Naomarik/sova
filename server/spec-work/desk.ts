@@ -90,7 +90,7 @@ export class Desk {
         const now = await nowOf(place.root, place.draft, place.work, await isNeeded(caller.chat, place.root, place.draft), undefined, o.finds);
         desks.push(new Desk(caller, place, now, made, ours));
       }
-      if (!o.reading) for (const d of desks) { d.snapshot(); d.tell(); }
+      if (!o.reading) for (const d of desks) { await d.snapshot(); d.tell(); }
       return act(desks);
     });
   }
@@ -112,15 +112,22 @@ export class Desk {
   }
 
   /** What the draft holds now, in what changed since the last time, and what that settles elsewhere. */
-  snapshot(): void {
+  async snapshot(): Promise<void> {
     const { held } = this.now;
     if (!held) return;
     const mine = this.f.snapshots.filter((s) => s.root === this.place.root), list = lastOf(mine, (s) => s.list)?.list, rows = rowsOf(held), beside = held.beside;
-    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b), had = lastOf(mine, (s) => s.rows)?.rows ?? [], ids = new Set(rows.flatMap((r) => (r.change === "removed" ? [] : [r.id])));
+    let whole = !held.problems.length;
+    // A folder being deleted loses its files one at a time: a promise that went counts only when it is so a moment later.
+    if (whole && had.some((r) => r.change !== "removed" && !ids.has(r.id))) {
+      await new Promise((done) => setTimeout(done, AGAIN_MS));
+      const then = holds(this.place.root, this.place.draft);
+      whole = !!then && !then.problems.length && same(rowsOf(then), rows);
+    }
     const next = {
       ...(held.list && held.list.hash !== list?.hash ? { list: held.list } : {}),
       // A draft that can't be read whole says nothing of what is no longer in it.
-      ...(!held.problems.length && !same(rows, lastOf(mine, (s) => s.rows)?.rows ?? []) ? { rows } : {}),
+      ...(whole && !same(rows, had) ? { rows } : {}),
       ...(!same(beside, lastOf(mine, (s) => s.beside)?.beside) ? { beside } : {}),
     };
     if (Object.keys(next).length) this.add({ kind: "snapshot", root: this.place.root, ...next }, { ...SERVER, ...(this.caller.chat ? { chat: this.caller.chat } : {}) });
@@ -196,6 +203,7 @@ export async function catchUp(): Promise<number> {
   return n;
 }
 
+const AGAIN_MS = 300;
 const NONE = "Nothing is on record for this draft yet. Call plan first.";
 const NOTHING: readonly LedgerLine[] = [];
 

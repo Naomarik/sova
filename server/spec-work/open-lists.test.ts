@@ -1,7 +1,7 @@
 // The lists of open differences on a draft's records, and when what a draft holds is saved.
 import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { LedgerCaller, Standing } from "../../shared/spec-ledger";
@@ -125,4 +125,19 @@ test("before a worktree goes, what its drafts hold is saved; afterwards nothing 
   assert.deepEqual(kept.rows!.rows.map((r) => [r.id, r.change]), [[TAX, "added"], [TOTAL, "rewritten"]]);
   const s = await w.now();
   assert.deepEqual([s.completed?.counts.matches, s.subjects.find((x) => x.subject === TOTAL)!.outdated], [1, undefined]);
+});
+
+test("a draft caught while its folder is being deleted loses no promise from what is kept; one that was really taken out is saved so", async () => {
+  const w = shop(["total", "tax"]), rows = async () => { const k = await keptDraft(w.s.work, w.s.root); return k && "rows" in k ? k.rows!.rows.map((r) => `${r.id} ${r.change}`) : k; };
+  await w.chat.call({ op: "plan" });
+  const was = await rows();
+  for (const x of ["md", "json"]) rmSync(join(w.s.dir, `spec/claims/shop/total.${x}`));
+  const saved = beforeRemoval(w.s.root);
+  await new Promise((done) => setTimeout(done, 60));
+  rmSync(join(w.s.dir, "spec/claims"), { recursive: true });
+  await saved;
+  assert.deepEqual(await rows(), was, "it was still going");
+  w.s.says("total", null);
+  await beforeRemoval(w.s.root);
+  assert.deepEqual(await rows(), [`${TAX} rewritten`, `${TOTAL} removed`]);
 });

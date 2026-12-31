@@ -4,7 +4,7 @@ Every behavior change has a list of the user's decisions. A small ask is one lin
 
 ## 1. List
 
-Start the draft (`new`), write `agreed.md` in its folder (the only copy):
+Start the draft (`new`), write `agreed.md` in its folder (the only copy), each line unwrapped:
 
 ```
 Replies are message ids in chat 01a2b3c4-aaaa-7bbb-8ccc-0123456789ab.
@@ -44,7 +44,7 @@ Never commit or delete the list, first wording or reports: what is kept beside a
 
 Alone: record each choice as a decision on its promise.
 
-In each worker's brief name its promises by §; Sova adds their words and list. Whatever a brief asks for in a report, it keeps one `## §id` heading per promise.
+In each worker's brief name its promises by §; Sova adds their words and list. Whatever its form, a report keeps one `## §id` heading per promise.
 
 - **Team**: its coordinator divides the promises before anyone builds, then briefs members. Tasks go to it, not members; tell the user of any promise nobody can take.
 - **No team**: write `reports/division.md` beside the draft: per changed promise, workers and parts, or `nobody` and why. Each brief says its part and the rest.

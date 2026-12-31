@@ -122,6 +122,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.deepEqual(parseAgreed(real).lines.map((l) => [l.id, l.kind, l.sources]), [["A1", "said", ["aaaaaa01"]], ["A2", "accepted", ["aaaaaa02"]]]);
 	assert.deepEqual(real.slice(real.indexOf("Left to us")).match(/^- q\d/gm), ["- q1", "- q2", "- q3", "- q5", "- q6", "- q7", "- q8", "- q9"]);
 	assert.match(agreed, /\*\*"Up to you" or "whatever you think" accepts nothing\*\*: those go under Left to us as `delegated`; with align on, `decide` them never `accept`\/`accept_all`\. "Your recs" accepts the recommendations you showed\./);
+	assert.match(agreed, /write `agreed\.md` in its folder \(the only copy\), each line unwrapped:$/m, "a wrapped quote can open a line that reads as the list's own structure");
 	assert.match(agreed, /Start with their opening request, then points they said mattered, then answers\./);
 	assert.match(agreed, /Taking over from another chat: add your own `Replies are message ids in chat \.\.\.` line before your first new line\./);
 	assert.match(agreed, /Taking over work that is already built: run the check \(§3\) before changing any code, whatever the reports say\./);

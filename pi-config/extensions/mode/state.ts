@@ -287,7 +287,7 @@ export interface ModeNoteDetails {
 	headStyle?: AlignStyle;
 	eagerness?: AlignEagerness;
 	headEagerness?: AlignEagerness;
-	/** End review as this note left it told, on a note sent while spec is on (§app.settings-dialog/end-review). */
+	/** End review as this note left it told, on a note sent while spec is on. */
 	endReview?: boolean;
 	/** The project modes in effect after it (refs); absent on notes from before project modes, read as none. */
 	projectModes?: ProjectModeRef[];

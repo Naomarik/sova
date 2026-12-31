@@ -34,7 +34,7 @@ import { isBuiltinProfileId, shippedChatModel } from "../pi-config/extensions/su
     can't be read), or one with no helper profile at all (nothing chosen, no account connected). An older build's Off
     key and id, and no name: never the word "Off". */
 const OFF_ON = Object.freeze({ id: "off", key: "sova:default", name: "" });
-import { decodeMemberContext, MEMBER_ENV } from "../pi-config/extensions/subagents/mailbox.ts";
+import { MEMBER_ENV, memberStanding } from "../pi-config/extensions/subagents/mailbox.ts";
 import { modelAllowed, modelDenial, readModelPolicy } from "./model-policy";
 import { forgetModelCaches, toContextInfo, workerWindowResolver } from "./models";
 import { startClaudeModelsSync } from "./claude-models-sync";
@@ -1081,6 +1081,7 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
   if (w.kind !== "worker") return [SHELL_GUARD_FACTORY, ...files, ...servedWebLoad(path)];
   // Only what the chat named: a worker's list is fixed at its start and kept when it resumes (§app.mcp/who-gets).
   const mcp = w.mcp ? normalizeChatList(w.mcp) : null;
+  const standing = memberStanding(w.env?.[MEMBER_ENV]);
   return [
     SHELL_GUARD_FACTORY,
     ...files,
@@ -1097,7 +1098,8 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
     ...servedWebLoad(path),
     // Spec lookup and session review, last of all. By its duty, never by its built-ins:
     // any other worker with no file tools keeps it.
-    ...(decodeMemberContext(w.env?.[MEMBER_ENV])?.duty === "monitor" || w.check ? [] : [specToolExtension(w.flags ?? null, w.extensions?.some(path => path.endsWith("/mode/spec-worker.ts")))]),
+    // The review tool also stays out of one whose team record can't be read: it may be a monitor.
+    ...(standing === "monitor" || w.check ? [] : [specToolExtension(w.flags ?? null, w.extensions?.some(path => path.endsWith("/mode/spec-worker.ts")), standing !== "unreadable")]),
     // Last, so it sees every tool the others put on.
     ...(w.check ? [checkToolGate(removals(w.check.remove))] : []),
   ];

@@ -696,8 +696,9 @@ const runs = new AsyncLocalStorage<ServerToolRun>();
 /** The server-hosted tool run this code runs inside (across its awaits), or undefined. */
 export const serverToolCall = (): ServerToolRun | undefined => runs.getStore();
 
-/** Runs by effect id: in flight, then the last few hundred outcomes, so a call delivered again is
-    answered with its first run's outcome and never runs twice. */
+/** Runs by chat and effect id: in flight, then the last few hundred outcomes, so a call delivered again is
+    answered with its first run's outcome and never runs twice. Never by the effect id alone: a chat's process
+    writes it, and another chat's outcome is not its to hear. */
 const effects = new Map<string, Promise<ServerToolOutcome<ToolResult>>>();
 const EFFECTS_KEPT = 256;
 
@@ -718,10 +719,11 @@ export const deliverServerToolCall = (call: ServerToolCall, local: ServerToolLoc
 
 const port: ServerToolPort = {
   call(call, local) {
-    let outcome = effects.get(call.effectId);
+    const key = `${call.chatId}\n${call.effectId}`;
+    let outcome = effects.get(key);
     if (!outcome) {
       outcome = runServerTool(call, local);
-      effects.set(call.effectId, outcome);
+      effects.set(key, outcome);
       while (effects.size > EFFECTS_KEPT) effects.delete(effects.keys().next().value!);
     }
     return outcome;
@@ -749,15 +751,16 @@ async function readPiCached(path: string): Promise<Awaited<ReturnType<typeof rea
 
 /**
  * A chat process's call, read from its session file up to the leaf it named: the ToolCtx, and the
- * whole file. `add`: an entry the call appended since (a call-back), which becomes the leaf.
+ * whole file. `id`: the session the file is. `add`: an entry the call appended since (a call-back), which becomes the leaf.
  */
-export async function fileSnapshot(path: string, w: Partial<ServerToolCtxWire> & { sessionId: string }): Promise<{ ctx: HookCtx; entries: () => HEntry[]; add(entry: HEntry): void }> {
+export async function fileSnapshot(path: string, w: Partial<ServerToolCtxWire> & { sessionId: string }): Promise<{ id: string | null; ctx: HookCtx; entries: () => HEntry[]; add(entry: HEntry): void }> {
   const file = await readPiCached(path);
   const branch = [...(strictBranchTo(file, w.leafId ?? null) ?? branchOf(file.entries))];
   const all = [...file.entries];
   let leaf = w.leafId ?? null;
   let state = stateView(branch);
   return {
+    id: file.header?.id ?? null,
     ctx: {
       sessionId: w.sessionId,
       cwd: w.cwd ?? file.header?.cwd ?? "",

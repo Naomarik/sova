@@ -213,6 +213,16 @@ export function decodeMemberContext(raw: string | undefined): MemberContext | un
 	};
 }
 
+/**
+ * What a worker is to its team, from its member record alone. "unreadable" is a record that is there and can't be
+ * decoded: whoever withholds something from a monitor withholds it then too, since nothing says it isn't one.
+ */
+export function memberStanding(raw: string | undefined): "none" | "member" | "coordinator" | "monitor" | "unreadable" {
+	if (raw === undefined) return "none";
+	const me = decodeMemberContext(raw);
+	return me === undefined ? "unreadable" : (me.duty ?? "member");
+}
+
 export function decodeRequest(value: unknown): MailboxRequest | undefined {
 	if (!isRecord(value) || value.version !== 1) return undefined;
 	const { id, type, at, to, message, mode, notice, reportKind, nudge, subject, urgent, replyTo, needsReply, action, ids, note, limit } = value;

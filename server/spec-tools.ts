@@ -11,8 +11,9 @@ import { specReviewTool } from "./spec-review";
 
 /** A chat and its workers each get their own writer and review tickets. As in the
  * modes engine, a worker takes Spec from its launch flags or dedicated census
- * slot (code-writing workers), never the host default. */
-export function specToolExtension(workerFlags?: Record<string, string | true> | null, writerWorker = false) {
+ * slot (code-writing workers), never the host default. `review` false: one that
+ * may never review (a team member whose record can't be read) has no spec_review. */
+export function specToolExtension(workerFlags?: Record<string, string | true> | null, writerWorker = false, review = true) {
   return {
     name: "sova-spec",
     hidden: true,
@@ -23,9 +24,9 @@ export function specToolExtension(workerFlags?: Record<string, string | true> | 
         : writerWorker || parseMinorFlag(workerFlags?.minor)?.minorModes.includes("spec") === true;
       pi.registerTool(toPiTool(specCodingTool()));
       // A spec-mode tool: registered inactive, in the loadout only while Spec is on (§app.spec-lookup/spec-tool).
-      pi.registerTool({ ...toPiTool(specReviewTool(writer, specOn)), defaultActive: false } as never);
+      if (review) pi.registerTool({ ...toPiTool(specReviewTool(writer, specOn)), defaultActive: false } as never);
       // A worker has no mode menu of its own: its launch flags decide, so the extension keeps the tool in step.
-      if (workerFlags !== undefined) {
+      if (review && workerFlags !== undefined) {
         const sync = (ctx: ToolCtx) => {
           try {
             const want = specOn(ctx), current = pi.getActiveTools(), has = current.includes("spec_review");

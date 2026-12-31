@@ -162,3 +162,19 @@ test("only a valid monitor identity takes spec away: a malformed member identity
   assert.ok(names({}).includes("sova-spec"));
   assert.ok(names({ [MEMBER_ENV]: "{not json" }).includes("sova-spec"));
 });
+
+test("spec_review goes to no monitor, and an unreadable team record is never read as not one", () => {
+  const flags = { minor: "spec" };
+  const reviews = (env: Record<string, string>) => {
+    const tools: string[] = [];
+    const pi = { registerTool: (t: { name: string }) => void tools.push(t.name), on: () => {}, getActiveTools: () => tools, setActiveTools: () => {}, appendEntry: () => {} };
+    for (const f of workerExtensionFactories({ kind: "worker", builtins: [], env, flags }, join(root, "w.jsonl"))) if (f.name === "sova-spec") f.factory(pi as never);
+    return tools.includes("spec_review");
+  };
+  const member = (duty?: string) => encodeMemberContext({ version: 1, teamId: "team_01", teamName: "Crew", workerId: "ag_09", role: "x", orchestrator: false, dir: join(root, "m"), ...(duty ? { duty: duty as "monitor" } : {}) });
+  assert.ok(reviews({}));
+  assert.ok(reviews({ [MEMBER_ENV]: member() }));
+  assert.ok(reviews({ [MEMBER_ENV]: member("coordinator") }));
+  assert.ok(!reviews({ [MEMBER_ENV]: member("monitor") }));
+  for (const broken of ["", "{}", "{not json", member("monitor").replace('"version":1', '"version":2'), member("monitor").replace("monitor", "watcher")]) assert.ok(!reviews({ [MEMBER_ENV]: broken }), JSON.stringify(broken));
+});

@@ -6,7 +6,7 @@ import { appendFileSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFi
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { LedgerCaller, LedgerLine, Standing } from "../../shared/spec-ledger";
-import { releaseSeat, seatFor, setSessions, standing } from "./index";
+import { releaseSeat, seatFor, setSessions, standing, worksOf } from "./index";
 import { store } from "./works";
 import { review } from "./tool";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -139,6 +139,7 @@ test("a reviewer that ends: what it reported stays, the rest goes to the next, a
   assert.ok(!given.split("\n\n")[0]!.includes(TOTAL));
   await refused(w.alone.report(v), /taken back from you/);
   assert.equal(await w.state(TOTAL), "matches");
+  assert.deepEqual([await worksOf(w.alone.who.session, []), await worksOf(w.chat.who.session, []), await worksOf("a-stranger", [])].map((x) => x.map((r) => r.wrote)), [["worker"], ["chat"], []]);
   assert.deepEqual((await w.now()).groups[0]!.reviewers.map((r) => [r.name, r.holds]), [[w.alone.who.name, false], ["r2", true]]);
 });
 
@@ -272,10 +273,15 @@ test("an agreed line whose fix changed nothing of the line is still reviewed aga
   await w.alone.all();
   await store.locked([w.s.work], () => store.append(w.s.work, { kind: "result", root: w.s.root, items: [{ promise: TOTAL, said: "met", fixes: { find: a!, round: 1 } }] }, { role: "worker", session: "fixer", name: "Ben" }, { draft: "" }));
   assert.equal(await w.state("A1"), "differs");
+  const owed = await w.now();
+  assert.deepEqual([owed.missing.map((m) => m.subject), owed.counts.done, owed.counts.again, owed.counts.of], [["A1"], 2, 1, 3], "owed a review, it doesn't count as reviewed, and the mark waits for it");
+  await refused(w.seat("r2", "alone").call({ op: "take" }), /Still missing: A1/);
   assert.match(await w.chat.call({ op: "again" }), /A1: a difference on it was fixed/);
   const given = await w.alone.call({ op: "take" });
   assert.ok(given.includes(a!));
   await w.alone.reviews("A1", { settled: [a!] });
+  await w.alone.all();
+  assert.deepEqual((await w.now()).missing, []);
   assert.equal((await w.now()).findings[0]!.state, "settled-before");
 });
 

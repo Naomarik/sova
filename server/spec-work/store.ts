@@ -18,6 +18,8 @@ export interface LedgerEntry {
   roots: Set<string>;
   /** Who wrote: a chat by itself, or only through a worker. */
   chats: Map<string, "chat" | "worker">;
+  /** The workers that wrote, by their own session. Whose work it is goes by `chats`. */
+  workers: Set<string>;
   /** Every chat it names, whoever wrote. */
   sessions: Set<string>;
   finds: Set<FindingId>;
@@ -207,7 +209,7 @@ function syncDir(dir: string): void {
 }
 
 function entryOf(work: WorkId, { header, lines }: Ledger): LedgerEntry {
-  const e: LedgerEntry = { work, header, roots: new Set(), chats: new Map(), sessions: new Set(), finds: new Set(), landed: false, marks: new Map() };
+  const e: LedgerEntry = { work, header, roots: new Set(), chats: new Map(), workers: new Set(), sessions: new Set(), finds: new Set(), landed: false, marks: new Map() };
   for (const line of lines) note(e, line);
   return e;
 }
@@ -215,6 +217,7 @@ function note(e: LedgerEntry, line: LedgerLine): void {
   if ("root" in line && typeof line.root === "string") e.roots.add(line.root);
   const { chat, role } = line.by;
   if (chat) e.sessions.add(chat);
+  if (role === "worker" && line.by.session) e.workers.add(line.by.session);
   if (chat && role !== "server" && (role === "chat" || !e.chats.has(chat))) e.chats.set(chat, role === "chat" ? "chat" : "worker");
   if (line.kind === "review") for (const f of line.found) e.finds.add(f.id);
   if (line.kind === "landed") e.landed = true;

@@ -94,7 +94,7 @@ export async function worksOf(session: string, roots: readonly string[]): Promis
   const out: WorkRef[] = [], all = await store.index();
   for (const e of all.values()) {
     if (!e.work.startsWith("wk_")) continue;
-    const wrote = e.chats.get(session);
+    const wrote = e.chats.get(session) ?? (e.workers.has(session) ? "worker" as const : undefined);
     for (const root of e.roots) if (wrote || roots.includes(root)) out.push({ work: e.work, root, draft: e.header.draft, ...(e.header.made ? { made: e.header.made } : {}), ...(wrote ? { wrote } : {}), ...(e.unread ? { unread: e.unread } : {}) });
   }
   const when = (w: WorkRef) => Date.parse(w.made ?? "") || Date.parse(all.get(w.work)!.header.at) || 0;

@@ -146,10 +146,10 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     }
     if (seat.duty === "reviewer") return "There is nothing to take now: every group has its results or is with another reviewer. End your turn.";
     // The last part, once every group has its results.
-    const missing = [];
-    for (const s of plan.groups.flatMap((g) => [...g.promises, ...g.lines])) if (!(await d.reviewed.of(s)).current || await offered(d, s)) missing.push(s);
+    const missing: Subject[] = [], owed = await mendedSubjects(d.f, d.reviewed, (id) => d.known(id)?.x);
+    for (const s of plan.groups.flatMap((g) => [...g.promises, ...g.lines])) if (owed.includes(s) || !(await d.reviewed.of(s)).current || await offered(d, s)) missing.push(s);
     const lines = [];
-    for (const s of plan.last.lines) { if (await offered(d, s)) lines.push(s); else if (!(await d.reviewed.of(s)).current) missing.push(s); }
+    for (const s of plan.last.lines) { if (await offered(d, s)) lines.push(s); else if (owed.includes(s) || !(await d.reviewed.of(s)).current) missing.push(s); }
     if (missing.length) return refuse(`The last part comes when everything else has a result for what is there now. Still missing: ${some(missing.map(nameOf))}. End your turn and say so.`);
     const journey = !(await d.reviewed.of(JOURNEY)).current;
     if (!journey && !lines.length) return "There is nothing to take: everything has its result. End your turn.";
@@ -190,10 +190,10 @@ export async function secondLook(caller: LedgerCaller, call: Of<"second_look">):
     const naming = (before = Infinity) => lastOf(d.f.reviews, (v) => v.assigned && v.line.seq < before && v.begin.root === d.place.root && (v.line.found.some((x) => x.id === id) || v.line.still.some((x) => x.find === id)));
     const last = naming() ?? refuse(`No review of this work has named ${id} yet: whoever reviews its promise is shown it, and can say so.`);
     const { subject, version } = last.begin, moved = await d.reviewed.moved(version);
-    const said = `Asked for: a reviewer who didn't find ${id} looks whether it is one at all, with take. It leaves the reviews as they are but for ${nameOf(subject)}'s, and the journey comes again after it.`;
+    const said = `Asked for: a reviewer who didn't find ${id} looks whether it is one at all, with take. It leaves the reviews as they are but for ${nameOf(subject)}'s, and the journey comes again after it. Nobody is told of it: steer a reviewer that is there to take, or start one.`;
     const had = lastOf(d.f.looks, (l) => l.find === id && l.round === r.n && l.root === d.place.root);
     if (had && waits(d, had)) return said;
-    if ((await d.reviewed.rev(subject)) !== version.rev || moved.changed || moved.unreadable) refuse(`${nameOf(subject)} or its code changed since ${id} was last seen. Call again: its next review says whether it is still there.`);
+    if ((await d.reviewed.rev(subject)) !== version.rev || moved.changed || moved.unreadable) refuse(`${nameOf(subject)} or its code changed since ${id} was last seen. Use the op "again" instead: its next review says whether it is still there.`);
     const then = had && naming(had.seq)?.begin;
     if (then && (then.subject !== subject || (then.version.rev === version.rev && then.version.files === version.files))) refuse(`${id} was looked at a second time already, and nothing changed since. It stays, and the user decides.`);
     d.add({ kind: "look", root: d.place.root, find: id, round: r.n, subject });

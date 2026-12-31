@@ -61,7 +61,7 @@ export function progress(s: Standing, whole: boolean): string {
   if (!s.plan || !s.plan.settled || whole) out.push(division(s));
   out.push(`Reviewed: ${c.done} of ${c.of} (promises, agreed lines and the journey). Promises: ${c.matches} match, ${c.differs} differ, ${c.unchecked} couldn't be checked.`);
   for (const g of s.groups) out.push(`${g.g}: ${g.reviewed} of ${g.promises} promises. ${g.reviewers.length ? g.reviewers.map((r) => `${r.name}${r.holds ? (r.working ? ", at work on it" : ", has it but isn't running") : ", had it"}`).join("; ") : "Nobody has taken it"}.`);
-  const again = s.subjects.filter((x) => x.outdated), never = s.subjects.filter((x) => !x.current && !x.outdated);
+  const again = s.subjects.filter((x) => x.outdated || (x.current && s.missing.some((m) => m.subject === x.subject))), never = s.subjects.filter((x) => !x.current && !x.outdated);
   if (never.length && s.plan) out.push(`No result yet: ${some(never.map((x) => nameOf(x.subject)), 40)}.`);
   if (again.length) out.push(`To review again: ${again.map((x) => `${nameOf(x.subject)} (${s.missing.find((m) => m.subject === x.subject)?.why ?? "it changed"}${x.files?.length ? `: ${some(x.files, 5)}` : ""})`).join("; ")}.`);
   const open = s.findings.filter((f) => f.open);

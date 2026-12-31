@@ -174,23 +174,24 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     });
   }
   const promises = all.filter((s) => s.kind === "promise" && s.current), journey = all.at(-1)!;
-  const again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...await mendedSubjects(f, reviewed, (id) => f.findings.get(id) ?? now.foreign.get(id)?.from.findings.get(id))]);
+  // One whose review named what was mended since is owed another, though its version is the one that was read.
+  const owed = new Set(await mendedSubjects(f, reviewed, (id) => f.findings.get(id) ?? now.foreign.get(id)?.from.findings.get(id))), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed]);
   const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
   const completed = completedAt(ledger.lines, now.root);
   return {
     work, root: now.root, draft: ledger.header.draft, upto: f.upto,
     ...(plan ? { plan: { ...plan, covers: now.held ? covers(plan, now.held) : true } } : {}),
-    groups: plan?.groups.map((g) => groupStanding(f, g, all, now)) ?? [],
+    groups: plan?.groups.map((g) => groupStanding(f, g, all.filter((s) => !owed.has(s.subject)), now)) ?? [],
     subjects: plan ? all : all.filter((s) => s.kind === "promise" && (s.reviews.length || s.open.length || f.results.some((r) => r.promise === s.subject) || f.intents.some((r) => r.promise === s.subject))),
     links: { of: crossing, checked: crossing.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length },
     findings, results: f.results.filter((r) => r.root === now.root).map(({ root: _, ...r }) => r), questions: f.questions,
     reasons: f.intents.filter((i) => i.root === now.root).map((i) => ({ promise: i.promise, ...(i.pin ? { pin: i.pin } : {}), ...(i.authored ? { authored: true as const } : {}), why: i.why, seq: i.seq, at: i.at, by: i.by })),
     counts: {
       matches: promises.filter((s) => s.state === "matches").length, differs: promises.filter((s) => s.state === "differs").length, unchecked: promises.filter((s) => s.state === "unchecked").length,
-      open: findings.filter((x) => x.open).length, done: all.filter((s) => s.current).length, of: all.length, again: again.size,
+      open: findings.filter((x) => x.open).length, done: all.filter((s) => s.current && !owed.has(s.subject)).length, of: all.length, again: again.size,
     },
     ...(completed ? { completed } : {}), ...markStanding(f, now), landed: f.landed,
-    missing: missingOf(f, now, all, plan),
+    missing: missingOf(f, now, all, plan, owed),
   };
 }
 /** A chat's own reviews of official promises, in one checkout. */
@@ -272,16 +273,16 @@ const WHY: Record<ReviewState, string> = {
   never: "no review yet", words: "its words changed since its review", code: "its code changed since its review", "code-unreadable": "a file its review read can't be read now",
   matches: "", differs: "", unchecked: "",
 };
-function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: PlanLine | undefined): Standing["missing"] {
+function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: PlanLine | undefined, owed: ReadonlySet<Subject>): Standing["missing"] {
   if (!now.held) return [{ why: "the draft isn't there" }];
   const broken = [...now.held.problems, ...(now.held.listUnread ? [`agreed.md: ${now.held.listUnread}`] : [])];
   if (broken.length) return broken.map((why) => ({ why: `the draft can't be read whole: ${why}` }));
   if (!plan) return [{ why: "the review isn't divided yet: call plan" }];
   if (!covers(plan, now.held)) return [{ why: "the division no longer covers what the draft holds: call plan again" }];
   if (!plan.settled) return [{ why: "the review's coordinator hasn't settled the division" }];
-  return all.filter((s) => !s.current).map((s) => ({
+  return all.filter((s) => !s.current || owed.has(s.subject)).map((s) => ({
     subject: s.subject,
-    why: s.subject === JOURNEY ? (s.outdated ? "the journey: what it was reviewed on has changed" : "the journey as a whole: no review yet")
+    why: s.current ? "a difference on it was fixed and not reviewed since: call again" : s.subject === JOURNEY ? (s.outdated ? "the journey: what it was reviewed on has changed" : "the journey as a whole: no review yet")
       : s.state === "never" && s.outdated ? "it couldn't be checked at an earlier commit"
       : s.state === "never" && s.reviews.length ? "only a review that doesn't count" : WHY[s.state],
   }));

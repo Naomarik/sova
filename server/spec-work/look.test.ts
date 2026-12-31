@@ -61,7 +61,7 @@ test("a look that finds it again leaves it as it is, and is the only one while n
   assert.deepEqual([(await w.finding()).state, (await w.finding()).round], ["found", 1]);
   await refused(w.look(), /looked at a second time already/);
   w.s.code("total", 2);
-  await refused(w.look(), /changed since .* Call again/);
+  await refused(w.look(), /changed since .* Use the op "again" instead/);
   await w.chat.call({ op: "again" });
   await w.eve.call({ op: "take" });
   await w.eve.reviews(TOTAL, { result: "differs", still: [w.a] });

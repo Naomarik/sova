@@ -82,6 +82,8 @@ export function Differences(props: { tab: SpecTab; work: string; differing: Spec
 /** Who reviewed it, newest first, with what each found. A difference several of them name is told whole in the newest. */
 export function SignOffs(props: { reviews: readonly SpecSignOff[]; differences: readonly SpecDifferenceWhole[]; tab: SpecTab }) {
   const told = createMemo(() => { const at = new Map<string, string>(); for (const r of props.reviews) for (const key of r.found) if (!at.has(key)) at.set(key, r.key); return at; });
+  /** With no topic, what was built names it, but where its words stand right under this. */
+  const nameOf = (d: SpecDifferenceWhole, key: string) => d.topic ?? (told().get(d.key) === key ? undefined : d.built ?? d.id ?? d.line);
   return <ol class="spec-sign-offs"><For each={props.reviews.map(r => r.key)}>{key => {
     const review = createMemo<SpecSignOff>(before => props.reviews.find(r => r.key === key) ?? before!);
     const words = () => signOffWords(review());
@@ -95,7 +97,7 @@ export function SignOffs(props: { reviews: readonly SpecSignOff[]; differences: 
       <Show when={words().tried.length}><ul class="spec-tried"><Index each={words().tried}>{line => <li class="text-caption">{line()}</li>}</Index></ul></Show>
       <For each={review().found}>{name => <Show when={props.differences.find(d => d.key === name)}>{d => (
         <div class="spec-found" data-difference={name} data-difference-state={d().choice ? "choice" : d().state}>
-          <p class="spec-found-head"><Show when={d().topic}>{topic => <Title text={topic()} />}</Show><Show when={!d().choice}><span class="spec-difference-state text-caption">{differenceState(d(), d())}</span></Show></p>
+          <p class="spec-found-head"><Show when={nameOf(d(), key)}>{named => <Title text={named()} />}</Show><Show when={!d().choice}><span class="spec-difference-state text-caption">{differenceState(d(), d())}</span></Show></p>
           <Show when={told().get(name) === key}><DifferenceWords words={d()} state={d().state} tab={props.tab} /></Show>
         </div>
       )}</Show>}</For>

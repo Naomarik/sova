@@ -151,6 +151,9 @@ test("the history says each text once, each review its result and never that it 
   assert.ok(!JSON.stringify(lines.map(l => l.wording)).includes(body));
   assert.equal(history({ ...detail, drafts: [{ ...detail.drafts[0]!, review: "code" }] }, row).at(-1)?.mark, "none");
   assert.doesNotMatch(JSON.stringify(lines.map(l => l.label)), /decision/i);
+  // What a review says for itself stands with who signed it off, above.
+  const signed = history({ ...detail, reviews: [{ key: "s1", as: "chat", verdict: "matches", why: "Fits.", found: [] }] }, row);
+  assert.deepEqual([signed.length, signed.at(-1)!.label, signed.at(-1)!.reason], [lines.length, "Matches", undefined]);
 });
 
 test("why a promise needs you: a line for each reason", () => {
@@ -168,5 +171,7 @@ test("an opened row's only draft doesn't repeat its head; one of several says al
   // Landed says nothing of the check, so the opened row does.
   assert.deepEqual(says({ ...landed, review: "code" }, true), ["Code changed since its check", "Draft · pending"]);
   assert.deepEqual(says({ ...landed, review: "differs", settled: true }, true), ["Differs · settled since", "Draft · pending"]);
+  // Only its words prove the landing: the closed row says Landed, the opened one how far that goes.
+  assert.deepEqual([says({ ...landed, ...checked, landedWords: true }, true), draftState(draft({ ...landed, landedWords: true })).label], [["Matches", "Draft · pending", "Landed, as far as its words show"], "Landed"]);
   assert.deepEqual(says({ draft: undefined, change: undefined, ...checked }, true), []);
 });

@@ -319,7 +319,7 @@ export function draftFacts(d: SpecDraftStatus, only = false): string[] {
   const head = only ? draftState(d) : undefined;
   const draft = d.draft && { pending: "Draft · pending", conflict: "Draft conflict", current: "Already current", unavailable: "Draft unavailable" }[d.status];
   const checked = d.change === "reverted" && reviewOf(d) === "never" ? "" : reviewLabel(d);
-  const landing = d.draft && { landed: "Landed", unknown: "No landing on record", unreadable: "Landing history not read" }[d.landing];
+  const landing = d.draft && { landed: d.landedWords ? "Landed, as far as its words show" : "Landed", unknown: "No landing on record", unreadable: "Landing history not read" }[d.landing];
   return [checked, draft, landing].filter((w): w is string => !!w && w !== head?.label && w !== head?.note);
 }
 
@@ -336,12 +336,12 @@ function eventLabel(e: SpecActivity): string {
     default: return readLabel[e.kind];
   }
 }
-/** What happened, in recorded order, each text once: not what the wording and Why above already show, nor a passage an
-    earlier line gave. Only the newest review of a version that is still there, which found that it matches, has a tick.
+/** What happened, in recorded order, each text once: not what the wording, Why and Signed Off above already show, nor a passage
+    an earlier line gave. Only the newest review of a version that is still there, which found that it matches, has a tick.
     Nothing says whether a review asked for a decision. */
 export function history(detail: Extract<SessionSpecDetail, { read: "ok" }>, row: Pick<SessionSpecRow, "id" | "title">): HistoryLine[] {
   const plain = (text: string) => squash(withoutHeading(text, row.id, [row.title]));
-  const seen = detail.drafts.flatMap((d: SpecDraft) => [d.before, d.after, d.reason]).flatMap(t => (t ? [plain(t)] : []));
+  const seen = detail.drafts.flatMap((d: SpecDraft) => [d.before, d.after, d.reason]).concat((detail.reviews ?? []).map(r => r.why)).flatMap(t => (t ? [plain(t)] : []));
   const fresh = (text: string | undefined) => {
     if (!text) return;
     const body = plain(text);

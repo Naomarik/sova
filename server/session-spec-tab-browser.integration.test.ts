@@ -21,7 +21,7 @@ const row = (page: Page, id: string, scope = "") => page.locator(`${scope ? `${s
 const shopTree = 'section[data-worktree="shop"]';
 const READ = "[data-reads]";
 /** A row's state in words, with what stands beside it. */
-const stateOf = async (article: Locator) => [await seen(article.locator(".spec-state")), ...(await article.locator("[data-note]").allInnerTexts())].filter(Boolean).join(" · ");
+const stateOf = async (article: Locator) => [await seen(article.locator(".spec-states, .spec-top .spec-state:not(.spec-states *)")), ...(await article.locator("[data-note]").allInnerTexts())].filter(Boolean).join(" · ");
 const chipOf = (article: Locator) => words(article.locator(".spec-id .chip"));
 /** Opens a folded part of the page by its head. */
 const unfold = async (page: Page, name: RegExp) => {
@@ -85,25 +85,25 @@ test("1440px: the real branch groups by project and worktree, lists changes befo
   assert.deepEqual((await gaps.locator(".banner-body p").allInnerTexts()).sort(), [...view.gaps].sort());
   assert.equal(await seen(spec(page).getByRole("group", { name: "Failed attempts" })), "Chat: 1 lookup failed.");
 
-  // Worked promises only, by what needs most: a decision, then what needs checking, then Checked, then Landed.
+  // Worked promises only, by what needs most: a decision, then what needs checking, then Matches, then Landed.
   assert.deepEqual(await page.locator(`${shopTree} article[data-promise]`).evaluateAll((els) => els.map((e) => [e.getAttribute("data-promise"), e.getAttribute("data-state"), e.getAttribute("data-change")])), [
-    ["§app.cart/gift", "decision", "rewritten"], ["§app.cart/empty", "code", "details"], ["§app.cart/tax", "never", "removed"],
-    ["§app.cart/total", "checked", "rewritten"], ["§app.cart/discount", "landed", "added"],
+    ["§app.cart/gift", "differs", "rewritten"], ["§app.cart/empty", "code", "details"], ["§app.cart/tax", "never", "removed"],
+    ["§app.cart/total", "matches", "rewritten"], ["§app.cart/discount", "landed", "added"],
   ]);
   const shop = (id: string) => row(page, id, shopTree);
-  assert.deepEqual([await stateOf(shop("§app.cart/gift")), await chipOf(shop("§app.cart/gift"))], ["Decision needed · Draft conflict", "Changed"]);
+  assert.deepEqual([await stateOf(shop("§app.cart/gift")), await chipOf(shop("§app.cart/gift"))], ["Differs Decision needed · Draft conflict", "Changed"]);
   assert.deepEqual([await stateOf(shop("§app.cart/empty")), await chipOf(shop("§app.cart/empty"))], ["Code changed since its check", "Details only"]);
   assert.deepEqual([await stateOf(shop("§app.cart/tax")), await chipOf(shop("§app.cart/tax"))], ["Needs checking", "Removed"]);
   // Two drafts, one landed and one only checked: the row stands where the one that needs more does.
-  assert.deepEqual([await stateOf(shop("§app.cart/total")), await chipOf(shop("§app.cart/total"))], ["Checked", "Changed"]);
+  assert.deepEqual([await stateOf(shop("§app.cart/total")), await chipOf(shop("§app.cart/total"))], ["Matches", "Changed"]);
   assert.deepEqual([await stateOf(shop("§app.cart/discount")), await chipOf(shop("§app.cart/discount"))], ["Landed", "New"]);
   // The same § id in the worktree has its own history, and names the worker who did it.
   const wtTotal = row(page, "§app.cart/total", 'section[data-worktree="shop-cart"]');
-  assert.equal(await stateOf(wtTotal), "Checked");
+  assert.equal(await stateOf(wtTotal), "Matches");
   assert.match(await seen(wtTotal), /By Worker 3/);
-  assert.equal(await stateOf(row(page, "§billing.invoice/total", 'section[data-worktree="billing"]')), "Checked · Already current");
+  assert.equal(await stateOf(row(page, "§billing.invoice/total", 'section[data-worktree="billing"]')), "Matches · Already current");
   const due = row(page, "§billing.invoice/due", 'section[data-worktree="billing"]');
-  assert.deepEqual([await stateOf(due), await chipOf(due)], ["Checked", "Review"]);
+  assert.deepEqual([await stateOf(due), await chipOf(due)], ["Matches", "Review"]);
   // No closed row calls a landed promise a draft, or speaks of landing before it has.
   for (const text of await page.locator(".spec-work .spec-top").allInnerTexts()) assert.doesNotMatch(text, /landing|Draft · pending/i);
 
@@ -141,8 +141,8 @@ test("1440px: the real branch groups by project and worktree, lists changes befo
 
   // Each worktree row names the other branch and its state there, and opens and focuses the same promise in it.
   const other = shop("§app.cart/total").locator(".spec-other");
-  assert.equal(await seen(other), "Also in feat/cart · Checked");
-  assert.equal(await seen(wtTotal.locator(".spec-other")), "Also in master · Checked");
+  assert.equal(await seen(other), "Also in feat/cart · Matches");
+  assert.equal(await seen(wtTotal.locator(".spec-other")), "Also in master · Matches");
   await other.click();
   await until("the same promise in the other worktree has the focus", () => wtTotal.locator(".spec-toggle").evaluate((el) => el === document.activeElement));
   assert.equal(await wtTotal.locator(".spec-toggle").getAttribute("aria-expanded"), "true");
@@ -191,7 +191,7 @@ test("1440px: expanding a row fetches its detail once and shows who read it, whe
   // The drafts: each its own change, check, landing, reason and wording, the wording as prose in one flow.
   const v2 = detail.locator('.spec-draft[data-draft="cart-v2"]');
   assert.match(await seen(v2), /^cart-v2 Changed/i);
-  assert.equal(await seen(v2.locator(".spec-facts")), "Checked Draft · pending Landed");
+  assert.equal(await seen(v2.locator(".spec-facts")), "Matches Draft · pending Landed");
   assert.match(await seen(v2), /Why The total now changes when a line is removed\./i);
   const wording = v2.locator(".spec-words");
   assert.equal(await seen(wording), "The cart shows the total of its lines, tax included, and updates it when a line changes or is removed.", "prose, with no heading line and no id");
@@ -207,7 +207,7 @@ test("1440px: expanding a row fetches its detail once and shows who read it, whe
   await views.getByRole("button", { name: "Changes", exact: true }).click();
   assert.equal(await wording.locator("ins").count(), 1);
   const fix = detail.locator('.spec-draft[data-draft="cart-fix"]');
-  assert.equal(await seen(fix.locator(".spec-facts")), "Checked Draft · pending No landing on record");
+  assert.equal(await seen(fix.locator(".spec-facts")), "Matches Draft · pending No landing on record");
   assert.match(await seen(fix), /Why Tightened the update sentence for the worker's fix\./i);
   assert.match(await seen(fix.locator(".spec-words ins")), /whenever/);
 
@@ -219,8 +219,9 @@ test("1440px: expanding a row fetches its detail once and shows who read it, whe
   assert.equal(await first.locator("time").getAttribute("datetime"), isoAgo(49), "the event carries the result's recorded time");
   assert.match(await seen(first), /Chat/);
   assert.match(await seen(events.nth(2)), /Worker 1/);
-  assert.match(await seen(events.nth(3)), /Reviewed update.*Compared the wording with the cart code/);
+  assert.match(await seen(events.nth(3)), /^Reviewed update/);
   assert.match(await seen(events.nth(5)), /Reviewed update.*Worker 1/);
+  assert.match(await seen(detail.locator("[data-signed-off]")), /Compared the wording with the cart code/, "a review's own words stand with who signed it off");
   const text = await seen(detail);
   assert.doesNotMatch(text, /Fix the cart total|could not read that passage/, "no conversation text or raw tool output");
   assert.doesNotMatch(text, /##|— The cart shows its total/, "no raw heading");
@@ -236,11 +237,11 @@ test("1440px: expanding a row fetches its detail once and shows who read it, whe
   assert.equal(await emptyReview.getAttribute("data-mark"), "none");
   assert.equal(await emptyDetail.locator(".spec-words del, .spec-words ins").count(), 0, "details only marks no words");
 
-  // A review that asks for a decision has a warning, never a tick.
+  // The history gives a review's result, and never that it asked for a decision.
   const giftDetail = await expand(row(page, "§app.cart/gift", shopTree));
   const giftReview = giftDetail.locator('.spec-history li[data-event="review"]');
-  assert.match(await seen(giftReview), /Stale wording, decision needed/);
-  assert.equal(await giftReview.getAttribute("data-mark"), "warn");
+  assert.match(await seen(giftReview), /^Words out of date/);
+  assert.equal(await giftReview.getAttribute("data-mark"), "none");
   assert.match(await seen(giftDetail), /Why Cards should show the remaining balance at checkout\./i);
 
   // An added promise says it had no earlier wording. A later read of it keeps its recorded place, and hides no change.
@@ -250,7 +251,7 @@ test("1440px: expanding a row fetches its detail once and shows who read it, whe
   assert.match(await seen(discountEvents.last()), /^Read · requested.*Chat · cart-v2/);
   assert.match(await seen(discountDetail), /New promise\. No earlier wording\./);
   assert.match(await seen(discountDetail), /No wording change needed/);
-  assert.equal(await seen(discountDetail.locator(".spec-facts")), "Checked Draft · pending", "its head says Landed; the rest is a fact of its own");
+  assert.equal(await seen(discountDetail.locator(".spec-facts")), "Matches Draft · pending", "its head says Landed; the rest is a fact of its own");
 
   // A removed promise keeps its old wording, struck through.
   const taxDetail = await expand(row(page, "§app.cart/tax", shopTree));
@@ -285,7 +286,7 @@ test("1440px: a worker's own Spec tab holds only its own work — not its parent
   assert.equal(await w1.page.locator(".spec-project").count(), 0, "one project needs no heading");
   assert.deepEqual(w1.specReads.map((r) => r.path), [h.fx.paths.worker1], "the worker's own file only");
   const w1Total = row(w1.page, "§app.cart/total");
-  assert.equal(await stateOf(w1Total), "Checked");
+  assert.equal(await stateOf(w1Total), "Matches");
   const w1Detail = await expand(w1Total);
   assert.doesNotMatch(await seen(w1Detail), /cart-v2|The total now changes when a line is removed\./, "no parent draft or reason");
   assert.match(await seen(w1Detail), /Tightened the update sentence for the worker's fix\./);
@@ -307,7 +308,7 @@ test("1440px: a worker's own Spec tab holds only its own work — not its parent
   await openTab(wt);
   assert.deepEqual(await wt.page.locator("#session-spec article[data-promise]").evaluateAll((els) => els.map((e) => e.getAttribute("data-promise"))), ["§app.cart/total"]);
   assert.deepEqual(wt.specReads.map((r) => r.path), [h.fx.paths.tree]);
-  assert.equal(await stateOf(row(wt.page, "§app.cart/total")), "Checked");
+  assert.equal(await stateOf(row(wt.page, "§app.cart/total")), "Matches");
   await h.close(wt);
 
   // The billing worker: its project's own promises and links, no Shop rows.

@@ -119,7 +119,7 @@ test("a landing while the chat is idle and its Spec tab is open shows as Landed 
   await h.openSpec(o);
   const row = o.page.locator(`#session-spec article[data-promise="${PROMISE}"]`);
   await row.waitFor();
-  assert.equal(await row.getAttribute("data-state"), "checked", "not landed yet; the review before the draft is answered");
+  assert.equal(await row.getAttribute("data-state"), "matches", "not landed yet; the review before the draft is answered");
   assert.equal(await o.page.locator("#session-spec .spec-needs li").count(), 0);
   await chipsAre(o, { [BRANCH]: "Ready to land" });
   const saved = readFileSync(chat, "utf8");

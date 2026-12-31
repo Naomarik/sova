@@ -105,7 +105,7 @@ export function joined(events: readonly SpecActivity[], more: readonly SpecActiv
 /** A review from before there was a record, as the sign-offs have it. */
 export const olderSignOff = (key: string, e: SpecActivity): SpecSignOff => ({
   key, ...(e.at ? { at: e.at } : {}), ...(e.actor === 'Chat' ? {} : { reviewer: e.actor }), as: e.actor === 'Chat' ? 'chat' : 'worker',
-  verdict: e.outcome === 'stale' || e.outcome === 'disagreement' ? 'differs' : 'matches', older: e.outcome!, ...(e.reason ? { why: e.reason } : {}), found: [],
+  verdict: e.older === 'stale' || e.older === 'disagreement' ? 'differs' : 'matches', older: e.older!, ...(e.reason ? { why: e.reason } : {}), found: [],
 });
 
 /** What a page was made from: with another one, two answers are of two moments. Nothing where there is no record and no card. */

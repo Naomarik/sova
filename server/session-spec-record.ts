@@ -170,7 +170,7 @@ export function progressOf(st: Standing, key: Key, o: { needed: boolean; gone: b
   const person = (r: Standing['groups'][number]['reviewers'][number]) => ({ name: r.name, state: r.working ? 'running' as const : 'ended' as const });
   const one = st.groups.length === 1 ? st.groups[0]!.reviewers.at(-1) : undefined, newest = st.subjects.flatMap(s => s.reviews.filter(r => r.counts)).reduce<ReviewStanding | undefined>((a, b) => (!a || b.seq > a.seq ? b : a), undefined);
   return {
-    state: finished || whole ? 'done' : st.groups.some(g => g.reviewers.some(r => r.working)) ? 'running' : 'owed', ...(begun || plan ? { begun: true as const } : {}),
+    state: finished || whole ? 'done' : st.groups.some(g => g.reviewers.some(r => r.working)) ? 'running' : 'owed', ...(begun || plan ? { begun: true as const } : {}), ...(st.completed ? { once: true as const } : {}),
     done: finished ? counts.of : counts.done, of: counts.of,
     promises: kept ? { matches: kept.matches, differs: kept.differs, unchecked: kept.unchecked } : { matches: counts.matches, differs: counts.differs, unchecked: counts.unchecked },
     again: finished ? 0 : counts.again,

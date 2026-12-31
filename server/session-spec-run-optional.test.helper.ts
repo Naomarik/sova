@@ -214,7 +214,7 @@ export class Settling extends Work {
     const mine = () => Object.fromEntries(Object.keys(want).map((k) => [k, got[k as keyof Seen]]));
     await until(when, async () => JSON.stringify(mine()) === JSON.stringify(want) || (got = await read(), false), 40_000).catch(async (e: Error) => {
       // Which one is behind, the reader (its error), the page or the server's answer.
-      const server = (await this.chat.view()).groups.flatMap((g) => (g.works ?? []).map((w) => w.differences));
+      const server = (await this.chat.view()).groups.flatMap((g) => (g.works ?? []).map((w) => w.differing));
       assert.deepEqual(mine(), want, `${when}\n${e.message}\nlast read ${Math.round((Date.now() - at.getTime()) / 100) / 10} s before this, at ${at.toISOString()}: ${JSON.stringify(got, null, 1)}\nthe page asked ${tab.reads.length - reads} times meanwhile\nthe server says now: ${JSON.stringify(server)}\nthe chat's last change of the card: ${this.chat.results("align").at(-1)?.details?.line}`);
       throw e;
     });

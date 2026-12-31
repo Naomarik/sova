@@ -10,7 +10,7 @@ import type { WorkCopy } from './spec-kept';
 import type { LedgerUnread, Standing } from '../shared/spec-ledger';
 import type { HEntry } from '../shared/harness';
 import { reportSections, type ReportSection } from '../shared/spec-report';
-import type { SpecAgreed, SpecAgreedBlock, SpecBeside, SpecEarlier, SpecFirst, SpecMet, SpecReport, SpecUnread, SpecWas, SpecWork } from '../shared/session-spec';
+import type { SpecAgreed, SpecAgreedBlock, SpecBeside, SpecEarlier, SpecFirst, SpecReport, SpecUnread, SpecWas, SpecWork } from '../shared/session-spec';
 
 export const MAX_PART = 256 * 1024;
 export const MAX_REPORTS = 50;
@@ -109,25 +109,6 @@ export function namedFirst<T>(items: readonly T[], nameOf: (item: T) => string, 
 }
 
 // ---------------------------------------------------------------- the reports
-const FIELD = /^\s*(?:[-*+]\s+)?(?:\*\*|__)?(Part|Built|Met|Chose|Not checked)\b(?:\*\*|__)?\s*(?:[:(—–-]|$)/i;
-const MET = /^\s*(?:[-*+]\s+)?(?:\*\*|__)?Met(?:\*\*|__)?\s*[:—–-]\s*(.*)$/i;
-/** What starts a block of its own, so the line above it had ended. */
-const BLOCK = /^\s*(?:$|[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\||`{3}|~{3})/;
-/** Whether a section opens its answer with yes as a whole sentence: "yes", or "Yes." with the evidence after it. A yes
- * with anything more in its own sentence, on the next line too, is only "reported". */
-function plainYes(lines: string[]): boolean {
-  let met = 0;
-  for (const [i, line] of lines.entries()) {
-    const value = MET.exec(line)?.[1];
-    if (value === undefined) continue;
-    met++;
-    const says = value.replace(/[*_]/g, '').trim();
-    if (/^yes\.(?:\s|$)/i.test(says)) continue;
-    const next = lines[i + 1] ?? '';
-    if (!/^yes$/i.test(says) || (!BLOCK.test(next) && !FIELD.test(next))) return false;
-  }
-  return met > 0;
-}
 /** The promises a report without a section for any of them covers: those its title names, and what stands between that and
  * the next heading. One with no "## " heading at all has only its first paragraph there. */
 function openingIds(sections: readonly ReportSection[]): string[] {
@@ -145,24 +126,15 @@ function openingIds(sections: readonly ReportSection[]): string[] {
 }
 /** The promises a title ends with, in brackets: they are no part of whose report it is. */
 const TITLE_IDS = /(?:\s{0,8}\([`*_]*§[^()]*\))+$/u;
-export interface Told { name?: string; empty: boolean; promises: Map<string, SpecMet> }
+export interface Told { name?: string; empty: boolean; promises: string[] }
 export function readReport(text: string): Told {
   const lines = text.split(/\r?\n/);
   const title = lines.findIndex(l => l.trim());
   const titled = /^#\s+Report:\s*(\S.*)$/.exec(lines[title]?.trimEnd() ?? '')?.[1];
   const name = titled?.replace(TITLE_IDS, '').trimEnd() || undefined;
   const empty = !lines.some((l, i) => l.trim() && !(i === title && titled !== undefined));
-  const promises = new Map<string, SpecMet>();
-  const sections = reportSections(text);
-  for (const { ids, lines: section } of sections) {
-    // What a report quotes in a code block answers nothing.
-    const met: SpecMet = ids.length === 1 && plainYes(section.map(l => l.quoted ? '```' : l.text)) ? 'yes' : 'said';
-    // A promise reported twice in one file is met only when both say so.
-    for (const id of ids) promises.set(id, promises.get(id) === 'said' ? 'said' : met);
-  }
-  // In a form of its own it says no promise is met, whatever stands in it.
-  if (!promises.size && !empty) for (const id of openingIds(sections)) promises.set(id, 'said');
-  return { name, empty, promises };
+  const sections = reportSections(text), promises = [...new Set(sections.flatMap(({ ids }) => ids))];
+  return { name, empty, promises: promises.length || empty ? promises : [...new Set(openingIds(sections))] };
 }
 
 // ---------------------------------------------------------------- one draft
@@ -185,9 +157,10 @@ export interface WorkFacts {
   /** The chats the headers of its list, and of those before it, name. */
   chats: string[];
   division: Map<string, string>;
+  /** What stands in the end check's report: from before reviews were recorded the check's own, since then its coordinator's summary. */
+  check: SpecBeside;
   /** Report file by its key: the only way a caller's key becomes a file. */
   files: Map<string, string>;
-  told: Map<string, Map<string, SpecMet>>;
   /** Its work's identity, once it has one. */
   id?: string;
   /** What Sova recorded of it: absent where nothing is. */
@@ -235,7 +208,7 @@ export function chatsOf(root: string, draft: string): (string | null)[] {
   const list = readPart(root, draft, AGREED_FILE);
   return list.state === 'ok' ? listChats(list.text) : [];
 }
-const nothing = { needs: [], lines: [], chats: [], division: new Map(), files: new Map(), told: new Map() };
+const nothing = { check: { state: 'none' } as SpecBeside, needs: [], lines: [], chats: [], division: new Map(), files: new Map() };
 
 /** The chat's copy of a draft's list, where it is all there is: the file alone is gone, or blank. One that can't be read says so itself. */
 export const keptInstead = (list: Part, copy: WorkCopy | undefined): WorkCopy['list'] | undefined =>
@@ -262,7 +235,7 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
 
   const dividing = readPart(root, draft, `${REPORTS_DIR}/${DIVISION}`), divided: Part = dividing.state === 'ok' && !dividing.text.trim() ? { state: 'none' } : dividing;
   const checked = readPart(root, draft, `${REPORTS_DIR}/${CHECK}`);
-  const reports: SpecReport[] = [], files = new Map<string, string>(), told: WorkFacts['told'] = new Map();
+  const reports: SpecReport[] = [], files = new Map<string, string>();
   let reportsUnread: SpecUnread | undefined;
   const folder = entryAt(root, draft, REPORTS_DIR);
   if (folder.kind === 'folder') {
@@ -281,18 +254,16 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
         continue;
       }
       const { name, empty, promises } = readReport(part.text);
-      told.set(reportKey, promises);
-      reports.push({ key: reportKey, name: name ?? stem, promises: [...promises.keys()], at: part.at, ...(empty ? { empty: true as const } : {}), ...(part.text.trim() ? {} : { blank: true as const }) });
+      reports.push({ key: reportKey, name: name ?? stem, promises, at: part.at, ...(empty ? { empty: true as const } : {}), ...(part.text.trim() ? {} : { blank: true as const }) });
     }
   } else if (folder.kind !== 'none') reportsUnread = { why: folder.kind === 'bad' ? folder.why : 'it is not a folder' };
 
   return {
-    root, draft, files, told, ...(copy ? { copy } : {}), needs: saved ? [] : facts?.needs ?? [], lines: facts?.ids ?? [], chats: facts?.chats ?? [],
-    division: divided.state === 'ok' ? divisionLines(divided.text) : new Map(),
+    root, draft, files, ...(copy ? { copy } : {}), needs: saved ? [] : facts?.needs ?? [], lines: facts?.ids ?? [], chats: facts?.chats ?? [],
+    division: divided.state === 'ok' ? divisionLines(divided.text) : new Map(), check: checked.state === 'ok' && !checked.text.trim() ? { state: 'none' } : beside(checked),
     wire: {
       key: workKey, draft, source: 'files', ...(saved ? keptAt(copy!) : {}), agreed, ...(copy ? { was: wasOf(copy) } : {}), firstWording, division: beside(divided), reports,
       ...(reportsUnread ? { reportsUnread } : {}),
-      check: checked.state === 'ok' && !checked.text.trim() ? { state: 'empty', at: checked.at } : beside(checked),
     },
   };
 }
@@ -301,13 +272,12 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
 export function keptWork(root: string, draft: string, kept: WorkCopy, key: Key, group: string): WorkFacts {
   const facts = listFacts(kept.list.text), was = (there: boolean): SpecBeside => ({ state: there ? 'not-kept' : 'none' });
   return {
-    ...nothing, root, draft, copy: kept, needs: facts.needs, lines: facts.ids, chats: facts.chats,
+    ...nothing, root, draft, copy: kept, check: was(kept.beside.check), needs: facts.needs, lines: facts.ids, chats: facts.chats,
     wire: {
       key: key('work', group, draft), draft, source: 'kept', ...keptAt(kept),
       agreed: keptAgreed(kept.list, facts.count), was: wasOf(kept),
       firstWording: was(kept.beside.firstWording), division: was(kept.beside.division),
       reports: [], ...(kept.beside.reports ? { reportsNotKept: kept.beside.reports } : {}),
-      check: was(kept.beside.check),
     },
   };
 }
@@ -320,7 +290,7 @@ export function earlierWork(kept: WorkCopy, key: Key, group: string): { wire: Sp
 /** A card of differences whose list was never saved: nothing but the card. */
 export const unlistedWork = (root: string, draft: string, key: Key, group: string): WorkFacts => ({
   ...nothing, root, draft, wire: { key: key('work', group, draft), draft, source: draftThere(root, draft) ? 'files' : 'kept',
-    agreed: { state: 'none' }, firstWording: { state: 'none' }, division: { state: 'none' }, reports: [], check: { state: 'none' } },
+    agreed: { state: 'none' }, firstWording: { state: 'none' }, division: { state: 'none' }, reports: [] },
 });
 
 export type FirstStates = Map<string, { state: SpecFirst; words?: string; title: string }>;

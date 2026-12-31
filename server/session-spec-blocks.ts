@@ -139,10 +139,7 @@ export function rowFacts(work: WorkFacts, clean: Clean) {
     words: (id: string) => work.first?.get(id)?.words,
     of(id: string): RowFacts {
       const divided = work.division.get(id);
-      const covering = work.wire.reports.flatMap(({ key: report, name }) => {
-        const met = work.told.get(report)?.get(id);
-        return met ? [{ report, name, met }] : [];
-      });
+      const covering = work.wire.reports.flatMap(({ key: report, name, promises }) => promises.includes(id) ? [{ report, name }] : []);
       // Who has it before who only looked at it: a row has room for two names.
       const reports = namedFirst(covering, r => r.name, divided).map(r => ({ ...r, name: clean(r.name) }));
       const moved = work.first?.get(id)?.state;
@@ -165,7 +162,7 @@ export function cleanAll<T>(value: T, clean: Clean): T {
 /** Its names and its reasons; the rest is ids, states and times. */
 export function cleanWork(work: SpecWork, clean: Clean): SpecWork {
   const why = <T extends object>(at: T): T => 'why' in at && typeof at.why === 'string' ? { ...at, why: clean(at.why) } : at;
-  return { ...work, agreed: why(work.agreed), firstWording: why(work.firstWording), division: why(work.division), check: why(work.check),
+  return { ...work, agreed: why(work.agreed), firstWording: why(work.firstWording), division: why(work.division),
     ...(work.firstUnread ? { firstUnread: why(work.firstUnread) } : {}), ...(work.promisesUnread ? { promisesUnread: why(work.promisesUnread) } : {}), ...(work.reportsUnread ? { reportsUnread: why(work.reportsUnread) } : {}),
     reports: work.reports.map(r => ({ ...r, name: clean(r.name), ...(r.unreadable ? { unreadable: why(r.unreadable) } : {}) })) };
 }

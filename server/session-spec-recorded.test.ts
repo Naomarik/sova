@@ -2,10 +2,11 @@
 // Each row state, each difference state and each step here comes from what was recorded, never from words or times.
 import { dropScratchAgentDir, scratchAgentDir } from './testing/scratch-agent-dir';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import type { SessionSpecDetail, SessionSpecView, SpecDraftStatus, SpecPart, SpecWork } from '../shared/session-spec';
+import type { AlignDocument } from '../pi-config/extensions/mode/align.ts';
 import type { AnswerItem, LedgerFact, LineBy } from '../shared/spec-ledger';
 import { rowWords } from '../src/lib/session-spec';
 import { liveSessionSpec, readSessionSpec } from './session-spec';
@@ -160,4 +161,139 @@ test('landed: the row by the version that landed, and what is open then is left 
   assert.deepEqual((await it.work()).landed, { target: 'main', commit: 'aaaaaaa', at: '2027-01-01T12:00:00Z', approvedAt: '2027-01-01T11:00:00Z' });
   it.s.record('tax', { decisions: [{ id: 'dec_9', statement: 'x' }] });
   assert.equal((await it.row(TAX)).landing, 'unknown', 'only its record moved: that version never landed');
+});
+
+// ---------------------------------------------------------------- builders' results and questions
+const ben = (it: ReturnType<typeof chat>, name = 'Ben'): LineBy => ({ role: 'worker', session: `${it.id}-${name.toLowerCase()}`, chat: it.id, name, worker: name === 'Ben' ? 'ag_2' : 'ag_3' });
+const result = (it: ReturnType<typeof chat>, items: Extract<LedgerFact, { kind: 'result' }>['items'], who = ben(it)) => it.add({ kind: 'result', root: it.s.root, items }, who);
+test('a part never counts as the whole promise, whatever a report says of it, and one that says otherwise stands in the way', async () => {
+  const it = await begun();
+  it.s.put(`${it.s.dir}/reports/ben.md`, `# Report: Ben\n\n## ${TOTAL} \u2014 Total\n- **Met**: Yes. Only my part.\n`);
+  const says = async () => { const w = await it.work(), { results } = await it.row(); return [results?.map(r => `${r.name} ${r.said}${r.part ? ` (${r.part})` : ''}`), w.results && [w.results.whole, w.results.any, w.results.of], w.team?.map(t => [t.name, !!t.report, t.promises, t.met])]; };
+  assert.deepEqual(await says(), [undefined, [0, 0, 2], [['Ben', true, 1, undefined]]], 'a report with no recorded result says nothing of having met it');
+  await result(it, [{ promise: TOTAL, said: 'met', part: 'only the button' }]);
+  await result(it, [{ promise: TOTAL, said: 'met', part: 'the rest' }], ben(it, 'Cleo'));
+  assert.deepEqual(await says(), [['Ben met (only the button)', 'Cleo met (the rest)'], [0, 1, 2], [['Ben', true, 1, 0], ['Cleo', false, 1, 0]]]);
+  await result(it, [{ promise: TOTAL, said: 'met' }]);
+  assert.deepEqual((await says())[1], [1, 1, 2]);
+  await result(it, [{ promise: TOTAL, said: 'not-met', part: 'the rest' }], ben(it, 'Cleo'));
+  assert.deepEqual((await says())[1], [0, 1, 2]);
+});
+test('a worker\u2019s question stays until that very question is answered or withdrawn: not a steer, a mark, a landing or another result ends it', async () => {
+  const it = await begun();
+  const asks = async () => (await it.view()).needs.map(n => [n.kind, n.name, n.line ?? n.id, n.text]);
+  const stopped = await result(it, [{ said: 'stopped', line: 'A1', question: 'Which paper?' }]);
+  const other = await result(it, [{ said: 'stopped', line: 'A1', question: 'Which ink?' }], ben(it, 'Cleo'));
+  await it.add({ kind: 'nobody', root: it.s.root, promise: TAX, why: 'Nobody has a printer' });
+  const all = [['stopped', 'Ben', 'A1', 'Which paper?'], ['stopped', 'Cleo', 'A1', 'Which ink?'], ['nobody', undefined, TAX, 'Nobody has a printer']];
+  assert.deepEqual(await asks(), all);
+  assert.equal((await it.row(TAX)).nobody, true);
+  it.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', id: 's1', name: 'agent_steer', arguments: { id: 'ag_2', message: 'carry on with A2' } }] } }, { type: 'message', message: { role: 'toolResult', toolCallId: 's1', toolName: 'agent_steer', content: [] } });
+  await result(it, [{ promise: TAX, said: 'met' }]);
+  it.marks(1);
+  await it.lands({});
+  assert.deepEqual(await asks(), all, 'none of these is an answer');
+  await it.add({ kind: 'ask-end', ask: `${stopped.seq}.0`, how: 'answered' });
+  assert.deepEqual(await asks(), all.slice(1));
+  await it.add({ kind: 'ask-end', ask: `${other.seq}.0`, how: 'withdrawn' });
+  assert.deepEqual(await asks(), all.slice(2));
+});
+
+// ---------------------------------------------------------------- the card, and the reply with cards off
+const card = (it: ReturnType<typeof chat>, questions: Row[], more: Row = {}, rev = 1): Row => ({ type: 'message', message: { role: 'toolResult', toolCallId: `card${rev}`, toolName: 'align', isError: false, content: [], details: { v: 1, changes: [], line: '', doc: {
+  id: 'al_1', title: 'Places', summary: 's', findings: [], approach: [], rejected: [], phase: 'open', next: { f: 0, a: 0, x: 0, q: questions.length }, rev, createdAt: '2027-01-01T09:00:00Z', updatedAt: '2027-01-01T09:00:00Z', differences: { draft: it.s.draft, work: it.s.work },
+  questions: questions.map((q, i) => ({ id: `q${i + 1}`, topic: `Topic ${i + 1}`, ask: 'Keep it?', spec: TOTAL, options: [{ label: 'Keep', tradeoff: 'x' }, { label: 'Change', tradeoff: 'y' }], recommendation: { choice: 'Keep', why: 'z' }, ...q })), ...more } satisfies Row as unknown as AlignDocument } } });
+test('a question belongs to the difference it names, and another one on the same promise asks for itself', async () => {
+  const it = await begun(), stale = { ...differs({ kind: 'stale' }), built: 'It is shown twice' };
+  const [one, two] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs(), stale] }) as [string, string];
+  it.entries.push(card(it, [{ finding: one }]));
+  await it.step(one, 'asked', { source: { from: 'card', session: it.id, card: 'al_1', made: '2027-01-01T09:00:00Z', rev: 1, q: 'q1' } });
+  const v = await it.view(), list = v.groups[0]!.works![0]!.differing!;
+  assert.deepEqual([list.cards.map(c => c.card), list.list.map(d => [d.q, d.state, d.put])], [['al_1'], [['q1', 'asked', true], [undefined, 'found', undefined]]]);
+  assert.deepEqual([v.needs.map(n => [n.kind, n.both]), (await it.row()).open], [[['stale', undefined]], { n: 2, asks: true, far: 'found' }]);
+  // The card moves on by itself: the revision says that the two answers are of two moments.
+  const before = await it.part('differing');
+  it.entries.push(card(it, [{ finding: one, topic: 'Another topic' }], {}, 2));
+  const after = await it.view();
+  assert.ok(before.read === 'ok' && before.revision && after.revision && before.revision !== after.revision);
+});
+test('with cards off each difference and how it ended is listed the same, and its button goes to the reply that showed it, once there is one', async () => {
+  const it = await begun();
+  const [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string], asked = await it.step(find, 'asked');
+  const seen = async () => { const w = await it.work(); return [w.differing!.cards.length, w.differing!.list.map(d => [d.state, d.put]), w.differing!.jump?.rowId, w.steps?.differences]; };
+  assert.deepEqual(await seen(), [0, [['asked', true]], undefined, false], 'its reply not written yet: no button');
+  it.entries.push(say('r1', '1. The total.'));
+  await it.add({ kind: 'reply', of: asked.seq, session: it.id, entry: 'r1' }, { role: 'server' });
+  it.marks(1);
+  it.entries.push(say('r2', 'Anything else?'));
+  assert.deepEqual(await seen(), [0, [['asked', true]], 'r1', false], 'a later reply moves nothing');
+  await it.step(find, 'given', { choice: 'accept', decision: 'dec_1', text: 'Fine, as it is' });
+  await it.step(find, 'released', { decision: 'dec_1' });
+  assert.deepEqual(await seen(), [0, [['accepted', true]], 'r1', false], 'accepted, and not on the promise\u2019s record: whatever the words of the answer');
+  it.s.record('total', { decisions: [{ id: 'dec_1', statement: 'Fine, as it is' }] });
+  assert.deepEqual(await seen(), [0, [['settled-accepted', true]], 'r1', true]);
+  assert.equal((await it.row()).open, undefined);
+});
+
+// ---------------------------------------------------------------- once the draft is gone, and a name used again
+test('a reopened chat whose draft went lists the same promises, differences and steps from the record alone', async () => {
+  const it = await begun();
+  const [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string];
+  await it.ann.all();
+  await it.step(find, 'asked');
+  await it.step(find, 'given', { choice: 'change', decision: 'dec_1', text: 'With numbers' });
+  it.marks(1, 'phones not looked at');
+  const facts = async () => { const v = await it.view(), g = v.groups[0]!, w = g.works![0]!; return { rows: g.rows.map(r => [r.id, r.title, r.drafts[0]!.change]), list: w.differing!.list.map(d => [d.state, d.round]), steps: w.steps, check: [w.was?.check, w.review?.state, w.review?.promises], note: g.mark?.note, agreed: w.agreed.state === 'ok' && w.agreed.lines }; };
+  const before = await facts();
+  it.s.removes();
+  assert.deepEqual(await facts(), before);
+  assert.equal((await it.work()).source, 'kept');
+  const list = await it.part('agreed');
+  assert.ok(list.read === 'ok' && list.part === 'agreed');
+  assert.deepEqual(list.blocks.flatMap(b => b.kind === 'line' ? [b.id] : []), ['A1', 'A2']);
+});
+
+/** The draft's folder gone, and another draft made there under its name: a work of its own. */
+function madeAgain(it: ReturnType<typeof chat>, made: string) {
+  it.s.removes();
+  const next = new Shop(['total', 'tax'], { draft: it.s.draft, work: `wk_again${n}` });
+  shops.push(next);
+  for (const [n, w] of next.words) { it.s.words.set(n, { ...w, now: `The ${n} is shown in colour.` }); }
+  it.s.writes();
+  it.s.list(['in colour']);
+  it.s.put(`${it.s.dir}/first-wording/manifest.json`, '{}');
+  const file = `${it.s.dir}/draft.json`;
+  it.s.json();
+  it.s.put(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), work: next.work, createdAt: made }));
+  return next.work;
+}
+test('a follow-up that reuses the name: the first work keeps its own two steps and how its differences ended, and the follow-up has none until it has its own', async () => {
+  const it = await begun(), first = it.s.work;
+  const [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string];
+  await it.ann.all();
+  it.entries.push(card(it, [{ finding: find }]));
+  await it.step(find, 'asked');
+  await it.step(find, 'given', { choice: 'change', decision: 'dec_1', text: 'With numbers' });
+  await it.step(find, 'released', { decision: 'dec_1' });
+  await result(it, [{ promise: TOTAL, said: 'met', fixes: { find, round: 1 } }]);
+  await it.chat.call({ op: 'again' });
+  await it.ann.call({ op: 'take' });
+  await it.ann.reviews(TOTAL, { settled: [find] });
+  await it.ann.all();
+  it.marks(1);
+  await it.lands({});
+  const before = await it.work();
+  assert.deepEqual([before.steps, before.differing!.list.map(d => d.state)], [{ differences: true, fixes: true, first: true }, ['settled-changed']]);
+  const work = madeAgain(it, '2027-01-01T13:00:00.000Z');
+  assert.notEqual(work, first);
+  await it.chat.call({ op: 'plan' });
+  for (const there of [true, false]) {
+    const now = await it.work(), [old] = now.earlier!;
+    assert.deepEqual([now.steps, now.differing, now.landed, now.source], [undefined, undefined, undefined, there ? 'files' : 'kept'], 'the follow-up\u2019s own');
+    assert.deepEqual([old!.steps, old!.differing!.list.map(d => d.state), old!.landed?.commit, old!.was.check, old!.mark?.commit, old!.review?.promises], [before.steps, ['settled-changed'], 'aaaaaaa', true, 'aaaaaaa', { matches: 2, differs: 0, unchecked: 0 }]);
+    const part = await readSessionSpec(it.path, it.deps(), { part: 'differing', work: old!.key });
+    assert.ok(part.read === 'ok' && part.part === 'differing');
+    assert.deepEqual([part.differences[0]!.topic, part.differences[0]!.rounds.map(r => [r.answer?.text, r.fixed?.worker, r.reviewed?.settled])], ['Topic 1', [['With numbers', 'Ben', true]]]);
+    if (there) it.s.removes();
+  }
 });

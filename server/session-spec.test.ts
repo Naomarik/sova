@@ -227,12 +227,11 @@ test('later reads preserve changes, independent drafts, version reasons and revi
   const data = await view(file, live);
   const row = data.groups[0]!.rows[0]!;
   assert.doesNotMatch(JSON.stringify(data), /words|reason|verified|digest/);
-  assert.deepEqual(row.drafts.map(d => [d.draft, d.change, d.check]), [['first', 'rewritten', 'current'], ['second', 'removed', 'never']]);
+  assert.deepEqual(row.drafts.map(d => [d.draft, d.change, d.review]), [['first', 'rewritten', 'matches'], ['second', 'removed', 'never']]);
   valid = false;
   for (const sources of [live, deps]) {
     const expanded = await detail(file, row.key, sources);
-    assert.equal(expanded.drafts[0]!.check, sources === live ? 'code' : 'unknown');
-    assert.equal(expanded.drafts[0]!.outcome, undefined);
+    assert.equal(expanded.drafts[0]!.review, sources === live ? 'code' : 'never');
     assert.equal(expanded.drafts[0]!.before, 'old words');
     assert.equal(expanded.drafts[0]!.reason, 'this reason');
     assert.equal(expanded.events.filter(e => e.kind === 'review').length, 1);
@@ -254,10 +253,9 @@ test('a later parent disagreement supersedes a worker approval of the same revis
   const row = (await view(parent, sources)).groups[0]!.rows[0]!;
   const expanded = await detail(parent, row.key, sources);
   for (const draft of [row.drafts[0]!, expanded.drafts[0]!]) {
-    assert.equal(draft.check, 'current');
-    assert.equal(draft.outcome, 'disagreement');
+    assert.equal(draft.review, 'differs');
   }
-  assert.deepEqual(expanded.events.map(e => [e.actor, e.outcome ?? e.kind]), [['Worker 1', 'updated'], ['Chat', 'disagreement'], ['Chat', 'read']]);
+  assert.deepEqual(expanded.events.map(e => [e.actor, e.older ?? e.kind]), [['Worker 1', 'updated'], ['Chat', 'disagreement'], ['Chat', 'read']]);
 });
 
 test('private local identifiers are removed even from authored fields; relative source references survive', async () => {
@@ -342,8 +340,7 @@ test('an out-of-date check names its cause, and only one the record can prove', 
   const run = async (list: typeof cases) => {
     for (const [name, entries, today, check] of list) {
       const draft = await firstDraft(session([call('c', 'edit', {}), ...entries]), comparison(today));
-      assert.equal(draft.check, check, name);
-      assert.equal(draft.outcome, check === 'current' ? 'updated' : undefined, name);
+      assert.equal(draft.review, { current: 'matches', unknown: 'never', unreadable: 'code-unreadable' }[check as string] ?? check, name);
     }
   };
   await run(cases);
@@ -358,7 +355,7 @@ test('an out-of-date check names its cause, and only one the record can prove', 
 test('an older review that still fits never overrules a newer one', async () => {
   const path = session([call('c', 'edit', {}), history(), review(), history({ revision: 'v2', after: 'later words' }), review({ revision: 'v2', outcome: 'stale' })]);
   const sources = { ...comparison(), review: async () => 'current' as const };
-  assert.equal((await firstDraft(path, sources)).check, 'words');
+  assert.equal((await firstDraft(path, sources)).review, 'words');
   assert.deepEqual((await view(path, sources)).needs, []);
 });
 
@@ -520,7 +517,7 @@ test('an answered review of the official promise stops asking once its draft is 
   assert.deepEqual(await words(path), [{ words: 'Matches', workers: [], needs: [] }]);
   const row = (await view(path, current)).groups[0]!.rows[0]!;
   const opened = await detail(path, row.key, current);
-  assert.deepEqual(opened.events.filter(e => e.kind === 'review').map(e => [e.draft, e.outcome]), [[undefined, 'stale'], ['first', 'updated']]);
+  assert.deepEqual(opened.events.filter(e => e.kind === 'review').map(e => [e.draft, e.older]), [[undefined, 'stale'], ['first', 'updated']]);
   assert.deepEqual(opened.drafts.map(d => d.draft), row.drafts.map(d => d.draft), 'the opened row and the closed one speak for the same drafts');
   assert.deepEqual((await words(session([edited, official('stale'), history()])))[0]!.words, 'Differs, Decision needed', 'the change alone answers nothing');
 });

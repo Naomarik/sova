@@ -175,9 +175,9 @@ test("1440px: expanding a row fetches its detail once and shows who read it, whe
       ["review", "Chat", "cart-v2", isoAgo(29)], ["change", "Worker 1", "cart-fix", isoAgo(29)],
       ["intent", "Worker 1", "cart-fix", isoAgo(27)], ["review", "Worker 1", "cart-fix", isoAgo(26)],
     ]);
-    assert.deepEqual(wire.drafts.map((d) => [d.draft, d.change, d.status, d.check, d.outcome, d.landing]), [
-      ["cart-v2", "rewritten", "pending", "current", "updated", "landed"],
-      ["cart-fix", "rewritten", "pending", "current", "updated", "unknown"],
+    assert.deepEqual(wire.drafts.map((d) => [d.draft, d.change, d.status, d.review, d.landing]), [
+      ["cart-v2", "rewritten", "pending", "matches", "landed"],
+      ["cart-fix", "rewritten", "pending", "matches", "unknown"],
     ]);
     // Wording and reasons cross only in the detail, never in the light view.
     assert.match(wire.drafts[0]!.before ?? "", /updates it when a line changes/);

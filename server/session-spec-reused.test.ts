@@ -98,7 +98,7 @@ test("another chat's draft under a name this chat used: its list is not shown, a
   put(join(c.dir(), 'reports/check.md'), 'All read.\n');
   c.turnEnds();
   const seen = await c.tab();
-  assert.deepEqual([seen.shown, seen.view.groups[0]!.works![0]!.check.state], [['kept: mine'], 'none'], "nor is anything beside it the first draft's");
+  assert.deepEqual([seen.shown, seen.view.groups[0]!.works![0]!.review], [['kept: mine'], undefined], "nor is anything beside it the first draft's");
   // Without a copy of its own there is nothing of that draft to show.
   const bare = chat();
   bare.touch(t - 8000); bare.make(t, OTHER, 'secret');
@@ -297,7 +297,7 @@ test('what was recorded in the very moment the draft was made is that draft\'s, 
   c.record(t - 1000, { ...REVIEW, id: Q, title: 'Print', draft: undefined, outcome: 'unchanged' });
   const { row, detail, view } = await c.opened(P), official = view.groups[0]!.rows.find(r => r.id === Q)!;
   assert.deepEqual([row!.drafts[0]!.change, detail!.drafts[0]!.reason], ['rewritten', 'at once']);
-  assert.deepEqual([official.drafts.length, official.drafts[0]!.draft, official.drafts[0]!.check], [1, undefined, 'unknown'], 'its review is still there');
+  assert.deepEqual([official.drafts.length, official.drafts[0]!.draft, official.drafts[0]!.review], [1, undefined, 'never'], 'its review is still there');
   assert.equal((await c.opened(Q)).detail!.events.length, 1);
 });
 
@@ -312,7 +312,7 @@ test("a promise both drafts changed: the earlier one's landing, review and reaso
   c.deps.landings = () => async (_: string, __: string, event: object) => 'pin' in event && event.pin === 'first' ? 'landed' : 'unknown';
   const says = async (what: string) => {
     const { row, detail, view } = await c.opened(P), [d] = detail!.drafts;
-    assert.deepEqual([row!.drafts.length, d!.landing, d!.check, d!.reason, view.needs], [1, 'unknown', 'never', undefined, []], what);
+    assert.deepEqual([row!.drafts.length, d!.landing, d!.review, d!.reason, view.needs], [1, 'unknown', 'never', undefined, []], what);
     assert.deepEqual(detail!.events.map(e => e.kind), ['change', 'intent', 'review'], 'its history has them all');
   };
   await says('there');

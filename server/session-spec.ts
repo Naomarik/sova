@@ -7,7 +7,7 @@ import { endReviewOn } from '../pi-config/extensions/mode/end-review.ts';
 import { canonical, isWithin, type TrackedWorktree } from '../pi-config/extensions/worktrees/state.ts';
 import type { HEntry } from '../shared/harness';
 import type { SessionSummary } from '../shared/protocol';
-import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecCheck, SpecDraft, SpecDifferenceList, SpecEarlier, SpecJump, SpecLookupWarning, SpecMark, SpecPart, SpecPartName, SpecRead, SpecReviewProgress, SpecReviewState, SpecSignOff, SpecTeamLine, SpecWork } from '../shared/session-spec';
+import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecDraft, SpecDifferenceList, SpecEarlier, SpecJump, SpecLookupWarning, SpecMark, SpecOutcome, SpecPart, SpecPartName, SpecRead, SpecReviewProgress, SpecReviewState, SpecSignOff, SpecTeamLine, SpecWork } from '../shared/session-spec';
 import type { FindingStanding, LandedLine, LineBy, SubjectStanding } from '../shared/spec-ledger';
 import { branchWorkers } from './insights';
 import { stateView } from './harness/state-view';
@@ -90,9 +90,12 @@ const draftName = (name: unknown) => {
   try { draftDir(name); return name; } catch { return; }
 };
 
+/** How the newest review from before there was a record stands against today's files. unknown: what moved isn't on record,
+ * or it can't be compared. */
+type OlderCheck = 'never' | 'current' | 'words' | 'code' | 'unreadable' | 'unknown';
 /** Today's files can put a review out of date, never bring one back. The newest review speaks alone:
  * an older one that still fits doesn't overrule it. */
-async function checkOf(facts: Fact[], current: PromiseComparison | undefined, { deps, code }: Pick<DraftAsk, 'deps' | 'code'>, listed = false): Promise<{ check: SpecCheck; review?: Fact }> {
+async function checkOf(facts: Fact[], current: PromiseComparison | undefined, { deps, code }: Pick<DraftAsk, 'deps' | 'code'>, listed = false): Promise<{ check: OlderCheck; review?: Fact }> {
   const review = facts.filter(f => f.event.kind === 'review').at(-1);
   if (review?.event.kind !== 'review') return { check: 'never' };
   if (!current || current.status === 'unavailable' || !review.allowed) return { check: 'unknown' };
@@ -108,7 +111,7 @@ async function checkOf(facts: Fact[], current: PromiseComparison | undefined, { 
 }
 
 /** The same in the words of the record's reviews. */
-const olderState = ({ check, outcome }: Pick<SpecDraft, 'check' | 'outcome'>): SpecReviewState =>
+const olderState = ({ check, outcome }: Pick<DraftAnswer, 'check' | 'outcome'>): SpecReviewState =>
   check === 'current' ? (outcome === 'stale' || outcome === 'disagreement' ? 'differs' : 'matches') : check === 'unreadable' ? 'code-unreadable' : check === 'unknown' ? 'never' : check;
 
 type Change = Extract<SpecHistoryEvent, { kind: 'change' }>;
@@ -124,7 +127,7 @@ function ownWords(facts: Fact[]): Change | undefined {
     : changes.reverse().find(e => e.change !== 'details' && e.before === last.before && e.after === last.after);
 }
 
-type DraftAnswer = { wire: SpecDraft; review?: Fact; reverted: boolean; /** Its words today. */ now?: string; title?: string; /** wordsOnly of them, where only that was kept. */ said?: string; lists?: readonly string[] };
+type DraftAnswer = { wire: SpecDraft; check: OlderCheck; outcome?: SpecOutcome; review?: Fact; reverted: boolean; /** Its words today. */ now?: string; title?: string; /** wordsOnly of them, where only that was kept. */ said?: string; lists?: readonly string[] };
 const landedAs = (landed: readonly LandedLine[], id: string, pin: string | undefined): SpecDraft['landing'] => pin && landed.some(l => l.pins[id] === pin) ? 'landed' : 'unknown';
 interface DraftAsk {
   group: Group;
@@ -143,8 +146,9 @@ interface DraftAsk {
   landed?: readonly LandedLine[];
 }
 const workersOf = (events: SpecActivity[]) => {
-  const by = (kinds: SpecActivity['kind'][]) => [...new Set(events.filter(e => kinds.includes(e.kind)).map(e => e.actor))];
+  const by = (kinds: SpecActivity['kind'][]) => [...new Set(events.filter(e => kinds.includes(e.kind) && !e.verdict).map(e => e.actor))];
   const authors = by(['change', 'updating']);
+  // Who reviewed it for the record is its sign-off's to say, never whose work it is.
   const workers = (authors.length ? authors : by(['review', 'intent'])).filter(actor => actor !== 'Chat');
   return workers.length ? { workers } : {};
 };
@@ -203,10 +207,9 @@ async function listedDraftOf(ask: DraftAsk, drafted: Drafted): Promise<DraftAnsw
   return {
     wire: {
       draft, change, status: current?.status ?? (gone ? 'current' : 'unavailable'), landing: proof,
-      check, outcome: review?.event.kind === 'review' ? review.event.outcome : undefined,
       ...workersOf(events), before, after, reason: stands ? intent!.reason : undefined,
     },
-    review, reverted: change === 'reverted',
+    check, outcome: review?.event.kind === 'review' ? review.event.outcome : undefined, review, reverted: change === 'reverted',
     now: copied || row ? after : current?.after,
     title: now?.title || row?.title || current?.title || drafted.undone.get(id), said: row?.said, lists: row?.lists ?? current?.lists,
   };
@@ -258,12 +261,11 @@ async function draftOf({ group, id, draft, facts, events, deps, session, landing
       draft, change: wording?.kind === 'change' ? wording.change : changed,
       status: current?.status ?? 'unavailable',
       landing: proof,
-      check, outcome: review?.event.kind === 'review' ? review.event.outcome : undefined,
       ...workersOf(events),
       before: said?.before, after: said?.after,
       reason: reason?.kind === 'intent' ? reason.reason : undefined,
     },
-    review,
+    check, outcome: review?.event.kind === 'review' ? review.event.outcome : undefined, review,
     reverted,
     now: current?.after, title: current?.title, lists: current?.lists,
   };
@@ -274,7 +276,7 @@ function recordFact(row: Row, fact: Fact) {
   const activity: SpecActivity = { kind: event.kind, actor, draft: event.draft, at: iso(event.at) };
   if (event.kind === 'change') activity.change = event.change;
   else activity.reason = event.reason;
-  if (event.kind === 'review') activity.outcome = activity.older = event.outcome;
+  if (event.kind === 'review') activity.older = event.outcome;
   row.events.push(activity);
   row.facts.set(activity, fact);
 }
@@ -872,7 +874,8 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         && (reviewed.get(draft) ?? -1) > (reviewed.get(undefined) ?? Infinity));
       const drafts: SpecDraft[] = [], asking: { f: FindingStanding; side: ChatSide }[] = [], signed: SpecSignOff[] = [], whole = new Map<string, NonNullable<SessionSpecDetail & { read: 'ok' }>['differences'] & object>();
       let decision: Fact | undefined;
-      for (const { draft, answer: { wire: d, review, now, said, lists }, subject } of answers) {
+      for (const { draft, answer, subject } of answers) {
+        const { wire: d, review, outcome, now, said, lists } = answer;
         const record = recordAt(draft), st = record?.st, at = workAt(group, draft), spoken = subject?.reviews.some(r => r.counts);
         if (detail !== undefined && st && subject) {
           signed.push(...signOffs(st, subject, key, { words: said ?? wordsOnly(row.id, now) }));
@@ -882,7 +885,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         // The record speaks for the draft. A review from before it does only where none of the record's counts, and gives a
         // state only where the done mark needs no review, or was given before there was a record.
         const stands = !spoken && (!at?.work.needed || (at.marked && !st));
-        d.review = record?.unread ? 'review-unreadable' : spoken ? factsOf(subject).review : stands ? olderState(d) : 'never';
+        d.review = record?.unread ? 'review-unreadable' : spoken ? factsOf(subject).review : stands ? olderState(answer) : 'never';
         if (spoken && factsOf(subject).settled) d.settled = true;
         const owed: Owed = at?.owed ?? (() => false), open = st ? openOf(st, subject, lists ?? [], { owed, landed: !!at?.landed }) : undefined;
         if (open) d.open = open;
@@ -890,8 +893,8 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
           const f = st.findings.find(x => x.id === id);
           if (f && (f.home ?? row.id) === row.id && asksUser(f, owed(f)) && mine(f)) asking.push({ f, side: sideAt(draft) });
         }
-        if (!spoken && (d.outcome === 'stale' || d.outcome === 'disagreement')) {
-          const asks = olderAsks(group, draft, d.outcome);
+        if (!spoken && (outcome === 'stale' || outcome === 'disagreement')) {
+          const asks = olderAsks(group, draft, outcome);
           d.open = { n: (d.open?.n ?? 0) + 1, far: d.open?.far === 'dropped' ? 'dropped' : 'found', ...(asks || d.open?.asks ? { asks: true as const } : {}) };
           if (asks) decision = review;
         }
@@ -1015,13 +1018,13 @@ const olderCheck = (report: SpecReviewProgress['report']): SpecReviewProgress =>
 const NO_REVIEW: SpecReviewProgress = { state: 'owed', done: 0, of: 0, promises: { matches: 0, differs: 0, unchecked: 0 }, again: 0, lines: { done: 0, of: 0, open: [] }, journey: { state: 'never' } };
 /** `over`: marked done with nothing since that ended it, or landed. `promises`: how many the work changes. */
 function reviewOf(work: WorkFacts, o: { over: boolean; promises: number }): SpecReviewProgress | undefined {
-  const { record, copy, wire } = work, st = record?.st, gone = wire.source === 'kept', { check } = wire;
+  const { record, copy, wire, check } = work, st = record?.st, gone = wire.source === 'kept';
   if (record?.unread) return { ...NO_REVIEW, state: 'unreadable', unread: { why: record.unread.why } };
   const written = check.state === 'present' || (check.state === 'unreadable' && !!check.tooLong);
   if (st?.plan) return progressOf(st, key, { needed: !!work.needed, gone, summary: written });
   // A report is the check's own only from before there were records: a draft made since says which work it is.
-  const before = copy?.was.check || check.state === 'not-kept' ? true : check.state !== 'none' && check.state !== 'empty' && !work.id;
-  if (before) return olderCheck(check.state === 'empty' || check.state === 'none' ? { state: 'not-kept' } : check);
+  const before = copy?.was.check || check.state === 'not-kept' ? true : check.state !== 'none' && !work.id;
+  if (before) return olderCheck(check.state === 'none' ? { state: 'not-kept' } : check);
   // While its own list is missing nobody can say what a check would be held against.
   if (!work.needed || o.over || wire.keptAt) return;
   return (st && progressOf(st, key, { needed: true, gone, summary: false })) ?? { ...NO_REVIEW, of: o.promises + work.lines.length + 1, lines: { done: 0, of: work.lines.length, open: work.lines.map(line => ({ line, key: '', state: 'never' })) } };

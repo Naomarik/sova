@@ -201,12 +201,12 @@ test('a promise read first and changed by a shell is one row, a change and not a
   assert.deepEqual(rows.map(r => r.drafts.map(d => d.change)), [['rewritten']]);
 });
 
-test('reviewed though never recorded it is Checked; changed by a shell again, its words changed since', async () => {
+test('reviewed though never recorded it matches; changed by a shell again, its words changed since', async () => {
   const p = project();
   p.shell('claims/app/cart.md', 'Old total.', 'New total.');
   const recorded = fact(p, TOTAL, { kind: 'change' }), review = fact(p, TOTAL, { kind: 'review' });
   const [alone, both] = [chat(p.root, review), chat(p.root, [...recorded, ...review])];
-  assert.deepEqual([rowWords((await alone.rows())[0]!), rowWords((await both.rows())[0]!)], ['Checked', 'Checked']);
+  assert.deepEqual([rowWords((await alone.rows())[0]!), rowWords((await both.rows())[0]!)], ['Matches', 'Matches']);
   p.shell('claims/app/cart.md', 'New total.', 'Newer total.');
   assert.equal(rowWords((await both.rows())[0]!), 'Words changed since its check');
   assert.equal(rowWords((await alone.rows())[0]!), 'Words changed since its check');

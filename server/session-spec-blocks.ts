@@ -194,7 +194,7 @@ interface PartFrom { session: string; branch: readonly HEntry[]; clean: Clean }
 export const readKeptList = (list: KeptWork['list'], { session, branch, clean }: PartFrom): SpecPart =>
   ({ read: 'ok', part: 'agreed', blocks: agreedBlocks(list.text, session, branch).map(b => cleanBlock(b, clean)), ...(list.cut ? { cut: true } : {}) });
 /** One text of a piece of work, whole. `report` is a key this work's own reports have, or nothing is opened. */
-export function readWorkPart(work: WorkFacts, part: Exclude<SpecPartName, 'differences'>, report: string | undefined, from: PartFrom): SpecPart {
+export function readWorkPart(work: WorkFacts, part: 'agreed' | 'division' | 'check' | 'report', report: string | undefined, from: PartFrom): SpecPart {
   const { clean } = from;
   if (work.wire.source === 'kept') {
     const list = part === 'agreed' && work.copy?.list;

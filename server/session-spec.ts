@@ -7,7 +7,7 @@ import { endReviewOn } from '../pi-config/extensions/mode/end-review.ts';
 import { canonical, isWithin } from '../pi-config/extensions/worktrees/state.ts';
 import type { HEntry } from '../shared/harness';
 import type { SessionSummary } from '../shared/protocol';
-import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecCheck, SpecDraft, SpecEarlier, SpecLookupWarning, SpecMark, SpecOutcome, SpecPart, SpecPartName, SpecRead } from '../shared/session-spec';
+import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecCheck, SpecDraft, SpecEarlier, SpecLookupWarning, SpecMark, SpecPart, SpecPartName, SpecRead, SpecReviewState } from '../shared/session-spec';
 import { branchWorkers } from './insights';
 import { stateView } from './harness/state-view';
 import { savedChatMode } from './mode-state';
@@ -30,7 +30,6 @@ import { needsOf, nameWorkers, oneNamed, openPromiseQuestions, shownActors, stop
 import { object, passageReader } from './session-spec-reads';
 import { cut, draftPath, draftThere, iso, scrub, unlistedWork, type Drafted, type DraftedRow, type WorkFacts } from './session-spec-work';
 import { pendingDraftIds } from './spec-draft-capture';
-import { openSentences } from './spec-draft-rows';
 import { draftMade, keptWorks, ofDraft, trackedRoot, type KeptWork } from './spec-kept';
 import { targetOfCwd } from './targets';
 
@@ -99,6 +98,10 @@ async function checkOf(facts: Fact[], current: PromiseComparison | undefined, { 
   const check = await deps.review(review.event, code);
   return check === 'current' ? { check, review } : { check };
 }
+
+/** The same in the words of the record's reviews. */
+const olderState = ({ check, outcome }: Pick<SpecDraft, 'check' | 'outcome'>): SpecReviewState =>
+  check === 'current' ? (outcome === 'stale' || outcome === 'disagreement' ? 'differs' : 'matches') : check === 'unreadable' ? 'code-unreadable' : check === 'unknown' ? 'never' : check;
 
 type Change = Extract<SpecHistoryEvent, { kind: 'change' }>;
 /** What a landing can still prove of a change once its draft is gone: its words and baseline, when it changed words. */
@@ -257,7 +260,7 @@ function recordFact(row: Row, fact: Fact) {
   const activity: SpecActivity = { kind: event.kind, actor, draft: event.draft, at: iso(event.at) };
   if (event.kind === 'change') activity.change = event.change;
   else activity.reason = event.reason;
-  if (event.kind === 'review') activity.outcome = event.outcome;
+  if (event.kind === 'review') activity.outcome = activity.older = event.outcome;
   row.events.push(activity);
   row.facts.set(activity, fact);
 }
@@ -679,6 +682,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     return said ? { read: 'ok', part: part.part, ...cleanAll(said, cleanText) } : { read: 'not-read', why: 'the card is not in this chat' };
   }
   if (part) {
+    if (part.part === 'differing' || part.part === 'review' || part.part === 'summary') return { read: 'not-read', why: 'this work has no record' };
     const work = works.find(w => w.wire.key === part.work), from = { session, branch: own.branch, clean: cleanText };
     const before = part.part === 'agreed' ? works.flatMap(w => w.earlier ?? []).find(e => e.wire.key === part.work) : undefined;
     return before ? readKeptList(before.copy.list, from) : work ? readWorkPart(work, part.part, part.report, from)
@@ -690,32 +694,13 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     const first = group.project && await landing.first?.(group.project.root, session, group.root, draft, madeOf(group, draft)).catch(() => undefined);
     if (first) firsts.set(key('work', group.wire.key, draft), first);
   }
-  /** What the questions of a draft's card of differences on a promise come to, by its work's key: the card its block shows,
-   * and an older one that is still open. 'dropped': there are some, and every one was. */
-  let onCards: Map<string, Map<string, 'live' | 'dropped'>> | undefined;
-  const onCard = (work: string, id: string) => {
-    if (!onCards) {
-      onCards = new Map();
-      const found = differencesOf(own.branch, drafts());
-      for (const [at, card] of [...found.byWork, ...found.loose.flatMap(card => card.work ? [[card.work, card] as const] : [])]) {
-        const asked = onCards.get(at) ?? new Map<string, 'live' | 'dropped'>();
-        for (const q of card.questions) if (q.id && asked.get(q.id) !== 'live') asked.set(q.id, q.state === 'dropped' ? 'dropped' : 'live');
-        onCards.set(at, asked);
-      }
-    }
-    return onCards.get(work)?.get(id);
-  };
-  /** Whether what a review found asks for no decision: it is an optional difference, or can still become one. `text`: the
-   * promise's words. `at`: for one in the history, when it was made, epoch ms. A chat with no agreed list has none of this. */
-  const optionalFind = (group: Group, draft: string | undefined, id: string, outcome: SpecOutcome | undefined, text: string | undefined, at = Infinity): boolean => {
-    if (!works.length || (outcome !== 'stale' && outcome !== 'disagreement')) return false;
-    if (openSentences(text)) return true;
-    if (outcome === 'stale' || draft === undefined) return false;
-    const asked = onCard(key('work', group.wire.key, draft), id), work = group.works.find(w => w.draft === draft);
-    if (asked || !work || !deps.endReview()) return asked === 'live';
-    // The end check and its card are still to come: until this draft is marked done, or landed without a mark.
-    const mark = markOf(group), ended = mark && !earlierMark(mark, work.made) ? mark : firsts.get(work.wire.key);
-    return !ended || at < Date.parse(ended.at ?? '');
+  /** Whether what an older review found asks for a decision: it has no identity, so no card's question is ever about it.
+   * What was built differs waits for the mark or the landing in work whose promises have to be reviewed first. */
+  const olderAsks = (group: Group, draft: string | undefined, outcome: 'stale' | 'disagreement'): boolean => {
+    const work = outcome === 'disagreement' && draft !== undefined && deps.endReview() ? group.works.find(w => w.draft === draft) : undefined;
+    if (!work) return true;
+    const mark = markOf(group);
+    return (!!mark && !earlierMark(mark, work.made)) || firsts.has(work.wire.key);
   };
   /** An earlier work's own done mark and landing: those from before the next draft of its name was made. Of the mark only
    * where it is: answers given since can have made its line untrue. */
@@ -781,11 +766,15 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         && (reviewed.get(wire.draft) ?? -1) > (reviewed.get(undefined) ?? Infinity));
       const drafts: SpecDraft[] = [];
       let decision: Fact | undefined;
-      const asking = new Set<Fact>();
       for (const { wire: d, review, now } of answers) {
         if (d.draft === undefined && answered) continue;
-        if (optionalFind(group, d.draft, row.id, d.outcome, now)) d.optional = true;
-        else if (d.outcome === 'stale' || d.outcome === 'disagreement') asking.add((decision = review)!);
+        d.review = olderState(d);
+        if (d.outcome === 'stale' || d.outcome === 'disagreement') {
+          const asks = olderAsks(group, d.draft, d.outcome);
+          d.open = { n: 1, far: 'found', ...(asks ? { asks: true as const } : {}) };
+          if (asks) decision = review;
+          else d.optional = true;
+        }
         drafts.push(d);
         const at = d.draft === undefined ? undefined : told.get(d.draft);
         if (at) {
@@ -802,13 +791,6 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
       const shown = shownActors(group.works.length ? names : new Map(), events.map(e => e.actor));
       for (const d of [...row.drafts, ...drafts]) if (d.workers) d.workers = d.workers.map(shown);
       if (detail !== undefined) {
-        // By what each review was about, current or not: the words it was of, found among all that are known of the promise.
-        const changes = changesOf([...facts.values()]), known = [...answers.map(a => a.now), ...changes.flatMap(e => [e.after, e.before])];
-        for (const [event, fact] of facts) if (fact.event.kind === 'review' && !asking.has(fact)) {
-          const { revision, words, outcome, at } = fact.event;
-          const text = changes.find(e => e.revision === revision)?.after ?? known.find(text => wordsOnly(row.id, text) === words);
-          if (optionalFind(group, event.draft, row.id, outcome, text, at)) event.optional = true;
-        }
         for (const event of events) {
           event.actor = shown(event.actor);
           if (event.wording) event.wording = say(event.wording);

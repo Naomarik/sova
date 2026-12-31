@@ -517,12 +517,12 @@ const edited = call('c', 'edit', {});
 
 test('an answered review of the official promise stops asking once its draft is reviewed, and stays in the history', async () => {
   const path = session([edited, official('stale'), history(), review()]);
-  assert.deepEqual(await words(path), [{ words: 'Checked', workers: [], needs: [] }]);
+  assert.deepEqual(await words(path), [{ words: 'Matches', workers: [], needs: [] }]);
   const row = (await view(path, current)).groups[0]!.rows[0]!;
   const opened = await detail(path, row.key, current);
   assert.deepEqual(opened.events.filter(e => e.kind === 'review').map(e => [e.draft, e.outcome]), [[undefined, 'stale'], ['first', 'updated']]);
   assert.deepEqual(opened.drafts.map(d => d.draft), row.drafts.map(d => d.draft), 'the opened row and the closed one speak for the same drafts');
-  assert.deepEqual((await words(session([edited, official('stale'), history()])))[0]!.words, 'Decision needed', 'the change alone answers nothing');
+  assert.deepEqual((await words(session([edited, official('stale'), history()])))[0]!.words, 'Differs, Decision needed', 'the change alone answers nothing');
 });
 
 test('after that draft lands the row is Landed, whatever the landing did to the official promise', async () => {
@@ -535,20 +535,20 @@ test('after that draft lands the row is Landed, whatever the landing did to the 
 
 test('a draft whose own review asks is one item, its own', async () => {
   const path = session([edited, history(), official('stale'), call('d', 'spec_review', {}), review({ outcome: 'disagreement', callId: 'd' })]);
-  assert.deepEqual(await words(path), [{ words: 'Decision needed', workers: [], needs: [['disagreement', undefined, 'e3:0']] }]);
+  assert.deepEqual(await words(path), [{ words: 'Differs, Decision needed', workers: [], needs: [['disagreement', undefined, 'e3:0']] }]);
 });
 
 test('a later review of the official promise asks again; so does one whose draft was put back', async () => {
   assert.deepEqual(await words(session([edited, official('stale'), history(), review(), official('stale')])),
-    [{ words: 'Decision needed', workers: [], needs: [['stale', undefined, 'e0:0']] }]);
+    [{ words: 'Differs, Decision needed', workers: [], needs: [['stale', undefined, 'e0:0']] }]);
   const back = { ...comparison({ change: 'reverted' }), review: current.review };
-  assert.equal((await words(session([edited, official('stale'), history(), review()]), back))[0]!.words, 'Decision needed');
+  assert.equal((await words(session([edited, official('stale'), history(), review()]), back))[0]!.words, 'Differs, Decision needed');
 });
 
 test('a draft that never touched the promise isn’t one that put it back', async () => {
   // Words equal to the draft's own baseline read as reverted, whether or not anyone changed them.
   const same = { ...comparison({ change: 'reverted' }), review: current.review };
-  assert.deepEqual(await words(session([edited, official('stale'), review({ outcome: 'unchanged' })]), same), [{ words: 'Checked', workers: [], needs: [] }]);
+  assert.deepEqual(await words(session([edited, official('stale'), review({ outcome: 'unchanged' })]), same), [{ words: 'Matches', workers: [], needs: [] }]);
 });
 
 test('a recorded put-back still counts once the draft’s baseline is lost', async () => {
@@ -556,13 +556,13 @@ test('a recorded put-back still counts once the draft’s baseline is lost', asy
     compare: async (_: string, draft: string | undefined) => ({ revision: 'v1', files: [], title: '', after: 'old words',
       ...(draft ? { change: 'unknown' as const, status: 'unavailable' as const } : { change: 'reverted' as const, status: 'current' as const }) }) };
   const path = session([edited, official('stale'), history({ change: 'reverted', after: 'old words' }), review()]);
-  assert.deepEqual((await words(path, lost)).map(r => [r.words, r.needs.length]), [['Decision needed', 1]]);
+  assert.deepEqual((await words(path, lost)).map(r => [r.words, r.needs.length]), [['Differs, Decision needed', 1]]);
 });
 
 test('a review in one worktree answers nothing in another', async () => {
   const there = { root: join(root, 'second') };
   assert.deepEqual((await words(session([edited, official('stale'), official('stale', there), history(there), review(there)]))).map(r => [r.words, r.needs.length]),
-    [['Decision needed', 1], ['Checked', 0]]);
+    [['Differs, Decision needed', 1], ['Matches', 0]]);
 });
 
 test('between two workers the later review speaks, and only its draft’s worker is named; equal times keep the reader’s order', async () => {
@@ -571,11 +571,11 @@ test('between two workers the later review speaks, and only its draft’s worker
     const files = [worker([official('stale', { at: staleAt })]), worker([history({ at: updatedAt }), review({ at: updatedAt })])];
     return (await words(session((draftFirst ? files.reverse() : files).map(ref))))[0]!;
   };
-  assert.deepEqual(await run(1000, 2000), { words: 'Checked', workers: ['Worker 2'], needs: [] });
-  assert.equal((await run(3000, 2000)).words, 'Decision needed');
+  assert.deepEqual(await run(1000, 2000), { words: 'Matches', workers: ['Worker 2'], needs: [] });
+  assert.equal((await run(3000, 2000)).words, 'Differs, Decision needed');
   // The history lists the first worker's review first when both have one time: that same order decides.
-  assert.equal((await run(2000, 2000)).words, 'Checked');
-  assert.equal((await run(2000, 2000, true)).words, 'Decision needed');
+  assert.equal((await run(2000, 2000)).words, 'Matches');
+  assert.equal((await run(2000, 2000, true)).words, 'Differs, Decision needed');
 });
 
 test('a question about a promise takes over its review, which comes back when the question closes', async () => {

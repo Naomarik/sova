@@ -64,7 +64,7 @@ test("one file's own hash is its content's alone: null when it isn't there, refu
   chmodSync(p.at("unreadable.ts"), 0);
   const one = new ReviewedCode();
   assert.deepEqual([await one.file(p.root, "a.ts"), await one.file(p.root, "src/b.ts"), await one.file(p.root, "gone/x.ts")], [sha("a"), sha("b"), null]);
-  for (const file of ["link.ts", "unreadable.ts", "src", "../x", "/a.ts", "", ".git/config", "a.ts/x"]) await assert.rejects(one.file(p.root, file), undefined, file);
+  for (const file of ["link.ts", "unreadable.ts", "src", "../x", "/a.ts", "", ".git/config", "a.ts/x"]) await assert.rejects(one.file(p.root, file), /not safe|EACCES|ENOTDIR/, file);
   await settled();
   chmodSync(p.at("a.ts"), 0o755);
   assert.equal(await new ReviewedCode().file(p.root, "a.ts"), sha("a"), "its mode says nothing");

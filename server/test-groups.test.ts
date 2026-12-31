@@ -218,7 +218,7 @@ describe("what a landing runs", () => {
       "src/components/SessionSpec.tsx", "src/components/SessionSpecWork.tsx", "src/session-spec.css", "src/lib/spec-work.ts", "src/lib/spec-prose.ts", "src/lib/spec-table.ts",
       "src/components/AlignDocCard.tsx", "src/lib/jump.ts", "src/lib/general-draft.ts", // beside it
       "src/lib/waiting.ts", "server/sessions-index.ts", "server/attention.ts", "server/docs-preview.ts", // what says a chat waits, and the try of its drafts
-      "server/spec-kept.ts", "server/spec-draft-rows.ts", "server/spec-tools.ts", "server/harness/state-kinds.ts", // kept with the chat
+      "server/spec-kept.ts", "migrations/spec-kept-copies/index.ts", "server/spec-work/store.ts", "shared/spec-ledger.ts", "server/spec-draft-rows.ts", "server/spec-tools.ts", "server/harness/state-kinds.ts", // kept with the chat and with the work
       "server/align-state.ts", "pi-config/extensions/mode/align.ts", "pi-config/extensions/mode/end-review.ts", "server/end-review.ts", // the card, End review
       "pi-config/extensions/spec/core/agreed.mjs", "pi-config/extensions/spec/core/sova-spec-draft.mjs", "pi-config/extensions/subagents/agreed-handout.ts", "server/reports.ts", // the list and the reports
       "pi-config/extensions/worktrees/index.ts", "server/merge-readiness.ts", "server/ready-to-land.ts", "server/worktrees-state.ts", // the mark and the row

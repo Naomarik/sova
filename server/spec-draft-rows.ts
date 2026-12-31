@@ -1,10 +1,8 @@
 // Which promises a draft changes from its base, read from the draft itself: whoever changed them and however, a shell
-// script included, where the chat's record knows only its own recorded edits. For the Spec tab's rows and, in the chat's
-// own process, for what the chat keeps of them (§app.subagents-pane/spec-tab-work, §app.subagents-pane/spec-tab-kept).
-// Node builtins, the comparison and the spec core only: a chat process loads it. Reads only.
+// script included, where the chat's record knows only its own recorded edits. For the Spec tab's rows
+// (§app.subagents-pane/spec-tab-work). Reads only.
 import { changedPromises } from "../pi-config/extensions/spec/core/agreed.mjs";
 import { ROOT_FILE } from "../pi-config/extensions/spec/core/layout.mjs";
-import { hasOpenDifference } from "../pi-config/extensions/spec/core/open-difference.mjs";
 import { join } from "node:path";
 import { compareVersion, specFile, wordsPin, type SpecMemo } from "./spec-comparison";
 
@@ -30,9 +28,6 @@ export interface DraftRows {
   /** What couldn't be read: the promises in it may be missing above, and none of them counts as unchanged. */
   problems: { file: string; why: string }[];
 }
-
-/** How many times a promise's words carry the fixed sentence for a difference that isn't settled: once for each. */
-export const openSentences = (words = ""): number => words.split(/(?<=this\s+is\s+not\s+settled\s+yet\.)/).filter(hasOpenDifference).length;
 
 /**
  * The files of base/ and spec/ are compared byte by byte, so an edit that keeps a file's size is found, and only those

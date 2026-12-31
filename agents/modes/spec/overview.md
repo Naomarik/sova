@@ -59,7 +59,7 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   machine, when a landing touches `spec/core/`, `spec/tests/replay/` or `mode/spec-guard.ts`. Without `SOVA_SPEC_REPLAY=1` every test in it skips.
 - **What Sova imports.** `server/spec-drafts-state.ts` imports `core/official.mjs` (types in `official.d.mts`), the
   one rule for whether a draft is official, and through it `sova-spec.mjs`. `server/merge-readiness.ts`,
-  `server/spec-kept.ts`, `server/spec-draft-rows.ts` (which promises a draft changes, for the Spec tab and the kept copy)
+  `server/spec-draft-rows.ts` (which promises a draft changes, for the Spec tab)
   and the Spec tab's readers (`server/session-spec-work.ts`, `server/session-spec-blocks.ts`)
   import `core/agreed.mjs` (types in `agreed.d.mts`). All stay free of work at import. An edit to one can break
   Sova's typecheck, readiness or Spec tab: run `pnpm run typecheck` and `pnpm test` too.

@@ -1,5 +1,5 @@
 // One draft name used twice in one folder, by two chats or by one, as the Spec tab shows it: whose list it is, from the
-// draft there now or from the chat's copy (§app.subagents-pane/spec-tab-agreed, -kept). The saving half: spec-kept.test.ts.
+// draft there now or from the chat's copy (§app.subagents-pane/spec-tab-agreed, -kept). Such copies are from before a work had a record: session-spec-recorded.test.ts has the tab over records.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -13,9 +13,9 @@ const root = scratchRoot('session-spec-reused-');
 after(() => rmSync(root, { recursive: true, force: true }));
 process.env.PI_CODING_AGENT_DIR = join(root, 'agent');
 const { liveSessionSpec, readSessionSpec } = await import('./session-spec');
-const { KeptLists } = await import('./spec-kept');
+const { copiesToSave } = await import('./spec-kept-copies.test.helper');
 const { stateView } = await import('./harness/state-view');
-const { SPEC_HISTORY, WORKTREES } = await import('./harness/state-kinds');
+const { SPEC_HISTORY, SPEC_KEPT, WORKTREES } = await import('./harness/state-kinds');
 const { store } = await import('./spec-work/works');
 
 const HERE = '019a0000-0000-7000-8000-00000000abcd', OTHER = '019a0000-0000-7000-8000-00000000beef', P = '§app.page/export', Q = '§app.page/print', T0 = Date.UTC(2026, 11, 1, 9);
@@ -24,7 +24,7 @@ const list = (chat: string, words: string) => `Replies are message ids in chat $
 const MANIFEST = '{"formatVersion":2,"claimsRoot":"claims"}\n', RECORDS = JSON.stringify({ [P]: { kind: 'behavior' }, [Q]: { kind: 'behavior' } });
 const claims = (exports: string, prints: string) => `# §app/page — Pages\n\n## ${P} — Export\n\n${exports}\n\n## ${Q} — Print\n\n${prints}\n`;
 let n = 0;
-/** One chat over a real folder: its record, its own saving at a turn's end, and what its tab says. */
+/** One chat over a real folder: its record, what such a chat saved at a turn's end before there were records, and what its tab says. */
 function chat(trees?: string[]) {
   const cwd = join(root, `p${++n}`), entries: { customType: string; data: unknown }[] = [];
   mkdirSync(cwd);
@@ -33,7 +33,7 @@ function chat(trees?: string[]) {
   const add = (customType: string, data: unknown) => { entries.push({ customType, data }); };
   if (trees) add(WORKTREES.type, { version: 1, trees: trees.map(path => ({ path, branch: 'feat/x', base: 'a'.repeat(40), status: 'active', session: HERE, how: 'created', at: 1 })) });
   const deps = { ...liveSessionSpec, listSessions: async () => [], projects: () => [{ id: 'p', root: cwd, name: 'Shop' }], titles: async () => new Map<string, string>(), endReview: () => true } as typeof liveSessionSpec;
-  const lists = new KeptLists(), extra: object[] = [];
+  const extra: object[] = [];
   const written = () => {
     const calls = entries.map((_, i) => ({ type: 'toolCall', id: `c${i}`, name: 'edit', arguments: {} }));
     const lines = [{ type: 'message', message: { role: 'assistant', content: calls } }, ...extra, ...entries.map(e => ({ type: 'custom', ...e }))];
@@ -74,7 +74,7 @@ function chat(trees?: string[]) {
     touch(at: number, where = cwd) { add(SPEC_HISTORY.type, { kind: 'change', id: P, root: where, title: 'Export', callId: `c${entries.length}`, draft: 'views', at, revision: `v${at}`, change: 'rewritten', before: 'Old.', after: 'New.' }); },
     turnEnds() {
       const state = stateView(entries.map((e, i): HEntry => ({ id: `s${i}`, parentId: null, kind: 'state', key: e.customType, data: e.data }) as HEntry));
-      lists.check({ sessionId: HERE, cwd, state: () => state } as never, { append: (kind: { type: string }, data: unknown) => { add(kind.type, structuredClone(data)); return ''; } } as never, true);
+      for (const copy of copiesToSave({ session: HERE, cwd, state })) add(SPEC_KEPT.type, copy);
     },
     /** Each block's source and its list's words, opened as the page opens it. */
     async tab() {

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 import { endReviewOn } from '../pi-config/extensions/mode/end-review.ts';
+import { keptWorks } from '../migrations/spec-kept-copies/index';
 import { canonical, isWithin, type TrackedWorktree } from '../pi-config/extensions/worktrees/state.ts';
 import type { HEntry } from '../shared/harness';
 import type { SessionSummary } from '../shared/protocol';
@@ -33,7 +34,7 @@ import { asksUser, type ChatSide, countResults, differenceNeed, type Differing, 
 import { cut, draftPath, draftThere, iso, namedFirst, scrub, unlistedWork, type Drafted, type DraftedRow, type WorkFacts, type WorkRecord } from './session-spec-work';
 import { type CardPlace, copiesWith, joined, liveRecords, olderSignOff, placeCards, recordEvents, recordOf, revisionOf } from './session-spec-works';
 import { pendingDraftIds } from './spec-draft-capture';
-import { draftIdentity, draftMade, keptWorks, ofDraft, trackedRoot, type WorkCopy } from './spec-kept';
+import { draftIdentity, draftMade, ofDraft, trackedRoot, type WorkCopy } from './spec-kept';
 import { targetOfCwd } from './targets';
 
 type Project = { id: string; name: string; root: string };

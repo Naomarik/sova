@@ -5,7 +5,6 @@ import { toolStateWriter } from "./harness/pi/state";
 import { toolCtx, toPiTool } from "./harness/pi/tools";
 import { specCodingTool } from "./spec-coding-tool";
 import { DraftCapture } from "./spec-draft-capture";
-import { KeptLists } from "./spec-kept";
 
 /** The spec look-up of a chat (`worker` false) or a worker, and the review tool where the server declared it (`review`,
  * its declaration as this process registers it: the call runs in the server, which knows the caller by the link).
@@ -27,13 +26,7 @@ export function specToolExtension(o: { worker?: boolean; review?: ToolSpec; putC
       });
       const capture = new DraftCapture();
       pi.on("tool_call", async (event, ctx) => { await capture.start(event, toolCtx(ctx)); });
-      // A chat's own agreed lists, saved as they change, and at a turn's end the promises their drafts change; a worker's record keeps none (§app.subagents-pane/spec-tab-kept).
-      const kept = o.worker ? undefined : new KeptLists();
-      pi.on("tool_result", async (event, ctx) => {
-        capture.finish(event, writer, ctx.signal);
-        kept?.check(toolCtx(ctx), writer);
-      });
-      if (kept) pi.on("turn_end", async (_event, ctx) => kept.check(toolCtx(ctx), writer, true));
+      pi.on("tool_result", async (event, ctx) => { capture.finish(event, writer, ctx.signal); });
       pi.on("tool_execution_end", async (event) => { capture.close(event.toolCallId); });
     },
   };

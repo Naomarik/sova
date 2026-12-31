@@ -359,6 +359,9 @@ export const GROUPS = [
       "server/docs-preview.ts",
       // What a chat records and keeps for it.
       "server/spec-kept.ts",
+      "migrations/spec-kept-copies/*.ts",
+      "server/spec-work/*.ts",
+      "shared/spec-ledger.ts",
       "server/spec-draft-rows.ts",
       "server/spec-tools.ts",
       "server/spec-history.ts",

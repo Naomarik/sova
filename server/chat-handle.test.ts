@@ -326,7 +326,7 @@ test("transport_setup is served to a Transport agent's chat only, and its run pu
   setTransportSetupRun(null);
 });
 
-test("an ordinary chat is served its offer tool last, from its snapshot; a chat without offers or a special kind is served exactly what it was", async () => {
+test("an ordinary chat is served its offer tool last, from its snapshot, and every ordinary one the review tool; a special kind gets neither", async () => {
   const { servedToolsForChat } = await import("./chat-handle");
   const project = join(agentDir, "offers-project");
   mkdirSync(join(project, ".sova"), { recursive: true });
@@ -338,21 +338,22 @@ test("an ordinary chat is served its offer tool last, from its snapshot; a chat 
     return canonicalPath(path);
   };
   const names = (decls: { name: string }[]) => decls.map((d) => d.name);
-  // No offers file: what servedToolsFor serves (a new chat: Search and Read too), and nothing more.
+  // No offers file: what servedToolsFor serves (a new chat: Search and Read too) and the review tool, and nothing more.
   const plain = at("01a0-offers-plain", cwd);
-  assert.deepEqual(names(await servedToolsForChat(plain, "01a0-offers-plain", () => undefined, null)), names(servedToolsFor(plain, "01a0-offers-plain", () => undefined, false, true, true)));
+  assert.deepEqual(names(await servedToolsForChat(plain, "01a0-offers-plain", () => undefined, null)), [...names(servedToolsFor(plain, "01a0-offers-plain", () => undefined, false, true, true)), "spec_review"]);
   write(["alpha"]);
   const withOffers = at("01a0-offers-yes", project);
   const decls = await servedToolsForChat(withOffers, "01a0-offers-yes", () => undefined, null);
   assert.equal(decls.at(-1)!.name, "offer", "last, after every tool a chat had before");
-  assert.deepEqual(names(decls).slice(0, -1), names(servedToolsFor(withOffers, "01a0-offers-yes", () => undefined, false, true, true)));
+  assert.deepEqual(names(decls).slice(0, -1), [...names(servedToolsFor(withOffers, "01a0-offers-yes", () => undefined, false, true, true)), "spec_review"]);
   // Its reopen reads the snapshot, whatever the file says now.
   write(["alpha", "charlie"]);
   const again = await servedToolsForChat(withOffers, "01a0-offers-yes", () => undefined, null);
   assert.deepEqual(JSON.stringify(again.at(-1)), JSON.stringify(decls.at(-1)), "the declaration is byte-identical");
   // A special chat (the Overseer, a project overseer) never gets it; a powers profile's chat does.
   const special = at("01a0-offers-special", project);
-  assert.ok(!names(await servedToolsForChat(special, "01a0-offers-special", () => undefined, "overseer")).includes("offer"));
+  const specials = names(await servedToolsForChat(special, "01a0-offers-special", () => undefined, "overseer"));
+  assert.ok(!specials.includes("offer") && !specials.includes("spec_review"));
   const powers = at("01a0-offers-powers", project);
   assert.ok(names(await servedToolsForChat(powers, "01a0-offers-powers", () => undefined, "powers")).includes("offer"));
 });

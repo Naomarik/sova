@@ -64,6 +64,8 @@ export interface TeamMemberInput {
 	kindRouted?: boolean;
 	/** Set by the manager only (never a tool argument): a standing role from team defaults. */
 	duty?: MemberDuty;
+	/** In a review team: the last reviewer. */
+	last?: boolean;
 	/** Set by the manager only: the role this member succeeds (team_succeed). */
 	successorOf?: string;
 	/** Set by the manager only: the assignment the coordinator sees for this member (default: prompt). */
@@ -115,7 +117,7 @@ export interface PersistedMember {
 	readOnly?: true;
 }
 export type TeamEntryData =
-	| { version: 1; op: "create"; team: { id: string; name: string; objective: string; createdAt: number; briefing?: TeamBriefing; agreed?: string[] }; members: PersistedMember[] }
+	| { version: 1; op: "create"; team: { id: string; name: string; objective: string; createdAt: number; briefing?: TeamBriefing; agreed?: string[]; review?: string }; members: PersistedMember[] }
 	| { version: 1; op: "add"; teamId: string; members: PersistedMember[] }
 	/** The member no longer holds a seat; its role stays reserved. */
 	| { version: 1; op: "eject"; teamId: string; workerId: string; at: number };
@@ -236,6 +238,8 @@ export interface TeamCoordination {
 	briefing?: TeamBriefing;
 	/** The drafts whose agreed list the team builds from, settled at its creation: its coordinator divides the work, whatever the briefing mode. */
 	agreed?: string[];
+	/** The finished draft the team reviews, settled at its creation. */
+	review?: string;
 }
 export interface TeamAction {
 	seq: number;
@@ -719,12 +723,12 @@ export function decodeTeamEntry(data: unknown): TeamEntryData | undefined {
 	const valid = members as PersistedMember[];
 	if (new Set(valid.map((m) => labelKey(m.role))).size !== valid.length) return undefined;
 	if (data.op === "create" && isRecord(data.team)) {
-		const { id, name, objective, createdAt, briefing, agreed } = data.team;
+		const { id, name, objective, createdAt, briefing, agreed, review } = data.team;
 		const drafts = Array.isArray(agreed) ? agreed.filter((d): d is string => typeof d === "string" && d !== "") : [];
 		const mode = briefing === "all" || briefing === "one" ? briefing : undefined;
 		if (typeof id !== "string" || !TEAM_ID.test(id) || typeof createdAt !== "number" || !Number.isFinite(createdAt)) return undefined;
 		try {
-			return { version: 1, op: "create", team: { id, name: checkLabel("name", name), objective: checkObjective(objective), createdAt, ...(mode ? { briefing: mode } : {}), ...(drafts.length ? { agreed: drafts } : {}) }, members: valid };
+			return { version: 1, op: "create", team: { id, name: checkLabel("name", name), objective: checkObjective(objective), createdAt, ...(mode ? { briefing: mode } : {}), ...(drafts.length ? { agreed: drafts } : {}), ...(typeof review === "string" && review ? { review } : {}) }, members: valid };
 		} catch {
 			return undefined;
 		}
@@ -801,6 +805,8 @@ export interface PreparedMember {
 	brief?: string;
 	/** Created with its role and no task (§app.teams/briefing): nothing has been asked of it yet. */
 	unbriefed?: true;
+	/** In a review team: the last reviewer. */
+	last?: true;
 	chatTask?: string;
 	readOnly?: true;
 	spec: ComposedMemberSpec;
@@ -855,7 +861,7 @@ function prepared(
 		}),
 		...(m.duty ? { duty: m.duty } : {}), ...(m.successorOf ? { successorOf: m.successorOf } : {}),
 		...(m.successorOfId ? { successorOfId: m.successorOfId } : {}),
-		...(m.input.kind && !m.duty ? { kind: m.input.kind } : {}),
+		...(m.input.kind && !m.duty ? { kind: m.input.kind } : {}), ...(m.input.last ? { last: true as const } : {}),
 		...(m.unbriefed ? { unbriefed: true as const } : {}),
 		...(m.input.chatTask ? { chatTask: m.input.chatTask } : {}),
 		...(m.input.readOnly ? { readOnly: true as const } : {}),
@@ -992,10 +998,10 @@ export class TeamStore {
 		for (const entry of teamEntries(branch)) {
 			if (entry.op === "create") {
 				if (byId.has(entry.team.id) || liveIds.has(entry.team.id)) continue;
-				const { briefing, agreed, ...recorded } = entry.team;
+				const { briefing, agreed, review, ...recorded } = entry.team;
 				const team: TeamRecord = {
 					...recorded, origin: "history", members: [], actions: [],
-					...(briefing ? { coordination: { handoffDir: this.handoffDir(entry.team.id), briefing, ...(agreed ? { agreed } : {}) } } : {}),
+					...(briefing ? { coordination: { handoffDir: this.handoffDir(entry.team.id), briefing, ...(agreed ? { agreed } : {}), ...(review ? { review } : {}) } } : {}),
 				};
 				byId.set(team.id, team);
 				restored.push(team);
@@ -1091,7 +1097,7 @@ export class TeamStore {
 	}
 
 	/** Validate and reserve a new team. Call release() in finally, whether or not it committed. */
-	prepareCreate(input: { name: string; objective: string; defaults?: TeamDefaults; members: TeamMemberInput[]; coordination: { defaults: TeamDefaultsFile }; briefing?: TeamBriefing; agreed?: readonly string[] }): PreparedCreate {
+	prepareCreate(input: { name: string; objective: string; defaults?: TeamDefaults; members: TeamMemberInput[]; coordination: { defaults: TeamDefaultsFile }; briefing?: TeamBriefing; agreed?: readonly string[]; review?: string }): PreparedCreate {
 		const name = checkLabel("name", input.name);
 		if (TEAM_ID.test(name)) throw new Error(`Team name ${name} looks like a team ID; choose a descriptive name.`);
 		const objective = checkObjective(input.objective);
@@ -1109,7 +1115,7 @@ export class TeamStore {
 		if (coordinators.length !== 1) throw new Error("A team needs exactly one coordinator.");
 		const teamId = `team_${String(++this.counter).padStart(2, "0")}`;
 		const team = { id: teamId, name, objective };
-		const coordination: TeamCoordination = { handoffDir: this.handoffDir(teamId), briefing, ...(input.agreed?.length ? { agreed: [...input.agreed] } : {}) };
+		const coordination: TeamCoordination = { handoffDir: this.handoffDir(teamId), briefing, ...(input.agreed?.length ? { agreed: [...input.agreed] } : {}), ...(input.review ? { review: input.review } : {}) };
 		const header = coordinationHeader({ ...coordination, defaults: input.coordination.defaults }, coordinators[0]!.role, briefing, coordination.agreed !== undefined);
 		const members = checked.map((m): PreparedMember => {
 			const tooling = memberTooling(memberBackend(m.input, input.defaults));
@@ -1192,7 +1198,7 @@ export class TeamStore {
 		const briefing = prepared.coordination.briefing;
 		return {
 			version: 1, op: "create",
-			team: { id: prepared.teamId, name: prepared.name, objective: prepared.objective, createdAt, ...(briefing && briefing !== "off" ? { briefing } : {}), ...(prepared.coordination.agreed ? { agreed: [...prepared.coordination.agreed] } : {}) },
+			team: { id: prepared.teamId, name: prepared.name, objective: prepared.objective, createdAt, ...(briefing && briefing !== "off" ? { briefing } : {}), ...(prepared.coordination.agreed ? { agreed: [...prepared.coordination.agreed] } : {}), ...(prepared.coordination.review ? { review: prepared.coordination.review } : {}) },
 			members,
 		};
 	}

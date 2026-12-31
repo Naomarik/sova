@@ -57,6 +57,19 @@ export interface WorkerSpec {
 	    without, which this worker does without too, with nothing of its folder loaded. Stamped by Sova's worker host
 	    from the parent chat, never taken from the request; absent = an ordinary parent. */
 	check?: { remove: string[] };
+	/** From the request: the review it is started for (Sova's server makes its seat, and refuses the start with why). */
+	review?: WorkerReview;
+	/** From the request: the worker of the same parent it takes over from. */
+	succeeds?: string;
+	/** Whether its chat had Spec on when it was started or resumed, its seat in a review (opaque here) and the sessions
+	    it took over from. Stamped by Sova's server on its record before its process starts, never taken from the request. */
+	served?: { spec: boolean; seat?: unknown; took?: string[] };
+}
+/** The review of a finished draft a worker is started for, and its part in it. `root`: the folder that holds the draft. */
+export interface WorkerReview {
+	draft: string;
+	root?: string;
+	duty: "alone" | "reviewer" | "last" | "coordinator";
 }
 
 /** How its session file comes to be, before the chat opens it. */

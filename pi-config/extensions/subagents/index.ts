@@ -125,6 +125,9 @@ import { CLAUDE_CODE_BACKEND, PROVIDER as CLAUDE_CLI_PROVIDER, claudeOnPi, conti
 import { readConnectedAccounts } from "./builtin-profiles.ts";
 import { workerSpecBrief, writesCode } from "./spec-brief.ts";
 import { draftsFor, handedLine, specRootOf, startHandout, steerHandout, type Handed } from "./agreed-handout.ts";
+import { reviewCoordinatorTask, reviewerLine, reviewTeamLine } from "./review-brief.ts";
+import { checkReviewMembers, REVIEW_KIND, reviewDuty, reviewRoot, withoutEditing } from "./review-start.ts";
+import type { WorkerReview } from "./worker-host.ts";
 import { AGREED_STATE_ENV, readAgreedState, writeAgreedState } from "../mode/agreed-watch.ts";
 import { usageOut } from "../provider-limits/usage-out.ts";
 import { PROJECT_TOOLS_FILE_ENV, PROJECT_TOOLS_WORKER_SLOT, writeWorkerToolsFile } from "../mode/project-tools.ts";
@@ -162,6 +165,7 @@ const AgentSpec = Type.Object(
 	{
 		prompt: Type.String({ minLength: 1, description: "Self-contained task; parent conversation is not copied." }),
 		name: Type.Optional(Nonempty),
+		review: Type.Optional(Type.String({ minLength: 1, description: "Start it as the reviewer of this finished draft (its name). It takes its work from Sova and gets no tool that edits; its cwd must be in the folder that holds the draft. Needs Spec on." })),
 		backend: Type.Optional(Type.String({ minLength: 1, description: "Worker backend; default pi. claude-code runs a Claude model (Sova's Claude catalog) on Sova's tools, as a pi worker on the Claude Code provider." })),
 		backendOptions: Type.Optional(Type.Record(Type.String(), Type.Unknown(), { description: "Backend-specific options. claude-code: permissionMode bypassPermissions/dontAsk (no change) or plan (read-only tools); nothing else." })),
 		count: Type.Optional(Count),
@@ -236,6 +240,7 @@ const TeamMemberSpec = Type.Object(
 				description: `The member's work kind: ${DELEGATE_PROFILES.map((id) => `${id} (${DELEGATE_PROFILE_INFO[id].label}: ${DELEGATE_PROFILE_INFO[id].description})`).join("; ")}. Sova runs it on that kind's model and effort from this chat's subagent profile (its fallback when that can't run). Name one for every member; a model given for it wins.`,
 			}),
 		),
+		last: Type.Optional(Type.Boolean({ description: "Only in a review team (review), on exactly one member: the last reviewer." })),
 	},
 	// Not closed: checkTeamKeys refuses an unknown setting in Sova's own words.
 );
@@ -312,6 +317,7 @@ export function checkTeamKeys(members: unknown, defaults?: unknown, roleOnly = f
 			throw new Error(`${where}: extensions must be a list of extension sources, e.g. ["./my-extension.ts"].`);
 		if (member.kind !== undefined && !readKind(member.kind))
 			throw new Error(`${where}: kind must be one of ${KIND_LIST} (got ${JSON.stringify(member.kind)}).`);
+		if (member.last !== undefined && typeof member.last !== "boolean") throw new Error(`${where}: last must be true or left out.`);
 	});
 	const read = list.map((member) => {
 		const m = member as Record<string, unknown>;
@@ -341,14 +347,15 @@ export function refuseUnrouted(members: readonly Record<string, unknown>[], defa
 }
 /** How much of the chat's tasks one inbox item carries to a coordinator (an item's body is cut at 8,000). */
 const CHAT_TASK_ITEM_CHARS = 7500;
-const TEAM_CREATE_KEYS = ["name", "objective", "defaults", "members"] as const;
+const TEAM_CREATE_KEYS = ["name", "objective", "review", "defaults", "members"] as const;
+const TEAM_OPTIONAL_KEYS: ReadonlySet<string> = new Set(["review", "defaults", "members"]);
 const TEAM_ADD_KEYS = ["team", "members"] as const;
 /** team_create's and team_add's arguments as read: members from a JSON string, then checkTeamKeys. */
 export function readTeamArgs(args: unknown, top: readonly string[], roleOnly = false): unknown {
 	if (!isPlainObject(args)) return args;
 	const extra = Object.keys(args).find((key) => !top.includes(key));
 	if (extra) throw new Error(TEAM_MEMBER_KEYS.has(extra) ? `${extra} is a member setting: put it inside each member that needs it.` : `Unknown argument "${extra}"; this tool takes ${top.join(", ")}.`);
-	const missing = top.filter((key) => key !== "defaults" && key !== "members" && args[key] === undefined);
+	const missing = top.filter((key) => !TEAM_OPTIONAL_KEYS.has(key) && args[key] === undefined);
 	if (missing.length) throw new Error(`Missing ${missing.join(" and ")}: give ${missing.length > 1 ? "them" : "it"} explicitly; Sova never makes ${missing.length > 1 ? "them" : "it"} up.`);
 	const members = checkTeamKeys(args.members, args.defaults, roleOnly);
 	return members === args.members ? args : { ...args, members };
@@ -356,7 +363,7 @@ export function readTeamArgs(args: unknown, top: readonly string[], roleOnly = f
 /** agent_spawn's settings that may sit beside agents and apply to every agent that leaves them out. */
 const SHARED_SPAWN_KEYS = ["backend", "model", "effort", "cwd", "wake", "tools", "mcpServers", "systemPrompt", "backendOptions", "extensions", "useWorktreeConfig"] as const;
 /** Settings that stay per agent: refused beside agents. */
-const PER_AGENT_KEYS = ["name", "count", "fork", "agentType"] as const;
+const PER_AGENT_KEYS = ["name", "count", "fork", "agentType", "review"] as const;
 const SPAWN_TOP_KEYS = new Set([...AGENT_KEYS, "agents", "groupLabel"]);
 /** Order-insensitive deep equality for JSON-like values. */
 const sameValue = (a: unknown, b: unknown): boolean => {
@@ -647,7 +654,7 @@ interface BatchRequest {
 	specs: Spec[];
 	groupLabel?: string;
 	/** Team membership per spec (same order); every member gets an identity and mailbox, and the member tools where its backend can load them (memberTooling). */
-	team?: { teamId: string; teamName: string; members: TeamIdentity[]; /** It builds from an agreed list: the drafts, and at its creation its members' work trees (later the coordinator's own record has them). */ agreed?: { drafts: readonly string[]; roots?: readonly string[] } };
+	team?: { teamId: string; teamName: string; members: TeamIdentity[]; /** It builds from an agreed list: the drafts, and at its creation its members' work trees (later the coordinator's own record has them). */ agreed?: { drafts: readonly string[]; roots?: readonly string[] }; /** It reviews this finished draft; at its creation also the folder that holds it. */ review?: { draft: string; root?: string } };
 	/**
 	 * Runs after every factory returned and before the batch is published. Throwing
 	 * rolls the whole batch back exactly like a factory failure.
@@ -703,7 +710,7 @@ export function runningLimitRefusal(need: RunningNeed, total: number, liveNow: r
 	].join(" ");
 }
 /** What a member's identity carries beyond its team (mailbox.ts MemberContext). */
-interface TeamIdentity { role: string; orchestrator: boolean; duty?: MemberDuty; coordinated?: boolean; successorOf?: string; /** Created with its role and no task: the host starts no process (§app.teams/briefing). */ unbriefed?: true }
+interface TeamIdentity { role: string; orchestrator: boolean; duty?: MemberDuty; /** A review team's last reviewer. */ last?: true; coordinated?: boolean; successorOf?: string; /** Created with its role and no task: the host starts no process (§app.teams/briefing). */ unbriefed?: true }
 /** @internal Test seams for the member mailbox. */
 export interface SubagentsOptions {
 	mailboxRoot?: string;
@@ -1699,6 +1706,10 @@ export function registerSubagents(
 			const denied = spec.model !== undefined ? policyOutcome(policy, CLAUDE_CODE_BACKEND, claudeBareId(spec.model)) : backendOutcome(policy, CLAUDE_CODE_BACKEND);
 			if (denied) throw new Error(spawnRefusal(denied));
 			return claudeOnPi(spec);
+		}).map((spec, index) => {
+			// Nobody who reviews edits: its built-ins are named here, so a resume and a successor keep them.
+			const reviews = request.team ? request.team.review !== undefined && request.team.members[index]?.duty !== "monitor" : spec.review !== undefined;
+			return reviews ? { ...spec, tools: withoutEditing(spec.tools ?? pi.getActiveTools().filter((name) => BUILTIN_TOOLS.has(name))) } : spec;
 		});
 		// A parent Sova holds to limits: what it may not ask for is refused before any of it is read or resolved.
 		for (const spec of request.specs.map(withoutRetiredWeb)) {
@@ -1818,6 +1829,17 @@ export function registerSubagents(
 				const outside = worktreeCwdRefusal({ sessionCwd: ctx.cwd, cwd, set: worktreeSet });
 				if (outside) throw new Error(outside);
 			}
+			// Started for a review: which draft, where, and its part. One resumed or taking over has its seat on its record already.
+			const reviews = request.team ? request.team.review?.draft : spec.review;
+			const part = reviews === undefined ? undefined : reviewDuty(member);
+			let review: WorkerReview | undefined;
+			if (reviews !== undefined && part !== undefined && !request.resume && request.succeeds === undefined) {
+				const who = spec.name ?? "This worker";
+				if (remote) throw new Error(`${who} can't review: this session runs on a remote target.`);
+				if (!specOn) throw new Error(`${who} can't review: Spec is off in this chat.`);
+				if (spec.fork || spec.useWorktreeConfig) throw new Error(`${who} can't review with ${spec.fork ? "fork" : "useWorktreeConfig"}: a reviewer starts fresh, as Sova starts every other worker.`);
+				review = { draft: reviews, root: (part === "coordinator" ? request.team?.review?.root : undefined) ?? reviewRoot(cwd, reviews, who), duty: part };
+			}
 			// What a remote session's pi worker carries: the remote extension with the flag.
 			const flags = remote ? { target: remote.target, ...(remote.channelOff ? { "no-channel": true as const } : {}) } : undefined;
 			if (backendId !== "pi") {
@@ -1843,7 +1865,7 @@ export function registerSubagents(
 				return { spec, cwd, model: spec.model, tools: spec.tools, systemPrompt: spec.systemPrompt, mcp,
 					extensions: undefined, forkSession: undefined, backend, prepared, flags: undefined,
 					givenModes: modePrompt ? givenModesOf(modes!) : [], plan: planGiven, landed: false, projectToolsFile: undefined,
-					agreedRoot: specInPrompt ? specRootOf(cwd) : undefined, getsAgreed: specInPrompt };
+					agreedRoot: specInPrompt ? specRootOf(cwd) : undefined, getsAgreed: specInPrompt, review, part };
 			}
 			if (spec.backendOptions !== undefined) throw new Error("backendOptions are not supported by the pi backend.");
 			const definition = spec.agentType !== undefined ? loadDefinition(spec.agentType) : undefined;
@@ -1879,7 +1901,7 @@ export function registerSubagents(
 			const treeConfig = spec.useWorktreeConfig && tree ? worktreeConfig(tree.path, cwd, !!workerHost?.current()) : undefined;
 			// Spec on: a code-writing worker gets the brief (below) and the census hook; a worktree-config worker
 			// has them from its mode slot, and a remote one runs its tools elsewhere.
-			const specWorker = specOn && !remote && !treeConfig && writesCode(tools);
+			const specWorker = specOn && !remote && !treeConfig && !part && writesCode(tools);
 			// Its project modes' tools (PROJECT_TOOLS_WORKER_EXTENSION): the parent's copies, for a worker that has bash. One
 			// without gets no tools, only the copies that name an owner, so it hears when that owner takes the mode away.
 			const projectCopies = remote || treeConfig ? [] : tools.includes("bash") ? (modes?.projectModes ?? []) : (modes?.projectModes ?? []).filter((copy) => copy.owner).map((copy) => ({ ...copy, tools: [] }));
@@ -1917,11 +1939,13 @@ export function registerSubagents(
 				// The plan it started from, when the chat handed it one (§chat.alignment/worker-handoff).
 				plan: planGiven,
 				// Its census (spec-worker.ts, or a tree-config worker's mode slot) writes what landed.
-				landed: specOn && !remote && writesCode(tools) && (!treeConfig || !!treeConfig.modeExtension),
+				landed: specOn && !remote && !part && writesCode(tools) && (!treeConfig || !!treeConfig.modeExtension),
 				projectToolsFile,
 				// Where its agreed list and promises are (agreed-handout.ts): a worker that gets the spec block, on this machine.
 				agreedRoot: remote ? undefined : specRootOf(cwd),
 				getsAgreed: !remote && member?.duty !== "monitor" && (specInPrompt || (specOn && !!treeConfig?.modeExtension)),
+				review,
+				part,
 			};
 		});
 		const resuming = request.resume;
@@ -1938,7 +1962,7 @@ export function registerSubagents(
 		/** Report files this batch took: given back if it is rolled back. */
 		const reports: string[] = [];
 		try {
-			for (const [index, { spec, cwd, model, tools, systemPrompt, mcp, extensions, forkSession, backend, prepared: backendPrepared, flags, treeConfig, givenModes, plan: planGiven, landed, projectToolsFile, agreedRoot, getsAgreed }] of prepared.entries()) {
+			for (const [index, { spec, cwd, model, tools, systemPrompt, mcp, extensions, forkSession, backend, prepared: backendPrepared, flags, treeConfig, givenModes, plan: planGiven, landed, projectToolsFile, agreedRoot, getsAgreed, review, part }] of prepared.entries()) {
 				for (let i = 0; i < (spec.count ?? 1); i++) {
 					const base = spec.name ?? spec.agentType ?? "agent";
 					const id = resuming ? resuming.id : `ag_${String(++counter).padStart(2, "0")}`;
@@ -1967,10 +1991,12 @@ export function registerSubagents(
 					const prior = !getsAgreed ? undefined : resuming ? readAgreedState(agreedFile(id)) : request.succeeds ? readAgreedState(agreedFile(request.succeeds)) : undefined;
 					// A coordinator's list is in its members' work trees, wherever it runs itself.
 					const divides = teamMember?.duty === "coordinator" ? request.team?.agreed : undefined;
-					const roots = divides?.roots ?? (divides && prior?.roots.length ? prior.roots : agreedRoot === undefined ? [] : [agreedRoot]);
+					// Its part in a review: what it, or the one it takes over from, was started with.
+					const reviewing = prior?.worker?.review ?? (part ? { duty: part, draft: (request.team?.review?.draft ?? spec.review)! } : undefined);
+					const roots = review?.root ? [review.root] : reviewing && prior?.roots.length ? prior.roots : divides?.roots ?? (divides && prior?.roots.length ? prior.roots : agreedRoot === undefined ? [] : [agreedRoot]);
 					const given = !getsAgreed || !roots.length ? undefined : startHandout({
 						roots, ...(divides ? { only: divides.drafts } : {}), resumed: !!resuming,
-						worker: { name: teamMember?.role ?? name, coordinator: teamMember?.duty === "coordinator", divides: divides !== undefined, teamAsk: tooling === "pi", writes: writesCode(tools ?? [...BUILTIN_TOOLS]), unbriefed: teamMember?.unbriefed === true },
+						worker: { name: teamMember?.role ?? name, coordinator: teamMember?.duty === "coordinator", divides: divides !== undefined, ...(reviewing ? { review: reviewing } : {}), teamAsk: tooling === "pi", writes: writesCode(tools ?? [...BUILTIN_TOOLS]), unbriefed: teamMember?.unbriefed === true },
 						brief: request.briefs?.[index] ?? spec.prompt, context: `${spec.prompt}\n${spec.systemPrompt ?? ""}`,
 						prior,
 					});
@@ -1989,6 +2015,8 @@ export function registerSubagents(
 							extensions,
 							forkSession,
 							...(mcp ? { mcp } : {}),
+							...(review ? { review } : {}),
+							...(request.succeeds === undefined ? {} : { succeeds: request.succeeds }),
 							backendOptions: spec.backendOptions,
 							...(flags ? { flags } : {}),
 							...backendPrepared,
@@ -3934,7 +3962,7 @@ export function registerSubagents(
 			const duty = recorded?.member.duty;
 			const agreed = recorded?.team.coordination?.agreed;
 			team = {
-				teamId: manifest.team.teamId, teamName, ...(agreed ? { agreed: { drafts: agreed } } : {}),
+				teamId: manifest.team.teamId, teamName, ...(agreed ? { agreed: { drafts: agreed } } : {}), ...(recorded?.team.coordination?.review ? { review: { draft: recorded.team.coordination.review } } : {}),
 				members: [{
 					role: manifest.team.role, orchestrator: manifest.team.orchestrator === true || launch.orchestrator === true,
 					...(duty ? { duty } : {}), ...(recorded?.team.coordination && duty !== "coordinator" ? { coordinated: true } : {}),
@@ -4132,6 +4160,7 @@ export function registerSubagents(
 				params.agents &&
 				[
 					params.name,
+					params.review,
 					params.backend,
 					params.backendOptions,
 					params.count,
@@ -4153,11 +4182,15 @@ export function registerSubagents(
 			const specs: Spec[] = params.agents ?? [{ ...params, prompt: params.prompt! }];
 			const group = await spawnBatch(ctx, { specs, groupLabel: params.groupLabel, need: { kind: "agents" } }, signal);
 			const { id: groupId, label } = group;
+			// The batch is in the order of its specs, each as often as its count says.
+			const of = specs.flatMap((spec) => Array.from({ length: spec.count ?? 1 }, () => spec.review));
+			const reviewers = group.agents.flatMap((a, i): [Worker, string][] => (of[i] === undefined ? [] : [[a, of[i]]]));
 			return result(
 				[
 					`Started ${group.agents.length} background subagent(s) in ${groupId} (${label}). Task acceptance is asynchronous; inspect status for startup failures.`,
 					...retiredWebLines(specs),
 					...handedLines(group.agents),
+					...reviewers.map(([a, draft]) => reviewerLine(`${a.name} (${a.id})`, draft)),
 					remoteNotice(ctx),
 					sharedFolderLine(),
 					...unverifiedClaudeModels(group.agents),
@@ -4450,12 +4483,12 @@ export function registerSubagents(
 			addedAt,
 		}));
 	/** Membership for spawnBatch; creating the mailbox root here keeps ad hoc workers free of it. */
-	const teamRequest = (teamId: string, teamName: string, members: readonly TeamIdentity[], agreed?: { drafts: readonly string[]; roots?: readonly string[] }): NonNullable<BatchRequest["team"]> => {
+	const teamRequest = (teamId: string, teamName: string, members: readonly TeamIdentity[], agreed?: { drafts: readonly string[]; roots?: readonly string[] }, review?: { draft: string; root?: string }): NonNullable<BatchRequest["team"]> => {
 		ensureMailbox();
 		return {
-			teamId, teamName, ...(agreed ? { agreed } : {}),
+			teamId, teamName, ...(agreed ? { agreed } : {}), ...(review ? { review } : {}),
 			members: members.map((m) => ({
-				role: m.role, orchestrator: m.orchestrator, ...(m.duty ? { duty: m.duty } : {}),
+				role: m.role, orchestrator: m.orchestrator, ...(m.duty ? { duty: m.duty } : {}), ...(m.last ? { last: true as const } : {}),
 				...(m.coordinated ? { coordinated: true } : {}), ...(m.successorOf ? { successorOf: m.successorOf } : {}),
 				...(m.unbriefed ? { unbriefed: true as const } : {}),
 			})),
@@ -4483,6 +4516,17 @@ export function registerSubagents(
 			}
 		}
 		return drafts.size ? { drafts: [...drafts].sort(), roots: [...roots] } : undefined;
+	};
+	/** The review team a chat asks for: its draft, and the one folder that holds it for everyone it names. */
+	const reviewTeam = (ctx: ExtensionContext, draft: string, members: MemberList): { draft: string; root: string } => {
+		checkReviewMembers(members, true);
+		const roots = new Set(members.map((m) => reviewRoot(resolvePath(m.cwd ?? ctx.cwd, ctx.cwd), draft, m.role)));
+		if (roots.size > 1) throw new Error(`A review team works on one copy of draft ${draft}, and these members start in ${roots.size}: ${[...roots].join(", ")}.`);
+		return { draft, root: [...roots][0]! };
+	};
+	const refuseLast = (members: MemberList): void => {
+		const m = members.find((m) => m.last);
+		if (m) throw new Error(`${m.role}: last is for a review team only (review names the draft).`);
 	};
 	/** A member of such a team as it is created: its role alone, the chat's task kept for its coordinator. */
 	const toDivide = (m: MemberList[number]): TeamMemberInput => ({ ...m, prompt: "", ...(m.prompt?.trim() ? { chatTask: m.prompt } : {}), ...(m.tools && !writesCode(m.tools) ? { readOnly: true as const } : {}) });
@@ -4514,7 +4558,7 @@ export function registerSubagents(
 			specs: prepared.members.map((m) => m.spec as Spec),
 			groupLabel: `${prepared.teamId} · ${prepared.name}`,
 			namedText: found.objective,
-			team: teamRequest(prepared.teamId, prepared.name, prepared.members, agreed && { drafts: agreed }),
+			team: teamRequest(prepared.teamId, prepared.name, prepared.members, agreed && { drafts: agreed }, found.coordination?.review ? { draft: found.coordination.review } : undefined),
 			briefs: prepared.members.map((m) => m.brief),
 			...(succeeds === undefined ? {} : { succeeds }),
 			need,
@@ -4979,6 +5023,7 @@ export function registerSubagents(
 		parameters: Type.Object(
 			{
 				name: Type.String({ minLength: 1, maxLength: MAX_LABEL_CHARS, description: "Unique team name (trimmed, case-insensitive)." }),
+				review: Type.Optional(Type.String({ minLength: 1, description: "Make it the review team of this finished draft (its name): its coordinator settles the groups, each reviewer takes its work from Sova, nobody edits. Mark one member last: true. Needs Spec on." })),
 				objective: Type.String({ minLength: 1, description: "What the team is for. Its coordinator has not seen this conversation, so the objective must carry what the team needs to be briefed and started." }),
 				defaults: Type.Optional(TeamDefaultsSpec),
 				members: TeamMembers,
@@ -4990,9 +5035,13 @@ export function registerSubagents(
 			context(ctx);
 			signal?.throwIfAborted();
 			// Team briefing is standard; the normal setting decides how many briefs the coordinator writes now (§app.team-briefing/mode).
-			const agreed = agreedTeam(ctx, raw);
-			const briefing = teamBriefingMode(agentDir());
 			const params = readTeamArgs(raw, TEAM_CREATE_KEYS, true) as Omit<typeof raw, "members"> & { members: MemberList };
+			// The team that reviews finished work divides no work to build, whatever list its draft holds.
+			const review = params.review === undefined ? undefined : reviewTeam(ctx, params.review, params.members);
+			if (!review) refuseLast(params.members);
+			const agreed = review ? undefined : agreedTeam(ctx, raw);
+			const briefing = teamBriefingMode(agentDir());
+			if (review) params.members = params.members.map((m) => ({ ...m, kind: m.kind ?? REVIEW_KIND }));
 			// Every team gets Sova's coordinator and monitor, on the settings read now (or the chat's own model).
 			const storeDefaults = params.defaults ?? {};
 			const subagentsForTeam = subagentsNow(ctx);
@@ -5000,7 +5049,7 @@ export function registerSubagents(
 			const standing = teamDefaultsNow(ctx, subagentsForTeam);
 			const { coordinator: c, monitor: m } = standing.value;
 			// A member named with its role alone has no task (§app.team-briefing): "" is "no task", never a guessed one.
-			const members: TeamMemberInput[] = params.members.map((m) => (agreed ? toDivide(m) : { ...m, prompt: m.prompt ?? "" }));
+			const members: TeamMemberInput[] = params.members.map((m) => (agreed || review ? toDivide(m) : { ...m, prompt: m.prompt ?? "" }));
 			checkStandingRoles(standing.value, members);
 			const lines = standing.warning ? [standing.warning] : [];
 			lines.push(...routeMembers(ctx, members, storeDefaults, subagentsForTeam, "Team not created"));
@@ -5014,6 +5063,11 @@ export function registerSubagents(
 				coordinator.prompt = [coordinator.assignment, tasks].filter(Boolean).join("\n\n");
 				lines.push(agreedTeamLine(agreed.drafts, tasks !== ""));
 			}
+			if (review) {
+				coordinator.assignment = reviewCoordinatorTask(coordinator.prompt, review.draft);
+				coordinator.prompt = [coordinator.assignment, chatTasksText(members)].filter(Boolean).join("\n\n");
+				lines.push(reviewTeamLine(review.draft));
+			}
 			members.unshift(coordinator);
 			members.push(synthesizedMember("monitor", m.role, monitorPick.tuple, briefing));
 			lines.push(coordinatorPick.line, monitorPick.line);
@@ -5026,6 +5080,7 @@ export function registerSubagents(
 				coordination: { defaults: standing.value },
 				briefing,
 				...(agreed ? { agreed: agreed.drafts } : {}),
+				...(review ? { review: review.draft } : {}),
 			});
 			try {
 				try {
@@ -5039,7 +5094,7 @@ export function registerSubagents(
 					specs: prepared.members.map((m) => m.spec as Spec),
 					groupLabel: `${prepared.teamId} · ${prepared.name}`,
 					namedText: prepared.objective,
-					team: teamRequest(prepared.teamId, prepared.name, prepared.members, agreed),
+					team: teamRequest(prepared.teamId, prepared.name, prepared.members, agreed, review),
 					briefs: prepared.members.map((m) => m.brief),
 					need: { kind: "team_create", named: params.members.length, added },
 					beforeCommit: (group) => {
@@ -5079,9 +5134,14 @@ export function registerSubagents(
 			const now = subagentsNow(ctx);
 			const { defaults: teamDefaults, coordination } = teams.find(params.team);
 			const agreed = coordination?.agreed;
+			const review = coordination?.review;
+			if (review) {
+				checkReviewMembers(params.members, false);
+				params.members = params.members.map((m) => ({ ...m, kind: m.kind ?? REVIEW_KIND }));
+			} else refuseLast(params.members);
 			if (now.delegate) refuseUnrouted(params.members, teamDefaults);
 			const standing = teamDefaultsNow(ctx, now);
-			const additions: TeamMemberInput[] = params.members.map((m) => (agreed ? toDivide(m) : { ...m, prompt: m.prompt ?? "" }));
+			const additions: TeamMemberInput[] = params.members.map((m) => (agreed || review ? toDivide(m) : { ...m, prompt: m.prompt ?? "" }));
 			checkStandingRoles(standing.value, additions);
 			const membersLine = routeMembers(ctx, additions, teamDefaults, now, "Members not added");
 			withNoEdit(additions);
@@ -5092,7 +5152,7 @@ export function registerSubagents(
 				return teamSpawnResult(
 					`Added ${group.agents.length} member(s) to ${prepared.teamId} (${prepared.name}) in ${group.id}. Task acceptance is asynchronous; inspect status for startup failures.`,
 					prepared.teamId, group, members,
-					[...(standing.warning ? [standing.warning] : []), ...membersLine, ...(agreed ? [agreedTeamLine(agreed, members.some((m) => m.chatTask))] : []), ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), ...(told ? [told] : [])],
+					[...(standing.warning ? [standing.warning] : []), ...membersLine, ...(agreed ? [agreedTeamLine(agreed, members.some((m) => m.chatTask))] : []), ...(review ? [reviewTeamLine(review)] : []), ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), ...(told ? [told] : [])],
 				);
 			} finally {
 				prepared.release();

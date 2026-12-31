@@ -93,6 +93,8 @@ import { describerTools } from "./design/describe";
 import { sessionOfferTools } from "./session-offers-tool";
 import { offerNoteFor } from "./session-offers";
 import { sessionCardTools } from "./transcript-cards-tool";
+import type { Caller, ReviewWho } from "./review-callers";
+import { reviewTool } from "./spec-work/index";
 import { agentTidOf } from "./transport/agent-scope";
 import { transportSetupTool } from "./transport/agent-tool";
 import { cardNoteFor } from "./transcript-cards";
@@ -803,16 +805,23 @@ export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => s
   return specs.map(declOfTool);
 }
 
+/** Who a call on a chat's link comes from (server/chat-host.ts wires it: the supervisor's and the registry's records). */
+let reviewCaller: (path: string, call: string | undefined) => Promise<Caller> = async () => ({ refused: "This Sova has no record of its chats. Nothing was saved." });
+export const setReviewCaller = (fn: typeof reviewCaller): void => void (reviewCaller = fn);
+/** The review tool of one chat or worker: the caller is the one this chat's link is, asked at each call. */
+const servedReview = (chatId: ChatId, who: ReviewWho): ToolSpec => reviewTool((call) => reviewCaller(chatId, call.toolCallId), who);
+
 /** The launch flags of each worker chat this server serves tools to: its own confinement, for its instance note. */
 const servedWorkerFlags = new Map<ChatId, Record<string, string | true>>();
 
 /** The server-hosted tools of a worker or team member (WorkerKind "worker", never a hidden chat), hosted
     here: `project_verbs`, under an ordinary session's rules (§app.project-services/callers), and
     `background_job` under the worker's own confinement, read from its launch flags (§app.background-jobs/request);
-    Search and Read when `web` names its session (server/web/offered.ts workerWeb). */
-export function servedWorkerTools(chatId: ChatId, spec?: Pick<WorkerSpec, "flags" | "parent">, web?: WebOwner | null): ServerToolDecl[] {
+    Search and Read when `web` names its session (server/web/offered.ts workerWeb); the review tool as `review`
+    (server/review-callers.ts workerReviewWho). */
+export function servedWorkerTools(chatId: ChatId, spec?: Pick<WorkerSpec, "flags" | "parent">, web?: WebOwner | null, review: ReviewWho | null = null): ServerToolDecl[] {
   if (spec) servedWorkerFlags.set(chatId, spec.flags);
-  const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine(), spec?.flags), jobTool({ path: chatId, ...(spec ? { worker: { flags: spec.flags, workerId: spec.parent.workerId } } : {}) }), ...(web ? webTools({ path: chatId, sessionId: web.sessionId }) : [])];
+  const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine(), spec?.flags), jobTool({ path: chatId, ...(spec ? { worker: { flags: spec.flags, workerId: spec.parent.workerId } } : {}) }), ...(web ? webTools({ path: chatId, sessionId: web.sessionId }) : []), ...(review ? [servedReview(chatId, review)] : [])];
   serveTools(chatId, specs);
   serveTools(chatId, [extensionDevTool()]);
   return specs.map(declOfTool);
@@ -828,7 +837,7 @@ export function servedCoordinatorTools(chatId: ChatId, parentSessionId: string):
 /**
  * Every server-hosted tool of a chat this server opens or adopts: servedToolsFor's, then, for an
  * ordinary chat (no special kind but a powers profile), its `offer` tool when its snapshot names any
- * (§chat.offers/tool). Last in the list, so a chat with none declares exactly what it did before.
+ * (§chat.offers/tool), after the review tool.
  */
 export async function servedToolsForChat(chatId: ChatId, sessionId: string, known: () => string | undefined, kind: string | null): Promise<ServerToolDecl[]> {
   // Search and Read: an ordinary or powers chat only (never a special kind), when its transcript allows (q6).
@@ -837,10 +846,10 @@ export async function servedToolsForChat(chatId: ChatId, sessionId: string, know
   if (kind !== null && kind !== "powers") return decls;
   // Run here, declared by the chat itself once it applies (server/extension-dev-tool.ts), so never among these.
   serveTools(chatId, [extensionDevTool()]);
-  // Then its `card` tool when its snapshot has a type the agent may raise (§chat.transcript-cards/card-tool), and a
-  // Transport agent's own `transport_setup` (§app.transport/agent), for that chat only.
-  const extra = [...(await sessionOfferTools(sessionId, chatId)), ...(await sessionCardTools(sessionId, chatId)), ...(kind === null && agentTidOf(stateRoot(), sessionId, chatId) ? [transportSetupTool(sessionId)] : [])];
-  if (!extra.length) return decls;
+  // The review tool: its extension keeps it in the list only while Spec is on. Then its `offer` tool and its `card` tool
+  // when its snapshot has a type the agent may raise (§chat.transcript-cards/card-tool), and a Transport agent's own
+  // `transport_setup` (§app.transport/agent), for that chat only.
+  const extra = [servedReview(chatId, "chat"), ...(await sessionOfferTools(sessionId, chatId)), ...(await sessionCardTools(sessionId, chatId)), ...(kind === null && agentTidOf(stateRoot(), sessionId, chatId) ? [transportSetupTool(sessionId)] : [])];
   serveTools(chatId, extra);
   return [...decls, ...extra.map(declOfTool)];
 }

@@ -21,6 +21,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { claudeModel } from "../claude-code/catalog.ts";
+import type { WorkerReview } from "./worker-host.ts";
 
 /** Pi's built-in tool names. `--tools` and `--exclude-tools` also govern extension tools, so restriction must be phrased per case. */
 export const BUILTIN_TOOLS: readonly string[] = ["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"];
@@ -101,6 +102,9 @@ export interface SpawnOptions {
 	flags?: Record<string, string | true>;
 	/** Parent session file to fork: the child starts with the parent's full message history. */
 	forkSession?: string;
+	/** The review it is started for, and the worker it takes over from (worker-host.ts WorkerSpec): Sova's server makes its seat. */
+	review?: WorkerReview;
+	succeeds?: string;
 	/** Its MCP servers: the list its parent's chat answered for `mcpServers`, opaque here. */
 	mcp?: unknown;
 	/** Extra environment for the child, merged over the parent's (team member identity for member.ts). */

@@ -139,6 +139,7 @@ import { projectVerbsExtension, projectVerbsOffered, sessionInstanceNote, sessio
 import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } from "./served-tools";
 import { EXTENSION_DEV_DECL, extensionDevTool, withExtensionDev } from "./extension-dev-tool";
 import { specToolExtension } from "./spec-tools";
+import { REVIEW_TOOL } from "./review-callers";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
 import { WEB_TOOL_NAMES, webTools } from "./web/tools";
 import { lookalikesHidden, LOOKALIKE_WEB_TOOLS, webOffered } from "./web/offered";
@@ -1096,10 +1097,9 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
     ...(servedDecls && (!w.builtins || w.builtins.includes("bash")) ? [servedToolsExtension("sova-background-job", servedSpecs(path, (n) => n === BACKGROUND_JOB_TOOL))] : []),
     // Search and Read, when the server served them (a worker of a chat that has them, server/web/offered.ts).
     ...servedWebLoad(path),
-    // Spec lookup and session review, last of all. By its duty, never by its built-ins:
-    // any other worker with no file tools keeps it.
-    // The review tool also stays out of one whose team record can't be read: it may be a monitor.
-    ...(standing === "monitor" || w.check ? [] : [specToolExtension(w.flags ?? null, w.extensions?.some(path => path.endsWith("/mode/spec-worker.ts")), standing !== "unreadable")]),
+    // Spec lookup, last of all, by its duty, never by its built-ins: any other worker with no file tools keeps it.
+    // And the review tool, where the server declared it for this worker (server/review-callers.ts).
+    ...(standing === "monitor" || w.check ? [] : [specToolExtension({ worker: true, review: servedSpecs(path, (n) => n === REVIEW_TOOL)[0] })]),
     // Last, so it sees every tool the others put on.
     ...(w.check ? [checkToolGate(removals(w.check.remove))] : []),
   ];
@@ -5604,7 +5604,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               projectVerbsLoad(path, null, null, sessionVerbsSlim(snap)),
               // queue_push: every ordinary session can answer on a topic (§chat.topics/push).
               servedDecls
-                ? servedToolsExtension("sova-topics", servedSpecs(path, (n) => n !== "project_verbs" && n !== QUEUE_OPEN_TOOL && n !== OFFER_TOOL && n !== CARD_TOOL && n !== CREATE_SETTINGS_TOOL && !TOUR_TOOLS.has(n) && !DESIGN_TOOLS.has(n) && !isWebTool(n)))
+                ? servedToolsExtension("sova-topics", servedSpecs(path, (n) => n !== "project_verbs" && n !== QUEUE_OPEN_TOOL && n !== OFFER_TOOL && n !== CARD_TOOL && n !== CREATE_SETTINGS_TOOL && n !== REVIEW_TOOL && !TOUR_TOOLS.has(n) && !DESIGN_TOOLS.has(n) && !isWebTool(n)))
                 : queuePushExtension({ sessionId: () => read.id, title: () => titleOf(read.branch()) }),
               servedVisToolsExtension("sova-tours", servedDecls ? servedSpecs(path, n => TOUR_TOOLS.has(n)) : tourTools(read.id, path), () => visHost.chat ? visHost.chat.modeState.minorModes.includes("vis") : undefined),
               // lookbook: active with explicit vis, as the tour tools are, in vis's same one tool-set change.
@@ -5620,7 +5620,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               ...(webSpecs.length ? [servedToolsExtension("sova-web", webSpecs)] : []),
               ...powers,
               // Spec lookup and session review: stable declarations whatever the chat's modes.
-              specToolExtension(),
+              specToolExtension({ review: check || targetOfCwd(cwd) ? undefined : servedSpecs(path, (n) => n === REVIEW_TOOL)[0] }),
               ...(check ? [checkToolGate(check)] : []),
               // In every chat the user talks to (never an extension's check chat), their own text for its model: last of all, so its section ends the prompt.
               ...(sovaOwn || check ? [] : [modelInstructionsExtension({ for: "main" }, (handle) => (instructions.handle = handle))]),

@@ -3758,7 +3758,7 @@ test("team_create refuses a lead mark and per-call standing-role options as unkn
 	const h = coordinatedHarness(DEFAULTS_FILE);
 	try {
 		await assert.rejects(h.call("team_create", { name: "Led", objective: "o", members: [{ role: "lead", prompt: "lead", orchestrator: true }, { role: "dev", prompt: "p" }] }),
-			/^Error: members\[0\] \(lead\): unknown setting "orchestrator"\. A member takes role, prompt, ownedPaths, backend, model, effort, tools, mcpServers, systemPrompt, cwd, wake, backendOptions, extensions, kind\.$/);
+			/^Error: members\[0\] \(lead\): unknown setting "orchestrator"\. A member takes role, prompt, ownedPaths, backend, model, effort, tools, mcpServers, systemPrompt, cwd, wake, backendOptions, extensions, kind, last\.$/);
 		await assert.rejects(h.call("team_create", { name: "Led", objective: "o", members: [{ role: "lead", prompt: "lead", orchestrator: false }] }), /unknown setting "orchestrator"/, "false is refused too: there is no such setting");
 		for (const key of ["coordinator", "monitor"])
 			for (const value of [false, true])
@@ -5511,6 +5511,96 @@ for (const setting of ["all", "one"] as const)
 		} finally { await h.cleanup(); }
 	});
 
+test("a reviewer: started for a draft in its own folder, with no tool that edits and its own rules; never with Spec off, a fork or a draft that isn't there", async () => {
+	const t = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C}\n${CD}` } } });
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	h.ctx.cwd = t.root;
+	try {
+		const review = (more: object = {}) => h.call("agent_spawn", { agents: [{ prompt: "Review it", name: "checker", review: "feature-x", ...more }] });
+		await assert.rejects(review(), /checker can't review: Spec is off in this chat\./);
+		h.bus.emit(MODE_STATE_EVENT, STATE_SPEC_ON);
+		h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+		await assert.rejects(review({ review: "feature-y" }), /can't review draft feature-y: it isn't in .*Give the reviewer the cwd of the folder that holds the draft/);
+		await assert.rejects(review({ review: "../feature-x" }), /the name of a draft, not a path/);
+		await assert.rejects(review({ fork: true }), /can't review with fork/);
+		await assert.rejects(h.call("agent_spawn", { agents: [{ prompt: "a" }], review: "feature-x" }), /review cannot sit beside agents/);
+		assert.equal(h.workers.length, 0, "nothing started");
+
+		const said = (await review()).content[0].text;
+		const w = h.workers.at(-1);
+		assert.deepEqual(w.review, { draft: "feature-x", root: t.root, duty: "alone" });
+		assert.ok(!w.tools.includes("edit") && !w.tools.includes("write") && w.tools.includes("bash"), w.tools.join());
+		assert.match(w.systemPrompt, /## Reviewing it[\s\S]*You change nothing/);
+		assert.ok(w.systemPrompt.includes(LIST) && !/Dividing the promises|\*\*Built\*\*/.test(w.systemPrompt));
+		assert.equal(w.afterTask, undefined, "its promises come with the work it takes");
+		assert.match(said, /checker \(ag_\d+\) reviews draft feature-x/);
+		assert.deepEqual(fs.readdirSync(path.join(t.dirOf("feature-x"))).filter((f) => f === "reports"), [], "no report file");
+		// Named with the tools that edit, it still has none.
+		await review({ tools: ["read", "edit", "write"] });
+		assert.deepEqual(h.workers.at(-1).tools, ["read"]);
+		await h.call("agent_spawn", { prompt: "Build §a.b/c" });
+		assert.equal(h.workers.at(-1).review, undefined, "an ordinary worker asks for no seat");
+	} finally { await h.cleanup(); }
+});
+
+test("a review team: its coordinator settles the groups, each member's part is a field, nobody edits, and an added member and a successor stay in it", async () => {
+	const t = agreedTree({ "feature-x": { list: LIST, claims: { "a/b.md": `${C}\n${CD}` } } });
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	h.ctx.sessionManager.getBranch = () => worktreesBranch([{ path: t.root }]);
+	h.bus.emit(SANDBOX_STATE_EVENT, { ...SANDBOX_OFF, workerLaunch: workerLaunchOf() });
+	h.bus.emit(MODE_STATE_EVENT, STATE_SPEC_ON);
+	h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+	const by = (role: string) => h.workers.find((w: any) => w.name === role);
+	const make = (members: object[], more: object = {}) => h.call("team_create", { name: "Check", objective: "Review it", review: "feature-x", members, ...more });
+	const R = { cwd: t.root, kind: "investigation" };
+	try {
+		await assert.rejects(make([{ role: "one", ...R }, { role: "two", ...R }]), /exactly one last reviewer/);
+		await assert.rejects(make([{ role: "one", last: true, ...R }, { role: "two", last: true, ...R }]), /exactly one last reviewer/);
+		await assert.rejects(make([{ role: "one", last: true, ...R }]), /at least one reviewer beside the last one/);
+		await assert.rejects(make([{ role: "one", ...R, kind: "routine" }, { role: "two", last: true, ...R }]), /one's kind .* edits, and nobody in a review team does/);
+		await assert.rejects(make([{ role: "one", kind: "planning" }, { role: "two", last: true, ...R }]), /one can't review draft feature-x/);
+		await assert.rejects(h.call("team_create", { name: "Build", objective: "x", members: [{ role: "one", kind: "routine", last: true }] }), /last is for a review team only/);
+		assert.equal(h.workers.length, 0);
+
+		const made = (await make([{ role: "one", prompt: "Mind the prices", ...R }, { role: "the end", last: true, cwd: t.root, model: "test/model" }])).content[0].text;
+		assert.match(made, /This team reviews draft feature-x/);
+		assert.doesNotMatch(made, /builds from an agreed list/);
+		const [coordinator, one, last, monitor] = ["coordinator", "one", "the end", "monitor"].map(by);
+		assert.deepEqual([coordinator, one, last, monitor].map((w) => w.review?.duty), ["coordinator", "reviewer", "last", undefined], "by the field, never by a name");
+		for (const w of [coordinator, one, last]) {
+			assert.deepEqual([w.review.draft, w.review.root], ["feature-x", t.root], "the coordinator's too, which runs elsewhere");
+			assert.ok(!w.tools.includes("edit") && !w.tools.includes("write"));
+			assert.ok(w.systemPrompt.includes(LIST));
+		}
+		assert.deepEqual([one.unbriefed, one.task], [true, ""], "nobody takes work before the groups are settled");
+		for (const w of [one, last]) assert.match(w.systemPrompt, /do not edit, create or delete project files/, "named with no kind too");
+		assert.match(one.systemPrompt, /## Reviewing it/);
+		assert.match(last.systemPrompt, /\*\*The last part\*\*/);
+		assert.match(coordinator.systemPrompt, /## Running this review/);
+		assert.doesNotMatch(coordinator.systemPrompt, /Dividing the promises/);
+		assert.match(coordinator.task, /This team reviews the finished work of draft feature-x[\s\S]*### one\nMind the prices/);
+		const entry = h.appended.find((e: any) => e.customType === "subagents-team-v1").data;
+		assert.deepEqual([entry.team.review, entry.team.agreed], ["feature-x", undefined]);
+		const { decodeTeamEntry } = await import("./teams.ts");
+		assert.equal((decodeTeamEntry(JSON.parse(JSON.stringify(entry))) as any).team.review, "feature-x", "across a reload");
+
+		await h.ask(coordinator.id, { type: "steer", to: "one", message: "Take a group. §a.b/c is in it." });
+		assert.ok(one.lastSteer.message.endsWith("\nTake a group. §a.b/c is in it."), "no promise is added: it takes its own");
+
+		await assert.rejects(h.call("team_add", { team: "Check", members: [{ role: "builder", ...R, kind: "complex" }] }), /nobody in a review team does/);
+		await h.call("team_add", { team: "Check", members: [{ role: "two", ...R }] });
+		assert.deepEqual([by("two").review?.duty, by("two").succeeds], ["reviewer", undefined]);
+
+		h.writeNote("coordinator");
+		coordinator.exit();
+		await h.call("team_succeed", { team: "Check", role: "coordinator" });
+		const next = by("coordinator-2");
+		assert.deepEqual([next.review, next.succeeds], [undefined, coordinator.id], "its seat comes from the one it takes over from, on the server");
+		assert.ok(!next.tools.includes("edit"));
+		assert.match(next.systemPrompt, /## Running this review/);
+	} finally { await h.cleanup(); }
+});
+
 test("agreed hand-out: a list written after a worker started, or while a member waits for its brief, reaches it with the next instruction or the brief", async () => {
 	const t = agreedTree({ "feature-x": { claims: { "a/b.md": `${C}\n${CD}` } } });
 	const h = coordinatedHarness(DEFAULTS_FILE);
@@ -5824,7 +5914,7 @@ test("through pi's own argument check: members and agents as JSON strings are re
 		assert.equal(at(r, 1).isError, true);
 		assert.match(at(r, 1).text, /^members\[0\] \(a\): count is not a member setting; a member is one role\. Add one member per role instead/);
 		assert.equal(at(r, 2).isError, true);
-		assert.match(at(r, 2).text, /^members\[0\] \(a\): unknown setting "colour"\. A member takes role, prompt, ownedPaths, backend, model, effort, tools, mcpServers, systemPrompt, cwd, wake, backendOptions, extensions, kind\.$/);
+		assert.match(at(r, 2).text, /^members\[0\] \(a\): unknown setting "colour"\. A member takes role, prompt, ownedPaths, backend, model, effort, tools, mcpServers, systemPrompt, cwd, wake, backendOptions, extensions, kind, last\.$/);
 		assert.equal(at(r, 3).isError, true);
 		assert.match(at(r, 3).text, /^Unsupported team default tools; defaults accept backend, model, effort, backendOptions\. Put tools on each member that needs it\.$/);
 		assert.equal(at(r, 4).isError, true);

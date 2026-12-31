@@ -10,7 +10,9 @@ started by the engine). Since then only intended changes moved them: the spec bl
 Fable, as here, and a main chat's spec block is followed by the agreed list's paragraph, its hand-over by
 `AGREED.md`, `align`'s create takes the draft a card of differences is about (`differences`), its `fix` op records
 who has a change such a card asked for, its `to` says such a card may be set implementing with questions open, and
-`AGREED.md` marks the branch done with that card still open. They are the yardstick that keeps every prompt and tool where it is. The code is in
+`AGREED.md` marks the branch done with that card still open, and `spec_review` left the recorded
+lists: Sova's server serves it, and a recorded chat runs in this process with no server. Its own tests have it
+(`server/review-callers.test.ts`, `server/chat-handle.test.ts`). They are the yardstick that keeps every prompt and tool where it is. The code is in
 `server/modes/tests/` (`harness.fixture.ts` says what a recording holds; `cases.fixture.ts` lists the cases).
 
 ```

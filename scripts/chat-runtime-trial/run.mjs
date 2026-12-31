@@ -134,7 +134,6 @@
 // Writes <scratch>/results.json (every check, pass/fail, details) and keeps server-*.log and
 // mock.jsonl beside it. Exit 0 when every check passed, 1 when one failed, 2 on a setup problem.
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -165,7 +164,7 @@ import {
   tokenOf,
   userBus,
 } from "./lib.mjs";
-import { ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { CLAIMS_POINTER, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { alive, ancestors, cgroupDirOf, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
 
 /** A code root of the trial's own (SOVA_CHAT_CODE_ROOT), in the checkout's gitignored .cache: on the checkout's
@@ -4266,26 +4265,24 @@ const tj6b = () => jobWakesWorker("tj6b", 4000);
 // Who is offered `spec_review`, whose call the server takes it for, and a reviewer's seat through everything that ends
 // or replaces a process. What each operation says and saves is server/spec-work's own tests'.
 const RV_DRAFT = "rules";
-const rvSha = (s) => createHash("sha256").update(s).digest("hex");
-/** A project with a draft that changes two promises under one agreed line, in the trial's folder. */
+/** A project with a draft that changes two promises under one agreed line, in the trial's folder: made by the spec tools, so they take it. */
 function reviewProject(root = proj, { draft = true } = {}) {
   const put = (rel, body) => {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), body);
   };
-  const manifest = JSON.stringify({ formatVersion: 2, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] } });
-  const files = (words) => ({
-    [ROOT_FILE]: manifest,
-    ...Object.fromEntries(["prices", "tax"].flatMap((n) => [[`claims/shop/${n}.md`, `# \u00a7shop/${n} \u2014 ${n}\n\nThe ${n} is shown${words}.\n`], [`claims/shop/${n}.json`, `${JSON.stringify({ [`\u00a7shop/${n}`]: { kind: "behavior", code: [`${n}.txt`] } })}\n`]])),
-  });
-  const was = files(""), at = `.sova/spec/drafts/${RV_DRAFT}`;
-  for (const n of ["prices", "tax"]) put(`${n}.txt`, n);
-  for (const [f, body] of Object.entries(was)) put(`.sova/spec/${f}`, body);
+  const words = (at, more) => { for (const n of ["prices", "tax"]) put(`${at}/claims/shop/${n}.md`, `# \u00a7shop/${n} \u2014 ${n}\n\nThe ${n} is shown${more}.\n`); };
+  put(`.sova/spec/${ROOT_FILE}`, `${JSON.stringify({ formatVersion: 2, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] }, claims: CLAIMS_POINTER }, null, 2)}\n`);
+  for (const n of ["prices", "tax"]) {
+    put(`${n}.txt`, n);
+    put(`.sova/spec/claims/shop/${n}.json`, `${JSON.stringify({ [`\u00a7shop/${n}`]: { kind: "behavior", authority: "accepted", code: [`${n}.txt`], requires: [] } }, null, 2)}\n`);
+  }
+  words(".sova/spec", "");
   if (!draft) return;
-  for (const [f, body] of Object.entries(was)) put(`${at}/base/${f}`, body);
-  for (const [f, body] of Object.entries(files(" in words"))) put(`${at}/spec/${f}`, body);
+  execFileSync(process.execPath, [join(ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs"), "new", RV_DRAFT, "--root", root, "--json", "--write"], { stdio: ["ignore", "ignore", "inherit"] });
+  const at = `.sova/spec/drafts/${RV_DRAFT}`;
+  words(`${at}/spec`, " in words");
   put(`${at}/agreed.md`, 'Replies are message ids in chat 01a2b3c4-aaaa-7bbb-8ccc-000000000001.\n\n- A1. You said (bbbb2222): "in words".\n');
-  put(`${at}/draft.json`, JSON.stringify({ format: "sova-spec-draft/1", name: RV_DRAFT, createdAt: new Date().toISOString(), base: { specExisted: true, files: Object.fromEntries(Object.entries(was).map(([f, body]) => [f, rvSha(body)])) } }));
 }
 const rv = (o) => `[call spec_review ${JSON.stringify(o)}]`;
 const rvText = (e) => (e ? `${e.message.isError ? "ERROR " : ""}${(e.message.content ?? []).map((x) => x.text ?? "").join("")}` : "no result");
@@ -4662,6 +4659,23 @@ async function trv7() {
   R.check(r[0]?.message.isError && !r[1]?.message.isError, `trv7: only a released change is given to somebody (${r.map(rvShort).join(" | ")})`);
   await sleep(1500);
   R.check(tied().length === 1, "trv7: later turns tie nothing more");
+
+  // The accept, once the user goes ahead: the decision goes on the promise with the command the answer gives, and that settles it.
+  const listed = () => JSON.parse(readFileSync(join(proj, `.sova/spec/drafts/${RV_DRAFT}/spec/claims/shop/prices.json`), "utf8"))["\u00a7shop/prices"];
+  r = await turn(o, rv({ op: "write_open" }));
+  R.check(finds.every((f) => listed().openFindings?.includes(f)), `trv7: both stand as open on the promise's record (${JSON.stringify(listed().openFindings)}; ${rvShort(r[0])})`);
+  r = await turn(o, rv({ op: "answer", answers: [{ difference: finds[1], choice: "accept", text: "Keep it", released: true }] }));
+  const command = rvText(r[0]).match(/node "\$core\/sova-spec-draft\.mjs" decision .*--write/)?.[0];
+  if (!R.check(command, `trv7: a released accept comes with the command that records it (${rvShort(r[0])})`)) return;
+  const openNow = async () => /Open differences:[\s\S]*/.exec(rvText((await turn(o, rv({ op: "status" })))[0]))?.[0] ?? "";
+  let open = await openNow();
+  R.check(open.includes(finds[1]), `trv7: accepted, and not settled before its decision is on the promise (${open.replace(/\s+/g, " ").slice(0, 300)})`);
+  const ran = await turn(o, `[call bash ${JSON.stringify({ command: `core='${join(ROOT, "pi-config/extensions/spec/core")}'; ${command}` })}]`);
+  R.check(!ran[0]?.message.isError && listed().decisions?.length === 1, `trv7: the chat runs it as it stands (${rvShort(ran[0])})`);
+  open = await openNow();
+  R.check(open.includes(finds[0]) && !open.includes(finds[1]), `trv7: that settles it, and only it (${open.replace(/\s+/g, " ").slice(0, 300)})`);
+  await turn(o, rv({ op: "write_open" }));
+  R.check(listed().openFindings?.join() === finds[0], `trv7: and it is off the promise's list (${JSON.stringify(listed().openFindings)})`);
 }
 
 const table = { tyourclick, trv1, trv2, trv3, trv4, trv5, trv6, trv7, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };

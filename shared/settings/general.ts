@@ -151,7 +151,7 @@ export const GENERAL = screen("general", {
         context: "open-chats",
         when: "at-once",
         note: "the done mark refuses only while End review is on: the chat's own mode has spec on and a draft holding both an agreed list and its first wording has no non-empty reports/check.md",
-        by: ["server/merge-readiness.ts"],
+        by: ["server/spec-review-needed.ts"],
       },
       {
         context: "open-chats",

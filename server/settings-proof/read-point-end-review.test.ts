@@ -152,7 +152,7 @@ describe("End review has one read point", () => {
     const named = new Set(SETTINGS.flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
     const callers = importersOf(sources, MODULE, READ_POINT).filter((m) => m !== OWNER);
     assert.deepEqual(callers.filter((m) => !named.has(m) && !SHOW_ONLY[m]), [], "a module that follows End review is one of its places: add it to the follower's by");
-    for (const m of ["server/modes/engine.ts", "server/merge-readiness.ts", "server/end-review.ts"]) assert.ok(callers.includes(m), `${m} calls the read point`);
+    for (const m of ["server/modes/engine.ts", "server/spec-review-needed.ts", "server/end-review.ts"]) assert.ok(callers.includes(m), `${m} calls the read point`);
   });
 
   test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {

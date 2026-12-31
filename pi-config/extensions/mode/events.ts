@@ -128,3 +128,16 @@ export const WORKER_ROLE_DISCOVER_EVENT = "subagents:worker-discover";
 export interface WorkerRoleEvent {
 	version: 1;
 }
+
+// ── A card of differences and the record of its work ─────────────────────────
+
+/** The chat's other cards of differences on its branch that aren't dropped. */
+export interface OtherCard { card: string; made: string; title: string }
+/** What the work's record answers. unrecorded: it couldn't be written, or nobody knows whether it was. */
+export type CardAnswer =
+	| { work: string; findings: Record<string, { line?: string; agreed: string }>; sent: Record<string, { to: string; name: string }>; mistaken?: Record<string, string> }
+	| { refused: string }
+	| { unrecorded: string };
+/** Asks the chat's host to record a card, on its own event bus: {version, doc, cards, reply}. Nobody listens where no Sova server hosts the chat. */
+export const CARD_RECORD_EVENT = "sova:card-record";
+export interface CardRecordAsk { version: 1; doc: unknown; cards: readonly OtherCard[]; reply(answer: Promise<CardAnswer>): void }

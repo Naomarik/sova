@@ -12,6 +12,8 @@ import { test } from "node:test";
 const { agentDir, scratch, fakePi, inSova } = await import("./tests/engine-host.fixture");
 type Entry = import("./tests/engine-host.fixture").Entry;
 const { CREATE_INSTRUCTIONS } = await import("../../pi-config/extensions/mode/create/guide.ts");
+const { CARD_RECORD_EVENT } = await import("../../pi-config/extensions/mode/events.ts");
+type CardRecordAsk = import("../../pi-config/extensions/mode/events.ts").CardRecordAsk;
 const { ALIGN_NUDGE_MESSAGE } = await import("../../pi-config/extensions/mode/align.ts");
 const { MODE_NOTE_TYPE } = await import("../../pi-config/extensions/mode/state.ts");
 const { PROJECT_SNAPSHOT_TYPE } = await import("../../pi-config/extensions/mode/project-format.ts");
@@ -358,14 +360,24 @@ test("a card of differences: the record handed over with its answer carries the 
     return r;
   };
   const records = (text: string) => text.split("\n").filter((l) => l.startsWith('{"spec":')).map((l) => JSON.parse(l) as { spec: string; decision: { id?: string; target: string; statement: string } });
-  const question = (topic: string, spec: string) => ({ topic, ask: "Keep it?", spec, recommendation: { choice: "Keep it", why: "Small" } });
+  const question = (topic: string, spec: string) => ({ topic, ask: "Keep it?", spec, finding: `find_${topic.toLowerCase()}`, options: [{ label: "Keep it", tradeoff: "It stays.", outcome: "accept" }, { label: "Change it", tradeoff: "It is changed.", outcome: "change" }], recommendation: { choice: "Keep it", why: "Small" } });
+  // No Sova server hosts this chat yet: a new card can't be recorded, so it isn't made.
+  await assert.rejects(run({ op: "create", title: "A card", summary: "S.", differences: "boats", questions: [question("Color", "§app.boat/color")] }), /a new card of differences can't be checked.*no Sova server hosts this chat/);
+  const recorded: { rev: number; cards: number }[] = [];
+  p.on(CARD_RECORD_EVENT, (ask) => {
+    const { doc, cards, reply } = ask as CardRecordAsk;
+    recorded.push({ rev: (doc as { rev: number }).rev, cards: cards.length });
+    reply(Promise.resolve({ work: "wk_1", findings: {}, sent: {} }));
+  });
   await run({ op: "create", title: "2 places where this work differs from what you agreed", summary: "S.", differences: "boats", questions: [question("Color", "§app.boat/color"), question("Name", "§app.boat/name")] });
-  assert.deepEqual(records((await run({ op: "decide", q: "q1", decision: "Change it", basis: "stated" })).content[0]!.text), []);
+  assert.deepEqual(records((await run({ op: "decide", q: "q1", decision: "Change it", basis: "stated", outcome: "change" })).content[0]!.text), []);
   const all = await run({ op: "accept", qs: ["q2"] }), given = records(all.content[0]!.text);
   assert.deepEqual(given.map((r) => [r.spec, r.decision.statement]), [["§app.boat/color", "Change it"], ["§app.boat/name", "Keep it"]]);
   assert.match(all.content[0]!.text, /Writing procedure \(once/, "a go-ahead's hand-over");
   assert.deepEqual(records((await run({ op: "status", to: "implementing" })).content[0]!.text), []);
   assert.deepEqual(records((await run({ op: "get" })).content[0]!.text), given, "the same records, asked for");
+  assert.deepEqual(recorded, [1, 2, 3, 4].map((rev) => ({ rev, cards: 0 })), "each change of the card is recorded once, before it is saved; reading it isn't");
+  assert.ok(given.every((r) => !("outcome" in r.decision)), "what is done with an answer is no part of the decision");
   // The work's record settles an accept by this id alone, once it stands on the promise.
   const card = (all.details as { doc: { questions: { decision?: { id?: string } }[] } }).doc;
   assert.ok(given[1]!.decision.id);

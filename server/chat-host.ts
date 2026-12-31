@@ -352,7 +352,7 @@ export class ChatHostRouter {
       },
       workerName: (parent, id) => this.handleOf(parent)?.mirror.monitor.workers.find((w) => w.id === id)?.name,
     };
-    setReviewCaller((path, call) => callerAt(path, call, callers));
+    setReviewCaller((path, call, o) => callerAt(path, call, callers, o));
     setSessions({
       working: (id) => {
         const m = this.handleOf(id)?.mirror;

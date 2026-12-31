@@ -8,6 +8,7 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type TSchema } from "typebox";
 import { readAlignFile } from "./align-file.ts";
+import type { CardAnswer, OtherCard } from "./events.ts";
 import { renderAlignCall, renderAlignResult } from "./align-ui.ts";
 import { ALIGN_GUIDE_OP, alignCompactDescription, alignGuideText, alignRefusalRules, alignReviewHowTo, alignSlimOps } from "./align-slim.ts";
 import { foldToolNames } from "./slim-tools.ts";
@@ -43,8 +44,39 @@ export interface AlignToolHost {
 	style?(): "default" | "simplified" | "pm";
 	/** Whether the spec minor mode is on now: a go-ahead then is also the spec's Agree step. */
 	specOn?(): boolean;
+	/** Puts a card of differences into the record of its work (Sova's server), before the card is saved. */
+	putCard?(doc: AlignDocument, cards: readonly OtherCard[]): Promise<CardAnswer>;
 	/** The spec writing procedure, once per session: its text when the session hasn't been told it yet, else undefined. */
 	specProcedure?(): Promise<string | undefined>;
+}
+
+/**
+ * A call's card of differences, recorded in its work before it is saved here: what the record answers is put on `doc`.
+ * A refusal changes nothing. When it can't be recorded, what only the record can judge is refused (a new card, what a
+ * question asks about, who a change was given to), and everything else is saved: the next call makes up for it.
+ */
+async function recordCard(host: AlignToolHost, docs: readonly AlignDocument[], previous: AlignDocument | undefined, doc: AlignDocument): Promise<string | undefined> {
+	const cards = docs.filter((d) => d.differences && d.phase !== "dropped" && d.id !== doc.id).map((d) => ({ card: d.id, made: d.createdAt, title: d.title }));
+	const answer = await (host.putCard?.(doc, cards) ?? Promise.resolve({ unrecorded: "no Sova server hosts this chat" } as CardAnswer)).catch((error): CardAnswer => ({ unrecorded: error instanceof Error ? error.message : String(error) }));
+	if ("refused" in answer) throw new AlignError(answer.refused.replace(/ ?Nothing was saved\.$/, "").replace(/\.$/, ""));
+	if ("unrecorded" in answer) {
+		const why = answer.unrecorded.replace(/\.$/, "");
+		const had = new Map(previous?.questions.map((q) => [q.id, q]));
+		const only = !previous ? "a new card of differences"
+			: doc.questions.some((q) => q.finding !== undefined && q.finding !== had.get(q.id)?.finding) ? "which difference a question asks about"
+			: doc.questions.some((q) => q.fix?.worker && !q.fix.to && q.fix.at !== had.get(q.id)?.fix?.at) ? "who a change was given to" : undefined;
+		if (only) throw new AlignError(`${only} can't be checked, because the record of this work can't be reached (${why}). Try again; if it stays so, tell the user`);
+		return `Saved on this card, but not in the record of its work (${why}), so the Spec tab doesn't have it yet. The next call on this card makes up for it.`;
+	}
+	doc.differences!.work = answer.work;
+	for (const q of doc.questions) {
+		const known = q.finding === undefined ? undefined : answer.findings[q.finding];
+		if (known) q.agreed = { ...(known.line ? { line: known.line } : {}), text: known.agreed };
+		const has = answer.sent[q.id];
+		if (has && q.fix) q.fix = { ...q.fix, worker: has.name, to: has.to };
+	}
+	const mistaken = Object.entries(answer.mistaken ?? {});
+	return mistaken.length ? `Found by mistake, so there is nothing left to ask. Drop each with drop_question and its reason, and name it in your reply: ${mistaken.map(([q, reason]) => `${q} (${reason.replace(/\.$/, "")})`).join("; ")}.` : undefined;
 }
 
 /**
@@ -76,7 +108,7 @@ export function alignSpecAgreeText(doc: AlignDocument, implementing?: AlignDocum
 function decisionRow(q: AlignQuestion, answer: AlignDecision): string {
 	if (!answer.id) return `${q.id}: legacy decision, unlinked; do not export.`;
 	if (!projectSafeDecision(answer)) return `${q.id}: private or unsafe decision, unlinked; do not export.`;
-	const { text, ...decision } = answer;
+	const { text, outcome: _outcome, ...decision } = answer;
 	return JSON.stringify({ spec: decision.target, decision: { ...decision, statement: text } }).replace(/'/g, "\\u0027");
 }
 
@@ -140,6 +172,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 	const option = (prose: boolean) =>
 		Type.Object({
 			label: L(prose ? "The choice, short." : undefined),
+			outcome: Type.Optional(L(prose ? 'Only on a card of differences: "accept" (it stays as built) or "change" (it is changed to what was agreed).' : undefined)),
 			tradeoff: L(prose ? 'What happens if the user picks this, in one plain line: what they will see, what it costs and what it buys (e.g. "Old rows are deleted for good; the export runs twice as fast").' : undefined),
 		});
 	const recommendation = (prose: boolean) =>
@@ -156,6 +189,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		basedOn: Type.Optional(list(L(), "Ids of the findings it rests on (in a create, f1 is the first listed).")),
 		shapes: Type.Optional(list(L(), "Ids of the approach steps its answer shapes (in a create, a1 is the first listed).")),
 		spec: Type.Optional(L("The §id of the promise this decides, if known.")),
+		finding: Type.Optional(L("Only on a card of differences: the recorded difference it asks about (find_…).")),
 		...(visual ? { visual: Type.Optional(drawing) } : {}),
 	});
 	const fields: Record<string, TSchema> = {
@@ -167,7 +201,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		rejected: list(Type.Object({ option: L("The alternative you considered."), why: L("Why not.") }), "Alternatives you ruled out; each becomes xN."),
 		technical: list(L(), "Technical notes: the files, code and technical detail the other fields leave out (the writing style says when); each becomes tN."),
 		questions: list(question, "Decisions the user must make; each becomes qN."),
-		differences: L("create: only on a card of differences (AGREED.md), the spec draft it is about; every question then needs spec."),
+		differences: L("create: only on a card of differences (AGREED.md), the spec draft it is about; every question then needs spec, finding and options with outcome."),
 		path: L("import: the planning worker's JSON file, by absolute path."),
 		id: L(`edit: a finding, step or technical note ("a2"); edit_rejected: "x1"${review ? '; close_blocker: "b1"' : ""}.`),
 		text: L("edit: the item's whole new text."),
@@ -180,6 +214,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		basedOn: list(L()),
 		shapes: list(L()),
 		spec: L(),
+		finding: L(),
 		option: L(),
 		why: L(),
 		ids: list(L(), "remove: f/a/x/t ids."),
@@ -187,6 +222,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		basis: StringEnum([...DECISION_BASES], { description: "decide: stated for their answer, delegated only when they explicitly left the choice to you. Omitted means unknown." }),
 		rule: L("decide: required only for automatic."),
 		by: L(`Person who chose, only if supplied; omit on delegated.${review ? " close_blocker: check, evidence or waiver." : ""}`),
+		outcome: L('decide, on a card of differences: "accept" (it stays as built) or "change" (it is changed to what was agreed).'),
 		qs: list(L(), "accept: question ids."),
 		reason: L("Choice: only the explicit, project-safe why for these answers, never copy the recommendation's rationale. Also drop_question, drop_alignment, exempt, review."),
 		reasonBy: L("Who gave that reason, only if known."),
@@ -195,7 +231,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		}),
 		// A plain string: an older step has to reach the per-op check, which says where it is recorded now.
 		step: L(`fix, on a card of differences: "${ALIGN_FIX_STEP}", the change this answer asks for went back to be made.`),
-		worker: L("fix: who has it, by name."),
+		worker: L('fix: who has it: the worker\'s ag_NN, or "me".'),
 		note: L("change_request: what was asked, in a few words."),
 	};
 	if (visual)
@@ -313,6 +349,7 @@ export function registerAlignTool(pi: ExtensionAPI, host: AlignToolHost, form: A
 				});
 				const doc = outcome.details.doc;
 				const previous = doc && docs.find((d) => d.id === doc.id);
+				const recorded = doc?.differences ? await recordCard(host, docs, previous, doc) : undefined;
 				if (doc) host.changed(doc);
 				const followUp = previous?.phase === "implementing" && (doc?.phase === "implementing" || doc?.phase === "done") &&
 					outcome.details.changes.some((c) => c.kind === "decided" || c.kind === "accepted");
@@ -321,7 +358,7 @@ export function registerAlignTool(pi: ExtensionAPI, host: AlignToolHost, form: A
 					: outcome.goAhead || followUp ? alignSpecAgreeText(doc, outcome.goAhead ? undefined : previous) : "";
 				const procedure = step || (specOn && outcome.goAhead) ? await host.specProcedure?.() : undefined;
 				const again = specOn ? (outcome.read ?? []).map(differenceRecordsAgain) : [];
-				const text = [outcome.text, ...again, step, procedure].filter(Boolean).join("\n\n");
+				const text = [outcome.text, recorded, ...again, step, procedure].filter(Boolean).join("\n\n");
 				return { content: [{ type: "text" as const, text }], details: outcome.details as AlignDetails };
 			} catch (error) {
 				if (error instanceof AlignError) throw new Error(`${error.message}. Nothing was changed.\n\n${alignRefusalRules(error.message, shape)}`);

@@ -33,7 +33,7 @@ import type { AlignToolHost } from "../../pi-config/extensions/mode/align-tool.t
 import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { reviewStartText } from "../../pi-config/extensions/mode/review-prompt.ts";
 import { delegateKey, type DelegateBackend } from "../../pi-config/extensions/mode/delegate.ts";
-import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerDiscoverEvent, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
+import { CARD_RECORD_EVENT, type CardAnswer, type CardRecordAsk, MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerDiscoverEvent, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
 import {
   adoptableMinorModes,
   isMinorMode,
@@ -298,6 +298,11 @@ export class ModeEngine {
       review: () => (this.reviewFlag ? { reviewer: () => this.reviewerSlot(), startText: reviewStartText } : undefined),
       style: () => this.alignNow().style,
       specOn: () => hasMinor(this.active, "spec"),
+      putCard: (doc, cards) => {
+        let answer: Promise<CardAnswer> | undefined;
+        port.emit(CARD_RECORD_EVENT, { version: 1, doc, cards, reply: (a) => (answer = a) } satisfies CardRecordAsk);
+        return answer ?? Promise.resolve({ unrecorded: "no Sova server hosts this chat" });
+      },
       specProcedure: () => (this.specOn() && this.env.PI_SPEC_CENSUS_HOOK !== "0" ? this.specCensus.takeProcedure() : Promise.resolve(undefined)),
     };
   }

@@ -94,7 +94,9 @@ import { sessionOfferTools } from "./session-offers-tool";
 import { offerNoteFor } from "./session-offers";
 import { sessionCardTools } from "./transcript-cards-tool";
 import type { Caller, ReviewWho } from "./review-callers";
-import { reviewTool } from "./spec-work/index";
+import { putCard, reviewTool } from "./spec-work/index";
+import type { AlignDocument } from "../pi-config/extensions/mode/align.ts";
+import type { OtherCard } from "../pi-config/extensions/mode/events.ts";
 import { agentTidOf } from "./transport/agent-scope";
 import { transportSetupTool } from "./transport/agent-tool";
 import { cardNoteFor } from "./transcript-cards";
@@ -806,10 +808,23 @@ export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => s
 }
 
 /** Who a call on a chat's link comes from (server/chat-host.ts wires it: the supervisor's and the registry's records). */
-let reviewCaller: (path: string, call: string | undefined) => Promise<Caller> = async () => ({ refused: "This Sova has no record of its chats. Nothing was saved." });
+let reviewCaller: (path: string, call: string | undefined, o?: { anySpec?: boolean }) => Promise<Caller> = async () => ({ refused: "This Sova has no record of its chats. Nothing was saved." });
 export const setReviewCaller = (fn: typeof reviewCaller): void => void (reviewCaller = fn);
 /** The review tool of one chat or worker: the caller is the one this chat's link is, asked at each call. */
 const servedReview = (chatId: ChatId, who: ReviewWho): ToolSpec => reviewTool((call) => reviewCaller(chatId, call.toolCallId), who);
+
+/** `@align.card`: a card of differences into its work's record, for the chat whose link it came on, Spec on or off (the
+    card is align's). */
+const cardAction = (chatId: ChatId): ToolSpec => ({
+  name: "@align.card",
+  label: "@align.card",
+  description: "A server action (never declared to a model).",
+  parameters: { type: "object" },
+  async execute(_id, params: { doc: AlignDocument; cards?: OtherCard[] }) {
+    const caller = await reviewCaller(chatId, undefined, { anySpec: true });
+    return { content: [], details: "refused" in caller ? caller : await putCard(caller, params) };
+  },
+});
 
 /** The launch flags of each worker chat this server serves tools to: its own confinement, for its instance note. */
 const servedWorkerFlags = new Map<ChatId, Record<string, string | true>>();
@@ -850,7 +865,7 @@ export async function servedToolsForChat(chatId: ChatId, sessionId: string, know
   // when its snapshot has a type the agent may raise (§chat.transcript-cards/card-tool), and a Transport agent's own
   // `transport_setup` (§app.transport/agent), for that chat only.
   const extra = [servedReview(chatId, "chat"), ...(await sessionOfferTools(sessionId, chatId)), ...(await sessionCardTools(sessionId, chatId)), ...(kind === null && agentTidOf(stateRoot(), sessionId, chatId) ? [transportSetupTool(sessionId)] : [])];
-  serveTools(chatId, extra);
+  serveTools(chatId, [...extra, cardAction(chatId)]);
   return [...decls, ...extra.map(declOfTool)];
 }
 

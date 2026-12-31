@@ -20,7 +20,7 @@ const { OLD_SCAN_MS } = await import("./old-scans");
 const { canonicalPath } = await import("./paths");
 const { appendToClosedFile } = await import("./harness/pi/state");
 const { SESSION_SENT } = await import("./harness/state-kinds");
-const { differencesOf } = await import("./session-spec-differences");
+const { differenceCards } = await import("./session-spec-differences");
 const { toHEntry } = await import("./harness/pi/reader");
 
 type AlignDocument = import("../pi-config/extensions/mode/align.ts").AlignDocument;
@@ -512,13 +512,13 @@ describe("adversarial review: the record rides the align row (§chat.alignment-r
 
 describe("a card of differences is optional (§chat.alignment/session-mark)", () => {
   const user = (id: string, parentId: string, content: string) => ({ type: "message", id, parentId, message: { role: "user", content } });
-  const D = (topic: string) => ({ ...Q(topic), spec: "§a/b" });
+  const D = (topic: string) => ({ ...Q(topic), spec: "§a/b", finding: `find_${topic.toLowerCase()}`, options: [{ label: Q(topic).recommendation.choice, tradeoff: "It stays.", outcome: "accept" }, { label: "Change it", tradeoff: "It is changed.", outcome: "change" }] });
   const card = { op: "create", title: "2 places where this work differs from what you agreed", summary: "Two differ.", questions: [D("Flag"), D("Count")], differences: "saved-views" };
   const [asked, shown, half, all] = calls([
     { ops: [{ op: "create", title: "Export", summary: "Download a session.", questions: [Q("Format")] }] },
     { ops: [card] },
-    { doc: "al_2", ops: [{ op: "decide", q: "q1", decision: "Keep it" }] },
-    { doc: "al_2", ops: [{ op: "decide", q: "q2", decision: "Keep it" }] },
+    { doc: "al_2", ops: [{ op: "decide", q: "q1", decision: "Keep it", outcome: "accept" }] },
+    { doc: "al_2", ops: [{ op: "decide", q: "q2", decision: "Keep it", outcome: "accept" }] },
   ]) as [AlignDetails, AlignDetails, AlignDetails, AlignDetails];
   const scan = async (name: string, lines: unknown[]) => {
     const path = session(name, lines);
@@ -551,14 +551,14 @@ describe("a card of differences is optional (§chat.alignment/session-mark)", ()
       const { differences: _mark, ...doc } = structuredClone(d).doc!;
       return { ...d, doc } as AlignDetails;
     };
-    const works = [{ key: "w1", root: "/nowhere", draft: "saved-views", check: "present", readable: false, rows: [{ id: "§a/b", key: "r1" }] }];
     for (const [what, details, counts] of [["with the mark", shown, false], ["without it", unmarked(shown), true]] as const) {
       const entry = result(details, null);
       const branch = [toHEntry(entry)!];
       const asked = sessionAlignOf(foldAlignments([entry]).docs);
       assert.equal(asked?.openQuestions, counts ? 2 : undefined, `${what}: the list`);
       assert.equal(openAlignOf(foldAlignments([entry]).docs)?.questions, counts ? 2 : undefined, `${what}: the row's number`);
-      assert.equal(differencesOf(branch, works).cards.has("al_1") || differencesOf(branch, works).cards.has("al_2"), !counts, `${what}: the Spec tab`);
+      const cards = differenceCards(branch);
+      assert.equal(cards.has("al_1") || cards.has("al_2"), !counts, `${what}: the Spec tab`);
     }
   });
 

@@ -298,7 +298,7 @@
  },
  {
   "name": "align",
-  "description": "@8cc899b0f8e73106",
+  "description": "@52250a42415306bc",
   "parameters": {
    "type": "object",
    "required": [
@@ -315,78 +315,12 @@
       "required": [
        "op"
       ],
-      "properties": "@ef232c0fe3fdb29f",
+      "properties": "@0bf43e969fc94876",
       "additionalProperties": false
      },
      "minItems": 1
     }
    },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "create_guide",
-  "description": "@f71802cf827cb044",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "topic"
-   ],
-   "properties": {
-    "topic": {
-     "type": "string",
-     "enum": [
-      "appearance",
-      "models",
-      "workers",
-      "instructions",
-      "skills",
-      "modes",
-      "profiles",
-      "tools",
-      "extensions",
-      "pi-extensions",
-      "scripts",
-      "safety",
-      "project",
-      "landing",
-      "releases",
-      "playbooks",
-      "automation",
-      "cards",
-      "overseers",
-      "attention",
-      "computers"
-     ],
-     "description": "The topic, as Create's table of contents lists it"
-    },
-    "section": {
-     "type": "string",
-     "enum": [
-      "what",
-      "cast",
-      "choices",
-      "steps",
-      "card",
-      "repeats",
-      "commands",
-      "saving"
-     ],
-     "description": "With topic playbooks: one section of its contents page"
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "sova_settings",
-  "description": "@33a84d06d908f213",
-  "parameters": {
-   "type": "object",
-   "properties": "@af5ab0f0f4a33f28",
-   "required": [
-    "op"
-   ],
    "additionalProperties": false
   }
  }

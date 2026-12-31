@@ -78,8 +78,8 @@ export const chatFolders = (cwd: string, trees: Parameters<typeof activeTrees>[0
 /** ag_07 → "Worker 7": what one with no name is called. */
 const numbered = (workerId: string): string => `Worker ${Number(workerId.replace(/^\D+/, "")) || workerId}`;
 
-/** Who calls on the link of `path`, now. */
-export async function callerAt(path: string, call: string | undefined, s: CallerSources): Promise<Caller> {
+/** Who calls on the link of `path`, now. `anySpec`: for a card of differences, which a chat with Spec off keeps too. */
+export async function callerAt(path: string, call: string | undefined, s: CallerSources, o: { anySpec?: boolean } = {}): Promise<Caller> {
   const session = s.sessionAt(path);
   const with_ = call ? { call } : {};
   if (session === undefined) return refused("Sova has no record of this chat's process, so it can't say who is calling.");
@@ -89,7 +89,7 @@ export async function callerAt(path: string, call: string | undefined, s: Caller
     const chat = s.chat(path);
     if (!chat || chat.sessionId !== session) return refused("Sova has no record of this chat, so it can't say who is calling.");
     if (chat.check || targetOfCwd(chat.cwd)) return refused("This chat can't use the review tool.");
-    if (!chat.specOn) return refused("Spec is off in this chat: turn it on first.");
+    if (!chat.specOn && !o.anySpec) return refused("Spec is off in this chat: turn it on first.");
     return { kind: "chat", session, chat: session, name: "Chat", roots: await s.folders(path), ...with_ };
   }
   const who = workerReviewWho(rec.spec);

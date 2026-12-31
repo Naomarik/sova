@@ -311,14 +311,20 @@ reused, so "q3" means one question for the document's life.
 The card of differences spec mode shows at the end of a piece of work (`../spec/AGREED.md`, section 4) carries
 `differences: {draft}`, set by `create` or an import's file and never added or taken off later; Sova's Spec tab knows
 the card by it. A create or import with that card's title (`DIFFERENCES_TITLE`) and no mark is refused, and so is any
-call that leaves a live question of a marked card without a promise's whole § in `spec` (`checkDifferences`).
-Only such a card takes `fix` `{q, step, worker?}`: how far the change an answer asks for got, kept on the question as
-`fix` (`AlignFix`, the newest step). `sent` (gone back; `worker` may say who has it), `fixed` (`worker`: who fixed it),
-then `matches` or `differs` (`worker`: who checked again). It is refused on an open or dropped question, on an answer
-from before answers had ids, without a needed `worker` or with an unsafe one, for a second check in the same call as the
-fix or before one, and for a second check by the fixer. It belongs to the question's current answer: reopening or
-dropping clears it. A `done` card still takes it. After an answer on such a card, after `fixed`, `matches` and `differs` the
-result says what comes next. It is what the chat says, never proof that the named worker did it.
+call that leaves a live question of a marked card without a promise's whole § in `spec` (`checkDifferences`). A question
+such a call writes also names the recorded difference it asks about (`finding`), one live question each, and every option
+says its `outcome`, at least one `accept` and one `change`; so does each `decide`, never against its own option's. A card
+from before differences were recorded keeps the questions it has.
+Before a change of such a card is saved, `align-tool.ts` puts it into the record of its work (`recordCard`): the engine
+asks on the bus (`CARD_RECORD_EVENT`, `events.ts`), Sova's server answers (`server/spec-work/card.ts`). Its refusal
+changes nothing. When the record can't be reached, a new card, what a question asks about and who a change was given to
+are refused, and the rest is saved with a note; the next call makes up for it. The card keeps the work's id
+(`differences.work`), what was agreed (`agreed`) and who has a change (`fix.worker`, `fix.to`) as the record gives them.
+Only such a card takes `fix` `{q, step, worker?}`, step `sent`: the change an answer asks for went back to be made, and
+who has it (`ag_NN`, `me` or a name). It is refused on an open or dropped question, on an answer from before answers had
+ids, on one that accepts what was built, on one the user hasn't released, and with an unsafe worker. It belongs to the
+question's current answer: reopening or dropping clears it. A `done` card still takes it. That it was made and what the
+new review found are recorded with `spec_review`; what an older card holds of those steps still shows (`AlignFix`).
 Once one question on such a card is answered, `status implementing` is taken with others open, and again later (the user
 goes ahead with what they answered); `done` still needs them all. With spec on, that call or the last answer brings the
 decision records of the answers, each once, and `get` has them again (`differenceRecordsText`, `align-tool.ts`).

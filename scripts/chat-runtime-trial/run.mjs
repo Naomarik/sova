@@ -165,6 +165,7 @@ import {
   tokenOf,
   userBus,
 } from "./lib.mjs";
+import { ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { alive, ancestors, cgroupDirOf, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
 
 /** A code root of the trial's own (SOVA_CHAT_CODE_ROOT), in the checkout's gitignored .cache: on the checkout's
@@ -4274,7 +4275,7 @@ function reviewProject(root = proj, { draft = true } = {}) {
   };
   const manifest = JSON.stringify({ formatVersion: 2, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] } });
   const files = (words) => ({
-    "manifest.json": manifest,
+    [ROOT_FILE]: manifest,
     ...Object.fromEntries(["prices", "tax"].flatMap((n) => [[`claims/shop/${n}.md`, `# \u00a7shop/${n} \u2014 ${n}\n\nThe ${n} is shown${words}.\n`], [`claims/shop/${n}.json`, `${JSON.stringify({ [`\u00a7shop/${n}`]: { kind: "behavior", code: [`${n}.txt`] } })}\n`]])),
   });
   const was = files(""), at = `.sova/spec/drafts/${RV_DRAFT}`;

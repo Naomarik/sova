@@ -333,7 +333,7 @@ export const ASK_POLICY: Record<ChatAskMethod, "nothing" | "wait"> = {
     tool.call / tool.update / tool.result / tool.abort frames under these reserved names, with the
     same effect ids and the same "outcome unknown" and "didn't run" rules, and are never declared to
     a model. */
-export const SERVER_ACTIONS = ["@clientSend", "@clientSendRefused", "@saveChoice", "@powers.send"] as const;
+export const SERVER_ACTIONS = ["@clientSend", "@clientSendRefused", "@saveChoice", "@powers.send", "@align.card"] as const;
 export type ServerActionName = (typeof SERVER_ACTIONS)[number];
 export type ChatAskWire =
   | { t: "ask"; id: string; method: ChatAskMethod; args: unknown }

@@ -28,6 +28,7 @@ import {
   type ServerToolCtxWire,
 } from "../../shared/chat-runtime-wire";
 import type { ToolResult } from "../../shared/harness";
+import type { CardAnswer } from "../../pi-config/extensions/mode/events.ts";
 import type { ChatClientMessage, ChatServerMessage } from "../../shared/protocol";
 import { claudeChildState, releaseIdleClaudeChildren } from "../../pi-config/extensions/claude-code/provider/children";
 import {
@@ -570,6 +571,10 @@ export class ChatRuntimeHost {
         ask: (a) => this.ask("edit.ask", this.chat ? { ...a, modesOn: modesOn(new LiveMirror(this.chat).mode) } : a),
         report: (reports) => this.ask("edit.report", { reports }),
         note: (sessionId, had) => this.ask("edit.note", { sessionId, had }),
+      },
+      putCard: async (doc, cards) => {
+        const out = await this.action("@align.card", { doc, cards });
+        return out.ok ? (out.result as CardAnswer) : { unrecorded: out.error.message };
       },
       cardNote: (sessionId, since, holds) => this.ask("cards.note", { sessionId, since, holds }),
       // The server sends the folder's decisions in each open (setFolderRule): an ask during the build would wait on the open itself.

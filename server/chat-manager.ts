@@ -140,6 +140,7 @@ import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } f
 import { EXTENSION_DEV_DECL, extensionDevTool, withExtensionDev } from "./extension-dev-tool";
 import { specToolExtension } from "./spec-tools";
 import { REVIEW_TOOL } from "./review-callers";
+import type { CardAnswer } from "../pi-config/extensions/mode/events.ts";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
 import { WEB_TOOL_NAMES, webTools } from "./web/tools";
 import { lookalikesHidden, LOOKALIKE_WEB_TOOLS, webOffered } from "./web/offered";
@@ -252,6 +253,8 @@ export interface ChatHosts {
   mcpTell?: (parent: string, note: McpNote) => void;
   /** The transcript cards' note of answers given at once since `since` (§chat.transcript-cards/answering). */
   cardNote?: (sessionId: string, since: string | null, holds: string[]) => Promise<string | null>;
+  /** Puts a card of differences into its work's record (server/spec-work/), or says why it isn't there. */
+  putCard?: (doc: unknown, cards: unknown) => Promise<CardAnswer>;
   /** Asking extensions before an edit (§app.extensions/edit-ask). */
   editAsk?: EditAskPort;
   /** The context file and skill decisions a new chat in `cwd` starts with (the approval list lives in the server's engines). */
@@ -5620,7 +5623,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               ...(webSpecs.length ? [servedToolsExtension("sova-web", webSpecs)] : []),
               ...powers,
               // Spec lookup and session review: stable declarations whatever the chat's modes.
-              specToolExtension({ review: check || targetOfCwd(cwd) ? undefined : servedSpecs(path, (n) => n === REVIEW_TOOL)[0] }),
+              specToolExtension({ review: check || targetOfCwd(cwd) ? undefined : servedSpecs(path, (n) => n === REVIEW_TOOL)[0], ...(chatHosts.putCard ? { putCard: chatHosts.putCard } : {}) }),
               ...(check ? [checkToolGate(check)] : []),
               // In every chat the user talks to (never an extension's check chat), their own text for its model: last of all, so its section ends the prompt.
               ...(sovaOwn || check ? [] : [modelInstructionsExtension({ for: "main" }, (handle) => (instructions.handle = handle))]),

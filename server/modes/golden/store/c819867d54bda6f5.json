@@ -75,10 +75,22 @@
   },
   "description": "Technical notes: the files, code and technical detail the other fields leave out (the writing style says when); each becomes tN."
  },
- "questions": "@49122a23a707d0c7",
+ "questions": {
+  "type": "array",
+  "items": {
+   "type": "object",
+   "required": [
+    "topic",
+    "ask",
+    "recommendation"
+   ],
+   "properties": "@5af641b954fe0e67"
+  },
+  "description": "Decisions the user must make; each becomes qN."
+ },
  "differences": {
   "type": "string",
-  "description": "create: only on a card of differences (AGREED.md), the spec draft it is about; every question then needs spec."
+  "description": "create: only on a card of differences (AGREED.md), the spec draft it is about; every question then needs spec, finding and options with outcome."
  },
  "path": {
   "type": "string",
@@ -111,6 +123,9 @@
    ],
    "properties": {
     "label": {
+     "type": "string"
+    },
+    "outcome": {
      "type": "string"
     },
     "tradeoff": {
@@ -149,6 +164,9 @@
  "spec": {
   "type": "string"
  },
+ "finding": {
+  "type": "string"
+ },
  "option": {
   "type": "string"
  },
@@ -185,6 +203,10 @@
   "type": "string",
   "description": "Person who chose, only if supplied; omit on delegated."
  },
+ "outcome": {
+  "type": "string",
+  "description": "decide, on a card of differences: \"accept\" (it stays as built) or \"change\" (it is changed to what was agreed)."
+ },
  "qs": {
   "type": "array",
   "items": {
@@ -215,11 +237,34 @@
  },
  "worker": {
   "type": "string",
-  "description": "fix: who has it, by name."
+  "description": "fix: who has it: the worker's ag_NN, or \"me\"."
  },
  "note": {
   "type": "string",
   "description": "change_request: what was asked, in a few words."
+ },
+ "visual": {
+  "anyOf": [
+   {
+    "type": "object",
+    "required": [
+     "kind",
+     "source"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   },
+   {
+    "type": "null"
+   }
+  ],
+  "description": "A drawing (the align block's Visuals paragraph); null removes it."
  },
  "about": {
   "type": "string",

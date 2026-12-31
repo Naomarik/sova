@@ -177,8 +177,9 @@ export const prose = (text: string, tables = false): Block[] => plainBlocks(text
 
 /** A person's or a worker's text shown as it was written: prose, but a list keeps its numbers, a code block
     keeps its lines, a table is drawn, and what is struck through reads so. `headings`: false for one agreed line, which
-    has none of its own: a # there is in what it quotes. */
-export function asWritten(text: string, headings = true): Block[] {
+    has none of its own: a # there is in what it quotes. `unclosed`: false for the agreed list, where a fence that never
+    closes is no code block. */
+export function asWritten(text: string, { headings = true, unclosed = true } = {}): Block[] {
   const out: Block[] = [];
   let plain: string[] = [], kept: string[] | undefined, fence = "";
   const flush = () => {
@@ -202,7 +203,7 @@ export function asWritten(text: string, headings = true): Block[] {
     if (fence) {
       if (closes(line, fence)) { keep(); fence = ""; }
       else kept!.push(line);
-    } else if (mark) {
+    } else if (mark && (unclosed || lines.some((l, j) => j > i && closes(l, mark)))) {
       flush(); keep();
       fence = mark;
       kept = [];

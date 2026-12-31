@@ -57,8 +57,11 @@ test("a report shows as written: numbers and code keep their lines, a table is d
   assert.deepEqual(asWritten("```\n| a |\n|---|\n```").map(b => b.kind), ["pre"], "code stays code");
   // One agreed line: a # in what it quotes stays, and no word is lost. A report's own headings are still headings.
   const quoted = '"first\n# not a head\n- A2. nor a line\nneeds you, left to us\n\nend".';
-  assert.equal(side(asWritten(quoted, false)), quoted.replace("- ", "").replace(/\s/g, ""));
-  assert.ok(asWritten(quoted, false).every(b => b.kind !== "heading") && asWritten(quoted).some(b => b.kind === "heading"));
+  assert.equal(side(asWritten(quoted, { headings: false })), quoted.replace("- ", "").replace(/\s/g, ""));
+  assert.ok(asWritten(quoted, { headings: false }).every(b => b.kind !== "heading") && asWritten(quoted).some(b => b.kind === "heading"));
+  // In the agreed list a fence nothing closes is no code block, and its mark stays to be read.
+  assert.deepEqual(asWritten("```\nnever closed", { unclosed: false }).map(b => [b.kind, b.runs[0]!.text]), [["p", "``` never closed"]]);
+  assert.deepEqual(asWritten("```\nclosed\n```", { unclosed: false }).map(b => b.kind), ["pre"]);
 });
 
 /* ---- Tables ---- */

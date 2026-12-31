@@ -915,7 +915,7 @@ test("from the file to the page: a line shows whole whatever its quote or code h
   /** Each part as it is drawn: what it is, and its words, one space between them and no list or code marks. */
   const drawn = (lines: string) => agreedParts(agreedBlocks(`${header}\n\n${lines}`, chat, branch)).flatMap(p => p.blocks.map(b => {
     const text = b.kind === "line" ? lineParts(b.text).words : "body" in b ? b.body : b.text;
-    const words = asWritten(text ?? "", b.kind !== "line").map(x => x.runs.map(r => r.text).join("")).join(" ").replace(/\s+/g, " ");
+    const words = asWritten(text ?? "", { headings: b.kind !== "line", unclosed: false }).map(x => x.runs.map(r => r.text).join("")).join(" ").replace(/\s+/g, " ");
     return b.kind === "line" ? [b.id, saidLine(b), words, !!b.jump] : [b.kind, words];
   }));
   const NEXT = ["A2", "You accepted · b2c3d4e5", "next.", true];
@@ -932,6 +932,7 @@ test("from the file to the page: a line shows whole whatever its quote or code h
   is("): see\n```\nReplies are message ids in chat pantry1.\nNeeds you: x\n- A9. no\n```", "see Replies are message ids in chat pantry1. Needs you: x - A9. no");
   // A quote nobody closed is no quote: it hides nothing of the list, and the list's own parts are still its parts.
   is('): "never closed.', '"never closed.');
+  is("): see\n```\nnever closed", "see ``` never closed");
   assert.deepEqual(drawn('- A1. You said (a1b2c3d4): "x".\n\nNeeds you: the "red" one?'), [["A1", "You said · a1b2c3d4", '"x".', true], ["needs", 'the "red" one?']]);
 });
 

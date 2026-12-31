@@ -365,7 +365,7 @@ function AgreedBlock(props: { block: SpecAgreedBlock; tab: SpecTab }) {
         <span class="text-mono spec-agreed-id">{l().id}</span>
         <div class="spec-agreed-words">
           <Show when={saidLine(l())}><p class="text-caption text-muted">{saidLine(l())}</p></Show>
-          <Prose blocks={asWritten(lineParts(l().text).words, false)} />
+          <Prose blocks={asWritten(lineParts(l().text).words, { headings: false, unclosed: false })} />
         </div>
         <Show when={l().jump}>{jump => (
           <button type="button" class="button button-sm button-ghost spec-agreed-jump" aria-label={`Show Reply: ${l().id}`} onClick={() => props.tab.show(jump())}>Show Reply<Icon name="arrow-right" small /></button>
@@ -375,10 +375,10 @@ function AgreedBlock(props: { block: SpecAgreedBlock; tab: SpecTab }) {
     <Show when={beside()}>{b => (
       <div class="spec-agreed-beside" data-beside={b().kind}>
         <h6 class="spec-eyebrow">{b().kind === "left" ? "Left to us" : "Needs you"}</h6>
-        <Prose blocks={asWritten(b().body)} />
+        <Prose blocks={asWritten(b().body, { unclosed: false })} />
       </div>
     )}</Show>
-    <Show when={text()}>{b => <div class="spec-agreed-text" data-beside={b().kind}><Prose blocks={asWritten(b().text)} /></div>}</Show>
+    <Show when={text()}>{b => <div class="spec-agreed-text" data-beside={b().kind}><Prose blocks={asWritten(b().text, { unclosed: false })} /></div>}</Show>
   </>;
 }
 

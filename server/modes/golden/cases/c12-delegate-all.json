@@ -58,7 +58,6 @@
    "agent_ops",
    "team_ops",
    "align",
-   "spec_review",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -175,7 +174,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@ce68ceaabe47e5b3"
       },
-      "toolsAdded": "@75de89f61e99673f"
+      "toolsAdded": "@27a2cd29ba485060"
      },
      {
       "role": "user",
@@ -215,7 +214,6 @@
    "agent_ops",
    "team_ops",
    "align",
-   "spec_review",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -246,7 +244,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@ce68ceaabe47e5b3"
      },
-     "toolsAdded": "@f34ad97a1b52b7e6"
+     "toolsAdded": "@e0188a827aacefb1"
     }
    }
   ],

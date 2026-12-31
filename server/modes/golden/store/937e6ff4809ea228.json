@@ -52,6 +52,73 @@
   }
  },
  {
+  "name": "edit",
+  "description": "@b5267b50ea0f1f04",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "path",
+    "edits"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Path to the file to edit (relative or absolute)"
+    },
+    "edits": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "oldText",
+       "newText"
+      ],
+      "properties": {
+       "oldText": {
+        "type": "string",
+        "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
+       },
+       "newText": {
+        "type": "string",
+        "description": "Replacement text for this targeted edit."
+       }
+      }
+     },
+     "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
+    }
+   }
+  },
+  "constrainedSampling": {
+   "type": "json_schema",
+   "strict": "prefer"
+  }
+ },
+ {
+  "name": "write",
+  "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "path",
+    "content"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Path to the file to write (relative or absolute)"
+    },
+    "content": {
+     "type": "string",
+     "description": "Content to write to the file"
+    }
+   }
+  },
+  "constrainedSampling": {
+   "type": "json_schema",
+   "strict": "prefer"
+  }
+ },
+ {
   "name": "project_verbs",
   "description": "@d841dffcb8811793",
   "parameters": {
@@ -213,19 +280,112 @@
    "required": [
     "op"
    ],
-   "properties": "@2d90132759038d56",
+   "properties": "@5583d03523ddd4a2",
    "additionalProperties": false
   }
  },
  {
   "name": "team_ops",
-  "description": "@b27f1fcd82034457",
+  "description": "@dc45c6cfe6e0b6f6",
   "parameters": {
    "type": "object",
    "required": [
     "op"
    ],
-   "properties": "@8cde307687f4faf4",
+   "properties": "@7c69d6644c98a7d4",
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "align",
+  "description": "@392ac169802cf48e",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "ops"
+   ],
+   "properties": {
+    "doc": {
+     "type": "string"
+    },
+    "ops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "op"
+      ],
+      "properties": "@d15019acbbdc50dd",
+      "additionalProperties": false
+     },
+     "minItems": 1
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "vis_guide",
+  "description": "Look up one vis entry before using it: a drawing kind's syntax, or the tour or lookbook workflow, or a part their guide names.",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "kind"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "flow",
+      "sequence",
+      "state",
+      "layers",
+      "tree",
+      "chart",
+      "timeline",
+      "steps",
+      "wireframe",
+      "matrix",
+      "code",
+      "html",
+      "svg",
+      "tour",
+      "lookbook",
+      "tour-signin",
+      "tour-sites",
+      "tour-sova",
+      "tour-sharing",
+      "lookbook-setup",
+      "lookbook-directions",
+      "lookbook-passing-on"
+     ]
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "vis_check",
+  "description": "Check a draft vis html, svg or wireframe fence body (title:/caption: lines included) before you post it: whether it draws, its size (aim under 8192 chars; over 16384 won't draw), cramped wireframe text.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "html",
+      "svg",
+      "wireframe"
+     ]
+    },
+    "source": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "source"
+   ],
    "additionalProperties": false
   }
  }

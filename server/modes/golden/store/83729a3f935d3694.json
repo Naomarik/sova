@@ -222,6 +222,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -276,19 +280,19 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@5583d03523ddd4a2",
    "additionalProperties": false
   }
  },
  {
   "name": "team_ops",
-  "description": "@b27f1fcd82034457",
+  "description": "@dc45c6cfe6e0b6f6",
   "parameters": {
    "type": "object",
    "required": [
     "op"
    ],
-   "properties": "@8cde307687f4faf4",
+   "properties": "@7c69d6644c98a7d4",
    "additionalProperties": false
   }
  },
@@ -311,7 +315,7 @@
       "required": [
        "op"
       ],
-      "properties": "@9e0fb175130571cf",
+      "properties": "@ef232c0fe3fdb29f",
       "additionalProperties": false
      },
      "minItems": 1
@@ -321,119 +325,188 @@
   }
  },
  {
-  "name": "spec_review",
-  "description": "@f3acabfa75e56346",
+  "name": "vis_guide",
+  "description": "Look up one vis entry before using it: a drawing kind's syntax, or the tour or lookbook workflow, or a part their guide names.",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "kind"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "flow",
+      "sequence",
+      "state",
+      "layers",
+      "tree",
+      "chart",
+      "timeline",
+      "steps",
+      "wireframe",
+      "matrix",
+      "code",
+      "html",
+      "svg",
+      "tour",
+      "lookbook",
+      "tour-signin",
+      "tour-sites",
+      "tour-sova",
+      "tour-sharing",
+      "lookbook-setup",
+      "lookbook-directions",
+      "lookbook-passing-on"
+     ]
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "vis_check",
+  "description": "Check a draft vis html, svg or wireframe fence body (title:/caption: lines included) before you post it: whether it draws, its size (aim under 8192 chars; over 16384 won't draw), cramped wireframe text.",
   "parameters": {
    "type": "object",
    "properties": {
-    "root": {
-     "type": "string"
-    },
-    "draft": {
-     "type": "string"
-    },
-    "outcome": {
+    "kind": {
      "type": "string",
      "enum": [
-      "begin",
-      "intent",
-      "unchanged",
-      "updated",
-      "stale",
-      "disagreement"
-     ],
-     "description": "unchanged = no wording change needed"
+      "html",
+      "svg",
+      "wireframe"
+     ]
     },
-    "files": {
+    "source": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "source"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "record_tour",
+  "description": "@07f380afe95faf0c",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "type": "string",
+     "enum": [
+      "look",
+      "dry-run",
+      "record",
+      "status",
+      "cancel",
+      "inspect",
+      "check"
+     ]
+    },
+    "script": {
+     "type": "object"
+    },
+    "tourId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "source": {
+     "type": "object"
+    },
+    "sites": {
      "type": "array",
      "items": {
       "type": "string"
+     }
+    },
+    "signIn": {
+     "type": "object"
+    },
+    "signInRoute": {
+     "type": "string"
+    },
+    "pages": {
+     "type": "array",
+     "maxItems": 10,
+     "items": {
+      "type": "object"
+     }
+    },
+    "credentials": {
+     "type": "object"
+    },
+    "dryRunId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "capture": {
+     "type": "string",
+     "maxLength": 124
+    },
+    "verification": {
+     "type": "object",
+     "properties": {
+      "overviewReviewed": {
+       "type": "boolean"
+      },
+      "suspiciousCapturesReviewed": {
+       "type": "array",
+       "maxItems": 672,
+       "items": {
+        "type": "string",
+        "maxLength": 124
+       }
+      },
+      "notes": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 2000
+      }
      },
-     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
-    },
-    "version": {
-     "type": "string",
-     "description": "From begin (not needed for intent)"
-    },
-    "authored": {
-     "type": "boolean",
-     "description": "intent: true only to attest you made this exact draft change, including via shell"
-    },
-    "reason": {
-     "type": "string",
-     "maxLength": 600,
-     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+     "required": [
+      "overviewReviewed",
+      "suspiciousCapturesReviewed",
+      "notes"
+     ],
+     "additionalProperties": false
     }
    },
-   "required": [
-    "id",
-    "outcome"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "create_guide",
-  "description": "@f71802cf827cb044",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "topic"
-   ],
-   "properties": {
-    "topic": {
-     "type": "string",
-     "enum": [
-      "appearance",
-      "models",
-      "workers",
-      "instructions",
-      "skills",
-      "modes",
-      "profiles",
-      "tools",
-      "extensions",
-      "pi-extensions",
-      "scripts",
-      "safety",
-      "project",
-      "landing",
-      "releases",
-      "playbooks",
-      "automation",
-      "cards",
-      "overseers",
-      "attention",
-      "computers"
-     ],
-     "description": "The topic, as Create's table of contents lists it"
-    },
-    "section": {
-     "type": "string",
-     "enum": [
-      "what",
-      "cast",
-      "choices",
-      "steps",
-      "card",
-      "repeats",
-      "commands",
-      "saving"
-     ],
-     "description": "With topic playbooks: one section of its contents page"
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "sova_settings",
-  "description": "@33a84d06d908f213",
-  "parameters": {
-   "type": "object",
-   "properties": "@af5ab0f0f4a33f28",
    "required": [
     "op"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "show_tour",
+  "description": "Show one of this chat's checked tour editions (tourId, editionId?), only after record_tour's check; it never records. See vis_guide with kind \"tour\".",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "tourId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "editionId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    }
+   },
+   "required": [
+    "tourId"
    ],
    "additionalProperties": false
   }

@@ -280,20 +280,32 @@
    "required": [
     "op"
    ],
-   "properties": "@2d90132759038d56",
+   "properties": "@5583d03523ddd4a2",
    "additionalProperties": false
   }
  },
  {
   "name": "team_ops",
-  "description": "@b27f1fcd82034457",
+  "description": "@dc45c6cfe6e0b6f6",
   "parameters": {
    "type": "object",
    "required": [
     "op"
    ],
-   "properties": "@8cde307687f4faf4",
+   "properties": "@7c69d6644c98a7d4",
    "additionalProperties": false
+  }
+ },
+ {
+  "name": "rel__status",
+  "description": "Print the release status.\n\n(A tool of the project mode rel.)",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "verbose": {
+     "type": "boolean"
+    }
+   }
   }
  }
 ]

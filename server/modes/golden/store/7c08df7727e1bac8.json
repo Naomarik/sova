@@ -120,14 +120,86 @@
  },
  {
   "name": "project_verbs",
-  "description": "@92bd36452c3a5ac1",
+  "description": "@d841dffcb8811793",
   "parameters": {
    "type": "object",
-   "properties": "@0f7e8354e8f51ab2",
+   "properties": "@24ed768ece2d665a",
    "required": [
     "verb"
    ],
    "additionalProperties": false
+  }
+ },
+ {
+  "name": "queue_push",
+  "description": "Push a short note to a topic. Use only when told which topic; never guess one.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "topic": {
+     "type": "string",
+     "description": "The topic you were told to use."
+    },
+    "text": {
+     "type": "string",
+     "description": "The note. One line is best."
+    }
+   },
+   "required": [
+    "topic",
+    "text"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "search_web",
+  "description": "Search the web for pages: titles, links and snippets. answer:true writes a researched answer with sources instead (slower). help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "What to search for"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Results, 1-15 (default 6)"
+    },
+    "answer": {
+     "type": "boolean",
+     "description": "Write a researched answer"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
+  "name": "read_link",
+  "description": "Read one link: a web page, PDF, YouTube transcript, GitHub repo, file or issue, or an image. Long text comes in parts; the footer gives the next offset. help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "description": "The http(s) link"
+    },
+    "offset": {
+     "type": "integer",
+     "description": "Character to start at"
+    },
+    "find": {
+     "type": "string",
+     "description": "Text to find: returns matching passages"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
   }
  },
  {
@@ -197,53 +269,119 @@
   }
  },
  {
-  "name": "spec_review",
-  "description": "@f3acabfa75e56346",
+  "name": "agent_ops",
+  "description": "@d87924c9ba17b18f",
   "parameters": {
    "type": "object",
+   "required": [
+    "op"
+   ],
+   "properties": "@6a6014fa70a0e87d",
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "team_ops",
+  "description": "@dc45c6cfe6e0b6f6",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "op"
+   ],
+   "properties": "@7c69d6644c98a7d4",
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "align",
+  "description": "@8cc899b0f8e73106",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "ops"
+   ],
    "properties": {
-    "root": {
+    "doc": {
      "type": "string"
     },
-    "draft": {
-     "type": "string"
-    },
-    "outcome": {
-     "type": "string",
-     "enum": [
-      "begin",
-      "intent",
-      "unchanged",
-      "updated",
-      "stale",
-      "disagreement"
-     ],
-     "description": "unchanged = no wording change needed"
-    },
-    "files": {
+    "ops": {
      "type": "array",
      "items": {
-      "type": "string"
+      "type": "object",
+      "required": [
+       "op"
+      ],
+      "properties": "@9e0fb175130571cf",
+      "additionalProperties": false
      },
-     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
-    },
-    "version": {
-     "type": "string",
-     "description": "From begin (not needed for intent)"
-    },
-    "authored": {
-     "type": "boolean",
-     "description": "intent: true only to attest you made this exact draft change, including via shell"
-    },
-    "reason": {
-     "type": "string",
-     "maxLength": 600,
-     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+     "minItems": 1
     }
    },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "create_guide",
+  "description": "@f71802cf827cb044",
+  "parameters": {
+   "type": "object",
    "required": [
-    "id",
-    "outcome"
+    "topic"
+   ],
+   "properties": {
+    "topic": {
+     "type": "string",
+     "enum": [
+      "appearance",
+      "models",
+      "workers",
+      "instructions",
+      "skills",
+      "modes",
+      "profiles",
+      "tools",
+      "extensions",
+      "pi-extensions",
+      "scripts",
+      "safety",
+      "project",
+      "landing",
+      "releases",
+      "playbooks",
+      "automation",
+      "cards",
+      "overseers",
+      "attention",
+      "computers"
+     ],
+     "description": "The topic, as Create's table of contents lists it"
+    },
+    "section": {
+     "type": "string",
+     "enum": [
+      "what",
+      "cast",
+      "choices",
+      "steps",
+      "card",
+      "repeats",
+      "commands",
+      "saving"
+     ],
+     "description": "With topic playbooks: one section of its contents page"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "sova_settings",
+  "description": "@33a84d06d908f213",
+  "parameters": {
+   "type": "object",
+   "properties": "@af5ab0f0f4a33f28",
+   "required": [
+    "op"
    ],
    "additionalProperties": false
   }

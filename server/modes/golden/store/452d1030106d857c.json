@@ -155,6 +155,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -209,19 +213,19 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@5583d03523ddd4a2",
    "additionalProperties": false
   }
  },
  {
   "name": "team_ops",
-  "description": "@b27f1fcd82034457",
+  "description": "@dc45c6cfe6e0b6f6",
   "parameters": {
    "type": "object",
    "required": [
     "op"
    ],
-   "properties": "@8cde307687f4faf4",
+   "properties": "@7c69d6644c98a7d4",
    "additionalProperties": false
   }
  }

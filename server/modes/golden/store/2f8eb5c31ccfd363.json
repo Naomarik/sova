@@ -150,10 +150,6 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
-    },
     "dir": {
      "type": "string",
      "enum": [
@@ -201,58 +197,15 @@
   }
  },
  {
-  "name": "spec_review",
-  "description": "@f3acabfa75e56346",
+  "name": "rel__status",
+  "description": "Print the release status.\n\n(A tool of the project mode rel.)",
   "parameters": {
    "type": "object",
    "properties": {
-    "id": {
-     "type": "string"
-    },
-    "root": {
-     "type": "string"
-    },
-    "draft": {
-     "type": "string"
-    },
-    "outcome": {
-     "type": "string",
-     "enum": [
-      "begin",
-      "intent",
-      "unchanged",
-      "updated",
-      "stale",
-      "disagreement"
-     ],
-     "description": "unchanged = no wording change needed"
-    },
-    "files": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     },
-     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
-    },
-    "version": {
-     "type": "string",
-     "description": "From begin (not needed for intent)"
-    },
-    "authored": {
-     "type": "boolean",
-     "description": "intent: true only to attest you made this exact draft change, including via shell"
-    },
-    "reason": {
-     "type": "string",
-     "maxLength": 600,
-     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+    "verbose": {
+     "type": "boolean"
     }
-   },
-   "required": [
-    "id",
-    "outcome"
-   ],
-   "additionalProperties": false
+   }
   }
  }
 ]

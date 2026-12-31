@@ -23,6 +23,9 @@
  "name": {
   "type": "string"
  },
+ "review": {
+  "type": "string"
+ },
  "objective": {
   "type": "string"
  },
@@ -124,6 +127,9 @@
       },
       "kind": {
        "type": "string"
+      },
+      "last": {
+       "type": "boolean"
       }
      }
     }

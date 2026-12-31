@@ -58,7 +58,6 @@
    "agent_ops",
    "team_ops",
    "align",
-   "spec_review",
    "create_guide"
   ],
   "entries": [
@@ -131,7 +130,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@415f426591fa825c"
       },
-      "toolsAdded": "@ec66e5739fe9ca97"
+      "toolsAdded": "@90aa59d681533296"
      },
      {
       "role": "user",
@@ -158,7 +157,6 @@
    "agent_ops",
    "team_ops",
    "align",
-   "spec_review",
    "create_guide",
    "sova_settings"
   ],
@@ -184,7 +182,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@415f426591fa825c"
      },
-     "toolsAdded": "@2aa2bbd0954c64b6"
+     "toolsAdded": "@7c08df7727e1bac8"
     }
    }
   ],

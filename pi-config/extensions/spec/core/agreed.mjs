@@ -39,14 +39,78 @@ const ITEM = /^ {0,3}(?:[-*+]|[0-9]+[.)])[ \t]+(?:~~|\*\*|__)*(A[0-9]+)(?![0-9A-
 const ENDS = /^(?: ?(?:[-*+]|[0-9]+[.)])[ \t]|#{1,6}\s|(?:left to us|needs you)\b|added \d{4}-)/i;
 // A message id as pi writes it (hex, a prefix of 6 or more, or a whole uuid).
 const MESSAGE_ID = /^[0-9a-f]{6,}(?:-[0-9a-f]+)*$/i;
-// A header line: the reply message ids below it are in this chat until the next such line.
-const HEADER = /\bmessage ids in chat[ \t]+`?([A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?)/i;
+// A header line, whole and at the margin: the reply message ids below it are in this chat until the next such line. A
+// chat's id holds a digit, so a sentence about "chat titles" names none.
+const HEADER = /^Replies are message ids in chat[ \t]+(`?)((?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9][A-Za-z0-9_-]{4,}[A-Za-z0-9])\1\.?[ \t]*$/i;
 
-/** The ids cited: groups in parentheses that open with ids, outside the user's quoted words. */
-function sourcesOf(text) {
-  const plain = (text.match(/"/g)?.length ?? 0) % 2 ? text : text.replace(/"[^"]*"/g, '""');
+// ---- what is quoted or code, told before any structure is read
+const FENCE = /^\s*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?(?:(`{3,})(?!\s*["”])[^`]*|(~{3,})(?!\s*["”]).*)$/;
+// Closes a block; pasted into a quote, the quote's own end may follow on the line.
+const FENCE_END = /^\s*(`{3,}|~{3,})[ \t]*(?=$|["”])/;
+/** Each line in a code block: 1 its first, 2 the rest. A fence nothing closes is no block, so it can hide nothing. */
+function codeOf(rows) {
+  const code = new Uint8Array(rows.length), open = {}; // open: by its character, the shortest fence nothing below closes
+  for (let i = 0; i < rows.length; i++) {
+    const m = FENCE.exec(rows[i]), mark = m && (m[1] ?? m[2]);
+    if (!mark || mark.length >= open[mark[0]]) continue;
+    const end = rows.findIndex((l, j) => { const e = j > i && FENCE_END.exec(l)?.[1]; return e && e[0] === mark[0] && e.length >= mark.length; });
+    if (end < 0) { open[mark[0]] = mark.length; continue; }
+    code.fill(2, i + 1, end + 1); code[i] = 1;
+    i = end;
+  }
+  return code;
+}
+const BEFORE = /[\s([{<:;,/*_~—–-]/, AFTER = /[\s.,:;!?)\]}>/*_~—–…-]/;
+/** A straight mark: does it open a quote, close one, or can't it be told (null)? */
+function turns(l, at) {
+  const p = l[at - 1] ?? " ", n = l[at + 1] ?? " ";
+  const opens = BEFORE.test(p) && !/[\s,;:)\]}]/.test(n), closes = /\S/.test(p) && AFTER.test(n);
+  return opens === closes ? null : opens;
+}
+/**
+ * The list's rows with what isn't the list's own told apart: `inert[i]`, row i starts inside a quote or a code block, so
+ * nothing in it is structure; `plain[i]`, the row with quoted words and code blanked. Marks pair as brackets do, each closing
+ * one with the nearest open one of its kind, so a quote may hold another, and one that is never closed pairs with nothing and
+ * hides nothing. No quote runs past a header line.
+ */
+function readRows(rows) {
+  const code = codeOf(rows), inert = [...code].map((c) => c === 2), plain = rows.map((l, i) => (code[i] ? "" : l));
+  const header = rows.map((l, i) => (code[i] ? null : HEADER.exec(l)?.[2] ?? null));
+  let open = [];
+  const blank = (i, from, to) => { plain[i] = plain[i].slice(0, from) + '"'.repeat(Math.max(0, to - from)) + plain[i].slice(to); };
+  const close = (kind, row, at) => {
+    const k = open.findLastIndex((o) => o.kind === kind);
+    if (k < 0) return;
+    const { row: r, at: a } = open[k];
+    open.length = k;
+    for (let i = r; i <= row; i++) {
+      if (i > r) inert[i] = true;
+      if (!code[i]) blank(i, i === r ? a : 0, i === row ? at + 1 : rows[i].length);
+    }
+  };
+  rows.forEach((l, i) => {
+    if (header[i]) { open = []; return; }
+    const end = code[i] === 2 ? FENCE_END.exec(l) : null;
+    if (code[i] && !end) return;
+    // Inline code and an escaped mark hold no quote's end.
+    const text = l.replace(/(`+)(?!`)[^`\n]+\1(?!`)|\\["“”]/g, (m) => "x".repeat(m.length));
+    for (let at = end ? end[0].length : 0; at < text.length; at++) {
+      const c = text[at];
+      if (c === "“") open.push({ kind: "”", row: i, at });
+      else if (c === "”") close("”", i, at);
+      else if (c === '"') {
+        if (turns(text, at) ?? !open.some((o) => o.kind === '"')) open.push({ kind: '"', row: i, at });
+        else close('"', i, at);
+      }
+    }
+  });
+  return { inert, plain, header };
+}
+
+/** The ids cited: groups in parentheses that open with ids. `plain`: the line with the user's quoted words blanked. */
+function sourcesOf(plain) {
   const out = [];
-  for (const m of plain.replace(/“[^”]*”/g, '""').matchAll(/\(([^()]*)/g))
+  for (const m of plain.matchAll(/\(([^()]*)/g))
     for (const part of m[1].split(",")) {
       const id = part.replace(/[`\s]/g, "");
       if (!MESSAGE_ID.test(id)) break;
@@ -63,65 +127,72 @@ function struckWhole(text) {
 // What opens a part of its own outside the numbered lines, as a paragraph, a heading, a list item or struck through.
 const OPENS = /^ {0,3}(?:#{1,6}[ \t]+)?(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?(?:~~|\*\*|__)*(?:(left to us|needs you)\b|added \d{4}-)/i;
 const partOf = (l) => { const m = OPENS.exec(l); return !m ? "text" : !m[1] ? "added" : m[1][0].toLowerCase() === "l" ? "left" : "needs"; };
-// The text without the words its head says ("Needs you:", a header's fixed sentence).
+// The text without the words its head says ("Needs you:").
 const HEAD_WORDS = /^ {0,3}(?:#{1,6}[ \t]+)?(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?((?:~~|\*\*|__)*)(?:left to us|needs you)\b((?:~~|\*\*|__)*)[ \t]*[:.–—-]?((?:~~|\*\*|__)*)[ \t]*/i;
-const bodyOf = (kind, text) => kind === "chat"
-  ? text.replace(/(?:\breplies are )?\bmessage ids in chat[ \t]+`?[A-Za-z0-9_-]+`?\.?/i, "").trim()
-  // A mark opened before the words and closed later still opens what is left.
-  : text.replace(HEAD_WORDS, (_, before, a, b) => (before.match(/~~|\*\*|__/g) ?? []).filter((m) => !`${a}${b}`.includes(m)).join("")).trim();
+// A mark opened before the words and closed later still opens what is left.
+const bodyOf = (text) => text.replace(HEAD_WORDS, (_, before, a, b) => (before.match(/~~|\*\*|__/g) ?? []).filter((m) => !`${a}${b}`.includes(m)).join("")).trim();
 /**
  * agreed.md's lines. → {chat, lines, sections, blocks}; text that holds none gives none. Each header line,
  * "Replies are message ids in chat <id>.", applies to every line below it until the next such header:
  * `chat` is the first header's chat, each line carries its own `chat`, and `sections` cuts the list at
  * each header (a header with no lines is a section of its own; lines before any header have chat null).
- * `blocks` is the whole file in its order, every line that isn't blank in exactly one of them.
+ * `blocks` is the whole file in its order, every line that isn't blank in exactly one of them. Quotes and code blocks are told
+ * apart first (readRows): a line inside one goes with the words around it, whatever it opens with. Only a header line copied
+ * whole into a quote is still taken for one.
  */
 export function parseAgreed(text) {
   const all = typeof text === "string" ? text.split(/\r?\n/) : [], found = [], sections = [];
-  const parts = [];
+  const { inert, plain, header } = readRows(all), parts = [];
   let open = null, blanks = 0, chat = null, firstChat = null, sec = null, part = null;
   // A line outside the numbered ones: it opens a part, or goes on with the one above it.
   const beside = (l) => {
     const kind = partOf(l), list = /^(?:\s+|(?:[-*+]|[0-9]+[.)])[ \t])/.test(l);
-    const goesOn = part && kind === "text" && !/^#{1,6}\s/.test(l) && (part.kind === "text" || !blanks || (part.kind !== "added" && (list || !bodyOf(part.kind, part.rows.join("\n")))));
+    const goesOn = part && kind === "text" && !/^#{1,6}\s/.test(l) && (part.kind === "text" || !blanks || (part.kind !== "added" && (list || !bodyOf(part.rows.join("\n")))));
     if (goesOn) part.rows.push(...new Array(blanks).fill(""), l);
     else parts.push(part = { kind, rows: [l] });
     blanks = 0;
   };
-  for (const l of all) {
-    const head = HEADER.exec(l);
-    if (head) {
-      chat = head[1]; firstChat ??= chat;
+  all.forEach((l, at) => {
+    if (header[at]) {
+      chat = header[at]; firstChat ??= chat;
       sec = { chat, items: [] }; sections.push(sec);
       open = part = null; blanks = 0;
       parts.push({ kind: "chat", chat, rows: [l] });
-      continue;
+      return;
+    }
+    const within = open ?? part;
+    if (inert[at] && within && l.trim()) {
+      within.rows.push(...new Array(blanks).fill(""), l);
+      open?.plain.push(plain[at]);
+      blanks = 0;
+      return;
     }
     const m = ITEM.exec(l), indent = /^ */.exec(l)[0].length;
     if (m && (!open || indent <= open.indent + 1)) {
       if (!sec) { sec = { chat: null, items: [] }; sections.push(sec); }
       const index = found.length;
-      found.push(open = { id: m[1], indent, rows: [l], chat, index });
+      found.push(open = { id: m[1], indent, rows: [l], plain: [plain[at]], chat });
       sec.items.push(index);
       parts.push({ kind: "line", index }); part = null;
       blanks = 0;
-      continue;
+      return;
     }
-    if (!l.trim()) { blanks++; continue; }
-    if (!open) { beside(l); continue; }
+    if (!l.trim()) { blanks++; return; }
+    if (!open) { beside(l); return; }
     // Its wrapped text: indented under it, or right below it and not the start of something else.
-    if (!/^(?: {2,}|\t)/.test(l) && (blanks || ENDS.test(l))) { open = null; beside(l); continue; }
+    if (!/^(?: {2,}|\t)/.test(l) && (blanks || ENDS.test(l))) { open = null; beside(l); return; }
     open.rows.push(...new Array(blanks).fill(""), l);
+    open.plain.push(plain[at]);
     blanks = 0;
-  }
-  const lines = found.map(({ id, rows, chat }) => {
+  });
+  const lines = found.map(({ id, rows, plain, chat }) => {
     const t = rows.join("\n"), kind = /^\s*(?:[0-9]+[.)])?\W*A[0-9]+[\W_]*you (said|accepted)\b/i.exec(t)?.[1].toLowerCase() ?? null;
-    return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(t), chat };
+    return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(plain.join("\n")), chat };
   });
   const blocks = parts.map(({ kind, index, rows, chat }) => {
     if (kind === "line") return { kind, line: lines[index], text: lines[index].text };
     const t = rows.join("\n");
-    return { kind, ...(kind === "chat" ? { chat } : {}), text: t, ...(kind === "added" || kind === "text" ? {} : { body: bodyOf(kind, t) }) };
+    return { kind, ...(kind === "chat" ? { chat } : {}), text: t, ...(kind === "added" || kind === "text" ? {} : { body: kind === "chat" ? "" : bodyOf(t) }) };
   });
   return { chat: firstChat, lines, sections: sections.map((s) => ({ chat: s.chat, lines: s.items.map((i) => lines[i]) })), blocks };
 }

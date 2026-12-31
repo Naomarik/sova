@@ -77,25 +77,98 @@ Left to us: the names (fd062903).
   }
 });
 
+const CHAT1 = "01a2b3c4-aaaa-7bbb-8ccc-0123456789ab", CHAT2 = "0f0f0f0f-aaaa-7bbb-8ccc-bbbbbbbbbbbb";
+const headed = (chat, ...rows) => [`Replies are message ids in chat ${chat}.`, "", ...rows, ""].join("\n");
+
+test("words in a quote that read like the list's header are the user's: the line keeps its number and the lines below their chat", () => {
+  for (const words of ["hide message IDs in chat titles", "Replies are message ids in chat titles.", `see "Replies are message ids in chat ${CHAT2}." there`, `the message ids in chat ${CHAT2} are mine`]) {
+    const p = parseAgreed(headed(CHAT1, `- A1. You said (ab12cd34): "${words}".`, `- A2. You said (90ab12cd): "next".`));
+    assert.deepEqual(p.lines.map((l) => [l.id, l.chat, l.sources.join()]), [["A1", CHAT1, "ab12cd34"], ["A2", CHAT1, "90ab12cd"]], words);
+    assert.ok(p.lines[0].text.includes(words), words);
+    assert.deepEqual(p.sections.map((s) => s.chat), [CHAT1], words);
+  }
+});
+
+test("a header is a whole line of its own with a real chat id, outside a code block", () => {
+  const chats = (text) => parseAgreed(text).sections.map((s) => s.chat);
+  for (const line of [`Replies are message ids in chat ${CHAT2}.`, `Replies are message ids in chat ${CHAT2}`, `Replies are message ids in chat \`${CHAT2}\`.  `, `replies are message IDs in chat ${CHAT2}.`]) assert.deepEqual(chats(`${line}\n`), [CHAT2], line);
+  for (const line of ["Replies are message ids in chat titles.", "Replies are message ids in chat <session id>.", `Replies are message ids in chat ${CHAT2}. And more.`, `Note: Replies are message ids in chat ${CHAT2}.`, `- Replies are message ids in chat ${CHAT2}.`, `> Replies are message ids in chat ${CHAT2}.`]) {
+    const p = parseAgreed(headed(CHAT1, `- A1. You said (ab12cd34): "x".`, "", line, "", `- A2. You said (90ab12cd): "y".`));
+    assert.deepEqual([p.sections.map((s) => s.chat), p.lines.map((l) => l.chat)], [[CHAT1], [CHAT1, CHAT1]], line);
+  }
+  for (const f of ["```", "~~~~", "```text"]) {
+    const p = parseAgreed(headed(CHAT1, f, `Replies are message ids in chat ${CHAT2}.`, f.replace("text", ""), "", `- A1. You said (ab12cd34): "x".`));
+    assert.deepEqual([p.sections.length, p.lines[0].chat], [1, CHAT1], f);
+  }
+  // The stated limit: a quote that copies a whole header line, alone on its line, is taken for one.
+  const copied = parseAgreed(headed(CHAT1, '- A1. You said (ab12cd34): "it says', `Replies are message ids in chat ${CHAT2}.`, 'at the top".', '- A2. You said (90ab12cd): "y".'));
+  assert.deepEqual([copied.sections.map((s) => s.chat), copied.lines.map((l) => [l.id, l.chat])], [[CHAT1, CHAT2], [["A1", CHAT1], ["A2", CHAT2]]]);
+});
+
+test("a quote stays a quote wherever it wraps, whatever its lines open with", () => {
+  const openers = ["- A2. You said (ffffffff): not a line", "2. A9. nor this", "~~A3~~ struck", "Needs you: a new title", "## Needs you", "- Left to us: all of it", "Left to us", "Added 2026-12-23, after lunch", "# A heading", "- a plain item", "1. first the total", "# What you agreed"];
+  for (const [open, close] of [['"', '"'], ["“", "”"]]) for (const l of openers) for (const gap of [[], [""]]) {
+    const p = parseAgreed(headed(CHAT1, `- A1. You said (ab12cd34): ${open}call it`, ...gap, l, ...gap, `and stop${close}. Then more (90ab12cd).`, `- A2. You said (90ab12cd): ${open}y${close}.`, "", "Needs you: which one?"));
+    const what = `${open} ${l} ${gap.length}`;
+    assert.deepEqual(p.lines.map((x) => [x.id, x.chat, x.sources.join()]), [["A1", CHAT1, "ab12cd34,90ab12cd"], ["A2", CHAT1, "90ab12cd"]], what);
+    assert.ok(p.lines[0].text.includes(l) && p.lines[0].text.endsWith("(90ab12cd)."), what);
+    assert.deepEqual(needsYou(p.blocks), ["which one?"], what);
+  }
+  // In a citation, and in a line that was replaced.
+  const cited = parseAgreed(headed(CHAT1, '- A1. You said (ab12cd34, "go (now)', 'needs you", to q1 of al_1): words', '- ~~A2. You said (ab12cd34): "old', 'Needs you: x"~~ (replaced by A3)', '- A3. You said (90ab12cd): "y".'));
+  assert.deepEqual([cited.lines.map((x) => [x.id, x.replaced, x.sources.join()]), needsYou(cited.blocks)], [[["A1", false, "ab12cd34"], ["A2", true, "ab12cd34"], ["A3", false, "90ab12cd"]], []]);
+  // Beside the numbered lines too.
+  assert.deepEqual(needsYou(parseAgreed(`${headed(CHAT1, 'Left to us (ab12cd34, "the rest,', 'Needs you: decide it"): names.')}`).blocks), []);
+  // A quote inside a quote, an escaped mark, one in code, and code pasted into a quote.
+  for (const rows of [['"he said "hide it"', 'Needs you: x" to me"'], ['"a \\" b', 'Needs you: x"'], ['"type `"` or', 'Needs you: x"'], ['"do', "```", "Needs you: x", "say \"hi", "```", 'Needs you: x"'], ['"do', "```", "Needs you: x", '```".']]) {
+    const p = parseAgreed(headed(CHAT1, `- A1. You said (ab12cd34): ${rows[0]}`, ...rows.slice(1), `- A2. You said (90ab12cd): "y".`));
+    assert.deepEqual([p.lines.map((x) => x.id), needsYou(p.blocks)], [["A1", "A2"], []], rows.join("|"));
+  }
+});
+
+test("a mark that opens no quote, or one never closed, hides no line below it", () => {
+  for (const first of ['a 5" screen', '"never closed', "“never closed", "```", "~~~ x", '"a" for the 5" one', "it's 'fine", "the users' list", "a 5” screen"]) {
+    const p = parseAgreed(headed(CHAT1, `- A1. You said (ab12cd34): ${first}`, ...(/^[`~]/.test(first) ? [first] : []), `- A2. You said (90ab12cd): "y".`, `- A3. You said (90ab12cd): "z".`, "", "Needs you: which one?"));
+    assert.deepEqual([p.lines.map((l) => l.id), p.lines[2].sources, needsYou(p.blocks)], [["A1", "A2", "A3"], ["90ab12cd"], ["which one?"]], first);
+    const last = parseAgreed(headed(CHAT1, `- A1. You said (ab12cd34): "y".`, "", "Needs you: which one?", "", `- A2. You said (90ab12cd): ${first}`));
+    assert.deepEqual([last.lines.map((l) => l.id), needsYou(last.blocks)], [["A1", "A2"], ["which one?"]], `${first}, last`);
+  }
+});
+
+test("a code block is text to read: never a header, a line or something that needs you", () => {
+  for (const pad of ["", "  "]) for (const f of ["```", "~~~"]) {
+    const block = [`${pad}${f}md`, `${pad}Needs you: an example`, `${pad}- A7. You said (ffffffff): an example`, `${pad}Replies are message ids in chat ${CHAT2}.`, "", `${pad}Left to us`, `${pad}${f}`];
+    const beside = parseAgreed(headed(CHAT1, ...block, "", `- A1. You said (ab12cd34): "x".`));
+    assert.deepEqual([beside.lines.map((l) => [l.id, l.chat]), needsYou(beside.blocks), beside.blocks.map((b) => b.kind)], [[["A1", CHAT1]], [], ["chat", "text", "line"]], `${pad}${f}`);
+    const under = parseAgreed(headed(CHAT1, `- A1. You said (ab12cd34): "x", as in`, ...block, `- A2. You said (90ab12cd): "y".`));
+    assert.deepEqual([under.lines.map((l) => [l.id, l.sources.join()]), needsYou(under.blocks)], [[["A1", "ab12cd34"], ["A2", "90ab12cd"]], []], `under, ${pad}${f}`);
+    assert.ok(under.lines[0].text.includes("Left to us"), "the whole block is the line's");
+  }
+  const need = parseAgreed(headed(CHAT1, "Needs you: which of these?", "```", "Left to us", "```"));
+  const longer = parseAgreed(headed(CHAT1, "````", "```", "Needs you: x", "```", "````", "", "Needs you: which paper?"));
+  assert.deepEqual([longer.blocks.map((b) => b.kind), needsYou(longer.blocks)], [["chat", "text", "needs"], ["which paper?"]]);
+  assert.deepEqual(needsYou(need.blocks), ["which of these?\n```\nLeft to us\n```"]);
+});
+
 test("the list's header may repeat: each line and section carries its own chat until the next header", () => {
   const text = [
-    "Replies are message ids in chat chat-old.",
+    "Replies are message ids in chat chat-old-1.",
     "- A1. You said (aaaaaa01): first",
     "  wrapped under the first section",
     "",
-    "Replies are message ids in chat chat-new.",
+    "Replies are message ids in chat chat-new-2.",
     "- A2. You said (bbbbbb02): second",
   ].join("\n") + "\n";
   const p = parseAgreed(text);
-  assert.equal(p.chat, "chat-old", "the list's chat is the first header's");
-  assert.deepEqual(p.lines.map((l) => [l.id, l.chat, l.text.endsWith("section")]), [["A1", "chat-old", true], ["A2", "chat-new", false]]);
-  assert.deepEqual(p.sections.map((s) => [s.chat, s.lines.map((l) => l.id)]), [["chat-old", ["A1"]], ["chat-new", ["A2"]]]);
+  assert.equal(p.chat, "chat-old-1", "the list's chat is the first header's");
+  assert.deepEqual(p.lines.map((l) => [l.id, l.chat, l.text.endsWith("section")]), [["A1", "chat-old-1", true], ["A2", "chat-new-2", false]]);
+  assert.deepEqual(p.sections.map((s) => [s.chat, s.lines.map((l) => l.id)]), [["chat-old-1", ["A1"]], ["chat-new-2", ["A2"]]]);
   const bare = parseAgreed("- A1. You said (ab0114b6): x\n");
   assert.deepEqual([bare.chat, bare.lines[0].chat, bare.sections.map((s) => s.chat)], [null, null, [null]], "lines before any header have no chat");
   const only = parseAgreed("Replies are message ids in chat chat-2.\n");
   assert.deepEqual([only.chat, only.lines, only.sections.map((s) => [s.chat, s.lines.length])], ["chat-2", [], [["chat-2", 0]]], "a header alone still names the chat its replies are listed for");
-  const wrapped = parseAgreed("Replies are message ids in chat a.\n- A1. You said (aaaaaa01): one\n  continued\nReplies are message ids in chat b.\n- A2. You said (bbbbbb01): two\n");
-  assert.deepEqual(wrapped.lines.map((l) => [l.id, l.chat, l.text.endsWith("continued")]), [["A1", "a", true], ["A2", "b", false]], "a new header closes an open line and starts a section");
+  const wrapped = parseAgreed("Replies are message ids in chat chat-a1.\n- A1. You said (aaaaaa01): one\n  continued\nReplies are message ids in chat chat-b2.\n- A2. You said (bbbbbb01): two\n");
+  assert.deepEqual(wrapped.lines.map((l) => [l.id, l.chat, l.text.endsWith("continued")]), [["A1", "chat-a1", true], ["A2", "chat-b2", false]], "a new header closes an open line and starts a section");
 });
 
 const RUBBISH = {
@@ -110,7 +183,7 @@ test("the list's blocks: the whole file in its order, every line that isn't blan
 
 Before any header, a note
   that wraps.
-Replies are message ids in chat 01a2-b3. Its first reply is the request.
+Replies are message ids in chat 01a2-b3.
 
 - A1. You said (ab12cd34): "x"
   wrapped
@@ -147,10 +220,10 @@ Asked twice.
     assert.equal(lossless(blocks.map((b) => b.text).join("\n")), lossless(text), JSON.stringify(text.slice(0, 40)));
   }
   const { blocks, lines, sections } = parseAgreed(written);
-  assert.deepEqual(blocks.map((b) => b.kind), ["text", "chat", "line", "text", "line", "text", "added", "line", "chat", "left", "text", "needs", "needs"]);
+  assert.deepEqual(blocks.map((b) => b.kind), ["text", "chat", "line", "text", "line", "text", "added", "line", "line", "left", "text", "needs", "needs"]);
   assert.deepEqual(blocks.filter((b) => b.kind === "line").map((b) => b.line), lines, "the numbered lines are the list's own");
-  assert.deepEqual(sections.map((s) => s.chat), ["01a2-b3", "01zz-9"]);
-  assert.deepEqual(blocks.filter((b) => b.kind === "chat").map((b) => [b.chat, b.body]), [["01a2-b3", "Its first reply is the request."], ["01zz-9", '- A4. You said (90ab12cd): the  are mine']], "what a header says beyond its sentence");
+  assert.deepEqual(sections.map((s) => s.chat), ["01a2-b3"]);
+  assert.deepEqual(blocks.filter((b) => b.kind === "chat").map((b) => [b.chat, b.body]), [["01a2-b3", ""]]);
   assert.deepEqual(blocks.filter((b) => "body" in b && b.kind !== "chat").map((b) => [b.kind, b.body]), [["left", "- file name\n- time zone"], ["needs", "which colour?\nAsked twice."], ["needs", "none"]]);
 });
 
@@ -377,14 +450,14 @@ test("behind each agreed line: what the user typed and what they had been shown,
 
 test("reworded flags a You accepted line whose message was typed before the alignment or question it replies to was shown", () => {
   const root = project(), shown = "2026-12-23T10:05:30.000Z";
-  chat(root, "chat-time", [
+  chat(root, "chat-time-1", [
     alignResult("dddddd01", alignDoc("al_1", shown, ["q1", "q2", "q3"]), { timestamp: shown }),
     typedUser("aaaaaa01", "Looks right, go ahead.", "2026-12-23T10:04:00.000Z", { timestamp: "2026-12-23T10:06:00.000Z" }),
     typedUser("aaaaaa02", "q1: yes", "2026-12-23T10:05:45.000Z", { timestamp: "2026-12-23T10:06:10.000Z" }),
     typedUser("aaaaaa03", "q2, q3: yes", "2026-12-23T10:04:30.000Z", { timestamp: "2026-12-23T10:06:20.000Z" }),
   ]);
   put(root, `${DIR}/agreed.md`, [
-    "Replies are message ids in chat chat-time.",
+    "Replies are message ids in chat chat-time-1.",
     "- A1. You accepted (aaaaaa01, \"Looks right, go ahead.\", replying to q1 of al_1): yes",
     "- A2. You accepted (aaaaaa01, \"Looks right, go ahead.\", replying to the plan): yes",
     "- A3. You accepted (aaaaaa02, \"q1: yes\", replying to question 1 of al_1): yes",
@@ -403,60 +476,60 @@ test("reworded flags a You accepted line whose message was typed before the alig
 
 test("reworded reads each section's own chat: alignments, typed times, sources and uncited replies", () => {
   const root = project(), shownA = "2026-12-23T10:05:30.000Z", shownB = "2026-12-23T10:07:00.000Z";
-  chat(root, "chat-a", [
+  chat(root, "chat-a-1", [
     user("aaaaaa00", "opening ask in a"),
     alignResult("daaaaa01", alignDoc("al_1", shownA, ["q1"]), { timestamp: shownA }),
     typedUser("aaaaaa01", "yes", "2026-12-23T10:06:00.000Z", { timestamp: "2026-12-23T10:06:10.000Z" }),
   ]);
-  chat(root, "chat-b", [
+  chat(root, "chat-b-2", [
     user("bbbbbb00", "opening ask in b"),
     alignResult("dbbbbbb1", alignDoc("al_1", shownB, ["q1"]), { timestamp: shownB }),
     typedUser("bbbbbb01", "yes", "2026-12-23T10:06:30.000Z", { timestamp: "2026-12-23T10:07:30.000Z" }),
   ]);
   put(root, `${DIR}/agreed.md`, [
-    "Replies are message ids in chat chat-a.",
+    "Replies are message ids in chat chat-a-1.",
     '- A1. You accepted (aaaaaa01, "yes", replying to q1 of al_1): yes in a',
     "",
-    "Replies are message ids in chat chat-b.",
+    "Replies are message ids in chat chat-b-2.",
     '- A2. You accepted (bbbbbb01, "yes", replying to q1 of al_1): yes in b',
   ].join("\n") + "\n");
   const out = run(root, "reworded", "feat"), a = out.agreed;
-  assert.deepEqual(a.lines.map((l) => [l.id, l.chat, l.sources[0].state]), [["A1", "chat-a", "user"], ["A2", "chat-b", "user"]]);
-  assert.deepEqual(a.sections.map((s) => [s.chat, s.chatState]), [["chat-a", "found"], ["chat-b", "found"]]);
+  assert.deepEqual(a.lines.map((l) => [l.id, l.chat, l.sources[0].state]), [["A1", "chat-a-1", "user"], ["A2", "chat-b-2", "user"]]);
+  assert.deepEqual(a.sections.map((s) => [s.chat, s.chatState]), [["chat-a-1", "found"], ["chat-b-2", "found"]]);
   assert.deepEqual(a.sections.map((s) => s.unlisted.map((u) => u.id)), [["aaaaaa00"], ["bbbbbb00"]], "uncited replies are each section's own");
   // Both accepted lines name al_1; each is compared with its own chat's alignment: a typed after its show, b before its own show.
   const early = out.findings.filter((f) => f.code === "agreed-typed-before-shown");
   assert.deepEqual(early.map((f) => f.id), ["A2"], "a late message in the second section is flagged against the second chat's alignment");
   assert.match(early[0].message, /A2 \(bbbbbb01\): typed before this was shown \(typed 2026-12-23T10:06:30\.000Z, q1 of al_1 shown 2026-12-23T10:07:00\.000Z\)/);
-  assert.deepEqual(a.unlisted.map((u) => [u.chat, u.id]), [["chat-a", "aaaaaa00"], ["chat-b", "bbbbbb00"]]);
+  assert.deepEqual(a.unlisted.map((u) => [u.chat, u.id]), [["chat-a-1", "aaaaaa00"], ["chat-b-2", "bbbbbb00"]]);
   const text = plain(root, {}, "reworded", "feat");
   assert.match(text, /agreed list \(2 sections\)/);
-  assert.match(text, /chat chat-a: found/);
-  assert.match(text, /chat chat-b: found/);
+  assert.match(text, /chat chat-a-1: found/);
+  assert.match(text, /chat chat-b-2: found/);
   assert.match(text, /warn agreed-typed-before-shown: A2/);
 });
 
 test("reworded reports each section independently: an unreadable or missing first chat doesn't silence the second", () => {
   const root = project();
-  put(root, "home/.pi/agent/sessions/p/2026-12-23_chat-bad.jsonl", "rubbish\n");
-  chat(root, "chat-ok", [user("cccccc01", "the words"), user("cccccc02", "uncited words")]);
-  const list = (first, second = "chat-ok") => [
+  put(root, "home/.pi/agent/sessions/p/2026-12-23_chat-bad-1.jsonl", "rubbish\n");
+  chat(root, "chat-ok-1", [user("cccccc01", "the words"), user("cccccc02", "uncited words")]);
+  const list = (first, second = "chat-ok-1") => [
     `Replies are message ids in chat ${first}.`,
     "- A1. You said (aaaaaa01): bad",
     `Replies are message ids in chat ${second}.`,
     "- A2. You said (cccccc01): good",
   ].join("\n") + "\n";
-  put(root, `${DIR}/agreed.md`, list("chat-bad"));
+  put(root, `${DIR}/agreed.md`, list("chat-bad-1"));
   const out = run(root, "reworded", "feat"), a = out.agreed;
-  assert.deepEqual(a.sections.map((s) => [s.chat, s.chatState]), [["chat-bad", "unreadable"], ["chat-ok", "found"]]);
+  assert.deepEqual(a.sections.map((s) => [s.chat, s.chatState]), [["chat-bad-1", "unreadable"], ["chat-ok-1", "found"]]);
   assert.match(a.sections[0].message, /holds nothing readable|can't be read/);
   assert.equal(a.sections[0].lines[0].sources[0].state, "unreadable");
   assert.equal(a.sections[1].lines[0].sources[0].state, "user");
   assert.deepEqual(a.sections[1].unlisted.map((u) => u.id), ["cccccc02"]);
   assert.equal(a.lines[1].sources[0].state, "user");
-  put(root, `${DIR}/agreed.md`, list("chat-gone"));
+  put(root, `${DIR}/agreed.md`, list("chat-gone-1"));
   const missing = run(root, "reworded", "feat").agreed;
-  assert.deepEqual(missing.sections.map((s) => [s.chat, s.chatState]), [["chat-gone", "not-found"], ["chat-ok", "found"]]);
+  assert.deepEqual(missing.sections.map((s) => [s.chat, s.chatState]), [["chat-gone-1", "not-found"], ["chat-ok-1", "found"]]);
   assert.equal(missing.sections[1].lines[0].sources[0].state, "user");
   assert.deepEqual(missing.sections[1].unlisted.map((u) => u.id), ["cccccc02"]);
 });
@@ -464,14 +537,14 @@ test("reworded reports each section independently: an unreadable or missing firs
 test("reworded uses when a question was added, not the alignment's creation, for a question shown later", () => {
   const root = project(), created = "2026-12-23T10:05:30.000Z", added = "2026-12-23T10:10:00.000Z", first = alignDoc("al_1", created, ["q1"]);
   const later = { ...first, rev: 2, updatedAt: added, next: { f: 0, a: 0, x: 0, q: 2 }, questions: [...first.questions, { id: "q2", topic: "Topic 2", ask: "Question 2?", recommendation: { choice: "yes", why: "simpler" } }] };
-  chat(root, "chat-later", [
+  chat(root, "chat-later-1", [
     alignResult("dddddd03", first, { timestamp: created }),
     alignResult("dddddd04", later, { timestamp: added }),
     typedUser("aaaaaa01", "yes q2", "2026-12-23T10:09:00.000Z", { timestamp: "2026-12-23T10:11:00.000Z" }),
     typedUser("aaaaaa02", "yes q1", "2026-12-23T10:06:00.000Z", { timestamp: "2026-12-23T10:11:10.000Z" }),
   ]);
   put(root, `${DIR}/agreed.md`, [
-    "Replies are message ids in chat chat-later.",
+    "Replies are message ids in chat chat-later-1.",
     "- A1. You accepted (aaaaaa01, \"yes q2\", replying to q2 of al_1): yes",
     "- A2. You accepted (aaaaaa02, \"yes q1\", replying to q1 of al_1): yes",
   ].join("\n") + "\n");
@@ -481,11 +554,11 @@ test("reworded uses when a question was added, not the alignment's creation, for
 
 test("reworded reads the shown time from the align tool call when no result snapshot is kept", () => {
   const root = project(), shown = "2026-12-23T10:05:30.000Z";
-  chat(root, "chat-call-time", [
+  chat(root, "chat-call-1-time", [
     { ...agent("bbbbbb01", "Plan ready.", asked("Shown first?")), timestamp: shown },
     typedUser("aaaaaa01", "yes", "2026-12-23T10:04:00.000Z", { timestamp: "2026-12-23T10:06:00.000Z" }),
   ]);
-  put(root, `${DIR}/agreed.md`, 'Replies are message ids in chat chat-call-time.\n- A1. You accepted (aaaaaa01, "yes", replying to question 1 of al_1): yes\n');
+  put(root, `${DIR}/agreed.md`, 'Replies are message ids in chat chat-call-1-time.\n- A1. You accepted (aaaaaa01, "yes", replying to question 1 of al_1): yes\n');
   const out = run(root, "reworded", "feat");
   assert.deepEqual(out.findings.filter((f) => f.message.includes("typed before this was shown")).map((f) => f.id), ["A1"]);
 });
@@ -526,25 +599,25 @@ test("the chat is looked for in a chat's home and pi's sessions; a worker's brie
 
 /** A case like the first real run, its request invented: an opening request, a card of nine questions, one answer. */
 const REAL = { ask: "Build a page that lists my notes by day, with a search box.", go: "q4: yes. The rest is up to you. Go ahead." };
-const realChat = (root) => chat(root, "chat-real", [
+const realChat = (root) => chat(root, "chat-real-1", [
   user("aaaaaa01", REAL.ask),
   agent("bbbbbb01", "Nine questions before I start.", [{ op: "create", questions: Array.from({ length: 9 }, (_, i) => ({ topic: `T${i + 1}`, ask: `Question ${i + 1}?`, options: [{ label: "yes" }, { label: "no" }], recommendation: { choice: "yes" } })) }]),
   user("aaaaaa02", REAL.go),
 ]);
 
 test("the opening request shows: before there is a list, by the chat the runtime names, and when the list cites only the answer", () => {
-  const root = project(), SOURCE = { SPEC_AGREE_SOURCE: "pi-session:chat-real#aaaaaa02" };
+  const root = project(), SOURCE = { SPEC_AGREE_SOURCE: "pi-session:chat-real-1#aaaaaa02" };
   realChat(root);
   const early = runWith(root, SOURCE, "reworded", "feat").agreed;
-  assert.deepEqual([early.state, early.chat, early.unlisted.map((u) => [u.id, u.text])], ["none", "chat-real", [["aaaaaa01", REAL.ask], ["aaaaaa02", REAL.go]]]);
+  assert.deepEqual([early.state, early.chat, early.unlisted.map((u) => [u.id, u.text])], ["none", "chat-real-1", [["aaaaaa01", REAL.ask], ["aaaaaa02", REAL.go]]]);
   assert.match(plain(root, SOURCE, "reworded", "feat"), /the user's messages so far\n.*aaaaaa01.*\n.*lists my notes by day/);
   for (const env of [{}, { SPEC_AGREE_SOURCE: "https://example.com/1" }, { SPEC_AGREE_SOURCE: "" }]) {
     const none = runWith(root, env, "reworded", "feat").agreed;
     assert.deepEqual([none.state, none.unlisted], ["none", undefined]);
     assert.match(none.message, /can't tell which chat/);
   }
-  assert.equal(runWith(root, { SPEC_AGREE_SOURCE: "pi-session:chat-gone#aaaaaa02" }, "reworded", "feat").agreed.chatState, "not-found");
-  put(root, `${DIR}/agreed.md`, 'Replies are message ids in chat chat-real.\n\n- A1. You accepted (aaaaaa02, "q4: yes", replying to question 4 of al_1): yes\n');
+  assert.equal(runWith(root, { SPEC_AGREE_SOURCE: "pi-session:chat-gone-1#aaaaaa02" }, "reworded", "feat").agreed.chatState, "not-found");
+  put(root, `${DIR}/agreed.md`, 'Replies are message ids in chat chat-real-1.\n\n- A1. You accepted (aaaaaa02, "q4: yes", replying to question 4 of al_1): yes\n');
   const a = run(root, "reworded", "feat").agreed;
   assert.deepEqual([a.unlisted.map((u) => u.id), a.lines[0].sources[0].before.questions.length], [["aaaaaa01"], 9]);
   assert.match(plain(root, {}, "reworded", "feat"), /the user's messages no line cites\n.*aaaaaa01/);
@@ -557,8 +630,8 @@ test("the opening request shows: before there is a list, by the chat the runtime
 test("the chat's first message and the newest 40 uncited ones are listed, with how many were left out, and where", () => {
   const root = project(), id = (i) => `aaaa${String(i).padStart(4, "0")}`;
   const at = (n, cite) => {
-    chat(root, "chat-long", Array.from({ length: n }, (_, i) => user(id(i), `message ${i}`)));
-    put(root, `${DIR}/agreed.md`, `Replies are message ids in chat chat-long.\n- A1. You said (${id(cite)}): x\n`);
+    chat(root, "chat-long-1", Array.from({ length: n }, (_, i) => user(id(i), `message ${i}`)));
+    put(root, `${DIR}/agreed.md`, `Replies are message ids in chat chat-long-1.\n- A1. You said (${id(cite)}): x\n`);
     return run(root, "reworded", "feat").agreed;
   };
   const whole = at(42, 41); // 41 uncited: the first and 40
@@ -571,7 +644,7 @@ test("the chat's first message and the newest 40 uncited ones are listed, with h
 });
 
 test("first-wording --write hands the chat its list to show, whole, when it saves and when it had; a draft with none answers as before", () => {
-  const SHOW = "Show this list to the user in a message now, before any code.", LIST = 'Replies are message ids in chat chat-real.\n\n- A1. You said (aaaaaa01): "by day"\n\nLeft to us: names.\n';
+  const SHOW = "Show this list to the user in a message now, before any code.", LIST = 'Replies are message ids in chat chat-real-1.\n\n- A1. You said (aaaaaa01): "by day"\n\nLeft to us: names.\n';
   const none = project();
   say(none, A("Lede.", "One does X, faster."));
   for (const out of [run(none, "first-wording", "feat", "--write"), run(none, "first-wording", "feat", "--write")]) assert.equal("agreed" in out, false);

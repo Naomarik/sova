@@ -374,7 +374,7 @@ test("earlier work of the same folder and name is one closed line above, its lis
   assert.deepEqual(await line.locator(".spec-step-list li").evaluateAll(els => els.map(el => `${el.getAttribute("data-step")} ${el.getAttribute("data-step-state")}: ${(el.querySelector(".spec-step-fact") as HTMLElement).innerText}`)),
     ["agreed done: 5 lines · 1 replaced", "promises done: 6 promises · first wording not kept", "divided done: Not kept", "built done: Reports not kept", "check done: Report not kept", "marked done: at 77aa001", "landed done: main at 9c41e07"]);
   assert.equal(await line.locator("[data-optional], [data-question], article").count(), 0, "neither optional step, no difference, no promise");
-  assert.match(await seen(line), /Kept with this chat on Dec 14\. This tab is never part of a shared link\.$/);
+  assert.match(await seen(line), /Kept with this chat on Dec 14(?:, 2026)?\. This tab is never part of a shared link\.$/);
   await h.refresh(o);
   assert.equal(await head.getAttribute("aria-expanded"), "true");
   await line.getByRole("button", { name: "Show Reply: A1", exact: true }).click();

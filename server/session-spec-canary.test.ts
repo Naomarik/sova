@@ -185,7 +185,7 @@ test("the list's own Needs you leads until its draft has a card of differences, 
 
   for (const [what, card] of Object.entries({
     open: doc({}), 'one answered': doc({}, [q('q1', { decision }), q('q2')]), 'all answered': doc({}, [q('q1', { decision }), q('q2', { decision: { ...decision, id: 'dec_2' } })]),
-    'a question dropped': doc({}, [q('q1', { dropped }), q('q2')]), done: doc({ phase: 'done' }), 'made before there was a mark': doc({ differences: undefined }),
+    'a question dropped': doc({}, [q('q1', { dropped }), q('q2')]), done: doc({ phase: 'done' }),
     'dropped as a whole': doc({ phase: 'dropped', droppedWhy: 'gone' }),
   })) {
     const view = await read(card);

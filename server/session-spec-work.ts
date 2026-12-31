@@ -359,7 +359,7 @@ export function agreedBlocks(text: string, session: string, branch: readonly HEn
   return parseAgreed(text).blocks.map((b): SpecAgreedBlock => {
     if (b.kind === 'chat') {
       here = !!session && b.chat === session;
-      return { kind: 'chat', here, ...(b.body ? { text: b.body } : {}) };
+      return { kind: 'chat', here };
     }
     if (b.kind !== 'line') return b.kind === 'left' || b.kind === 'needs' ? { kind: b.kind, text: b.text, body: b.body } : { kind: b.kind, text: b.text };
     const rowId = here ? replyRow(b.line.sources, branch) : undefined;

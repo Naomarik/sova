@@ -85,19 +85,11 @@ const draftName = (name: unknown) => {
 
 /** Today's files can put a review out of date, never bring one back. The newest review speaks alone:
  * an older one that still fits doesn't overrule it. */
-async function checkOf(facts: Fact[], current: PromiseComparison | undefined, { group, id, draft, deps, code, memo }: Pick<DraftAsk, 'group' | 'id' | 'draft' | 'deps' | 'code' | 'memo'>, listed = false): Promise<{ check: SpecCheck; review?: Fact }> {
+async function checkOf(facts: Fact[], current: PromiseComparison | undefined, { deps, code }: Pick<DraftAsk, 'deps' | 'code'>, listed = false): Promise<{ check: SpecCheck; review?: Fact }> {
   const review = facts.filter(f => f.event.kind === 'review').at(-1);
   if (review?.event.kind !== 'review') return { check: 'never' };
   if (!current || current.status === 'unavailable' || !review.allowed) return { check: 'unknown' };
-  if (review.event.draft === undefined && draft !== undefined) {
-    // It named no draft, so it compared the official promise. It is the draft's review all the same, until the official
-    // promise or, by what is recorded, the draft's own moves on. A rewrite by a shell alone can't be seen.
-    const { at, revision, words } = review.event, changes = changesOf(facts), since = changes.filter(e => e.at > at);
-    const read = await deps.compare(group.root, undefined, id, memo).catch(() => undefined);
-    const moved = since.length > 0 && since.at(-1)!.after !== (changes.filter(e => e.at <= at).at(-1)?.after ?? since[0]!.before);
-    if (moved || (read && words !== undefined && words !== wordsOnly(id, read.after))) return { check: 'words' };
-    if (since.length || revision !== read?.revision) return { check: 'unknown' };
-  } else if (review.event.revision !== current.revision) {
+  if (review.event.revision !== current.revision) {
     // A revision also moves with the promise's record. Only the wording kept for that version can say the words did.
     const reviewed = facts.find(f => f.event.kind === 'change' && f.event.revision === review.event.revision)?.event;
     // Where nobody's change is recorded, the review says itself which words it was of; older ones don't.
@@ -219,7 +211,7 @@ async function draftOf({ group, id, draft, facts, events, deps, session, landing
       && e.before === edit.before && e.after === edit.after)
     : undefined;
   const reason = same.find(f => f.event.kind === 'intent')?.event;
-  const { check, review } = await checkOf(facts, current, { group, id, draft, deps, code, memo });
+  const { check, review } = await checkOf(facts, current, { deps, code });
   // The proof is this version's. A draft that moved on since has something unlanded again.
   const moved = !!current && version?.event.revision !== current.revision;
   const ask = (event: SpecHistoryEvent, words?: string) => landing(group.project!.root, session, event, words).catch(() => 'unreadable' as const);
@@ -763,10 +755,6 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         return fact && work && (!ofDraft(fact.event.at, work.made) || fact.event.at >= (ends.get(work.draft) ?? Infinity));
       }));
       const listed = new Map(group.works.flatMap(w => w.drafted ? [[w.draft as string | undefined, w.drafted] as const] : []));
-      // A review that names no draft, made in a folder where one draft changes the promise since before that, is that draft's.
-      const recordedIn = new Map([...facts].flatMap(([event, { event: e }]) => e.kind === 'change' && !others.has(event) && !listed.has(e.draft) && draftThere(group.root, e.draft) ? [[e.draft, e.change] as const] : []));
-      const changing = !works.length ? [] : [...[...listed].flatMap(([draft, { kept, rows, lost }]) => draft && (!kept || !existsSync(group.root)) && (rows.has(row.id) || lost?.has(row.id)) ? [draft] : []), ...[...recordedIn].flatMap(([draft, change]) => change === 'reverted' ? [] : [draft])];
-      if (changing.length === 1) for (const [event, { event: e }] of facts) if (e.kind === 'review' && e.draft === undefined && ofDraft(e.at, madeOf(group, changing[0]!))) event.draft = changing[0];
       for (const event of events) {
         const fact = facts.get(event);
         if ((!fact && event.kind !== 'updating') || others.has(event)) continue;
@@ -818,13 +806,8 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         const changes = changesOf([...facts.values()]), known = [...answers.map(a => a.now), ...changes.flatMap(e => [e.after, e.before])];
         for (const [event, fact] of facts) if (fact.event.kind === 'review' && !asking.has(fact)) {
           const { revision, words, outcome, at } = fact.event;
-          const of = [changes.find(e => e.revision === revision)?.after ?? known.find(text => wordsOnly(row.id, text) === words)];
-          // One that named no draft compared the official words. The draft's own at that time say it as well.
-          if (event.draft !== undefined && fact.event.draft === undefined) {
-            const mine = changes.filter(e => e.draft === event.draft), then = mine.filter(e => e.at <= at).at(-1);
-            of.push(then?.after, mine.at(-1) === then ? answers.find(a => a.wire.draft === event.draft)?.now : undefined);
-          }
-          if (of.some(text => optionalFind(group, event.draft, row.id, outcome, text, at))) event.optional = true;
+          const text = changes.find(e => e.revision === revision)?.after ?? known.find(text => wordsOnly(row.id, text) === words);
+          if (optionalFind(group, event.draft, row.id, outcome, text, at)) event.optional = true;
         }
         for (const event of events) {
           event.actor = shown(event.actor);

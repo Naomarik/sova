@@ -1,6 +1,6 @@
 // The card of differences, the chat's done marks and its reply with align off, read from the chat's own active branch
 // (§app.subagents-pane/spec-tab-differences). Facts only, texts as written: the caller takes local paths and ids out.
-import { DIFFERENCES_TITLE, liveQuestionsOf, questionState, type AlignDocument, type AlignQuestion } from '../pi-config/extensions/mode/align.ts';
+import { questionState, type AlignDocument, type AlignQuestion } from '../pi-config/extensions/mode/align.ts';
 import { claimFileOf, claimsRootOf, dirKindsOf, layoutOf, recordFileOf, recordsIn, ROOT_FILE } from '../pi-config/extensions/spec/core/layout.mjs';
 import { canonical, isWithin } from '../pi-config/extensions/worktrees/state.ts';
 import type { HEntry } from '../shared/harness';
@@ -77,14 +77,6 @@ function draftAt(w: DifferenceWork, at: number | undefined): { at?: number; chec
   const was = w.earlier?.filter(e => e.at === undefined || e.at <= at).at(-1);
   return was && { at: was.at, check: was.check ?? w.check === 'present' };
 }
-/** The draft a card of differences is about; undefined for an ordinary alignment. A card made before there was a mark
- * counts only when its title has the form (which by itself recognises nothing), every question left on it names a promise,
- * and of the drafts made before it one alone was checked. */
-function draftOfCard({ doc, made }: AlignCard, works: readonly DifferenceWork[]): string | undefined {
-  if (doc.differences) return doc.differences.draft;
-  const left = liveQuestionsOf(doc), checked = works.filter(w => draftAt(w, made)?.check);
-  return DIFFERENCES_TITLE.test(doc.title) && left.length && left.every(q => promiseId(q.spec)) && checked.length === 1 ? checked[0]!.draft : undefined;
-}
 const opened = (card: AlignCard) => card.doc.phase !== 'done' && card.doc.phase !== 'dropped' && card.doc.questions.some(q => questionState(q) === 'open');
 
 /** Where a card is read: the chat's branch, every draft known, and the one of the chat's workers a name is, if it is one. */
@@ -97,7 +89,8 @@ export function differencesOf(branch: readonly HEntry[], works: readonly Differe
   const byDraft = new Map<string, AlignCard[]>();
   const facts = (card: AlignCard, work?: DifferenceWork) => ({ ...factsOf(card, from, work), ...(work?.mark && newerThan(work.mark, branch, card.doc, work) ? { sinceMark: true as const } : {}) });
   for (const card of alignCards(branch)) {
-    const draft = draftOfCard(card, works);
+    // By its mark alone: any other, whatever its title says, is an ordinary alignment.
+    const draft = card.doc.differences?.draft;
     if (draft === undefined) continue;
     found.cards.add(card.doc.id);
     byDraft.set(draft, [...(byDraft.get(draft) ?? []), card]);

@@ -59,23 +59,12 @@ test('a marked card keeps its questions out of Needs you, whatever its title; th
   assert.deepEqual(asks([card([question(1)], { id: 'al_1', title: 'Plan' }), card([question(1)], mark)]), ['al_1 q1']);
 });
 
-test('a card with no mark needs all three: its title, a promise in every question left, and one checked draft', () => {
-  const known = (questions: AlignQuestion[], more: Partial<AlignDocument>, works = [work()]) => differencesOf([card(questions, more)], works).cards.size === 1;
-  const loose = question(2, { spec: undefined });
-  for (const title of [TITLE, '1 place this work differs from what you agreed', '5 places this work differs from what you agreed (part 2)']) assert.ok(known([question(1)], { title }), title);
-  assert.ok(known([question(1), { ...loose, ...dropped }], {}), 'a dropped question is not left');
-  assert.ok(known([question(1)], {}, [work(), work({ key: 'w2', draft: 'other', check: 'none' })]));
-  const not: [string, boolean][] = [
-    ['another title', known([question(1)], { title: 'Where this work differs' })],
-    ['a question with no promise', known([question(1), loose], {})],
-    ['nothing left on it', known([{ ...question(1), ...dropped }], {})],
-    ['no check', known([question(1)], {}, [work({ check: 'none' })])],
-    ['an empty check', known([question(1)], {}, [work({ check: 'empty' })])],
-    ['two checks', known([question(1)], {}, [work(), work({ key: 'w2', draft: 'other' })])],
-    ['two checks of one name', known([question(1)], {}, [work(), work({ key: 'w2' })])],
-    ['no draft', known([question(1)], {}, [])],
-  ];
-  for (const [why, yes] of not) assert.equal(yes, false, why);
+test('a card with no mark is an ordinary alignment, though its title, its promises and one checked draft all look like one', () => {
+  for (const title of [TITLE, '1 place this work differs from what you agreed', 'Plan']) {
+    const branch = [card([question(1), question(2, dropped)], { title })], found = differencesOf(branch, [work()]);
+    assert.deepEqual([found.cards.size, found.byWork.size, found.loose, found.unlisted], [0, 0, [], []], title);
+    assert.deepEqual(asks(branch), ['al_2 q1'], `${title}: what it still asks needs you`);
+  }
 });
 
 test('states and answers as recorded: open, answered, dropped with why, and the option picked in its own words', () => {
@@ -261,19 +250,6 @@ test('one draft in two places at one time: the card is of the one that was check
   assert.deepEqual(where({ check: 'none' }, { check: 'none' }), [[], 1], 'neither was');
   assert.deepEqual(where({ check: 'none', made: undefined }, {}), [[], 1], 'and not known to be of one time');
   assert.deepEqual(where({ check: 'none', made: at + 1 }, {}), [['w0'], 0], 'the newer one has it, checked or not');
-});
-
-test('a card with no mark: only drafts made before it can be the one that was checked', () => {
-  const at = (m: number) => Date.parse(T(m)), old = { ...card([question(1)]), at: T(20) } as HEntry;
-  const read = (...works: Partial<DifferenceWork>[]) => { const list = works.map((w, i) => work({ key: `w${i}`, draft: `d${i}`, ...w })); return [[...differencesOf([old], list).byWork.keys()], asks([old], list)]; };
-  assert.deepEqual(read({ made: at(10) }, { made: at(30) }), [['w0'], []]);
-  assert.deepEqual(read({ made: at(10) }, { made: at(15) }), [[], ['al_2 q1']], 'two of them could be');
-  assert.deepEqual(read({ made: at(30) }), [[], ['al_2 q1']]);
-  assert.deepEqual(read({}, { made: at(30) }), [['w0'], []], 'a time nobody knows rules nothing out');
-  // Its folder has a later draft of the name by now, checked or not: what counts is the one that was there.
-  assert.deepEqual(read({ made: at(30), check: 'none', earlier: [{ at: at(10), check: true }] }), [['w0'], []]);
-  assert.deepEqual(read({ made: at(30), earlier: [{ at: at(10), check: false }] }), [[], ['al_2 q1']]);
-  assert.deepEqual(read({ made: at(30), earlier: [{}] }), [['w0'], []], 'where nobody knows whether that one was checked, as for any draft');
 });
 
 test('once landed and gone, the official promise as it is now says whether a difference is settled; else what the chat kept', () => {

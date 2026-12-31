@@ -347,13 +347,13 @@ ${needs ? `\nNeeds you: ${needs}\n` : ""}`;
   private lines = 4;
   /** A line on the list for a decision, citing the message that made it. */
   listed(words: string): Late { return (turn) => ({ call: "edit", args: { path: join(this.dir, "agreed.md"), edits: [{ oldText: "\nLeft to us (", newText: `- A${++this.lines}. You accepted (${turn}, "${words}"): ${words}.\n\nLeft to us (` }] } }); }
-  private review(name: string, args: Record<string, unknown>, draft = true): Step { return { call: "spec_review", args: { id: pid(name), ...(draft ? { draft: this.draft } : {}), root: this.tree, ...args } }; }
+  private review(name: string, args: Record<string, unknown>): Step { return { call: "spec_review", args: { id: pid(name), draft: this.draft, root: this.tree, ...args } }; }
   /** The chat's word for a version it made by shell: only then is that version its own on record. */
   attests(name: string, reason = "The user kept it as built."): Step { return this.review(name, { outcome: "intent", authored: true, reason }); }
   /** Each promise compared with its code by the review tool, as spec/WRITING.md asks: begun, then reported with the version that
-   * gave. `draft` false: the draft isn't named, which the tool lets pass. */
-  finds(names: string[], outcome: "unchanged" | "updated" | "stale" | "disagreement", reason: string, draft = true): Step[] {
-    return names.flatMap((n) => [this.review(n, { outcome: "begin" }, draft), this.review(n, { outcome, version: VERSION, reason }, draft)]);
+   * gave. */
+  finds(names: string[], outcome: "unchanged" | "updated" | "stale" | "disagreement", reason: string): Step[] {
+    return names.flatMap((n) => [this.review(n, { outcome: "begin" }), this.review(n, { outcome, version: VERSION, reason })]);
   }
   /** The same by who has just reworded them, with why. */
   compares(names: string[], outcome: Parameters<Work["finds"]>[1], reason: string): Step[] {

@@ -624,63 +624,25 @@ test('until its draft is marked done a review that says the implementation diffe
   assert.deepEqual(await seen(it, cardRow(DROPPED)), { needs: 0, history: ['disagreement', 'updated'] });
 });
 
-test('a review that names no draft is that of the one draft in its folder that changes the promise, until something it was about moves on', async () => {
+test('a review that names no draft read the official promise: it never makes a draft\u2019s wording checked, whatever the official words are', async () => {
   /** As the tool saves it: of the official promise. */
-  const plain = (it: ReturnType<typeof work>, outcome = 'disagreement') => { const v = compareVersion(it.root, undefined, P)!; return it.reviews(outcome, { draft: undefined, revision: v.revision, words: wordsOnly(P, v.after) }); };
-  const of = (words = 'New words.', o: { listed?: boolean; endReview?: boolean } = {}) => work({ listed: true, ...o }).edits(words);
-  const same = () => officially(of(), 'Old words.', 'New words.'), one = [[DRAFT, 'current']];
-  // As if the draft had been named, whether or not the official words are the draft's.
-  for (const make of [of, same]) {
-    assert.deepEqual(await reviewsIn(plain(make())), { needs: 1, words: 'Decision needed', drafts: one, history: ['disagreement'] });
-    assert.deepEqual(await reviewsIn(plain(make()), [cardRow()]), { needs: 0, words: 'Checked', drafts: one, history: ['disagreement optional'] }, 'the card takes it back');
-    assert.deepEqual(await reviewsIn(plain(make(), 'stale')), { needs: 1, words: 'Decision needed', drafts: one, history: ['stale'] });
-    assert.deepEqual(await reviewsIn(plain(make(), 'updated')), { needs: 0, words: 'Checked', drafts: one, history: ['updated'] });
+  const plain = (it: ReturnType<typeof work>, outcome = 'updated') => { const v = compareVersion(it.root, undefined, P)!; return it.reviews(outcome, { draft: undefined, revision: v.revision, words: wordsOnly(P, v.after) }); };
+  const of = (o: { listed?: boolean; endReview?: boolean } = {}) => work({ listed: true, ...o }).edits('Never exports.');
+  const same = () => officially(of(), 'Old words.', 'Never exports.'), apart = [[DRAFT, 'never'], [undefined, 'current']];
+  for (const [name, make] of [['the official words differ', () => of()], ['the official words are the draft\u2019s', same], ['no agreed list', () => of({ listed: false })]] as const) {
+    assert.deepEqual(await reviewsIn(plain(make())), { needs: 0, words: 'Needs checking', drafts: apart, history: ['updated'] }, name);
+    // What it found out of date it found of the official promise, and that asks: an older one has no identity a card could name.
+    assert.deepEqual(await reviewsIn(plain(make(), 'stale'), [cardRow()]), { needs: 1, words: 'Decision needed', drafts: apart, history: ['stale'] }, name);
+    const it = plain(make()), { path, sources, data } = await it.view(false), opened = await readSessionSpec(path, sources, data.groups[0]!.rows[0]!.key);
+    assert.ok(opened.read === 'ok');
+    assert.deepEqual(opened.events.filter(e => e.kind === 'review').map(e => e.draft), [undefined], `${name}: the history says which it was of`);
+    assert.ok(!/ checked/.test(blockSentence(data.groups[0]!.rows).replace('not checked', '')), `${name}: nor is it counted as checked`);
+    // A review of the draft itself says it, until its words move on, by a shell too.
+    it.reviews();
+    assert.deepEqual([(await reviewsIn(it)).words, (await reviewsIn(it)).drafts[0]], ['Checked', [DRAFT, 'current']], name);
+    if (name !== 'no agreed list') assert.deepEqual((await reviewsIn(it.reviews('updated', { words: wordsOnly(P, it.now().after) }).someoneWrites('Exports.'))).drafts[0], [DRAFT, 'words'], name);
   }
-  assert.deepEqual(await reviewsIn(plain(of('New words.', { endReview: true }))), { needs: 0, words: 'Checked', drafts: one, history: ['disagreement optional'] }, 'before the mark');
-  // The draft's sentence is what counts, though the official words have none; by an edit, or by a shell.
-  for (const outcome of ['disagreement', 'stale']) for (const it of [of(LEFT), work({ listed: true }).someoneWrites(LEFT), of().someoneWrites(LEFT)]) {
-    assert.deepEqual(await reviewsIn(plain(it, outcome)), { needs: 0, words: 'Checked', drafts: one, history: [`${outcome} optional`] });
-  }
-  assert.deepEqual((await reviewsIn(plain(of(LEFT)).edits('New words with tax.'))).history, ['disagreement optional'], 'and the draft moved on');
-  assert.deepEqual((await reviewsIn(plain(of()).edits(LEFT))).history, ['disagreement'], 'a sentence written after it');
-  // Out of date once something it was about changes.
-  const checks = async (it: ReturnType<typeof work>) => (await reviewsIn(it)).drafts;
-  assert.deepEqual(await checks(plain(of()).edits('New words with tax.')), [[DRAFT, 'words']], "the draft's words");
-  assert.deepEqual(await checks(plain(work({ listed: true }).someoneWrites('New words.')).edits('New words with tax.')), [[DRAFT, 'words']], 'its first recorded change');
-  assert.deepEqual(await checks(plain(of()).shellRecord('decisions', true)), [[DRAFT, 'unknown']], "the draft's record alone");
-  assert.deepEqual(await checks(plain(work({ listed: true })).shellRecord('decisions', true)), [[DRAFT, 'unknown']], 'the same as its first recorded change');
-  assert.deepEqual(await checks(officially(plain(of()), 'Old words.', 'Newer words.')), [[DRAFT, 'words']], 'the official words');
-  assert.deepEqual(await checks(plain(of()).someoneWrites('New words with tax.')), one, 'a shell alone: nothing says so');
-  const moved = plain(of()), record = join(moved.root, '.sova/spec/claims/app/cart.json');
-  writeFileSync(record, readFileSync(record, 'utf8').replace('"behavior"', '"design"'));
-  assert.deepEqual(await checks(moved), [[DRAFT, 'unknown']], "the official promise's record alone");
-  // The newest speaks, whichever it names.
-  assert.deepEqual((await reviewsIn(plain(same()).reviews())).words, 'Checked');
-  assert.deepEqual((await reviewsIn(plain(same().reviews()))).words, 'Decision needed');
-  // Its draft gone and the folder still there: a review of the official promise. With the folder gone nothing of it is current.
-  const gone = async (all: boolean) => { const it = plain(officially(of().reviews().keeps().lands(), 'Old words.', 'New words.')); rmSync(all ? it.root : it.dir, { recursive: true }); return reviewsIn(it); };
-  assert.deepEqual([(await gone(false)).needs, (await gone(false)).drafts], [1, [[DRAFT, 'unknown'], [undefined, 'current']]]);
-  assert.deepEqual([(await gone(true)).words, (await gone(true)).drafts], ['Landed', [[DRAFT, 'unknown']]]);
-  // As before: no list, made before the draft was, a draft that doesn't change it, or two that do.
-  const apart = [[DRAFT, 'never'], [undefined, 'current']], drafts = async (it: ReturnType<typeof work>) => (await reviewsIn(it)).drafts;
-  assert.deepEqual(await drafts(plain(of('New words.', { listed: false }))), apart);
-  assert.deepEqual(await drafts(plain(of()).made('2026-12-30T00:00:00.000Z')), [...apart].reverse());
-  assert.deepEqual(await drafts(plain(work({ listed: true }))), [[undefined, 'current']]);
-  const two = plain(of()), other = join(two.root, '.sova/spec/drafts/other');
-  cpSync(two.dir, other, { recursive: true });
-  two.entries.push(...two.entries.slice(0, 2).map(e => e.data ? { ...e, data: { ...e.data as Row, draft: 'other' } } : e));
-  assert.deepEqual((await drafts(two)).filter(([draft]) => draft === undefined), [[undefined, 'current']]);
-  // A follow-up draft with no list of its own, in a chat that has one.
-  const follow = plain(of()), at = join(follow.root, '.sova/spec/drafts/follow');
-  cpSync(follow.dir, at, { recursive: true }); rmSync(join(at, 'agreed.md'));
-  rmSync(join(follow.dir, 'spec'), { recursive: true }); cpSync(join(follow.dir, 'base'), join(follow.dir, 'spec'), { recursive: true });
-  for (const e of follow.entries) if ((e.data as Row | undefined)?.draft) e.data = { ...e.data as Row, draft: 'follow' };
-  assert.deepEqual(await drafts(follow), [['follow', 'current']]);
-  const prose = join(at, 'spec/claims/app/cart.md'), written = readFileSync(prose, 'utf8');
-  writeFileSync(prose, written.replace('New words.', 'Old words.'));
-  const back = compareVersion(follow.root, 'follow', P)!;
-  follow.entries.push(follow.entries[0]!, { ...follow.entries[1]!, data: { ...follow.entries[1]!.data as Row, at: 9000, change: 'reverted', before: back.before, after: back.after, revision: back.revision } });
-  assert.deepEqual((await drafts(follow)).at(-1), [undefined, 'current'], 'put back');
-  follow.entries.splice(-2); rmSync(at, { recursive: true });
-  assert.deepEqual((await drafts(follow)).filter(([draft]) => !draft), [[undefined, 'current']], 'and gone');
+  // Written by a shell alone, in two drafts, or before the draft was made: the same.
+  assert.deepEqual((await reviewsIn(plain(work({ listed: true }).someoneWrites('Never exports.')))).drafts.find(([draft]) => draft), [DRAFT, 'never']);
+  assert.deepEqual((await reviewsIn(plain(of()).made('2026-12-30T00:00:00.000Z'))).drafts.find(([draft]) => draft), [DRAFT, 'never']);
 });

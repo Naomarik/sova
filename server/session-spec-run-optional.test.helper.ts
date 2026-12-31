@@ -67,8 +67,8 @@ export class Settling extends Work {
   spawn(name: string, prompt: string): Step { return { call: "agent_ops", args: { op: "spawn", agents: [{ name, prompt, cwd: this.tree }] } }; }
   /** Everything up to the reply that shows the differences: the list, the promises, the code, the check, then, in that one
    * reply, each promise with what was built and the sentence, its review, which says that they differ, the card and the mark.
-   * `mark` false: the old procedure. `draft` false: the review forgets to name the draft. */
-  async checked(o: { mark?: boolean; words?: string; draft?: boolean } = {}) {
+   * `mark` false: the old procedure. */
+  async checked(o: { mark?: boolean; words?: string } = {}) {
     const { names } = this, count = line(names.length)!;
     await this.start();
     await this.writeList();
@@ -76,7 +76,7 @@ export class Settling extends Work {
     await this.chat.say("Check it.", [
       this.reports(`${names.length} differ: in words only.`),
       ...(o.mark === false ? [] : names.map((n) => this.edit(agreedOf(n), openOf(n)))),
-      ...(o.draft === false ? this.finds(names, "disagreement", "It is in words only.", false) : this.compares(names, "disagreement", "It was agreed in numbers too, and is in words only.")),
+      ...this.compares(names, "disagreement", "It was agreed in numbers too, and is in words only."),
       ...(this.cards ? [this.card(Object.fromEntries(names.map((n) => [n, [`The ${n}`, `Words and numbers were agreed for the ${n}. It has words only. Keep that?`]])))] : []),
       ...(o.mark === false ? [] : [...this.notes(names), this.done(count)]),
       says(o.words ?? `${names.length} of these differ from what we agreed. They are on the card, and you may leave them.`),
@@ -429,7 +429,7 @@ export async function fixedBeforeLanding(t: Target): Promise<Reopen> {
 /** Everything kept as it was built, before the landing: nothing is left to fix. */
 export async function allAccepted(t: Target): Promise<Reopen> {
   const work = new Settling(await chat(t), "all-accepted", ["heat"]);
-  await work.checked({ draft: false });
+  await work.checked();
   const tab = await Tab.open(t, work.chat.path);
   await work.shows(tab, "one difference", { dots: `${BUILT} M● L○ (D○ F○)`, sentence: "Checked; 1 difference not settled.", block: "1 difference from what you agreed · optional" });
   await work.chat.say("al_1: my answers: 1a.", [work.answer("q1", KEEP), ...work.accepts("heat"), work.done(), says("Kept as it is, and marked done.")]);

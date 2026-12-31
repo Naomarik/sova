@@ -576,7 +576,7 @@ test('each earlier work of the name stays, oldest first, with what its own copy 
 test("an earlier work opens its list alone, by its own key, with no path and no chat's id in it", async () => {
   const c = chat(), t = Date.now(), secret = `/home/canary/x/${OTHER}.jsonl`;
   c.make(t - 9000, HERE, 'first');
-  put(join(c.dir(), 'agreed.md'), `Replies are message ids in chat not-a-uuid-77. ${secret}\n\n- A1. You said (ab12cd34): "see ${secret} and not-a-uuid-77".\n\nReplies are message ids in chat ${HERE}.\n\n- A2. You said (e0): "mine".\n`);
+  put(join(c.dir(), 'agreed.md'), `Replies are message ids in chat not-a-uuid-77.\n\n${secret}\n\n- A1. You said (ab12cd34): "see ${secret} and not-a-uuid-77".\n\nReplies are message ids in chat ${HERE}.\n\n- A2. You said (e0): "mine".\n`);
   c.turnEnds();
   c.make(t - 1000, HERE, 'second');
   const [first] = await earlierIn(c), { all } = await c.tab();

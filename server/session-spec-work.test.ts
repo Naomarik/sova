@@ -183,6 +183,17 @@ test('Show Reply finds only a message of the user’s, on the branch on screen',
   assert.deepEqual(part.blocks.flatMap(b => b.kind === 'line' ? [b.jump?.rowId] : []), [undefined, undefined, 'ffff1111'], 'the agent’s, rewound past, then the first that is found');
 });
 
+test('a quote that names message ids in chat titles is only the user\u2019s words: its line is whole, and the lines after it keep Show Reply', async () => {
+  const id = '01a2b3c4-aaaa-7bbb-8ccc-cccccccccccc';
+  const { root } = project({ 'agreed.md': `Replies are message ids in chat ${id}.\n\n- A1. You said (dddd1111): "hide message ids in chat titles, please".\n- A2. You said (ffff1111): "print it".\n` });
+  const chat = session(root, [user('dddd1111'), user('ffff1111')], id), work = workOf(await view(chat.path, root));
+  assert.deepEqual(work.agreed.state === 'ok' && [work.agreed.lines, work.agreed.replaced], [2, 0]);
+  const part = await partOf(chat.path, root, work.key, 'agreed');
+  assert.ok(part.read === 'ok' && part.part === 'agreed');
+  assert.deepEqual(part.blocks.flatMap(b => b.kind === 'line' ? [[b.id, b.jump?.rowId, b.text]] : []),
+    [['A1', 'dddd1111', '- A1. You said (dddd1111): "hide message ids in chat titles, please".'], ['A2', 'ffff1111', '- A2. You said (ffff1111): "print it".']]);
+});
+
 // ---------------------------------------------------------------- files that can't be read
 
 const FILES = { agreed: 'agreed.md', division: 'reports/division.md', check: 'reports/check.md', report: 'reports/w.md' } as const;
@@ -656,7 +667,7 @@ test('a path and a session id nobody recorded are in no text of the view, an ope
   // Planted so that a cut at 200 or 300 falls inside the path.
   const long = (max: number, head = 0) => `${'x'.repeat(max - 12 - head)} ${at} end`;
   const { root } = project({
-    'agreed.md': `Replies are message ids in chat not-a-uuid-77. ${at}\n\n- A1. You said (aaaa1111): "look in ${at} and \`${at}\`, 2026-12-30T09-33-07-057Z_${id}.jsonl".\n\nLeft to us: ${at}, not-a-uuid-77\n\nNeeds you: ${long(300)}\n\nAdded 2026-12-30, ${at}\n`,
+    'agreed.md': `Replies are message ids in chat not-a-uuid-77.\n\n${at}\n\n- A1. You said (aaaa1111): "look in ${at} and \`${at}\`, 2026-12-30T09-33-07-057Z_${id}.jsonl".\n\nLeft to us: ${at}, not-a-uuid-77\n\nNeeds you: ${long(300)}\n\nAdded 2026-12-30, ${at}\n`,
     'reports/division.md': `- ${P} — Ann ${long(200, P.length + 9)}\n- ${Q} — nobody ${at}\n`, 'reports/w.md': `# Report: Ann (${at})\n\n## ${P}\n**Built**: "${at}"\n`, 'reports/check.md': `Read ${at}.`,
   }, { base: { [P]: `Old ${at}` }, spec: { [P]: `New ${at}`, [Q]: 'x' }, first: { [P]: `First ${at}` } });
   mkdirSync(join(root, '.git'));

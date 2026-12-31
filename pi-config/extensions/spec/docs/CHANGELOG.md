@@ -1841,10 +1841,11 @@ hashes are not on master; they are listed only to map old references.
   journey is reviewed by someone who built none of it, one worker for one group and a review team for more, and never by the
   chat itself, a one-line change included. The end goes in one order: reviews, simple fixes, rewording to what was built,
   second reviews, the lists of open differences, notes, mark. One card per piece of work; each question names its recorded
-  difference, and one that is still there after a fix is a reopened question, not a new one. Gone: the fixed sentence, the
+  difference, and one that is still there after a fix is a reopened question, not a new one. The chat can ask once for a second
+  look at a difference it thinks is none, and never sets one aside itself. Gone: the fixed sentence, the
   counts typed into the mark, `reports/check.md` as the gate, the chat checking a small change itself, the reviewer's four
   steps (they are in the reviewer's own instructions, `subagents/review-brief.ts`). Each agreed line is written unwrapped.
-  1,490 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
+  1,499 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
 - `WRITING.md`: `spec_review` is `begin`, compare, `report` with `matches`, `differs` or `unchecked`. 1,289 words (cap 1,290).
 - The hand-out: a builder records its results and questions with `spec_review`; its report keeps Built, Chose and Not checked.
   A reviewer gets the list, the titles and its own rules, and no report file.

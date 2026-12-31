@@ -67,7 +67,7 @@ export function progress(s: Standing, whole: boolean): string {
   const open = s.findings.filter((f) => f.open);
   if (open.length) out.push(`Open differences:\n${open.map(listed).join("\n")}`);
   const choices = s.findings.filter((f) => f.kind === "choice" && !f.state.startsWith("settled"));
-  if (choices.length) out.push(`Choices left to you that came out otherwise (list them in your reply, never on the card):\n${choices.map(listed).join("\n")}`);
+  if (choices.length) out.push(`Choices left to the chat that came out otherwise. Before the mark, mend the code or reword the promise, unless only a second review found it. List them under Choices made in the reply, never on the card:\n${choices.map(listed).join("\n")}`);
   if (s.questions.length) out.push(`Questions waiting for an answer:\n${s.questions.map((q) => `- ${q.id} from ${q.by.name ?? "a worker"}, ${q.promise ?? q.line ?? ""}: ${q.text}`).join("\n")}`);
   out.push(s.missing.length ? `The done mark waits for: ${some(s.missing.map((m) => `${m.subject ? `${nameOf(m.subject)}: ` : ""}${m.why}`))}.` : "Every review the done mark needs is there.");
   return out.join("\n\n");

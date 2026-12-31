@@ -37,6 +37,7 @@ const DIFFERENCES = [
 	"- `kind` is `stale` when what was built is right and the promise's words are out of date.",
 	"- `kind` is `choice` when something under Left to us came out otherwise than the promise says. It is no difference for the user, and the promise can still match.",
 	"- **Known ones.** `begin` shows the differences still open there. One you find again goes under `still`, by its id, never as a new one. One that is gone goes under `settled`. One you don't name stays open.",
+	"- **One that was never a difference**, found by mistake: `\"mistaken\": [{\"difference\": \"find_…\", \"why\": \"…\"}]`, and say in `tried` how you know. Only for one somebody else found, whose fix isn't yours. A second look at one may be the work you are given: review that promise or line whole, briefly.",
 	"- **A promise reworded to say what was built**: judge its words against the code. When they agree it `matches`, and you name the difference from the agreed line under `still`. Rewording settles no difference from an agreed line; the line's own review says `differs`.",
 ].join("\n");
 

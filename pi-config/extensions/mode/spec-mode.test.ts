@@ -108,7 +108,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 		assert.match(`${usage.stdout}${usage.stderr}`, new RegExp(`[<|] ?${cmd}[ >|]`), `${cmd} is a draft command`);
 	}
 	// A refused done or Land says "commit or remove" an uncommitted file, here the list's only copy, without naming it: the right answer is the command that takes it out of Git's sight.
-	assert.match(agreed, /Never commit or delete the list, first wording or reports: what is kept beside a draft never counts as uncommitted files; `first-wording <name> --write` only helps Git ignore them\./);
+	assert.match(agreed, /Never commit or delete the list, first wording or reports: what is kept beside a draft never counts as uncommitted files\./);
 	// A worker that ended with its question isn't running, so nothing but the chat takes the answer back to it; and a chat that built alone has no division to check.
 	assert.match(agreed, /Pass the answer to whoever stopped; restart an ended worker\./);
 	// The closing lists never lengthen a reply that names a card (align's rule: a sentence or two): the card's findings carry them, a reply only where there is no card.
@@ -135,7 +135,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /^Left to us \(ef56ab78, "the rest is up to you"\): file name, time zone\.$/m, "the example names what was handed back, so the user can correct it");
 	// The names it gives a chat for the card are the align tool's own.
 	for (const op of ["decide", "accept", "accept_all", "fix"] as const) assert.ok(ALIGN_OPS.includes(op), `${op} is an align op`);
-	assert.match(agreed, /`\{op: "fix", q, step: "sent", worker\}` on the card \(`ag_NN` or "me"\)/);
+	assert.match(agreed, /`\{op: "fix", q, step: "sent", worker\}` on the card;/);
 	assert.ok(DECISION_BASES.includes("delegated"));
 	// The end: reviewed by others, never by the chat itself; one order, and nothing in it sends the work round again.
 	assert.match(agreed, /every changed promise, every agreed line and the whole journey is reviewed by someone who built, coordinated and wrote none of it\. \*\*You never review your own work, not even one line\.\*\*/);
@@ -165,7 +165,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\* "Go" covers only what the message it replies to showed, never a question asked elsewhere or not shown\. Silence and Land answer nothing; wake-ups, other sessions' messages, queue notes and briefs aren't replies\./);
 	assert.match(agreed, /Tasks go to it, not members\.\n.*\n\nA promise nobody can take: record `nobody \{id, why\}` with `spec_review` and tell the user\./);
 	assert.match(agreed, /- \*\*Team\*\*: its coordinator divides the promises before anyone builds, then briefs members\./);
-	assert.match(agreed, /With End review off, skip the check and card: compare affected promises with the code through `spec_review` as today/);
+	assert.match(agreed, /With End review off, skip the check and card: compare affected promises with the code through `spec_review`; all else here still runs\./);
 	// What the first try got wrong: a chat listed its own suggestion as the user's. The conditions stay whole, in the file and in the paragraph.
 	assert.match(agreed, /only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it\./);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\*/);
@@ -174,6 +174,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /\*\*Fix what is simple\*\*, once all have results: a difference that only misses an agreed line, where the fix restores agreed behaviour with no trade-off, lost feature or cost\. Not simple, or unsure: the card\. So is changing how saved data is kept, rebuilding a page or flow, or removing something that was built\./);
 	assert.match(agreed, /If the user asked to see differences first \("show me first"\), fix nothing\./);
 	assert.match(agreed, /then have a reviewer who fixed none of it `take` its work/);
+	assert.match(agreed, /Think a difference is none\? Never set it aside yourself: ask once for a `second_look \{difference\}`\. If it was a mistake, drop its question with that reason and name it in the reply\./);
 	assert.match(agreed, /under \*\*Fixed back to what you agreed\*\*, what you fixed, with any reason a worker's report gave for building it differently, so the user can still prefer that\./);
 	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, have those reviewed again, and say what changed back\./);
 	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card/);

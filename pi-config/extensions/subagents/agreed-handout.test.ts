@@ -237,7 +237,7 @@ test("agreed hand-out: a reviewer has the list and the titles, its own rules in 
 		assert.equal(h.brief, undefined, `${duty}: its promises come with the work it takes`);
 		assert.equal(h.state.drafts["feature-x"]!.report, undefined);
 		assert.equal(fs.existsSync(t.reportsOf("feature-x")), false, "and no file is made");
-		for (const rule of [/## Reviewing it/, /\*\*You change nothing\*\*/, /`matches`:/, /`differs`:/, /`unchecked`:/, /Rewording settles no difference from an agreed line; the line's own review says `differs`/, /make the same call again/]) assert.match(h.standing, rule, duty);
+		for (const rule of [/## Reviewing it/, /\*\*You change nothing\*\*/, /`matches`:/, /`differs`:/, /`unchecked`:/, /Rewording settles no difference from an agreed line; the line's own review says `differs`/, /found by mistake\*{0,2}.*`"mistaken"/, /make the same call again/]) assert.match(h.standing, rule, duty);
 		assert.doesNotMatch(h.standing, /Record what you finished|Keep your own report|Stop that part and ask|Working to it/, `${duty}: none of a builder's`);
 		assert.deepEqual(calls(h.standing).map((c) => c.op), ["take", "begin", "report"], `${duty}: only a reviewer's ops`);
 		assert.equal(/\*\*The last part\*\*/.test(h.standing), duty !== "reviewer");

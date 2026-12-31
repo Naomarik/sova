@@ -36,9 +36,9 @@ Start with their opening request, then points they said mattered, then answers.
 
 `reworded <name>` gives the chat id, uncited and cited message ids; run before and after writing, never guess ids; rewrite a line whose quote marks it says don't pair up.
 
-Write its promises; then run `first-wording <name> --write` and **show the user the list it prints, in a message before any code**, for correction. Once shown, build if told and no Needs you (a Needs you line holds only its work).
+Write its promises; then run `first-wording <name> --write` and **show the user the list it prints, in a message before any code**, for correction. Then build if told and no Needs you (a Needs you line holds only its work).
 
-Never commit or delete the list, first wording or reports: what is kept beside a draft never counts as uncommitted files; `first-wording <name> --write` only helps Git ignore them.
+Never commit or delete the list, first wording or reports: what is kept beside a draft never counts as uncommitted files.
 
 ## 2. Build
 
@@ -57,12 +57,12 @@ A promise nobody can take: record `nobody {id, why}` with `spec_review` and tell
 
 ## 3. Check
 
-With End review off, skip the check and card: compare affected promises with the code through `spec_review` as today; the list, first wording, hand-out and reports still run.
+With End review off, skip the check and card: compare affected promises with the code through `spec_review`; all else here still runs.
 
 On, every changed promise, every agreed line and the whole journey is reviewed by someone who built, coordinated and wrote none of it. **You never review your own work, not even one line.** Sova refuses the done mark until each has a result for the version there now; "differs" and "couldn't check" are results too. The ops below are `spec_review`'s; `status` says what is missing.
 
 1. **Review.** `plan`. One group: start one worker with `review: "<draft>"`, its `cwd` where the draft is. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders. Sova tells them how to review; you say how to run the product. When one ends, ask `status`: start another reviewer for work left over, or a new team: after a reload the old one takes no members. What was reviewed stays.
-2. **Fix what is simple**, once all have results: a difference that only misses an agreed line, where the fix restores agreed behaviour with no trade-off, lost feature or cost. Not simple, or unsure: the card. So is changing how saved data is kept, rebuilding a page or flow, or removing something that was built. If the user asked to see differences first ("show me first"), fix nothing. Record `sent {differences, to}` (`ag_NN` or "me"); the fixer records `result` with `fixes`. Where a choice left to us came out otherwise, mend the code or reword the promise.
+2. **Fix what is simple**, once all have results: a difference that only misses an agreed line, where the fix restores agreed behaviour with no trade-off, lost feature or cost. Not simple, or unsure: the card. So is changing how saved data is kept, rebuilding a page or flow, or removing something that was built. If the user asked to see differences first ("show me first"), fix nothing. Record `sent {differences, to}` (`ag_NN` or "me"); the fixer records `result` with `fixes`. Where a choice left to us came out otherwise, mend the code or reword the promise. Think a difference is none? Never set it aside yourself: ask once for a `second_look {difference}`. If it was a mistake, drop its question with that reason and name it in the reply.
 3. **Reword** each promise that still differs: it says what was built, nothing about the difference.
 4. **Review again.** `again`, then have a reviewer who fixed none of it `take` its work: steer one still running, else start one. Nothing found now needs an edit: a new difference goes to the user, a new choice in the reply. An edit you make anyway needs one more short review.
 5. **`write_open`**, your notes, then the mark (§4).
@@ -73,7 +73,7 @@ No reviewer can start, or one fails: say the work was not reviewed and why, and 
 
 None, and all could be checked: "checked against what you agreed: all met", no card.
 
-Otherwise one alignment for the work; later differences are added to it. `create` with `differences: "<draft name>"`, which can't be added later; title "5 places where this work differs from what you agreed" (1: "1 place where this work differs from what you agreed"), summary "Matches 67 of 72 agreed promises; …". One question per difference from an agreed line, never for a choice left to us: its promise in `spec`, its `find_…` id in `finding`; what was agreed, built, why, cost, in plain words; options with `outcome` accept or change. Findings: **Choices made**, **Reworded**, unchecked. The reply names only the card and, under **Fixed back to what you agreed**, what you fixed, with any reason a worker's report gave for building it differently, so the user can still prefer that.
+Otherwise one alignment for the work; later differences are added to it. `create` with `differences: "<draft name>"`, which can't be added later; title "5 places where this work differs from what you agreed" (1: "1 place where …"), summary "Matches 67 of 72 agreed promises; …". One question per difference from an agreed line, never for a choice left to us: its promise in `spec`, its `find_…` id in `finding`; what was agreed, built, why, cost, in plain words; options with `outcome` accept or change. Findings: **Choices made**, **Reworded**, unchecked. The reply names only the card and, under **Fixed back to what you agreed**, what you fixed, with any reason a worker's report gave for building it differently, so the user can still prefer that.
 
 No card: the reply carries those lists and **Still open**, no empty ones. Align off: numbered questions, lettered options; record `shown` with them, `answer` when they reply, and the same `answer` with `released: true` once you may act on it, which gives each decision to record: run it as given.
 
@@ -84,7 +84,7 @@ No card: the reply carries those lists and **Still open**, no empty ones. Align 
 | Answer | What the chat does |
 |---|---|
 | **Accept** | Promise says only what was built + decision + agreed-list line. |
-| **Change** | `{op: "fix", q, step: "sent", worker}` on the card (`ag_NN` or "me"); the brief quotes the agreed line and the `find_…` id. Once fixed, first reword the promise to what was agreed, then §3 step 4. Still differs: `reopen` its question, never a new one, and the promise says what was built again. |
+| **Change** | `{op: "fix", q, step: "sent", worker}` on the card; the brief quotes the agreed line and the `find_…` id. Once fixed, first reword the promise to what was agreed, then §3 step 4. Still differs: `reopen` its question, never a new one, and the promise says what was built again. |
 | **Left open** | Nothing. It lands with the promise. |
 
 Then step 5 and mark done again. A fix takes the mark back until then; a decision alone doesn't.

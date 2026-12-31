@@ -144,7 +144,8 @@ order:
   has landed. A change you asked for says how far it got: **To be changed**, **Being changed**,
   **Changed, not reviewed again yet**, **Changed and reviewed again**, or **Reviewed again: it still
   differs**, and then a second round begins under the same difference, with the first still shown. Those
-  the chat fixed before asking you stand under a line of their own. You read them here and answer them on
+  the chat fixed before asking you stand under a line of their own, and one that was no difference after all
+  reads **Found by mistake**, with why. You read them here and answer them on
   the card in the chat, or with align off in the chat itself.
 - **What you agreed**: the whole list, word for word, with what you said in quotes. **Show Reply** goes to the
   message of yours a line cites, when it is in this chat.
@@ -354,6 +355,11 @@ difference, simple or not, and someone other than the fixer reviews each fixed p
 what was built and lists what was changed back under **Fixed back to what you agreed**. When a worker's
 report gave a reason for building it differently, the line names that reason in a few words, so you can still
 prefer the built way.
+
+Where the chat thinks a difference is no difference, it can't set it aside itself. It may ask once for a
+second look, by another reviewer than the one who found it when there is one. If that reviewer finds it was
+a mistake, the difference is closed with who said so and why, and the reply names it. One you have already
+answered can't be closed this way.
 
 With align on, the rest comes as an ordinary alignment card, titled for example "5 places where this work
 differs from what you agreed" and marked **optional**. A piece of work has one such card, and a difference

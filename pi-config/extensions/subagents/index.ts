@@ -1948,6 +1948,12 @@ export function registerSubagents(
 				part,
 			};
 		});
+		// The server's own word on each review asked for, before anything starts or an id is taken.
+		for (const { review } of prepared) {
+			const why = review && await workerHost?.current()?.review?.(review);
+			if (why) throw new Error(why);
+		}
+		signal?.throwIfAborted();
 		const resuming = request.resume;
 		if (resuming && (specs.length !== 1 || total !== 1)) throw new Error("A resume starts exactly one worker.");
 		const groupId = resuming ? resuming.groupId : `run_${String(++groupCounter).padStart(2, "0")}`;

@@ -121,6 +121,9 @@ export interface WorkerHost {
 	/** Why this parent can't start a worker asked for so, or null: agent_spawn's and the team tools' own fields, asked of
 	    every spec before anything of it is resolved. Absent: this parent may ask for anything. */
 	refuses?(spec: Readonly<Record<string, unknown>>): string | null;
+	/** Why nobody can be started for this review, in the server's own sentence, or null: asked before anything of a batch
+	    starts, so the chat reads it as its call's answer. Absent, or no answer from an older server: the start says it. */
+	review?(review: WorkerReview): Promise<string | null | undefined>;
 	start(req: WorkerStart): Promise<WorkerRef>;
 	/** `images`: pictures sent with the text, as a start's are (a Lookbook's Creative Director seeing a pasted screenshot). */
 	send(chatId: string, input: { text: string; delivery: "prompt" | "steer" | "followUp"; key: string; images?: WorkerStart["images"] }): Promise<{ queued: boolean }>;

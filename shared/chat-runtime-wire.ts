@@ -403,7 +403,7 @@ export type DesignLiveWire = { t: "design.live"; thinking?: true; since?: number
  * fails with NOT_RUN_NO_SERVER.
  */
 export type WorkerHostWire =
-  | { t: "wk"; id: string; op: "start" | "send" | "abort" | "stop" | "list"; args: unknown }
+  | { t: "wk"; id: string; op: "start" | "review" | "send" | "abort" | "stop" | "list"; args: unknown }
   | { t: "wk.watch"; chatId: string; cursor: WorkerCursor | null }
   | { t: "wk.unwatch"; chatId: string }
   | { t: "wk.result"; id: string; ok: true; result: unknown }

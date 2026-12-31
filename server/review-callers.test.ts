@@ -105,6 +105,11 @@ test("a seat refused, Spec off, a fork or a team's monitor: nothing starts, and 
   writeFileSync(join(t.dir, "chat.jsonl"), "");
   await assert.rejects(t.reg.start(t.start({ review }, { fork: { from: join(t.dir, "chat.jsonl"), dir: t.dir } })), /leave fork out/);
   await assert.rejects(t.reg.start(t.start({ review, env: member("monitor") })), /can't review/);
+  // Asked before anything starts, the server says the same.
+  const parent = { sessionId: "chat", path: join(root, "chat.jsonl") };
+  assert.equal(await none.reg.bind(parent).review!(review), why);
+  assert.match((await off.reg.bind(parent).review!(review))!, /needs Spec on/);
+  assert.equal(await t.reg.bind(parent).review!(review), null);
   for (const r of [none, off, t]) {
     assert.deepEqual(r.started, []);
     assert.ok(!existsSync(join(r.dir, "workers")), "no record");

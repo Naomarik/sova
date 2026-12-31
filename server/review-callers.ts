@@ -120,6 +120,7 @@ export function workerNamed(chat: string, who: string, records: readonly WorkerR
   return { session: hits[0]!.chatId, worker: hits[0]!.parent.workerId, name: name(hits[0]!) };
 }
 
+export const SPEC_OFF = "A reviewer needs Spec on in this chat.";
 /** What the registry asks when it stamps a worker (chat-workers.ts). */
 export interface SeatSource {
   specOn(parentPath: string): boolean;
@@ -145,7 +146,7 @@ export async function stampFor(req: WorkerStart, mine: readonly WorkerRecord[], 
   const asked = before ? { draft: before.draft, root: before.root, duty: before.duty } : review;
   if (!asked) return { served: { spec, ...took } };
   if ("fork" in req.session) throw new Error("A reviewer never starts from a copy of this conversation: leave fork out.");
-  if (!spec) throw new Error("A reviewer needs Spec on in this chat.");
+  if (!spec) throw new Error(SPEC_OFF);
   const got = await source.seat({ sessionId: parent.sessionId, path: parent.path }, asked);
   if ("refused" in got) throw new Error(got.refused);
   const seat: ReviewSeat = before ? { ...got.seat, replaces: before.id } : got.seat;

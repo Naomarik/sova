@@ -26,7 +26,7 @@ import { appendChange } from "./chat-homes/changes";
 import { chatHome, hasHome, homeIdOfPath, homeOfSessionFile, homesRoot, listHomeIds } from "./chat-homes/root";
 import { logAutoResume } from "./overseer-store";
 import { stateRoot } from "./state-root";
-import { type SeatSource, stampFor } from "./review-callers";
+import { type SeatSource, SPEC_OFF, stampFor } from "./review-callers";
 import { movedOf } from "./transport/moved";
 import type { ReviewSeat } from "../shared/spec-ledger";
 
@@ -939,10 +939,19 @@ export class WorkerRegistry {
     return this.start(p.path === parent.path ? req : { ...req, spec: { ...req.spec, parent: { ...p, path: parent.path } } });
   }
 
+  /** Why this chat gets no seat for a review, or null: what a start of it would be refused for, asked before one. */
+  private async reviewRefusal(parent: Parent, review: NonNullable<WorkerSpec["review"]>): Promise<string | null> {
+    if (!this.review) return null;
+    if (!this.review.specOn(parent.path)) return SPEC_OFF;
+    const got = await this.review.seat(parent, review);
+    return "refused" in got ? got.refused : null;
+  }
+
   /** The worker host of a parent chat in this process. */
   bind(parent: Parent): WorkerHost {
     return {
       start: (req) => this.startFor(parent, req),
+      review: (review) => this.reviewRefusal(parent, review),
       send: async (chatId, input) => this.send(this.mine(parent, chatId), input),
       abort: async (chatId) => this.abort(this.mine(parent, chatId)),
       stop: async (chatId, reason) => this.stop(this.mine(parent, chatId), reason),
@@ -979,6 +988,8 @@ export class WorkerRegistry {
       switch (f.op) {
         case "start":
           return this.startFor(who, a as unknown as WorkerStart);
+        case "review":
+          return this.reviewRefusal(who, a.review as NonNullable<WorkerSpec["review"]>);
         case "send":
           return this.send(this.mine(who, String(a.chatId)), a.input as Parameters<WorkerRegistry["send"]>[1]);
         case "abort":

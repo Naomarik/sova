@@ -5526,6 +5526,14 @@ test("a reviewer: started for a draft in its own folder, with no tool that edits
 		await assert.rejects(h.call("agent_spawn", { agents: [{ prompt: "a" }], review: "feature-x" }), /review cannot sit beside agents/);
 		assert.equal(h.workers.length, 0, "nothing started");
 
+		// What only the server knows is the call's own answer too, with nothing left behind.
+		let why: string | null = "The record of this work is damaged. Nothing was saved.";
+		const asked: unknown[] = [], entries = h.appended.length;
+		h.bus.emit(WORKER_HOST_EVENT, { version: 1, host: { review: async (r: unknown) => (asked.push(r), why) } as unknown as WorkerHost });
+		await assert.rejects(review(), (e: Error) => e.message.includes(why!));
+		assert.deepEqual([h.workers.length, h.appended.length], [0, entries], "no worker in the list, no id taken");
+		assert.deepEqual(asked, [{ draft: "feature-x", root: t.root, duty: "alone" }]);
+		why = null;
 		const said = (await review()).content[0].text;
 		const w = h.workers.at(-1);
 		assert.deepEqual(w.review, { draft: "feature-x", root: t.root, duty: "alone" });

@@ -126,6 +126,7 @@ export class LinkWorkerHost {
   bind(parent: { sessionId: string; path: string }): WorkerHost {
     return {
       start: (req: WorkerStart) => this.op<WorkerRef>("start", req),
+      review: (review) => this.op<string | null>("review", { review }),
       send: (chatId, input) => this.op<{ queued: boolean }>("send", { chatId, input }),
       abort: (chatId) => this.op<void>("abort", { chatId }),
       stop: (chatId, reason) => this.op<void>("stop", { chatId, reason }),

@@ -2,10 +2,7 @@
 // (hard-wrapped prose matches at single line breaks and list-item indentation; blank lines do not).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { hasOpenDifference } from "../core/open-difference.mjs";
-import { graphAt } from "../core/sova-spec.mjs";
 
 const FIXED = (what) => `It was agreed that ${what}; this is not settled yet.`;
 
@@ -59,12 +56,4 @@ test("q8 negative: a blank line never wraps the fixed sentence together", () => 
     "The doc feature exports to PDF only.\n\nIt was agreed that the doc feature exports to PDF and to Word;\n\nthis is not settled yet.",
     "It was agreed that the doc feature exports to PDF and to Word;\n\n  this is not settled yet.",
   ]) assert.equal(hasOpenDifference(text), false, text);
-});
-
-test("q8 negative: no promise in the repo's current official claims contains the fixed sentence", () => {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
-  const g = graphAt(root);
-  assert.ok(g && g.ctx.decls.size > 0, "the repo's claims were read");
-  const open = [...g.ctx.decls].filter(([, d]) => hasOpenDifference(d.text)).map(([id]) => id);
-  assert.deepEqual(open, [], `${g.ctx.decls.size} current promises checked; none reads as open`);
 });

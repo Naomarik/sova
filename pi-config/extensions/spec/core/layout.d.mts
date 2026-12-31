@@ -22,6 +22,14 @@ export declare const ROOT_FILE: "manifest.json";
 export declare const CLAIMS_POINTER: string;
 export declare const DEFAULT_SPEC: ".sova/spec";
 export declare function canonRecord(v: unknown): string | null;
+/** The record as a kept check and a review bind it: without its decisions, its test names and its open differences. */
+export declare function canonBehavior(rec: SpecRecord | undefined): string | null;
+/** The differences open on a record (`openFindings`), by their ids. */
+export declare function openIdsOf(rec: SpecRecord | undefined): string[];
+/** The record with exactly these open: sorted, each once, no list when there are none. */
+export declare function withOpenIds(rec: SpecRecord, ids: readonly string[]): SpecRecord;
+/** Two sides' lists since `base`: what either added stays, and one goes only when a side took it off. */
+export declare function mergeOpenIds(base: readonly string[], ours: readonly string[], theirs: readonly string[]): string[];
 export declare function canonRecords(records: Records | Iterable<[string, SpecRecord]>): string;
 export declare function layoutOf(rootObj: unknown): Layout;
 export declare function claimsRootOf(rootObj: unknown): string | null;

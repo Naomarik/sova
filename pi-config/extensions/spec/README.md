@@ -34,10 +34,9 @@ to assert that those decisions have been implemented.
 | `core/named-tests.mjs` | Named tests (§tools.spec/named-tests): the tests a promise names and every result a trusted runner observed for them, kept in the promise's check file, and the one derivation of what they say at a revision. It imports nothing and runs nothing |
 | `core/freshness.mjs` | Freshness (§tools.spec/freshness): each promise's own words dated against its own code from Git history, per promise, never per claim file |
 | `core/porcelain.mjs` | The one reader of `git status --porcelain` that leaves what a chat keeps beside a draft (`agreed.md`, `first-wording/`, `reports/`) out of every uncommitted count, whatever Git's tracking or ignore state |
-| `core/open-difference.mjs` | Whether a promise's prose contains the fixed open-difference sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word (with `<what was agreed>` in one sentence, even hard-wrapped at single line breaks or inside a list item, never across a blank line), so its agreed stamp reads older than the text; ordinary wording never triggers it |
 | `core/packet.mjs` | The standalone core's bounded packet serialization and stateless navigation module |
 | `core/toc.mjs`, `core/read.mjs` | Pull: `toc`, a one-hop contents view (what, why, size per line), and `read`, one exact passage without its chain |
-| `core/fields.mjs` | The optional record fields `embeds`, `core` (the always-on frame stream, capped at 12,000 bytes), `about` and `notOwned` (what an area does not own, by owner) |
+| `core/fields.mjs` | The optional record fields `embeds`, `core` (the always-on frame stream, capped at 12,000 bytes), `about`, `notOwned` (what an area does not own, by owner) and `openFindings` (the differences still open on a promise, by their ids) |
 | `core/graph.mjs`, `core/map.mjs`, `core/where.mjs` | Look: `map` (every area on one page), `where` (the claims for a file or a name, plus claims ranked by a topic's words; `core/topic.mjs` ranks; `core/parts.mjs` reads a split topic and its parts as one), `impact --near` (one reverse hop) and `graph --json` (the computed graph, paged) |
 | `core/README.md` | The core's reference: commands, exit codes, the manifest format it reads, evidence states |
 | `core/sova-spec-draft.mjs` | Drafts: full-copy proposals of `.sova/spec`, their evidence, and guarded promotion into the current docs |
@@ -207,8 +206,10 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    their words; `toc` and `where` JSON list only the current ones' id, basis and date. A change to decisions alone may take `--doc-only` evidence even on built promises;
    it writes no kept check and preserves any existing one. The record can also name tests in
    `tests: [name, …]`. Editing only these names writes no check either, but needs ordinary evidence
-   on a built promise. New checks bind behavior and words, excluding both lists; an older whole-record
-   check needs an exact match including the lists. [DRAFTS.md](DRAFTS.md) has the fields.
+   on a built promise. `openFindings` lists the differences still open, by their ids: a host writes it, a
+   change to it alone takes `--doc-only` like a decision, and merges keep both sides' additions. New checks
+   bind behavior and words, excluding all three lists; an older whole-record check needs an exact match
+   including the lists. [DRAFTS.md](DRAFTS.md) has the fields.
 3. Implement, then verify each changed promise against the result. Relabel
    each record as it should read once current: promotion needs an explicit
    `authority` on every record it writes, and refuses `candidate` or none. New

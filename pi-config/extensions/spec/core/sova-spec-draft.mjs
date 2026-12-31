@@ -50,8 +50,8 @@ import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, readAgreed, rewordedPromises } from "./agreed.mjs";
 import { uncommittedEntries } from "./porcelain.mjs";
 import { repliesOf, repliesOfSections } from "./replies.mjs";
-import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
+import { blocksOf, claimTexts, claimUnits, draftOfficial, landedOpenOf, promotionClaims } from "./official.mjs";
+import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, openIdsOf, withOpenIds, mergeOpenIds, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
 import { decisionTextProblem, decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
@@ -774,7 +774,7 @@ function agreedProblem(rec) {
 // reader is handed, not what the code does: doc-only too. Anything else changed on it as well is bundled.
 // Judged by both kinds: a behavior or surface the draft turns into a note or section is not thereby doc-only.
 function docOnlyRefusal(c) {
-  if (c.decisionsOnly) return null;
+  if (c.factsOnly) return null;
   if (c.baseKind && !DOC_ONLY_KINDS.has(c.baseKind) && DOC_ONLY_KINDS.has(c.kind))
     return `kind changed from ${c.baseKind} to ${c.kind}: doc-only is judged by the kind current has too`;
   if (DOC_ONLY_KINDS.has(c.kind)) return null;
@@ -795,7 +795,7 @@ function fieldChangeOf(c, b, p) {
   const fields = FIELD_KEYS.filter(differs);
   if (!fields.length) return null;
   const others = [...(!b ? ["a new record"] : !p ? ["a deletion"] : []), ...(c.text || c.files.length ? ["prose"] : []),
-    ...keys.filter((k) => !FIELD_KEYS.includes(k) && differs(k)).map((k) => (k === "code" ? "the code list" : ["authority", "evidence"].includes(k) ? `the ${k} label` : k))];
+    ...keys.filter((k) => !FIELD_KEYS.includes(k) && k !== "openFindings" && differs(k)).map((k) => (k === "code" ? "the code list" : ["authority", "evidence"].includes(k) ? `the ${k} label` : k))];
   return { fields, others };
 }
 // Landing receipts kept outside the tracked tree: for a draft whose draft.json Git tracks, Sova's merge queue and the
@@ -885,12 +885,24 @@ async function analyze(root, name, readPolicy) {
     if (sha(buf) === f.current) { f.merge = "same"; continue; }
     Object.assign(f, { merge: "merge", merged: { buf, sha256: sha(buf), ids: m.ids } });
   }
+  const landedOpen = landedOpenOf(d, receipts);
   const defaulted = new Set(receipts.flatMap((x) => (Array.isArray(x?.landing?.authority) ? x.landing.authority : [])));
   const records = uniqSorted([base, cur, prop].flatMap((t) => Object.keys(t.manifest?.claims ?? {}))).map((id) => {
     // A record the landing gave `authority: "accepted"` (it had none) reads as the draft's record with that label.
     const p0 = recOf(prop, id), p = canon(p0 && defaulted.has(id) && p0.authority === undefined ? { ...p0, authority: "accepted" } : p0);
-    const c = canon(recOf(cur, id));
+    const c0 = recOf(cur, id), c = canon(c0);
     let b = canon(recOf(base, id));
+    const listed = landedOpen.get(id) ?? [openIdsOf(recOf(base, id)), []];
+    if ((b !== p || landedOpen.get(id)?.[0].length) && p0 && c0 && [p0, c0, recOf(base, id)].some((r) => openIdsOf(r).length)) {
+      // The list merges apart from the rest of the record, by its ids; `rec` is the record as promoting writes it.
+      const rest = (r) => (r === undefined ? null : canon(withOpenIds(r, [])));
+      const pRest = rest(p === canon(p0) ? p0 : { ...p0, authority: "accepted" }), cRest = rest(c0);
+      const mine = own(`r:${id}`, sha(canon(withOpenIds(c0, listed[1]))));
+      const m = merge3(mine ? cRest : rest(recOf(base, id)), cRest, pRest);
+      const rec = withOpenIds(m === "apply" || m === "conflict" ? JSON.parse(pRest) : c0, mergeOpenIds(listed[0], openIdsOf(c0), openIdsOf(p0)));
+      const merge = m === "conflict" ? m : canon(rec) === c ? "same" : "apply";
+      return { id, merge, rec, base: b && sha(b), current: sha(c), proposed: sha(p) };
+    }
     if (b !== c && b !== p && c !== p && own(`r:${id}`, c && sha(c))) b = c;
     return { id, merge: merge3(b, c, p), base: b && sha(b), current: c && sha(c), proposed: p && sha(p) };
   });
@@ -920,7 +932,8 @@ async function analyze(root, name, readPolicy) {
       if (c.text) currentGraph ??= await declsOf(root, SPEC, readPolicy);
       c.behaviorUnchanged = !c.text || currentGraph.decls.get(c.id)?.textSha256 === c.binding.textSha256;
       const testsChanged = canon(before.tests) !== canon(after.tests);
-      c.decisionsOnly = c.behaviorUnchanged && !testsChanged && canon(before.decisions) !== canon(after.decisions);
+      // Who decided what, and which differences are open: facts beside the behavior, with nothing to verify in code.
+      c.factsOnly = c.behaviorUnchanged && !testsChanged && canon(before) !== canon(after);
     }
   }
   return { ...draft, prop, cur, pc, bc, files, records, meta, changed };
@@ -1059,7 +1072,7 @@ async function cmdNew(root, o) {
       } else await mkdir(join(root, tmpRel, "spec", b.t.claimsRoot), { recursive: true });
       // The code the draft starts from, so `check` can tell code changed since then from prose that did not follow.
       const g = await gitInfo(root), commit = g.git ? resolveCommit(root, "HEAD") : null;
-      const d = { format: FORMAT, name: o.name, createdAt: new Date().toISOString(), ...(o.purpose ? { purpose: o.purpose } : {}),
+      const d = { format: FORMAT, name: o.name, work: `wk_${randomUUID()}`, createdAt: new Date().toISOString(), ...(o.purpose ? { purpose: o.purpose } : {}),
         base: { specExisted: b.t.exists, claimsRoot: b.t.claimsRoot ?? "claims", files: Object.fromEntries([...b.t.files].map(([p, f]) => [p, f.sha256])), ...(commit ? { commit } : {}) },
         evidence: [], promotions: [] };
       await writeFile(join(root, tmpRel, "draft.json"), JSON.stringify(d, null, 2) + "\n", { flag: "wx" });
@@ -1776,7 +1789,7 @@ async function plan(root, o) {
     for (const x of meta) if (x.merge === "apply") { if (a.prop.manifest[x.key] === undefined) delete m[x.key]; else m[x.key] = a.prop.manifest[x.key]; }
     m.claims ??= {};
     const added = {};
-    for (const r of records) if (r.merge === "apply") { const p = recOf(a.prop, r.id); if (p === undefined) delete m.claims[r.id]; else if (r.id in m.claims) m.claims[r.id] = p; else added[r.id] = p; }
+    for (const r of records) if (r.merge === "apply") { const p = r.rec ?? recOf(a.prop, r.id); if (p === undefined) delete m.claims[r.id]; else if (r.id in m.claims) m.claims[r.id] = p; else added[r.id] = p; }
     m.claims = withNewRecords(m.claims, added);
     recordBufs = recordWrites(layout, m, a.cur);
   }
@@ -1898,6 +1911,16 @@ function alsoChanges(a, ids, own = () => false) {
   return [...kinds.keys()].sort().map((id) => ({ id, change: kinds.get(id).join("+") || "file", ...(children.has(id) ? { children: children.get(id) } : {}) }));
 }
 
+// The open differences a promotion wrote, for a receipt: {id: [as the draft said them, as written]}, only where there are any.
+function openReceipt(p, ids) {
+  const out = ids.flatMap((id) => {
+    const said = openIdsOf(recOf(p.a.prop, id)), r = p.a.records.find((x) => x.id === id);
+    const wrote = openIdsOf(r?.rec ?? recOf(r?.merge === "unchanged" ? p.a.cur : p.a.prop, id));
+    return said.length || wrote.length ? [[id, [said, wrote]]] : [];
+  });
+  return out.length ? { openFindings: Object.fromEntries(out) } : {};
+}
+
 async function cmdPromote(root, o) {
   if (!o.write) {
     const p = await plan(root, o);
@@ -1917,7 +1940,8 @@ async function cmdPromote(root, o) {
       // Each current-spec file's SHA-256 after the write (null: removed), so a hook can tell promoted bytes from a hand edit.
       after: Object.fromEntries(p.targets.filter((t) => t.storage !== "draft").map((t) => [t.path, t.after])),
       // Each claim it wrote, as the draft said it and as written, so the one rule (official.mjs) knows them.
-      claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))) });
+      claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))),
+      ...openReceipt(p, p.out.ids) });
     const receipt = Buffer.from(JSON.stringify(d, null, 2) + "\n");
     await applyTxn(root, o.name, p.targets, p.cand, { before: p.a.sha, buf: receipt });
     return { exit: 0, written: true, ...p.out, ...landingOf(root, p.g, p.a, p.bases), ...(await staleDraftsNote(root, o)) };
@@ -2250,7 +2274,8 @@ async function cmdLand(root, o) {
         d.promotions.push({ at: new Date().toISOString(), plan: p.planSha, ids: p.out.ids.filter((id) => !s.current.has(id)), meta: p.out.meta, files: p.targets.map((t) => t.path), landing: { commit, by: o.by, ...(accepted.size ? { authority: [...accepted].sort() } : {}) },
           after: Object.fromEntries(p.targets.filter((t) => t.storage !== "draft").map((t) => [t.path, t.after])),
           // Each claim it wrote, as the draft said it and as written, as promote records them (official.mjs reads them).
-          claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))) });
+          claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))),
+          ...openReceipt(p, p.out.ids.filter((id) => !s.current.has(id))) });
         await applyTxn(root, s.name, p.targets, p.cand, { before: p.a.sha, buf: Buffer.from(JSON.stringify(d, null, 2) + "\n") });
       }
       // The landing keeps its note as the promise's check, beside the record, in files no reader takes for records.
@@ -2698,10 +2723,19 @@ function mergeValue(b, o, t) {
   if (ct === cb) return { v: o };
   return { conflict: true };
 }
+// A record both sides changed: its list of open differences merges by its ids, the rest as any value.
+function mergeRecord(b, o, t) {
+  const r = mergeValue(b, o, t);
+  if (!r.conflict || !obj(o) || !obj(t)) return r;
+  const rest = mergeValue(obj(b) ? withOpenIds(b, []) : undefined, withOpenIds(o, []), withOpenIds(t, []));
+  if (rest.conflict) return r;
+  const v = withOpenIds(rest.v, mergeOpenIds(openIdsOf(b), openIdsOf(o), openIdsOf(t)));
+  return { v, ...(canon(v) === canon(o) ? {} : { from: "theirs" }) };
+}
 function mergeObjects(b, o, t, kind, conflicts, taken) {
   const out = {};
   for (const k of uniqOrdered([...Object.keys(o), ...Object.keys(t)])) {
-    const r = mergeValue(b[k], o[k], t[k]);
+    const r = (kind === "claim" ? mergeRecord : mergeValue)(b[k], o[k], t[k]);
     if (r.conflict) { conflicts.push({ key: k, kind }); continue; }
     if (r.from === "theirs") taken.push({ key: k, kind, action: t[k] === undefined ? "delete" : o[k] === undefined ? "add" : "replace" });
     if (r.v !== undefined) out[k] = r.v;

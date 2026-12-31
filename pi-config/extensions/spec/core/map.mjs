@@ -4,6 +4,7 @@ import { whatOf, titleOf, fingerprintOf, boundedRefusal, emit, notOwnedOf as not
 import { marksOf } from "./checks.mjs";
 import { lookArgs, idArg, openSpec, refuse, indexOf, depsOf, namespaceOf, labelsOf, labelSpot, isInterface, paged, pageFields,
   agreedCounts, agreedText, agreementOf, agreementText } from "./graph.mjs";
+import { openOf, openText } from "./fields.mjs";
 import { checkMarkOf } from "./checks.mjs";
 import { freshnessText } from "./freshness.mjs";
 
@@ -18,6 +19,8 @@ function notOwnedCounts(ctx, areas) {
   const written = areas.filter((a) => Array.isArray(ctx.claims.get(a).notOwned)).length;
   return written ? { written, areas: areas.length } : null;
 }
+// How many claims in view have a difference open: {differing} | {} when none does, and then no view says anything of it.
+const differingOf = (ctx, ids) => { const n = ids.filter((id) => openOf(ctx.claims.get(id)).open).length; return n ? { differing: n } : {}; };
 const notOwnedSummary = (c) => (c ? `doesn't own: written for ${c.written} of ${c.areas} area(s)` : "doesn't own: no area here carries notOwned");
 // The area's own line, or null when no area in view carries the field.
 const notOwnedLine = (e, c) => (!c ? null : !e.notOwned ? "doesn't own: (not written)"
@@ -90,7 +93,7 @@ function overview(ix, namespace, json, reading) {
   });
   for (const h of hubs(ix, ids)) list.push({ type: "hub", ...h });
   const agreed = agreedCounts(ctx, ids), no = notOwnedCounts(ctx, areas);
-  return { list, counts: { namespaces, areas: areas.length, claims: ids.length, labels: labelCounts(ctx, ids), ...(agreed ? { agreedNotBuilt: agreed } : {}),
+  return { list, counts: { namespaces, areas: areas.length, claims: ids.length, labels: labelCounts(ctx, ids), ...(agreed ? { agreedNotBuilt: agreed } : {}), ...differingOf(ctx, ids),
     ...(no ? { notOwned: no } : {}), freshness: freshnessOf(reading), gaps: gaps(ix, ids) } };
 }
 
@@ -100,7 +103,7 @@ function area(ix, id, reading) {
   const list = m.map((c) => {
     const rec = ctx.claims.get(c);
     return { type: "claim", id: c, title: titleOf(ctx.decls.get(c)), kind: rec.kind, ...labelsOf(rec), marks: marksOf(ctx, c, reading), code: (rec.code ?? []).length,
-      requires: rec.requires === undefined ? null : rec.requires.length, requiredBy: (ix.rev.get(c) ?? []).length, ...agreementOf(rec, ctx.decls.get(c)?.text) };
+      requires: rec.requires === undefined ? null : rec.requires.length, requiredBy: (ix.rev.get(c) ?? []).length, ...agreementOf(rec), ...openOf(rec) };
   });
   for (const e of x.out) list.push({ type: "out", ...e });
   for (const e of x.in) list.push({ type: "in", ...e });
@@ -116,7 +119,7 @@ function area(ix, id, reading) {
     list.push({ type: "token", token, definedBy: by, usedElsewhere: elsewhere });
   }
   const counts = { claims: m.length, labels: labelCounts(ctx, m), code: new Set(m.flatMap((c) => ctx.claims.get(c).code ?? [])).size,
-    requiresOut: x.out.length, requiresIn: x.in.length, tokens: defs.size, ...(agreedCounts(ctx, m) ? { agreedNotBuilt: agreedCounts(ctx, m) } : {}),
+    requiresOut: x.out.length, requiresIn: x.in.length, tokens: defs.size, ...(agreedCounts(ctx, m) ? { agreedNotBuilt: agreedCounts(ctx, m) } : {}), ...differingOf(ctx, m),
     ...(notOwnedCounts(ctx, [id]) ? { notOwned: notOwnedCounts(ctx, [id]) } : {}), freshness: freshnessOf(reading), gaps: gaps(ix, m) };
   return { list, counts };
 }
@@ -131,6 +134,7 @@ export function renderMap(out) {
     if (n) L.push(`  ${n}`);
   } else L.push(`map${out.namespace ? ` ${out.namespace}` : ""}: ${c.claims} claim(s) in ${c.areas} area(s), ${Object.keys(c.namespaces).length} namespace(s) · ${countsText(c.labels)}`);
   L.push(agreedText(c.agreedNotBuilt));
+  if (c.differing) L.push(`differs from what was agreed: ${c.differing} claim(s) with a difference open`);
   L.push(...freshnessLines(c.freshness));
   L.push(notOwnedSummary(c.notOwned));
   for (const n of out.notes) L.push(`note ${n.code}: ${n.message}`);
@@ -145,7 +149,7 @@ export function renderMap(out) {
     }
     if (e.type !== head) { head = e.type; L.push(`${HEADS[head]}${out.area && head !== "claim" ? ` (${c[{ out: "requiresOut", in: "requiresIn", token: "tokens" }[head]]})` : ""}`); }
     if (e.type === "hub") L.push(`  ${e.path}  ${e.records}`);
-    else if (e.type === "claim") L.push(`  ${e.id} — ${e.title}  ${e.kind} · ${labelSpot(e.labels, e.marks)} · code ${e.code} · requires ${e.requires === null ? "uninvestigated" : e.requires} · required or embedded by ${e.requiredBy}${agreementText(e)}`);
+    else if (e.type === "claim") L.push(`  ${e.id} — ${e.title}  ${e.kind} · ${labelSpot(e.labels, e.marks)} · code ${e.code} · requires ${e.requires === null ? "uninvestigated" : e.requires} · required or embedded by ${e.requiredBy}${agreementText(e)}${openText(e)}`);
     else if (e.type === "out" || e.type === "in") L.push(`  ${e.from} → ${e.to}${e.kind === "embeds" ? " (embeds)" : ""}`);
     else if (e.type === "token") L.push(`  \`${e.token}\` — ${e.definedBy.join(", ")}${e.usedElsewhere ? ` · used by ${e.usedElsewhere} claim(s) elsewhere` : ""}`);
   }

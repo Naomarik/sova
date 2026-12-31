@@ -164,8 +164,9 @@ an H1's lede) and `whole` (an H1's lede plus all its H2s), `what` and `whatSourc
 (`prose|blockquote|none`), and, for `out`, `in`, `mentions` and `down`'s `children-about`, `why` and `whySource`
 (`prose|comment|declared|none`; an `about` or `children-about` line takes the note's sentence naming its target, else the requested claim's sentence naming the note (for `children-about`, the H2 it serves, then the H1); `declared` is the `about` field when neither prose nor a comment names it). A record with
 `agreed` adds `agreed: {by, at, built}` (built: `code` plus evidence `reviewed` or `verified`), and,
-when the promise's prose carries the fixed open-difference sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word (with `<what was agreed>` in one sentence, even hard-wrapped at single line breaks or inside a list item, never across a blank line, `core/open-difference.mjs`), `older: true`; the text reads `agreed (decision) <at> by <by>, not built` (or `, built`),
-with ` · older than the text` when `older`; `read` items carry it too. What is the first prose sentence after the heading: fences, comments,
+while its record lists a difference still open (`openFindings`, below), `older: true`; the text reads `agreed (decision) <at> by <by>, not built` (or `, built`),
+with ` · older than the text` when `older`. `open` is how many differences are open on the record, absent for none; the
+text ends ` · 2 differences open`. `read` items and `map`'s claim lines carry both. No wording of a promise does. What is the first prose sentence after the heading: fences, comments,
 tables, thematic breaks and headings skipped, a blockquote only when nothing else is prose, at least 20 and at most
 200 characters, never code. Why is the first visible-prose sentence of the linking claim naming the
 other, led by a short run-in label right before it in the same paragraph (1-3 plain words ending in
@@ -221,9 +222,9 @@ to the output.
 These are record fields, not text extracted from the passage. See [DRAFTS.md](../DRAFTS.md) for
 authoring, the full entry shape and the distinction between recording a decision and agreement.
 
-## Optional record fields: `embeds`, `core`, `about`, `notOwned`
+## Optional record fields: `embeds`, `core`, `about`, `notOwned`, `openFindings`
 
-Four optional manifest record fields, handled in their own module (`fields.mjs`). None is a kind,
+Five optional manifest record fields, handled in their own module (`fields.mjs`). None is a kind,
 a label value or a top-level key, so an older core reads the manifest and ignores them. A spec whose
 records carry none of them gets exactly the output it got before, except `map`'s one line saying no
 area carries `notOwned`.
@@ -234,6 +235,7 @@ area carries `notOwned`.
 | `core: true` | any record, usually an H2 | part of the always-on frame | the frame stream: `packet §id --part frame`, `read --frame`, and `frame.items` on the first page of `read §id` (outside its budget; `--no-frame` drops it) |
 | `about: [§id]` | notes only | the surface or behavior the note serves | `toc --dir out` group `about` (also for an H2 of the target H1, marked `via`); `read` footer `about`; `packet` prose, after the closure, reason `about` (one per delivered target), for every claim the packet delivers |
 | `notOwned: [§id]` | areas (H1) only | the claims elsewhere that own what a reader might expect this area to own; `[]` = looked, nothing to say | `map`: a `doesn't own` line per area (owner ids in the overview, with heading titles in the area view); never followed as an edge |
+| `openFindings: [find_<uuid>]` | any promise or area | the differences from what was agreed still open on it, by their ids alone, sorted; absent and `[]` both say none | `map`, `toc`, `read`: how many, never which, and an `agreed` stamp on it as older than the text; `map` counts the claims with one (`counts.differing`). Never followed as an edge. Written by the host that keeps the review (Sova), not by hand |
 
 **The frame** is every `core: true` record's passage in file and line order (an H1 gives its lede).
 It is never part of another stream or of the requested claim's page budget. When the spec flags at
@@ -247,7 +249,8 @@ boolean. It warns on `about` on a record that is not a note (`about-not-note`), 
 record (`dangling-edge`), an `embeds` target that is not a surface (`embeds-not-surface`), and an
 `about` target that is a note or section (`about-wrong-kind`); `notOwned` (also an array of § ids)
 on a record that is not an H1 (`not-owned-not-area`) or naming a claim inside the area itself
-(`not-owned-inside`); a dangling owner is `dangling-edge`.
+(`not-owned-inside`); a dangling owner is `dangling-edge`. `openFindings` must hold each id once, as `find_` and a
+UUID (an error otherwise).
 
 ## Look: `map`, `where`, `impact --near`, `graph`
 
@@ -579,11 +582,11 @@ official: `{by, at, commit, recordSha, wordsSha256, files: [{path, state, sha256
 `checked <at's day> by <by>` while both fingerprints still bind the record and the words read now, else
 `unchecked`; `check` counts `checks: {checked, unchecked, unbacked}`. A check can never certify itself: it lives
 outside the record and outside the record's fingerprint. New checks bind the entire canonical
-record except the two top-level lists `decisions` and `tests`. `bindingOf` returns `recordSha` for
+record except the three top-level lists `decisions`, `tests` and `openFindings`. `bindingOf` returns `recordSha` for
 writing and `recordShas` for reading: that behavior hash and the older whole-record hash. An older
 whole-record check still binds on an exact match, lists included. Changing only the lists writes
 no check, so a check specific to the previous lists then reads `unchecked`. Draft evidence still
-binds the entire record, including both lists.
+binds the entire record, including all three lists.
 
 **Named tests** (`named-tests.mjs`, via `checks.mjs`; §tools.spec/named-tests). A behavior or surface
 record may carry `tests: [name, …]`; absent or empty names none. Each name must be one printable

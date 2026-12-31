@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { claimTexts, claimUnits, draftOfficial } from "./official.mjs";
-import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, isRecordFile, readSpecFs, recordsIn, ROOT_FILE } from "./layout.mjs";
+import { AGREED_FILE, FIRST_WORDING_DIR, REPORTS_DIR, canonRecord, isRecordFile, withOpenIds, readSpecFs, recordsIn, ROOT_FILE } from "./layout.mjs";
 import { decisionsOf } from "./fields.mjs";
 import { titleOf } from "./toc.mjs";
 
@@ -207,7 +207,7 @@ export function parseAgreed(text) {
   const blocks = parts.map(({ kind, index, rows, chat }) => {
     if (kind === "line") return { kind, line: lines[index], text: lines[index].text };
     const t = rows.join("\n");
-    return { kind, ...(kind === "chat" ? { chat } : {}), text: t, ...(kind === "added" || kind === "text" ? {} : { body: kind === "chat" ? "" : bodyOf(t) }) };
+    return { kind, ...(kind === "chat" ? { chat } : {}), text: t, ...(kind === "left" || kind === "needs" ? { body: bodyOf(t) } : {}) };
   });
   return { chat: firstChat, lines, sections: sections.map((s) => ({ chat: s.chat, lines: s.items.map((i) => lines[i]) })), blocks };
 }
@@ -266,12 +266,14 @@ export function promisesIn(dirs, { skipSame = false, only } = {}) {
   }
   return { sides, problems };
 }
-/** Each promise the draft tree `p` changes from `b` (promisesIn's sides). */
+// The same record but for the differences open on it: Sova keeps that list, so it is no change of the draft's to the promise.
+const onlyOpenMoved = (b, p) => !!b && !!p && canonRecord(withOpenIds(b, [])) === canonRecord(withOpenIds(p, []));
+/** Each promise the draft tree `p` changes from `b` (promisesIn's sides). One whose list of open differences alone moved isn't. */
 export function promisesBetween(b, p, problems = []) {
   const out = [], mdBroken = problems.some((x) => x.file.endsWith(".md"));
   for (const id of new Set([...b.text.keys(), ...p.text.keys(), ...b.rec.keys(), ...p.rec.keys()])) {
     const was = b.text.get(id) ?? "", text = p.text.get(id) ?? "";
-    if (was === text && b.rec.get(id)?.h === p.rec.get(id)?.h) continue;
+    if (was === text && (b.rec.get(id)?.h === p.rec.get(id)?.h || onlyOpenMoved(b.raw.get(id), p.raw.get(id)))) continue;
     const at = p.at.get(id) ?? b.at.get(id), file = at?.file ?? (p.rec.get(id) ?? b.rec.get(id)).file;
     // By its words: a record left behind without them is no promise. Only a promise with none on either side goes by its record.
     const before = was !== "" || (text === "" && b.rec.has(id)), after = text !== "" || (was === "" && p.rec.has(id));
@@ -308,7 +310,7 @@ export function rewordedPromises(dir, saved, { only } = {}) {
   const rows = new Map(promisesBetween(b, p, problems).map((x) => [x.id, x]));
   // By its words; only a promise with none anywhere goes by its record.
   const has = (s, id) => s.text.has(id) || (s.rec.has(id) && ![b, p, f].some((x) => x?.text.has(id))), txt = (s, id) => s.text.get(id) ?? "";
-  const recordMoved = (id) => f.rec.has(id) && f.rec.get(id).h !== b.rec.get(id)?.h;
+  const recordMoved = (id) => f.rec.has(id) && f.rec.get(id).h !== b.rec.get(id)?.h && !onlyOpenMoved(b.raw.get(id), f.raw.get(id));
   // What the first wording itself changed from the base, read in the files it kept.
   const wordsMoved = (id) => (f.text.has(id) || f.files.has(b.at.get(id)?.file)) && txt(f, id) !== txt(b, id);
   if (f) for (const id of new Set([...f.text.keys(), ...f.rec.keys(), ...b.text.keys()])) if (!rows.has(id) && (wordsMoved(id) || recordMoved(id))) {

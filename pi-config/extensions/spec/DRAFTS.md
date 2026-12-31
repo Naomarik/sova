@@ -41,7 +41,7 @@ Nothing is written without `--write`. Quote IDs, because `§` is not a shell wor
 
 ```text
 .sova/spec/drafts/NAME/
-  draft.json    the draft's only machine state: baseline hashes, evidence[], promotions[]
+  draft.json    the draft's only machine state: its work's id, baseline hashes, evidence[], promotions[]
   base/         immutable literal copy of manifest.json + the whole claims tree at `new`
   spec/         the proposal: edit manifest.json and claim files here
   evidence/     tool-owned: objects/<sha256> snapshot bytes and logs
@@ -420,9 +420,23 @@ A behavior or surface record can name tests in `tests: [name, …]`. Use exact r
 printable line each, at most 500 characters and no surrounding whitespace. A tests-only edit
 on a built promise needs ordinary evidence, not `--doc-only`. Editing only test names or decisions
 never replaces a check. An older check that fingerprinted the whole record only applies while that
-fingerprint still matches; new checks exclude both lists. When a landing writes a check, it adds
+fingerprint still matches; new checks exclude these lists and `openFindings`. When a landing writes a check, it adds
 the record's names and any `--test NAME` entries on `evidence` to the names already kept. Names
 never run a command or record an outcome.
+
+### Differences still open
+
+A record's `openFindings` lists the differences from what was agreed that are still open on it, each `find_` and a
+UUID, sorted, and nothing else. The host that keeps the review writes it (Sova, at set moments); nobody edits it by
+hand. It is part of the record, so a note binds it and it lands with the promise, but it is no change to the promise:
+the hand-out, `first-wording` and `reworded` leave out a record whose list alone moved, that change takes `--doc-only`
+evidence, writes no check and leaves the one there good.
+
+Wherever two sides changed one list, `refresh`, `promote`, `land` and `merge-manifest` merge it by its ids, apart from
+the rest of the record: what either side added stays, and one goes only when a side took it off. A list alone never
+clashes. A draft that already landed is measured from what it landed (`promotions[].openFindings`: id to the list as it
+said it and as it was written), so one it settles afterwards comes off at its next landing. Such a draft isn't official
+until then.
 
 ### Sharing earlier test observations
 

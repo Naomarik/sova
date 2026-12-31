@@ -1,8 +1,10 @@
 // Optional record fields: embeds (surfaces drawn inside a claim), core (the always-on frame), about
-// (a note → what it serves) and notOwned (an area → the § that own what a reader might expect it to;
-// the map prints each owner's heading, so the manifest stays relations only). Node stdlib only; reads the
+// (a note → what it serves), notOwned (an area → the § that own what a reader might expect it to;
+// the map prints each owner's heading, so the manifest stays relations only) and openFindings (the
+// differences still open on a promise or an area, by their ids alone). Node stdlib only; reads the
 // parsed graph, never writes. A spec whose records carry none of these fields gets no output from here.
 
+import { openIdsOf } from "./layout.mjs";
 import { testNameOf } from "./named-tests.mjs";
 
 export const FRAME_CAP = 12000;
@@ -36,6 +38,11 @@ export function decisionTextProblem(key, value, { loaded = false } = {}) {
   if (key.endsWith("ByModel") && !MODEL_ID.test(value)) return `decision ${key} must be one model id`;
   return null;
 }
+const FINDING_ID = /^find_[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+/** Views say how many differences are open on a record, never which. → {open: n} | {} when none is */
+export const openOf = (rec) => (openIdsOf(rec).length ? { open: openIdsOf(rec).length } : {});
+export const openText = (e) => (e.open ? ` · ${e.open} difference${e.open === 1 ? "" : "s"} open` : "");
+
 export function decisionsProblem(rec, how) {
   if (rec?.decisions === undefined) return null;
   if (!["behavior", "surface"].includes(rec.kind)) return "decisions belong on a behavior or surface";
@@ -157,6 +164,11 @@ export function fieldShape(rec, id, bad, idRe) {
     else if (!Array.isArray(rec.tests)) bad("record-invalid", "tests must be an array", id);
     else for (const [i, name] of rec.tests.entries()) if (testNameOf(name) === null)
       bad("record-invalid", `tests[${i}] must be one printable line of 1–500 characters with no surrounding whitespace`, id);
+  }
+  if (rec.openFindings !== undefined) {
+    const ids = rec.openFindings;
+    if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string" || !FINDING_ID.test(x)) || new Set(ids).size !== ids.length)
+      bad("record-invalid", "openFindings must list each open difference once, as find_ and a UUID", id);
   }
   const problem = decisionsProblem(rec, { loaded: true });
   if (problem) bad("record-invalid", problem, id);

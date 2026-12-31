@@ -23,10 +23,10 @@ export interface AgreedSection {
 }
 /**
  * The list whole, in the file's order: the blocks' `text`, joined, gives back every line of the file that isn't blank.
- * `body` is the text without what a head says for it: "Left to us"/"Needs you", or a header's fixed sentence.
+ * `body` is the text without its head, "Left to us" or "Needs you".
  */
 export type AgreedBlock =
-  | { kind: "chat"; chat: string; text: string; body: string }
+  | { kind: "chat"; chat: string; text: string }
   | { kind: "line"; line: AgreedLine; text: string }
   | { kind: "left" | "needs"; text: string; body: string }
   | { kind: "added" | "text"; text: string };

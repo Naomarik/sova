@@ -2,7 +2,7 @@
 import { pullArgs, openGraph, titleOf, childrenInOrder, sizeOf, namedIn, kb, fingerprintOf, tokenFor, decodeToken,
   boundedRefusal, emit, sizeIn, agreedOf, agreedText, notOwnedOf, notOwnedText } from "./toc.mjs";
 import { marksOf, marksText } from "./checks.mjs";
-import { decisionView, decisionText, historyOf, embedsOf, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
+import { openOf, openText, decisionView, decisionText, historyOf, embedsOf, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
 import { splitOf } from "./parts.mjs";
 
 const READ_NOTICE = "One passage, exact scope text; nothing it requires, contains or mentions is delivered. The footer names those links. Finish fragments at end == total.";
@@ -30,7 +30,7 @@ const DECISIONS_SHOWN = 4096;
 function passage(ctx, id, embeddedIn, codeState, reading) {
   const d = ctx.decls.get(id), rec = ctx.claims.get(id), parts = splitOf(ctx).down.get(id);
   const view = decisionView(rec, id);
-  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec, d.text), ...(view ? view.take(view.within(DECISIONS_SHOWN)) : {}), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
+  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec), ...openOf(rec), ...(view ? view.take(view.within(DECISIONS_SHOWN)) : {}), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
     ...(embeddedIn ? { embeddedIn } : {}), ...(parts ? { parts: parts.map((p) => ({ id: p, title: titleOf(ctx.decls.get(p)), ...labelsOf(ctx.claims.get(p)) })) } : {}), text: d.text };
 }
 
@@ -73,7 +73,7 @@ export function renderRead(out) {
     if (p.history) { L.push(`── ${p.id} — ${p.title} · its decisions, ${p.decisions.length} of ${p.total}, oldest of these first`, ...p.decisions.flatMap(decisionText), ...(p.decisionsOmitted ? [`   ${p.decisionsOmitted}`] : [])); continue; }
     const f = p.fragment, lb = (p.labels ? `; ${[p.labels.authority ?? "-", p.labels.evidence ?? "-"].join("/")}` : "") + marksText(p.marks);
     const part = f.complete ? kb(f.total) : `bytes ${f.start}-${f.end} of ${f.total}`;
-    L.push(`── ${p.id} — ${p.title} [${p.kind}${lb}] ${p.file}:${p.lines[0]}-${p.lines[1]} (${part})${p.embeddedIn ? ` · embedded in ${p.embeddedIn}` : ""}${agreedText(p)}`, ...(p.code && p.fragment.start === 0 ? [codeLine(p)] : []), ...(p.notOwned && p.fragment.start === 0 ? [`   ${notOwnedText(p.notOwned)}`] : []), ...decisionLines(p), p.text.replace(/\n$/, ""));
+    L.push(`── ${p.id} — ${p.title} [${p.kind}${lb}] ${p.file}:${p.lines[0]}-${p.lines[1]} (${part})${p.embeddedIn ? ` · embedded in ${p.embeddedIn}` : ""}${agreedText(p)}${openText(p)}`, ...(p.code && p.fragment.start === 0 ? [codeLine(p)] : []), ...(p.notOwned && p.fragment.start === 0 ? [`   ${notOwnedText(p.notOwned)}`] : []), ...decisionLines(p), p.text.replace(/\n$/, ""));
   }
   L.push(`named here, not delivered by this read: ${out.footer.named.join(", ") || "none"}`);
   if (out.footer.about?.length) L.push(`notes about it, not delivered by this read: ${out.footer.about.join(", ")}`);

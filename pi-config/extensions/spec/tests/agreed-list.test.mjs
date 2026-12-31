@@ -241,8 +241,7 @@ Asked twice.
   assert.deepEqual(blocks.map((b) => b.kind), ["text", "chat", "line", "text", "line", "text", "added", "line", "line", "left", "text", "needs", "needs"]);
   assert.deepEqual(blocks.filter((b) => b.kind === "line").map((b) => b.line), lines, "the numbered lines are the list's own");
   assert.deepEqual(sections.map((s) => s.chat), ["01a2-b3"]);
-  assert.deepEqual(blocks.filter((b) => b.kind === "chat").map((b) => [b.chat, b.body]), [["01a2-b3", ""]]);
-  assert.deepEqual(blocks.filter((b) => "body" in b && b.kind !== "chat").map((b) => [b.kind, b.body]), [["left", "- file name\n- time zone"], ["needs", "which colour?\nAsked twice."], ["needs", "none"]]);
+  assert.deepEqual(blocks.filter((b) => "body" in b).map((b) => [b.kind, b.body]), [["left", "- file name\n- time zone"], ["needs", "which colour?\nAsked twice."], ["needs", "none"]]);
 });
 
 test("Needs you asks only while it holds something: not when empty, none or struck through", () => {

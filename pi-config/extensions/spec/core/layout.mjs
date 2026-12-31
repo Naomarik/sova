@@ -34,12 +34,22 @@ const toPosix = (p) => String(p).split("\\").join("/");
 const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : obj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
 export const canonRecord = (v) => (v === undefined ? null : JSON.stringify(sortKeys(v)));
 
-// Only a kept check excludes decision history and test names. Draft integrity, promotion and receipts bind the whole record.
+// Only a kept check excludes decision history, test names and the open differences. Draft integrity, promotion and
+// receipts bind the whole record.
 export function canonBehavior(rec) {
-  if (rec?.decisions === undefined && rec?.tests === undefined) return canonRecord(rec);
-  const { decisions, tests, ...behavior } = rec;
+  if (rec?.decisions === undefined && rec?.tests === undefined && rec?.openFindings === undefined) return canonRecord(rec);
+  const { decisions, tests, openFindings, ...behavior } = rec;
   return canonRecord(behavior);
 }
+/** The differences open on a record (`openFindings`), none when it has no list. */
+export const openIdsOf = (rec) => (Array.isArray(rec?.openFindings) ? rec.openFindings : []);
+/** The record with exactly these open: sorted, each once, and no list at all when there are none. */
+export function withOpenIds(rec, ids) {
+  const { openFindings, ...rest } = rec;
+  return ids.length ? { ...rest, openFindings: [...new Set(ids)].sort() } : rest;
+}
+/** Two sides' lists since `base`: what either added stays, and one goes only when a side took it off. */
+export const mergeOpenIds = (base, ours, theirs) => [...new Set([...ours, ...theirs])].filter((x) => !base.includes(x) || (ours.includes(x) && theirs.includes(x))).sort();
 /** The records a parsed record file or manifest holds: the § keys themselves, or those under a format 1
     manifest's `claims`. Callers outside this module read records through it, never off `claims` directly. */
 export const recordsIn = (j) => (obj(j) && obj(j.claims) ? j.claims : obj(j) ? j : {});

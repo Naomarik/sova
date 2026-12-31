@@ -12,6 +12,7 @@ import {
   type DecisionFacts,
   hasStatement,
   type Mark,
+  openLine,
   OUTSIDE_PERIOD,
   passageLine,
   preExistingLine,
@@ -99,6 +100,9 @@ export function SpecPager(props: { shown: number; total: number; onMore(): void;
 
 /** A state as the app's chip: its dot and its word. */
 export const MarkChip = (props: { mark: Mark }) => <Chip tone={props.mark.tone}>{props.mark.word}</Chip>;
+
+/** That a difference from what was agreed is open on a promise or a heading: words first, the dot beside them. */
+export const OpenMark = (props: { open: number | undefined }) => <Show when={openLine(props.open)}>{(line) => <span class="spec-open"><i class="chip-dot" aria-hidden="true" />{line()}</span>}</Show>;
 
 /** A recorded instant in UTC, the record's own text as its title. */
 export const Stamp = (props: { at: string }) => (

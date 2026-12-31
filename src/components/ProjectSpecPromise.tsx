@@ -15,20 +15,23 @@ import {
   EXCEPTIONS_LINE,
   EXCEPTIONS_UNREAD,
   labelsLine,
+  HEADING_LINE,
   LOCAL_NOTE,
   localLine,
   noResultsLine,
+  OPEN_WHERE,
   OUTSIDE_PERIOD,
   ownWords,
   periodDays,
   shortRevision,
+  type SpecHeading,
   type SpecIndex,
   testLine,
   testMark,
   utcDay,
 } from "../lib/spec-tab";
 import { Markdown } from "./Markdown";
-import { ActivityTable, DecisionItem, Gap, MarkChip, ResultsTable, Stamp } from "./ProjectSpecParts";
+import { ActivityTable, DecisionItem, Gap, MarkChip, OpenMark, ResultsTable, Stamp } from "./ProjectSpecParts";
 import { Icon, Placeholder } from "./ui";
 
 /**
@@ -38,6 +41,7 @@ import { Icon, Placeholder } from "./ui";
  */
 export function ProjectSpecPromise(props: { projectId: string; id: string; view: SpecView; index: SpecIndex; backHref: string }) {
   const promise = createMemo((): SpecPromise | undefined => props.index.promise(props.id));
+  const heading = createMemo(() => (promise() ? undefined : props.index.heading(props.id)));
   let title: HTMLHeadingElement | undefined;
   onMount(() => title?.focus());
 
@@ -51,11 +55,12 @@ export function ProjectSpecPromise(props: { projectId: string; id: string; view:
           Spec
         </a>
         <span aria-hidden="true"> › </span>
-        <span>{promise()?.title ?? props.id}</span>
+        <span>{promise()?.title ?? heading()?.title ?? props.id}</span>
       </nav>
       <Show
         when={promise()}
         fallback={
+          <Show when={heading()} fallback={
           <section class="card orgs-section" aria-labelledby="spec-promise-title">
             <h3 class="spec-title spec-focus" id="spec-promise-title" tabindex="-1" ref={title}>
               This promise isn't in the spec as read.
@@ -64,11 +69,44 @@ export function ProjectSpecPromise(props: { projectId: string; id: string; view:
               <span class="spec-mono">{props.id}</span> isn't one of its current promises. It may have been renamed or removed since the link was made.
             </p>
           </section>
+          }>{(h) => <HeadingBody heading={h()} titleRef={(el) => (title = el)} />}</Show>
         }
       >
         {(p) => <PromiseBody projectId={props.projectId} promise={p()} view={props.view} index={props.index} titleRef={(el) => (title = el)} />}
       </Show>
     </>
+  );
+}
+
+const Open = (props: { open: number | undefined }) => (
+  <Show when={props.open}>
+    <p class="spec-line">
+      <OpenMark open={props.open} />
+      <span class="spec-note">{OPEN_WHERE}</span>
+    </p>
+  </Show>
+);
+
+/** An area's heading while its record lists an open difference: its words, and nothing a promise has. */
+function HeadingBody(props: { heading: SpecHeading; titleRef(el: HTMLHeadingElement): void }) {
+  return (
+    <section class="card orgs-section" aria-labelledby="spec-promise-title">
+      <h3 class="spec-title spec-focus" id="spec-promise-title" tabindex="-1" ref={props.titleRef}>
+        {props.heading.title}
+      </h3>
+      <p class="spec-note">
+        <span class="spec-mono">{props.heading.id}</span>
+      </p>
+      <Open open={props.heading.open} />
+      <p class="spec-line">{HEADING_LINE}</p>
+      <Show when={ownWords(props.heading.text).trim()}>
+        {(text) => (
+          <div class="spec-text">
+            <Markdown text={text()} />
+          </div>
+        )}
+      </Show>
+    </section>
   );
 }
 
@@ -129,6 +167,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
           {" · "}
           {p().kind}
         </p>
+        <Open open={p().open} />
         <Show when={checkRead()}>
           <div class="spec-marks">
             <MarkChip mark={checkMark(p())} />

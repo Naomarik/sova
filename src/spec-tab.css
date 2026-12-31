@@ -133,6 +133,9 @@ button.spec-count[aria-pressed="true"] { border-color: var(--color-accent); back
 .spec-crumbs .spec-back { flex: none; width: var(--tap-min); min-height: var(--tap-min); margin-inline-start: calc((var(--tap-min) - 16px) / -2); color: var(--color-ink-2); }
 .spec-crumbs .spec-link { color: inherit; }
 /* Its own width, not the card's: the focus ring it takes when a promise opens hugs the words. */
+/* A difference left open: words, with a dot of the colour the Spec tab's optional steps have. */
+.spec-open { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-ink); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); }
+.spec-open > .chip-dot { flex: none; align-self: center; background: var(--status-info); }
 .spec-title { align-self: flex-start; max-width: 100%; margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); letter-spacing: var(--ls-heading); color: var(--color-ink); overflow-wrap: anywhere; }
 .spec-marks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .spec-text { min-width: 0; }

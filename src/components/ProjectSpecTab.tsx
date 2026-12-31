@@ -30,6 +30,7 @@ import {
   emptyState,
   groupLine,
   indexView,
+  HEADING_LINE,
   labelsLine,
   lookedFirstLine,
   lookedFirstWhy,
@@ -67,12 +68,13 @@ import {
   useSharesLine,
   useSummaryData,
   useSummaryLine,
+  type SpecHeading,
 } from "../lib/spec-tab";
 import { announce } from "../lib/ui-state";
 import { createSpecMetricsState, ProjectSpecMetrics } from "./ProjectSpecMetrics";
 import { ProjectSpecPromise } from "./ProjectSpecPromise";
 import { SearchField, Select } from "./form";
-import { ActivityTable, createSpecPageLimit, DecisionItem, MarkChip, PromiseLink, ResultsTable, SpecFold, SpecPager } from "./ProjectSpecParts";
+import { ActivityTable, createSpecPageLimit, DecisionItem, MarkChip, OpenMark, PromiseLink, ResultsTable, SpecFold, SpecPager } from "./ProjectSpecParts";
 import { Banner, Icon, Placeholder } from "./ui";
 import "../spec-tab.css";
 
@@ -515,7 +517,7 @@ function Rows(props: {
         <Match when={rows().rows.length === 0}>
           <p class="orgs-empty">{(props.count && countWhy(props.count)) ?? "This count names no rows."}</p>
         </Match>
-        <Match when={rows().of === "promises" && (rows().rows as SpecPromise[])}>{(list) => <PromiseRows projectId={props.projectId} rows={list()} index={props.index} checksRead={checksRead(props.view.checks)} typed={props.typed} onTyped={props.onTyped} drawn={props.drawn} onMore={props.onMore} />}</Match>
+        <Match when={rows().of === "promises" && (rows().rows as SpecPromise[])}>{(list) => <PromiseRows projectId={props.projectId} rows={list()} headings={props.count ? [] : props.index.findHeadings(props.typed)} index={props.index} checksRead={checksRead(props.view.checks)} typed={props.typed} onTyped={props.onTyped} drawn={props.drawn} onMore={props.onMore} />}</Match>
         <Match when={rows().of === "decisions" && rows() as Extract<SpecCountRows, { of: "decisions" }>}>
           {(r) => (
             <ul class="spec-items">
@@ -548,7 +550,7 @@ function Rows(props: {
 }
 
 /** Promises as a table that stacks on a phone: a row opens its promise. A find field narrows them; the line beside it says how many show. */
-function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; index: SpecIndex; /** False: the checks weren't read, so no row shows a check or a test state. */ checksRead: boolean; typed: string; onTyped(t: string): void; drawn: number; onMore(): void }) {
+export function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /** With an open difference: first, and in no count. */ headings: readonly SpecHeading[]; index: SpecIndex; /** False: the checks weren't read, so no row shows a check or a test state. */ checksRead: boolean; typed: string; onTyped(t: string): void; drawn: number; onMore(): void }) {
   const found = createMemo(() => props.index.find(props.rows, props.typed));
   const incomplete = createMemo(() => props.rows.some((p) => typeof p.text !== "string"));
   const shown = createMemo(() => found().rows.slice(0, props.drawn));
@@ -564,7 +566,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; i
           onInput={props.onTyped}
         />
       </div>
-      <Show when={found().rows.length} fallback={<p class="orgs-empty">{figure(props.rows.length, "promise")} searched. No match here.</p>}>
+      <Show when={found().rows.length || props.headings.length} fallback={<p class="orgs-empty">{figure(props.rows.length, "promise")} searched. No match here.</p>}>
         <div class="md md-table-wrap spec-table-wrap">
           <table class="spec-table">
             <caption class="visually-hidden">Promises</caption>
@@ -577,6 +579,22 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; i
               </tr>
             </thead>
             <tbody>
+              <For each={props.headings}>
+                {(h) => (
+                  <tr class="spec-row-link" data-heading={h.id}>
+                    <th scope="row">
+                      <a class="spec-row-title" href={specPromiseHref(props.projectId, h.id)}>
+                        {h.title}
+                      </a>
+                      <span class="spec-row-meta spec-mono">{h.id}</span>
+                      <OpenMark open={h.open} />
+                    </th>
+                    <td colSpan={3} data-label="Kind">
+                      <span class="spec-cell-note">{HEADING_LINE}</span>
+                    </td>
+                  </tr>
+                )}
+              </For>
               <For each={shown()}>
                 {(p) => (
                   <tr class="spec-row-link">
@@ -586,6 +604,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; i
                       </a>
                       <span class="spec-row-meta spec-mono">{p.id}</span>
                       <span class="spec-row-meta">{labelsLine(p)}</span>
+                      <OpenMark open={p.open} />
                       <Show when={found().matches.get(p.id)}>{(label) => <span class="spec-row-meta">Matched: {label()}</span>}</Show>
                     </th>
                     <td data-label="Check">

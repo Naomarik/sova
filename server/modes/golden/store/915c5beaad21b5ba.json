@@ -18,6 +18,7 @@
    "drop_question",
    "drop_alignment",
    "status",
+   "fix",
    "exempt",
    "get",
    "guide"
@@ -206,7 +207,21 @@
    "done",
    "open"
   ],
-  "description": "status: \"implementing\" (no question open), \"done\" (finished and verified) or \"open\" (reopen)."
+  "description": "status: \"implementing\" (no question open, except on a card of differences), \"done\" (finished and verified) or \"open\" (reopen)."
+ },
+ "step": {
+  "type": "string",
+  "enum": [
+   "sent",
+   "fixed",
+   "matches",
+   "differs"
+  ],
+  "description": "fix, on a card of differences: how far the change this answer asks for got; matches or differs is the second check's result."
+ },
+ "worker": {
+  "type": "string",
+  "description": "fix: who has it, who fixed it, or who checked it again, by name."
  },
  "note": {
   "type": "string",

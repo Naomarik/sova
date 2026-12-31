@@ -49,6 +49,9 @@ const M = {
   toolArg: "MK-TOOLARG-q7x",
   toolOut: "MK-TOOLOUT-q7x",
   toolDetails: "MK-TOOLDETAILS-q7x",
+  // A card of differences: the workers it names for a change.
+  fixWorker: "MK-FIXWORKER-q7x",
+  fixChecker: "MK-FIXCHECKER-q7x",
   bashCmd: "MK-BASHCMD-q7x",
   bashOut: "MK-BASHOUT-q7x",
   // A `!!` command stopped by its chat's close, its output cut (§chat.shell-mode/card): every field its row carries.
@@ -150,6 +153,11 @@ const fork = assistant([
 add({ type: "message", message: { role: "user", content: [{ type: "text", text: M.abandoned }], timestamp: seq } }, fork);
 last = fork;
 add({ type: "message", message: { role: "toolResult", toolCallId: "call_1", toolName: M.toolName, content: [{ type: "text", text: M.toolOut }], details: { note: M.toolDetails }, isError: false, timestamp: seq } });
+const FIXED = "2026-09-30T00:00:01.000Z";
+add({ type: "message", message: { role: "toolResult", toolCallId: "call_2", toolName: "align", content: [{ type: "text", text: "Recorded." }], isError: false, timestamp: seq, details: { v: 1, changes: [{ kind: "edited", ids: ["q1"] }], line: "q1 edited", doc: {
+  id: "al_1", title: "1 place where this work differs from what you agreed", summary: "s", findings: [], approach: [], rejected: [], phase: "open", differences: { draft: "views" }, next: { f: 0, a: 0, x: 0, q: 1 }, rev: 2, createdAt: FIXED, updatedAt: FIXED,
+  questions: [{ id: "q1", topic: "t", ask: "a?", spec: "§app.page/export", recommendation: { choice: "c", why: "w" }, decision: { id: "dec_1", text: "Change it", ask: "a?", basis: "stated", recordedBy: "agent", at: FIXED },
+    fix: { decision: "dec_1", step: "matches", at: FIXED, fixedAt: FIXED, worker: M.fixWorker, checker: M.fixChecker } }] } } } });
 add({ type: "message", message: { role: "bashExecution", command: `echo ${M.bashCmd}`, output: M.bashOut, exitCode: 0, cancelled: false, truncated: false, timestamp: seq } });
 const closedBash = add({ type: "message", message: { role: "bashExecution", command: `echo ${M.bashPrivateCmd}`, output: M.bashPrivateOut, cancelled: true, truncated: true, fullOutputPath: `/var/pi-bash-${M.bashFullPath}.log`, excludeFromContext: true, timestamp: seq } });
 add({ type: "custom", customType: "sova-shell-closed", data: { targetId: closedBash } });

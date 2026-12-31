@@ -111,18 +111,27 @@ button:is(.spec-fold,.spec-work-name,.spec-other):focus-visible { outline-offset
 }
 .spec-steps-head:hover { background: var(--color-sunken); }
 .spec-steps-head:focus-visible { outline-offset: -2px; }
-.spec-steps-now { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The step, cut to one line, then the optional one, or under it where there is no room: its dot then falls outside the box. */
+.spec-steps-line { display: flex; flex: 1; flex-wrap: wrap; min-width: 0; overflow: hidden; }
+.spec-steps-line > span { position: relative; margin-inline: -14px 14px; padding-inline-start: 14px; }
+.spec-steps-now { flex: 0 1 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spec-steps-beside > i { position: absolute; inset-inline-start: 0; width: 14px; font-style: normal; text-align: center; }
 .spec-steps-now b { font-weight: var(--fw-semibold); color: var(--color-ink); }
+/* The optional steps stand apart: a gap, no line to them, a colour of their own. */
+.spec-dot-groups { display: inline-flex; flex: none; align-items: center; gap: var(--space-3); }
 .spec-dots { display: inline-flex; flex: none; align-items: center; }
 .spec-dots > i { box-sizing: border-box; width: 10px; height: 10px; border: var(--stroke-icon) solid var(--color-border-strong); border-radius: var(--r-full); }
 .spec-dots > i[data-step-state=done] { border-color: var(--status-success); background: var(--status-success); }
 .spec-dots > i[data-step-state=not-kept] { border-style: dashed; }
+.spec-dots[data-optional] > i { border-color: var(--status-info); }
+.spec-dots[data-optional] > i[data-step-state=done] { background: var(--status-info); }
 .spec-dots > i { position: relative; }
 .spec-dots > i[data-now]:not([data-step-state=done])::after { content: ''; position: absolute; inset: 1.5px; border-radius: var(--r-full); background: var(--color-ink-2); }
 .spec-dots > i + i { margin-inline-start: 10px; }
 .spec-dots > i + i::before { content: ''; position: absolute; inset-inline-end: calc(100% + 1.5px); top: calc(50% - .75px); width: 10px; height: 1.5px; background: var(--color-border); }
 .spec-dots > i[data-step-state=done] + i[data-step-state=done]::before { background: var(--status-success); }
-.spec-step-list { padding: 0 var(--space-4) var(--space-2) !important; }
+.spec-dots[data-optional] > i + i::before, .spec-dots[data-optional] > i[data-step-state=done] + i[data-step-state=done]::before { background: var(--status-info); }
+.spec-step-groups { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-2); }
 .spec-step-list > li {
   position: relative;
   display: grid;
@@ -182,6 +191,10 @@ button:is(.spec-fold,.spec-work-name,.spec-other):focus-visible { outline-offset
 .spec-difference-state { font-weight: var(--fw-medium); }
 .spec-difference-state > span { font-weight: var(--fw-regular); }
 .spec-difference-words { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-3); }
+.spec-difference-change { color: var(--color-ink-2); }
+.spec-reply { display: flex; flex-direction: column; align-items: start; }
+.spec-reply > .button { margin-inline-start: calc(-1 * var(--space-3)); }
+.spec-check-again { margin-bottom: var(--space-3) !important; }
 .spec-difference-context { color: var(--color-ink-2); }
 .spec-options { display: flex; flex-direction: column; gap: var(--space-2); }
 .spec-options > li { display: grid; grid-template-columns: 2ch minmax(0,1fr); gap: var(--space-2); }
@@ -388,11 +401,17 @@ button:is(.spec-fold,.spec-work-name,.spec-other):focus-visible { outline-offset
 @container session-spec (max-width: 439px) {
   .session-spec .button-sm { min-height: var(--tap-min); }
   .spec-steps-head { flex-wrap: wrap; }
-  .spec-steps-now { order: 1; flex-basis: 100%; }
+  .spec-steps-line { order: 1; flex-basis: 100%; }
   .spec-steps-head > .spec-chevron { margin-inline-start: auto; }
   .spec-step-list > li { grid-template-columns: 18px minmax(0,1fr) auto; }
   .spec-step-fact { grid-row: 2; grid-column: 2 / -1; }
   .spec-step-list time { grid-column: 3; }
+}
+/* With an optional step to name, the words take a row of their own until the dots leave room for both. */
+@container session-spec (max-width: 639px) {
+  .spec-steps-head:has(.spec-steps-beside) { flex-wrap: wrap; }
+  .spec-steps-head:has(.spec-steps-beside) > .spec-steps-line { order: 1; flex-basis: 100%; }
+  .spec-steps-head:has(.spec-steps-beside) > .spec-chevron { margin-inline-start: auto; }
 }
 @container session-spec (min-width: 440px) {
   .session-spec { --edge: var(--space-4); }

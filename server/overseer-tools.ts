@@ -24,7 +24,7 @@ import { relativeTime } from "../pi-config/extensions/stamp/format.ts";
 import { newestTopics, topicTime } from "../shared/outline-order";
 import { whereOf } from "./attention";
 import { NotShared } from "./mesh/access";
-import { alignmentTextIn, openAlignmentsIn } from "./align-state";
+import { alignmentTextIn, DIFFERENCES_OPEN, openAlignmentsIn } from "./align-state";
 import { sourceOf } from "./transcript";
 import type { ReadinessChecks } from "./merge-readiness";
 import { idOfAlias, sessionName } from "./session-names";
@@ -528,11 +528,14 @@ export function truthLines(
     out.push(`Turn error: ${message ? cut(message, 300) : "the last turn stopped with an error"}`);
   }
   const docs = items ? openAlignmentsIn(items.map(sourceOf)) : [];
-  if (docs.length) {
-    const list = docs.map((d) => `${d.id} "${cut(d.title, 80)}": ${d.open} of ${d.total} question${d.total === 1 ? "" : "s"} open`).join("; ");
+  const counts = (list: typeof docs) => list.map((d) => `${d.id} "${cut(d.title, 80)}": ${d.open} of ${d.total} question${d.total === 1 ? "" : "s"} open`).join("; ");
+  const cards = docs.filter((d) => d.optional);
+  if (docs.length > cards.length) {
+    const list = counts(docs.filter((d) => !d.optional));
     const waits = s.align ? "the session waits on the user's answers" : "not waiting on the user (they spoke since, or align is off)";
     out.push(`Alignments: ${list} — ${waits}`);
   }
+  if (cards.length) out.push(`${DIFFERENCES_OPEN} ${counts(cards)}`);
   const r = s.readiness;
   if (r) {
     if (r.badge === "merged" || r.badge === "restart")
@@ -1702,8 +1705,8 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
         const s = await resolveWritable(p.session);
         // A chat Sova names itself keeps that name: no title, no alias (shared/fixed-names.ts).
         if ((p.title !== undefined || p.alias !== undefined) && s.fixedName) throw new Refusal(`${fixedNameRefusal(s.fixedName)} Nothing was changed.`);
-        // A session waiting on the user's alignment answers keeps align on (§app.project-overseer/coding-mode): checked first.
-        const drop = alignDropRefusal(!!s.align, p.minor_modes);
+        // A session waiting on the user's alignment answers, or with an open card of differences, keeps align on (§app.project-overseer/coding-mode): checked first.
+        const drop = alignDropRefusal(s, p.minor_modes);
         if (drop) throw new Refusal(`${drop} Nothing was changed.`);
         // A profile switch moves the whole Models part (§chat.profiles/switch): nothing else of that part rides with it.
         if (p.profile !== undefined) {

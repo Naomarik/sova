@@ -14,7 +14,7 @@ import { lineEntry, readBranch } from "./harness/pi/reader";
 import { SPEC_KEPT } from "./harness/state-kinds";
 import { stateView } from "./harness/state-view";
 import { builtinHelpers } from "../pi-config/extensions/subagents/builtin-profiles.ts";
-import { type ModelControl, modelsJson, type Step } from "./session-spec-model.test.helper";
+import { type ModelControl, modelsJson, type Step, VERSION } from "./session-spec-model.test.helper";
 
 const ROOT = resolve(import.meta.dirname, "..");
 export const DRAFT_TOOL = join(ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs");
@@ -42,7 +42,12 @@ const PROMISES: Record<string, [title: string, body: string]> = {
   wind: ["Wind stops a trip", "Wind over 20 knots stops a trip."],
   moor: ["Moorings are counted", "A dock has 3 moorings."],
   gull: ["Gulls are counted", "Staff count the gulls every morning."],
+  ...Object.fromEntries(["swell", "depth", "speed", "price", "heat", "light", "route", "fare", "hours", "guests", "gear", "sound", "shade", "chart", "delay", "radio", "berth", "meal", "stove", "bell", "knot", "horn", "winch"].map((n) => [n, [`The ${n} is shown`, plain(n)]])),
 };
+/** The promises of the runs about differences (session-spec-run-optional.test.helper.ts), all worded alike: as it was, as agreed, as built. */
+export function plain(n: string) { return `A trip's page shows its ${n} in words.`; }
+export const agreedOf = (n: string) => `A trip's page shows its ${n} in words and in numbers.`;
+export const builtOf = (n: string) => `A trip's page shows its ${n} in words only.`;
 
 export async function until(what: string, ok: () => boolean | Promise<boolean>, ms = 20_000): Promise<void> {
   const end = Date.now() + ms;
@@ -168,9 +173,13 @@ export async function list(t: Target) {
 }
 
 type Line = { id?: string; message?: { role: string; content: unknown; toolName?: string; isError?: boolean; details?: Record<string, any> } };
+/** A step made only once the chat is there: from what its tools answered before it, or from the id of the message it answers. */
+export type Late = (turn: string) => Step;
 /** One chat, spoken to as its page speaks. */
 export class LiveChat {
   private turn = 0;
+  /** What a tool may refuse in this chat, where the refusal itself is the point. */
+  refusals: RegExp[] = [];
   constructor(readonly t: Target, readonly path: string) {}
   static async start(t: Target, cwd: string, minorModes: string[]): Promise<LiveChat> {
     const { path } = await call<{ path: string }>(t, "POST", "/api/sessions", { cwd });
@@ -184,15 +193,32 @@ export class LiveChat {
   lines(): Line[] { return this.text().split("\n").flatMap((l) => { try { return [JSON.parse(l) as Line]; } catch { return []; } }); }
   get id(): string { return JSON.parse(this.text().split("\n")[0]!).id; }
   /** Say `text`, and play `steps` as the answer. Answers the message's own id in the chat, at the turn's end unless `wait` is false. */
-  async say(text: string, steps: Step[], o: { wait?: boolean } = {}): Promise<string> {
-    const name = `t${++this.turn}-${this.path.slice(-12, -6)}`, tag = `[[run ${name}]]`;
-    await this.t.model.script(name, steps);
-    const had = this.times(steps);
+  async say(text: string, steps: (Step | Late)[], o: { wait?: boolean } = {}): Promise<string> {
+    const { name, tag, ends } = await this.answers(steps);
     await call(this.t, "POST", "/api/sessions/prompt", { path: this.path, text: `${text} ${tag}` });
     const mine = () => this.lines().find((l) => l.message?.role === "user" && JSON.stringify(l.message.content).includes(tag));
     await until(`${name} is in the chat`, () => !!mine(), 60_000);
-    if (o.wait !== false) await this.said(steps, had);
+    const over = ends();
+    if (o.wait !== false) await over;
+    else over.catch(() => {});
     return mine()!.id!;
+  }
+  /** Play `steps` as the answer to the message that will hold `tag`: the user's own, or a worker's last words, which wake the
+   * chat as a real one is woken. `ends`: the turn's end, every late step made in its time. */
+  async answers(steps: (Step | Late)[]): Promise<{ name: string; tag: string; ends(): Promise<void> }> {
+    const name = `t${++this.turn}-${this.path.slice(-12, -6)}`, tag = `[[run ${name}]]`, now = steps.map((s, i): Step => (typeof s === "function" ? { hold: `${name}-${i}`, then: { say: "Not made." } } : s));
+    await this.t.model.script(name, now);
+    const had = this.times(now);
+    return { name, tag, ends: async () => {
+      for (const [i, late] of steps.entries()) if (typeof late === "function") {
+        const turn = () => { const all = this.lines(), at = all.findIndex((l) => l.message?.role !== "assistant" && l.message?.role !== "toolResult" && JSON.stringify(l).includes(tag)); return at < 0 ? undefined : { id: all[at]!.id!, done: all.slice(at).filter((l) => l.message?.role === "toolResult").length }; };
+        await until(`step ${i} of ${name}`, () => (turn()?.done ?? -1) >= i, 60_000).catch((e: Error) => { throw new Error(`${e.message}\nlast: ${JSON.stringify(this.lines().slice(-4)).slice(0, 3000)}`); });
+        now[i] = late(turn()!.id);
+        await this.t.model.script(name, now);
+        await this.t.model.go(`${name}-${i}`);
+      }
+      await this.said(now, had);
+    } };
   }
   private last(steps: Step[]): string {
     let end = steps.at(-1)!;
@@ -210,7 +236,7 @@ export class LiveChat {
     const words = this.last(steps);
     await until(`the chat says "${words.slice(0, 40)}"`, () => this.times(steps) > had, 90_000)
       .catch(async (e: Error) => { throw new Error(`${e.message}\nlast: ${JSON.stringify(this.lines().slice(-5)).slice(0, 4000)}\nmissing tools: ${(await this.t.model.state()).missing.join("; ")}`); });
-    const refused = this.lines().filter((l) => l.message?.role === "toolResult" && l.message.isError);
+    const refused = this.lines().filter((l) => l.message?.role === "toolResult" && l.message.isError && !this.refusals.some((r) => r.test(JSON.stringify(l.message!.content))));
     assert.deepEqual(refused.map((l) => JSON.stringify(l.message!.content).slice(0, 600)), [], "no tool refused a call");
   }
   results(tool: string) { return this.lines().flatMap((l) => (l.message?.role === "toolResult" && l.message.toolName === tool ? [{ id: l.id!, details: l.message.details }] : [])); }
@@ -236,12 +262,14 @@ export async function landing(page: Page, tree: string) {
 /** A piece of work with an agreed list, act by act, as a chat with Spec on does it. */
 export class Work {
   tree = "";
+  /** Its draft's name. */
+  draft = "rules";
   /** The ids of the user's own messages, by what they said. */
   replies = { ask: "", blue: "" };
   constructor(readonly chat: LiveChat, readonly name: string) {}
   get root() { return this.chat.t.project; }
   get branch() { return `feat/${this.name}`; }
-  get dir() { return join(this.tree, ".sova/spec/drafts/rules"); }
+  get dir() { return join(this.tree, ".sova/spec/drafts", this.draft); }
   /** Files of the draft written by a shell command: no edit or write tool sees them. */
   shellWrites(files: Record<string, string>): Step {
     return bash(Object.entries(files).map(([rel, content]) => `mkdir -p "$(dirname ${JSON.stringify(join(this.dir, rel))})" && cat > ${JSON.stringify(join(this.dir, rel))} <<'WRITTEN'\n${content.replace(/\n$/, "")}\nWRITTEN`).join("\n"));
@@ -262,7 +290,7 @@ for (const [id, to] of Object.entries(changes)) {
 writeFileSync(file + ".md", text.trimEnd() + "\\n"); writeFileSync(file + ".json", JSON.stringify(records, null, 2) + "\\n");
 WRITTEN`);
   }
-  draftTool(command: string, ...args: string[]) { return bash(`node ${JSON.stringify(DRAFT_TOOL)} ${command} rules ${args.map((a) => `'${a.replaceAll("'", "'\\''")}'`).join(" ")} --root ${JSON.stringify(this.tree)} --write`); }
+  draftTool(command: string, ...args: string[]) { return bash(`node ${JSON.stringify(DRAFT_TOOL)} ${command} ${this.draft} ${args.map((a) => `'${a.replaceAll("'", "'\\''")}'`).join(" ")} --root ${JSON.stringify(this.tree)} --write`); }
 
   async start() {
     this.replies.ask = await this.chat.say("Boats need better rules. Show the deck plan and list the crew.", [{ call: "worktree", args: { action: "create", name: this.name } }, says("The worktree is there. Which color for the headings?")]);
@@ -307,7 +335,7 @@ ${needs ? `\nNeeds you: ${needs}\n` : ""}`;
     // The first one's answer goes on its promise, and the draft tool keeps no path there.
     const questions = names.map((name, i) => ({ topic: differ[name]![0], ask: i ? `${differ[name]![1]} See ${SECRET_PATH}.` : differ[name]![1], spec: pid(name),
       options: [{ label: "Keep it as built", tradeoff: `Nothing more is done in ${SECRET_PATH}.` }, { label: "Change it to what we agreed", tradeoff: "One more round of work." }], recommendation: { choice: "Change it to what we agreed", why: "It is a small change." } }));
-    return { call: "align", args: { ops: [{ op: "create", title: mark ? `${n} places where this work differs from what you agreed` : "How the boats should look", summary: `Matches 0 of ${n} agreed promises.`, ...(mark ? { differences: "rules" } : {}), questions }] } };
+    return { call: "align", args: { ops: [{ op: "create", title: mark ? `${n} places where this work differs from what you agreed` : "How the boats should look", summary: `Matches 0 of ${n} agreed promises.`, ...(mark ? { differences: this.draft } : {}), questions }] } };
   }
   answer(q: string, decision: string): Step { return { call: "align", args: { ops: [{ op: "decide", q, decision, basis: "stated" }] } }; }
   /** The answer to `q` as the go-ahead writes it on its promise. */
@@ -316,8 +344,21 @@ ${needs ? `\nNeeds you: ${needs}\n` : ""}`;
     const { text, ...decision } = doc.questions.find((x) => x.id === q)!.decision;
     return this.draftTool("decision", "--id", decision.target, "--from-align", JSON.stringify({ spec: decision.target, decision: { ...decision, statement: text } }));
   }
+  private lines = 4;
+  /** A line on the list for a decision, citing the message that made it. */
+  listed(words: string): Late { return (turn) => ({ call: "edit", args: { path: join(this.dir, "agreed.md"), edits: [{ oldText: "\nLeft to us (", newText: `- A${++this.lines}. You accepted (${turn}, "${words}"): ${words}.\n\nLeft to us (` }] } }); }
+  private review(name: string, args: Record<string, unknown>, draft = true): Step { return { call: "spec_review", args: { id: pid(name), ...(draft ? { draft: this.draft } : {}), root: this.tree, ...args } }; }
   /** The chat's word for a version it made by shell: only then is that version its own on record. */
-  attests(name: string): Step { return { call: "spec_review", args: { id: pid(name), draft: "rules", root: this.tree, outcome: "intent", authored: true, reason: "The user kept it as built." } }; }
+  attests(name: string, reason = "The user kept it as built."): Step { return this.review(name, { outcome: "intent", authored: true, reason }); }
+  /** Each promise compared with its code by the review tool, as spec/WRITING.md asks: begun, then reported with the version that
+   * gave. `draft` false: the draft isn't named, which the tool lets pass. */
+  finds(names: string[], outcome: "unchanged" | "updated" | "stale" | "disagreement", reason: string, draft = true): Step[] {
+    return names.flatMap((n) => [this.review(n, { outcome: "begin" }, draft), this.review(n, { outcome, version: VERSION, reason }, draft)]);
+  }
+  /** The same by who has just reworded them, with why. */
+  compares(names: string[], outcome: Parameters<Work["finds"]>[1], reason: string): Step[] {
+    return names.flatMap((n) => [this.attests(n, reason), ...this.finds([n], outcome, reason)]);
+  }
   notes(names: string[]) { return names.map((n) => this.draftTool("evidence", "--id", pid(n), "--by", "the chat", "--verification", "Read its code.", "--note")); }
   done(unchecked?: string): Step { return { call: "worktree", args: { action: "done", path: this.tree, ...(unchecked ? { unchecked } : {}) } }; }
 

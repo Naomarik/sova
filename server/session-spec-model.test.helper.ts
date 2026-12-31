@@ -8,14 +8,17 @@ import type { AddressInfo } from "node:net";
 export type Step =
   | { call: string; args: Record<string, unknown> } // one tool call; the chat runs it and asks again
   | { say: string } // ends the turn
-  | { hold: string; then: Step }; // answers only once `go(hold)` was called: a turn seen while it runs
+  | { hold: string; then: Step }; // answers only once `go(hold)` was called: a turn seen while it runs. Scripted anew meanwhile, it plays the new one
 type Message = { role: string; content?: unknown };
 export interface ScriptedModel { port: number; close(): Promise<void> }
+/** In a step's arguments: the version the last `spec_review` begin answered, which only the one who asked has. */
+export const VERSION = "$VERSION";
 /** What the driver tells a running model, over its own port: POST /script {name, steps}, POST /go {hold}, GET /state?has=<text>. */
 export class ModelControl {
   constructor(readonly base: string) {}
   private async ask(path: string, body?: unknown) {
-    const r = await fetch(`${this.base}${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
+    // A connection of its own each time: a kept one may be closed by the server just as it is used again.
+    const r = await fetch(`${this.base}${path}`, { headers: { connection: "close" }, ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }) });
     if (!r.ok) throw new Error(`the scripted model answered ${r.status} to ${path}`);
     return await r.json() as { asked: number; missing: string[]; has: number };
   }
@@ -52,20 +55,24 @@ export async function scriptedModel(port = 0): Promise<ScriptedModel> {
     const name = at < 0 ? undefined : [...textOf(messages[at]!).matchAll(RUN)].at(-1)![1]!;
     const past = messages.slice(at + 1);
     // Another message after the script ended starts nothing over.
-    const step = name && tools.length ? scripts.get(name)?.[past.filter((m) => m.role === "assistant").length] : undefined;
-    let now = step;
+    const written = () => (name && tools.length ? scripts.get(name)?.[past.filter((m) => m.role === "assistant").length] : undefined);
+    let step = written(), now = step;
     while (now && "hold" in now) {
       const { hold } = now;
       if (!released.has(hold)) await new Promise<void>((r) => waiting.set(hold, [...(waiting.get(hold) ?? []), r]));
-      now = now.then;
+      // The script may have been written anew while it was held: what it says now is played.
+      const again = written();
+      if (again === step) now = now.then;
+      else step = now = again;
     }
     const id = `c${++n}`;
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
     const chunk = (choices: unknown[], extra = {}) => res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created: 1, model: "m1", choices, ...extra })}\n\n`);
     const call = now && "call" in now ? now : undefined;
+    const args = call && JSON.stringify(call.args).replaceAll(VERSION, () => past.map((m) => /report with version ([\w-]+)/.exec(textOf(m))?.[1]).filter(Boolean).at(-1) ?? VERSION);
     if (call && !tools.includes(call.call)) missing.push(`${name}: ${call.call}`);
     if (call && tools.includes(call.call)) {
-      chunk([{ index: 0, delta: { role: "assistant", tool_calls: [{ index: 0, id: `call_${id}`, type: "function", function: { name: call.call, arguments: JSON.stringify(call.args) } }] } }]);
+      chunk([{ index: 0, delta: { role: "assistant", tool_calls: [{ index: 0, id: `call_${id}`, type: "function", function: { name: call.call, arguments: args } }] } }]);
       chunk([{ index: 0, delta: {}, finish_reason: "tool_calls" }]);
     } else {
       chunk([{ index: 0, delta: { role: "assistant", content: call ? `There is no tool ${call.call} here.` : now && "say" in now ? now.say : "Noted." } }]);

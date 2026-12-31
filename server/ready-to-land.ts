@@ -491,6 +491,8 @@ export interface LandingStore {
   /** The older names of mark / clearMark. */
   held(sessionId: string, path: string): DoneMark | undefined;
   drop(sessionId: string, path: string): void;
+  /** Whether the session is still to be told that its drafts wouldn't land at this commit: marked, and not told yet. */
+  nudgeDue(sessionId: string, path: string, commit: string): boolean;
   /** Mark that Sova told the session its drafts wouldn't land at this commit; false when it already had. */
   nudge(sessionId: string, path: string, commit: string): boolean;
   /** Mark that Sova told the session what blocks its landing at this commit; false when it already had. */
@@ -563,6 +565,8 @@ export function fileLandingStore(file: () => string = readyToLandFile): LandingS
     const now = Object.fromEntries(of.map((f) => [failedKey(sid, f), Date.now()]));
     d.toldFailed = Object.fromEntries(Object.entries({ ...d.toldFailed, ...now }).slice(-1000));
   };
+  /** Once per head the drafts were tried at (a mark carried across a catch-up merge is nudged at its new head). */
+  const nudgeOwed = (rec: StoreFile["trees"][string], commit: string): boolean => rec.nudgedAt !== commit && !(rec.nudged && rec.commit === commit);
   const clearMark = (sid: string, path: string): boolean => {
     const d = load(file());
     const k = keyOf(sid, path);
@@ -584,11 +588,14 @@ export function fileLandingStore(file: () => string = readyToLandFile): LandingS
     },
     clearMark,
     drop: (sid, path) => void clearMark(sid, path),
+    nudgeDue: (sid, path, commit) => {
+      const rec = load(file()).trees[keyOf(sid, path)];
+      return !!rec && nudgeOwed(rec, commit);
+    },
     nudge(sid, path, commit) {
       const d = load(file());
-      const rec = d.trees[keyOf(sid, path)] as (DoneMark & { nudgedAt?: string }) | undefined;
-      // Once per head the drafts were tried at (a mark carried across a catch-up merge is nudged at its new head).
-      if (!rec || rec.nudgedAt === commit || (rec.nudged && rec.commit === commit)) return false;
+      const rec = d.trees[keyOf(sid, path)];
+      if (!rec || !nudgeOwed(rec, commit)) return false;
       rec.nudgedAt = commit;
       delete rec.nudged;
       save(file(), d);

@@ -11,6 +11,7 @@ import { handoverSuccessor, parseTeamMessage, TEAM_EVENT_TYPE, TEAM_QUESTION_TYP
 import { alignCards, placeJump, isAnswer } from './session-spec-differences';
 import { object, promiseId } from './session-spec-reads';
 import { cut } from './session-spec-work';
+import { ofDraft } from './spec-kept';
 
 type Place = Required<Pick<SpecNeed, 'row' | 'group'>> & Pick<SpecNeed, 'title'>;
 export interface OpenQuestion { id: string; card: string; question: string; rowId?: string; callId?: string }
@@ -66,7 +67,7 @@ export interface WorkerRecord {
   branch: readonly HEntry[];
 }
 /** One draft with an agreed list. */
-export interface StopWork { key: string; group: string; landed: boolean; /** The ids of its promises. */ promises: readonly string[]; /** A1, A2 … */ lines: readonly string[] }
+export interface StopWork { key: string; group: string; landed: boolean; /** When the draft was made, epoch ms, where that is known. */ made?: number; /** The ids of its promises. */ promises: readonly string[]; /** A1, A2 … */ lines: readonly string[] }
 
 /** What an answer or a question opens by saying it stopped on: an agreed line or a promise. */
 export function stoppedOn(text: string): string | undefined {
@@ -109,10 +110,12 @@ export function stoppedNeeds(own: readonly HEntry[], workers: readonly WorkerRec
   }));
   /** The worker, and whoever took over its work. */
   const line = (id: string) => { const ids = new Set<string>(); for (let at: string | undefined = id; at && !ids.has(at); at = successors.get(at)) ids.add(at); return ids; };
-  const item = (who: string, on: string, more: Partial<SpecNeed>): SpecNeed[] => {
-    const about = works.filter(w => (on.startsWith('§') ? w.promises : w.lines).includes(on));
+  const item = (who: string, on: string, at: string | undefined, more: Partial<SpecNeed>): SpecNeed[] => {
+    // A stop from before a draft was made is about an earlier one's list, though a line or a promise of this one has its name.
+    const when = Date.parse(at ?? ''), then = works.filter(w => Number.isNaN(when) || ofDraft(when, w.made));
+    const about = then.filter(w => (on.startsWith('§') ? w.promises : w.lines).includes(on));
     const open = about.filter(w => !w.landed);
-    if (about.length ? !open.length : works.every(w => w.landed)) return [];
+    if (about.length ? !open.length : then.every(w => w.landed)) return [];
     const place = open.length === 1 ? { work: open[0]!.key, group: open[0]!.group } : {};
     const title = on.startsWith('§') ? titleOf(on) : undefined;
     return [{ key: key('stopped', who, on), kind: 'stopped', ...(on.startsWith('§') ? { id: on } : { line: on }), ...(title ? { title } : {}), ...place, ...more }];
@@ -129,7 +132,7 @@ export function stoppedNeeds(own: readonly HEntry[], workers: readonly WorkerRec
     // A steer the chat's record doesn't show (typed into the member's own page) is in the member's.
     const direct = workers.some(w => w.id && who.has(w.id) && sentTo(w.branch).some(u => (u.at ?? '') > (h.at ?? '~')));
     if (direct || sent.some(s => s.index > index && who.has(s.id))) { asked.delete(`${workerId} ${on}`); continue; }
-    asked.set(`${workerId} ${on}`, { team: teamId, on, need: item(workerId, on, { name: role, ...(h.id ? { jump: { rowId: h.id } } : {}) }) });
+    asked.set(`${workerId} ${on}`, { team: teamId, on, need: item(workerId, on, h.at, { name: role, ...(h.id ? { jump: { rowId: h.id } } : {}) }) });
   }
   const teams = new Map(branchWorkers([...own]).map(w => [w.id, w.teamId]));
   const alone = workers.flatMap(({ worker, id, branch }) => {
@@ -138,7 +141,7 @@ export function stoppedNeeds(own: readonly HEntry[], workers: readonly WorkerRec
     if (!on || sentTo(branch.slice(branch.indexOf(answer) + 1)).length) return [];
     if (id && teams.get(id) && [...asked.values()].some(a => a.team === teams.get(id) && a.on === on)) return [];
     const finish = finishes.find(f => f.worker === worker && (f.at ?? '') >= (answer.at ?? '~'));
-    return item(worker, on, { worker, ...(finish ? { jump: { rowId: finish.rowId } } : {}) });
+    return item(worker, on, answer.at, { worker, ...(finish ? { jump: { rowId: finish.rowId } } : {}) });
   });
   return [...[...asked.values()].flatMap(a => a.need), ...alone];
 }
@@ -155,6 +158,15 @@ export function workerNames(own: readonly HEntry[], workers: readonly WorkerReco
     const name = id && cut(clean(roles.get(id) ?? known.get(id) ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim(), 80);
     return name && !/^(?:ag_\w+|chat|worker(?: \d+)?)$/i.test(name) && /[\p{L}\p{N}]/u.test(name.replaceAll('[private]', '')) ? [[worker, name] as const] : [];
   }));
+}
+
+/** The linked worker a name on a card of differences is, by the name it goes by here; none when several share it, or none has it. */
+export function oneNamed(names: ReadonlyMap<string, string>): (name: string) => string | undefined {
+  const read = (name: string) => name.replace(/\s+/g, ' ').trim().toLowerCase();
+  return name => {
+    const same = [...names.values()].filter(other => read(other) === read(name));
+    return same.length === 1 ? same[0] : undefined;
+  };
 }
 
 /** What each actor seen together (a promise's row and its history) is called: its name, but Worker N for two that share

@@ -168,8 +168,8 @@ also update Y" list live in its guide: read the guide of every area your task to
   changed, judges conflicts, diagnoses failures and checks each fix; it never moves master itself,
   and when it isn't running a fix waits for it rather than landing unchecked.
 - **Specs land with the branch.** A chat with spec on writes drafts and one verification note per promise; drafts
-  that don't fit hold the branch (Landing specs) and Sova tells the chat, as a merge queue request,
-  what to fix; after Land, a fix that only makes them fit lands with no new Land. If the chat
+  that don't fit hold the branch (Landing specs) and Sova tells the chat, as a merge queue request
+  once it is idle, what to fix; after Land, a fix that only makes them fit lands with no new Land. If the chat
   answers Can't, the merge thread may try another way once, then it waits for the user, who may
   land it without them: "land it without its specs" typed in the chat, or Land without its specs…
   in the Land menu.

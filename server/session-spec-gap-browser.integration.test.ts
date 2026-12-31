@@ -34,12 +34,12 @@ test("each button lands in the moment after a turn ends, before the turn's rows 
   });
   const missed = async () => (await page.evaluate(() => (window as never as { said: string[] }).said)).filter((x) => NO_ROW.test(x));
 
-  await chat.say("Check it.", [review({ outcome: "disagreement", version, reason: "It lists full names." }),
+  await chat.say("Check it.", [review({ outcome: "stale", version, reason: "It says less than the list does." }),
     work.card({ fuel: ["Fuel words", "Is fuel shown on its own?"] }, false), work.check(), work.card({ deck: ["Deck plan", "The plan is at the bottom. Keep that?"] }), says("One place differs.")]);
   const places = [
     ["the card of differences", tab.optional.getByRole("button"), /1 places? where this work differs/],
     ["a question's card", tab.need("Fuel is counted in the price").getByRole("button"), /How the boats should look/],
-    ["a review", tab.need("What was built differs from the promise.").getByRole("button"), /spec.?review|crew/i],
+    ["a review", tab.need("The promise's words were already out of date.").getByRole("button"), /spec.?review|crew/i],
   ] as const;
   const press = async (when: string) => {
     for (const [what, button, on] of places) {

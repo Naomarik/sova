@@ -77,7 +77,7 @@ after(() => rmSync(root, { recursive: true, force: true }));
 const ORG_PART_TOOLS = ["sova_start_gathering", "sova_offer", "sova_close_gathering", "sova_roster", "sova_decisions", "sova_reconcile", "sova_promote", "sova_send_status", "sova_send_to_person", "sova_owner_update"];
 
 let n = 0;
-function fake(opts: { attended?: boolean; autonomy?: Autonomy; settings?: Partial<ProjectOverseerSettings>; hostMode?: ProjectCodingMode; waiting?: Record<string, number>; asking?: string[]; builds?: CodingWorktree[]; refuse?: InstanceType<typeof OrgError>; previews?: PreviewView[]; previewHeld?: boolean } = {}) {
+function fake(opts: { attended?: boolean; autonomy?: Autonomy; settings?: Partial<ProjectOverseerSettings>; hostMode?: ProjectCodingMode; waiting?: Record<string, number>; asking?: string[]; differing?: string[]; builds?: CodingWorktree[]; refuse?: InstanceType<typeof OrgError>; previews?: PreviewView[]; previewHeld?: boolean } = {}) {
   const calls: string[] = [];
   /** The allowances a statechart refused, as the tools told the watch (limit/refused). */
   const limited: string[] = [];
@@ -103,6 +103,7 @@ function fake(opts: { attended?: boolean; autonomy?: Autonomy; settings?: Partia
   ];
   // A session waiting on the operator's alignment answers carries its summary's `align` (set only while it waits).
   for (const x of sessions) if (opts.asking?.includes(x.id)) x.align = { openDocs: 1, openQuestions: 2, questionDocs: 1 };
+  for (const x of sessions) if (opts.differing?.includes(x.id)) x.differencesCard = { questions: 1, alignOn: true };
   const state = { attended: opts.attended ?? false };
   const host = {
     paths,
@@ -532,6 +533,14 @@ describe("coding sessions' modes (any mode, this computer's default unnamed; §a
     await f.run("sova_send", { session: "in-root", text: "go", mode: "delegate" });
     await f.run("sova_send", { session: "in-root", text: "go" });
     assert.deepEqual(f.modes, [{ minorModes: ["align", "spec", "vis"] }, { mode: "delegate" }, null], "align kept, or minors untouched: allowed");
+    // Only a card of differences open: optional, so never said to be waited for, but answerable only with align on.
+    const d = fake({ attended: true, differing: ["in-root"] });
+    await assert.rejects(() => d.run("sova_send", { session: "in-root", text: "go", minor_modes: ["spec"] }), /^Error: A card of differences is still open, so align stays on\. Nothing was sent\.$/);
+    assert.deepEqual([d.calls, d.modes, d.limited], [[], [], []]);
+    await d.run("sova_send", { session: "in-root", text: "go", minor_modes: ["align", "spec"] });
+    assert.deepEqual(d.calls, ["send:in-root"]);
+    const both = fake({ attended: true, asking: ["in-root"], differing: ["in-root"] });
+    await assert.rejects(() => both.run("sova_send", { session: "in-root", text: "go", minor_modes: [] }), /It waits on the operator's alignment answers/, "an ordinary one too: its words");
     // Not waiting: align may go.
     const g = fake({ attended: true });
     await g.run("sova_send", { session: "in-root", text: "go", minor_modes: ["spec", "vis"] });

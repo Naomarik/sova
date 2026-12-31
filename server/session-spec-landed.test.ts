@@ -2,7 +2,7 @@
 // only its record moved on after the last recorded change. Real drafts, the real comparison, real receipt files.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -15,7 +15,7 @@ process.env.PI_CODING_AGENT_DIR = join(tmp, 'agent');
 const folder = join(tmp, 'agent/sessions/proj');
 mkdirSync(folder, { recursive: true });
 const { liveSessionSpec, readSessionSpec } = await import('./session-spec');
-const { compareVersion } = await import('./spec-comparison');
+const { compareVersion, wordsOnly } = await import('./spec-comparison');
 const { draftRows } = await import('./spec-draft-rows');
 const { createLandingReader } = await import('./spec-landing');
 const { landedWords, LANDED_DRAFTS_FILE } = await import('./merge-queue/landed-drafts');
@@ -28,7 +28,7 @@ type Row = Record<string, unknown>;
 let n = 0;
 
 /** A worktree of a project with one draft of one promise, and the chat that works on it. */
-function work(o: { listed?: boolean; /** A folder whose name says nothing of its project. */ byHand?: boolean; status?: 'active' | 'dropped' | 'merged' } = {}) {
+function work(o: { listed?: boolean; /** A folder whose name says nothing of its project. */ byHand?: boolean; status?: 'active' | 'dropped' | 'merged'; endReview?: boolean } = {}) {
   const project = join(tmp, `shop-${++n}`), root = o.byHand ? join(tmp, `elsewhere-${n}`, 'x') : join(tmp, '.worktrees', `shop-${n}-x`), state = join(tmp, `state-${n}`), session = `01a2b3c4-aaaa-7bbb-8ccc-${String(n).padStart(12, '0')}`;
   mkdirSync(project, { recursive: true });
   const dir = join(root, '.sova/spec/drafts', DRAFT);
@@ -58,7 +58,7 @@ function work(o: { listed?: boolean; /** A folder whose name says nothing of its
   };
   const recordChange = (change?: string) => { const { before, after, pin, change: is } = now(); save({ kind: 'change', change: change ?? is, before, after, pin }); };
   const it = {
-    root, dir, project, session, now,
+    root, dir, project, session, now, entries,
     history: join(state, 'merge-queue', projectKey(project), 'history'),
     /** Words written by the chat's own edit, which the capture records. */
     edits(words: string) { writeFileSync(prose, readFileSync(prose, 'utf8').replace(/\n\n[^\n]*\n$/, `\n\n${words}\n`)); recordChange(); return it; },
@@ -79,7 +79,9 @@ function work(o: { listed?: boolean; /** A folder whose name says nothing of its
       writeFileSync(join(dir, 'draft.json'), JSON.stringify({ createdAt: '1970-01-01T00:00:00.001Z', base: { files: { ...json.base.files, [rel]: sha(body) } } }));
       return it;
     },
-    reviews() { save({ kind: 'review', outcome: 'updated', reason: 'matches', files: ['src/a.ts'], digest: '1'.repeat(64) }); return it; },
+    /** When the draft says it was made. */
+    made(when: string) { const file = join(dir, 'draft.json'); writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), createdAt: when })); return it; },
+    reviews(outcome = 'updated', more: Row = {}) { save({ kind: 'review', outcome, reason: 'matches', files: ['src/a.ts'], digest: '1'.repeat(64), ...more }); return it; },
     reasons() { save({ kind: 'intent', reason: 'why' }); return it; },
     /** What the chat keeps at a turn's end: the list, and each promise the draft changes, without its wording. */
     keeps(o: { more?: number; list?: string } = {}) {
@@ -89,11 +91,11 @@ function work(o: { listed?: boolean; /** A folder whose name says nothing of its
       return it;
     },
     /** What the queue's docs step keeps of the version it landed. `old`: a receipt from before `words`. */
-    lands(over: { session?: string; worktree?: string; withoutSpecs?: true; old?: true; commit?: string; id?: string; tip?: string; at?: string; target?: string; /** A run of the entry before the one that landed. */ earlier?: string } = {}) {
+    lands(over: { session?: string; worktree?: string; withoutSpecs?: true; old?: true; commit?: string; id?: string; tip?: string; at?: string; target?: string; /** A run of the entry before the one that landed. */ earlier?: string; approved?: string; /** The drafts its receipt names, for this one. */ names?: string[] } = {}) {
       const base = join(state, 'merge-queue', projectKey(project)), v = now(), run = `mr_${over.id ?? 1}`, tip = over.tip ?? SHA;
       new MergeHistory(base).upsert([{ id: `mq_${over.id ?? 1}`, finalAt: '2026-12-30T10:00:00.000Z', state: 'landed', entry: { branch: 'feat/x', target: over.target ?? 'master', session: over.session ?? session, worktree: over.worktree ?? root,
-        approval: over.withoutSpecs ? { withoutSpecs: true } : {}, runs: [...(over.earlier ? [over.earlier] : []), run], landed: { sha: tip, at: over.at ?? '2026-12-30T10:00:00.000Z' } } }] as never);
-      put(join(base, 'runs', run, LANDED_DRAFTS_FILE), JSON.stringify({ commit: over.commit ?? tip, drafts: { [DRAFT]: { hash: 'h', promotions: [], pins: { [P]: v.pin }, ...(over.old ? {} : landedWords(new Map([[P, v]]))) } } }));
+        approval: { ...(over.withoutSpecs ? { withoutSpecs: true } : {}), ...(over.approved ? { at: over.approved } : {}) }, runs: [...(over.earlier ? [over.earlier] : []), run], landed: { sha: tip, at: over.at ?? '2026-12-30T10:00:00.000Z' } } }] as never);
+      put(join(base, 'runs', run, LANDED_DRAFTS_FILE), JSON.stringify({ commit: over.commit ?? tip, drafts: Object.fromEntries((over.names ?? [DRAFT]).map(name => [name, { hash: 'h', promotions: [], pins: { [P]: v.pin }, ...(over.old ? {} : landedWords(new Map([[P, v]]))) }])) }));
       return it;
     },
     /** What the tab says, with the draft as it stands or once its worktree is gone. */
@@ -109,7 +111,7 @@ function work(o: { listed?: boolean; /** A folder whose name says nothing of its
       const tracks = { type: 'custom', customType: 'worktrees', data: { version: 1, trees: [{ path: root, branch: 'feat/x', base: SHA, status: o.status ?? 'active', ...(o.status === 'merged' ? { merge: { target: 'master', sha: SHA, at: 2, how: 'detected' } } : {}), session, how: 'created', at: 1 }] } };
       writeFileSync(path, [{ type: 'session', version: 3, id: session, cwd: project }, ...[tracks, ...more, ...entries].map((e, i) => ({ id: `e${i}`, parentId: i ? `e${i - 1}` : null, ...e }))].map(l => JSON.stringify(l)).join('\n') + '\n');
       const sources = { ...liveSessionSpec, listSessions: async () => [] as SessionSummary[], projects: () => [{ id: 'prj', root: project, name: 'Shop' }], titles: async () => new Map<string, string>(),
-        review: async () => 'current' as const, landings: () => createLandingReader(state) };
+        review: async () => 'current' as const, endReview: () => o.endReview ?? false, landings: () => createLandingReader(state) };
       const data = await readSessionSpec(path, sources);
       assert.ok(data.read === 'ok');
       return { path, sources, data };
@@ -379,4 +381,264 @@ test('nor has a card of differences whose list was never saved: only its differe
     const { group } = await work().edits('New words.').lands().tab(gone, [card]);
     assert.deepEqual([group.works?.map(w => [w.agreed.state, w.differences?.card]), group.landing], [[['none', 'al_1']], undefined]);
   }
+});
+
+// ---------------------------------------------------------------- the first landing of one draft
+const DAY = (h: number) => new Date(Date.UTC(2026, 11, 30, h)).toISOString();
+/** What a draft made at 08:00 says of its own first landing, there and once it is gone. */
+const firstOf = async (lands: (it: ReturnType<typeof work>) => ReturnType<typeof work>) => (await firstIn(lands)).landed;
+const firstIn = async (lands: (it: ReturnType<typeof work>) => ReturnType<typeof work>) => {
+  const said = [];
+  for (const gone of [false, true]) {
+    const it = lands(work({ listed: true }).edits('New words.').made(DAY(8)));
+    const { data: { groups: [group] } } = await it.view(gone, [{ ...kept(it.root), data: { ...kept(it.root).data as Row, made: Date.parse(DAY(8)) } }]);
+    const { made, landed } = group!.works![0]!;
+    assert.equal(made, DAY(8));
+    said.push({ landed, newest: group!.landing?.commit, unread: group!.landingUnread });
+  }
+  assert.deepEqual(said[0], said[1], 'the same once the folder is gone');
+  return said[0]!;
+};
+
+test('a draft\u2019s own landing is its first, with when it was approved, and whatever is done after it stays', async () => {
+  const one = { target: 'master', commit: '1111111', at: DAY(10), approvedAt: DAY(9) }, first = { id: '2', tip: FIRST, at: DAY(10), approved: DAY(9) };
+  assert.equal(await firstOf(it => it), undefined);
+  assert.deepEqual(await firstOf(it => it.lands(first)), one);
+  assert.deepEqual(await firstOf(it => it.lands(first).edits('Fixed words.')), one, 'follow-up work');
+  assert.deepEqual(await firstOf(it => it.lands(first).shellRecord('decisions')), one, 'an accepted answer alone');
+  // Landed again, in whichever order the file has them.
+  const again = { id: '3', tip: SECOND, at: DAY(12), approved: DAY(11) };
+  for (const order of [[first, again], [again, first]]) assert.deepEqual(await firstOf(it => order.reduce((at, l) => at.lands(l), it)), one);
+  assert.deepEqual(await firstOf(it => it.lands({ ...first, approved: undefined })), { target: one.target, commit: one.commit, at: one.at });
+  assert.equal((await firstOf(it => it.lands({ ...first, target: '/home/zoe/x' })))?.target, '[private]');
+});
+
+test('one worktree used again: a landing of an earlier draft, or of others, is never this draft\u2019s', async () => {
+  const commit = async (...lands: Parameters<ReturnType<typeof work>['lands']>[0][]) => (await firstOf(it => lands.reduce((at, l) => at.lands(l), it)))?.commit;
+  const early = { id: '2', tip: FIRST, at: DAY(7), approved: DAY(6) }, late = { id: '3', tip: SECOND, at: DAY(12), approved: DAY(11) };
+  assert.equal(await commit({ ...early, names: ['basket'] }), undefined, 'another draft landed before this one was made');
+  assert.equal(await commit(early), undefined, 'an earlier draft of the same name');
+  assert.equal(await commit(early, late), '2222222');
+  assert.equal(await commit({ ...late, names: ['basket'] }), undefined, 'one that names another draft and not this one');
+  // Naming none: by its approval, else by when it landed.
+  for (const none of [{ withoutSpecs: true as const }, { names: [] }]) {
+    assert.equal(await commit({ ...late, ...none }), '2222222');
+    assert.equal(await commit({ ...late, ...none, approved: DAY(7) }), undefined, 'approved before the draft was made');
+    assert.equal(await commit({ ...late, ...none, approved: undefined }), '2222222');
+    assert.equal(await commit({ ...early, ...none, approved: undefined }), undefined);
+    assert.equal(await commit({ ...late, ...none, id: '4', tip: FIRST, at: DAY(9), approved: DAY(9) }, late), '2222222', 'one that names it comes first, though it landed later');
+  }
+  // Land pressed for another draft, this one made while it was queued, and then that landed.
+  const queued = { id: '2', tip: FIRST, at: DAY(9), approved: DAY(7) };
+  assert.equal(await commit({ ...queued, names: ['basket'] }), undefined);
+  assert.equal(await commit({ ...queued, withoutSpecs: true }), undefined);
+  // The page falls back to the worktree's own merge only where the history has no landing here: it is told of each of these.
+  for (const other of [{ ...queued, names: ['basket'] }, { ...late, names: ['basket'] }, { ...queued, withoutSpecs: true as const }])
+    assert.deepEqual(await firstIn(it => it.lands(other)), { landed: undefined, newest: other.tip.slice(0, 7), unread: undefined });
+  assert.equal(await commit({ ...late, session: 'someone-else' }), undefined);
+  assert.equal(await commit({ ...late, worktree: '/elsewhere/x' }), undefined);
+  assert.equal(await commit({ ...late, at: '2026-12-30T08:30:00.000+01:00' }), undefined, 'half past seven, written another way');
+});
+
+test('a receipt that can\u2019t be read names nothing, and a history that can\u2019t be read is no landing of the draft', async () => {
+  const spoil = (it: ReturnType<typeof work>, file: string) => { writeFileSync(join(it.history, '..', file), '{'); return it; };
+  assert.deepEqual(await firstIn(it => spoil(it.lands({ id: '2', approved: DAY(9) }), `runs/mr_2/${LANDED_DRAFTS_FILE}`)), { landed: undefined, newest: 'aaaaaaa', unread: undefined });
+  assert.deepEqual(await firstIn(it => spoil(it.lands({ id: '2' }), 'history/2026-12.jsonl')), { landed: undefined, newest: undefined, unread: true });
+});
+
+// ---------------------------------------------------------------- a difference already open as an optional one
+const LEFT = 'New words. It was agreed that the total has tax; this is not settled yet.';
+/** A card of this draft's differences with one question on its promise, as the chat has it now. */
+const cardRow = (q: Row = {}, doc: Row = {}): Row => ({ type: 'message', message: { role: 'toolResult', toolCallId: 'al', toolName: 'align', isError: false, content: [], details: { v: 1, changes: [], line: '', doc: { id: 'al_1', title: '1 place where this work differs from what you agreed', summary: 's',
+  findings: [], approach: [], rejected: [], phase: 'open', next: { f: 0, a: 0, x: 0, q: 1 }, rev: 1, createdAt: '2026-12-30T10:00:00.000Z', updatedAt: '2026-12-30T10:00:00.000Z', differences: { draft: DRAFT },
+  questions: [{ id: 'q1', topic: 'Tax', ask: 'Keep it?', spec: P, options: [{ label: 'Keep', tradeoff: 'x' }, { label: 'Change', tradeoff: 'y' }], recommendation: { choice: 'Keep', why: 'z' }, ...q }], ...doc } } } });
+/** The official words in the worktree itself. */
+const officially = (it: ReturnType<typeof work>, from: string, to: string) => { const file = join(it.root, '.sova/spec/claims/app/cart.md'); writeFileSync(file, readFileSync(file, 'utf8').replace(from, to)); return it; };
+const ANSWERED = { decision: { id: 'dec_1', text: 'Keep', ask: 'Keep it?', basis: 'stated', recordedBy: 'agent', at: '2026-12-30T11:00:00.000Z', chosenOption: 'Keep' } }, DROPPED = { dropped: { why: 'x', at: '2026-12-30T11:00:00.000Z' } };
+
+test('a review that says the implementation differs asks for nothing while that difference is open as an optional one', async () => {
+  const of = (words: string, outcome = 'disagreement', listed = true, more?: Row) => work({ listed }).edits(words).reviews(outcome, more);
+  const says = async (it: ReturnType<typeof work>, ...cards: Row[]) => {
+    const { draft, needs, group } = await it.tab(false, cards), closed = group.rows[0]!.drafts[0]!;
+    assert.deepEqual([closed.optional, closed.outcome, closed.check], [draft.optional, draft.outcome, draft.check], 'the opened row says the same');
+    return [closed.optional, closed.outcome, needs];
+  };
+  const optional = [true, 'disagreement', 0], asks = [undefined, 'disagreement', 1];
+  assert.deepEqual(await says(of('New words.')), asks, 'neither');
+  assert.deepEqual(await says(of(LEFT)), optional, 'the sentence alone: cards off, or before the card is made');
+  assert.deepEqual(await says(of('New words.'), cardRow()), optional, 'the card alone, not answered');
+  assert.deepEqual(await says(of('New words.'), cardRow(ANSWERED)), optional, 'answered');
+  assert.deepEqual(await says(of(LEFT), cardRow()), optional, 'both');
+  // Dropped: with the sentence gone too the review, still current, asks again.
+  assert.deepEqual(await says(of('New words.'), cardRow(DROPPED)), asks);
+  assert.deepEqual(await says(of('New words.'), cardRow({}, { phase: 'dropped', droppedWhy: 'x' })), asks, 'the whole card');
+  assert.deepEqual(await says(of(LEFT), cardRow(DROPPED)), optional, 'the sentence still stands');
+  const two = cardRow({}, { next: { f: 0, a: 0, x: 0, q: 2 } }), asked = ((two.message as { details: { doc: { questions: Row[] } } }).details.doc.questions);
+  asked.push({ ...asked[0], id: 'q2', ...DROPPED });
+  assert.deepEqual(await says(of('New words.'), two), optional, 'one of two dropped');
+  // The newest card made for the draft counts, and an older one's question that is still open, as it is at the top too.
+  assert.deepEqual(await says(of('New words.'), cardRow(), cardRow(DROPPED, { id: 'al_2' })), optional);
+  assert.deepEqual(await says(of('New words.'), cardRow({}), cardRow({ spec: '§app.cart/items' }, { id: 'al_2' })), optional);
+  // Another promise's question, another draft's card, an ordinary alignment.
+  assert.deepEqual(await says(of('New words.'), cardRow({ spec: '§app.cart/items' })), asks);
+  assert.deepEqual(await says(of('New words.'), cardRow({}, { differences: { draft: 'other' } })), asks);
+  assert.deepEqual((await says(of('New words.'), cardRow({}, { title: 'Plan', differences: undefined })))[0], undefined);
+  // Stale wording: by the sentence alone, never by a question.
+  assert.deepEqual(await says(of(LEFT, 'stale')), [true, 'stale', 0]);
+  assert.deepEqual(await says(of('New words.', 'stale'), cardRow()), [undefined, 'stale', 1]);
+  assert.deepEqual(await says(of(LEFT, 'stale', false)), [undefined, 'stale', 1]);
+  assert.deepEqual(await says(of(LEFT, 'updated'), cardRow()), [undefined, 'updated', 0]);
+  assert.deepEqual(await says(of(LEFT, 'disagreement', false)), asks, 'no agreed list');
+  assert.deepEqual(await says(of(LEFT, 'disagreement', false), cardRow()), asks, 'nor with a card');
+});
+
+test('that holds once it landed and once its draft is gone; a review of the official promise goes by the official words', async () => {
+  const landed = await work({ listed: true }).edits(LEFT).reviews('disagreement').lands().tab(false);
+  assert.deepEqual([landed.words, landed.needs, landed.draft.optional], ['Landed', 0, true]);
+  const gone = await work({ listed: true }).edits(LEFT).reviews('disagreement').keeps().lands().tab(true);
+  assert.deepEqual([gone.words, gone.needs], ['Landed', 0]);
+  // The official promise, which this draft doesn't change, and a follow-up draft with no list: a chat with a list counts the sentence there too.
+  for (const outcome of ['disagreement', 'stale']) for (const [words, listed, needs] of [['Old words.', true, 1], [LEFT, true, 0], [LEFT, false, 1]] as const) {
+    const it = officially(work({ listed }), 'Old words.', words).reviews(outcome, { draft: undefined });
+    it.entries.at(-1)!.data = { ...it.entries.at(-1)!.data as Row, revision: compareVersion(it.root, undefined, P)!.revision };
+    const { data } = await it.view(false);
+    assert.deepEqual([data.needs.length, data.groups[0]!.rows[0]!.drafts.map(d => [d.draft, d.optional])], [needs, [[undefined, needs ? undefined : true]]], `${outcome} ${words} ${listed}`);
+    const next = work({ listed }).edits(words), follow = join(next.root, '.sova/spec/drafts/follow');
+    cpSync(next.dir, follow, { recursive: true });
+    rmSync(join(follow, 'agreed.md'), { force: true });
+    for (const e of next.entries) if (e.data) e.data = { ...e.data as Row, draft: 'follow' };
+    rmSync(join(next.dir, 'spec'), { recursive: true }); cpSync(join(next.dir, 'base'), join(next.dir, 'spec'), { recursive: true });
+    next.reviews(outcome, { draft: 'follow', revision: compareVersion(next.root, 'follow', P)!.revision });
+    const said = (await next.view(false)).data;
+    assert.deepEqual([said.needs.length, said.groups[0]!.rows[0]!.drafts.map(d => [d.draft, d.optional])], [needs, [['follow', needs ? undefined : true]]], `follow-up: ${outcome} ${words} ${listed}`);
+  }
+});
+
+test("in the history a finding that is, or was, open as an optional difference says so, whatever came after it", async () => {
+  const lines = async (it: ReturnType<typeof work>, cards: Row[] = [], gone = false) => {
+    const { path, sources, data } = await it.view(gone, cards), opened = await readSessionSpec(path, sources, data.groups[0]!.rows[0]!.key);
+    assert.ok(opened.read === 'ok');
+    assert.ok(opened.events.every(e => !e.optional || (e.kind === 'review' && (e.outcome === 'disagreement' || e.outcome === 'stale'))));
+    return opened.events.filter(e => e.kind === 'review').map(e => `${e.outcome}${e.optional ? ' optional' : ''}`);
+  };
+  /** As the tool saves it, with the words it was of. */
+  const found = (it: ReturnType<typeof work>, draft: string | null = DRAFT) => { const v = compareVersion(it.root, draft ?? undefined, P)!; return it.reviews('disagreement', { draft: draft ?? undefined, revision: v.revision, words: wordsOnly(P, v.after) }); };
+  const make = (listed = true) => work({ listed }), TAXED = 'New words with tax.', DIFFERS = 'disagreement optional';
+  assert.deepEqual(await lines(found(make().edits('New words.'))), ['disagreement']);
+  // The words reviewed had the sentence, whatever they say now and wherever they are known from.
+  assert.deepEqual(await lines(found(make().edits(LEFT))), [DIFFERS]);
+  assert.deepEqual(await lines(found(make().edits(LEFT)).edits(TAXED).reviews()), [DIFFERS, 'updated']);
+  assert.deepEqual(await lines(found(make().edits(LEFT)).edits(TAXED).keeps().lands(), [], true), [DIFFERS], 'cards off, landed, cleaned up');
+  assert.deepEqual(await lines(found(make().someoneWrites(LEFT))), [DIFFERS], 'written by a shell, and there');
+  assert.deepEqual(await lines(found(make().edits(LEFT).shellRecord('decisions')).edits(TAXED)), [DIFFERS], 'its record changed by a shell: known by its words alone');
+  assert.deepEqual(await lines(make().edits(LEFT).reviews('disagreement').edits(TAXED)), [DIFFERS], 'an older review, which has only its version');
+  assert.deepEqual(await lines(found(make().edits('New words.')).edits(LEFT)), ['disagreement'], 'the sentence of a later version is not what it was about');
+  // By the card, for each of them.
+  assert.deepEqual(await lines(found(make().edits('New words.')).edits(TAXED), [cardRow(ANSWERED)]), [DIFFERS]);
+  assert.deepEqual(await lines(found(make().edits('New words.')).edits(LEFT).edits(TAXED).keeps().lands(), [cardRow(ANSWERED)], true), [DIFFERS]);
+  assert.deepEqual(await lines(found(make().edits('New words.')).edits(TAXED), [cardRow(DROPPED)]), ['disagreement']);
+  assert.deepEqual(await lines(found(make(false).edits(LEFT))), ['disagreement'], 'no agreed list');
+  assert.deepEqual(await lines(make().edits(LEFT).reviews('stale').edits(TAXED)), ['stale optional']);
+  assert.deepEqual(await lines(make().edits('New words.').reviews('stale').edits(LEFT), [cardRow()]), ['stale']);
+  // The official promise, as this chat's draft had left it.
+  assert.deepEqual(await lines(found(officially(make().edits(LEFT), 'Old words.', LEFT), null).edits(TAXED)), [DIFFERS]);
+  // Known only as what a later draft began from, once that one is official.
+  assert.deepEqual(await lines(officially(found(officially(make().rebases(LEFT), 'Old words.', LEFT), null).edits(TAXED), LEFT, TAXED)), [DIFFERS]);
+});
+
+/** The chat's done mark of the worktree, at a time of the clock the records run on. */
+const markRow = (it: ReturnType<typeof work>, at: number, action = 'done'): Row => ({ type: 'message', timestamp: new Date(at).toISOString(), message: { role: 'toolResult', toolCallId: `m${at}`, toolName: 'worktree', isError: false, content: [], details: { mark: { action, branch: 'feat/x', commit: SHA, state: 'ready' }, trees: [{ path: it.root, branch: 'feat/x' }] } } });
+const reviewsIn = async (it: ReturnType<typeof work>, rows: Row[] = []) => {
+  const { path, sources, data } = await it.view(false, rows), row = data.groups[0]!.rows[0]!, opened = await readSessionSpec(path, sources, row.key);
+  assert.ok(opened.read === 'ok');
+  assert.deepEqual(opened.drafts.map(d => [d.draft, d.check, d.optional]), row.drafts.map(d => [d.draft, d.check, d.optional]));
+  return { needs: data.needs.length, words: rowWords(row).replace(', Already current', ''), drafts: row.drafts.map(d => [d.draft, d.check]), history: opened.events.filter(e => e.kind === 'review').map(e => `${e.outcome}${e.optional ? ' optional' : ''}`) };
+};
+
+test('until its draft is marked done a review that says the implementation differs asks for nothing: the end check and its card come first', async () => {
+  const of = (outcome = 'disagreement', o: { listed?: boolean; endReview?: boolean } = {}) => work({ listed: true, endReview: true, ...o }).edits('New words.').reviews(outcome);
+  const quiet = { needs: 0, history: ['disagreement optional'] }, asks = { needs: 1, history: ['disagreement'] };
+  const seen = async (it: ReturnType<typeof work>, ...rows: Row[]) => { const { needs, history } = await reviewsIn(it, rows); return { needs, history }; };
+  let it = of();
+  assert.deepEqual(await seen(it), quiet);
+  assert.equal((await reviewsIn(it)).words, 'Checked');
+  assert.deepEqual(await seen(it, markRow(it, 9000)), asks, 'marked, with neither the sentence nor a question');
+  assert.deepEqual(await seen(it, markRow(it, 9000), markRow(it, 9100, 'undone')), quiet, 'and taken back');
+  assert.deepEqual(await seen(it, markRow(it, 9000), cardRow()), quiet);
+  assert.deepEqual(await seen(it, cardRow(DROPPED)), asks, 'every question on it dropped');
+  assert.deepEqual(await seen(it, cardRow(DROPPED, { questions: undefined })), quiet, 'no card that can be read');
+  assert.deepEqual(await seen(it, cardRow({ spec: '§app.cart/items', ...DROPPED })), quiet, 'another promise\'s question');
+  assert.deepEqual(await seen(of('disagreement', { endReview: false })), asks, 'End review off');
+  assert.deepEqual(await seen(of('disagreement', { listed: false })), asks, 'no agreed list');
+  assert.deepEqual(await seen(of('stale')), { needs: 1, history: ['stale'] });
+  assert.deepEqual(await seen(of().lands()), asks, 'landed without ever being marked');
+  assert.deepEqual(await seen(of().edits('New words with tax.').reviews().lands()), { needs: 0, history: ['disagreement optional', 'updated'] });
+  it = of(); it.made('1970-01-01T00:00:00.900Z');
+  assert.deepEqual(await seen(it, markRow(it, 500)), quiet, 'an earlier draft\'s mark');
+  // One put right before the mark was never the user's; one made since the mark is.
+  it = of(); it.edits('New words with tax.').reviews();
+  assert.deepEqual(await seen(it, markRow(it, 9000)), { needs: 0, history: ['disagreement optional', 'updated'] });
+  assert.deepEqual(await seen(it, markRow(it, 1000)), { needs: 0, history: ['disagreement', 'updated'] });
+  assert.deepEqual(await seen(it, cardRow(DROPPED)), { needs: 0, history: ['disagreement', 'updated'] });
+});
+
+test('a review that names no draft is that of the one draft in its folder that changes the promise, until something it was about moves on', async () => {
+  /** As the tool saves it: of the official promise. */
+  const plain = (it: ReturnType<typeof work>, outcome = 'disagreement') => { const v = compareVersion(it.root, undefined, P)!; return it.reviews(outcome, { draft: undefined, revision: v.revision, words: wordsOnly(P, v.after) }); };
+  const of = (words = 'New words.', o: { listed?: boolean; endReview?: boolean } = {}) => work({ listed: true, ...o }).edits(words);
+  const same = () => officially(of(), 'Old words.', 'New words.'), one = [[DRAFT, 'current']];
+  // As if the draft had been named, whether or not the official words are the draft's.
+  for (const make of [of, same]) {
+    assert.deepEqual(await reviewsIn(plain(make())), { needs: 1, words: 'Decision needed', drafts: one, history: ['disagreement'] });
+    assert.deepEqual(await reviewsIn(plain(make()), [cardRow()]), { needs: 0, words: 'Checked', drafts: one, history: ['disagreement optional'] }, 'the card takes it back');
+    assert.deepEqual(await reviewsIn(plain(make(), 'stale')), { needs: 1, words: 'Decision needed', drafts: one, history: ['stale'] });
+    assert.deepEqual(await reviewsIn(plain(make(), 'updated')), { needs: 0, words: 'Checked', drafts: one, history: ['updated'] });
+  }
+  assert.deepEqual(await reviewsIn(plain(of('New words.', { endReview: true }))), { needs: 0, words: 'Checked', drafts: one, history: ['disagreement optional'] }, 'before the mark');
+  // The draft's sentence is what counts, though the official words have none; by an edit, or by a shell.
+  for (const outcome of ['disagreement', 'stale']) for (const it of [of(LEFT), work({ listed: true }).someoneWrites(LEFT), of().someoneWrites(LEFT)]) {
+    assert.deepEqual(await reviewsIn(plain(it, outcome)), { needs: 0, words: 'Checked', drafts: one, history: [`${outcome} optional`] });
+  }
+  assert.deepEqual((await reviewsIn(plain(of(LEFT)).edits('New words with tax.'))).history, ['disagreement optional'], 'and the draft moved on');
+  assert.deepEqual((await reviewsIn(plain(of()).edits(LEFT))).history, ['disagreement'], 'a sentence written after it');
+  // Out of date once something it was about changes.
+  const checks = async (it: ReturnType<typeof work>) => (await reviewsIn(it)).drafts;
+  assert.deepEqual(await checks(plain(of()).edits('New words with tax.')), [[DRAFT, 'words']], "the draft's words");
+  assert.deepEqual(await checks(plain(work({ listed: true }).someoneWrites('New words.')).edits('New words with tax.')), [[DRAFT, 'words']], 'its first recorded change');
+  assert.deepEqual(await checks(plain(of()).shellRecord('decisions', true)), [[DRAFT, 'unknown']], "the draft's record alone");
+  assert.deepEqual(await checks(plain(work({ listed: true })).shellRecord('decisions', true)), [[DRAFT, 'unknown']], 'the same as its first recorded change');
+  assert.deepEqual(await checks(officially(plain(of()), 'Old words.', 'Newer words.')), [[DRAFT, 'words']], 'the official words');
+  assert.deepEqual(await checks(plain(of()).someoneWrites('New words with tax.')), one, 'a shell alone: nothing says so');
+  const moved = plain(of()), record = join(moved.root, '.sova/spec/claims/app/cart.json');
+  writeFileSync(record, readFileSync(record, 'utf8').replace('"behavior"', '"design"'));
+  assert.deepEqual(await checks(moved), [[DRAFT, 'unknown']], "the official promise's record alone");
+  // The newest speaks, whichever it names.
+  assert.deepEqual((await reviewsIn(plain(same()).reviews())).words, 'Checked');
+  assert.deepEqual((await reviewsIn(plain(same().reviews()))).words, 'Decision needed');
+  // Its draft gone and the folder still there: a review of the official promise. With the folder gone nothing of it is current.
+  const gone = async (all: boolean) => { const it = plain(officially(of().reviews().keeps().lands(), 'Old words.', 'New words.')); rmSync(all ? it.root : it.dir, { recursive: true }); return reviewsIn(it); };
+  assert.deepEqual([(await gone(false)).needs, (await gone(false)).drafts], [1, [[DRAFT, 'unknown'], [undefined, 'current']]]);
+  assert.deepEqual([(await gone(true)).words, (await gone(true)).drafts], ['Landed', [[DRAFT, 'unknown']]]);
+  // As before: no list, made before the draft was, a draft that doesn't change it, or two that do.
+  const apart = [[DRAFT, 'never'], [undefined, 'current']], drafts = async (it: ReturnType<typeof work>) => (await reviewsIn(it)).drafts;
+  assert.deepEqual(await drafts(plain(of('New words.', { listed: false }))), apart);
+  assert.deepEqual(await drafts(plain(of()).made('2026-12-30T00:00:00.000Z')), [...apart].reverse());
+  assert.deepEqual(await drafts(plain(work({ listed: true }))), [[undefined, 'current']]);
+  const two = plain(of()), other = join(two.root, '.sova/spec/drafts/other');
+  cpSync(two.dir, other, { recursive: true });
+  two.entries.push(...two.entries.slice(0, 2).map(e => e.data ? { ...e, data: { ...e.data as Row, draft: 'other' } } : e));
+  assert.deepEqual((await drafts(two)).filter(([draft]) => draft === undefined), [[undefined, 'current']]);
+  // A follow-up draft with no list of its own, in a chat that has one.
+  const follow = plain(of()), at = join(follow.root, '.sova/spec/drafts/follow');
+  cpSync(follow.dir, at, { recursive: true }); rmSync(join(at, 'agreed.md'));
+  rmSync(join(follow.dir, 'spec'), { recursive: true }); cpSync(join(follow.dir, 'base'), join(follow.dir, 'spec'), { recursive: true });
+  for (const e of follow.entries) if ((e.data as Row | undefined)?.draft) e.data = { ...e.data as Row, draft: 'follow' };
+  assert.deepEqual(await drafts(follow), [['follow', 'current']]);
+  const prose = join(at, 'spec/claims/app/cart.md'), written = readFileSync(prose, 'utf8');
+  writeFileSync(prose, written.replace('New words.', 'Old words.'));
+  const back = compareVersion(follow.root, 'follow', P)!;
+  follow.entries.push(follow.entries[0]!, { ...follow.entries[1]!, data: { ...follow.entries[1]!.data as Row, at: 9000, change: 'reverted', before: back.before, after: back.after, revision: back.revision } });
+  assert.deepEqual((await drafts(follow)).at(-1), [undefined, 'current'], 'put back');
+  follow.entries.splice(-2); rmSync(at, { recursive: true });
+  assert.deepEqual((await drafts(follow)).filter(([draft]) => !draft), [[undefined, 'current']], 'and gone');
 });

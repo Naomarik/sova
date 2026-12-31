@@ -4,7 +4,7 @@
 // here (docsPreview is a seam; previewOf is fed the draft tool's JSON as it prints it).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -113,6 +113,218 @@ test("the control: the same branch whose drafts wouldn't land reads Landing spec
     s.tick();
     await s.read();
     assert.equal(s.sent.length, 1, "once per head");
+  } finally {
+    r.resetReadiness();
+  }
+});
+
+/** A chat, its drafts and Sova's tries of them, as docs-preview.ts keeps those: one answer per text of the drafts, a try of
+    its own when asked `again`. `now`: what is wrong with the drafts as they stand; `broken`: a try begun now fails by itself. */
+function chatWithDrafts() {
+  const path = sessionFile(chain([worktrees("2026-10-26T00:00:00.000Z"), assistant("Done, committed.", "2026-10-26T00:05:00.000Z")]));
+  const file = join(agentDir, `rtl-chat-${++n}.json`), landing = fileLandingStore(() => file);
+  landing.setMark(SID, TREE, { branch: BRANCH, commit: HEAD, at: 1 });
+  const c = { now: [] as string[], broken: false, hold: false, sent: new Array<string>(), fails: 0, tries: 0, landing };
+  let answers = new Map<string, DocsPreview>(), held: (() => void)[] = [], last = readFileSync(path, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { id: string }).at(-1)!.id;
+  const seams = () => r.configureReadiness({
+    insights: { treeStatus: async () => status() }, git: fakeGit(), asksUser: () => undefined, now: () => 5_000_000, processStart: 0, landing,
+    drafts: () => ["alpha"], draftsHash: () => ({ hash: JSON.stringify(c.now), names: ["alpha"], each: {} }), served: async () => true, treeStamp: () => "still",
+    docsPreview: (_dir, _head, hash, done, again) => {
+      const known = answers.get(hash);
+      if (known && !again) return known;
+      c.tries++;
+      const answer: DocsPreview = { ...FITS, problems: c.broken ? ["Sova couldn't try the drafts"] : [...c.now] };
+      const finish = () => { answers.set(hash, answer); done(); };
+      c.hold ? held.push(finish) : setTimeout(finish, 1);
+      return "pending";
+    },
+    nudge: async (_p, text) => { if (c.fails-- > 0) throw new Error("the chat didn't start"); c.sent.push(text); },
+  });
+  seams();
+  return Object.assign(c, {
+    path,
+    /** One listing of the chat, and whatever that sets going by itself. */
+    async list(busy = false) { r.readinessOverlay({ ...summary(path), busy }); await settle(); await settle(); },
+    writes() { const entry = { ...assistant("Working.", "2026-10-26T00:06:00.000Z"), id: id(), parentId: last }; last = entry.id; appendFileSync(path, `${JSON.stringify(entry)}\n`); },
+    async answer() { c.hold = false; for (const go of held.splice(0)) go(); await settle(); await settle(); },
+    reads: () => { const x = r.readinessReading(path); return x.known ? x.value?.trees[0]?.landing?.state : undefined; },
+    /** Sova stops and starts: what it kept in memory is gone, the marks and the chat's file are not. */
+    restart() { r.resetReadiness(); answers = new Map(); held = []; seams(); },
+  });
+}
+const [ONE, TWO] = ["§x/one (draft alpha): no note", "§x/two (draft alpha): no note"];
+
+test("drafts that don't fit only during a turn: nothing is sent, then or later, and the chat can still be told of that commit", async () => {
+  const c = chatWithDrafts();
+  try {
+    c.now = [ONE];
+    c.writes();
+    await c.list(true);
+    assert.equal(c.reads(), "specs", "its row says so meanwhile");
+    c.now = [];
+    c.writes();
+    await c.list(true);
+    await c.list();
+    await c.list();
+    assert.deepEqual([c.sent, c.reads(), c.landing.nudgeDue(SID, TREE, HEAD)], [[], "ready", true]);
+  } finally {
+    r.resetReadiness();
+  }
+});
+
+test("drafts that still don't fit once the chat is idle: told exactly once, by the turn's end alone", async () => {
+  const c = chatWithDrafts();
+  try {
+    c.now = [ONE];
+    c.writes();
+    await c.list(true);
+    assert.equal(c.sent.length, 0);
+    await c.list();
+    assert.equal(c.sent.length, 1, "one listing, and nothing after it");
+    assert.ok(c.sent[0]!.includes(ONE));
+    c.writes();
+    await c.list(true);
+    await c.list();
+    assert.equal(c.sent.length, 1, "once per commit");
+  } finally {
+    r.resetReadiness();
+  }
+});
+
+test("an answer read during the turn is never sent after it: what goes out names what a try begun at idle found", async () => {
+  for (const now of [[], [TWO]]) {
+    const c = chatWithDrafts();
+    try {
+      // The drafts as they end up, whose try during the turn failed by itself: that answer is kept for this very text.
+      c.now = [...now];
+      c.broken = true;
+      c.writes();
+      await c.list(true);
+      assert.equal(c.reads(), "specs");
+      c.broken = false;
+      await c.list();
+      const want: readonly string[] = now;
+      assert.deepEqual(c.sent.map((t) => [t.includes("couldn't try"), t.includes(TWO)]), want.map(() => [false, true]));
+      assert.equal(c.reads(), want.length ? "specs" : "ready", "and its row follows the new answer");
+    } finally {
+      r.resetReadiness();
+    }
+  }
+});
+
+test("drafts changed while Sova tries them at idle: it waits for a try of what stands, and names nothing already fixed", async () => {
+  const c = chatWithDrafts();
+  try {
+    c.now = [ONE, TWO];
+    c.writes();
+    await c.list(true);
+    c.hold = true;
+    await c.list();
+    c.now = [TWO];
+    await c.answer();
+    assert.deepEqual(c.sent.map((t) => [t.includes(ONE), t.includes(TWO)]), [[false, true]]);
+  } finally {
+    r.resetReadiness();
+  }
+});
+
+test("a turn that begins while Sova tries the drafts: nothing is sent into it, and its end asks for itself, once", async () => {
+  // Seen working by a listing or not; its end listed before the first try answered, or after.
+  for (const seen of [true, false]) for (const early of [true, false]) {
+    const c = chatWithDrafts(), at = `seen ${seen}, early ${early}`;
+    try {
+      c.now = [ONE];
+      c.writes();
+      await c.list(true);
+      c.hold = true;
+      await c.list();
+      c.writes();
+      if (seen) await c.list(true);
+      if (!early) await c.answer();
+      assert.deepEqual([c.sent.length, c.landing.nudgeDue(SID, TREE, HEAD)], [0, true], at);
+      c.now = [ONE, TWO];
+      c.writes();
+      await c.list();
+      await c.answer();
+      assert.deepEqual(c.sent.map((t) => [t.includes(ONE), t.includes(TWO)]), [[true, true]], at);
+    } finally {
+      r.resetReadiness();
+    }
+  }
+});
+
+test("the chat read again for another reason while Sova tries its drafts: one request, not two", async () => {
+  const c = chatWithDrafts();
+  try {
+    c.now = [ONE];
+    c.writes();
+    await c.list(true);
+    c.hold = true;
+    await c.list();
+    r.rereadReadiness(c.path);
+    await settle();
+    await c.answer();
+    assert.equal(c.sent.length, 1);
+  } finally {
+    r.resetReadiness();
+  }
+});
+
+test("a turn that ends while an older try still runs, its drafts unchanged: the chat is still told, once", async () => {
+  const c = chatWithDrafts();
+  try {
+    c.now = [ONE];
+    c.writes();
+    await c.list(true);
+    c.hold = true;
+    await c.list();
+    c.writes();
+    await c.list(true);
+    c.writes();
+    await c.list();
+    await c.list();
+    await c.answer();
+    assert.equal(c.sent.length, 1, "no listing follows");
+  } finally {
+    r.resetReadiness();
+  }
+});
+
+test("a chat whose turn ended while Sova was down, or whose request was still being tried when it stopped, is told by the first listing", async () => {
+  for (const trying of [false, true]) {
+    const c = chatWithDrafts();
+    try {
+      c.now = [ONE];
+      c.writes();
+      await c.list(true);
+      if (trying) {
+        c.hold = true;
+        await c.list();
+      }
+      assert.deepEqual(c.sent, []);
+      c.hold = false;
+      c.restart();
+      await c.list();
+      assert.equal(c.sent.length, 1);
+      c.restart();
+      await c.list();
+      assert.equal(c.sent.length, 1, "told before the restart, never again");
+    } finally {
+      r.resetReadiness();
+    }
+  }
+});
+
+test("a request that couldn't be sent doesn't count as told: the next reading sends it", async () => {
+  const c = chatWithDrafts();
+  try {
+    c.now = [ONE];
+    c.fails = 1;
+    await c.list();
+    assert.deepEqual([c.sent, c.landing.nudgeDue(SID, TREE, HEAD)], [[], true]);
+    c.writes();
+    await c.list();
+    assert.deepEqual([c.sent.length, c.landing.nudgeDue(SID, TREE, HEAD)], [1, false]);
   } finally {
     r.resetReadiness();
   }

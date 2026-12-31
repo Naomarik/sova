@@ -38,7 +38,7 @@ const team: Partial<SpecWork> = { division: { state: "present", at: at("14:24") 
   { key: "r-Docs builder", name: "Docs builder", promises: [], empty: true },
 ] };
 const check: Partial<SpecWork> = { check: { state: "present", at: at("16:30") } };
-const question = (n: number, name: string, state: SpecDifference["state"] = "open", over: Partial<SpecDifference> = {}): SpecDifference => ({ q: `q${n}`, id: idOf(name), row: `g-${name}`, state, ...over });
+const question = (n: number, name: string, state: SpecDifference["state"] = "open", over: Partial<SpecDifference> = {}): SpecDifference => ({ q: `q${n}`, id: idOf(name), row: `g-${name}`, state, ...(state !== "open" && { at: at("16:50") }), ...over });
 const card = (questions: SpecDifference[], phase: "open" | "implementing" | "done" = "open"): Partial<SpecWork> => ({ differences: { card: "al_2", phase, jump: { rowId: ROWS.card }, questions } });
 const three = (...states: SpecDifference["state"][]) => ["expiry-warning", "quiet-hours", "expiring-first"].map((name, i) => question(i + 1, name, states[i] ?? "open"));
 
@@ -50,6 +50,20 @@ const tree = (over: Partial<SessionWorktreeInfo>): Partial<SessionWorktreeInfo> 
 const progress = tree({ readiness: { state: "in-progress", at: 0 } as never }), landedTree = tree({ status: "merged", merge: { target: "main", sha: "9c41e07b2", how: "detected", at: Date.parse(at("18:12")) },
   queue: { id: "mq_1", state: "landed", commit: "3f2a9c1", notes: [], landed: { sha: "9c41e07b2", at: at("18:12") } } as never });
 const landed = { landing: "landed" } as const;
+/** This draft's own first landing, which its step, the optional ones and what is left open go by. */
+const landedAt = (clock: string, approved: string): Partial<SpecWork> => ({ landed: { target: "main", commit: "9c41e07", at: at(clock), approvedAt: at(approved) } });
+const official = landedAt("18:12", "18:10");
+/** Three answers: the first and the last kept as built, the second one to be changed, and how far that got. */
+const FIXED = { fixedAt: at("17:20"), worker: "Alerts builder" }, MATCHES = { step: "matches", at: at("17:40"), ...FIXED, checker: "Second checker", report: "after" } as const;
+const changed = (fix?: SpecDifference["fix"], over: Partial<SpecDifference> = {}) => [question(1, "expiry-warning", "answered", { on: true }), question(2, "quiet-hours", "answered", fix ? { fix, ...over } : { on: true }), question(3, "expiring-first", "answered", { on: true })];
+const ready = tree({ readiness: { state: "ready", at: 0, landing: { state: "ready", commit: "3f2a9c1" }, mark: { commit: "3f2a9c1", at: 0 } } as never });
+/** A commit newer than the mark: the row reads Not marked done. */
+const unmarked = tree({ readiness: { state: "ready", at: 0, notReady: "its chat hasn't marked it done" } as never });
+const three3 = mark("checked; 3 differences not settled", 3);
+const sinceMark = (questions: SpecDifference[]) => { const c = card(questions); return { differences: { ...c.differences!, sinceMark: true as const } }; };
+/** One block with this card. */
+const settling = (differences: Partial<SpecWork>, marked: Partial<SessionSpecGroup>, over: { landed?: Partial<SpecWork>; tree?: Partial<SessionWorktreeInfo>; group?: Partial<SessionSpecGroup>; rows?: (name: string) => Partial<SpecDraftStatus> } = {}): State =>
+  ({ view: view([group(rowsOf(n => ({ ...reported(n), ...(over.landed && landed), ...over.rows?.(n) })), [work({ ...team, ...check, ...differences, ...over.landed })], { ...marked, ...over.group })]), trees: [over.tree ?? (over.landed ? landedTree : ready)] });
 const read = (n: number): SessionSpecRow[] => Array.from({ length: n }, (_, i) => ({ key: `read-${i}`, id: `§pantry.items/part-${i}`, title: `How items are kept, part ${i + 1}`, projectId: "p1", read: "read", drafts: [] }));
 
 const needs: SpecNeed[] = [
@@ -73,13 +87,14 @@ export const STATES = {
   // What wasn't checked, as long as a real chat writes it: 230 characters.
   "marked-long": { view: view([group(rowsOf(reported), [work({ ...team, ...check })], mark("Not tapped by hand on a real phone, only in a phone-sized window; the weekly summary with no item in it; a pantry shared by two people who both change the same item; the first alert after the clocks go back; and Firefox and Safari"))]), trees: [tree({ readiness: { state: "ready", at: 0, landing: { state: "ready", commit: "3f2a9c1" }, mark: { commit: "3f2a9c1", at: 0 } } as never })] },
   "align-off": { view: view([group(rowsOf(reported), [work({ ...team, ...check, reply: { rowId: ROWS.after } })])], { align: "off" }), trees: [progress] },
-  "align-off-landed": { view: view([group(rowsOf(n => ({ ...reported(n), ...landed })), [work({ ...team, ...check })], mark("checked; 3 differences not settled", 3))], { align: "off" }), trees: [landedTree] },
+  "align-off-landed": { view: view([group(rowsOf(n => ({ ...reported(n), ...landed })), [work({ ...team, ...check, reply: { rowId: ROWS.after }, ...official })], three3)], { align: "off" }), trees: [landedTree] },
+  "align-off-marked": { view: view([group(rowsOf(reported), [work({ ...team, ...check, reply: { rowId: ROWS.after } })], three3)], { align: "off" }), trees: [ready] },
   "review-off": { view: view([group(rowsOf(reported), [work(team)])], { endReview: "off" }), trees: [progress] },
-  landed: { view: view([group(rowsOf(n => ({ ...reported(n), ...landed })), [work({ ...team, ...check, ...card(three("answered", "open", "open").map(q => (q.state === "open" ? { ...q, unsettled: true } : q))) })], mark("the phone's own notification sound"))]), trees: [landedTree] },
-  kept: { view: view([group(rowsOf(() => landed), [work({ source: "kept", keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, ...card(three("answered", "answered", "dropped"), "done") })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
+  landed: { view: view([group(rowsOf(n => ({ ...reported(n), ...landed })), [work({ ...team, ...check, ...card(three("answered", "open", "open").map(q => (q.state === "open" ? { ...q, unsettled: true } : q))), ...official })], mark("the phone's own notification sound"))]), trees: [landedTree] },
+  kept: { view: view([group(rowsOf(() => landed), [work({ source: "kept", keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, ...card(three("answered", "answered", "dropped"), "done"), ...official })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
     trees: [tree({ exists: false, gone: "merged" })] },
   // Past 500 promises a kept copy leaves some out, and it holds no wording.
-  "kept-more": { view: view([group([...rowsOf(() => landed), { ...row("mail-setting", { change: "rewritten", ...landed }), title: "Where the mail setting was" }], [work({ source: "kept", promisesNotKept: 12, keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, ...card(three("answered", "answered", "dropped"), "done") })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
+  "kept-more": { view: view([group([...rowsOf(() => landed), { ...row("mail-setting", { change: "rewritten", ...landed }), title: "Where the mail setting was" }], [work({ source: "kept", promisesNotKept: 12, keptAt: at("17:05"), agreed: { state: "ok", lines: 5, replaced: 1, cut: true }, firstWording: { state: "not-kept" }, division: { state: "not-kept" }, reportsNotKept: 2, check: { state: "not-kept" }, ...card(three("answered", "answered", "dropped"), "done"), ...official })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
     trees: [tree({ exists: false, gone: "merged" })] },
   unread: { view: view([group(rowsOf(n => ({ ...reported(n), first: "unknown" })), [work({ firstWording: { state: "unreadable", why: "it holds no file" }, division: { state: "unreadable", why: "it isn't text" }, check: { state: "unreadable", why: "it is 301 KB", tooLong: true },
     reports: [{ key: "r-Alerts builder", name: "Alerts builder", promises: [], unreadable: { why: "it is a link" } }], reportsUnread: { why: "there are 61, and only the first 50 are read" } })])]), trees: [progress] },
@@ -95,6 +110,24 @@ export const STATES = {
   long: { view: view([group([{ ...row("how-it-warns", { change: "rewritten", first: "reworded", reports: [...["Alerts builder", "List builder", "Docs builder", "Mail builder", "Phone builder", "Second checker"].map(name => ({ report: `r-${name}`, name, met: "yes" as const }))] }), title: "How a warning is chosen, and what it says" },
     { ...row("every-word", { change: "rewritten" }), title: "Every word of the `alerts` screen" }, { ...row("put-back", { change: "reverted", first: "removed" }), title: "A list by post" }, ...rowsOf(() => ({})), ...Array.from({ length: 24 }, (_, i): SessionSpecRow => ({ key: `u${i}`, id: `§pantry.items/unrecorded-${i}`, title: `Shelf ${i + 1} keeps its own order`, projectId: "p1", drafts: [{ draft: "alerts", change: i % 3 ? "rewritten" : "added", status: "pending", landing: "unknown", check: "never" }] }))],
     [work({ ...team, ...check, reports: ["Alerts builder", "List builder", "Docs builder", "Mail builder", "Phone builder", "Second checker"].map(name => ({ key: `r-${name}`, name, promises: [idOf("how-it-warns")], at: at("15:10") })) })])]), trees: [progress] },
+  // The differences come after the mark (§app.subagents-pane/spec-tab-work): the optional pair in front of Landed or after it.
+  "just-marked": settling(card(three().map(q => ({ ...q, unsettled: true }))), three3),
+  // As a real chat leaves it: each of them reviewed too, and the review says that it differs.
+  "just-marked-reviewed": settling(card(three().map(q => ({ ...q, unsettled: true }))), three3, { rows: n => (n === "expiry-warning" || n === "quiet-hours" || n === "expiring-first" ? { check: "current", outcome: "disagreement", optional: true } : { check: "current", outcome: "updated" }) }),
+  "being-changed": settling(sinceMark(changed({ step: "sent", at: at("17:10"), worker: "Alerts builder" }, { unsettled: true })), three3),
+  "not-checked-again": settling(sinceMark(changed({ step: "fixed", at: at("17:20"), ...FIXED }, { unsettled: true })), three3, { tree: unmarked }),
+  changed: settling(card(changed(MATCHES)), mark()),
+  "changed-landed": settling(card(changed(MATCHES)), mark(), { landed: official }),
+  "landed-changed": settling(card(changed(MATCHES)), mark(), { landed: landedAt("17:00", "16:55") }),
+  "still-differs": settling(sinceMark([...changed({ ...MATCHES, step: "differs", over: true }), question(4, "quiet-hours", "open", { unsettled: true })]), three3, { tree: unmarked }),
+  "landed-newer": settling(sinceMark(changed({ step: "fixed", at: at("17:20"), ...FIXED }, { unsettled: true })), three3, { landed: landedAt("17:08", "17:06"), tree: unmarked }),
+  "said-checked": settling(card(changed({ ...MATCHES, report: "before" })), mark()),
+  "all-accepted": settling(card(changed()), mark()),
+  "history-unread": settling(card(changed()), mark(), { group: { landingUnread: true } }),
+  "landed-no-mark": settling(card(three().map(q => ({ ...q, unsettled: true }))), {}, { landed: official }),
+  // A later draft in a folder and on a branch that were used before.
+  "earlier-mark": { view: view([group(rowsOf(), [work({ earlierMark: true, owed: true })], mark())]), trees: [tree({ readiness: { state: "in-progress", at: 0 } as never })] },
+  "card-taken-over": { view: view([group(rowsOf(), [work({ owed: true, made: at("18:00"), differences: { card: "al_2", phase: "open", earlier: true, jump: { rowId: ROWS.card }, questions: [question(1, "expiry-warning", "answered", { on: true }), question(2, "quiet-hours", "answered", { fix: MATCHES })] } })])]), trees: [progress] },
 } satisfies Record<string, State>;
 export type StateName = keyof typeof STATES;
 
@@ -199,9 +232,10 @@ export function detailOf(view: View, key: string): SessionSpecDetail {
 
 /* ---- The chat ---- */
 
-const CHAT_ID = "019f9999-0000-7000-8000-00000000c4a7";
-/** A saved chat with every place a button goes to, and a project to say it in. Its list is a real file, for the server's own answer. */
-export function writeChat(dirs: { agentDir: string; work: string }): { path: string; root: string; draft: string } {
+const CHAT_ID = "019f9999-0000-7000-8000-00000000c4a7", ANSWERED_ID = "019f9999-0000-7000-8000-00000000c4a8";
+/** A saved chat with every place a button goes to, and a project to say it in. Its list is a real file, for the server's own answer.
+ * `answered`: a second chat, with an ordinary alignment and a card of differences, every question of both decided and neither begun. */
+export function writeChat(dirs: { agentDir: string; work: string }): { path: string; root: string; draft: string; answered: string } {
   const root = join(dirs.work, "pantry"), draft = join(root, ".sova/spec/drafts/alerts");
   const claims = `# §pantry/alerts — Alerts\n\n## ${idOf("quiet-hours")} — ${TITLES["quiet-hours"]}\n\nNothing buzzes between 22 and 7.\n`;
   const record = JSON.stringify({ [idOf("quiet-hours")]: { kind: "behavior", code: ["alerts.ts"] } });
@@ -228,24 +262,30 @@ export function writeChat(dirs: { agentDir: string; work: string }): { path: str
     { id: ROWS.after, message: { role: "assistant", content: text("The check is back. Three places differ from what you agreed.") } },
     ...filler(3),
   ];
-  let parent: string | null = null;
-  const lines = [JSON.stringify({ type: "session", version: 3, id: CHAT_ID, timestamp: at("14:00"), cwd: root })];
-  entries.forEach((e, i) => {
-    lines.push(JSON.stringify({ type: "message", ...e, parentId: parent, timestamp: new Date(Date.parse(at("14:01")) + i * 60_000).toISOString() }));
-    parent = e.id as string;
-  });
-  const path = join(dirs.agentDir, "sessions", "pantry", `2026-12-14T14-00-00-000Z_${CHAT_ID}.jsonl`);
-  write(path, lines.join("\n") + "\n");
-  // Written long ago: a file that just changed may be another program's, and its chat is read-only.
-  utimesSync(path, new Date(at("18:00")), new Date(at("18:00")));
-  return { path, root, draft };
+  const decided = (d: typeof doc | typeof plain) => ({ ...d, questions: d.questions.map((q, i) => ({ ...q, decision: { id: `dec-${d.id}-${i}`, text: q.options[0]!.label, ask: q.ask, chosenOption: q.options[0]!.label, basis: "stated", by: "user", recordedBy: "chat", at: at("16:50") } })) });
+  const file = (id: string, all: Record<string, unknown>[]) => {
+    let parent: string | null = null;
+    const lines = [JSON.stringify({ type: "session", version: 3, id, timestamp: at("14:00"), cwd: root })];
+    all.forEach((e, i) => {
+      lines.push(JSON.stringify({ type: "message", ...e, parentId: parent, timestamp: new Date(Date.parse(at("14:01")) + i * 60_000).toISOString() }));
+      parent = e.id as string;
+    });
+    const path = join(dirs.agentDir, "sessions", "pantry", `2026-12-14T14-00-00-000Z_${id}.jsonl`);
+    write(path, lines.join("\n") + "\n");
+    // Written long ago: a file that just changed may be another program's, and its chat is read-only.
+    utimesSync(path, new Date(at("18:00")), new Date(at("18:00")));
+    return path;
+  };
+  const path = file(CHAT_ID, entries), alignOn = { id: "ab000000", type: "custom", customType: "mode", data: { version: 1, active: { version: 1, mode: "normal", strict: false, minorModes: ["align", "spec"] } } };
+  const answered = file(ANSWERED_ID, [alignOn, entries[0]!, ...align("ab000001", decided(plain)), ...align(ROWS.card, decided(doc)), { id: ROWS.after, message: { role: "assistant", content: text("Your answers are on the card.") } }]);
+  return { path, root, draft, answered };
 }
 
 /* ---- The page ---- */
 
 export interface Shown extends Opened { say(state: State): void; parts: string[] }
 /** Registers the server and Chrome for the calling test file. `show`: the Spec tab of the chat, answering with a state;
-    `say` changes the answer for the next read. */
+    `say` changes the answer for the next read; `path`: another chat than the written one (`chat.answered`). */
 export function workHarness() {
   const chat = {} as ReturnType<typeof writeChat>;
   const h = specHarness({ async write({ agentDir, work }) {
@@ -258,12 +298,12 @@ export function workHarness() {
     await o.page.unrouteAll({ behavior: "ignoreErrors" });
     await close(o);
   };
-  async function show(name: StateName, width = 1440): Promise<Shown> {
+  async function show(name: StateName, width = 1440, path = chat.path): Promise<Shown> {
     let now: State = STATES[name];
     const parts: string[] = [];
     // A read answers what stood when the page asked, however late it comes: what is said after that takes another read.
     const asked = new WeakMap<Request, State>();
-    const o = await h.open(width, { path: chat.path, setup: async page => {
+    const o = await h.open(width, { path, setup: async page => {
       page.on("request", request => void asked.set(request, now));
       await page.route(u => u.pathname === "/api/sessions/spec", route => {
         const ask = new URL(route.request().url()).searchParams, { view } = asked.get(route.request()) ?? now;
@@ -276,7 +316,7 @@ export function workHarness() {
       });
       await page.route(u => u.pathname === "/api/sessions", async route => {
         const rows = await (await route.fetch()).json();
-        return route.fulfill({ json: Array.isArray(rows) ? rows.map(r => (r.path === chat.path ? { ...r, busy: !!now.busy } : r)) : rows });
+        return route.fulfill({ json: Array.isArray(rows) ? rows.map(r => (r.path === path ? { ...r, busy: !!now.busy } : r)) : rows });
       });
     } });
     await h.openSpec(o);

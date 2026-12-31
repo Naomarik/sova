@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { ALIGN_FILE_MAX_BYTES, readAlignFile } from "./align-file.ts";
-import { alignSpecAgreeText, readAlignArgs } from "./align-tool.ts";
+import { alignGuideText } from "./align-slim.ts";
+import { alignSpecAgreeText, readAlignArgs, registerAlignTool } from "./align-tool.ts";
 import {
 	ALIGN_ENTRY_TYPE,
 	ALIGN_OP_FIELDS,
@@ -221,6 +222,7 @@ test("ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call ap
 		drop_question: { q: "q1", reason: "x" },
 		drop_alignment: { reason: "x" },
 		status: { to: "done" },
+		fix: { q: "q1", step: "sent" },
 		exempt: { reason: "x" },
 		change_request: {},
 		get: {},
@@ -229,7 +231,7 @@ test("ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call ap
 	files["/plans/plan.json"] = JSON.stringify({ title: "t", summary: "s" });
 	// A start where each op applies: q1 decided (reopen), q2 open, everything else open.
 	const start = run([{ ops: [CREATE] }, { ops: [{ op: "decide", q: "q1", decision: "yes" }] }]).docs;
-	const startFor = (op: AlignOpName) => (op === "reopen" ? start : op === "status" ? run([{ ops: [{ op: "accept_all" }] }], start).docs : op === "decide" || op === "accept" || op === "edit_question" || op === "drop_question" ? run([{ ops: [{ op: "reopen", q: "q1" }] }], start).docs : start);
+	const startFor = (op: AlignOpName) => (op === "fix" ? run([{ ops: [DIFF_CARD, { op: "decide", q: "q1", decision: "yes" }] }]).docs : op === "reopen" ? start : op === "status" ? run([{ ops: [{ op: "accept_all" }] }], start).docs : op === "decide" || op === "accept" || op === "edit_question" || op === "drop_question" ? run([{ ops: [{ op: "reopen", q: "q1" }] }], start).docs : start);
 	for (const op of ALIGN_OPS) {
 		const docs = op === "create" || op === "import" || op === "exempt" || op === "change_request" ? [] : startFor(op);
 		applyAlignCall(docs, { ops: [{ op, ...minimal[op] }] }, env);
@@ -299,6 +301,273 @@ test("a card of differences: refused under its title without the mark, and with 
 	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "edit_question", q: "q1", spec: "" }] }, env), /al_1: q1 "Sort order" names no promise/);
 	run([{ ops: [{ op: "drop_question", q: "q1", reason: "fixed" }, { op: "edit_question", q: "q1", spec: "" }] }], docs);
 	for (const differences of ["", "Saved Views", "../saved-views", 5]) throwsAlign(() => applyAlignCall([], { ops: [{ ...DIFF_CARD, differences }] }, env), /differences must be/, String(differences));
+});
+
+/** A card of differences with q1 answered and q2 open. */
+const answeredCard = () => run([{ ops: [DIFF_CARD] }, { ops: [{ op: "decide", q: "q1", decision: "Change it", basis: "stated" }] }]).docs;
+const FIX = (step: string, worker?: string, q = "q1") => ({ op: "fix", q, step, ...(worker === undefined ? {} : { worker }) });
+/** A saved result read back, as a reopened chat does. */
+const reread = (details: AlignDetails) => foldAlignments([{ type: "message", message: { role: "toolResult", toolName: "align", isError: false, details: JSON.parse(JSON.stringify(details)) } }]).docs;
+
+/** What holds promises and decisions still while a landing waits: the approval covers them as they stood. */
+const LANDING = /While this branch's landing is queued or checking, change no promise and record no decision: fix, and write both once it has landed\.$/;
+
+test("fix: each step of a change is kept on its question, read back the same, shown by get, and says what comes next", () => {
+	let docs = answeredCard();
+	const decision = docs[0]!.questions[0]!.decision!.id!;
+	const at = (n: number) => `2026-09-28T1${n}:00:00.000Z`;
+	const step = (n: number, op: Record<string, unknown>) => {
+		const out = applyAlignCall(docs, { ops: [op] }, { ...env, now: at(n) });
+		assert.deepEqual(out.details.changes, [{ kind: "edited", ids: ["q1"] }], "an ordinary edit to every reader of changes");
+		docs = reread(out.details);
+		return { text: out.text, fix: docs[0]!.questions[0]!.fix, get: toMarkdown(docs[0]!) };
+	};
+	const sent = step(1, FIX("sent", "Ann"));
+	assert.deepEqual(sent.fix, { decision, step: "sent", at: at(1), worker: "Ann" });
+	assert.match(sent.get, /Change: sent back to Ann, 2026-09-28T11/);
+	const fixed = step(2, FIX("fixed", " Ann  B "));
+	assert.deepEqual(fixed.fix, { decision, step: "fixed", at: at(2), worker: "Ann B", fixedAt: at(2) });
+	assert.match(fixed.text, /someone other than Ann B check it again and update reports\/check\.md, then, in a later call/);
+	assert.match(fixed.text, LANDING);
+	assert.match(fixed.get, /Change: fixed by Ann B, 2026-09-28T12:00:00\.000Z; not checked again yet/);
+	const differs = step(3, FIX("differs", "Cy"));
+	assert.deepEqual(differs.fix, { decision, step: "differs", at: at(3), worker: "Ann B", fixedAt: at(2), checker: "Cy" });
+	assert.match(differs.text, /q1 still differs\..*In a later call, ask it as a new question on this card \(add \{questions\}/);
+	assert.match(differs.get, /checked again by Cy, 2026-09-28T13:00:00\.000Z: it still differs/);
+	assert.deepEqual(step(4, FIX("sent")).fix, { decision, step: "sent", at: at(4) }, "a new round starts clean, with nobody named");
+	step(5, FIX("fixed", "Ann"));
+	const matches = step(6, FIX("matches", "Cy"));
+	assert.match(matches.text, /q1 matches\. Once no landing of this branch is queued or checking, its promise says what was agreed, with the decision \(get on this card has its record\); then mark done again\.$/);
+	assert.deepEqual(matches.fix, { decision, step: "matches", at: at(6), worker: "Ann", fixedAt: at(5), checker: "Cy" });
+	assert.match(matches.get, /: it matches/);
+	// A finished card still takes it, without opening again.
+	docs = run([{ ops: [{ op: "accept_all" }, { op: "status", to: "done" }] }], docs).docs;
+	docs = reread(applyAlignCall(docs, { doc: "al_1", ops: [FIX("sent", "Di", "q2")] }, env).details);
+	assert.equal(docs[0]!.phase, "done");
+	assert.equal(docs[0]!.questions[1]!.fix!.worker, "Di");
+	assert.equal(docs[0]!.questions[0]!.fix!.step, "matches", "each question keeps its own");
+});
+
+test("fix: refused where it would record what the card can't know, and nothing is kept", () => {
+	const card = answeredCard();
+	const fixed = run([{ ops: [FIX("fixed", "Ann")] }], card).docs;
+	const sent = run([{ ops: [FIX("sent", "Ann")] }], card).docs;
+	const legacy = structuredClone(card);
+	legacy[0]!.questions[0]!.decision = { text: "Change it", by: "user", at: NOW };
+	const plain = run([{ ops: [CREATE, { op: "decide", q: "q1", decision: "yes" }] }]).docs;
+	const cases: [string, readonly AlignDocument[], unknown[], RegExp][] = [
+		["an ordinary alignment", plain, [FIX("sent")], /al_1 is not a card of differences/],
+		["an ordinary alignment that is done", run([{ ops: [{ op: "accept_all" }, { op: "status", to: "done" }] }], plain).docs, [FIX("sent")], /not a card of differences/],
+		["an open question", card, [FIX("sent", "Ann", "q2")], /q2 is open; decide it first/],
+		["a dropped question", run([{ ops: [{ op: "drop_question", q: "q1", reason: "r" }] }], card).docs, [FIX("sent")], /q1 is dropped; reopen it and decide it first/],
+		["an answer without an id", legacy, [FIX("sent")], /q1 has an answer from before answers had ids; reopen it and decide it first/],
+		["another step", card, [FIX("done", "Ann")], /step must be one of sent, fixed, matches, differs/],
+		["fixed by nobody", card, [FIX("fixed")], /worker is required with step fixed: who fixed it/],
+		["matches by nobody", fixed, [FIX("matches")], /worker is required with step matches: who checked it again/],
+		["differs by nobody", fixed, [FIX("differs")], /worker is required with step differs/],
+		["a name too long", card, [FIX("fixed", "x".repeat(81))], /at most 80 characters/],
+		["a worker's id", card, [FIX("fixed", "ag_12")], /no id, path or other private detail/],
+		["a home path", card, [FIX("sent", "Ann in /home/ann/x")], /no id, path or other private detail/],
+		["checked before a fix", card, [FIX("matches", "Cy")], /newest step before this call isn't fixed/],
+		["checked while it is being made", sent, [FIX("differs", "Cy")], /newest step before this call isn't fixed/],
+		["checked twice", run([{ ops: [FIX("matches", "Cy")] }], fixed).docs, [FIX("differs", "Cy")], /newest step before this call isn't fixed/],
+		["fixed and checked in one call", card, [FIX("fixed", "Ann"), FIX("matches", "Cy")], /in a later call/],
+		["fixed again and checked in one call", fixed, [FIX("fixed", "Bo"), FIX("matches", "Cy")], /in a later call/],
+		["checked by the fixer", fixed, [FIX("matches", "Ann")], /Ann fixed q1: someone other than the fixer/],
+		["checked by the fixer, in another case", fixed, [FIX("differs", " aNN ")], /someone other than the fixer/],
+	];
+	for (const [what, docs, ops, message] of cases) {
+		const before = JSON.stringify(docs);
+		throwsAlign(() => applyAlignCall(docs, { doc: "al_1", ops }, env), message, what);
+		assert.equal(JSON.stringify(docs), before, what);
+	}
+	run([{ ops: [FIX("fixed", "x".repeat(80))] }], card);
+});
+
+test("fix: it belongs to one answer, and a broken one reads as none", () => {
+	const fixed = run([{ ops: [FIX("fixed", "Ann")] }], answeredCard()).docs;
+	for (const ops of [[{ op: "reopen", q: "q1" }], [{ op: "reopen", q: "q1" }, { op: "decide", q: "q1", decision: "Accept it" }], [{ op: "drop_question", q: "q1", reason: "r" }]])
+		assert.ok(!("fix" in run([{ ops }], fixed).docs[0]!.questions[0]!), JSON.stringify(ops));
+	const doc = fixed[0]!, fix = doc.questions[0]!.fix!;
+	const read = (v: unknown) => normalizeAlignDocument({ ...doc, questions: [{ ...doc.questions[0]!, fix: v }, doc.questions[1]!] })!.questions[0]!;
+	assert.deepEqual(read(fix).fix, fix);
+	for (const v of [null, "fixed", {}, { ...fix, decision: "dec_other" }, { ...fix, step: "done" }, { ...fix, at: 1 }, { ...fix, worker: undefined }, { ...fix, worker: "" }, { ...fix, fixedAt: undefined }, { ...fix, step: "matches" }]) {
+		const q = read(v);
+		assert.ok(!("fix" in q), JSON.stringify(v));
+		assert.equal(q.decision!.text, "Change it", "the answer stands");
+	}
+});
+
+test("an answer on a card of differences says whether to act on it yet; an ordinary alignment's says nothing", () => {
+	const answer = (docs: readonly AlignDocument[], ops: unknown[]) => applyAlignCall(docs, { ops }, env).text;
+	const card = run([{ ops: [DIFF_CARD] }]).docs;
+	assert.match(answer(card, [{ op: "accept", qs: ["q1"] }]), /q2 on this card of differences still has no answer: change no promise and send no fix until every question is answered, or the user says to go ahead with what they answered: then set status implementing first\.$/);
+	assert.match(answer(answeredCard(), [{ op: "decide", q: "q2", decision: "Accept" }]), /Every difference on this card is answered: act on the answers now.*step: "sent"/);
+	assert.match(answer(answeredCard(), [{ op: "decide", q: "q2", decision: "Accept" }]), LANDING, "this is what the chat reads last");
+	// A follow-up that took the first draft's name again would take its place in the Spec tab. The tool knows of no landing, so it says when.
+	const ANEW = /Once this branch has landed and its folder is gone, do this on a new branch with a new name, in a draft with another name than "saved-views"\. While/, all = [{ op: "decide", q: "q2", decision: "Accept" }];
+	assert.match(answer(answeredCard(), all), ANEW);
+	const elsewhere = run([{ ops: [{ ...DIFF_CARD, differences: "boat-rules" }, { op: "accept_all" }] }]).last.text;
+	assert.match(elsewhere, /another name than "boat-rules"/, "the card's own draft");
+	assert.match(answer(answeredCard(), [{ op: "status", to: "implementing" }]), ANEW, "gone ahead with some left open");
+	assert.doesNotMatch(answer(card, [{ op: "accept", qs: ["q1"] }]), /has landed|new branch/, "half answered");
+	assert.doesNotMatch(answer(run([{ ops: [CREATE] }]).docs, [{ op: "accept_all" }, { op: "status", to: "implementing" }]), /has landed|new branch/, "an ordinary alignment");
+	// A drop that leaves nothing open finishes the card, when an answer is left to act on.
+	assert.match(answer(answeredCard(), [{ op: "drop_question", q: "q2", reason: "r" }]), /Every difference on this card is answered: act on the answers now/);
+	assert.doesNotMatch(answer(card, [{ op: "drop_question", q: "q1", reason: "r" }]), /difference/);
+	assert.doesNotMatch(answer(card, [{ op: "drop_question", q: "q1", reason: "r" }, { op: "drop_question", q: "q2", reason: "r" }]), /act on/, "nothing was answered");
+	assert.doesNotMatch(answer(answeredCard(), [{ op: "edit_doc", summary: "s" }]), /difference on this card|card of differences still/);
+	assert.doesNotMatch(answer(run([{ ops: [CREATE] }]).docs, [{ op: "accept_all" }]), /difference/);
+});
+
+test("the user goes ahead with what they answered: a card of differences may be implementing with questions open, and still takes answers", () => {
+	const three = { ...DIFF_CARD, questions: [...DIFF_CARD.questions, DIFFQ("Third")] };
+	const GO = { op: "status", to: "implementing" };
+	const none = run([{ ops: [three] }]).docs;
+	assert.match(alignGuideText({ review: false, visual: false }, "status"), /never while a question is open .*, except on a card of differences, for the answers the user goes ahead with;/, "the tool's own rule allows it");
+	throwsAlign(() => applyAlignCall(none, { ops: [GO] }, env), /no question on al_1 is answered: there is nothing to go ahead with/);
+	const one = run([{ ops: [{ op: "decide", q: "q1", decision: "yes", basis: "stated" }] }], none).docs;
+	const first = run([{ ops: [GO] }], one);
+	assert.equal(first.last.details.doc!.phase, "implementing");
+	assert.match(first.last.text, /The user goes ahead with what they answered: act on those answers now \(AGREED\.md section 4\)\. q2, q3 stay open, and what their promises say stays as marked\./);
+	assert.match(first.last.text, LANDING);
+	assert.doesNotMatch(first.last.text, /Every difference/);
+	// Read back, the open ones are open: answered as before, and a half-answered card says to wait again.
+	const later = run([{ ops: [{ op: "accept", qs: ["q2"] }] }], reread(first.last.details));
+	assert.deepEqual([later.last.details.doc!.phase, later.last.details.doc!.questions[1]!.decision!.text], ["implementing", "yes"]);
+	assert.match(later.last.text, /q3 on this card of differences still has no answer: change no promise/);
+	assert.match(run([{ ops: [GO] }], later.docs).last.text, /act on those answers now.* q3 stays open, and what its promise says stays as marked/, "a second go-ahead");
+	throwsAlign(() => applyAlignCall(later.docs, { ops: [{ op: "status", to: "done" }] }, env), /still has 1 open question \(q3\)/, "done needs them all");
+	// The card's Go With Recommendations on one that is implementing already: accept_all, then the go-ahead.
+	const rest = run([{ ops: [{ op: "accept_all" }, GO] }], later.docs);
+	assert.match(rest.last.text, /Every difference on this card is answered/);
+	run([{ ops: [{ op: "status", to: "done" }] }], rest.docs);
+	// The hidden note never says to set done while it has open questions.
+	assert.doesNotMatch(alignStateNote(first.docs)!, /set status done/);
+	assert.match(alignStateNote(rest.docs)!, /set status done/);
+	// An ordinary alignment as before.
+	const plain = run([{ ops: [CREATE] }, { ops: [{ op: "accept", qs: ["q1"] }] }]).docs;
+	throwsAlign(() => applyAlignCall(plain, { ops: [GO] }, env), /still has 2 open questions/);
+	const going = run([{ ops: [{ op: "accept_all" }, GO] }], plain).docs;
+	throwsAlign(() => applyAlignCall(going, { ops: [GO] }, env), /al_1 is already implementing/);
+	assert.match(alignStateNote(run([{ ops: [{ op: "add", questions: [Q("Late")] }] }], going).docs)!, /set status done/);
+});
+
+test("a worker fixing one difference is handed the card with its open questions as not decided, never as work to do", () => {
+	const going = run([{ ops: [{ op: "status", to: "implementing" }] }], answeredCard()).docs;
+	const worker = workerCardText(going)!, coordinator = coordinatorCardText(going)!;
+	assert.match(worker, /Decided with the user:\n- q1 Sort order: Change it\nOpen \(not decided, never work to do\):\n- q2 Empty page: open \(not decided\)/);
+	assert.match(coordinator, /### Decided\n- q1 Sort order\. Decided: Change it[\s\S]*### Open \(not decided, never work to do\)\n- q2 Empty page\. Open: not decided\./);
+	const plain = run([{ ops: [CREATE, { op: "accept_all" }, { op: "status", to: "implementing" }, { op: "add", questions: [Q("Late")] }] }]).docs;
+	assert.match(workerCardText(plain)!, /\nOpen \(not decided\):\n/);
+	assert.match(coordinatorCardText(plain)!, /\n### Open \(not decided\)\n/);
+});
+
+/** The align tool in a chat with align on: each answer goes on the branch, as pi keeps it. */
+function toolChat(o: { spec?: boolean } = {}) {
+	let docs: AlignDocument[] = [], handed = 0, tool!: { execute(...args: unknown[]): Promise<{ content: { text: string }[]; details: AlignDetails }> };
+	let branch: unknown[] = [];
+	registerAlignTool({ registerTool: (t: typeof tool) => void (tool = t), on: () => {} } as never, {
+		docs: () => docs, changed: (doc) => void (docs = [...docs.filter((d) => d.id !== doc.id), doc]), remoteTarget: () => undefined,
+		specOn: () => o.spec !== false, specProcedure: async () => (handed++ ? undefined : "PROCEDURE"),
+	});
+	return {
+		async call(...ops: unknown[]): Promise<string> {
+			const { content, details } = await tool.execute("c", { ops }, undefined, undefined, { cwd: "/", sessionManager: { getBranch: () => branch } });
+			branch = [...branch, { type: "message", message: { role: "toolResult", toolName: ALIGN_TOOL, isError: false, content: content.map((c) => ({ type: "text", ...c })), details: JSON.parse(JSON.stringify(details)) } }];
+			return content[0]!.text;
+		},
+		doc: () => docs.at(-1)!,
+		at: () => branch.length,
+		rewind(to: number) { branch = branch.slice(0, to); docs = foldAlignments(branch).docs; },
+	};
+}
+/** The records an answer hands over: each one's question and the answer's id. */
+const recordsIn = (text: string) => text.split("\n").filter((l) => l.startsWith('{"spec":')).map((l) => JSON.parse(l) as { spec: string; decision: { id: string; statement: string; ask: string } });
+const says = (text: string) => recordsIn(text).map((r) => r.decision.statement);
+const ANSWER = (q: string, decision: string) => ({ op: "decide", q, decision, basis: "stated" });
+
+test("a card of differences hands over its answers' records when they are acted on, with words of its own, each answer once", async () => {
+	const c = toolChat();
+	await c.call(DIFF_CARD);
+	const half = await c.call(ANSWER("q1", "Change it"));
+	assert.doesNotMatch(half, /--from-align|Agree step|PROCEDURE/, "half answered, no go-ahead: neither text nor records");
+	assert.deepEqual(says(half), []);
+	const all = await c.call(ANSWER("q2", "Keep it"));
+	assert.deepEqual(says(all), ["Change it", "Keep it"]);
+	assert.deepEqual(recordsIn(all).map((r) => [r.spec, r.decision.id]), c.doc().questions.map((q) => [q.spec, q.decision!.id]), "each with its promise and the answer's own id");
+	assert.match(all, /act on the answers now[\s\S]*Record each answer's decision below once, intact, on its promise at the moment that promise gets its settled words, not before: `node "\$core\/sova-spec-draft\.mjs" decision <draft> --id '<§id>' --from-align '<JSON>' --root <project root> --json --write`\./);
+	assert.match(all, /Then, only for answers the user made: `node "\$core\/sova-spec-draft\.mjs" agree <draft> --id '<§id>' --by <who answered> --verification "al_1 answer"/);
+	assert.doesNotMatch(all, /before building|Agree step|as a promise in a spec draft/, "never the ordinary words: a change keeps its promise as it is");
+	assert.equal(all.split("queued or checking").length, 2, "the landing is said once");
+	assert.match(all, /PROCEDURE$/);
+	// Nothing again on later calls, whatever they are.
+	for (const op of [{ op: "status", to: "implementing" }, FIX("sent", "Ann"), FIX("fixed", "Ann"), FIX("differs", "Cy"), { op: "edit_doc", summary: "s" }]) assert.deepEqual(says(await c.call(op)), [], JSON.stringify(op));
+	// One that still differs comes back as a new question: only its answer's record.
+	await c.call({ op: "add", questions: [DIFFQ("Again")] });
+	assert.deepEqual(says(await c.call(ANSWER("q3", "Change it more"))), ["Change it more"]);
+	// Asked again: only the new answer's.
+	await c.call({ op: "reopen", q: "q2" });
+	assert.deepEqual(says(await c.call(ANSWER("q2", "Change it too"))), ["Change it too"]);
+	// Rewound to before an answer was recorded: what is answered then has a record of its own.
+	const before = c.at();
+	await c.call({ op: "reopen", q: "q1" });
+	const at = c.at();
+	assert.deepEqual(says(await c.call(ANSWER("q1", "One way"))), ["One way"]);
+	c.rewind(at);
+	assert.deepEqual(says(await c.call(ANSWER("q1", "Another way"))), ["Another way"]);
+	assert.ok(at > before);
+});
+
+test("a go-ahead with some open hands over the answered ones' records, the rest theirs once they are answered; a drop that finishes the card does too", async () => {
+	const c = toolChat();
+	await c.call({ ...DIFF_CARD, questions: [...DIFF_CARD.questions, DIFFQ("Third")] });
+	await c.call(ANSWER("q1", "One"));
+	const go = await c.call({ op: "status", to: "implementing" });
+	assert.deepEqual(says(go), ["One"]);
+	assert.match(go, /PROCEDURE$/);
+	assert.deepEqual(says(await c.call(ANSWER("q2", "Two"))), [], "answered since, with no go-ahead for it");
+	assert.deepEqual(says(await c.call({ op: "status", to: "implementing" })), ["Two"], "a second go-ahead");
+	assert.deepEqual(says(await c.call({ op: "accept_all" }, { op: "status", to: "implementing" })), ["yes"], "Go With Recommendations");
+	const d = toolChat();
+	await d.call(DIFF_CARD);
+	await d.call(ANSWER("q1", "One"));
+	assert.deepEqual(says(await d.call({ op: "drop_question", q: "q2", reason: "r" })), ["One"]);
+});
+
+test("get gives a card's records back once its answers are acted on, and never counts as having given them", async () => {
+	const c = toolChat();
+	await c.call(DIFF_CARD);
+	await c.call(ANSWER("q1", "One"));
+	assert.deepEqual(says(await c.call({ op: "get" })), [], "half answered");
+	await c.call({ op: "status", to: "implementing" });
+	const got = await c.call({ op: "get" });
+	assert.deepEqual(says(got), ["One"]);
+	assert.match(got, /The decision records of al_1's answers, each for its promise once that has its settled words \(AGREED\.md section 4\):/);
+	await c.call(ANSWER("q2", "Two"));
+	assert.deepEqual(says(await c.call({ op: "get" })), ["One", "Two"]);
+	const d = toolChat();
+	await d.call(DIFF_CARD);
+	await d.call(ANSWER("q1", "One"));
+	assert.deepEqual(says(await d.call(ANSWER("q2", "Two"), { op: "get" })), ["One", "Two", "One", "Two"], "asked for in the same call");
+	const plain = toolChat();
+	await plain.call(CREATE);
+	await plain.call({ op: "accept_all" }, { op: "status", to: "implementing" });
+	assert.doesNotMatch(await plain.call({ op: "get" }), /decision records|"decision":/, "an ordinary alignment's get is as it was");
+	const e = toolChat();
+	await e.call({ ...DIFF_CARD, questions: [...DIFF_CARD.questions, DIFFQ("Third")] });
+	await e.call(ANSWER("q1", "One"), { op: "status", to: "implementing" });
+	await e.call(ANSWER("q2", "Two"));
+	assert.deepEqual(says(await e.call({ op: "get" })), ["One", "Two"]);
+	assert.deepEqual(says(await e.call({ op: "status", to: "implementing" })), ["Two"], "handed over with how to write it down, though get showed it");
+});
+
+test("with spec off a card of differences says what comes next and hands nothing over", async () => {
+	const c = toolChat({ spec: false });
+	await c.call(DIFF_CARD);
+	const all = await c.call({ op: "accept_all" }, { op: "status", to: "implementing" });
+	assert.match(all, /act on the answers now/);
+	assert.doesNotMatch(`${all}${await c.call({ op: "get" })}`, /--from-align|PROCEDURE|"spec":/);
 });
 
 test("a document without the mark is what it was, and one with a broken mark isn't read", () => {

@@ -116,7 +116,9 @@ export interface SpecKeptData {
   at: number;
   /** hash: of the whole file. text: cut at a line end past 64 KB, and then `cut`. */
   list?: { hash: string; text: string; cut?: true };
-  beside: { firstWording: boolean; division: boolean; reports: number; check: boolean };
+  /** checkAt: when the check's report was last written, epoch ms: whether a change on the card of differences was checked
+      again after it was fixed. Absent without a report, and in a copy from before this was kept. */
+  beside: { firstWording: boolean; division: boolean; reports: number; check: boolean; checkAt?: number };
   /** Every promise the draft changes, up to SPEC_KEPT_ROWS. words: wordsPin of its words and baseline, what a landing
       still proves of a change to words. */
   rows?: SpecKeptRow[];
@@ -141,7 +143,8 @@ export const SPEC_KEPT = kind<SpecKeptData>("sova-spec-kept", "branch-list", (d)
     || !filled(d.draft) || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.draft)) return null;
   if (d.made !== undefined && !Number.isFinite(d.made)) return null;
   const b = d.beside, l = d.list, rows = d.rows, e = d.edits;
-  if (!isRecord(b) || ![b.firstWording, b.division, b.check].every((v) => typeof v === "boolean") || !Number.isInteger(b.reports) || b.reports < 0) return null;
+  if (!isRecord(b) || ![b.firstWording, b.division, b.check].every((v) => typeof v === "boolean") || !Number.isInteger(b.reports) || b.reports < 0
+    || (b.checkAt !== undefined && !Number.isFinite(b.checkAt))) return null;
   if (l !== undefined && (!isRecord(l) || !filled(l.hash) || !/^[0-9a-f]{64}$/.test(l.hash) || typeof l.text !== "string"
     || Buffer.byteLength(l.text) > SPEC_KEPT_BYTES || (l.cut !== undefined && l.cut !== true))) return null;
   if (rows !== undefined && (e !== undefined || !keptRows(rows))) return null;

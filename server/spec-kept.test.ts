@@ -9,7 +9,7 @@ import { SPEC_HISTORY, SPEC_KEPT, SPEC_KEPT_BYTES, SPEC_KEPT_ROWS, WORKTREES, ty
 import { stateView } from './harness/state-view';
 import { compareVersion, wordsPin } from './spec-comparison';
 import { draftRows } from './spec-draft-rows';
-import { copyOf, cutList, KeptLists, keptWorks, ownDraft } from './spec-kept';
+import { copyOf, cutList, fileStamp, KeptLists, keptWorks, ownDraft } from './spec-kept';
 import { scratchRoot } from './test-scratch';
 
 const root = scratchRoot('spec-kept-');
@@ -78,6 +78,30 @@ test('one record per change, the words only when they changed, none when nothing
   assert.deepEqual(c.works().map(w => [w.root, w.draft, w.list.text, w.beside.division]), [[c.cwd, 'views', c.saved()[2]!.list!.text, true]]);
 });
 
+test("when the check's report was last written is kept with the copy, for as long as there is one, and an older copy still reads", () => {
+  const c = chat(), at = (s: number) => utimesSync(join(c.draft(), 'reports/check.md'), s, s), last = () => c.works()[0]!.beside;
+  c.file('agreed.md', listBy(HERE, 'blue paper'));
+  c.check();
+  assert.ok(!('checkAt' in last()), 'no report, no time');
+  c.file('reports/check.md', 'Two differ.\n');
+  at(1000);
+  assert.equal(c.check().length, 2);
+  assert.deepEqual([last().check, last().checkAt], [true, 1_000_000]);
+  assert.equal(c.check().length, 2, 'nothing new, nothing written');
+  // Written again by the second check: the newest time alone.
+  c.file('reports/check.md', 'One differs.\n');
+  at(2000.5);
+  c.reopen();
+  assert.deepEqual([c.check().length, last().checkAt, 'list' in c.saved()[2]!], [3, 2_000_500, false]);
+  rmSync(c.draft(), { recursive: true });
+  c.check();
+  c.check();
+  assert.equal(last().checkAt, 2_000_500, 'it outlives the draft');
+  const { checkAt: _, ...older } = last();
+  c.put(SPEC_KEPT.type, { ...c.saved()[0]!, beside: older });
+  assert.deepEqual(last(), older);
+});
+
 test('the copy outlives the draft: the newest words and what sat beside them, whatever order the folder went in', () => {
   const c = chat();
   c.file('agreed.md', listBy(HERE, 'keep me'));
@@ -90,7 +114,8 @@ test('the copy outlives the draft: the newest words and what sat beside them, wh
   assert.deepEqual([c.saved().length, c.works()[0]!.beside.check], [1, true]);
   rmSync(c.draft(), { recursive: true });
   c.check(); c.check();
-  assert.deepEqual([c.saved().length, c.works()[0]!.beside], [1, { firstWording: false, division: true, reports: 0, check: true }]);
+  const { checkAt, ...beside } = c.works()[0]!.beside;
+  assert.deepEqual([c.saved().length, beside, typeof checkAt], [1, { firstWording: false, division: true, reports: 0, check: true }, 'number']);
   // Really gone while the draft stays: said once.
   const d = chat();
   d.file('agreed.md', listBy(HERE, 'x')); d.file('reports/check.md', 'x'); d.check();
@@ -411,6 +436,14 @@ test('after the first record only what changed is saved, and it reads back as th
   assert.deepEqual(known(c), then);
   c.end();
   assert.deepEqual(known(c), whole(c));
+});
+
+test('two writes of one size whose times are one number in milliseconds are still two states of a file', () => {
+  const at = (ns: bigint) => ({ ino: 1n, size: 3n, mtimeNs: ns, ctimeNs: ns, mtimeMs: ns / 1_000_000n, ctimeMs: ns / 1_000_000n });
+  const one = 1798697125712336003n, two = one + 7n;
+  assert.equal(Number(one) / 1e6, Number(two) / 1e6);
+  assert.notEqual(fileStamp(at(one)), fileStamp(at(two)));
+  assert.equal(fileStamp(at(one)), fileStamp(at(one)));
 });
 
 test('300 random steps of a draft, saved as edits, always read back as the draft stands', () => {

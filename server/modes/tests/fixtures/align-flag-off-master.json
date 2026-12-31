@@ -1,9 +1,9 @@
 {
-  "_": "Master baseline for align's flag-off tool declaration; mode prompts re-taken with team briefing and plan hand-off standard (T1/T5), the team-start paragraph in every main chat (choice 2), the agreed-list paragraph's read instruction, and its fix-simple-differences sentence; the tool with create's differences (the card of differences' mark).",
+  "_": "Master baseline for align's flag-off tool declaration; mode prompts re-taken with team briefing and plan hand-off standard (T1/T5), the team-start paragraph in every main chat (choice 2), the agreed-list paragraph's read instruction, and its fix-simple-differences sentence; the tool with create's differences (the card of differences' mark), and with the op fix (how far a change on that card got).",
   "tool": {
     "name": "align",
     "label": "Align",
-    "description": "Record alignments with the user, one per concern (al_N); item ids (f1, a1, x1, t1, q1…) are assigned in order and never reused.\n\nA call {doc?, ops: [...]} applies its ops in order to ONE alignment, atomically: an invalid op changes nothing, and the error says why with that op's rules. doc (\"al_2\") is required while more than one is open. change_request comes first, then create or import, once.\n\nOps (? optional; + at least one): change_request {note?} · create {title, summary, findings?, approach?, rejected?, technical?, questions?, differences?} · import {path} · add {findings+, approach+, rejected+, technical+, questions+} · edit {id, text} · edit_question {q, a question's fields+} · edit_rejected {id, option+, why+} · edit_doc {title+, summary+} · remove {ids} · decide {q, decision, by?, reason?, reasonBy?, basis?, rule?} · accept {qs, by?, reason?, reasonBy?} · accept_all {by?, reason?, reasonBy?} · reopen {q} · drop_question {q, reason} · drop_alignment {reason} · status {to} · exempt {reason} · get {} · guide {about?}. {\"op\": \"guide\"} returns every op's full rules and examples.\n\nExample: the user replied \"q2: weekly is fine; take your rec on q4\", and asked to upload to GCS instead. q1 and q3 stay open.\n{\"doc\": \"al_3\", \"ops\": [{\"op\": \"decide\", \"q\": \"q2\", \"decision\": \"Weekly\", \"basis\": \"stated\"}, {\"op\": \"accept\", \"qs\": [\"q4\"]}, {\"op\": \"edit\", \"id\": \"a2\", \"text\": \"Upload to GCS\"}]}",
+    "description": "Record alignments with the user, one per concern (al_N); item ids (f1, a1, x1, t1, q1…) are assigned in order and never reused.\n\nA call {doc?, ops: [...]} applies its ops in order to ONE alignment, atomically: an invalid op changes nothing, and the error says why with that op's rules. doc (\"al_2\") is required while more than one is open. change_request comes first, then create or import, once.\n\nOps (? optional; + at least one): change_request {note?} · create {title, summary, findings?, approach?, rejected?, technical?, questions?, differences?} · import {path} · add {findings+, approach+, rejected+, technical+, questions+} · edit {id, text} · edit_question {q, a question's fields+} · edit_rejected {id, option+, why+} · edit_doc {title+, summary+} · remove {ids} · decide {q, decision, by?, reason?, reasonBy?, basis?, rule?} · accept {qs, by?, reason?, reasonBy?} · accept_all {by?, reason?, reasonBy?} · reopen {q} · drop_question {q, reason} · drop_alignment {reason} · status {to} · fix {q, step, worker?} · exempt {reason} · get {} · guide {about?}. {\"op\": \"guide\"} returns every op's full rules and examples.\n\nExample: the user replied \"q2: weekly is fine; take your rec on q4\", and asked to upload to GCS instead. q1 and q3 stay open.\n{\"doc\": \"al_3\", \"ops\": [{\"op\": \"decide\", \"q\": \"q2\", \"decision\": \"Weekly\", \"basis\": \"stated\"}, {\"op\": \"accept\", \"qs\": [\"q4\"]}, {\"op\": \"edit\", \"id\": \"a2\", \"text\": \"Upload to GCS\"}]}",
     "promptSnippet": "Record alignments with the user (plans, open questions, decisions) as structured documents",
     "parameters": {
       "type": "object",
@@ -41,6 +41,7 @@
                   "drop_question",
                   "drop_alignment",
                   "status",
+                  "fix",
                   "exempt",
                   "get",
                   "guide"
@@ -314,7 +315,21 @@
                   "done",
                   "open"
                 ],
-                "description": "status: \"implementing\" (no question open), \"done\" (finished and verified) or \"open\" (reopen)."
+                "description": "status: \"implementing\" (no question open, except on a card of differences), \"done\" (finished and verified) or \"open\" (reopen)."
+              },
+              "step": {
+                "type": "string",
+                "enum": [
+                  "sent",
+                  "fixed",
+                  "matches",
+                  "differs"
+                ],
+                "description": "fix, on a card of differences: how far the change this answer asks for got; matches or differs is the second check's result."
+              },
+              "worker": {
+                "type": "string",
+                "description": "fix: who has it, who fixed it, or who checked it again, by name."
               },
               "note": {
                 "type": "string",

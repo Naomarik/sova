@@ -76,14 +76,18 @@ Only after the check has reported: before showing differences, when it makes sen
 
 Alignment: `create` with `differences: "<draft name>"`, which marks it as this card and can't be added later; title "5 places where this work differs from what you agreed" (1: "1 place where this work differs from what you agreed"), summary "Matches 67 of 72; …", one question each (its promise's § in `spec`, always: agreed, built, why, cost; accept/change). Findings: **Choices made**, **Reworded**, unchecked; reply names only it. No card: reply carries those and **Still open** (unanswered, unchecked), no empty lists; align off: numbered questions, lettered options.
 
-**The chat waits** while any question is unanswered: it changes nothing, sends no fix and does not mark done until all are answered, the user says go ahead with what they answered, or asks to land or lands. Sova never holds the mark, readiness or Land for card answers.
+**Mark done in the reply that shows the differences.** Before the mark, each differing promise says what was built, then this sentence, word for word, never paraphrased (`<what was agreed>` one sentence): `It was agreed that <what was agreed>; this is not settled yet.` An agreed stamp reads older than the text only then. The fixed sentence is only for an agreed line (`You said` or `You accepted`); a change to a choice left to us (`Left to us`) is not an agreed line and belongs under **Choices made**, not as a question on the card. Mark done `unchecked`: "checked; N differences not settled" (1: "checked; 1 difference not settled"; N = every difference not settled, answered-but-not-applied included). The card stays open and optional: the user may answer it, leave it, or land. Sova never holds the mark, readiness or Land for card answers.
 
-On this card a bare go-ahead accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to accept them all.
+**Act on answers only once the card is finished**: all are answered, or the user says go ahead with what they answered. Until then change no promise and send no fix, before or after a landing. On this card a bare go-ahead accepts nothing: it means go ahead with what was answered. Never accept_all here unless the user says to accept them all. Land answers nothing and is never recorded as accepted.
 
-Open differences carry this sentence, word for word, never paraphrased (`<what was agreed>` one sentence): `It was agreed that <what was agreed>; this is not settled yet.` An agreed stamp reads older than the text only then. The fixed sentence is only for an agreed line (`You said` or `You accepted`); a change to a choice left to us (`Left to us`) is not an agreed line and belongs under **Choices made**, not as a question on the card.
-
-| How it ends | What the chat does |
+| Answer | What the chat does |
 |---|---|
-| **All answered** | Reconcile all: accept => promise only what was built + decision + agreed-list line; change => promise says agreed again, back to a worker, fixed, rechecked by someone other than the fixer. |
-| **Go ahead with these** | Apply answered ones as above; each left-open promise says what was built, then the fixed sentence word for word. Mark done `unchecked`: "checked; N differences not settled" (1: "checked; 1 difference not settled"; N = left-open); finish. |
-| **Land** (bare, half-answered or ignored) | Apply no answer: no fix, no decision, no other promise change. Each open difference's promise says what was built, then the fixed sentence word for word; say answers so far weren't applied; keep the card open. Mark done `unchecked`: "checked; N differences not settled" (1: "checked; 1 difference not settled"; N = every open difference, answered-but-not-applied included); then land. Never recorded as accepted; landing never blocked. |
+| **Accept** | Promise says only what was built, without the fixed sentence + decision + agreed-list line. |
+| **Change** | Back to a worker, its brief quoting the agreed line: the promise keeps what was built and the fixed sentence until someone other than the fixer checks again, updates `reports/check.md` and finds it matches. Only then it says what was agreed. Still differs: a new question on the card. |
+| **Left open** | Promise stays as marked. |
+
+Record each change on the card as it happens: `{op: "fix", q, step: "sent", worker}`, `fixed` (who fixed), then in a later call `matches` or `differs` (who checked). Align off: the same rules, no record.
+
+Then mark done again with the new count (none left: no such line). A fix's commit takes the mark back until then.
+
+**Landing.** While this branch's landing is queued or checking, change no promise; fix, and write the promises once it has landed. When the user lands with answers not acted on, the reply says so in one sentence. After a landing the card still takes answers: act on them the same way, as follow-up work, on the same branch while its folder is there, else on a new branch with a newly named draft. A change of words alone takes no mark then: say it is ready and that the user can press Land. Nothing lands until the user lands it.

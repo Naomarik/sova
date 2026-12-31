@@ -4,6 +4,7 @@ import { MINOR_SURFACES } from "../pi-config/extensions/mode/minor.ts";
 import { defaultModeOf } from "../pi-config/extensions/mode/state.ts";
 import { MEMORY_CODING_REFUSAL } from "../shared/memory";
 import { createNotNamed, type CreateNamer } from "../shared/profiles";
+import type { SessionSummary } from "../shared/protocol";
 import type { SubagentProfilesInfo } from "../shared/subagent-profiles";
 import { requireSubagentProfile, subagentProfilesInfo } from "./subagent-profiles";
 import { codingDefaultProfile, codingTakesOf, namedCodingProfile, type CodingStartAt, type CodingTakes } from "./coding-default-profile";
@@ -201,16 +202,19 @@ export function checkedCodingModeChoice(req: ModeRequest, base: ProjectCodingMod
 
 /** An Overseer's switch that would turn align off on a session waiting on the operator's alignment answers. */
 export const ALIGN_STAYS = "It waits on the operator's alignment answers; align stays on until they answer.";
+/** The same with only a card of differences open: optional, but it can be answered only with align on. */
+export const ALIGN_STAYS_FOR_DIFFERENCES = "A card of differences is still open, so align stays on.";
 
 /**
  * Whether an Overseer's mode switch must be refused (§app.project-overseer/coding-mode): the session waits on the
- * operator's alignment answers (its summary's `align`, set only while it waits) and the minor modes it asks for — the
+ * operator's alignment answers (its summary's `align`, set only while it waits), or has a card of differences with an
+ * open question, and the minor modes it asks for — the
  * whole set — leave align out. Turning align off would drop the questions from Needs you without an answer. A switch
  * that names no minor modes keeps the session's own, so it keeps align. Pure.
  */
-export function alignDropRefusal(waiting: boolean, minorModes: unknown): string | null {
-  if (!waiting || !Array.isArray(minorModes)) return null;
-  return minorModes.includes("align") ? null : ALIGN_STAYS;
+export function alignDropRefusal(s: Pick<SessionSummary, "align" | "differencesCard">, minorModes: unknown): string | null {
+  if (!Array.isArray(minorModes) || minorModes.includes("align")) return null;
+  return s.align ? ALIGN_STAYS : s.differencesCard?.alignOn ? ALIGN_STAYS_FOR_DIFFERENCES : null;
 }
 
 /** The session kinds a verb playbook runs in (§app.project-runtime/verb-playbooks): the operator answers their

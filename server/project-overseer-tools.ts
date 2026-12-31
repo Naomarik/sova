@@ -851,8 +851,8 @@ export function projectOverseerTools(host: PoToolHost, redactor: () => Redactor 
         if (otherIds.has(id)) throw new Refusal("That session is not a coding session: only its participants write in it.");
         const s = coding.find((x) => x.id === id);
         if (!s) throw new Refusal(`No coding session "${String(q.session ?? "").trim()}" in this project: pass an id sova_list_sessions lists.`);
-        // A session waiting on the operator's alignment answers keeps align on: a switch dropping it would clear them unanswered.
-        const drop = alignDropRefusal(!!s.align, m.mode?.minorModes);
+        // A session waiting on the operator's alignment answers (or with an open card of differences) keeps align on: a switch dropping it would clear them unanswered.
+        const drop = alignDropRefusal(s, m.mode?.minorModes);
         if (drop) throw new Refusal(`${drop} Nothing was sent.`);
         // A verb playbook's run waiting on alignment answers is the operator's to answer (§app.project-overseer/coding-mode).
         const waiting = await host.playbookWaiting(s.id);

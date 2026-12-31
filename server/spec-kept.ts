@@ -138,6 +138,10 @@ export function trackedRoot(set: WorktreesActive | undefined, root: string): boo
 
 const keyOf = (root: string, draft: string) => JSON.stringify([root, draft]);
 const stat = (path: string) => { try { return lstatSync(path, { throwIfNoEntry: false }); } catch { return undefined; } };
+const statNs = (path: string) => { try { return lstatSync(path, { throwIfNoEntry: false, bigint: true }); } catch { return undefined; } };
+/** What tells one state of a file from the next. In nanoseconds: two writes within a millisecond can be so close that their
+ * times in milliseconds are one number. */
+export const fileStamp = (s: { ino: bigint; size: bigint; mtimeNs: bigint; ctimeNs: bigint }): string => `${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}`;
 const filled = (path: string) => { const s = stat(path); return !!s?.isFile() && s.size > 0; };
 const names = (path: string): string[] => { try { return stat(path)?.isDirectory() ? readdirSync(path) : []; } catch { return []; } };
 
@@ -148,18 +152,18 @@ function drafts(root: string): { draft: string; dir: string; stamp: string }[] {
   return names(at).flatMap(draft => {
     const dir = join(at, draft);
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(draft) || !stat(dir)?.isDirectory()) return [];
-    const s = stat(join(dir, AGREED_FILE));
-    return s?.isFile() ? [{ draft, dir, stamp: `${s.ino} ${s.size} ${s.mtimeMs} ${s.ctimeMs}` }] : [];
+    const s = statNs(join(dir, AGREED_FILE));
+    return s?.isFile() ? [{ draft, dir, stamp: fileStamp(s) }] : [];
   });
 }
 
 function besideOf(dir: string): Beside {
-  const reports = names(join(dir, REPORTS_DIR));
+  const reports = names(join(dir, REPORTS_DIR)), check = join(dir, REPORTS_DIR, 'check.md'), checked = filled(check);
   return {
     firstWording: names(join(dir, FIRST_WORDING_DIR)).length > 0,
     division: filled(join(dir, REPORTS_DIR, 'division.md')),
     reports: reports.filter(n => n.endsWith('.md') && n !== 'division.md' && n !== 'check.md').length,
-    check: filled(join(dir, REPORTS_DIR, 'check.md')),
+    check: checked, ...(checked ? { checkAt: Math.floor(stat(check)?.mtimeMs ?? 0) } : {}),
   };
 }
 const less = (now: Beside, had: Beside) => now.reports < had.reports || (['firstWording', 'division', 'check'] as const).some(k => had[k] && !now[k]);
@@ -176,8 +180,8 @@ export function cutList(text: string): { text: string; cut?: true } {
 
 /** Every file under a folder with the time it was written, so an edit that keeps its size is seen. One stat each. */
 function stampOf(path: string): string {
-  const s = stat(path);
-  return !s ? '-' : s.isDirectory() ? `(${names(path).map(n => `${n} ${stampOf(join(path, n))}`).join('\n')})` : `${s.ino} ${s.size} ${s.mtimeMs} ${s.ctimeMs}`;
+  const s = statNs(path);
+  return !s ? '-' : s.isDirectory() ? `(${names(path).map(n => `${n} ${stampOf(join(path, n))}`).join('\n')})` : fileStamp(s);
 }
 const draftStamp = (dir: string) => `${stampOf(join(dir, 'draft.json'))}\n${stampOf(join(dir, 'spec'))}`;
 /** Beside `had`, a promise reads as removed because its whole file is gone, as in a folder being deleted. */

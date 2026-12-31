@@ -9,8 +9,8 @@ import { memberStatus } from "../lib/insights";
 import { latestOnly } from "../lib/latest-only";
 import { type Block, asWritten, comparisonParts, type Part, type Run, type Table, tableNames, tableParts, titleRuns } from "../lib/spec-prose";
 import {
-  agreedParts, differenceState, lineParts, liveNamed, notKeptLine, type OptionalBlock, opensChecked, reportLine, reportOn, saidLine, type Section, type SectionKey, type Step, stepSaid,
-  unreadLine, type WorkView,
+  agreedParts, changeLines, differenceState, lineParts, liveNamed, notKeptLine, type OptionalBlock, reportLine, reportOn, saidLine, type Section, type SectionKey, type Step, stepSaid,
+  unreadLine, type WorkView, writtenAgain,
 } from "../lib/spec-work";
 import { Banner, Chip, Icon } from "./ui";
 
@@ -181,7 +181,7 @@ export function Optional(props: { block: OptionalBlock; branch?: string; tab: Sp
 
 export const Live = (props: { text: string }) => <p class="spec-live text-caption"><span class="live-dot" aria-hidden="true" />{props.text}</p>;
 
-/** What a branch marked done or landed still has to answer: a quiet line. */
+/** What a draft that landed still has to answer, or what its mark says is left: a quiet line. */
 export const Left = (props: { left: NonNullable<WorkView["left"]>; tab: SpecTab }) => <div class="spec-left text-caption">
   <p>{props.left.text}</p>
   <Show when={props.left.jump}>{jump => (
@@ -191,27 +191,41 @@ export const Left = (props: { left: NonNullable<WorkView["left"]>; tab: SpecTab 
 
 /* ---- The steps ---- */
 
-const stepLine = (s: Step) => [s.name, s.fact].filter(Boolean).join(" · ");
+const stepLine = (s: Step, between = " · ") => [s.name, s.fact].filter(Boolean).join(between);
+/** The steps as they are drawn: the optional ones on their own, in front of Landed or after it. */
+const stepGroups = ({ steps, optional, optionalFirst }: WorkView): { steps: Step[]; optional?: true }[] => {
+  const cut = optionalFirst ? steps.length - 1 : steps.length;
+  return [{ steps: steps.slice(0, cut) }, { steps: optional, optional: true as const }, { steps: steps.slice(cut) }].filter(g => g.steps.length);
+};
 export function Steps(props: { id: string; view: WorkView; tab: SpecTab }) {
   const id = createUniqueId();
   const shown = () => props.tab.open(props.id);
+  const groups = createMemo(() => stepGroups(props.view)), now = () => props.view.now, beside = () => props.view.beside;
   return <div class="spec-steps">
     <button type="button" class="spec-steps-head" aria-expanded={shown()} aria-controls={id} onClick={() => props.tab.setOpen(props.id, !shown())}
-      aria-label={`Steps: ${[props.view.now.name, props.view.now.fact].filter(Boolean).join(", ")}`}>
-      <span class="spec-dots" aria-hidden="true"><For each={props.view.steps}>{s => <i data-step-state={s.state} data-now={s.key === props.view.now.key ? "" : undefined} />}</For></span>
-      <span class="spec-steps-now" title={stepLine(props.view.now)}><b>{props.view.now.name}</b><Show when={props.view.now.fact}> · {props.view.now.fact}</Show></span>
+      aria-label={[`Steps: ${stepLine(now(), ", ")}`, beside() && `Optional: ${stepLine(beside()!, ", ")}`].filter(Boolean).join(", ")}>
+      <span class="spec-dot-groups" aria-hidden="true"><For each={groups()}>{g => (
+        <span class="spec-dots" data-optional={g.optional && ""}><For each={g.steps}>{s => <i data-dot={s.key} data-step-state={s.state} data-now={s.key === now().key ? "" : undefined} />}</For></span>
+      )}</For></span>
+      <span class="spec-steps-line" title={[stepLine(now()), beside() && stepLine(beside()!, ": ")].filter(Boolean).join(" · ")}>
+        <span class="spec-steps-now"><b>{now().name}</b><Show when={now().fact}> · {now().fact}</Show></span>
+        <Show when={beside()}>{s => <span class="spec-steps-beside"><i>·</i> {stepLine(s(), ": ")}</span>}</Show>
+      </span>
       <Icon name="chevron-right" small class="spec-chevron" />
     </button>
     <div id={id} hidden={!shown()}>
       <Show when={shown()}>
-        <ol class="spec-step-list">
-          <For each={props.view.steps}>{s => <li data-step={s.key} data-step-state={s.state}>
-            <span class="spec-dots" aria-hidden="true"><i data-step-state={s.state} /></span>
-            <span class="spec-step-name">{s.name}<span class="visually-hidden">, {stepSaid[s.state]}</span></span>
-            <span class="spec-step-fact">{s.fact}</span>
-            <Show when={s.at}>{at => <time datetime={new Date(at()).toISOString()}>{stampTime(at(), props.tab.now())}</time>}</Show>
-          </li>}</For>
-        </ol>
+        <div class="spec-step-groups"><For each={groups()}>{g => <div data-optional={g.optional && ""}>
+          <Show when={g.optional}><h5 class="spec-eyebrow">Optional</h5></Show>
+          <ol class="spec-step-list">
+            <For each={g.steps}>{s => <li data-step={s.key} data-step-state={s.state}>
+              <span class="spec-dots" data-optional={g.optional && ""} aria-hidden="true"><i data-step-state={s.state} /></span>
+              <span class="spec-step-name">{s.name}<span class="visually-hidden">, {stepSaid[s.state]}</span></span>
+              <span class="spec-step-fact">{s.fact}</span>
+              <Show when={s.at}>{at => <time datetime={new Date(at()).toISOString()}>{stampTime(at(), props.tab.now())}</time>}</Show>
+            </li>}</For>
+          </ol>
+        </div>}</For></div>
       </Show>
     </div>
   </div>;
@@ -219,7 +233,7 @@ export function Steps(props: { id: string; view: WorkView; tab: SpecTab }) {
 
 /* ---- The sections ---- */
 
-interface WorkProps { tab: SpecTab; work: SpecWork; view: WorkView; list: string; rows: readonly SessionSpecRow[]; settled: boolean; mark?: string; promises: () => JSX.Element }
+interface WorkProps { tab: SpecTab; work: SpecWork; view: WorkView; list: string; rows: readonly SessionSpecRow[]; landed: boolean; promises: () => JSX.Element }
 export const sectionId = (list: string, key: SectionKey) => `section:${list}:${key}`;
 
 export function Sections(props: WorkProps) {
@@ -258,13 +272,18 @@ export function Sections(props: WorkProps) {
 
 function Differences(props: WorkProps) {
   const titleOf = (id: string | undefined) => props.rows.find(r => r.id === id)?.title ?? id;
-  return <Show when={props.work.differences} fallback={<p class="spec-note">Any differences are only in the chat's reply. The tab can't list them or say which are answered.</p>}>{card => (
+  return <Show when={props.work.differences} fallback={<div class="spec-reply">
+    <p class="spec-note">Any differences are only in the chat's reply. The tab can't list them or say which are answered.</p>
+    <Show when={props.work.reply}>{reply => (
+      <button type="button" class="button button-sm button-ghost" onClick={() => props.tab.show(reply())}>Open the Reply<Icon name="arrow-right" small /></button>
+    )}</Show>
+  </div>}>{card => (
     <Part tab={props.tab} work={props.work.key} part="differences">{answer => <>
       <ul class="spec-differences">
         <For each={card().questions.map(q => q.q)}>{name => {
           const q = createMemo<ReturnType<typeof card>["questions"][number]>(before => props.work.differences?.questions.find(x => x.q === name) ?? before!);
           const words = () => answer().questions.find(x => x.q === name);
-          const state = () => differenceState(q(), card(), props.settled, words());
+          const state = () => differenceState(q(), card(), props.landed, words());
           const id = createUniqueId();
           const key = `difference:${props.work.key}:${name}`;
           // A few are read at a glance; more than that are a list to pick from.
@@ -281,6 +300,7 @@ function Differences(props: WorkProps) {
             </button>
             <div id={id} hidden={!shown()}>
               <Show when={shown() && words()}>{w => <div class="spec-difference-words">
+                <For each={changeLines(q(), w(), at => stampTime(at, props.tab.now()))}>{line => <p class="text-caption spec-difference-change">{line}</p>}</For>
                 <Prose blocks={asWritten(w().ask)} />
                 <Show when={w().context}>{context => <div class="spec-difference-context"><Prose blocks={asWritten(context())} /></div>}</Show>
                 <Show when={w().options.length}>
@@ -407,6 +427,7 @@ function Team(props: WorkProps) {
 function Check(props: WorkProps) {
   const check = () => props.work.check;
   return <>
+    <Show when={writtenAgain(props.work.differences)}>{line => <p class="spec-note spec-check-again">{line()}</p>}</Show>
     <Switch>
       <Match when={check().state === "present"}><Part tab={props.tab} work={props.work.key} part="check">{answer => <Doc text={answer().text} />}</Part></Match>
       <Match when={check().state === "empty"}><p class="spec-note">The check's report is empty.</p></Match>
@@ -414,7 +435,7 @@ function Check(props: WorkProps) {
       <Match when={check().state === "unreadable" && (check() as SpecReport["unreadable"])}>{u => <p class="spec-unread">{unreadLine(u())}</p>}</Match>
       <Match when={props.work.owed}><p class="spec-note">No end check on record yet.</p></Match>
     </Switch>
-    <Show when={props.mark && !opensChecked(props.mark)}><p class="spec-note">Not checked: {props.mark}</p></Show>
+    <Show when={props.view.notChecked}>{line => <p class="spec-note">Not checked: {line()}</p>}</Show>
   </>;
 }
 

@@ -32,9 +32,12 @@ test("one section opens by itself; what the reader opened or folded stays throug
   o.say(STATES.marked);
   await h.refresh(o);
   await until("the mark is on the page", async () => /Checked; 2 differences not settled\./.test(await seen(spec(o.page))));
-  assert.deepEqual(await opened(o.page), ["promises", "team"]);
+  assert.deepEqual(await opened(o.page), ["team"], "marked done, the rule still says Differences, which was folded by hand");
   assert.equal(await section(o.page, "team").getByRole("button", { name: "Read Report: Alerts builder" }).getAttribute("aria-expanded"), "true");
-  // Reading in Promises keeps it open when the rule goes back to Differences.
+  // Landed, the rule says Promises; reading there keeps it open when the rule goes back to Differences.
+  o.say(STATES.landed);
+  await h.refresh(o);
+  await until("Promises opened by itself", async () => (await opened(o.page)).join() === "promises,team");
   const read = spec(o.page).locator('[data-promise="§pantry.list/sort"] .spec-toggle');
   await read.click();
   o.say(STATES["one-answered"]);
@@ -48,12 +51,14 @@ test("one section opens by itself; what the reader opened or folded stays throug
 
 test("a section's words are asked for only once it is open, and again after a reread while it is", async () => {
   const o = await show("marked");
-  assert.deepEqual(o.parts, [], "the first draw asks for none of them");
+  await until("the open section's words are read", () => o.parts.length > 0);
+  assert.deepEqual(o.parts, ["differences w1"], "the first draw asks for none but the one that opens by itself");
+  await head(o.page, "differences").click();
   await head(o.page, "agreed").click();
   await section(o.page, "agreed").locator("[data-line=A1]").waitFor();
-  assert.deepEqual(o.parts, ["agreed w1"]);
+  assert.deepEqual(o.parts, ["differences w1", "agreed w1"]);
   await head(o.page, "team").click();
-  assert.deepEqual(o.parts, ["agreed w1"], "a report is asked for by its own button");
+  assert.deepEqual(o.parts, ["differences w1", "agreed w1"], "a report is asked for by its own button");
   await button(o.page, "Read Report: List builder").click();
   await until("the report is read", () => o.parts.includes("report w1 r-List builder"));
   await head(o.page, "agreed").click();
@@ -141,18 +146,20 @@ test("the keyboard reaches and opens everything, and each step, section and row 
   }
   const all = await spec(page).locator("button:visible, a:visible").count();
   assert.equal(names.length, all - 1, "every control but the one it started on, once");
-  assert.equal(names[0], "Steps: Marked done, at 3f2a9c1", "the line itself is the sentence above");
-  assert.ok(names.includes("Expiring items are pinned to the top, §pantry.list/expiring-first, New, Needs checking, List builder, reported, Difference left open"), names.join("\n"));
+  assert.deepEqual(names.slice(0, 2), ["Review in Chat", "Steps: Marked done, at 3f2a9c1, Optional: Differences, 2 of 3 answered"], "the line itself is the sentence above");
   await button(page, /^Steps:/).press("Enter");
   assert.deepEqual(await spec(page).locator(".spec-step-name").evaluateAll(els => els.map(e => e.textContent)), [
-    "Agreed list, done", "Promises written, done", "Divided, done", "Built, done", "End check, done", "Differences, not yet", "Marked done, done", "Landed, not yet"]);
-  for (const key of ["differences", "check"]) {
+    "Agreed list, done", "Promises written, done", "Divided, done", "Built, done", "End check, done", "Marked done, done", "Landed, not yet", "Differences, not yet", "Fixes, not yet"]);
+  for (const key of ["promises", "check"]) {
     await head(page, key).press("Enter");
     assert.equal(await head(page, key).getAttribute("aria-expanded"), "true");
     assert.equal(await focused(head(page, key)), true, "opening a section keeps the place");
   }
+  const row = spec(page).getByRole("button", { name: "Expiring items are pinned to the top, §pantry.list/expiring-first, New, Needs checking, List builder, reported, Differs · not answered", exact: true });
+  await row.press("Enter");
+  assert.equal(await row.getAttribute("aria-expanded"), "true");
   await until("the differences are read", async () => (await section(page, "differences").locator("[data-question]").count()) === 3);
-  assert.deepEqual(await section(page, "differences").locator("[data-question]").evaluateAll(els => els.map(e => e.getAttribute("data-difference"))), ["answered", "unapplied", "left"]);
+  assert.deepEqual(await section(page, "differences").locator("[data-question]").evaluateAll(els => els.map(e => e.getAttribute("data-difference"))), ["answered", "unapplied", "open"]);
   o.say(STATES.kept);
   await h.refresh(o);
   assert.deepEqual((await spec(page).locator(".spec-step-name").evaluateAll(els => els.map(e => e.textContent))).slice(2, 5), ["Divided, not kept", "Built, not kept", "End check, not kept"]);
@@ -374,7 +381,6 @@ test("a kept copy that left promises out says how many at the end of the list, n
 test("differences start open when there are 3 or fewer and folded when there are more, and a press holds through a reread", async () => {
   const o = await show("marked");
   const entries = section(o.page, "differences").locator(".spec-difference-head"), folds = () => entries.evaluateAll(els => els.map(e => e.getAttribute("aria-expanded")).join());
-  await head(o.page, "differences").click();
   await until("all 3 are open, answered or not", async () => (await folds()) === "true,true,true");
   await entries.nth(1).click();
   o.say(STATES["one-answered"]);
@@ -394,7 +400,6 @@ test("differences start open when there are 3 or fewer and folded when there are
 
 test("a difference's state ends the topic's line, and goes under it when there is no room", async () => {
   const o = await show("marked");
-  await head(o.page, "differences").click();
   const places = () => section(o.page, "differences").locator(".spec-difference-first").evaluateAll(els => els.map(e => {
     const [topic, state] = [...e.children].map(c => c.getBoundingClientRect()), line = e.getBoundingClientRect();
     return state!.top >= topic!.bottom ? "under" : Math.abs(state!.right - line.right) < 1 && state!.left > topic!.left ? "at the end" : "elsewhere";
@@ -414,7 +419,7 @@ for (const width of [1440, 390]) test(`${width}px: the closed step line is one l
   /** Its lines, whether it is cut, whether the step's name and every dot are in view, and what reaches past the pane. */
   const shape = () => now.evaluate(el => {
     const box = el.getBoundingClientRect(), name = el.querySelector("b")!.getBoundingClientRect(), pane = el.closest(".spec-scroll")!, edge = pane.getBoundingClientRect().right;
-    const dots = [...el.parentElement!.querySelectorAll(".spec-dots > i")].map(i => i.getBoundingClientRect());
+    const dots = [...el.closest(".spec-steps-head")!.querySelectorAll(".spec-dots > i")].map(i => i.getBoundingClientRect());
     return { lines: Math.round(box.height / parseFloat(getComputedStyle(el).lineHeight)), cut: el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis",
       name: name.width > 0 && name.right <= box.right, dots: dots.length > 0 && dots.every(d => d.width === 10 && d.right <= edge), over: pane.scrollWidth - pane.clientWidth };
   });
@@ -455,6 +460,136 @@ test("the closed step leaves the mark's line to the sentence above it, opened it
   await h.refresh(o);
   await until("what wasn't checked is said", async () => (await say()) === "Checked. No open difference on record.");
   assert.equal(await now(), `Marked done · at 3f2a9c1 · ${STATES["marked-long"].view.groups[0]!.mark!.line}`);
+  await h.close(o);
+});
+
+/** The dots left to right: a filled or an empty one, "|" where they stand apart, and the optional ones in lower case. */
+const dots = (page: Page) => spec(page).locator(".spec-dot-groups").first().locator(".spec-dots").evaluateAll(all => all.map(g => [...g.children].map(i => {
+  const key = i.getAttribute("data-dot")!, letter = ({ differences: "d", fixes: "f", marked: "M", landed: "L" } as Record<string, string>)[key] ?? "·";
+  return `${i.getAttribute("data-step-state") === "done" ? "●" : "○"}${letter}`;
+}).join("")).join(" | "));
+test("the optional steps stand apart in a colour of their own, in front of Landed or after it, and the closed line names one of them", async () => {
+  const o = await show("just-marked");
+  const line = async () => [await dots(o.page), await seen(spec(o.page).locator(".spec-steps-line").first())];
+  const at = async (name: keyof typeof STATES, shape: string, said: string) => {
+    o.say(STATES[name]);
+    await h.refresh(o);
+    await until(`${name}: ${shape}, ${said}, not ${(await line()).join(", ")}`, async () => (await line()).join() === [shape, said].join());
+  };
+  const main = "●·●·●·●·●·●M";
+  await at("just-marked", `${main}○L | ○d○f`, "Marked done · at 3f2a9c1 · Differences: 3 not answered");
+  // Reviewed as well, each with the word that it differs: the same line, and no decision asked for.
+  await at("just-marked-reviewed", `${main}○L | ○d○f`, "Marked done · at 3f2a9c1 · Differences: 3 not answered");
+  await until("each reads Checked", async () => (await spec(o.page).locator("article[data-promise] .spec-state").allInnerTexts()).every(s => s.trim() === "Checked"));
+  assert.doesNotMatch(await seen(spec(o.page)), /decision/i);
+  await at("being-changed", `${main} | ●d○f | ○L`, "Marked done · at 3f2a9c1 · Fixes: 1 being changed");
+  await at("not-checked-again", `${main} | ●d○f | ○L`, "Marked done · at 3f2a9c1, newer work since · Fixes: 1 not checked again yet");
+  await at("changed", `${main} | ●d●f | ○L`, "Marked done · at 3f2a9c1 · Fixes: 1 changed and checked again");
+  await at("changed-landed", `${main} | ●d●f | ●L`, "Landed · main at 9c41e07 · Fixes: 1 changed and checked again");
+  await at("landed-changed", `${main}●L | ●d●f`, "Landed · main at 9c41e07 · Fixes: 1 changed and checked again");
+  // Landed, and a fix committed since: only the opened step says so.
+  await at("landed-newer", `${main}●L | ●d○f`, "Landed · main at 9c41e07 · Fixes: 1 not checked again yet");
+  await spec(o.page).locator(".spec-steps-head").first().click();
+  await until("the row says the mark is behind", async () => (await seen(spec(o.page).locator("[data-step=marked] .spec-step-fact"))) === "at 3f2a9c1, newer work since");
+  await spec(o.page).locator(".spec-steps-head").first().click();
+  await at("still-differs", `${main} | ○d○f | ○L`, "Marked done · at 3f2a9c1, newer work since · Differences: 3 of 4 answered");
+  await at("said-checked", `${main} | ●d●f | ○L`, "Marked done · at 3f2a9c1 · Fixes: 1 changed, said to be checked again");
+  await at("all-accepted", `${main} | ●d | ○L`, "Marked done · at 3f2a9c1 · Differences: 3 answered");
+  await at("history-unread", `${main}○L | ●d`, "Marked done · at 3f2a9c1 · Differences: 3 answered");
+  await at("landed-no-mark", "●·●·●·●·●·●L | ○d○f", "Landed · main at 9c41e07 · Differences: 3 left open");
+  await at("align-off-marked", `${main}○L | ○d`, "Marked done · at 3f2a9c1");
+  await at("check", `●·●·●·●·●·○M○L`, "End check · Report written");
+  // Its own colour, no line across the gap, and a head of its own once opened. Never amber.
+  o.say(STATES.changed);
+  await h.refresh(o);
+  await until("changed", async () => (await dots(o.page)).includes("●d●f | ○L"));
+  await spec(o.page).locator(".spec-steps-head").first().click();
+  const drawnIn = async () => {
+    const [info, ...drawn] = await spec(o.page).evaluate(el => {
+      const probe = el.appendChild(document.createElement("i"));
+      probe.style.color = "var(--status-info)";
+      const info = getComputedStyle(probe).color;
+      probe.remove();
+      const groups = [...el.querySelectorAll(".spec-dot-groups > .spec-dots")];
+      return [info, ...groups.map(g => [getComputedStyle(g.lastElementChild!).backgroundColor, getComputedStyle(g.firstElementChild!, "::before").content])] as [string, ...string[][]];
+    });
+    assert.deepEqual(drawn.map(d => d[1]), ["none", "none", "none"]);
+    return drawn[1]![0] === info && drawn[0]![0] !== info;
+  };
+  for (const theme of ["dark", "light"]) {
+    await setTheme(o.page, theme);
+    await until(`${theme}: the info colour for them alone`, drawnIn);
+  }
+  assert.deepEqual(await spec(o.page).locator(".spec-step-groups h5, .spec-step-groups .spec-step-name").evaluateAll(els => els.map(e => e.textContent!.split(",")[0])),
+    ["Agreed list", "Promises written", "Divided", "Built", "End check", "Marked done", "Optional", "Differences", "Fixes", "Landed"]);
+  assert.deepEqual(o.errors, []);
+  await h.close(o);
+});
+
+test("a change in Differences: how far it got, the answer, what the chat recorded, and whether the check was written again", async () => {
+  const o = await show("changed");
+  const entry = section(o.page, "differences").locator("[data-question=q2]");
+  await head(o.page, "differences").click();
+  await until("the entries are read", async () => (await entry.locator(".spec-difference-change").count()) === 2);
+  assert.equal(await seen(entry.locator(".spec-difference-state")), "Changed and checked again");
+  assert.match((await entry.locator(".spec-difference-change").allInnerTexts()).join("|"), /^Answered: Hold it until 7, but only on weekdays\|As the chat recorded it: fixed Dec 14 [\d:]+ [AP]M · Alerts builder; checked again Dec 14 [\d:]+ [AP]M · Second checker$/);
+  assert.equal(await seen(spec(o.page).locator(".spec-say").first()), "Checked. No open difference on record. 1 changed and checked again.");
+  assert.equal(await seen(spec(o.page).locator('[data-promise="§pantry.alerts/quiet-hours"] [data-fact=differs]')), "Changed · checked again");
+  await head(o.page, "check").click();
+  assert.equal(await seen(section(o.page, "check").locator(".spec-check-again")), "Written again after the last fix on record.");
+  o.say(STATES["said-checked"]);
+  await h.refresh(o);
+  await until("the weaker words", async () => (await seen(entry.locator(".spec-difference-state"))) === "Changed · the chat says it was checked again");
+  assert.equal(await seen(section(o.page, "check").locator(".spec-check-again")), "Not written again since the last fix on record.");
+  assert.equal(await seen(spec(o.page).locator(".spec-say").first()), "Checked. No open difference on record.");
+  await h.close(o);
+});
+
+test("a review that found only an optional difference asks for nothing: the row is Checked, its history says so with no mark; any other still warns", async () => {
+  const base = STATES["just-marked"], key = "g-quiet-hours";
+  /** The end check's review of one promise, and an older one of it that no difference stands for. */
+  const reviewed = (optional: boolean): State => ({ ...base, view: { ...base.view, groups: base.view.groups.map(g => ({ ...g, rows: g.rows.map(r => (r.key === key
+    ? { ...r, drafts: r.drafts.map(d => ({ ...d, check: "current" as const, outcome: "disagreement" as const, ...(optional && { optional: true as const }) })) } : r)) })) } });
+  const o = await show("just-marked"), at = spec(o.page).locator('[data-promise="§pantry.alerts/quiet-hours"]');
+  let now = true;
+  await o.page.route(u => u.pathname === "/api/sessions/spec" && u.searchParams.get("detail") === key, route => {
+    const review = { actor: "Chat", draft: "alerts", kind: "review", outcome: "disagreement" }, { drafts } = reviewed(now).view.groups[0]!.rows.find(r => r.key === key)!;
+    return route.fulfill({ json: { read: "ok", drafts, events: [{ ...review, reason: "An older finding." }, { ...review, reason: "The screen still lights up.", ...(now && { optional: true }) }] } });
+  });
+  const lines = () => at.locator('.spec-history li[data-event="review"]').evaluateAll(all => all.map(l => [l.getAttribute("data-mark"), l.querySelector(".spec-marker")!.childElementCount, /Implementation differs(, decision needed)?/.exec(l.textContent!)?.[0]]));
+  const older = ["warn", 1, "Implementation differs, decision needed"];
+  o.say(reviewed(true));
+  await h.refresh(o);
+  await head(o.page, "promises").click();
+  await until("the row is checked", async () => (await at.getAttribute("data-state")) === "checked");
+  assert.deepEqual([await seen(at.locator(".spec-state")), await seen(at.locator(".spec-differs"))], ["Checked", "Differs · not answered"]);
+  assert.doesNotMatch(await seen(spec(o.page)), /Decision needed|need a decision|Needs you/i);
+  await at.locator(".spec-toggle").click();
+  await until("both reviews", async () => (await lines()).length === 2);
+  assert.deepEqual(await lines(), [older, ["none", 0, "Implementation differs"]]);
+  now = false;
+  o.say(reviewed(false));
+  await h.refresh(o);
+  await until("the row asks", async () => (await at.getAttribute("data-state")) === "decision");
+  assert.equal(await seen(at.locator(".spec-state")), "Decision needed");
+  await until("both ask", async () => (await lines()).every(l => l[0] === "warn"));
+  assert.deepEqual(await lines(), [older, older]);
+  await h.close(o);
+});
+
+test("cards off: Differences goes to the chat's reply for as long as it is there, before the mark, after it and after the landing", async () => {
+  const o = await show("align-off");
+  for (const [name, shown] of [["align-off", 1], ["align-off-marked", 1], ["align-off-landed", 0]] as const) {
+    o.say(STATES[name]);
+    await h.refresh(o);
+    await until(`${name}: ${shown} optional block`, async () => (await spec(o.page).locator("[data-optional]:is(section)").count()) === shown && (await dots(o.page)).includes(name === "align-off-landed" ? "●L" : "○L"));
+    if (await head(o.page, "differences").getAttribute("aria-expanded") === "false") await head(o.page, "differences").click();
+    await button(o.page, /^Steps:/).scrollIntoViewIfNeeded();
+    await o.page.locator("#transcript").evaluate(el => { el.scrollTop = 0; });
+    await until("away from the reply", async () => !(await inView(o.page, ROWS.after)));
+    await section(o.page, "differences").getByRole("button", { name: "Open the Reply" }).click();
+    await until(`${name}: the reply is in view`, () => inView(o.page, ROWS.after));
+  }
   await h.close(o);
 });
 
@@ -509,6 +644,26 @@ test("in the chat a card of differences is calm and says optional; an ordinary c
   assert.equal(await plain.locator(".align-q .chip-warn").count(), 1);
   assert.doesNotMatch(await seen(plain.locator(".align-doc-titlerow")), /optional/);
   for (const theme of ["dark", "light"]) { await setTheme(o.page, theme); await button(o.page, "Review in Chat").click(); await h.shot(o.page, `work-card-in-chat-${theme}`); }
+  await h.close(o);
+});
+
+test("with every question answered an ordinary card offers Begin and a card of differences nothing, not even an empty foot", async () => {
+  const o = await show("all-accepted", 1440, chat.answered);
+  const calm = o.page.locator("article[data-align-doc=al_2]"), plain = o.page.locator("article[data-align-doc=al_1]");
+  await until("the ordinary card's Begin", async () => (await plain.getByRole("button", { name: "Begin", exact: true }).count()) === 1);
+  assert.match(await seen(plain.locator(".align-doc-foot")), /Begin Or type what to change below\./);
+  assert.match(await seen(calm.locator(".align-doc-meta")), /All 3 decided/);
+  assert.equal(await calm.locator(".align-doc-foot").count(), 0);
+  assert.doesNotMatch(await seen(calm), /Begin|Or type what to change/);
+  for (const width of [1440, 390]) {
+    await o.page.setViewportSize({ width, height: 900 });
+    for (const theme of ["dark", "light"]) {
+      await setTheme(o.page, theme);
+      if (width === 1440) await calm.scrollIntoViewIfNeeded();
+      await h.shot(o.page, `work-card-answered-${width}-${theme}`);
+    }
+  }
+  assert.deepEqual(o.errors, []);
   await h.close(o);
 });
 

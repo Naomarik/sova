@@ -508,6 +508,83 @@ describe("adversarial review: the record rides the align row (§chat.alignment-r
   });
 });
 
+describe("a card of differences is optional (§chat.alignment/session-mark)", () => {
+  const user = (id: string, parentId: string, content: string) => ({ type: "message", id, parentId, message: { role: "user", content } });
+  const D = (topic: string) => ({ ...Q(topic), spec: "§a/b" });
+  const card = { op: "create", title: "2 places where this work differs from what you agreed", summary: "Two differ.", questions: [D("Flag"), D("Count")], differences: "saved-views" };
+  const [asked, shown, half, all] = calls([
+    { ops: [{ op: "create", title: "Export", summary: "Download a session.", questions: [Q("Format")] }] },
+    { ops: [card] },
+    { doc: "al_2", ops: [{ op: "decide", q: "q1", decision: "Keep it" }] },
+    { doc: "al_2", ops: [{ op: "decide", q: "q2", decision: "Keep it" }] },
+  ]) as [AlignDetails, AlignDetails, AlignDetails, AlignDetails];
+  const scan = async (name: string, lines: unknown[]) => {
+    const path = session(name, lines);
+    const { summary, open, differencesCard } = await readAlignScan(path, readFileSync(path).length, null);
+    return { summary, open, differencesCard };
+  };
+  const waits = { openDocs: 1, openQuestions: 1, questionDocs: 1, lead: { id: "al_1", title: "Export" } };
+
+  test("alone it counts nowhere: not in the wait, not in the row's number or dots; decided, not even as a card", async () => {
+    const a = result(shown, "u1");
+    assert.deepEqual(await scan("card-alone", [a]), { summary: undefined, open: undefined, differencesCard: { questions: 2, alignOn: true, noReplySince: true } });
+    assert.deepEqual(await scan("card-decided", [a, result(all, a.id)]), { summary: undefined, open: undefined, differencesCard: undefined });
+  });
+
+  test("beside an ordinary alignment, that one counts as before, and a change to the card neither starts its wait again nor ends it", async () => {
+    const a = result(asked, "u1");
+    const b = result(shown, a.id);
+    const c = result(half, b.id);
+    assert.deepEqual(await scan("card-beside", [a, b, c]), { summary: waits, open: { alignments: 1, questions: 1 }, differencesCard: { questions: 1, alignOn: true, noReplySince: true } }, "it waits on, though the card was touched last");
+    // The user moved on from al_1; then the chat works on the card alone.
+    const after = await scan("card-touched", [a, user("u2", a.id, "do the rest first"), result(shown, "u2")]);
+    assert.equal(after.summary, undefined, "al_1 doesn't wait again");
+    assert.deepEqual(after.open, { alignments: 1, questions: 1 }, "it stays on the row's number");
+    assert.deepEqual(after.differencesCard, { questions: 2, alignOn: true, noReplySince: true });
+  });
+
+  test("the user writing ends the hold on the guesses, an Overseer's message or a wake-up doesn't; align off says so", async () => {
+    const a = result(shown, "u1");
+    const hold = async (name: string, lines: unknown[]) => (await scan(name, [a, ...lines])).differencesCard;
+    assert.deepEqual(await hold("card-user", [user("u2", a.id, "what about the icon?")]), { questions: 2, alignOn: true });
+    assert.deepEqual(await hold("card-user-then-card", [user("u2", a.id, "2a"), result(half, "u2")]), { questions: 1, alignOn: true, noReplySince: true }, "the chat put the answer on: held again");
+    assert.deepEqual(await hold("card-overseer", [user("o1", a.id, "go on"), { type: "custom", id: "m1", parentId: "o1", customType: "sova-overseer-sent", data: { v: 1, targetId: "o1", overseerId: "po-1" } }]), { questions: 2, alignOn: true, noReplySince: true });
+    assert.deepEqual(await hold("card-wake", [user("w1", a.id, "[wake_nudge n1] Scheduled wakeup fired (set 3m ago).\nReason: check")]), { questions: 2, alignOn: true, noReplySince: true });
+    assert.deepEqual(await hold("card-align-off", [{ type: "custom", id: "m0", parentId: a.id, customType: "mode", data: { mode: "normal", active: { version: 1, mode: "normal", strict: false, minorModes: [] } } }]), { questions: 2, noReplySince: true });
+  });
+
+  test("the list's row carries it, and the guess it holds back is no mark there and no item in the digest; another kind of ask is both, and so is the next guess once the user wrote", async () => {
+    const { updateSignals } = await import("./signals-store");
+    const { buildDigest } = await import("./attention");
+    const { readDecisionSettings, writeDecisionSettings } = await import("./decide-settings");
+    const a = result(shown, "u1");
+    const path = session("card-row", [a]);
+    const s = readDecisionSettings();
+    writeDecisionSettings({ ...s, features: { ...s.features, attention: true } });
+    const now = Date.now();
+    const judged = (choice: string) => updateSignals((d) => void (d.sessions["card-row"] = { turnId: "t", replyAt: now, at: now, provider: "jev", model: "m", schema: 3, answers: { asks_user: { type: "boolean", p: 0.95 }, ask_kind: { type: "choice", choice, probabilities: {}, confidence: 1 } } }));
+    const row = async () => (await getSessionSummary(path))!;
+    /** The row's marks, and what the digest makes of that row. */
+    const shows = async () => { const summary = await row(); return [summary.signals?.kinds, buildDigest([{ summary, dialogs: [], queued: 0, failedWorkers: 0, activitySince: 0 }], now).items.map((i) => i.kind)]; };
+    const asks = [["asks-you"], ["asks-you"]];
+    judged("needs-info");
+    assert.deepEqual(await shows(), asks, "a question the card doesn't answer");
+    judged("choose-between-options");
+    assert.deepEqual(await shows(), [undefined, []]);
+    const held = await row();
+    assert.deepEqual([held.align, held.alignOpen, held.differencesCard, held.signals], [undefined, undefined, { questions: 2, alignOn: true, noReplySince: true }, undefined]);
+    appendFileSync(path, `${JSON.stringify(user("u2", a.id, "and the icon?"))}\n`);
+    assert.deepEqual(await shows(), asks, "the user wrote: the next guess is a real one");
+  });
+
+  test("what an Overseer reads: such a card is open and optional; beside a real wait, both are said", () => {
+    const entries = [result(asked, null), result(shown, null)];
+    assert.match(alignmentText([entries[1]], { waits: false }), /^A card of differences is open; it is optional\.\n\nal_2 /);
+    assert.match(alignmentText(entries, { waits: true }), /^The session waits on the user's answers now\.\nA card of differences is open; it is optional\./);
+    assert.match(alignmentText(entries, { waits: false, doc: "al_1" }), /^The session is not waiting on the user's answers \(they spoke since, or align is off\)\.\n\nal_1 /);
+  });
+});
+
 describe("a file untouched 30+ days: its align scan keeps the answer, not the stored lines", () => {
   const line = (e: unknown) => `${JSON.stringify(e)}\n`;
   const fresh = async (path: string) => readAlignScan(path, readFileSync(path).length, null);

@@ -757,7 +757,7 @@
       "toolsAdded": [
        {
         "name": "align",
-        "description": "@1634c52b6fc556f7",
+        "description": "@8cc899b0f8e73106",
         "parameters": {
          "type": "object",
          "required": [
@@ -774,7 +774,7 @@
             "required": [
              "op"
             ],
-            "properties": "@674be267df75d138",
+            "properties": "@55cb57fc172398df",
             "additionalProperties": false
            },
            "minItems": 1
@@ -834,7 +834,7 @@
      "toolsAdded": [
       {
        "name": "align",
-       "description": "@1634c52b6fc556f7",
+       "description": "@8cc899b0f8e73106",
        "parameters": {
         "type": "object",
         "required": [
@@ -851,7 +851,7 @@
            "required": [
             "op"
            ],
-           "properties": "@8915417f545e5624",
+           "properties": "@915c5beaad21b5ba",
            "additionalProperties": false
           },
           "minItems": 1

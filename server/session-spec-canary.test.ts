@@ -2,7 +2,7 @@
 // items that need the user, wherever it was quoted: a canary of each kind in every one of them, through the real reader.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { scratchRoot } from './test-scratch';
@@ -45,7 +45,8 @@ test('every text of a card, a mark and an item that needs the user arrives witho
     { type: 'custom_message', customType: 'subagent-complete', display: true, content: `### ag_01 (Builder) — waiting · task success\nSession: ${worker}\nModel: m\n\nStopped: A3` },
     { type: 'custom_message', customType: 'team-question', display: true, content: `[Team question from ${leaky('ROLE')} (ag_02), team_01 — shop]\nStopped: ${P}\n${leaky('BODY')}` },
     ...(at === 'before' ? [] : [result('align', { v: 1, changes: [], line: '', doc: { id: 'al_1', title: leaky('HEADING'), summary: leaky('SUMMARY'), findings: [], approach: [], rejected: [], phase: 'open', next: { f: 0, a: 0, x: 0, q: 3 }, rev: 1, createdAt: T(1), updatedAt: T(1), differences: { draft: 'views' },
-      questions: [q('q1', { decision: { id: 'dec_1', text: leaky('ANSWER'), chosenOption: leaky('LABEL'), ...chosen } }), q('q2', { dropped: { why: leaky('DROPPED'), at: T(6) } }), q('q3', {})] } })]),
+      questions: [q('q1', { decision: { id: 'dec_1', text: leaky('ANSWER'), chosenOption: leaky('LABEL'), ...chosen },
+        fix: { decision: 'dec_1', step: 'matches', at: T(8), fixedAt: T(7), worker: leaky('FIXER'), checker: `${project}/x` } }), q('q2', { dropped: { why: leaky('DROPPED'), at: T(6) } }), q('q3', {})] } })]),
     ...(at === 'marked' ? [result('worktree', { mark: { action: 'done', branch: 'feat/x', commit: '3f2a9c1d5e', state: 'marked', unchecked: leaky('UNCHECKED') }, trees: [{ path: project, branch: 'feat/x' }] })] : []),
   ];
   const deps = { ...liveSessionSpec, listSessions: async () => [], projects: () => [{ id: 'p', root: project, name: 'Shop' }], titles: async () => new Map<string, string>(), endReview: () => true };
@@ -66,6 +67,7 @@ test('every text of a card, a mark and an item that needs the user arrives witho
     if (at === 'before') continue;
     const work = view.groups[0]!.works![0]!;
     assert.deepEqual(work.differences!.questions.map(x => x.state), ['answered', 'dropped', 'open']);
+    assert.deepEqual([work.differences!.questions[0]!.fix?.step, work.differences!.questions[0]!.fix?.worker], ['matches', undefined], 'a name no worker here has is left out whole');
     clean('the card', await readSessionSpec(file, deps as typeof liveSessionSpec, { part: 'differences', work: work.key }),
       ['HEADING', 'SUMMARY', 'TOPIC', 'ASK', 'CONTEXT', 'LABEL', 'TRADEOFF', 'WHY', 'ANSWER', 'DROPPED']);
   }
@@ -190,6 +192,9 @@ test("the list's own Needs you leads until its draft has a card of differences, 
     assert.deepEqual(await waits(card), OTHER, `${what}: the other draft has no card`);
     assert.equal(view.groups[0]!.works!.find(x => x.draft === 'views')!.differences!.questions.length, 2, `${what}: its Differences section is there`);
   }
+  // An older card with open questions names the very block its draft has.
+  const two = await read(doc({}), doc({ id: 'al_9' }));
+  assert.deepEqual(two.cards?.map(c => [c.card, c.work]), [['al_1', two.groups[0]!.works!.find(x => x.draft === 'views')!.key]]);
   // As written under What you agreed, all the while.
   const file = chatIn(w.at, [doc({})]), view = await readSessionSpec(file, w.deps);
   assert.ok(view.read === 'ok');
@@ -201,4 +206,76 @@ test("the list's own Needs you leads until its draft has a card of differences, 
   assert.deepEqual(all.sort(), [['nobody', undefined], ['question', 'al_2'], ['question', 'al_2'], ['waiting', undefined]]);
   // Taken back to before the card: another branch of the chat's file, from what stood there.
   assert.deepEqual(await waits({ ...says('Working.'), id: 'a' }, { ...doc({}), id: 'b' }, { ...says('Without it.'), id: 'c', parentId: 'a' }), BOTH);
+});
+
+/** What the chat keeps at a turn's end, as its own records. */
+async function keeper(at: string) {
+  const { KeptLists } = await import('./spec-kept'), { stateView } = await import('./harness/state-view');
+  const kept: { type: string; data: any }[] = [], lists = new KeptLists();
+  return { kept, entries: () => kept.map(k => ({ type: 'custom', customType: k.type, data: k.data })),
+    turnEnds: () => lists.check({ sessionId: HERE, cwd: at, state: () => stateView(kept.map((k, i) => ({ id: `k${i}`, parentId: null, kind: 'state', key: k.type, data: k.data }) as never)) } as never,
+      { append: (kind: { type: string }, data: unknown) => { kept.push({ type: kind.type, data: structuredClone(data) }); return ''; } } as never, true) };
+}
+
+test('how far a change got: who by the name of a worker here, and the check\'s report by its time on disk, then by the one kept', async () => {
+  const w = byShell('fixed', `It exports.\n\n${OPEN}`), check = join(w.at, '.sova/spec/drafts/views/reports/check.md');
+  const worker = session(WORKER, [{ type: 'custom', customType: 'subagents-worker-session', data: {} }, says('Fixed.')]);
+  const member = { type: 'custom', customType: 'subagents-worker-manifest', data: { v: 1, kind: 'worker-manifest', workerId: 'ag_01', backend: 'pi', at: 1, name: 'Fixer', ref: { v: 1, backend: 'pi', kind: 'pi-session-file', locator: worker } } };
+  const decision = { id: 'dec_1', ask: 'Add it?', basis: 'stated', recordedBy: 'agent', at: T(5), text: 'Add it', chosenOption: 'Add it' };
+  const fix = { decision: 'dec_1', step: 'matches', at: T(40), fixedAt: T(30), worker: 'fixer', checker: 'Nobody here' };
+  const card = result('align', { v: 1, changes: [], line: '', doc: { ...REST, phase: 'open', differences: { draft: 'views' }, questions: [
+    { id: 'q1', topic: 'Date', ask: 'Add it?', spec: P, options: [], recommendation: { choice: 'Add it', why: 'w' }, decision, fix }] } });
+  const { kept, entries, turnEnds } = await keeper(w.at);
+  const read = async (records = entries()) => {
+    const view = await readSessionSpec(chatIn(w.at, [member, card, ...records]), w.deps);
+    assert.ok(view.read === 'ok');
+    const work = view.groups[0]!.works![0]!, q = work.differences!.questions[0]!;
+    assert.deepEqual([q.fix?.worker, q.fix?.checker, q.unsettled, work.differences!.notApplied], ['Fixer', undefined, undefined, undefined]);
+    return [work.source, q.fix!.report];
+  };
+  const wrote = (m: number) => utimesSync(check, Date.parse(T(m)) / 1000, Date.parse(T(m)) / 1000);
+  wrote(20);
+  turnEnds();
+  assert.deepEqual(await read(), ['files', 'before']);
+  wrote(35);
+  assert.deepEqual(await read(), ['files', 'after'], 'the report there now, not the kept time');
+  put(check, 'x'.repeat(300 * 1024));
+  assert.deepEqual(await read(), ['files', undefined], 'too long to read: its time isn\'t told, and the older one kept doesn\'t say before');
+  put(check, 'All looked at.\n');
+  wrote(35);
+  const early = entries();
+  turnEnds();
+  rmSync(join(w.at, '.sova'), { recursive: true });
+  assert.deepEqual([await read(early), await read()], [['kept', 'before'], ['kept', 'after']]);
+  const older = kept.map(({ type, data }) => { const { checkAt: _, ...beside } = data.beside; return { type: 'custom', customType: type, data: { ...data, beside } }; });
+  assert.deepEqual(await read(older), ['kept', undefined], 'a copy from before the time was kept');
+});
+
+test('with cards off the way to the reply that has the differences is there in every state, and never moves to a later reply', async () => {
+  const w = byShell('cards-off', `It exports.\n\n${OPEN}`), check = join(w.at, '.sova/spec/drafts/views/reports/check.md');
+  const mode = { type: 'custom', customType: 'mode', data: { active: { version: 1, mode: 'normal', strict: false, minorModes: ['spec'] } } };
+  const done = (commit: string, unchecked?: string) => result('worktree', { mark: { action: 'done', branch: 'feat/x', commit, state: 'marked', ...(unchecked ? { unchecked } : {}) }, trees: [{ path: w.at, branch: 'feat/x' }] });
+  const { entries, turnEnds } = await keeper(w.at);
+  const jump = async (...more: Record<string, unknown>[]) => {
+    const view = await readSessionSpec(chatIn(w.at, [mode, ...more, ...entries()]), w.deps);
+    assert.ok(view.read === 'ok');
+    const reply = view.groups[0]!.works![0]!.reply?.rowId;
+    return reply && (more[Number(reply.slice(1)) - 1]!.message as { content: { text: string }[] }).content[0]!.text;
+  };
+  const first = says('1. The flag is small.'), before = [says('Building.'), done('aaaaaaa', 'checked; 1 difference not settled')];
+  // chatIn gives each entry the next minute, from here on.
+  const wrote = (at: number) => utimesSync(check, at, at);
+  wrote(Date.parse(T(n)) / 1000);
+  turnEnds();
+  assert.equal(await jump(...before), undefined, 'marked, its reply not written yet');
+  assert.equal(await jump(...before, first), '1. The flag is small.');
+  const all = [...before, first, says('Fixed, marked again.'), done('bbbbbbb'), says('Anything else?')];
+  wrote(Date.parse(T(n + 60)) / 1000);
+  turnEnds();
+  assert.equal(await jump(...all), '1. The flag is small.', 'the report was written again since');
+  rmSync(join(w.at, '.sova'), { recursive: true });
+  assert.equal(await jump(...all), '1. The flag is small.', 'the draft is gone');
+  // An older chat, never marked with a count: the first reply after the report, by the time the chat kept.
+  n = 1000;
+  assert.equal(await jump(says('Three differences.'), done('ccccccc')), 'Three differences.');
 });

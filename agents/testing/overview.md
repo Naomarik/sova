@@ -130,8 +130,9 @@ environment every runner starts in, and the hermetic dev server.
   when none is writable), and **Many chats** (`homes-scale`, `server/chat-homes/scale.integration.test.ts`:
   the 5,000-home bench, `scripts/bench-chat-homes/`, with budgets on what is read, triggered by the homes code and
   the stores and indexes that read every home), and **Spec tab** (`spec-tab`: Session detail's Spec tab beside a whole
-  piece of work, real chats, workers and a landing on a scripted model in Chrome, `session-spec-run-browser`,
-  `session-spec-run-more-browser`, `session-spec-run-others-browser` and `session-spec-run-shell-browser`, and its every state in pictures, `session-spec-work-looks-browser`; triggered by the tab
+  piece of work, real chats, workers and a landing on a scripted model in Chrome, `session-spec-run-browser` and its
+  `-run-more-`, `-run-optional-`, `-run-optional-more-` (what becomes of the differences after the mark), `-run-others-` and
+  `-run-shell-` siblings, and its every state in pictures, `session-spec-work-looks-browser`; triggered by the tab
   and by what its facts come from: the draft tool's core, subagents, the worktrees extension, the align and spec mode
   files, the state kinds, readiness, the queue's landing records and a chat's public share. The tab's other browser files, which share the
   `session-spec-` prefix, stay everyday). Each lists its triggers: the

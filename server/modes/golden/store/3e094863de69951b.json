@@ -222,6 +222,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -276,7 +280,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },
@@ -294,7 +298,7 @@
  },
  {
   "name": "align",
-  "description": "@1634c52b6fc556f7",
+  "description": "@8cc899b0f8e73106",
   "parameters": {
    "type": "object",
    "required": [
@@ -311,64 +315,12 @@
       "required": [
        "op"
       ],
-      "properties": "@8915417f545e5624",
+      "properties": "@55cb57fc172398df",
       "additionalProperties": false
      },
      "minItems": 1
     }
    },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "spec_review",
-  "description": "@f3acabfa75e56346",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "root": {
-     "type": "string"
-    },
-    "draft": {
-     "type": "string"
-    },
-    "outcome": {
-     "type": "string",
-     "enum": [
-      "begin",
-      "intent",
-      "unchanged",
-      "updated",
-      "stale",
-      "disagreement"
-     ],
-     "description": "unchanged = no wording change needed"
-    },
-    "files": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     },
-     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
-    },
-    "version": {
-     "type": "string",
-     "description": "From begin (not needed for intent)"
-    },
-    "authored": {
-     "type": "boolean",
-     "description": "intent: true only to attest you made this exact draft change, including via shell"
-    },
-    "reason": {
-     "type": "string",
-     "maxLength": 600,
-     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
-    }
-   },
-   "required": [
-    "id",
-    "outcome"
-   ],
    "additionalProperties": false
   }
  },

@@ -208,27 +208,28 @@ describe("what a landing runs", () => {
   });
 
   test("what the Spec tab shows or rests on runs the Spec tab group; its other browser files stay everyday", () => {
-    const five = ["server/session-spec-run-browser", "server/session-spec-run-more-browser", "server/session-spec-run-others-browser", "server/session-spec-run-shell-browser", "server/session-spec-work-looks-browser"].map((f) => `${f}.integration.test.ts`);
+    const all = ["server/session-spec-run-browser", "server/session-spec-run-more-browser", "server/session-spec-run-optional-browser", "server/session-spec-run-optional-more-browser", "server/session-spec-run-others-browser", "server/session-spec-run-shell-browser", "server/session-spec-work-looks-browser"].map((f) => `${f}.integration.test.ts`);
     const own = globSync("server/{session-spec,spec-kept}*.integration.test.ts", { cwd: REPO }).sort();
-    assert.deepEqual(own.filter((f) => groupOf(f)?.name === "spec-tab"), five, "no other file of the tab's by its name alone");
-    assert.ok(own.length > five.length && own.every((f) => five.includes(f) || groupOf(f) === null), "the rest are everyday");
+    assert.deepEqual(own.filter((f) => groupOf(f)?.name === "spec-tab"), all, "no other file of the tab's by its name alone");
+    assert.ok(own.length > all.length && own.every((f) => all.includes(f) || groupOf(f) === null), "the rest are everyday");
     const run = (changed: string[], mode: "landing" | "changed") => selectFiles([...own, everyday], changed, { mode, closure: () => [] });
     for (const f of [
       "server/session-spec.ts", "server/session-spec-work.ts", "server/session-spec-routes.ts", "server/session-spec-run-acts.test.helper.ts", "shared/session-spec.ts", "shared/spec-report.ts", // the tab
       "src/components/SessionSpec.tsx", "src/components/SessionSpecWork.tsx", "src/session-spec.css", "src/lib/spec-work.ts", "src/lib/spec-prose.ts", "src/lib/spec-table.ts",
       "src/components/AlignDocCard.tsx", "src/lib/jump.ts", "src/lib/general-draft.ts", // beside it
+      "src/lib/waiting.ts", "server/sessions-index.ts", "server/attention.ts", "server/docs-preview.ts", // what says a chat waits, and the try of its drafts
       "server/spec-kept.ts", "server/spec-draft-rows.ts", "server/spec-tools.ts", "server/harness/state-kinds.ts", // kept with the chat
       "server/align-state.ts", "pi-config/extensions/mode/align.ts", "pi-config/extensions/mode/end-review.ts", "server/end-review.ts", // the card, End review
       "pi-config/extensions/spec/core/agreed.mjs", "pi-config/extensions/spec/core/sova-spec-draft.mjs", "pi-config/extensions/subagents/agreed-handout.ts", "server/reports.ts", // the list and the reports
       "pi-config/extensions/worktrees/index.ts", "server/merge-readiness.ts", "server/ready-to-land.ts", "server/worktrees-state.ts", // the mark and the row
       "server/merge-queue/landed-drafts.ts", "server/merge-queue/run.ts", "server/spec-landing.ts", // the landing
       "server/session-shares.ts", "server/share/session-live.ts", // a public share, which never shows it
-      five[0]!,
+      all[0]!,
     ])
       for (const mode of ["landing", "changed"] as const) {
         const r = run([f], mode);
         assert.ok(r.ran.includes("spec-tab"), `${f} (${mode})`);
-        assert.deepEqual(r.files.filter((x) => groupOf(x)?.name === "spec-tab"), five, `${f} (${mode}): all five`);
+        assert.deepEqual(r.files.filter((x) => groupOf(x)?.name === "spec-tab"), all, `${f} (${mode}): every one`);
       }
     for (const f of ["src/components/Sidebar.tsx", "server/spec-lookup.ts", "server/merge-queue/rules.ts", "server/session-spec-work.test.ts", "server/session-spec-tab-browser.integration.test.ts", "package.json"]) assert.ok(!run([f], "landing").ran.includes("spec-tab"), f);
   });

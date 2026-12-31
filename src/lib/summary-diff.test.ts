@@ -35,6 +35,7 @@ const full = (): Required<SessionSummary> => ({
   moved: { to: "b", peer: "b", tid: "tr_x", at: "2026-01-01T00:00:00Z" },
   align: { openDocs: 2, openQuestions: 3, questionDocs: 1, lead: { id: "al_1", title: "Export" } },
   alignOpen: { alignments: 2, questions: 4 },
+  differencesCard: { questions: 1, alignOn: true, noReplySince: true },
   groupId: "g",
   parent: "/s/p.jsonl",
   parentId: "p",

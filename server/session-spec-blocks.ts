@@ -142,16 +142,18 @@ export const checkOwed = (work: SpecWork, on: { spec: boolean; endReview: boolea
   on.spec && on.endReview && !on.settled && work.source === 'files' && work.agreed.state !== 'none'
   && work.firstWording.state === 'present' && work.check.state === 'none';
 
-/** Whether an end check's report is on record here, readable or not, whatever else the draft holds. */
-export function checkThere(at: Pick<WorkRoot, 'root' | 'readable'> & { works: readonly WorkFacts[] }, draft: string, kept: readonly KeptWork[]): boolean {
+/** The end check's report here, readable or not, whatever else the draft holds: whether it is on record, and when it was
+ * last written, epoch ms, where that is known. `last`: nothing can have been written since, so a change fixed after that
+ * is known not to be in it. The time the chat kept isn't the last while the draft's own report can't be told. */
+export function checkFacts(at: Pick<WorkRoot, 'root' | 'readable'> & { works: readonly WorkFacts[] }, draft: string, kept: readonly KeptWork[]): { there: boolean; written?: number; last?: boolean } {
   // Shown from its copy, though another draft may have its name by now.
-  const copy = at.works.find(w => w.draft === draft && w.wire.source === 'kept')?.copy;
-  if (copy) return copy.beside.check;
-  if (at.readable && draftThere(at.root, draft)) {
-    const report = readPart(at.root, draft, `${REPORTS_DIR}/check.md`);
-    return report.state === 'ok' ? !!report.text.trim() : report.state === 'unreadable' && !!report.tooLong;
-  }
-  return kept.some(k => k.draft === draft && canonical(k.root) === at.root && k.beside.check);
+  const work = at.works.find(w => w.draft === draft), gone = work ? work.wire.source === 'kept' : !(at.readable && draftThere(at.root, draft));
+  const copy = work ? work.copy : kept.filter(k => k.draft === draft && canonical(k.root) === at.root).at(-1);
+  const own = copy?.beside.checkAt === undefined ? {} : { written: copy.beside.checkAt, last: gone };
+  if (gone) return { there: !!copy?.beside.check, ...own };
+  const report = readPart(at.root, draft, `${REPORTS_DIR}/check.md`);
+  if (report.state === 'ok' && report.text.trim()) return { there: true, written: Date.parse(report.at), last: true };
+  return { there: report.state === 'unreadable' && !!report.tooLong, ...own };
 }
 
 /** Every string under `value`, cleaned: a card's own words. */

@@ -18,6 +18,7 @@
    "drop_question",
    "drop_alignment",
    "status",
+   "fix",
    "exempt",
    "get",
    "guide"
@@ -86,10 +87,6 @@
  "path": {
   "type": "string",
   "description": "import: the planning worker's JSON file, by absolute path."
- },
- "id": {
-  "type": "string",
-  "description": "edit: a finding, step or technical note (\"a2\"); edit_rejected: \"x1\"."
  },
  "text": {
   "type": "string",
@@ -214,7 +211,21 @@
    "done",
    "open"
   ],
-  "description": "status: \"implementing\" (no question open), \"done\" (finished and verified) or \"open\" (reopen)."
+  "description": "status: \"implementing\" (no question open, except on a card of differences), \"done\" (finished and verified) or \"open\" (reopen)."
+ },
+ "step": {
+  "type": "string",
+  "enum": [
+   "sent",
+   "fixed",
+   "matches",
+   "differs"
+  ],
+  "description": "fix, on a card of differences: how far the change this answer asks for got; matches or differs is the second check's result."
+ },
+ "worker": {
+  "type": "string",
+  "description": "fix: who has it, who fixed it, or who checked it again, by name."
  },
  "note": {
   "type": "string",

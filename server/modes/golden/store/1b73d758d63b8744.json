@@ -298,7 +298,7 @@
  },
  {
   "name": "align",
-  "description": "@1634c52b6fc556f7",
+  "description": "@8cc899b0f8e73106",
   "parameters": {
    "type": "object",
    "required": [
@@ -315,67 +315,12 @@
       "required": [
        "op"
       ],
-      "properties": "@674be267df75d138",
+      "properties": "@55cb57fc172398df",
       "additionalProperties": false
      },
      "minItems": 1
     }
    },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "spec_review",
-  "description": "@f3acabfa75e56346",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "string"
-    },
-    "root": {
-     "type": "string"
-    },
-    "draft": {
-     "type": "string"
-    },
-    "outcome": {
-     "type": "string",
-     "enum": [
-      "begin",
-      "intent",
-      "unchanged",
-      "updated",
-      "stale",
-      "disagreement"
-     ],
-     "description": "unchanged = no wording change needed"
-    },
-    "files": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     },
-     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
-    },
-    "version": {
-     "type": "string",
-     "description": "From begin (not needed for intent)"
-    },
-    "authored": {
-     "type": "boolean",
-     "description": "intent: true only to attest you made this exact draft change, including via shell"
-    },
-    "reason": {
-     "type": "string",
-     "maxLength": 600,
-     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
-    }
-   },
-   "required": [
-    "id",
-    "outcome"
-   ],
    "additionalProperties": false
   }
  },
@@ -562,70 +507,6 @@
    },
    "required": [
     "tourId"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "zoom",
-  "description": "@9fb1f34e406e16f8",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The line's first message id"
-    },
-    "n": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "How many messages the line covers (a power of 2)"
-    }
-   },
-   "required": [
-    "id",
-    "n"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "date",
-  "description": "The date and time of message id in the memory view.",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The message id"
-    }
-   },
-   "required": [
-    "id"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "recall",
-  "description": "@477e826208c0f88b",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "words": {
-     "type": "string",
-     "description": "Space-separated; all in one message."
-    },
-    "before": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "Only messages below this id, to look at older ones."
-    }
-   },
-   "required": [
-    "words"
    ],
    "additionalProperties": false
   }

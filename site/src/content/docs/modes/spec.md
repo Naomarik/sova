@@ -120,13 +120,17 @@ Before landing, the chat or its spec writer compares the affected promises with 
 
 When the work has [a list of what you agreed](#keeping-what-you-agreed), its block opens with one
 sentence on how far the work has got, in place of the counts. Under it is a line of steps: agreed list,
-promises written, divided, built, end check, differences, marked done, landed. Open it for each step's
-fact and time. A step is ticked for what is on record, never as a sign that the result is right. The
-rest is in sections that fold, in this order:
+promises written, divided, built, end check, marked done, landed. When the end
+check found differences, two more stand apart from the rest, in another colour: **Differences** and
+**Fixes**. They are optional. They come after Landed, or before it when you settled the differences before
+you landed anything. A step with nothing on record is left out once a later one is ticked. Open the line for
+each step's fact and time. A step is ticked for what is on record, never as a sign that the result is right. The rest is in sections that fold, in this order:
 
 - **Differences** from what you agreed, each with the card's words and its state, such as **Not
-  answered**, **Answered** with your answer, or **Left open**. You read them here and answer them on the
-  card in the chat.
+  answered**, **Answered** with your answer, or **Left open** once the branch has landed. A change you
+  asked for says how far it got: **Being changed**, **Changed, not checked again yet**, **Changed and
+  checked again**, or **Checked again: it still differs**. That is what the chat recorded. You read them
+  here and answer them on the card in the chat.
 - **What you agreed**: the whole list, word for word, with what you said in quotes. **Show Reply** goes to the
   message of yours a line cites, when it is in this chat.
 - **Promises**, as above, with every promise the draft changes, however it was edited. Each one also says
@@ -138,12 +142,14 @@ rest is in sections that fold, in this order:
 - **Team**: how the work was divided, and each worker's report to read whole.
 - **End check**: the check's report as written, and what the chat said wasn't checked.
 
-Looking at the differences is optional. While one is unanswered and the branch isn't marked done, a
+Looking at the differences is optional. While one is unanswered and the branch hasn't landed, a
 plain block marked **optional** near the top of the tab says how many there are, and **Review in Chat**
 goes to the card.
-They never sit under Needs you and never hold a landing. Once the branch is marked done or has landed,
-the block of work says how many are **not settled**, and how many you can still answer. With align off
-they are only in the chat's reply: **Open the Reply** goes there, and the tab can't list them. With
+They never sit under Needs you, never mark the chat as waiting for you and never hold a landing. Once the
+branch is marked done or has landed, the block of work says how many are **not settled**, and how many you
+can still answer.
+With align off they are only in the chat's reply: **Open the Reply** goes there, also after the landing
+and in a reopened chat, and the tab can't list them. With
 **End review** off and nothing of it on record, there is no end check to show, and one line says so.
 
 **Needs you** then also holds a worker that stopped on something you agreed, a line of the list that
@@ -319,24 +325,44 @@ in a few words so you can still prefer the built way.
 
 With align on, the differences come as an ordinary alignment card, titled for example "5 places where
 this work differs from what you agreed" and marked **optional**. Each difference is one question: what was agreed, what was
-built, why, and what it costs. The chat waits while any question is unanswered, until every question is
-answered, you explicitly say to go ahead with what you answered (the questions left open then stay
-open), or you ask to land or land it. Sova never holds the mark, readiness or Land for the card's
-answers. On this card a bare go-ahead accepts nothing: it means go ahead with what was answered.
-Never accept_all here unless the user says to accept them all. What you answer decides what happens:
+built, why, and what it costs. The chat marks the branch done in the same reply, with the line `checked;
+N differences not settled` (1: `checked; 1 difference not settled`; N counts every difference not settled,
+answered-but-not-applied ones included). Before that it writes into each differing promise what was built,
+then this sentence, word for word, with `<what was agreed>` one sentence: `It was agreed that <what was
+agreed>; this is not settled yet.` Any agreed stamp stays, shown as older than the text only when that exact
+sentence is present.
+
+The card is optional. You can answer it, leave it, or land as it is, and it never marks the chat as waiting
+for you. Sova never holds the mark, readiness or Land for the card's answers.
+
+The chat acts on your answers once every question is answered, or once you say to go ahead with what you
+answered. Until then it changes no promise and sends no fix, before or after a landing. On this card a bare
+go-ahead accepts nothing: it means go ahead with what was answered. The chat takes its own recommendations
+for all of them only when you say so. What you answer decides what happens:
 
 | Your answer | What happens |
 |---|---|
-| Accept it as built | When reconciled, the promise is rewritten to match what was built, and your decision is recorded on it. The agreed list gets the new line. |
-| Change it to what was agreed | When reconciled, it goes back to be fixed, and that part is compared again by someone other than the fixer. |
-| Left open | Nothing is accepted, and no decision is recorded. The promise says what was built, then the fixed sentence word for word, with `<what was agreed>` one sentence: `It was agreed that <what was agreed>; this is not settled yet.` The question stays open on the card; any agreed stamp stays, shown as older than the text only when that exact sentence is present. |
-| Land with the card open (any answer or none) | What was built lands and no answer is applied: no fix, no accepted decision, no decision and no other promise change. Each open difference's promise says what was built, then the fixed sentence word for word: `It was agreed that <what was agreed>; this is not settled yet.` Nothing else in the promise changes. The chat says plainly that the answers given so far were not applied, marks the branch done with the line `checked; N differences not settled` (1: `checked; 1 difference not settled`; N counts every open difference on the card, answered-but-not-applied ones included), keeps the card open, and then lands. |
+| Accept it as built | The promise says only what was built, and your decision is recorded on it. The agreed list gets the new line. |
+| Change it to what was agreed | It goes back to be fixed, and that part is compared again by someone other than the fixer. Until that comparison finds that it matches, the promise keeps what was built and the fixed sentence. Only then it says what you agreed. If it still differs, it comes back as a new question on the same card. |
+| Left open | Nothing is accepted, and no decision is recorded. The promise stays as it was when the branch was marked done, and the question stays open on the card. |
+
+The chat records on the card when a change goes back, when it is fixed and by whom, and what the second
+comparison found, so the Spec tab can show it. Then it marks the branch done again with the new count, or
+with no such line when none is left. A fix is new work, so the branch isn't marked done while it is made.
 
 The fixed sentence is only for an agreed line (You said or You accepted); a change to a choice left to us (Left to us) is not an agreed line and belongs under **Choices made**, not as a question on the card.
 
-You can ignore the card and land: the branch lands what was built, each open difference's promise
-says what was built then carries the fixed sentence, and the answers given so far are not applied. You can still accept a
-difference, or ask for the change, later, because the card stays open.
+There are two ways to use the card:
+
+- **Before you land.** Answer, let the chat finish the changes, then land the result.
+- **After you land.** What was built lands, and landing answers nothing. If you had answered something the
+  chat hadn't acted on, its reply says so in one sentence. The card still takes answers: the chat acts on
+  them in the same way, as follow-up work, on the same branch while its folder is there, else on a new one.
+  Nothing more lands until you land it. When only a promise's words change, the branch isn't marked again:
+  the chat says it is ready and that you can press Land.
+
+While a landing is waiting its turn or being checked, the chat changes no promise. It may go on fixing, and
+writes the promises once the branch has landed.
 
 The card is the whole report of what remains different. Under **Findings** it also lists the small **choices
 made** along the way, the promises **reworded** since they were first written, each with why, and anything that
@@ -347,7 +373,8 @@ There is no card when nothing differs: the agent says in one line that the work 
 what you agreed and all of it is met. It says so only when the whole comparison ran. If it fixed simple
 differences first, its reply still says what was built and lists them. With align off
 there is no card either: the differences come in the reply as numbered questions with lettered
-options, and you answer there. Without a card, the reply carries the choices made, what was reworded
+options, and you answer there. The same rules hold, before and after a landing, but nothing records how far a
+change got. Without a card, the reply carries the choices made, what was reworded
 and what is **still open**, each only when there is something to list.
 
 If the comparison couldn't run, the agent says the work was not checked, and why.
@@ -359,8 +386,8 @@ check report (`reports/check.md`) before the branch can be marked done only when
 carries a draft holding both an agreed list and its first wording (not yet official and not
 documentation-only); it reads only that the file is there and not empty, never what it says, and never
 waits for the card's answers. Drafts without both, documentation-only drafts, work exempt from drafts,
-chats with spec off and **End review** off mark done exactly as before. The card and the chat's waiting
-never hold the mark, readiness or Land: Sova's gate, readiness, the merge queue and Land never read the
+chats with spec off and **End review** off mark done exactly as before. The card
+never holds the mark, readiness or Land: Sova's gate, readiness, the merge queue and Land never read the
 card's answers. The agreed list, the first wording of the promises and the workers' reports (the
 division and the check among them) are kept beside the draft and never land: only the official spec
 does, with the decisions recorded on its promises.

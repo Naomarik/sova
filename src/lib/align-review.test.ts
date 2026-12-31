@@ -149,6 +149,12 @@ test("card, feature on: body lines everywhere; the foot only on the answerable n
     const busy = draw(d, answer({ current: () => d, goBlocked: () => turn, reviewBlocked: () => turn }));
     assert.match(busy, />Begin<\/button><span class="align-doc-foot-hint"[^>]*>Wait for the turn to end\.<\/span>/);
     assert.equal(busy.split(turn).length - 1, 3, "twice as a title, once as a hint");
+    // A card of differences has no Begin, so the review button says its own reason, once; with nothing in its way, no hint.
+    const differs = doc({ differences: { draft: "alerts" } }), alone = draw(differs, answer({ current: () => differs, goBlocked: () => turn, reviewBlocked: () => turn }));
+    assert.ok(!alone.includes(">Begin<"));
+    assert.match(alone, />Review Plan<\/button>[\s\S]*<span class="align-doc-foot-hint">Wait for the turn to end\.<\/span>/);
+    assert.equal(alone.split(turn).length - 1, 2, "once as a title, once as a hint");
+    assert.ok(!draw(differs, answer({ current: () => differs })).includes('<span class="align-doc-foot-hint">'));
     // Running: the card holds to its header and one status line; nothing to read, tick or press.
     const open = doc({ questions: [{ ...d.questions[0]!, decision: undefined }], review: { plan: entry("running", { model: "pi · sol · high" }) } });
     const answeredRunning = { ...d, review: open.review };

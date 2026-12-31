@@ -548,6 +548,11 @@ describe("sova_session's truth lines (§app.overseer/session-truth)", () => {
     const movedOn = truthLines(base, items, undefined, undefined, now);
     assert.ok(movedOn.some((l) => l.startsWith("Alignments: al_3") && l.endsWith("not waiting on the user (they spoke since, or align is off)")));
     assert.ok(!movedOn.join("\n").includes("al_4"), "a done alignment is not listed");
+    // A card of differences is optional: neither waiting nor "spoke since".
+    const card = alignResult({ ...alignDoc("al_5", "open", [question(1), question(2)]), differences: { draft: "saved-views" } });
+    assert.deepEqual(truthLines(base, [card], undefined, undefined, now).filter((l) => l.includes("al_5")), [`A card of differences is open; it is optional. al_5 "Doc al_5": 2 of 2 questions open`]);
+    const both = truthLines({ ...base, align: { openDocs: 1, openQuestions: 2, questionDocs: 1 } }, [...items, card], undefined, undefined, now).join("\n");
+    assert.match(both, /Alignments: al_3 "Doc al_3": 2 of 3 questions open — the session waits on the user's answers\nA card of differences is open; it is optional\./);
   });
 
   test("merge lines: each worktree's readiness, the merged badge, and the last check before or after the newest commit", async () => {

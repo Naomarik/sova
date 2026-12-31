@@ -1,7 +1,7 @@
 // The Spec tab's words, a row's state, the order, the counts and the paging (§app.subagents-pane/spec-tab; its copy is
 // §design.copy-deck/spec-tab). The server sends facts only. Pure: no Solid, no DOM.
 import type { SessionWorktreeInfo } from "../../shared/protocol";
-import type { SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecChange, SpecDraft, SpecDraftStatus, SpecNeed, SpecOutcome, SpecRead, SpecWork } from "../../shared/session-spec";
+import type { SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecChange, SpecDifference, SpecDraft, SpecDraftStatus, SpecNeed, SpecOutcome, SpecRead, SpecWork } from "../../shared/session-spec";
 import { type QueueRow, queueRow } from "./merge-queue";
 import { titleText, withoutHeading } from "./spec-prose";
 
@@ -14,7 +14,11 @@ export const readLabel: Record<SpecRead, string> = {
 const outcomeLabel: Record<SpecOutcome, string> = {
   unchanged: "No wording change needed", updated: "Reviewed update", stale: "Stale wording, decision needed", disagreement: "Implementation differs, decision needed",
 };
-export const asksDecision = (o: SpecOutcome | undefined) => o === "stale" || o === "disagreement";
+/** A review that found the promise and what was built apart. */
+const foundApart = (o: SpecOutcome | undefined) => o === "stale" || o === "disagreement";
+/** Whether that leaves something only the user can settle. What the server says is an optional difference doesn't: the
+    row's own difference line says what differs. */
+const asksDecision = ({ outcome, optional }: Pick<SpecDraftStatus, "outcome" | "optional">) => foundApart(outcome) && !optional;
 
 export interface ChangeChip { key: SpecChange | "review"; label: string; tone?: "success" | "info" }
 /** New, Changed and Removed each look different; the rest are quiet. */
@@ -48,7 +52,7 @@ const STATES: Record<StateKey, Pick<RowState, "label" | "tone">> = {
 
 /** How the check stands, landing aside: what an opened row still says of a landed draft. */
 function checkKey(d: SpecDraftStatus): StateKey {
-  if (d.check === "current") return asksDecision(d.outcome) ? "decision" : d.status === "unavailable" ? "unknown" : "checked";
+  if (d.check === "current") return asksDecision(d) ? "decision" : d.status === "unavailable" ? "unknown" : "checked";
   if (d.check === "unreadable" && d.status === "unavailable") return d.draft ? "unavailable" : "unknown";
   return d.check;
 }
@@ -65,8 +69,18 @@ export const draftState = (d: SpecDraftStatus): RowState => {
   const key = stateKey(d);
   return { key, ...STATES[key], note: stateNote(d) };
 };
+/** How far a difference has got, the least far first. A change under way comes before one settled as it was built.
+    `said`: the chat says it was checked again, and the check's report is known to be older than the fix. */
+const DIFFER = ["open", "unapplied", "differs", "sent", "fixed", "said", "answered", "matches"] as const;
+export type DifferKey = (typeof DIFFER)[number];
+/** The card's own record of a change wins over what the promise still says: it keeps that until the change matches. */
+export function differKey({ state, fix, unsettled }: SpecDifference): DifferKey {
+  if (state === "open") return "open";
+  if (fix) return fix.step === "matches" && fix.report === "before" ? "said" : fix.step;
+  return unsettled ? "unapplied" : "answered";
+}
 /** How a row differs from what was agreed, by draft: from the questions of that draft's card of differences. */
-export type RowDiffers = ReadonlyMap<string, "open" | "answered">;
+export type RowDiffers = ReadonlyMap<string, DifferKey>;
 /** Decision needed, nobody can take it, a conflict, a difference not answered, one answered, whatever needs checking,
     Checked, Landed. */
 function urgency(d: SpecDraftStatus, differs?: RowDiffers): number {
@@ -193,15 +207,15 @@ export interface SpecPage {
   /** The same promise in another worktree of the same project. */
   elsewhere(key: string): ReadRow[];
 }
-/** Each row's differences: any not answered makes its draft's open; a dropped one is none. */
-function differences(group: SessionSpecGroup): Map<string, Map<string, "open" | "answered">> {
-  const out = new Map<string, Map<string, "open" | "answered">>();
+/** Each row's difference, by draft: the one that got least far. A dropped one is none, nor one a later question took over. */
+function differences(group: SessionSpecGroup): Map<string, Map<string, DifferKey>> {
+  const out = new Map<string, Map<string, DifferKey>>();
   for (const work of group.works ?? []) {
     if (work.differences?.phase === "dropped") continue;
     for (const q of work.differences?.questions ?? []) {
-      if (!q.row || q.state === "dropped") continue;
-      const mine = out.get(q.row) ?? new Map<string, "open" | "answered">();
-      if (mine.get(work.draft) !== "open") mine.set(work.draft, q.state);
+      if (!q.row || q.state === "dropped" || q.fix?.over) continue;
+      const mine = out.get(q.row) ?? new Map<string, DifferKey>(), key = differKey(q), other = mine.get(work.draft);
+      if (!other || DIFFER.indexOf(key) < DIFFER.indexOf(other)) mine.set(work.draft, key);
       out.set(q.row, mine);
     }
   }
@@ -311,7 +325,7 @@ export interface HistoryLine { event: SpecActivity; label: string; mark: "check"
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 function eventLabel(e: SpecActivity): string {
   switch (e.kind) {
-    case "review": return e.outcome ? outcomeLabel[e.outcome] : "Review";
+    case "review": return e.outcome ? (e.optional ? outcomeLabel[e.outcome].replace(", decision needed", "") : outcomeLabel[e.outcome]) : "Review";
     case "change": return CHANGES[e.change ?? "unknown"].label;
     case "intent": return "Reason";
     case "updating": return "Updating";
@@ -321,7 +335,8 @@ function eventLabel(e: SpecActivity): string {
   }
 }
 /** What happened, in recorded order, each text once: not what the wording and Why above already show, nor a passage an
-    earlier line gave. Only a review that still stands has a tick; one that asks for a decision always has the warning. */
+    earlier line gave. Only a review that still stands and settled it has a tick; one that asks for a decision always has the
+    warning, and one that found only an optional difference neither. */
 export function history(detail: Extract<SessionSpecDetail, { read: "ok" }>, row: Pick<SessionSpecRow, "id" | "title">): HistoryLine[] {
   const plain = (text: string) => squash(withoutHeading(text, row.id, [row.title]));
   const seen = detail.drafts.flatMap((d: SpecDraft) => [d.before, d.after, d.reason]).flatMap(t => (t ? [plain(t)] : []));
@@ -339,7 +354,7 @@ export function history(detail: Extract<SessionSpecDetail, { read: "ok" }>, row:
     // A stated reason is its own words: with those already above, the line would say nothing.
     if (event.kind === "intent" && !reason) return [];
     const stands = newest.get(event.draft) === event && detail.drafts.some(d => d.draft === event.draft && d.check === "current");
-    const mark = event.kind !== "review" ? "none" : asksDecision(event.outcome) ? "warn" : stands ? "check" : "none";
+    const mark = event.kind !== "review" ? "none" : asksDecision(event) ? "warn" : stands && !foundApart(event.outcome) ? "check" : "none";
     return [{ event, label: eventLabel(event), mark, reason, wording, ...((event.kind === "read" || event.kind === "partial") && !event.wording && { missing: true as const }) }];
   });
 }

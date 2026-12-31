@@ -19,17 +19,20 @@ const previews = new Map<string, { result?: DocsPreview; waiters: (() => void)[]
 
 /** The draft tool's `land --commit <head> --draft <each of the branch's own>` without writing (an old draft the target
     carries is never tried: ownDraftsOf), in a process of its own (at most a minute), cached per
-    tree, head, drafts hash and the drafts folder's content (notes included); a tool that fails or gives no answer is a problem, so a head never lands untried. */
-export function previewDocs(dir: string, head: string, hash: string, done: () => void): DocsPreview | "pending" {
+    tree, head, drafts hash and the drafts folder's content (notes included); a tool that fails or gives no answer is a problem, so a head never lands untried.
+    `again`: a try of its own that starts now, whatever is known or under way: one made while a chat worked may have failed
+    by itself, or on the branch's current spec as it stood then, which the key leaves out. Until it answers, the answer
+    before it stands for others. */
+export function previewDocs(dir: string, head: string, hash: string, done: () => void, again?: true): DocsPreview | "pending" {
   // The drafts' hash leaves draft.json out (its notes and evidence): a fix that only records a note is tried again too.
   const key = `${dir}\n${head}\n${hash}\n${draftsFingerprint(dir) ?? ""}`;
   const hit = previews.get(key);
-  if (hit?.result) return hit.result;
-  if (hit) {
+  if (hit?.result && !again) return hit.result;
+  if (hit && !again) {
     hit.waiters.push(done);
     return "pending";
   }
-  const entry: { result?: DocsPreview; waiters: (() => void)[] } = { waiters: [done] };
+  const entry: { result?: DocsPreview; waiters: (() => void)[] } = { ...(hit?.result ? { result: hit.result } : {}), waiters: [done] };
   previews.set(key, entry);
   if (previews.size > 300) previews.delete(previews.keys().next().value as string);
   const finish = (result: DocsPreview) => {

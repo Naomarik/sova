@@ -6,13 +6,14 @@ import { dirname } from "node:path";
 import { WebSocket } from "ws";
 import { authCookieName } from "./auth";
 import type { Step } from "./session-spec-model.test.helper";
-import { bash, call, git, landing, LiveChat, NOT_SETTLED, nothingPrivate, pid, says, SECRET_PATH, Tab, type Target, text, until, Work } from "./session-spec-run.test.helper";
+import { agreedOf, bash, builtOf, call, git, landing, LiveChat, NOT_SETTLED, nothingPrivate, pid, plain, says, SECRET_PATH, Tab, type Target, text, until, Work } from "./session-spec-run.test.helper";
 
 const DIFFER: Record<string, [string, string]> = {
   crew: ["Crew names", "You asked for first names. The page shows full names. Keep that?"],
   fuel: ["Fuel line", "Fuel was to have a line of its own. It is only in the total. Keep that?"],
   deck: ["Deck plan", "The plan was to be at the top. It is at the bottom. Keep that?"],
 };
+const FIRST_NAMES = NOT_SETTLED("the crew are listed by first name");
 const CARD = /3 places where this work differs/;
 /** What a later visit needs, after the server was started again. */
 export interface Landed { path: string; tree: string; branch: string; commit: string }
@@ -22,6 +23,14 @@ async function chipSays(tab: Tab, want: RegExp, when: string) {
   const from = Date.now(), words: string[] = [], now = async () => (await tab.root.locator("[data-work]").allInnerTexts()).join("|").trim() || "none";
   await until(`the chip ${when}: ${want}`, async () => { const w = await now(); if (w !== words.at(-1)) words.push(w); return want.test(w); }, 45_000).catch((e: Error) => { throw new Error(`${e.message}: ${words.join(" → ")}`); });
   tab.t.log?.(`  chip ${when}: ${words.join(" → ")} in ${Date.now() - from} ms`);
+}
+
+/** Each of these promises' state, and nowhere that a decision is wanted: a review said that they differ, and the user may leave that. */
+async function onlyOptional(tab: Tab, names: string[], state: string, when: string) {
+  const states = () => Promise.all(names.map((n) => text(tab.row(n).locator(".spec-state"))));
+  await until(`${names.join(", ")} ${when}: ${state}`, async () => (await states()).every((s) => s === state)).catch(async () => assert.deepEqual(await states(), names.map(() => state), when));
+  assert.equal(await tab.root.locator(".spec-needs li").count(), 0, `${when}: a difference never needs the reader`);
+  assert.doesNotMatch(await text(tab.root), /decisions? needed|needs? a decision/i, when);
 }
 
 /** The whole way of one piece of work, from the list to the landing, with the tab open. */
@@ -114,44 +123,58 @@ export async function wholeWay(t: Target): Promise<Landed> {
 
   // ---- 5. the end check, and its card
   assert.match(await text(await tab.unfold("check")), /No end check on record yet\./);
-  await chat.say("Check it.", [work.check(), work.card(DIFFER), says("Three places differ.")]);
-  await tab.sentenceIs("Checked. 3 differences from what you agreed.");
-  assert.equal(await tab.root.locator(".spec-needs li").count(), 0, "a difference never needs the reader");
+  // The reply that shows the differences marks the branch done: each promise says what was built, and that it isn't settled,
+  // and its review says that it differs.
+  await chat.say("Check it.", [work.check(),
+    work.edit("listed by first name, the captain first.", `listed by their full names, the captain first. ${FIRST_NAMES}`), work.edit("on a line of its own.", `only in the total. ${NOT_SETTLED("fuel has a line of its own")}`),
+    work.edit("its deck plan at the top.", `its deck plan at the bottom. ${NOT_SETTLED("the plan is at the top")}`),
+    ...work.compares(["crew", "fuel", "deck"], "disagreement", "It isn't built as it was agreed."), work.card(DIFFER),
+    ...work.notes(["deck", "crew", "fuel"]), work.done("checked; 3 differences not settled"), says("Three places differ. The branch is marked done; you may answer them or leave them.")]);
+  await tab.sentenceIs("Checked; 3 differences not settled.");
+  await onlyOptional(tab, ["crew", "fuel", "deck"], "Checked", "marked done with the card open");
+  // The opened row says what the review found, with no decision asked for there either.
+  await tab.row("deck").locator(".spec-toggle").click();
+  const found = tab.row("deck").locator(".spec-history li").filter({ hasText: "Implementation differs" });
+  await until("its history is read", async () => (await found.count()) === 1);
+  assert.doesNotMatch(await text(tab.row("deck")), /decision needed/i);
+  await tab.row("deck").locator(".spec-toggle").click();
   assert.equal(await text(tab.optional), "3 differences from what you agreed · optional Answer them, tell the chat to go ahead, or land as it is. What you leave stays on record as open, never as accepted. Review in Chat");
   await tab.lands(tab.optional.getByRole("button"), CARD);
   const gaps = tab.section("differences");
-  assert.equal(await tab.meta("differences"), "3 · optional");
+  assert.equal(await tab.meta("differences"), "3 not settled");
   await until("the differences are read", async () => (await gaps.locator('[data-difference="open"]').count()) === 3);
   assert.match(await text(gaps), /q1 Crew names Not answered Crew are listed by name .*Keep it as built.*Change it to what we agreed.*Read them here\. Answers go on the card in the chat\.$/);
   assert.match(await text(tab.row("fuel")), /Differs · not answered/);
   assert.match(await text(await tab.unfold("check")), /Matches 0 of 3 promises, read in \[private\]/);
   assert.equal(await nothingPrivate(chat), 10);
   await tab.shot("04-differences");
-  did("5 the end check and the optional differences");
+  await until("Ready to land with the card open", async () => /^ready to land$/i.test(await text(tab.root.locator("[data-work]").first())), 60_000);
+  did("5 the end check, the optional differences, and marked done in that same reply");
 
-  // ---- 6. one answered, then go ahead: it is applied, the rest stay open and say so
-  await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("One noted.")]);
-  await tab.sentenceIs("Checked. 3 differences from what you agreed, 2 not answered.");
+  // ---- 6. one answered: nothing moves. Then go ahead: it is applied, the rest stay open and say so
+  await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("One noted. Two are open, so nothing is changed yet.")]);
+  await tab.sentenceIs("Checked. 3 differences not settled.");
   assert.match(await text(tab.optional), /1 of 3 answered\./);
   await chat.say("Go ahead with what I answered, leave the rest open.", [
-    work.edit("listed by first name, the captain first.", "listed by their full names, the captain first."), work.recorded("q1"), work.attests("crew"),
-    work.edit("on a line of its own.", `only in the total. ${NOT_SETTLED("fuel has a line of its own")}`), work.edit("its deck plan at the top.", `its deck plan at the bottom. ${NOT_SETTLED("the plan is at the top")}`),
+    { call: "align", args: { ops: [{ op: "status", to: "implementing" }] } },
+    work.edit(` ${FIRST_NAMES}`, ""), work.recorded("q1"), ...work.compares(["crew"], "updated", "The user keeps it as built."), work.listed("full names"),
     ...work.notes(["deck", "crew", "fuel"]), work.done("checked; 2 differences not settled"), says("Marked done."),
   ]);
   await tab.sentenceIs("Checked; 2 differences not settled.");
-  await until("the optional block is gone", async () => !(await tab.optional.count()));
-  assert.equal(await text(tab.left), "2 not answered. You can still answer them. Review in Chat");
+  assert.match(await text(tab.optional), /^3 differences from what you agreed · optional 1 of 3 answered\./, "it may be answered until the landing");
+  assert.equal(await tab.left.count(), 0);
   assert.equal(await tab.meta("differences"), "2 not settled");
   await tab.unfold("differences");
   await until("the answer is shown", async () => /Answered: Keep it as built On the promise's record\./.test(await text(gaps.locator('[data-question="q1"]'))));
-  assert.match(await text(gaps.locator('[data-question="q2"]')), /Left open/);
+  assert.match(await text(gaps.locator('[data-question="q2"]')), /Not answered/);
   assert.match(await text(tab.row("crew")), /Differs · answered/);
-  assert.match(await text(tab.row("deck")), /Difference left open/);
+  assert.match(await text(tab.row("deck")), /Differs · not answered/);
+  await onlyOptional(tab, ["crew", "fuel", "deck"], "Checked", "one answer applied");
   await until("Ready to land", async () => /^ready to land$/i.test(await text(tab.root.locator("[data-work]").first())), 60_000);
   const marked = await tab.steps();
   assert.match(marked.marked!, /^done: at [0-9a-f]{7} · checked; 2 differences not settled$/);
-  assert.equal(marked.differences, "todo: 2 not settled");
-  assert.deepEqual([marked.agreed, marked.promises, marked.divided, marked.check, marked.landed], ["done: 3 lines · 1 replaced", "done: 3 promises · first wording saved", "done: On record", "done: Report written", "todo: "]);
+  assert.deepEqual([marked.differences, marked.fixes], ["todo: 1 of 3 answered", "todo: "]);
+  assert.deepEqual([marked.agreed, marked.promises, marked.divided, marked.check, marked.landed], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording saved", "done: On record", "done: Report written", "todo: "]);
   await tab.shot("05-marked-done");
   did("6 one answer applied, two left open, marked done");
 
@@ -161,8 +184,16 @@ export async function wholeWay(t: Target): Promise<Landed> {
   await work.land(other.page, "only in the total.");
   await other.close();
   await tab.sentenceIs("Landed. The promises are official. 2 differences are not settled, and their promises say so.", 40_000);
-  assert.equal(chat.text(), before, "neither the landing nor the open tab wrote into the chat");
+  assert.equal(chat.text().slice(before.length), "", "neither the landing nor the open tab wrote into the chat");
   await chipSays(tab, /^landed$/i, "after landing");
+  await until("the optional block is gone", async () => !(await tab.optional.count()));
+  assert.equal(await text(tab.left), "2 not answered. You can still answer them. Review in Chat");
+  // Landed, it no longer opens by itself: the promises do.
+  await tab.unfold("differences");
+  await until("what is left open says so", async () => /Left open/.test(await text(gaps.locator('[data-question="q2"]'))));
+  assert.match(await text(tab.row("deck")), /Difference left open/);
+  await onlyOptional(tab, ["crew", "fuel", "deck"], "Landed", "landed");
+  assert.equal((await tab.steps()).differences, "todo: 2 left open");
   await until("the step says where", async () => /^done: master at [0-9a-f]{7}$/.test((await tab.steps()).landed!));
   await tab.shot("06-landed");
   did("7 landed with the chat idle, no Refresh");
@@ -172,6 +203,7 @@ export async function wholeWay(t: Target): Promise<Landed> {
   await until("the open tab reads the kept copy by itself", async () => /kept with this chat/.test(await tab.sentence()), 60_000);
   assert.equal(statSync(chat.path).size, size, "reading wrote nothing");
   await chipSays(tab, /^landed · cleaned up$/i, "after removal");
+  await onlyOptional(tab, ["crew", "fuel", "deck"], "Landed", "its worktree gone");
   await tab.close();
   did("8 the worktree removed");
   return { path: chat.path, tree: work.tree, branch: work.branch, commit: git(t.project, "rev-parse", "--short=7", "master") };
@@ -186,9 +218,9 @@ export async function reopened(t: Target, was: Landed) {
   const steps = await tab.steps();
   await chipSays(tab, /^landed · cleaned up$/i, "after restart");
   assert.equal(steps.landed, `done: master at ${was.commit}`, "where and at what it landed, though its folder is gone");
-  assert.deepEqual([steps.agreed, steps.promises, steps.divided, steps.built, steps.check], ["done: 3 lines · 1 replaced", "done: 3 promises · first wording not kept", "not-kept: Not kept", "not-kept: Reports not kept", "not-kept: Report not kept"]);
+  assert.deepEqual([steps.agreed, steps.promises, steps.divided, steps.built, steps.check], ["done: 4 lines · 1 replaced", "done: 3 promises · first wording not kept", "not-kept: Not kept", "not-kept: Reports not kept", "not-kept: Report not kept"]);
   const list = await tab.unfold("agreed");
-  await until("the kept list", async () => (await list.locator("[data-line]").count()) === 4);
+  await until("the kept list", async () => (await list.locator("[data-line]").count()) === 5);
   assert.match(await text(list), /Kept with this chat on .*This tab is never part of a shared link\.$/);
   assert.match(await text(list.locator('[data-line="A4"]')), /"first names only"/);
   await tab.lands(list.locator('[data-line="A1"] button'), /Boats need better rules/);
@@ -197,7 +229,7 @@ export async function reopened(t: Target, was: Landed) {
   assert.equal(await gaps.locator('[data-difference="left"]').count(), 2);
   assert.match(await text(await tab.unfold("team")), /Who had which promise went with the draft\. What each worker reported went with the draft\./);
   assert.match(await text(await tab.unfold("check")), /The check's report went with the draft\. Its differences are under Differences\./);
-  assert.equal(await tab.root.locator(".spec-needs li").count(), 0);
+  await onlyOptional(tab, ["crew", "fuel", "deck"], "Landed", "opened again after a restart");
   assert.ok((await nothingPrivate(chat)) > 4);
   await tab.shot("07-reopened");
   await tab.close();
@@ -218,47 +250,47 @@ export async function bareLanding(t: Target) {
   const tab = await Tab.open(t, chat.path), leads = () => tab.root.locator(".spec-needs, .spec-optional, [data-work]").first().getAttribute("class");
   assert.match(await text(tab.need("What you agreed has a line waiting for you")), /should a boat keep one lamp\?/);
   assert.match((await leads())!, /spec-needs/);
-  await chat.say("Write one promise and build it.", [
-    work.edit("The renter picks the dock to start from.", "The renter picks the dock to start from and the one to end at."), work.edit("A boat out after sunset has a lamp.", "A boat out after sunset has 2 lamps."),
-    work.draftTool("first-wording"), work.code(["dock", "lamp"], "Docks and lamps"), work.check(), work.card({ dock: ["End dock", "Keep one dock?"], lamp: ["Lamps", "Keep one lamp?"] }), says("Two places differ."),
+  await chat.say("Write three promises, build and check them.", [
+    work.edit("The renter picks the dock to start from.", "The renter picks the dock to start from and the one to end at."), work.edit("A boat out after sunset has a lamp.", "A boat out after sunset has 2 lamps."), work.edit(plain("radio"), agreedOf("radio")),
+    work.draftTool("first-wording"), work.code(["dock", "lamp", "radio"], "Docks, lamps and radios"), work.check(), work.card({ dock: ["End dock", "Keep one dock?"], lamp: ["Lamps", "Keep one lamp?"], radio: ["The radio", "Keep words only?"] }),
+    // By shell: that wording is nowhere on the chat's record, so once the draft is gone only the kept row can say it.
+    work.shellEdits({ dock: { title: "A dock can be picked", body: `The renter picks the dock to start from. ${NOT_SETTLED("the renter picks the end dock too")}` } }), work.edit("has 2 lamps.", `has a lamp in front. ${NOT_SETTLED("a boat has 2 lamps")}`),
+    work.edit(agreedOf("radio"), `${builtOf("radio")} ${NOT_SETTLED("the radio is in numbers too")}`), ...work.compares(["lamp", "radio"], "disagreement", "It isn't built as it was agreed."), ...work.notes(["dock", "lamp", "radio"]), work.done("checked; 3 differences not settled"), says("Three places differ. Marked done."),
   ]);
-  await tab.sentenceIs("Checked. 2 differences from what you agreed.");
+  await tab.sentenceIs("Checked; 3 differences not settled.");
   // What is still open is on the card now, and that is optional; the list keeps its words.
   assert.equal(await tab.root.locator(".spec-needs").count(), 0);
   assert.match((await leads())!, /spec-optional/);
   assert.match(await text(await tab.unfold("agreed")), /Needs you.*should a boat keep one lamp\?/i);
   await tab.shot("19-card-after-the-lists-question");
-  await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("Noted.")]);
-  await chat.say("Land it as it is.", [
-    // By shell: that wording is nowhere on the chat's record, so once the draft is gone only the kept row can say it.
-    work.shellEdits({ dock: { title: "A dock can be picked", body: `The renter picks the dock to start from. ${NOT_SETTLED("the renter picks the end dock too")}` } }), work.edit("has 2 lamps.", `has a lamp in front. ${NOT_SETTLED("a boat has 2 lamps")}`),
-    ...work.notes(["dock", "lamp"]), work.done("checked; 2 differences not settled"), says("Your answer wasn't applied. Marked done."),
-  ]);
-  // One answered and not applied, one not answered: two not settled, one not answered.
-  await tab.sentenceIs("Checked; 2 differences not settled.");
-  assert.equal(await text(tab.left), "1 not answered. You can still answer it. Review in Chat");
+  await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("Noted. Two are open, so nothing is changed yet.")]);
+  // One answered and not applied, two not answered: three not settled, two not answered.
+  await tab.sentenceIs("Checked. 3 differences not settled.");
+  assert.match(await text(tab.optional), /1 of 3 answered\./);
   const gaps = await tab.unfold("differences");
   await until("answered, not applied", async () => /Answered, not applied: the promise still says it isn't settled\./.test(await text(gaps.locator('[data-question="q1"]'))));
   const other = await Tab.open(t, chat.path);
   await work.land(other.page, "has a lamp in front.");
   await other.close();
-  await tab.sentenceIs("Landed. The promises are official. 2 differences are not settled, and their promises say so.", 40_000);
-  // A late answer: nothing is left to answer, and nothing more is settled by it.
-  await chat.say("al_1: my answers: 2b.", [work.answer("q2", "Change it to what we agreed"), says("Noted, after the landing.")]);
-  await until("nothing is left to answer", async () => !(await tab.left.count()));
-  await tab.sentenceIs("Landed. The promises are official. 2 differences are not settled, and their promises say so.");
-  assert.equal(await tab.meta("differences"), "2 not settled");
+  await tab.sentenceIs("Landed. The promises are official. 3 differences are not settled, and their promises say so.", 40_000);
+  assert.equal(await text(tab.left), "2 not answered. You can still answer them. Review in Chat");
+  // A late answer, with one still open: one less to answer, and nothing more is settled by it.
+  await chat.say("al_1: my answers: 2b.", [work.answer("q2", "Change it to what we agreed"), says("Noted, after the landing. One is open, so nothing is changed yet.")]);
+  await until("one is left to answer", async () => (await text(tab.left)) === "1 not answered. You can still answer it. Review in Chat");
+  await tab.sentenceIs("Landed. The promises are official. 3 differences are not settled, and their promises say so.");
+  assert.equal(await tab.meta("differences"), "3 not settled");
   await tab.shot("08-bare-landing");
   // The worktree goes: what was answered and never applied still says so.
   work.remove();
   const again = await Tab.open(t, chat.path), left = await again.unfold("differences");
   for (const q of ["q1", "q2"]) await until(`${q} still isn't applied`, async () => /Answered, not applied: the promise still says it isn't settled\./.test(await text(left.locator(`[data-question="${q}"]`))));
-  await again.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat. 2 differences are not settled, and their promises say so.");
-  assert.equal(await again.meta("differences"), "2 not settled");
+  assert.match(await text(left.locator('[data-question="q3"]')), /Left open/);
+  await again.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat. 3 differences are not settled, and their promises say so.");
+  assert.equal(await again.meta("differences"), "3 not settled");
   await nothingPrivate(chat);
   await again.close();
   await tab.close();
-  t.log?.("a bare landing, and a late answer: not settled 2, not answered 1 and then none");
+  t.log?.("a bare landing, and a late answer: not settled 3, not answered 2 and then 1");
 }
 
 /** An answer the chat puts on its promise by a shell command, with no word of its own that it did: the queue's receipt proves
@@ -269,12 +301,13 @@ export async function landedByShell(t: Target) {
     const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, `shell-${name}`);
     await work.start();
     if (listed) await work.writeList();
+    const open = ` ${NOT_SETTLED("the map shows every buoy")}`;
     await chat.say("Write it and build it.", [
       name === "buoy" ? work.edit("The map shows every buoy.", "The map shows the buoys of one bay.") : work.edit("comes with its oars.", "comes with one oar."), ...(listed ? [work.draftTool("first-wording"), work.check()] : []),
-      work.code([name], "Built"), work.card({ [name]: ["As built", "Keep it as it is?"] }, listed), says("One thing to answer."),
+      work.code([name], "Built"), work.card({ [name]: ["As built", "Keep it as it is?"] }, listed), ...(listed ? [work.edit("the buoys of one bay.", `the buoys of one bay.${open}`), ...work.notes([name]), work.done("checked; 1 difference not settled")] : []), says("One thing to answer."),
     ]);
     await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("Noted.")]);
-    await chat.say("Finish it.", [work.recorded("q1"), ...work.notes([name]), work.done(), says("Marked done.")]);
+    await chat.say("Finish it.", [...(listed ? [work.edit(open, "")] : []), work.recorded("q1"), ...work.notes([name]), work.done(), says("Marked done.")]);
     const tab = await Tab.open(t, chat.path);
     await work.land(tab.page, name === "buoy" ? "the buoys of one bay" : "with one oar");
     const landed = listed ? "Landed. The promises are official." : "1 promise changed and landed.";
@@ -453,12 +486,14 @@ async function setEndReview(tab: Tab, on: boolean) {
   assert.equal(await page.evaluate(() => location.hash), chat, "back on the chat");
 }
 
-/** End review off: no check and no card, and nothing said to be missing. */
-export async function endReviewOff(t: Target) {
+/** Neither a check, nor differences, nor an optional step. */
+const noReview = async (at: Tab, when: string) => assert.deepEqual([await at.section("check").count(), await at.section("differences").count(), await at.optional.count(), await at.left.count(), await at.root.locator("[data-optional]").count()], [0, 0, 0, 0, 0], when);
+/** End review off: no check and no card, and nothing said to be missing. Answers the chat, to open it once more. */
+export async function endReviewOff(t: Target): Promise<string> {
   const chat = await LiveChat.start(t, t.project, ["spec", "align"]), work = new Work(chat, "no-review");
   await work.start();
   await work.writeList();
-  await chat.say("One promise, built.", [work.edit("Staff check the ropes before a trip.", "Staff check the ropes before each trip."), work.draftTool("first-wording"), work.code(["rope"], "Ropes"), says("Built.")]);
+  await chat.say("One promise, built.", [work.edit("A red flag marks a closed dock.", "A red flag and a sign mark a closed dock."), work.draftTool("first-wording"), work.code(["flag"], "Flags"), says("Built.")]);
   const tab = await Tab.open(t, chat.path);
   await tab.sentenceIs("1 promise written.");
   assert.equal(await tab.section("check").count(), 1, "a check is owed while End review is on");
@@ -466,35 +501,39 @@ export async function endReviewOff(t: Target) {
   await until("the open tab reads it again", async () => (await text(tab.root)).includes("End review is off in Settings, so no end check is needed."));
   assert.deepEqual([await tab.section("check").count(), await tab.section("differences").count(), await tab.optional.count()], [0, 0, 0]);
   assert.deepEqual(Object.keys(await tab.steps()), ["agreed", "promises", "built", "marked", "landed"]);
-  await chat.say("Finish it.", [...work.notes(["rope"]), work.done(`not looked at on a phone, see ${SECRET_PATH}`), says("Finished without a check.")]);
-  await tab.sentenceIs("1 promise changed, not checked yet.");
+  // Here nothing is optional: with no card and no open sentence, what a review finds is still the user's to decide.
+  await chat.say("Compare it.", [...work.finds(["flag"], "disagreement", "The sign is missing."), says("There is no sign yet. Shall I add it?")]);
+  const differs = tab.need("What was built differs from the promise");
+  await until("it needs the reader", async () => !!(await differs.count()));
+  assert.equal(await text(tab.row("flag").locator(".spec-state")), "Decision needed");
+  await chat.say("Yes.", [bash(`cd ${JSON.stringify(work.tree)} && echo 'export const v = 3;' > src/flag.ts && git add src && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -q -m 'The sign'`), ...work.finds(["flag"], "unchanged", "It has its sign now."), says("Added.")]);
+  await onlyOptional(tab, ["flag"], "Checked", "put right");
+  await chat.say("Finish it.", [...work.notes(["flag"]), work.done(`not looked at on a phone, see ${SECRET_PATH}`), says("Finished without a check.")]);
+  await tab.sentenceIs("1 promise changed and checked.");
   assert.match((await tab.steps()).marked!, /not looked at on a phone, see \[private\]$/);
   assert.ok((await nothingPrivate(chat)) > 3);
   await tab.shot("09-end-review-off");
+  await work.land(tab.page, "A red flag and a sign");
+  await tab.sentenceIs("Landed. The promises are official.", 40_000);
+  await noReview(tab, "landed");
+  assert.deepEqual(Object.keys(await tab.steps()), ["agreed", "promises", "built", "marked", "landed"]);
+  work.remove();
+  const again = await Tab.open(t, chat.path);
+  await again.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat.");
+  await noReview(again, "its worktree gone");
+  await again.close();
   await setEndReview(tab, true);
   await tab.close();
-  t.log?.("End review off, switched in the open page: no check, no card, one line saying why");
+  t.log?.("End review off, switched in the open page: no check, no card, one line saying why, up to the landing and after");
+  return chat.path;
 }
-
-/** Align off: the differences are in the chat's reply only. */
-export async function alignOff(t: Target) {
-  const chat = await LiveChat.start(t, t.project, ["spec"]), work = new Work(chat, "no-cards");
-  await work.start();
-  await work.writeList();
-  await chat.say("One promise, built and checked.", [work.edit("A red flag marks", "A big red flag marks"), work.draftTool("first-wording"), work.code(["flag"], "Flags"), work.check(), says("1. The flag is small. a. Keep it. b. Change it.")]);
-  const tab = await Tab.open(t, chat.path);
-  await tab.sentenceIs("The end check has run. Any differences come in the chat's reply.");
-  assert.equal(await text(tab.optional), "The end check has run · optional Alignment cards are off in this chat, so any differences come in the chat's reply. Answer there, tell the chat to go ahead, or land as it is. Open the Reply");
-  await tab.lands(tab.optional.getByRole("button"), /The flag is small/);
-  assert.match(await text(await tab.unfold("differences")), /Any differences are only in the chat's reply\. The tab can't list them or say which are answered\./);
-  assert.equal(await tab.root.locator(".spec-needs li").count(), 0);
-  await chat.say("Go ahead, leave it open.", [work.edit("A big red flag marks a closed dock.", `A small red flag marks a closed dock. ${NOT_SETTLED("the flag is big")}`), ...work.notes(["flag"]), work.done("checked; 1 difference not settled"), says("Marked done, one left open.")]);
-  await tab.sentenceIs("Checked; 1 difference not settled.");
-  assert.equal(await tab.optional.count(), 0);
-  assert.equal((await tab.steps()).differences, "todo: 1 not settled, in the chat's reply");
-  await tab.shot("10-align-off");
+/** The same chat after a restart, with End review on again: work that landed without a check isn't said to lack one. */
+export async function endReviewOffReopened(t: Target, path: string) {
+  const tab = await Tab.open(t, path);
+  await tab.sentenceIs("Landed. The promises are official. What you agreed is kept with this chat.");
+  await noReview(tab, "opened again after a restart");
   await tab.close();
-  t.log?.("align off: the reply, and the mark's own line");
+  t.log?.("  opened again after a restart, End review on again: no check is said to be missing");
 }
 
 /** Marked done, then the user goes on answering: from then on the counts are the card's and the promises', not the mark's. */
@@ -508,39 +547,48 @@ export async function afterTheMark(t: Target) {
     work.card({ mast: ["Mast", "Keep feet?"], sail: ["Sails", "Keep them unsorted?"], keel: ["Keel", "Keep feet here too?"] }),
     work.edit("of its mast in meters.", `of its mast in feet. ${NOT_SETTLED("the mast is in meters")}`), work.edit("of its keel in meters.", `of its keel in feet. ${NOT_SETTLED("the keel is in meters")}`),
     work.edit("lists its sails by size.", `lists its sails. ${NOT_SETTLED("sails are sorted by size")}`),
-    ...work.notes(["mast", "keel", "sail"]), work.done("checked; 3 differences not settled"), says("Marked done, three left open."),
+    ...work.compares(["mast", "keel", "sail"], "disagreement", "It isn't built as it was agreed."), ...work.notes(["mast", "keel", "sail"]), work.done("checked; 3 differences not settled"), says("Marked done, three left open."),
   ]);
   const tab = await Tab.open(t, chat.path);
   await tab.sentenceIs("Checked; 3 differences not settled.");
   /** The same count in every place that has one, and the mark's old line in none. */
-  const everywhere = async (what: string, total: number, open: number) => {
+  const everywhere = async (what: string, total: number, open: number, n: number) => {
     await tab.sentenceIs(total ? `Checked. ${total} difference${total === 1 ? "" : "s"} not settled.` : "Checked. No open difference on record.");
     const steps = await tab.steps();
-    assert.equal(steps.differences, total ? `todo: ${total} not settled` : "done: 2 of 2 answered", what);
+    assert.equal(steps.differences, open ? `todo: ${n - open} of ${n} answered` : total ? `todo: ${total} answered, not applied` : `done: ${n} answered`, what);
     assert.match(steps.marked!, /^done: at [0-9a-f]{7}$/, `${what}: the mark's line is older`);
     if (total) assert.equal(await tab.meta("differences"), `${total} not settled`, what);
-    assert.equal(await tab.left.count(), open ? 1 : 0, what);
-    if (open) assert.equal(await text(tab.left), `${open} not answered. You can still answer ${open === 1 ? "it" : "them"}. Review in Chat`, what);
+    // Until it lands: what is open may be answered, in the optional block; the quiet line is for after.
+    assert.deepEqual([await tab.optional.count(), await tab.left.count()], [open ? 1 : 0, 0], what);
+    if (open) assert.ok((await text(tab.optional)).startsWith(`${n} differences from what you agreed · optional ${n - open} of ${n} answered.`), what);
     await tab.unfold("check");
     assert.doesNotMatch(await text(tab.root), /checked; 3|3 differences not settled|3 not settled/i, `${what}: nowhere the old count`);
+    await onlyOptional(tab, [], "", what);
   };
   await chat.say("al_1: my answers: 1a.", [work.answer("q1", "Keep it as built"), says("Noted one.")]);
   await tab.sentenceIs("Checked. 3 differences not settled.");
-  assert.equal(await text(tab.left), "2 not answered. You can still answer them. Review in Chat");
+  assert.match(await text(tab.optional), /1 of 3 answered\./);
   assert.match((await tab.steps()).marked!, /^done: at [0-9a-f]{7}$/);
-  await chat.say("Apply it.", [work.edit(` ${NOT_SETTLED("the mast is in meters")}`, ""), says("Applied one.")]);
-  await everywhere("one answered and applied", 2, 2);
+  await chat.say("Go ahead with what I answered.", [work.edit(` ${NOT_SETTLED("the mast is in meters")}`, ""), says("Applied one.")]);
+  await everywhere("one answered and applied", 2, 2, 3);
   await chat.say("Forget the keel.", [{ call: "align", args: { ops: [{ op: "drop_question", q: "q3", reason: "No longer wanted" }] } }, work.edit(` ${NOT_SETTLED("the keel is in meters")}`, ""), says("Dropped one.")]);
-  await everywhere("one dropped", 1, 1);
+  // With its question dropped and no open sentence it is optional no more: a review that finds it differs asks for a decision.
+  await chat.say("Is the keel right?", [...work.finds(["keel"], "disagreement", "Another page says meters."), says("No. Which one goes?")]);
+  await until("a dropped difference needs the reader", async () => (await tab.need("What was built differs from the promise").count()) === 1);
+  await tab.unfold("promises");
+  assert.equal(await text(tab.row("keel").locator(".spec-state")), "Decision needed");
+  await chat.say("This one.", [...work.finds(["keel"], "unchanged", "The user keeps this one."), says("Kept.")]);
+  await until("settled, it asks no more", async () => !(await tab.root.locator(".spec-needs li").count()));
+  await everywhere("one dropped", 1, 1, 2);
   await tab.shot("11-after-the-mark");
   await chat.say("Mark it again.", [work.done("checked; 1 difference not settled"), says("Marked again.")]);
   await tab.sentenceIs("Checked; 1 difference not settled.");
   assert.match((await tab.steps()).marked!, /checked; 1 difference not settled$/);
   // The promise put right by shell, with nothing recorded of it: the answer is newer, so the draft's words as they are now count.
   await chat.say("al_1: my answers: 2a.", [work.answer("q2", "Keep it as built"), says("Noted the last.")]);
-  await everywhere("the last answered, not applied", 1, 0);
+  await everywhere("the last answered, not applied", 1, 0, 2);
   await chat.say("Apply that too.", [bash(`sed -i 's/ It was agreed that sails.*yet\\.$//' ${JSON.stringify(`${work.dir}/spec/claims/app/boat.md`)}`), says("Applied the last.")]);
-  await everywhere("all settled", 0, 0);
+  await everywhere("all settled", 0, 0, 2);
   await tab.close();
   t.log?.("answers, a dropped question and settled promises after the mark: one count everywhere, never the mark's old line");
 }

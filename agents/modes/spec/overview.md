@@ -38,7 +38,7 @@ The requirement is §tools/spec (`.sova/spec/claims/tools/spec.md`); MODE.md des
   exactly one single-line `sh` block. The census hook reads `WRITING.md`, then for a chat `AGREED.md`,
   from the installed tools at hand-over (`CensusHook.takeProcedure`), including a main chat's first
   touch of a draft holding an agreed list (`touchesListedDraft`). `mode/modes.test.ts` and `mode/spec-mode.test.ts` pin them: every flag they spell is parsed by its command, the
-  procedure's `--doc-only` cases are the draft tool's own, and each text's word count is capped (`AGREED.md` is 1,358 words under its 1,500-word cap: raise a cap before dropping a word that carries a rule). `subagents/spec-brief.ts`
+  procedure's `--doc-only` cases are the draft tool's own, and each text's word count is capped (`AGREED.md` is at its 1,500-word cap: raise a cap before dropping a word that carries a rule). `subagents/spec-brief.ts`
   quotes rules from both by anchor, so moving a rule can break the worker brief, and `SPEC_WORKER_NOTE` must equal
   the procedure's Workers paragraph.
 - **A change to the short part needs a measured run.** Since al_3 (round 3 of the context test), a change to

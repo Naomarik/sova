@@ -318,6 +318,8 @@ export const GROUPS = [
     files: [
       "server/session-spec-run-browser.integration.test.ts",
       "server/session-spec-run-more-browser.integration.test.ts",
+      "server/session-spec-run-optional-browser.integration.test.ts",
+      "server/session-spec-run-optional-more-browser.integration.test.ts",
       "server/session-spec-run-others-browser.integration.test.ts",
       "server/session-spec-run-shell-browser.integration.test.ts",
       "server/session-spec-work-looks-browser.integration.test.ts",
@@ -348,6 +350,11 @@ export const GROUPS = [
       "src/lib/session-feed.ts",
       "src/lib/end-review-change.ts",
       "src/lib/general-draft.ts",
+      // What says a chat waits for the user, which a card of differences never does, and the try of a branch's drafts.
+      "src/lib/waiting.ts",
+      "server/sessions-index.ts",
+      "server/attention.ts",
+      "server/docs-preview.ts",
       // What a chat records and keeps for it.
       "server/spec-kept.ts",
       "server/spec-draft-rows.ts",

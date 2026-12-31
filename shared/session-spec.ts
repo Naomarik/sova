@@ -23,6 +23,10 @@ export interface SpecDraftStatus {
   landing: 'landed' | 'unknown' | 'unreadable'; // landed: the queue's own proof for this version
   check: SpecCheck;
   outcome?: SpecOutcome; // only while check is current
+  // Only with outcome disagreement or stale: it asks for no decision, for what it found is an optional difference (the
+  // promise's words carry the fixed sentence, or for a disagreement a live question on this draft's card names it), or a
+  // disagreement can still become one (End review on, this draft not marked done)
+  optional?: true;
   updating?: boolean;
   workers?: string[]; // who changed it, else who reviewed it, in recorded order: Worker or Worker N, with an agreed list the name on the chat's record; the chat isn't listed
   // Only for a draft with an agreed list. Its difference, if any, is the SpecWork's question that names this row.
@@ -45,6 +49,7 @@ export interface SpecActivity {
   frame?: boolean;
   wording?: string; // only what was delivered
   outcome?: SpecOutcome;
+  optional?: true; // a review with outcome disagreement or stale, current or not: it asks for no decision, by what it was about when it was made (SpecDraftStatus.optional)
   reason?: string;
   change?: SpecChange;
 }
@@ -80,15 +85,27 @@ export interface SpecDifference {
   state: 'open' | 'answered' | 'dropped';
   at?: string; // when it was answered or dropped
   on?: true; // answered: the answer is on the promise's record
-  unsettled?: true; // the promise's words carry "It was agreed that …; this is not settled yet."
+  unsettled?: true; // the promise's words carry "It was agreed that …; this is not settled yet." It may stand beside a `fix`, never one that `matches`
+  // How far the change its current answer asks for got, as the chat recorded it on the card. Absent: nothing recorded for this answer.
+  fix?: {
+    step: 'sent' | 'fixed' | 'matches' | 'differs';
+    at: string; // when that step was recorded
+    fixedAt?: string;
+    worker?: string; // only when it is exactly one linked worker's name
+    checker?: string; // the same
+    report?: 'after' | 'before'; // the check's report was last written at or after fixedAt, or before it. Absent: not known, never said as before
+    over?: true; // differs, and a live question asked after that names the same promise: this one no longer counts
+  };
 }
 /** A card of differences: counts and states. Its words are the `differences` part. */
 export interface SpecDifferences {
   card: string; // al_4
+  work?: string; // SpecWork.key. Only in `cards`, on an older card of a draft whose block shows a newer one; absent where its block can't be told
   phase: 'open' | 'implementing' | 'done' | 'dropped'; // done and dropped take no more answers
   questions: SpecDifference[];
+  earlier?: true; // first made before this work's draft was: an earlier draft's card, taken over with its folder, so it says nothing of a check of this one. Only on a work's `differences`; absent where either time isn't known
   jump?: SpecJump;
-  notApplied?: number; // answered, and the promise still carries the fixed sentence. With the open ones: not settled
+  notApplied?: number; // answered with no `fix`, and the promise still carries the fixed sentence. Not settled: these, the open ones, and each `fix` that isn't `matches` or `over`
   sinceMark?: true; // the card, or a promise it names, moved on after the done mark: the mark's line and count no longer stand. Absent with no mark
 }
 /** One draft of one worktree, with an agreed list, or with a card of differences whose list was never saved. */
@@ -109,7 +126,14 @@ export interface SpecWork {
   promisesUnread?: SpecUnread; // a file of the draft's spec can't be read: promises in it may be missing from the rows, so never say "all"
   promisesNotKept?: number; // source kept: how many changed promises past the first 500 the copy left out. Never "all" either
   differences?: SpecDifferences;
-  reply?: SpecJump; // align off and a check on record: the chat's first reply after the report's last write
+  // Align off: the chat's reply that has the differences. Its first after this draft's first done mark whose line has a
+  // count; before such a mark, its first after the report's last write
+  reply?: SpecJump;
+  made?: string; // when the draft was made, when known
+  earlierMark?: true; // the group's `mark` is from before this draft was made, so an earlier draft's: this one isn't marked done by it
+  // The FIRST landing of this draft on record, whatever happened since: the first whose receipt names it, else the first
+  // that names no draft, from `made` on. approvedAt: when the user approved that landing. The group's `landing` is the newest of the worktree
+  landed?: { target?: string; commit?: string; at?: string; approvedAt?: string };
 }
 /** The chat's own done mark, newest on its active branch and not taken back. */
 export interface SpecMark {

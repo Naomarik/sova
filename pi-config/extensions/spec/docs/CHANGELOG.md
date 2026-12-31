@@ -1813,6 +1813,26 @@ hashes are not on master; they are listed only to map old references.
   `§chat.alignment/document`, `§chat.alignment/tool`, `§site.docs/spec-mode`. Numbers: none measured; no ranking or reading command changed.
   The replay suite was not run.
 
+### 2026-12-31
+
+**Differences come after the done mark; a change on the card is recorded and checked again** (branch `feat/spec-tab-layout`; not on master yet).
+
+- Goal: 4 (code and spec agree after building). The end check's differences are an optional tail of the work, not a step before
+  the mark. `AGREED.md` §4: the chat marks the branch done in the reply that shows the differences, each differing promise already
+  saying what was built and then the fixed sentence, with `checked; N differences not settled`; "The chat waits" and the
+  all answered / go ahead / Land table are gone. It acts on answers only once every question is answered or the user says to
+  go ahead with what they answered, before or after a landing. The new table is accept / change / left open: a promise to be
+  changed keeps what was built and the fixed sentence until someone other than the fixer found that it matches, so a landing
+  in between never makes a false promise official. Each change is recorded on the card with `align`'s new op
+  `fix {q, step: sent | fixed | matches | differs, worker?}`; the second check never in the fix's own call, nor by the fixer. While
+  the branch's landing is queued or checking no promise changes (the approval pins the drafts); after a landing answers are
+  follow-up work, and a change of words alone takes no mark (there is no new commit to mark). Kept: the three paragraphs before
+  that one, the fixed sentence, a bare go-ahead accepts nothing, no `accept_all`, Sova never holds the mark or Land.
+  1,499 words (cap 1,500). `MODE.md`, the mode README, the site Spec page and the pinned tests mirror it.
+- §: from the draft's changed records: `§tools/spec-agreed`, `§tools.spec-agreed/check`, `§tools.spec-agreed/differences-card`,
+  `§chat.alignment/document`, `§chat.alignment/tool`, `§chat.alignment/slim-tools`, `§app.settings-dialog/end-review`,
+  `§site.docs/spec-mode`. Numbers: none measured; no ranking or reading command changed. The replay suite was not run.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -2111,3 +2131,6 @@ The tools are Node standard library only. Nothing is installed.
 26. **The card of differences is marked** (branch `feat/spec-tab-layout`). Copy every `core/*.mjs` again (`agreed.mjs` and
     `sova-spec-draft.mjs` go together) and take `AGREED.md` only with an `align` tool that knows `differences`: an older one
     refuses the field. Nothing to migrate.
+27. **Differences after the done mark** (branch `feat/spec-tab-layout`). Take `AGREED.md` with an `align` tool that knows the op
+    `fix`. A chat handed the older text keeps it until its next compaction: it goes on waiting for the card's answers before it marks
+    done and records no `fix`, which stays valid. Nothing to migrate.

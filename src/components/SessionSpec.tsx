@@ -15,7 +15,7 @@ import {
   pageRows, placeOf, readLabel, rowName, rowTitle, rowWords, SPEC_ROWS, specPage, workChip, workersOf,
 } from "../lib/session-spec";
 import { type Block, headingTitle, prose, proseChanges, titleText, withoutHeading } from "../lib/spec-prose";
-import { landingOf, liveLine, notAnswered, needBranch, optionalBlocks, rowFacts, type WorkContext, workView } from "../lib/spec-work";
+import { draftLanding, landingOf, liveLine, newerWork, notAnswered, needBranch, optionalBlocks, rowFacts, type WorkContext, workView } from "../lib/spec-work";
 import { announce, copyText, toast } from "../lib/ui-state";
 import { isDrawer } from "./SessionTimeline";
 import { Comparison, Left, Live, Optional, Prose, readSpec, RowReports, Sections, sectionId, type SpecTab, Steps, Title } from "./SessionSpecWork";
@@ -191,8 +191,8 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
   };
   const tab: SpecTab = { path: props.path, now: () => props.now, version: () => props.view, workers: () => props.workers, open, setOpen, show };
 
-  const context = (group: View["groups"][number]): WorkContext =>
-    ({ group, align: props.view.align, endReview: props.view.endReview, workers: props.view.workers, landing: landingOf(group, props.worktrees) });
+  const context = (group: View["groups"][number], work: SpecWork): WorkContext =>
+    ({ group, align: props.view.align, endReview: props.view.endReview, landing: landingOf(group, props.worktrees), landed: draftLanding(work, group, props.worktrees), newer: newerWork(group, props.worktrees) });
   const optional = createMemo(() => optionalBlocks(props.view, page(), props.worktrees));
   const several = () => page().blocks.size > 1;
   const branchOf = (at: { group?: string; work?: string }) => (several() ? needBranch(at, page()) : undefined);
@@ -240,7 +240,7 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
     const differs = () => mine()!.differs;
     const lead = createMemo(() => leadDraft(row(), differs()));
     const works = () => mine()!.group.works ?? [];
-    const facts = createMemo(() => rowFacts(row(), works(), differs(), !!mine()!.group.mark || !!landingOf(mine()!.group, props.worktrees)));
+    const facts = createMemo(() => rowFacts(row(), works(), differs(), draft => works().some(w => w.draft === draft && !!draftLanding(w, mine()!.group, props.worktrees))));
     const state = createMemo(() => (lead() ? draftState(lead()!) : undefined));
     const id = createUniqueId();
     let toggle!: HTMLButtonElement;
@@ -335,7 +335,7 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
   }
 
   type Block = NonNullable<ReturnType<ReturnType<typeof page>["blocks"]["get"]>>;
-  const viewOf = (b: Block, piece: Block["listed"][number]) => workView(piece.work, piece.rows, context(b.group));
+  const viewOf = (b: Block, piece: Block["listed"][number]) => workView(piece.work, piece.rows, context(b.group, piece.work));
   /** One draft's work with an agreed list, under the block's head: its steps, what was left open, its sections. */
   function Piece(p: { block: Block; list: string; named: boolean }) {
     const piece = createMemo<Block["listed"][number]>(before => p.block.listed.find(x => x.list === p.list) ?? before!);
@@ -348,19 +348,19 @@ function RecordView(props: { view: View } & Pick<SpecProps, "path" | "now" | "bu
       <Steps id={`steps:${p.list}`} view={view()} tab={tab} />
       <Show when={view().left}>{left => <Left left={left()} tab={tab} />}</Show>
       <Show when={view().reviewOff}><p class="spec-review-off text-caption">End review is off in Settings, so no end check is needed.</p></Show>
-      <Sections tab={tab} work={piece().work} view={view()} list={p.list} rows={piece().rows} settled={!!p.block.group.mark || !!context(p.block.group).landing} mark={p.block.group.mark?.line} promises={() => <Rows list={p.list} />} />
+      <Sections tab={tab} work={piece().work} view={view()} list={p.list} rows={piece().rows} landed={!!context(p.block.group, piece().work).landed} promises={() => <Rows list={p.list} />} />
     </div>;
   }
   /** A card of differences whose list was never saved: its differences, and nothing said of the list. */
   function Unlisted(p: { block: Block; work: string }) {
     const work = createMemo<SpecWork>(before => p.block.unlisted.find(w => w.key === p.work) ?? before!);
     const view = createMemo(() => {
-      const whole = workView(work(), p.block.rest, context(p.block.group));
+      const whole = workView(work(), p.block.rest, context(p.block.group, work()));
       return { ...whole, sections: whole.sections.filter(s => s.key === "differences") };
     });
     return <div class="spec-piece" data-draft-work={work().draft}>
-      <Show when={notAnswered(work(), context(p.block.group))}>{left => <Left left={left()} tab={tab} />}</Show>
-      <Sections tab={tab} work={work()} view={view()} list={`${p.block.group.key}:${p.work}`} rows={p.block.rest} settled={!!p.block.group.mark || !!context(p.block.group).landing} promises={() => null} />
+      <Show when={notAnswered(work(), context(p.block.group, work()))}>{left => <Left left={left()} tab={tab} />}</Show>
+      <Sections tab={tab} work={work()} view={view()} list={`${p.block.group.key}:${p.work}`} rows={p.block.rest} landed={!!context(p.block.group, work()).landed} promises={() => null} />
     </div>;
   }
 

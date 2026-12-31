@@ -30,7 +30,7 @@ async function wording(tab: Tab, name: string, view?: string) {
   await until(`${name} is read`, async () => !!(await row.locator(".spec-history").count()));
   if (view) await row.getByRole("button", { name: view, exact: true }).click();
   const words = row.locator(".spec-words").first(), side = async (tag: string) => (await words.locator(tag).allInnerTexts()).join(" ");
-  return { all: (await words.count()) ? await text(words) : "", gone: await side("del"), come: await side("ins"), row: await text(row) };
+  return { all: ((await words.allInnerTexts())[0] ?? "").replace(/\s+/g, " ").trim(), gone: await side("del"), come: await side("ins"), row: await text(row) };
 }
 
 export async function byShell(t: Target): Promise<Landed> {

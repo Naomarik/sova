@@ -589,12 +589,13 @@ describe("the state kind registry", () => {
     for (const more of [{ rows: [] }, { rows: [{ ...row, words: undefined }] }, { rows, moreRows: 1 }]) assert.ok(SPEC_KEPT.parse({ ...without, ...more }));
     const edits = { rows: [{ ...row, at: 0 }, row], gone: ["§page/old"], sum: "0a" };
     assert.ok(SPEC_KEPT.parse({ ...without, edits, moreRows: 2, made: 1 }));
+    assert.ok(SPEC_KEPT.parse({ ...good, beside: { ...beside, check: true, checkAt: 1 } }));
     const bad = [
       { ...good, edits, rows }, ...[{ rows: undefined }, { rows: [{ ...row, at: -1 }] }, { rows: [{ ...row, id: "x" }] }, { gone: [1] }, { gone: undefined }, { sum: "" }].map((x) => ({ ...good, edits: { ...edits, ...x } })),
       { ...good, rows: {} }, { ...good, rows: [...rows, row] }, { ...good, moreRows: 1 }, { ...good, rows, moreRows: 0 },
       ...[{ id: "x" }, { title: 1 }, { change: "reverted" }, { words: "x" }].map((x) => ({ ...good, rows: [{ ...row, ...x }] })),
       { ...good, made: "1" }, { ...good, v: 2 }, { ...good, root: "work" }, { ...good, draft: "../x" }, { ...good, at: "1" }, { ...good, beside: undefined },
-      { ...good, beside: { ...beside, reports: -1 } }, { ...good, beside: { ...beside, check: "yes" } },
+      { ...good, beside: { ...beside, reports: -1 } }, { ...good, beside: { ...beside, check: "yes" } }, { ...good, beside: { ...beside, checkAt: "1" } },
       { ...good, list: { ...list, hash: "x" } }, { ...good, list: { ...list, cut: false } }, { ...good, list: { ...list, text: `${list.text}x` } },
     ];
     for (const d of bad) assert.equal(SPEC_KEPT.parse(d), null, JSON.stringify(d).slice(0, 120));

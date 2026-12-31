@@ -4,6 +4,7 @@ import { MergeHistory } from "./merge-queue/history";
 import { LANDED_DRAFTS_FILE, type LandedDraftsRecord } from "./merge-queue/landed-drafts";
 import { projectKey } from "./merge-queue/store";
 import type { SpecHistoryEvent } from "./spec-history";
+import { ofDraft } from "./spec-kept";
 import { stateRoot } from "./state-root";
 
 type Result = "unknown" | "landed" | "unreadable";
@@ -12,6 +13,10 @@ export interface LandingReader {
   (projectRoot: string, sessionId: string, event: SpecHistoryEvent, words?: string): Promise<Result>;
   /** The newest landing of this session in this worktree, with its specs or without; undefined: none is on record. Rejects when the history can't be read. */
   newest?(projectRoot: string, sessionId: string, worktree: string): Promise<{ target: string; commit: string; at?: string } | undefined>;
+  /** The first landing of one draft, whatever landed since: the first whose receipt names it, else the first that names no
+   * draft at all and was approved (landed, where that isn't known) at or after the draft was made (`made`, epoch ms). One
+   * from before that is of an earlier draft, though it may name one so called. Rejects as `newest` does. */
+  first?(projectRoot: string, sessionId: string, worktree: string, draft: string, made?: number): Promise<{ target: string; commit: string; at?: string; approvedAt?: string } | undefined>;
 }
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
@@ -40,18 +45,24 @@ export function createLandingReader(state = stateRoot()): LandingReader {
   /** Its landings of this session in this worktree. A branch's name proves neither. */
   const landedIn = async (dir: string, sessionId: string, worktree: string) => (await rows(dir)).flatMap(({ state, entry: e }) =>
     state === "landed" && e && e.session === sessionId && e.worktree && resolve(e.worktree) === resolve(worktree) && e.landed?.sha ? [{ ...e, landed: e.landed }] : []);
+  type Landed = Awaited<ReturnType<typeof landedIn>>[number];
+  /** What its docs step made official, when it landed with its specs. */
+  const receiptOf = async (dir: string, e: Landed) => {
+    const run = e.runs.at(-1);
+    if (e.approval?.withoutSpecs || !run || !/^mr_[a-z0-9]+$/.test(run)) return;
+    const file = join(dir, "runs", run, LANDED_DRAFTS_FILE);
+    if (!records.has(file)) records.set(file, receipt(file));
+    const record = await records.get(file);
+    return record?.commit === e.landed.sha ? record.drafts : undefined;
+  };
+  const timeOf = (e: Landed) => Date.parse(e.landed.at);
+  const wire = (e: Landed) => ({ target: e.target, commit: e.landed.sha.slice(0, 7), ...(e.landed.at ? { at: e.landed.at } : {}) });
   const read = async (projectRoot: string, sessionId: string, event: SpecHistoryEvent, words?: string): Promise<Result> => {
     if (!sessionId || event.kind !== "change" || (!event.pin && !words)) return "unknown";
     const dir = dirOf(projectRoot);
     try {
       for (const e of await landedIn(dir, sessionId, event.root)) {
-        if (e.approval?.withoutSpecs) continue;
-        const run = e.runs.at(-1);
-        if (!run || !/^mr_[a-z0-9]+$/.test(run)) continue;
-        const file = join(dir, "runs", run, LANDED_DRAFTS_FILE);
-        if (!records.has(file)) records.set(file, receipt(file));
-        const record = await records.get(file);
-        const proof = record?.commit === e.landed.sha ? record.drafts[event.draft] : undefined;
+        const proof = (await receiptOf(dir, e))?.[event.draft];
         if ((event.pin && proof?.pins?.[event.id] === event.pin) || (words && proof?.words?.[event.id] === words)) return "landed";
       }
       return "unknown";
@@ -60,8 +71,23 @@ export function createLandingReader(state = stateRoot()): LandingReader {
   return Object.assign(read, {
     newest: async (projectRoot: string, sessionId: string, worktree: string) => {
       const all = sessionId ? await landedIn(dirOf(projectRoot), sessionId, worktree) : [];
-      const last = all.sort((a, b) => Date.parse(a.landed.at) - Date.parse(b.landed.at)).at(-1);
-      return last && { target: last.target, commit: last.landed.sha.slice(0, 7), ...(last.landed.at ? { at: last.landed.at } : {}) };
+      const last = all.sort((a, b) => timeOf(a) - timeOf(b)).at(-1);
+      return last && wire(last);
+    },
+    first: async (projectRoot: string, sessionId: string, worktree: string, draft: string, made?: number) => {
+      const dir = dirOf(projectRoot), ms = (at: string | undefined) => { const t = Date.parse(at ?? ""); return Number.isFinite(t) ? t : undefined; };
+      const landed = (e: Landed) => ms(e.landed.at), after = (at: number | undefined) => at === undefined ? made === undefined : ofDraft(at, made);
+      const all = (sessionId ? await landedIn(dir, sessionId, worktree) : []).sort((a, b) => (landed(a) ?? Infinity) < (landed(b) ?? Infinity) ? -1 : 1);
+      let found: Landed | undefined, unnamed: Landed | undefined;
+      for (const e of all) {
+        let drafts: string[];
+        // Nobody can say which drafts one with an unreadable receipt landed.
+        try { drafts = Object.keys(await receiptOf(dir, e) ?? {}); } catch { continue; }
+        if (drafts.includes(draft) && after(landed(e))) { found = e; break; }
+        if (!drafts.length && after(ms(e.approval?.at) ?? landed(e))) unnamed ??= e;
+      }
+      found ??= unnamed;
+      return found && { ...wire(found), ...(found.approval?.at ? { approvedAt: found.approval.at } : {}) };
     },
   });
 }

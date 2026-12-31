@@ -11,7 +11,7 @@ import { contextStep, formatPercent, formatTokens } from "./context";
  */
 
 export interface WaitingCounts {
-  /** Open alignments on the branch. */
+  /** Open alignments on the branch, a card of differences left out. */
   alignments: number;
   /** Their decided live questions. */
   decided: number;
@@ -23,8 +23,11 @@ export interface WaitingCounts {
   cards: number;
 }
 
+/** The open alignments that wait: never a card of differences, which is optional (§chat.alignment/session-mark). */
+const waits = (e: AlignEntry): boolean => isOpenDoc(e.doc) && !e.doc.differences;
+
 export function waitingCounts(entries: readonly AlignEntry[], cards: number): WaitingCounts {
-  const docs = entries.filter((e) => isOpenDoc(e.doc)).map((e) => e.doc);
+  const docs = entries.filter(waits).map((e) => e.doc);
   const total = docs.reduce((n, d) => n + liveCount(d), 0);
   const open = docs.reduce((n, d) => n + openCount(d), 0);
   return { alignments: docs.length, decided: total - open, total, open, cards };
@@ -149,7 +152,7 @@ export function waitingLabel(c: WaitingCounts, ctx?: ContextInfo | null): string
 }
 
 /** The dialog's alignments: those with an open question first, each group the last touched first. */
-export const waitingAlignments = (entries: readonly AlignEntry[]): AlignEntry[] => alignMenuRows(entries);
+export const waitingAlignments = (entries: readonly AlignEntry[]): AlignEntry[] => alignMenuRows(entries.filter(waits));
 
 /** The topic of a document's next open question, in question order; undefined when none is open. */
 export function nextOpenTopic(doc: Pick<AlignDocInfo, "questions">): string | undefined {

@@ -185,6 +185,25 @@ describe("the turn card's kinds (§app.decisions/attention-signals)", () => {
   });
 });
 
+describe("an open card of differences holds back two guesses (§app.decisions/asks-user)", () => {
+  const choice = (c: string): Answer => ({ type: "choice", choice: c, probabilities: { [c]: 1 }, confidence: 1 });
+  const ctx = { enabled: true, viewing: false, running: false };
+  const kinds = (answers: Record<string, Answer>, optionalCard: boolean) =>
+    store.signalsOverlay("u", { ...ctx, optionalCard }, { version: 1 as const, workers: {}, stalls: {}, sessions: { u: { turnId: "t", replyAt: NOW - 10, at: NOW, provider: "jev" as const, model: "m", schema: 3 as const, answers } } }, NOW)?.kinds;
+  test("an ask to choose between options and done-not-checked; every other ask, and one of no known kind, still shows", () => {
+    const unverified = { asks_user: asks(0.1), outcome: choice("did-what-was-asked"), claims_unverified: asks(0.95) };
+    assert.deepEqual(kinds(unverified, false), ["unverified"]);
+    assert.equal(kinds(unverified, true), undefined);
+    for (const kind of ["choose-between-options", "approve-risky-action", "needs-info", "restart-or-merge-go", undefined]) {
+      const answers = { asks_user: asks(0.95), ...(kind ? { ask_kind: choice(kind) } : {}) };
+      assert.deepEqual(kinds(answers, false), ["asks-you"], `${kind}, no card`);
+      assert.deepEqual(kinds(answers, true), kind === "choose-between-options" ? undefined : ["asks-you"], `${kind}, a card open`);
+    }
+    // One reply both: with its ask held back, it isn't "done, not checked" instead.
+    assert.equal(kinds({ ...unverified, asks_user: asks(0.95), ask_kind: choice("choose-between-options") }, true), undefined);
+  });
+});
+
 describe("thresholds, applied at read time", () => {
   test("each kind at and just below its threshold", () => {
     assert.deepEqual(store.signalKinds({ stuck: stuck(2, 1) }), [], "a stored stuck answer (the retired question) fires nothing");

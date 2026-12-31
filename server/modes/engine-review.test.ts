@@ -37,7 +37,7 @@ test("flag off: the mode prompts and the align tool are as before the feature; n
   assert.equal((created.details as { doc: { review?: unknown } }).doc.review, undefined);
   await assert.rejects(
     align.execute("c2", { ops: [{ op: "review", phase: "plan", state: "running", reason: "r" }] }, undefined, undefined, off.ctx),
-    /ops\[0\]\.op must be one of create, import, add, edit, edit_question, edit_rejected, edit_doc, remove, decide, accept, accept_all, reopen, drop_question, drop_alignment, status, exempt, change_request, get\. Nothing was changed\./,
+    /ops\[0\]\.op must be one of create, import, add, edit, edit_question, edit_rejected, edit_doc, remove, decide, accept, accept_all, reopen, drop_question, drop_alignment, status, fix, exempt, change_request, get\. Nothing was changed\./,
   );
 });
 

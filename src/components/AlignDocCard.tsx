@@ -275,7 +275,7 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
               )}
             </Show>
             <Show when={reviewVerdict()}>{(text) => <span class="align-doc-foot-hint align-review-verdict">{text()}</span>}</Show>
-            {/* Beside Begin, only a reason Begin's own hint doesn't already say (no reviewer). */}
+            {/* Beside Begin, only a reason Begin's own hint doesn't already say (no reviewer); without Begin, any. */}
             <Show when={reviewButton() && !answer() && reviewBlocked() && reviewBlocked() !== goBlocked()}>
               <span class="align-doc-foot-hint">{reviewBlocked()}</span>
             </Show>

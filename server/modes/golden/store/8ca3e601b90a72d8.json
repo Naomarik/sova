@@ -18,6 +18,7 @@
    "drop_question",
    "drop_alignment",
    "status",
+   "fix",
    "exempt",
    "get",
    "guide"
@@ -74,7 +75,11 @@
   },
   "description": "Technical notes: the files, code and technical detail the other fields leave out (the writing style says when); each becomes tN."
  },
- "questions": "@49122a23a707d0c7",
+ "questions": {
+  "type": "array",
+  "items": "@94e46d77a61be854",
+  "description": "Decisions the user must make; each becomes qN."
+ },
  "differences": {
   "type": "string",
   "description": "create: only on a card of differences (AGREED.md), the spec draft it is about; every question then needs spec."
@@ -210,11 +215,48 @@
    "done",
    "open"
   ],
-  "description": "status: \"implementing\" (no question open), \"done\" (finished and verified) or \"open\" (reopen)."
+  "description": "status: \"implementing\" (no question open, except on a card of differences), \"done\" (finished and verified) or \"open\" (reopen)."
+ },
+ "step": {
+  "type": "string",
+  "enum": [
+   "sent",
+   "fixed",
+   "matches",
+   "differs"
+  ],
+  "description": "fix, on a card of differences: how far the change this answer asks for got; matches or differs is the second check's result."
+ },
+ "worker": {
+  "type": "string",
+  "description": "fix: who has it, who fixed it, or who checked it again, by name."
  },
  "note": {
   "type": "string",
   "description": "change_request: what was asked, in a few words."
+ },
+ "visual": {
+  "anyOf": [
+   {
+    "type": "object",
+    "required": [
+     "kind",
+     "source"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   },
+   {
+    "type": "null"
+   }
+  ],
+  "description": "A drawing (the align block's Visuals paragraph); null removes it."
  },
  "about": {
   "type": "string",

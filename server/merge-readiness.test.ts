@@ -1601,6 +1601,7 @@ test("a marked branch whose drafts wouldn't land reads Landing specs, and its ch
     await r.readinessIdle();
     const tr = r.readinessReading(path);
     assert.ok(tr.known && tr.value?.trees[0]?.landing?.state === "specs");
+    await new Promise((done) => setTimeout(done, 5)); // its request goes out after the reading, never holding it up
     assert.equal(sent.length, 1);
     assert.match(sent[0]!, /^\[merge-queue\] feat\/agents-row-dropdown is finished at eeeeeee, but its spec drafts wouldn't land with it: §x\/a \(draft landing-offer\): §x\/a has no verification note from its chat\. .*--note --write.*merge\.respond: Fixed \(drafts: true\), or Can't with why\. Once they fit, the user presses Land; nothing has been landed or approved yet\.$/);
     now += r.READINESS_TTL_MS + 1;

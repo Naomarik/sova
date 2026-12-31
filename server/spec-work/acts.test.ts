@@ -1,0 +1,167 @@
+// What is recorded beside the reviews: results, questions, who has a fix, and with alignments off what the user was asked.
+import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import type { HEntry } from "../../shared/harness";
+import type { LedgerCaller, LedgerLine, ReviewCall, Standing } from "../../shared/spec-ledger";
+import { setSessions, standing } from "./index";
+import { review } from "./tool";
+import { store } from "./works";
+import { typedMessage } from "./acts";
+import { differs, Hands, pid, Shop } from "./work.test.helper";
+
+const shops: Shop[] = [];
+after(() => { for (const s of shops) s.drop(); dropScratchAgentDir(); });
+const user = (id: string): HEntry => ({ kind: "user", id, blocks: [] }) as unknown as HEntry, marker = (key: string, targetId: string): HEntry => ({ kind: "state", id: `m-${targetId}`, key, data: { targetId } }) as unknown as HEntry;
+let talk: HEntry[] = [user("aaaa1111")], n = 0;
+function shop(names: string[], o: ConstructorParameters<typeof Shop>[1] = {}) {
+  const s = new Shop(names, { draft: `prices-${++n}`, ...o }), id = `c${n}`, as = (c: LedgerCaller) => new Hands({ ...c, chat: id }, (who: LedgerCaller, call: ReviewCall) => review(who, call, () => talk));
+  shops.push(s);
+  talk = [user("aaaa1111")];
+  const people: Record<string, LedgerCaller> = { ann: s.worker(`${id}-ann`, { name: "Ann", worker: "ag_1" }), ben: s.worker(`${id}-ben`, { name: "Ben", worker: "ag_2" }) };
+  setSessions({ working: () => false, gone: () => false, workerOf: (chat, who) => { const p = Object.values(people).find((x) => x.worker === who || x.name === who); return p && chat === id ? { session: p.session, worker: p.worker!, name: p.name } : { refused: `${who} is no worker of this chat: give its ag_NN.` }; } });
+  const now = async () => (await standing({ root: s.root, draft: s.draft }, { needed: true })) as Standing;
+  return {
+    s, now, id, chat: as(s.chat(id)), ann: as(people.ann!), ben: as(people.ben!), as, reviewer: as(s.seat(`${id}-r`)),
+    lines: (): LedgerLine[] => { const got = store.read(s.work); return got && "lines" in got ? [...got.lines] : []; },
+    /** One reviewed promise with these differences; the rest matches. */
+    async found(...more: Parameters<typeof differs>[0][]) { const c = new Hands({ ...s.chat(id) }, review); await c.call({ op: "plan" }); await this.reviewer.call({ op: "take" }); const ids = await this.reviewer.reviews(TOTAL, { result: "differs", found: more.map((m) => differs(m)) }); await this.reviewer.all(); return ids; },
+    state: async (find: string) => (await now()).findings.find((f) => f.id === find)?.state,
+  };
+}
+const refused = (p: Promise<unknown>, why: RegExp) => assert.rejects(p, (e: Error) => { assert.match(e.message, why); assert.match(e.message, /Nothing was saved\.$/); return true; });
+const TOTAL = pid("total"), TAX = pid("tax");
+
+test("a builder's results: several in one call, a part never the whole, said again saved once, a later one in place of its earlier", async () => {
+  const w = shop(["total", "tax"]);
+  const call: ReviewCall = { op: "result", results: [{ id: TOTAL, result: "met", part: "the words" }, { id: TAX, result: "met" }] };
+  const said = await w.ann.call(call), had = w.lines().length;
+  assert.equal(await w.ann.call(call), said);
+  assert.equal(w.lines().length, had);
+  await w.ben.call({ op: "result", results: [{ id: TOTAL, result: "not-met" }] });
+  await w.ann.call({ op: "result", results: [{ id: TAX, result: "partly" }] });
+  assert.deepEqual((await w.now()).results.map((r) => [r.by.name, r.promise, r.said, r.part]), [["Ann", TOTAL, "met", "the words"], ["Ben", TOTAL, "not-met", undefined], ["Ann", TAX, "partly", undefined]]);
+  await w.ann.call(call);
+  assert.equal((await w.now()).results.find((r) => r.promise === TAX)!.said, "met", "said once more after something else, it is said anew");
+  await refused(w.ann.call({ op: "result", results: [{ id: pid("nowhere"), result: "met" }] }), /doesn't change/);
+  await refused(w.ann.call({ op: "result", results: [{ id: "A1", result: "met" }] }), /only stopped/);
+  await refused(w.ann.call({ op: "result", results: [{ id: TOTAL, result: "stopped" }] }), /what you ask/);
+});
+
+test("a worker's question stays through everything but its answer or its own withdrawal; a successor may withdraw it, another worker not", async () => {
+  const w = shop(["total", "tax"]), ask: ReviewCall = { op: "result", results: [{ id: "A1", result: "stopped", question: "Which rate?" }] };
+  const id = /is (\d+\.0)\./.exec(await w.ann.call(ask))![1]!;
+  assert.match(await w.ann.call(ask), new RegExp(id.replace(".", "\\.")), "asked again, the same one");
+  await w.ben.call({ op: "result", results: [{ id: "A1", result: "stopped", question: "And the tax?" }] });
+  await w.ann.call({ op: "result", results: [{ id: TAX, result: "met" }] });
+  await w.ann.call({ op: "result", results: [{ id: TOTAL, result: "met" }] });
+  const open = async () => (await w.now()).questions.map((q) => q.text);
+  assert.deepEqual(await open(), ["Which rate?", "And the tax?"]);
+  await refused(w.ben.call({ op: "withdraw", question: id }), /only who asked/);
+  await refused(w.chat.call({ op: "question_answered", question: "99.0" }), /no question 99\.0/);
+  await w.chat.call({ op: "question_answered", question: id });
+  await w.chat.call({ op: "question_answered", question: id });
+  assert.deepEqual([await open(), w.lines().filter((l) => l.kind === "ask-end").length], [["And the tax?"], 1]);
+  const next = w.as({ ...w.ben.who, session: "ben-2", took: [w.ben.who.session] });
+  await next.call({ op: "withdraw", question: (await w.now()).questions[0]!.id });
+  assert.deepEqual(await open(), []);
+  await w.ann.call(ask);
+  assert.deepEqual(await open(), ["Which rate?"], "asked once more after its answer, a new question");
+});
+
+test("a promise nobody can take is a question of the coordinator's, and of no plain worker's", async () => {
+  const w = shop(["total"]), lead = w.as({ ...w.ann.who, coordinator: true }), call: ReviewCall = { op: "nobody", id: TOTAL, why: "Nobody here knows it." };
+  await refused(w.ann.call(call), /can't use nobody/);
+  await lead.call(call);
+  await lead.call(call);
+  assert.deepEqual((await w.now()).questions.map((q) => [q.kind, q.promise, q.text]), [["nobody", TOTAL, "Nobody here knows it."]]);
+});
+
+test("a fix is recorded by who has it, the chat for one it makes itself, and by nobody else", async () => {
+  const w = shop(["total"]), [a, b] = await w.found({}, {}), fix = (id: string): ReviewCall => ({ op: "result", results: [{ id: TOTAL, result: "met", part: "the numbers", fixes: id }] });
+  await refused(w.ann.call(fix(a!)), /wasn't given to anyone/);
+  await refused(w.chat.call({ op: "sent", differences: [a!], to: "Zoe" }), /no worker of this chat/);
+  await w.chat.call({ op: "sent", differences: [a!], to: "ag_1" });
+  const had = w.lines().length;
+  await w.chat.call({ op: "sent", differences: [a!], to: "Ann" });
+  assert.equal(w.lines().length, had);
+  await refused(w.ben.call(fix(a!)), /was given to Ann, not to you/);
+  assert.equal(await w.state(a!), "changing");
+  await w.as({ ...w.ben.who, session: "ann-2", took: [w.ann.who.session] }).call(fix(a!));
+  assert.equal(await w.state(a!), "changed");
+  await w.chat.call({ op: "sent", differences: [b!], to: "me" });
+  await w.chat.call(fix(b!));
+  assert.equal(await w.state(b!), "changed");
+});
+
+test("with alignments off: put to the user, answered, released, each once; an accept waits for its decision on the record", async () => {
+  const w = shop(["total"]), [a, b] = await w.found({ line: "A1" }, {});
+  await w.chat.call({ op: "shown", differences: [a!, b!] });
+  await w.chat.call({ op: "shown", differences: [a!] });
+  assert.deepEqual([await w.state(a!), await w.state(b!), w.lines().filter((l) => l.kind === "answer").length], ["asked", "asked", 1]);
+  const answers = [{ difference: a!, choice: "accept" as const, text: "Fine, it's enough" }, { difference: b!, choice: "change" as const, text: "Numbers too" }];
+  const wait = await w.chat.call({ op: "answer", answers });
+  assert.match(wait, /waits until the user says go ahead/);
+  assert.doesNotMatch(wait, /dec_/);
+  assert.deepEqual([await w.state(a!), await w.state(b!)], ["waiting", "waiting"]);
+  await refused(w.chat.call({ op: "sent", differences: [b!], to: "ag_1" }), /isn't released yet/);
+  const free = answers.map((x) => ({ ...x, released: true })), said = await w.chat.call({ op: "answer", answers: free }), had = w.lines().length;
+  assert.equal(await w.chat.call({ op: "answer", answers: free }), said, "with the same decision, word for word");
+  assert.equal(w.lines().length, had);
+  assert.deepEqual([await w.state(a!), await w.state(b!)], ["accepted", "to-change"]);
+  assert.match(said, /decision prices-\d+ --id '§shop\/total' --from-align '\{"spec":"§shop\/total".*it\\u0027s enough/);
+  assert.equal(said.match(/dec_[0-9a-f-]{36}/g)!.length, 1);
+  await refused(w.chat.call({ op: "sent", differences: [a!], to: "ag_1" }), /nothing to change/);
+  w.s.record("total", { decisions: [{ id: /dec_[0-9a-f-]{36}/.exec(said)![0] }] });
+  assert.equal(await w.state(a!), "settled-accepted");
+  await refused(w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "No" }] }), /is settled: accepted. To ask again/);
+});
+
+test("another answer takes the place of the one before it, and the old one's release releases nothing", async () => {
+  const w = shop(["total"]), [a] = await w.found({}), say = (choice: "accept" | "change", text: string, released = false) => w.chat.call({ op: "answer", answers: [{ difference: a!, choice, text, released }] });
+  await say("accept", "Fine", true);
+  assert.equal(await w.state(a!), "accepted");
+  await say("change", "No, change it");
+  const f = (await w.now()).findings[0]!;
+  assert.deepEqual([f.state, f.round, f.rounds[0]!.answer?.text], ["waiting", 1, "No, change it"]);
+  assert.deepEqual(w.lines().flatMap((l) => (l.kind === "answer" ? l.items.map((i) => i.step) : [])), ["asked", "given", "released", "replaced", "given"]);
+});
+
+test("an accepted difference on an area's heading needs no decision: its release settles it", async () => {
+  const w = shop(["shop.total"], { lines: ["anything"] });
+  await w.chat.call({ op: "plan" });
+  await w.reviewer.call({ op: "take" });
+  await w.reviewer.reviews(pid("shop.total"));
+  const [a] = await w.reviewer.reviews("A1", { result: "differs", found: [differs()] });
+  assert.equal((await w.now()).findings[0]!.home, "§shop/shop");
+  assert.match(await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Fine", released: true }] }), /no decision is recorded/);
+  assert.equal(await w.state(a!), "settled-accepted");
+});
+
+test("a choice left to the chat is never put to the user", async () => {
+  const w = shop(["total"]), [a] = await w.found({ kind: "choice" });
+  await refused(w.chat.call({ op: "shown", differences: [a!] }), /Choices made/);
+  await refused(w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "ok" }] }), /asks nothing/);
+});
+
+test("an answer rests on a message the user typed here, never on one that was sent into the chat", () => {
+  const branch = [user("aaaa1111"), user("bbbb2222"), marker("sova-session-sent", "bbbb2222")];
+  assert.ok("refused" in typedMessage(branch));
+  assert.deepEqual(typedMessage(branch, "aaaa"), { id: "aaaa1111" });
+  assert.ok("refused" in typedMessage(branch, "cccc"));
+  assert.ok("refused" in typedMessage([]));
+});
+
+test("a reason is of the version it was given for, once; it is no review", async () => {
+  const w = shop(["total"]), call: ReviewCall = { op: "intent", id: TOTAL, reason: "It was agreed.", draft: w.s.draft };
+  await w.ann.call(call);
+  await w.ann.call(call);
+  await w.ann.call({ ...call, authored: true });
+  w.s.says("total", "Other words.");
+  await w.ann.call(call);
+  const s = await w.now();
+  assert.deepEqual(s.reasons.map((r) => [r.why, r.authored]), [["It was agreed.", undefined], ["It was agreed.", true], ["It was agreed.", undefined]]);
+  assert.notEqual(s.reasons[0]!.pin, s.reasons[2]!.pin);
+  assert.equal(s.subjects[0]!.state, "never");
+  assert.match(await w.ann.call({ op: "intent", id: TOTAL, reason: "Why." }), /official promise/);
+});

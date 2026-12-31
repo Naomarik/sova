@@ -36,6 +36,8 @@ export interface HeldPromise {
   code: string[];
   requires: string[];
   decisions: string[];
+  /** Its record is a behavior or a surface: only those take a decision. */
+  decides: boolean;
   /** How many words it has, and how many of them the draft added or took out. */
   size: { words: number; changed: number };
 }
@@ -144,6 +146,7 @@ function read(root: string, draft: string, dir: string): HeldDraft | null {
       ...(row.pin ? { pin: row.pin } : {}), ...(row.words ? { wordsPin: row.words } : {}),
       code: [...new Set(strings(old?.code))].sort(), requires: strings(old?.requires).filter(validPromise),
       decisions: (Array.isArray(record?.decisions) ? record.decisions : []).flatMap((d: { id?: unknown }) => (typeof d?.id === "string" ? [d.id] : [])),
+      decides: record?.kind === "behavior" || record?.kind === "surface",
       size: { words: count(gone ? row.before ?? "" : row.after ?? ""), changed: wordsChanged(row.before ?? "", gone ? "" : row.after ?? "") },
     };
   });

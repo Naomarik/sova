@@ -1,0 +1,184 @@
+// What is recorded beside the reviews: builders' results and questions, who has a fix, and with alignments off what the
+// user was shown and said. Each runs on one Desk.
+import { randomUUID } from "node:crypto";
+import type { HEntry } from "../../shared/harness";
+import type { AnswerItem, FindingRound, LedgerCaller, LineOf, ResultItem, ReviewCall, WorkId } from "../../shared/spec-ledger";
+import { SENT_MARKERS } from "../../pi-config/extensions/worktrees/landing.ts";
+import { decisionTextProblem } from "../../pi-config/extensions/spec/core/fields.mjs";
+import { stateWords } from "./answers";
+import { Desk, type Known, placeOf, refuse, rootsFor } from "./desk";
+import { fold, lastOf, onHeading, roundOf } from "./fold";
+import { officialPromise } from "./held";
+import { sessions } from "./sessions";
+import { isChoice, settled } from "./standing";
+import { byOf, officialWork, store } from "./works";
+
+type Of<K extends ReviewCall["op"]> = Extract<ReviewCall, { op: K }>;
+const mineOf = (c: LedgerCaller) => new Set([c.session, ...(c.took ?? [])]);
+const theDifference = (d: Desk, id: string): Known => d.known(id.trim()) ?? refuse(`${id} is no difference of ${d.place.draft}.`);
+/** The question of its round is on a card. */
+export const onCard = (k: Known): boolean => { const r = roundOf(k.x); return r.asked?.source.from === "card" && !r.dropped && k.x.lastStep?.step !== "dropped"; };
+
+// ── builders ─────────────────────────────────────────────────────────────────
+
+export async function result(caller: LedgerCaller, call: Of<"result">): Promise<string> {
+  if (!call.results.length) refuse("Name at least one result.");
+  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    const theirs = new Map<WorkId, FindingRound[]>();
+    const items = call.results.map((r): ResultItem => {
+      const id = r.id?.trim() ?? "", line = r.line?.trim(), agreed = (x: string) => d.held.lines.some((l) => l.id === x), stopped = r.result === "stopped";
+      if (/^A\d+$/.test(id) ? !stopped || !agreed(id) : !d.held.promises.some((p) => p.id === id)) refuse(/^A\d+$/.test(id) ? (agreed(id) ? `A result is of a promise; only stopped can be about ${id} alone.` : `The agreed list has no line ${id} that stands.`) : `${d.place.draft} doesn't change ${id || "a promise with no id"}.`);
+      if (line && !agreed(line)) refuse(`The agreed list has no line ${line} that stands.`);
+      if (stopped && !r.question?.trim()) refuse(`Say in question what you ask about ${id}.`);
+      if (!stopped && (r.question || line)) refuse("question and line go with stopped alone.");
+      let fixes: FindingRound | undefined;
+      if (r.fixes) {
+        const k = theDifference(d, r.fixes), now = roundOf(k.x);
+        if (settled(d.state(k))) refuse(`${r.fixes} is settled already.`);
+        if (!now.sent || !mineOf(caller).has(now.sent.to)) refuse(now.sent ? `${r.fixes} was given to ${now.sent.name}, not to you.` : `${r.fixes} wasn't given to anyone. The chat records who has it first.`);
+        fixes = { find: k.x.finding.id, round: now.n };
+        if (k.work !== d.place.work && r.result === "met") theirs.set(k.work, [...(theirs.get(k.work) ?? []), fixes]);
+      }
+      return { ...(/^A/.test(id) ? { line: id } : { promise: id }), said: r.result, ...(r.part?.trim() ? { part: r.part.trim() } : {}), ...(stopped ? { question: r.question!.trim(), ...(line ? { line } : {}) } : {}), ...(fixes ? { fixes } : {}) };
+    });
+    const said = (l: LineOf<"result">) => [`Saved: ${l.items.map((i) => `${i.promise ?? i.line} ${i.said}${i.part ? ` (${i.part})` : ""}`).join(", ")}.`, ...l.items.flatMap((i, n) => (i.said === "stopped" ? [`Your question about ${i.promise ?? i.line} is ${l.seq}.${n}. It stays open until the user answers it or you withdraw it.`] : []))].join("\n");
+    // The same as the newest it said of these: said again.
+    const names = new Set(items.map((i) => i.promise ?? i.line)), had = lastOf(d.f.resultLines, (l) => l.by.session === caller.session && l.root === d.place.root && l.items.some((i) => names.has(i.promise ?? i.line)));
+    if (had && JSON.stringify(had.items) === JSON.stringify(items) && !had.items.some((i, n) => i.said === "stopped" && d.f.asked.get(`${had.seq}.${n}`)?.ended)) return said(had);
+    const line = d.add({ kind: "result", root: d.place.root, items }) as LineOf<"result">;
+    for (const [w, fixed] of theirs) d.addTo(w, { kind: "from", work: d.place.work, line: line.seq, root: d.place.root, fixed });
+    return said(line);
+  });
+}
+
+export async function nobody(caller: LedgerCaller, call: Of<"nobody">): Promise<string> {
+  const why = call.why.trim();
+  if (!why) refuse("Say in why nobody can take it.");
+  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    if (!d.held.promises.some((p) => p.id === call.id)) refuse(`${d.place.draft} doesn't change ${call.id}.`);
+    const had = d.f.questions.find((q) => q.kind === "nobody" && q.promise === call.id && q.text === why);
+    return `Saved as question ${had?.id ?? `${d.add({ kind: "nobody", root: d.place.root, promise: call.id, why }).seq}.0`}: nobody can take ${call.id}. It stays open until the user answers it.`;
+  });
+}
+async function ends(caller: LedgerCaller, call: { question: string; draft?: string; root?: string }, how: "answered" | "withdrawn"): Promise<string> {
+  return Desk.at(caller, await placeOf(caller, call, true), async (d) => {
+    const q = d.f.asked.get(call.question.trim());
+    if (!q) return refuse(`There is no question ${call.question} here${d.f.questions.length ? `. Open ones: ${d.f.questions.map((x) => x.id).join(", ")}` : ""}.`);
+    if (how === "withdrawn" && !mineOf(caller).has(q.by.session ?? "")) refuse(`Question ${q.id} is ${q.by.name ?? "another worker"}'s: only who asked it withdraws it.`);
+    if (q.ended && q.ended.how !== how) refuse(`Question ${q.id} was ${q.ended.how} already.`);
+    if (!q.ended) d.add({ kind: "ask-end", ask: q.id, how });
+    return `Saved: question ${q.id} is ${how}.`;
+  });
+}
+export const answered = (caller: LedgerCaller, call: Of<"question_answered">) => ends(caller, call, "answered");
+export const withdraw = (caller: LedgerCaller, call: Of<"withdraw">) => ends(caller, call, "withdrawn");
+
+export async function intent(caller: LedgerCaller, call: Of<"intent">): Promise<string> {
+  const why = call.reason.trim(), authored = call.authored ? { authored: true as const } : {};
+  if (!why) refuse("Say in reason why its words changed.");
+  if (call.draft === undefined) {
+    const root = rootsFor(caller, call.root)[0]!, work = officialWork(caller.chat), p = officialPromise(root, call.id);
+    if (!p) refuse(`There is no promise ${call.id} in the spec of ${root}. For one in a draft, name the draft.`);
+    await store.locked([work], () => {
+      const got = store.read(work), had = got && "lines" in got ? lastOf(fold(got.lines).intents, (i) => i.promise === call.id && i.root === root && i.by.session === caller.session) : undefined;
+      if (!(had && had.pin === p!.rev && had.why === why && !!had.authored === !!call.authored)) store.append(work, { kind: "intent", root, promise: call.id, pin: p!.rev, ...authored, why }, byOf(caller), { draft: "" });
+    });
+    return "Saved for the official promise. For a change in a draft, name the draft.";
+  }
+  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    const p = d.held.promises.find((x) => x.id === call.id) ?? refuse(`${d.place.draft} doesn't change ${call.id}.`), pin = p.pin ?? p.rev;
+    const had = lastOf(d.f.intents, (i) => i.promise === p.id && i.root === d.place.root && i.by.session === caller.session);
+    if (!(had && had.pin === pin && had.why === why && !!had.authored === !!call.authored)) d.add({ kind: "intent", root: d.place.root, promise: p.id, pin, ...authored, why });
+    return `Saved: why ${p.id} changed. It is no review.`;
+  });
+}
+
+// ── the chat ─────────────────────────────────────────────────────────────────
+
+/** Whoever `to` names: a worker of this chat, or the chat itself. */
+export function takerOf(caller: LedgerCaller, to: string): { to: string; name: string } {
+  if (to.trim().toLowerCase() === "me") return { to: caller.session, name: caller.name };
+  const got = sessions().workerOf(caller.chat, to.trim());
+  return "refused" in got ? refuse(got.refused) : { to: got.session, name: got.name };
+}
+export async function sent(caller: LedgerCaller, call: Of<"sent">): Promise<string> {
+  if (!call.differences.length) refuse("Name at least one difference.");
+  const who = takerOf(caller, call.to);
+  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    const out = new Map<WorkId, FindingRound[]>();
+    for (const id of new Set(call.differences)) {
+      const k = theDifference(d, id), r = roundOf(k.x), state = d.state(k);
+      if (settled(state)) refuse(`${id} is settled already: ${stateWords(state)}.`);
+      if (onCard(k)) refuse(`${id} has a question on a card: record who has it with align's fix.`);
+      if (r.answer && !r.answer.released) refuse(`The user's answer to ${id} isn't released yet: they say go ahead first.`);
+      if (r.answer?.choice === "accept") refuse(`The user accepted ${id} as it was built: there is nothing to change.`);
+      if (r.sent?.to === who.to && (r.fixed?.seq ?? 0) < r.sent.seq) continue;
+      out.set(k.work, [...(out.get(k.work) ?? []), { find: id, round: r.n }]);
+    }
+    for (const [w, them] of out) { const fact = { kind: "sent" as const, items: them.map((x) => ({ ...x, ...who })) }; if (w === d.place.work) d.add(fact); else d.addTo(w, fact); }
+    return `Saved: ${who.name} has ${call.differences.join(", ")}. ${who.to === caller.session ? "When it is fixed, record it" : "When it is fixed, that worker records it"} with result and fixes; then someone who didn't fix it reviews it again.`;
+  });
+}
+
+/** With a card for this work, the card is where the user is asked and answers. */
+const noCard = (d: Desk) => { if (d.f.card) refuse(`This work has a card of differences (${d.f.card.card}): ask and record answers there.`); };
+
+export async function shown(caller: LedgerCaller, call: Of<"shown">): Promise<string> {
+  if (!call.differences.length) refuse("Name at least one difference.");
+  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    noCard(d);
+    const items = new Map<WorkId, AnswerItem[]>();
+    for (const id of new Set(call.differences)) {
+      const k = theDifference(d, id), r = roundOf(k.x);
+      if (isChoice(k.x)) refuse(`${id} is a choice left to you: list it under Choices made, it asks nothing.`);
+      const over = settled(d.state(k));
+      if (!over && r.asked && !r.answer && !r.dropped) continue;
+      items.set(k.work, [...(items.get(k.work) ?? []), { find: id, round: r.n, step: "asked", source: { from: "reply", session: caller.session } }]);
+    }
+    for (const [w, them] of items) if (w === d.place.work) d.add({ kind: "answer", items: them }); else d.addTo(w, { kind: "answer", items: them });
+    return `Saved: your reply puts ${call.differences.join(", ")} to the user. Record each answer with answer once they gave it.`;
+  });
+}
+
+/** The user's own message: typed by them in this chat, never one another session, a chat queue or the Overseer sent. */
+export function typedMessage(branch: readonly HEntry[], id?: string): { id: string } | { refused: string } {
+  const sentBy = new Map(branch.flatMap((h) => { const to = h.kind === "state" && Object.hasOwn(SENT_MARKERS, h.key) ? (h.data as { targetId?: unknown } | null)?.targetId : undefined; return typeof to === "string" ? [[to, SENT_MARKERS[(h as { key: string }).key]!] as const] : []; }));
+  const users = branch.filter((h) => h.kind === "user" && typeof h.id === "string"), hits = id === undefined ? users.slice(-1) : users.filter((h) => h.id!.startsWith(id));
+  if (hits.length !== 1) return { refused: id === undefined ? "There is no message of the user's in this chat yet." : `${id} is ${hits.length ? "more than one message" : "no message"} of the user's in this chat.` };
+  const by = sentBy.get(hits[0]!.id!);
+  return by ? { refused: `${id ?? "The newest message"} was sent by ${by}, not typed by the user. Name theirs in message.` } : { id: hits[0]!.id! };
+}
+
+export async function answer(caller: LedgerCaller, call: Of<"answer">, branch: () => readonly HEntry[]): Promise<string> {
+  if (!call.answers.length) refuse("Name at least one answer.");
+  if (new Set(call.answers.map((a) => a.difference)).size !== call.answers.length) refuse("One difference has two answers.");
+  const from = typedMessage(branch(), call.message?.trim() || undefined);
+  if ("refused" in from) return refuse(from.refused);
+  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    noCard(d);
+    const source = { from: "reply" as const, session: caller.session, message: from.id }, items = new Map<WorkId, AnswerItem[]>(), after: (() => string)[] = [];
+    for (const a of call.answers) {
+      const k = theDifference(d, a.difference), r = roundOf(k.x), now = r.answer, text = a.text?.trim() ?? "", own: AnswerItem[] = [], at = { find: k.x.finding.id, round: r.n, source };
+      if (isChoice(k.x)) refuse(`${a.difference} is a choice left to you: it asks nothing.`);
+      if (!text) refuse(`Give in text what the user said about ${a.difference}.`);
+      const over = settled(d.state(k)), same = now && now.choice === a.choice && now.text === text;
+      if (over && !(same && now.released)) refuse(`${a.difference} is settled: ${stateWords(d.state(k))}. To ask again, put it to the user with shown first.`);
+      if (!r.asked && !same) own.push({ ...at, step: "asked" });
+      const decision = same ? now.decision! : `dec_${randomUUID()}`;
+      if (!same) own.push(...(now ? [{ ...at, step: "replaced" as const, choice: now.choice, ...(now.decision ? { decision: now.decision } : {}) }] : []), { ...at, step: "given", choice: a.choice, decision, text });
+      if (a.released && !(same && now.released)) own.push({ ...at, step: "released", choice: a.choice, decision });
+      if (own.length) items.set(k.work, [...(items.get(k.work) ?? []), ...own]);
+      const released = a.released || (same && now.released);
+      after.push(() => `${a.difference}: ${!released ? `${a.choice}, recorded. It waits until the user says go ahead: then make the same call with released true.` : a.choice === "change" ? "to be changed. Record who has it with sent. No decision goes on the promise." : onHeading(k.x) ? "accepted. It is kept on an area's heading, so no decision is recorded." : `accepted. Record it on the promise, as it is here:\n${decisionCommand(d.place, d.known(a.difference.trim())!)}`}`);
+    }
+    for (const [w, them] of items) if (w === d.place.work) d.add({ kind: "answer", items: them }); else d.addTo(w, { kind: "answer", items: them });
+    return ["Saved.", ...after.map((words) => words())].join("\n");
+  });
+}
+/** The draft tool's own call for an accepted difference, with the id this record waits for. */
+function decisionCommand(at: { root: string; draft: string }, k: Known): string {
+  const { home, agreed, built } = k.x.finding, given = roundOf(k.x).answer!, asked = `Agreed: ${agreed} Built: ${built} Is that fine?`;
+  // What may not stand in a published spec is left out of the question, and the answer is still recorded.
+  const decision = { id: given.decision, at: given.at, target: home, statement: given.text, ask: decisionTextProblem("ask", asked.replace(/\s+/g, " ")) ? "Is what was built here fine?" : asked, basis: "stated", recordedBy: "the chat" };
+  return `node "$core/sova-spec-draft.mjs" decision ${at.draft} --id '${home}' --from-align '${JSON.stringify({ spec: home, decision }).replace(/'/g, "\\u0027")}' --root '${at.root}' --json --write`;
+}

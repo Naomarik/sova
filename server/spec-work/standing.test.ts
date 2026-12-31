@@ -125,7 +125,7 @@ test("a difference goes from found to settled: each step it can be at, in the or
   await is("settled-accepted", false);
   b.snapshot();
   b.answer({ find: "find_a", round: 2, step: "asked" });
-  assert.equal((await is("still")).round, 3, "asked again once settled, a round of its own");
+  assert.equal((await is("asked")).round, 3, "asked again once settled, a round of its own, which no review said still differs");
 });
 
 test("an answer that is replaced, withdrawn or dropped with its question no longer stands; a dropped one asks, also in its next round", async () => {
@@ -146,6 +146,19 @@ test("an answer that is replaced, withdrawn or dropped with its question no long
   b.add({ kind: "result", root: b.shop.root, items: [{ promise: TOTAL, said: "met", fixes: { find: "find_a", round: 1 } }] }, FIXER);
   await b.review(TOTAL, "differs", { still: ["find_a"] });
   assert.deepEqual([(await state()).round, (await state()).state], [2, "dropped"]);
+});
+
+test("a question reopened while somebody has the change is open again: a new round, and the old one keeps who had it", async () => {
+  const b = new Book(["total"]);
+  b.snapshot();
+  await b.review(TOTAL, "differs", { found: [{ id: "find_a" }] });
+  b.answer({ find: "find_a", step: "asked" }, { find: "find_a", step: "given", choice: "change", decision: "dec_1" }, { find: "find_a", step: "released", decision: "dec_1" });
+  b.add({ kind: "sent", items: [{ find: "find_a", round: 1, to: "fix", name: "Ben" }] });
+  b.answer({ find: "find_a", step: "asked" });
+  const f = async () => (await b.standing()).findings[0]!;
+  assert.deepEqual([(await f()).state, (await f()).round, (await f()).rounds[0]!.sent?.name], ["asked", 2, "Ben"]);
+  b.add({ kind: "result", root: b.shop.root, items: [{ promise: TOTAL, said: "met", fixes: { find: "find_a", round: 1 } }] }, FIXER);
+  assert.equal((await f()).state, "asked", "a late fix of the old round ends nothing in the new one");
 });
 
 test("of two differences on one promise a review settles one; still there with nothing mended changes nothing; a simple fix is one fixed before it was asked", async () => {
@@ -227,6 +240,11 @@ test("a mark counts until it is taken back; one that a promise changed under sta
   assert.equal((await b.standing()).mark?.ended, "promise-changed", "a promise it never covered");
   mark("m2");
   b.add({ kind: "unmark", mark: "m2", why: "undone" });
+  assert.equal((await b.standing()).mark?.id, "m1");
+  mark("m3")();
+  b.add({ kind: "unmark", mark: "m3", why: "taken-back" });
+  assert.equal((await b.standing()).mark, undefined, "no earlier mark stands in for one that is taken back");
+  mark("m1")();
   assert.equal((await b.standing()).mark?.id, "m1");
   b.add({ kind: "unmark", mark: "m1", why: "taken-back" });
   assert.equal((await b.standing()).mark, undefined);

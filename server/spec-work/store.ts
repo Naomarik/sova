@@ -30,7 +30,8 @@ export const isWorkId = (v: unknown): v is WorkId => typeof v === "string" && WO
 const KEPT = 24;
 const why = (e: unknown) => (e as NodeJS.ErrnoException)?.code ?? (e instanceof Error ? e.message : String(e));
 
-interface Held { stamp: string; good: number; ledger: Ledger }
+/** `ledger` absent: the file was cut off before its first line was whole. Nobody was answered for it, so it is no record. */
+interface Held { stamp: string; good: number; ledger?: Ledger }
 
 export class LedgerStore {
   private readonly held = new Map<WorkId, Held>();
@@ -47,7 +48,7 @@ export class LedgerStore {
   /** null: there is none. Takes no lock and changes nothing; a cut-off end is passed over. */
   read(work: WorkId): Ledger | LedgerUnread | null {
     const got = this.load(work);
-    return got && "ledger" in got ? got.ledger : got;
+    return got && "good" in got ? got.ledger ?? null : got;
   }
 
   private load(work: WorkId): Held | LedgerUnread | null {
@@ -85,8 +86,7 @@ export class LedgerStore {
       if (typeof header.v === "number" && header.v > 1) return { read: "unreadable", why: "a newer Sova wrote it" };
       if (header.v !== 1 || header.work !== work || typeof header.draft !== "string") return damaged(1, "isn't its header");
     }
-    if (!header) return text.length ? damaged(1, "is cut off") : damaged(1, "is missing");
-    const held = { stamp, good, ledger: { header, lines } };
+    const held: Held = { stamp, good, ...(header ? { ledger: { header, lines } } : {}) };
     this.held.set(work, held);
     for (const oldest of this.held.keys()) {
       if (this.held.size <= KEPT) break;
@@ -113,15 +113,16 @@ export class LedgerStore {
 
   /** One fact, whole and synced. Only inside `locked`. Throws where the record can't take it, with nothing written. */
   append(work: WorkId, fact: LedgerFact, by: LineBy, make: { draft: string; made?: string }): LedgerLine {
-    const file = this.file(work), had = this.load(work), at = new Date().toISOString();
-    if (had && "read" in had) throw new LedgerBroken(had);
+    const file = this.file(work), was = this.load(work), at = new Date().toISOString();
+    if (was && "read" in was) throw new LedgerBroken(was);
+    const had = was?.ledger && { good: was.good, ledger: was.ledger };
     const line = { seq: had ? had.ledger.lines.length + 2 : 2, at, by, ...fact } as LedgerLine;
     const body = Buffer.from(`${had ? "" : `${JSON.stringify({ v: 1, work, draft: make.draft, at, ...(make.made ? { made: make.made } : {}) } satisfies LedgerHeader)}\n`}${JSON.stringify(line)}\n`);
     if (!had) mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    const fd = openSync(file, constants.O_RDWR | constants.O_NOFOLLOW | (had ? 0 : constants.O_CREAT | constants.O_EXCL), 0o600);
+    const fd = openSync(file, constants.O_RDWR | constants.O_NOFOLLOW | (was ? 0 : constants.O_CREAT | constants.O_EXCL), 0o600);
     const start = had?.good ?? 0;
     try {
-      if (had) ftruncateSync(fd, start);
+      if (was) ftruncateSync(fd, start);
       for (let off = 0; off < body.length;) off += writeSync(fd, body, off, body.length - off, start + off);
       fsyncSync(fd);
     } catch (e) {
@@ -130,7 +131,7 @@ export class LedgerStore {
       try { ftruncateSync(fd, start); if (!start) unlinkSync(file); } catch { /* the next write sees to it */ }
       throw e;
     } finally { closeSync(fd); }
-    if (!had) syncDir(dirname(file));
+    if (!was) syncDir(dirname(file));
     // The line goes on as JSON has it, as a later reading would.
     const kept = JSON.parse(JSON.stringify(line)) as LedgerLine;
     const s = lstatSync(file, { bigint: true });
@@ -162,7 +163,7 @@ export class LedgerStore {
         await new Promise((next) => setImmediate(next));
       }
       // What was written while the files were being read is in them or in `held`.
-      for (const [work, { ledger }] of this.held) all.set(work, entryOf(work, ledger));
+      for (const [work, { ledger }] of this.held) if (ledger) all.set(work, entryOf(work, ledger));
       return all;
     })();
   }

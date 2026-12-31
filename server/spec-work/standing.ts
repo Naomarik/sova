@@ -113,13 +113,13 @@ export const isChoice = (x: FoldedFinding) => x.finding.kind === "choice";
 export function stateOf(x: FoldedFinding, f: Folded, decisions: ReadonlySet<string> = f.decisions): FindingState {
   const r = roundOf(x), asked = x.rounds.some((y) => y.asked || y.answer);
   if (r.ended?.settled) return asked ? "settled-changed" : "settled-before";
-  if (acceptedIn(x, decisions, (id) => !f.promises.has(id))) return "settled-accepted";
+  if (acceptedIn(x, decisions)) return "settled-accepted";
   // An answer given after a fix is about what the fix made of it.
   const mending = Math.max(r.sent?.seq ?? 0, r.fixed?.seq ?? 0);
   if (mending > (r.answer?.seq ?? 0)) return (r.fixed?.seq ?? 0) > (r.sent?.seq ?? 0) ? "changed" : "changing";
   if (r.answer) return !r.answer.released ? "waiting" : r.answer.choice === "accept" ? "accepted" : "to-change";
   if (x.lastStep?.step === "dropped") return "dropped";
-  return r.n > 1 ? "still" : r.asked ? "asked" : "found";
+  return x.rounds.at(-2)?.ended?.settled === false ? "still" : r.asked ? "asked" : "found";
 }
 export const settled = (s: FindingState) => s.startsWith("settled");
 
@@ -173,7 +173,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     });
   }
   const promises = all.filter((s) => s.kind === "promise" && s.current), journey = all.at(-1)!;
-  const again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...mendedSubjects(f, reviewed, stateOfAll(findings))]);
+  const again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...await mendedSubjects(f, reviewed, (id) => f.findings.get(id) ?? now.foreign.get(id)?.from.findings.get(id))]);
   const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
   const completed = completedAt(ledger.lines, now.root);
   return {
@@ -209,18 +209,18 @@ const reviewsOf = (f: Folded, now: Now, subject: Subject, only: boolean): Review
     seq: r.line.seq, at: r.line.at, by: r.line.by, subject, counts: r.assigned || !only, verdict: r.line.verdict, ...(r.line.why ? { why: r.line.why } : {}), tried: r.line.tried,
     version: r.begin.version, found: r.line.found.map((x) => x.id), still: r.line.still, settled: r.line.settled,
   }));
-const stateOfAll = (findings: readonly FindingStanding[]) => new Map(findings.map((x) => [x.id, x.state]));
 
-/** Where a difference was mended and no review that counts has looked since, though the subject itself may read as it did. */
-export function mendedSubjects(f: Folded, reviewed: Reviewed, states: ReadonlyMap<FindingId, FindingState>): Subject[] {
-  const there = new Set(reviewed.all());
-  return [...f.findings.values()].flatMap((x) => {
-    const { fixed } = roundOf(x);
-    if (!fixed || states.get(x.finding.id) !== "changed") return [];
-    const at = [x.subject, x.finding.home].filter((s): s is string => !!s && there.has(s));
-    // One review of it is enough, wherever it is made.
-    return at.length && !at.some((s) => reviewed.counting(s).some((r) => r.begin.seq > fixed.seq)) ? [at[0]!] : [];
-  });
+/** Where the review that speaks named a difference that was mended after it, though the subject itself may read as it did
+ * and another subject's review may have settled it since: else that review would go on saying what is no longer so. */
+export async function mendedSubjects(f: Folded, reviewed: Reviewed, known: (id: FindingId) => FoldedFinding | undefined): Promise<Subject[]> {
+  const out: Subject[] = [];
+  for (const s of reviewed.others()) {
+    const r = (await reviewed.of(s)).review;
+    if (!r) continue;
+    const later = (id: FindingId, after: number) => known(id)?.rounds.some((x) => (x.fixed?.seq ?? 0) > after);
+    if (r.line.found.some((x) => later(x.id, r.line.seq)) || r.line.still.some(({ find }) => later(find, r.begin.saw.find((x) => x.find === find)?.fix ?? r.begin.seq))) out.push(s);
+  }
+  return out;
 }
 
 function groupStanding(f: Folded, g: PlanGroup, all: readonly SubjectStanding[], now: Now): GroupStanding {
@@ -252,8 +252,10 @@ function countsAt(lines: readonly LedgerLine[], root: string): MarkCounts {
 }
 
 function markStanding(f: Folded, now: Now): Pick<Standing, "mark"> {
-  const gone = new Set(f.unmarks.filter((u) => u.why === "taken-back" || u.why === "undone").map((u) => u.mark));
-  const done = lastOf(f.marks, (m) => m.step === "complete" && m.root === now.root && !gone.has(m.id));
+  const here = new Set(f.marks.filter((m) => m.root === now.root).map((m) => m.id)), undone = new Set(f.unmarks.filter((u) => u.why === "undone").map((u) => u.mark));
+  // One the chat took back leaves none, not an earlier one; one that never came to be leaves the one before it.
+  const since = lastOf(f.unmarks, (u) => u.why === "taken-back" && here.has(u.mark))?.seq ?? 0;
+  const done = lastOf(f.marks, (m) => m.step === "complete" && m.root === now.root && m.seq > since && !undone.has(m.id));
   if (!done) return {};
   const { step: _, ...prepared } = lastOf(f.marks, (m) => m.id === done.id && m.step === "prepared") ?? done, reply = f.replies.get(done.seq);
   const ended = lastOf(f.unmarks, (u) => u.mark === done.id)?.why ?? (now.held && prepared.revs && markChanges(prepared.revs, now.held).length ? "promise-changed" : undefined);

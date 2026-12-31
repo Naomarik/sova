@@ -1,10 +1,11 @@
 // `spec_review` as it is served: which operation a caller may use, what it lacks, and how a refusal reads.
-import type { ToolCtx, ToolSpec } from "../../shared/harness";
+import type { HEntry, ToolCtx, ToolSpec } from "../../shared/harness";
 import type { LedgerCaller, ReviewCall, ReviewOpName, ReviewSeat } from "../../shared/spec-ledger";
 import { fieldsOf, OPS_OF, reviewToolWords } from "../review-tool-words";
 import { SpecToolRefusal } from "../spec-coding-tool";
 import { randomUUID } from "node:crypto";
 import { placeOf, Refused } from "./desk";
+import { answer, answered, intent, nobody, result, sent, shown, withdraw } from "./acts";
 import { again, begin, plan, release, report, settles, status, take } from "./review-ops";
 import { LedgerBroken } from "./store";
 import { ensureWork } from "./works";
@@ -12,16 +13,20 @@ import { ensureWork } from "./works";
 export type ReviewWho = "chat" | "reviewer" | "review-coordinator" | "coordinator" | "worker";
 const whoOf = (c: LedgerCaller): ReviewWho => (c.seat ? (c.seat.duty === "coordinator" ? "review-coordinator" : "reviewer") : c.kind === "chat" ? "chat" : c.coordinator ? "coordinator" : "worker");
 
-const RUN: { [K in ReviewOpName]?: (caller: LedgerCaller, call: Extract<ReviewCall, { op: K }>) => Promise<string> } = { status, plan, settle: settles, again, take, release, begin, report };
+/** The caller's conversation, read only by the operation that has to see what the user typed. */
+type Branch = () => readonly HEntry[];
+const RUN: { [K in ReviewOpName]?: (caller: LedgerCaller, call: Extract<ReviewCall, { op: K }>, branch: Branch) => Promise<string> } = {
+  status, plan, settle: settles, again, take, release, begin, report, result, nobody, question_answered: answered, withdraw, intent, sent, shown, answer,
+};
 
 /** One call of one caller. Throws what the agent is told where it is refused. */
-export async function review(caller: LedgerCaller, call: ReviewCall): Promise<string> {
+export async function review(caller: LedgerCaller, call: ReviewCall, branch: Branch = () => []): Promise<string> {
   try {
-    const run = RUN[call.op] as ((caller: LedgerCaller, call: ReviewCall) => Promise<string>) | undefined, mine = OPS_OF[whoOf(caller)];
+    const run = RUN[call.op] as ((caller: LedgerCaller, call: ReviewCall, branch: Branch) => Promise<string>) | undefined, mine = OPS_OF[whoOf(caller)];
     if (!mine.includes(call.op)) throw new Refused(caller.seat ? `A reviewer's seat does nothing but review: ${mine.join(", ")}.` : `You can't use ${call.op}. Yours are ${mine.join(", ")}.`);
     for (const need of fieldsOf(call.op).needs) if ((call as unknown as Record<string, unknown>)[need] === undefined) throw new Refused(`${call.op} needs ${need}.`);
     if (!run) throw new Refused(`${call.op} isn't built yet.`);
-    return await run(caller, call);
+    return await run(caller, call, branch);
   } catch (e) {
     if (e instanceof Refused) throw new SpecToolRefusal(`${e.message} Nothing was saved.`);
     if (e instanceof LedgerBroken) throw new SpecToolRefusal(`Sova can't use the record of this work: ${e.unread.read === "damaged" ? "it is damaged" : "it can't be read"} (${e.unread.why}). Tell the user. Nothing was saved.`);
@@ -35,7 +40,7 @@ export function reviewTool(callerOf: (call: { toolCallId: string; ctx: ToolCtx |
     async execute(toolCallId, params, _signal, _update, ctx) {
       const caller = await callerOf({ toolCallId, ctx });
       if ("refused" in caller) throw new SpecToolRefusal(caller.refused);
-      return { content: [{ type: "text", text: await review(caller, params) }], details: undefined };
+      return { content: [{ type: "text", text: await review(caller, params, () => ctx?.branch() ?? []) }], details: undefined };
     },
   };
 }

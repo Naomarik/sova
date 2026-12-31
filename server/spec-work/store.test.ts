@@ -42,6 +42,18 @@ test("a cut-off last line is passed over by a reading, and taken away by the nex
   assert.deepEqual(w.kinds(w.open()), ["2 again", "3 ask-end"]);
 });
 
+test("a file cut off inside its first line, or empty, is no record yet: the next write starts it", async () => {
+  for (const left of ["", '{"v":1,"wor']) {
+    const w = fresh();
+    mkdirSync(w.dir, { recursive: true });
+    writeFileSync(w.file, left);
+    assert.equal(w.store.read(w.work), null);
+    assert.equal(w.text(), left);
+    await w.add(again());
+    assert.deepEqual(w.kinds(w.open()), ["2 again"]);
+  }
+});
+
 for (const [what, line] of [["doesn't parse", "{nonsense}"], ["has another's number", '{"seq":9,"at":"x","by":{"role":"server"},"kind":"again"}'], ["has no kind", '{"seq":3,"at":"x","by":{"role":"server"}}']] as const)
   test(`a whole line that ${what} makes the record damaged: said, never written to again`, async () => {
     const w = fresh();

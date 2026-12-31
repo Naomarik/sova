@@ -206,6 +206,8 @@ test("the last reviewer reads the links that cross groups and the agreed lines n
   await end.reviews("A1");
   const [clash] = await end.reviews("A2", { result: "differs", found: [differs({ about: pid(names[0]!), with: pid(names[1]!) })] });
   await refused(end.reviews("journey", { links: ["L7"] }), /no link that crosses/);
+  const [far] = await end.reviews("journey", { result: "differs", links: ["L1"], found: [differs({ about: "§shop/elsewhere" })] }).catch(() => []);
+  assert.equal(far, undefined, "a promise that isn't there is refused");
   await end.reviews("journey", { links: ["L1"] });
   const s = await w.now(), f = s.findings.find((x) => x.id === clash)!;
   assert.deepEqual([f.home, f.with, f.line, s.links], [pid(names[0]!), pid(names[1]!), "A2", { of: [[pid(names[11]!), pid(names[0]!)]], checked: 1 }]);
@@ -240,7 +242,7 @@ test("a fix: whoever has it records it, the subject is reviewed again by someone
   await w.alone.report(v, { result: "differs", settled: [a!], still: [b!] });
   const s = await w.now();
   assert.deepEqual(s.findings.map((f) => [f.id === a, f.state, f.round]), [[true, "settled-before", 1], [false, "found", 1]]);
-  assert.deepEqual(await w.alone.all(), [["journey"]], "the journey is asked again, last");
+  assert.deepEqual(await w.alone.all(), [["A1"], ["journey"]], "the line whose review named it too, though it is settled; then the journey, last");
   assert.deepEqual((await w.now()).missing, []);
 });
 

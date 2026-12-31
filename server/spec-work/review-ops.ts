@@ -70,8 +70,7 @@ export async function again(caller: LedgerCaller, call: Of<"again">): Promise<st
       const got = await r.of(s);
       if (got.outdated) out.set(s, got.state === "words" ? "its words changed" : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 5)}` : got.state === "code-unreadable" ? `it was read with a file that can't be read now: ${some(got.files ?? [], 5)}` : "it couldn't be checked at an earlier commit");
     }
-    const states = new Map(d.unsettled().map((k) => [k.x.finding.id, d.state(k)] as const));
-    for (const s of mendedSubjects(d.f, r, states)) if (!out.has(s)) out.set(s, "a difference on it was fixed");
+    for (const s of await mendedSubjects(d.f, r, (id) => d.known(id)?.x)) if (!out.has(s)) out.set(s, "a difference on it was fixed");
     if (!out.size && !(await r.of(JOURNEY)).outdated) refuse("Nothing that was reviewed has changed, and no fix waits for a review.");
     const subjects = [...out.keys(), JOURNEY], had = lastOf(d.f.agains, (a) => a.root === d.place.root);
     // The same call again, before anything of it was looked at.
@@ -322,7 +321,7 @@ export async function report(caller: LedgerCaller, call: Of<"report">): Promise<
   if (work.startsWith("chat_")) return store.locked([work], async () => {
     const there = officialDesk(caller, b.root, b.subject), r = await there.read(), add: Desk["add"] = (fact) => store.append(work, fact, byOf(caller), { draft: "" });
     const known = (id: string) => { const x = r.f.findings.get(id); return x && { x, work, from: r.f }; };
-    return saves({ r, b, add, caller, call: said, known, work, home: () => b.subject, counts: true, lineOf: () => false });
+    return saves({ r, b, add, caller, call: said, known, work, home: () => b.subject, decides: () => true, counts: true, lineOf: () => false });
   });
   const place: Place = { root: b.root, draft: b.draft!, work }, id = draftIdentity(b.root, b.draft!);
   if (!id || "why" in id || id.work !== work) refuse(`The draft ${b.draft} isn't there any more.`);
@@ -334,11 +333,11 @@ export async function report(caller: LedgerCaller, call: Of<"report">): Promise<
     const home = (about?: string): string | undefined => {
       const p = about ?? (b.subject.startsWith("§") ? b.subject : undefined);
       if (!p) return area();
-      if (all.promises.find((x) => x.id === p)?.change !== "removed") return p;
-      const h = all.areaOf(p);
-      return h !== p && all.open.has(h) ? h : area();
+      const at = all.promises.find((x) => x.id === p), h = all.areaOf(p);
+      // Only a promise this work changes and keeps has a list of its own here.
+      return at && at.change !== "removed" ? p : h !== p && all.open.has(h) ? h : area();
     };
-    return saves({ r: d.reviewed, b, add: (f) => d.add(f), caller, call: said, known: (x) => d.known(x), work, home, counts: b.assign !== undefined || !assignedOnly(d.f, d.now.needed), d,
+    return saves({ r: d.reviewed, b, add: (f) => d.add(f), caller, call: said, known: (x) => d.known(x), work, home, decides: (h) => all.promises.some((x) => x.id === h && x.decides && (b.subject === h || !!call.found?.some((f) => f.about?.trim() === h))), counts: b.assign !== undefined || !assignedOnly(d.f, d.now.needed), d,
       lineOf: (l) => all.lines.some((x) => x.id === l), promiseOf: (p) => all.open.has(p) || all.promises.some((x) => x.id === p) });
   });
 }
@@ -361,6 +360,7 @@ interface Saving {
   r: Reviewed; b: LineOf<"begin">; add: Desk["add"]; caller: LedgerCaller; call: Said; work: WorkId; counts: boolean; d?: Desk;
   known(id: string): Known | undefined;
   home(about?: string): string | undefined;
+  decides(home: string): boolean;
   lineOf(id: string): boolean;
   promiseOf?(id: string): boolean;
 }
@@ -372,7 +372,7 @@ async function saves(o: Saving): Promise<string> {
     if (about && subject.startsWith("§") && about !== subject) refuse(`You are reviewing ${subject}: a difference about ${about} belongs in its own review, or name it in with.`);
     for (const p of [about, other]) if (p && o.promiseOf && !o.promiseOf(p)) refuse(`There is no promise ${p} in this draft.`);
     const home = x.kind === "choice" ? undefined : o.home(about);
-    return { kind: x.kind, ...(line ? { line } : {}), ...(about && about !== subject ? { about } : {}), ...(other ? { with: other } : {}), ...(home ? { home } : {}), agreed: x.agreed.trim(), built: x.built.trim(), why: x.why.trim(), ...(x.cost?.trim() ? { cost: x.cost.trim() } : {}) };
+    return { kind: x.kind, ...(line ? { line } : {}), ...(about && about !== subject ? { about } : {}), ...(other ? { with: other } : {}), ...(home ? { home, ...(o.decides(home) ? {} : { undecided: true as const }) } : {}), agreed: x.agreed.trim(), built: x.built.trim(), why: x.why.trim(), ...(x.cost?.trim() ? { cost: x.cost.trim() } : {}) };
   });
   const links = call.links?.map((n) => {
     if (subject !== JOURNEY) refuse("Links are named when the journey is reported.");

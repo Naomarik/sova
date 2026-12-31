@@ -90,6 +90,8 @@ export interface Finding {
   with?: string;
   /** The record whose `openFindings` lists it: the reviewed promise, else `about`, else the area's heading. Absent for a choice. */
   home?: string;
+  /** Its home takes no decision (an area's heading, a section or a note): there a released accept settles it alone. */
+  undecided?: true;
   agreed: string;
   built: string;
   why: string;

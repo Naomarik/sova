@@ -23,6 +23,8 @@ export interface LedgerEntry {
   /** Every chat it names, whoever wrote. */
   sessions: Set<string>;
   finds: Set<FindingId>;
+  /** The differences a review or a fix here moved, whichever work found them. */
+  moved: Set<FindingId>;
   landed: boolean;
   /** Each done mark, and how far it came. */
   marks: Map<string, "prepared" | "complete" | "undone">;
@@ -209,7 +211,7 @@ function syncDir(dir: string): void {
 }
 
 function entryOf(work: WorkId, { header, lines }: Ledger): LedgerEntry {
-  const e: LedgerEntry = { work, header, roots: new Set(), chats: new Map(), workers: new Set(), sessions: new Set(), finds: new Set(), landed: false, marks: new Map() };
+  const e: LedgerEntry = { work, header, roots: new Set(), chats: new Map(), workers: new Set(), sessions: new Set(), finds: new Set(), moved: new Set(), landed: false, marks: new Map() };
   for (const line of lines) note(e, line);
   return e;
 }
@@ -219,7 +221,11 @@ function note(e: LedgerEntry, line: LedgerLine): void {
   if (chat) e.sessions.add(chat);
   if (role === "worker" && line.by.session) e.workers.add(line.by.session);
   if (chat && role !== "server" && (role === "chat" || !e.chats.has(chat))) e.chats.set(chat, role === "chat" ? "chat" : "worker");
-  if (line.kind === "review") for (const f of line.found) e.finds.add(f.id);
+  if (line.kind === "review") {
+    for (const f of line.found ?? []) e.finds.add(f.id);
+    for (const { find } of [...line.still ?? [], ...line.settled ?? [], ...line.mistaken ?? []]) e.moved.add(find);
+  }
+  if (line.kind === "result") for (const i of line.items ?? []) if (i.fixes) e.moved.add(i.fixes.find);
   if (line.kind === "landed") e.landed = true;
   if (line.kind === "mark") e.marks.set(line.id, line.step);
   if (line.kind === "unmark") e.marks.set(line.mark, "undone");

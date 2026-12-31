@@ -2,7 +2,7 @@
 // work, checks what the questions are about, binds the card to it and records the steps that moved.
 import { answerStanding, type AlignDocument, type AlignQuestion } from "../../pi-config/extensions/mode/align.ts";
 import type { AnswerItem, AnswerSource, FindingId, LedgerCaller, WorkId } from "../../shared/spec-ledger";
-import { takerOf } from "./acts";
+import { noReviewer, takerOf } from "./acts";
 import { Desk, type Known, placeOf, type Place, Refused, refuse } from "./desk";
 import { roundOf } from "./fold";
 import { sessions } from "./sessions";
@@ -99,6 +99,7 @@ export async function putCard(caller: LedgerCaller, { doc, cards = [] }: { doc: 
         if (!fix || fix.step !== "sent" || !fix.worker || fix.decision !== standing || q.dropped || q.decision?.id !== standing) continue;
         if (fix.to) { if (r.sent?.to !== fix.to && !r.fixed) give.push({ k: k!, to: fix.to, name: fix.worker }); continue; }
         const who = takerOf(caller, fix.worker);
+        noReviewer(d, who);
         if (r.sent?.to !== who.to || (r.fixed?.seq ?? 0) > r.sent.seq) give.push({ k: k!, ...who });
       }
       if (!mine) d.add({ kind: "card", session: caller.session, card: doc.id, made: doc.createdAt });

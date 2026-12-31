@@ -562,6 +562,8 @@ configureReadiness({
 });
 // A done mark a stop cut off is finished or undone (§chat.worktrees/ready-to-land).
 void settleMarks().catch((err) => console.warn(`[readiness] marks cut off by a stop: ${err instanceof Error ? err.message : String(err)}`));
+// What a stop between two records of work kept one of them from being told.
+void import("./spec-work/index").then((m) => m.catchUp()).catch((err) => console.warn(`[spec-work] ${err instanceof Error ? err.message : String(err)}`));
 // Records of work nobody can come back to go, once what landed meanwhile is on them.
 setTimeout(() => void import("./spec-work/index").then((m) => m.forget()).catch(() => {}), 10 * 60_000).unref();
 

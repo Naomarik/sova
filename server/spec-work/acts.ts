@@ -7,7 +7,7 @@ import { SENT_MARKERS } from "../../pi-config/extensions/worktrees/landing.ts";
 import { decisionTextProblem } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { stateWords } from "./answers";
 import { Desk, type Known, placeOf, refuse, rootsFor } from "./desk";
-import { fold, lastOf, onHeading, roundOf } from "./fold";
+import { fold, lastOf, roundOf } from "./fold";
 import { officialPromise } from "./held";
 import { sessions } from "./sessions";
 import { isChoice, settled } from "./standing";
@@ -99,10 +99,15 @@ export function takerOf(caller: LedgerCaller, to: string): { to: string; name: s
   const got = sessions().workerOf(caller.chat, to.trim());
   return "refused" in got ? refuse(got.refused) : { to: got.session, name: got.name };
 }
+/** Who reviews this work changes nothing in it, or nobody could say that it was mended. */
+export function noReviewer(d: Desk, who: { to: string; name: string }): void {
+  if ([...d.f.assigns.values()].some((a) => a.line.to === who.to)) refuse(`${who.name} reviews this work, so it can't have a change to make: give it to somebody else.`);
+}
 export async function sent(caller: LedgerCaller, call: Of<"sent">): Promise<string> {
   if (!call.differences.length) refuse("Name at least one difference.");
   const who = takerOf(caller, call.to);
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    noReviewer(d, who);
     const out = new Map<WorkId, FindingRound[]>();
     for (const id of new Set(call.differences)) {
       const k = theDifference(d, id), r = roundOf(k.x), state = d.state(k);
@@ -167,7 +172,7 @@ export async function answer(caller: LedgerCaller, call: Of<"answer">, branch: (
       if (a.released && !(same && now.released)) own.push({ ...at, step: "released", choice: a.choice, decision });
       if (own.length) items.set(k.work, [...(items.get(k.work) ?? []), ...own]);
       const released = a.released || (same && now.released);
-      after.push(() => `${a.difference}: ${!released ? `${a.choice}, recorded. It waits until the user says go ahead: then make the same call with released true.` : a.choice === "change" ? "to be changed. Record who has it with sent. No decision goes on the promise." : onHeading(k.x) ? "accepted. It is kept on an area's heading, so no decision is recorded." : `accepted. Record it on the promise, as it is here:\n${decisionCommand(d.place, d.known(a.difference.trim())!)}`}`);
+      after.push(() => `${a.difference}: ${!released ? `${a.choice}, recorded. It waits until the user says go ahead: then make the same call with released true.` : a.choice === "change" ? "to be changed. Record who has it with sent. No decision goes on the promise." : d.undecided(k) ? "accepted. No decision can go where it is kept, so no decision is recorded." : `accepted. Record it on the promise, as it is here:\n${decisionCommand(d.place, d.known(a.difference.trim())!)}`}`);
     }
     for (const [w, them] of items) if (w === d.place.work) d.add({ kind: "answer", items: them }); else d.addTo(w, { kind: "answer", items: them });
     return ["Saved.", ...after.map((words) => words())].join("\n");

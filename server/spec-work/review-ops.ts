@@ -12,7 +12,7 @@ import { divide, settle, weightOf } from "./division";
 import { fold, type FoldedAssign, lastOf, roundOf } from "./fold";
 import { draftIdentity, holds, officialPromise, sha } from "./held";
 import { sessions } from "./sessions";
-import { about, assignedOnly, covers, crossed, isChoice, mendedSubjects, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
+import { assignedOnly, covers, crossed, isChoice, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
 import { isUnread, LedgerBroken } from "./store";
 import { byOf, nowOf, officialWork, store } from "./works";
 
@@ -73,14 +73,14 @@ export async function again(caller: LedgerCaller, call: Of<"again">): Promise<st
     if (!planNow(d)) refuse("The review isn't divided yet: call plan.");
     // An answer adds an agreed line: what is new gets its place here too, or its reviewer would be sent away.
     dividesNow(d);
-    const r = d.reviewed, out = new Map<Subject, string>(), fresh: Subject[] = [];
+    const r = d.reviewed, out = new Map<Subject, string>(), fresh: Subject[] = [], mended = await d.mended();
     for (const s of r.others()) {
       const got = await r.of(s);
       if (!got.current && !got.outdated) fresh.push(s);
       if (got.outdated) out.set(s, got.state === "words" ? "its words changed" : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 5)}` : got.state === "code-unreadable" ? `it was read with a file that can't be read now: ${some(got.files ?? [], 5)}` : "it couldn't be checked at an earlier commit");
     }
-    for (const s of await mendedSubjects(d.f, r, (id) => d.known(id)?.x)) if (!out.has(s)) out.set(s, "a difference on it was fixed");
-    if (!out.size && !fresh.length && !(await r.of(JOURNEY)).outdated) refuse("Nothing that was reviewed has changed, and no fix waits for a review.");
+    for (const s of mended) if (s !== JOURNEY && !out.has(s)) out.set(s, "a difference on it was fixed");
+    if (!out.size && !fresh.length && !mended.length && !(await r.of(JOURNEY)).outdated) refuse("Nothing that was reviewed has changed, and no fix waits for a review.");
     const subjects = [...out.keys(), JOURNEY], had = lastOf(d.f.agains, (a) => a.root === d.place.root);
     // The same call again, before anything of it was looked at.
     if ((out.size || !fresh.length) && !(had && JSON.stringify(had.subjects) === JSON.stringify(subjects) && !d.f.reviews.some((x) => x.assigned && x.begin.seq > had.seq && subjects.includes(x.begin.subject)))) d.add({ kind: "again", root: d.place.root, subjects });
@@ -146,12 +146,12 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     }
     if (seat.duty === "reviewer") return "There is nothing to take now: every group has its results or is with another reviewer. End your turn.";
     // The last part, once every group has its results.
-    const missing: Subject[] = [], owed = await mendedSubjects(d.f, d.reviewed, (id) => d.known(id)?.x);
+    const missing: Subject[] = [], owed = await d.mended();
     for (const s of plan.groups.flatMap((g) => [...g.promises, ...g.lines])) if (owed.includes(s) || !(await d.reviewed.of(s)).current || await offered(d, s)) missing.push(s);
     const lines = [];
     for (const s of plan.last.lines) { if (await offered(d, s)) lines.push(s); else if (owed.includes(s) || !(await d.reviewed.of(s)).current) missing.push(s); }
     if (missing.length) return refuse(`The last part comes when everything else has a result for what is there now. Still missing: ${some(missing.map(nameOf))}. End your turn and say so.`);
-    const journey = !(await d.reviewed.of(JOURNEY)).current;
+    const journey = owed.includes(JOURNEY) || !(await d.reviewed.of(JOURNEY)).current;
     if (!journey && !lines.length) return "There is nothing to take: everything has its result. End your turn.";
     const holder = [...lines, JOURNEY].map((s) => taken.get(s)).find((a) => !!a);
     if (holder && working.has(holder.line.to)) return `The last part is with ${holder.line.by.name ?? "another reviewer"}. End your turn.`;
@@ -234,7 +234,7 @@ async function assignment(d: Desk, plan: LineOf<"plan">, a: FoldedAssign, part?:
     `Your work in the review of ${d.place.draft}: ${last ? "the last part" : job.why === "look" ? "a second look" : `${job.why === "again" ? "a second review in " : ""}group ${job.g}`}. Give each a result of its own: begin, compare, report. One at a time.`,
     ...subjects.map((s) => `- ${nameOf(s)}${s === JOURNEY ? "" : words.has(s) ? ` (${words.get(s)!.change === "added" ? "new" : words.get(s)!.change === "removed" ? "removed" : "changed"})` : ""}${left.includes(s) ? "" : ": has its result"}`),
   ];
-  const open = d.unsettled().filter((k) => left.some((s) => s !== JOURNEY && about(k.x, s, held.open.get(s) ?? [], k.work === d.place.work)));
+  const open = d.shown(...left);
   if (job.why === "look") head.push(`The chat thinks ${job.find} is no difference. Look for yourself. If it never was one, name it in mistaken with why; if it is one, in still. Your result is of ${nameOf(subjects[0]!)} as a whole.`);
   if (open.length) head.push(`Differences still there:\n${open.map((k) => difference(k, d.state(k))).join("\n")}`);
   for (const s of left) {
@@ -340,7 +340,7 @@ export async function begin(caller: LedgerCaller, call: Of<"begin">): Promise<st
       }
     }
     const files = safe([...(promise?.code ?? []), ...(call.files ?? [])], call.files);
-    const shown = d.unsettled().filter((k) => about(k.x, id, d.held.open.get(id) ?? [], k.work === d.place.work));
+    const shown = d.shown(id);
     const saw = shown.map((k): FindingRound & { fix?: number } => { const r = roundOf(k.x); return { find: k.x.finding.id, round: r.n, ...(r.fixed ? { fix: r.fixed.seq } : {}) }; });
     const seq = await opens(d.reviewed, (fact) => d.add(fact), caller, { subject: id, words: promise?.words, files, saw, root: d.place.root, draft: d.place.draft, assign });
     return begun(d.place.work, seq, d.f.begins.get(seq)!, files, shown.map((k) => difference(k, d.state(k))));

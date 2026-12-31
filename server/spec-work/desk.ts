@@ -3,11 +3,11 @@
 import { join } from "node:path";
 import { canonical, isWithin } from "../../pi-config/extensions/worktrees/state.ts";
 import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
-import type { FindingId, FindingRound, LedgerCaller, LedgerFact, LedgerLine, LineBy, LineOf, WorkId } from "../../shared/spec-ledger";
+import type { FindingRound, LedgerCaller, LedgerFact, LedgerLine, LineBy, LineOf, Subject, WorkId } from "../../shared/spec-ledger";
 import { reviewNeeded } from "../spec-review-needed";
-import { decisionAt, fold, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
+import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
-import { decisionsWith, isChoice, type Now, Reviewed, settled, stateOf, subjectsOf } from "./standing";
+import { decisionsWith, isChoice, mendedSubjects, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken } from "./store";
 import { byOf, ensureWork, foreignOf, nowOf, SERVER, store } from "./works";
 
@@ -132,27 +132,17 @@ export class Desk {
     const there = decisionsWith(this.f, this.now.held), at = lastOf(this.f.snapshots, (s) => s.root === this.place.root && !!s.rows)?.seq;
     for (const [find, { work, from }] of this.now.foreign) {
       const x = from.findings.get(find), r = x && roundOf(x);
-      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere || !r.answer.decision || !there.has(decisionAt(x!.finding.home, r.answer.decision))) continue;
+      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere || ![r.answer.decision, GONE].some((d) => there.has(decisionAt(x!.finding.home, d)))) continue;
       if (this.ours.has(work)) this.addTo(work, { kind: "from", work: this.place.work, line: at, root: this.place.root, accepted: [{ find, round: r.n }] }, SERVER);
     }
   }
 
   /**
    * Tells the records of other works what a review or a fix here did to their differences. The fact is in this record
-   * first; a stop before the other was told is made good by the next call.
+   * first; a stop before the other was told is made good by the next call, or at the next start (`catchUp`).
    */
   tell(): void {
-    if (!this.now.foreign.size) return;
-    const f = this.f, own = this.place.work, theirs = <T extends FindingRound>(at: readonly T[], w: WorkId) => at.filter((x) => this.known(x.find)?.work === w);
-    const each = (seq: number, root: string, by: LineBy, parts: { [K in "fixed" | "still" | "settled" | "mistaken"]?: readonly FindingRound[] }) => {
-      for (const work of this.ours) {
-        const mine = Object.entries(parts).flatMap(([k, at]) => { const some = theirs(at ?? [], work); return some.length ? [[k, some] as const] : []; });
-        const there = mine.length && work !== own ? store.read(work) : null;
-        if (there && !isUnread(there) && !fold(there.lines).told.has(`${own} ${seq}`)) this.addTo(work, { kind: "from", work: own, line: seq, root, ...Object.fromEntries(mine) }, by);
-      }
-    };
-    for (const { line, begin } of f.reviews) if (line.moves) each(line.seq, begin.root, line.by, { still: line.still, settled: line.settled, ...(line.mistaken ? { mistaken: line.mistaken } : {}) });
-    for (const line of f.resultLines) each(line.seq, line.root, line.by, { fixed: line.items.flatMap((i) => (i.fixes && i.said === "met" ? [i.fixes] : [])) });
+    if (this.now.foreign.size) tells(this.place.work, this.f, this.ours, (id) => this.known(id)?.work);
   }
 
   // ── the differences ────────────────────────────────────────────────────────
@@ -165,13 +155,47 @@ export class Desk {
     }
   }
   state(k: Known) { return stateOf(k.x, k.from, decisionsWith(k.from, this.now.held)); }
-  /** Those that aren't settled, choices left to the chat among them, this work's first. */
-  unsettled(): Known[] {
-    const ids: FindingId[] = [...this.f.findings.keys(), ...this.now.foreign.keys()];
-    return ids.flatMap((id) => { const k = this.known(id); return k && !settled(this.state(k)) ? [k] : []; });
+  /** This work's first, then those of others that its promises list. */
+  private all(): (Known & Named)[] {
+    return [...this.f.findings.keys(), ...this.now.foreign.keys()].flatMap((id) => { const k = this.known(id); return k ? [{ ...k, own: k.work === this.place.work }] : []; });
   }
+  /** Those that aren't settled, choices left to the chat among them. */
+  unsettled(): (Known & Named)[] { return this.all().filter((k) => !settled(this.state(k))); }
+  /** Those a review of any of these is shown. */
+  shown(...to: Subject[]): Known[] { const others = this.reviewed.others(); return this.unsettled().filter((k) => shownTo(k, this.now.held, others).some((s) => to.includes(s))); }
+  /** What is owed a review for a fix alone. */
+  mended(): Promise<Subject[]> { return mendedSubjects(this.reviewed, this.all()); }
+  /** No decision can go where it is kept: a released accept settles it alone. */
+  undecided({ x }: Known): boolean { return onHeading(x) || this.held.promises.some((p) => p.id === x.finding.home && p.change === "removed"); }
   open(): Known[] { return this.unsettled().filter((k) => !isChoice(k.x)); }
 }
+/** One record's reviews and fixes, told to those of `works` whose differences they moved and that don't know yet. Inside their queues. */
+function tells(own: WorkId, f: Folded, works: Iterable<WorkId>, workOf: (find: string) => WorkId | undefined): number {
+  let n = 0;
+  const each = (seq: number, root: string, by: LineBy, parts: { [K in "fixed" | "still" | "settled" | "mistaken"]?: readonly FindingRound[] }) => {
+    for (const work of works) {
+      const mine = Object.entries(parts).flatMap(([k, at]) => { const some = (at ?? []).filter((x) => workOf(x.find) === work); return some.length ? [[k, some] as const] : []; });
+      const there = mine.length && work !== own ? store.read(work) : null;
+      if (!there || isUnread(there) || fold(there.lines).told.has(`${own} ${seq}`)) continue;
+      store.append(work, { kind: "from", work: own, line: seq, root, ...Object.fromEntries(mine) }, by, { draft: "" });
+      n++;
+    }
+  };
+  for (const { line, begin } of f.reviews) if (line.moves) each(line.seq, begin.root, line.by, { still: line.still, settled: line.settled, ...(line.mistaken ? { mistaken: line.mistaken } : {}) });
+  for (const line of f.resultLines) each(line.seq, line.root, line.by, { fixed: line.items.flatMap((i) => (i.fixes && i.said === "met" ? [i.fixes] : [])) });
+  return n;
+}
+/** At a start: what a stop between two records kept one of them from being told. Answers how many lines that was. */
+export async function catchUp(): Promise<number> {
+  const all = await store.index(), found = new Map([...all.values()].flatMap((e) => [...e.finds].map((id) => [id, e.work] as const)));
+  let n = 0;
+  for (const e of [...all.values()]) {
+    const works = [...new Set([...e.moved].flatMap((id) => found.get(id) ?? []))].filter((w) => w !== e.work);
+    if (works.length && !e.unread) await store.locked([e.work, ...works], () => { const got = store.read(e.work); if (got && !isUnread(got)) n += tells(e.work, fold(got.lines), works, (id) => found.get(id)); }).catch(() => { /* the next call on that draft tells it */ });
+  }
+  return n;
+}
+
 const NONE = "Nothing is on record for this draft yet. Call plan first.";
 const NOTHING: readonly LedgerLine[] = [];
 

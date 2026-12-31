@@ -46,7 +46,7 @@ export interface Folded {
   /** "<work> <seq>" of each line of another work that this record was told of. */
   told: Set<string>;
   snapshots: LineOf<"snapshot">[];
-  /** "§id dec_…": the decisions a snapshot saw on a promise's record. */
+  /** "§id dec_…": the decisions a snapshot saw on a promise's record; "§id *" where the draft removes the promise. */
   decisions: Set<string>;
   upto: number;
 }
@@ -56,13 +56,15 @@ export function lastOf<T>(list: readonly T[], is: (x: T) => unknown): T | undefi
 }
 export const roundOf = (f: FoldedFinding): RoundStanding => f.rounds.at(-1)!;
 export const decisionAt = (home: string | undefined, decision: string | undefined) => `${home} ${decision}`;
+/** In a decision's place: the draft removes the promise, so none can go there any more. */
+export const GONE = "*";
 /** It is kept where no decision goes. */
 export const onHeading = ({ finding }: Pick<FoldedFinding, "finding">): boolean => !finding.home || !!finding.undecided;
 /** The answer is an accept the user released, and its decision was seen on the record it belongs on. */
 export function acceptedIn(f: FoldedFinding, decisions: ReadonlySet<string>): boolean {
   const { answer } = roundOf(f);
   if (answer?.choice !== "accept" || !answer.released) return false;
-  return !!f.acceptedThere || onHeading(f) || (!!answer.decision && decisions.has(decisionAt(f.finding.home, answer.decision)));
+  return !!f.acceptedThere || onHeading(f) || decisions.has(decisionAt(f.finding.home, GONE)) || (!!answer.decision && decisions.has(decisionAt(f.finding.home, answer.decision)));
 }
 
 const memo = new WeakMap<readonly LedgerLine[], Folded>();
@@ -104,7 +106,8 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
   for (const line of lines) switch (line.kind) {
     case "snapshot":
       f.snapshots.push(line);
-      for (const row of line.rows ?? []) for (const d of row.decisions ?? []) f.decisions.add(decisionAt(row.id, d));
+      if (line.rows) for (const d of f.decisions) if (d.endsWith(` ${GONE}`)) f.decisions.delete(d);
+      for (const row of line.rows ?? []) for (const d of row.change === "removed" ? [GONE] : row.decisions ?? []) f.decisions.add(decisionAt(row.id, d));
       break;
     case "plan": f.plans.push(line); break;
     case "assign": f.assigns.set(line.seq, { line }); break;

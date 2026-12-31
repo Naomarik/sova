@@ -37,6 +37,8 @@ export interface SpecPromise {
   labels: { authority?: string; evidence?: string };
   /** `older`: the promise text contains the fixed open-difference sentence `It was agreed that <what was agreed>; this is not settled yet.` word for word (even hard-wrapped at single line breaks), so the stamp is older than the text. */
   agreed?: { by: string; at: string; older?: true };
+  /** How many differences its record lists as open (`openFindings`). Absent: none. */
+  open?: number;
   check: {
     /** "not-read": the promise's own check file wasn't read, so whether a check is kept is unknown: never "unchecked". */
     mark: "checked" | "unchecked" | "not-read";
@@ -261,6 +263,8 @@ export type SpecView = {
   events: SpecCount[];
   metrics: SpecMetric[];
   promises: SpecPromise[];
+  /** Headings whose record lists open differences: something agreed that no promise covers. In no count. Absent: none. */
+  headings?: { id: string; title: string; text: string; open: number }[];
   decisions: SpecDecision[];
   tests: SpecTest[];
   checks: SpecChecks;

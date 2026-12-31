@@ -596,8 +596,10 @@ export interface AlignDocInfo {
   style?: "default" | "simplified" | "pm";
   /** The document's own drawing (§chat.alignment/visuals); a question can carry one too. */
   visual?: AlignVisualInfo;
-  /** A card of differences (§chat.alignment/document): the draft it is about. Absent on every other alignment. */
-  differences?: { draft: string };
+  /** A card of differences (§chat.alignment/document): the draft and the piece of work it is about, and which of its
+      current answers (decision ids) the user released to be acted on. `work` absent: from before works had an identity.
+      `released` absent: which ones isn't known, never read as none or as all. Absent on every other alignment. */
+  differences?: { draft: string; work?: string; released?: string[] };
 }
 
 /** A `vis` drawing on the card: its kind and source, exactly what a `vis` fence would hold. */
@@ -624,10 +626,13 @@ export interface AlignReviewInfo {
 
 export interface AlignQuestionInfo {
   id: string; // "q3"
+  /** Only on a card of differences: the recorded difference it asks about (`find_…`, shared/spec-ledger.ts). */
+  finding?: string;
   topic: string;
   ask: string;
   context?: string;
-  options?: { label: string; tradeoff: string }[];
+  /** outcome: on a card of differences, whether picking it accepts what was built or asks for a change. */
+  options?: { label: string; tradeoff: string; outcome?: "accept" | "change" }[];
   recommendation: { choice: string; why: string };
   recommendedBy?: string;
   spec?: string;
@@ -651,6 +656,8 @@ export interface AlignQuestionInfo {
     recommendedBy?: string;
     supersedes?: string;
     target?: string;
+    /** On a card of differences: it accepts what was built, or asks for a change. */
+    outcome?: "accept" | "change";
   };
   decisionHistory?: NonNullable<AlignQuestionInfo["decision"]>[];
   dropped?: { why: string; at: string };
@@ -5865,7 +5872,9 @@ export interface WorktreeReadiness {
   landing?: WorktreeLanding;
   /** The chat's done mark (`worktree done`), while it holds for this branch: set at its head, or at an older commit with
       only catch-up merges of the target since (`carried`). A commit of real work takes it back. Additive. */
-  mark?: { commit: string; at: number; unchecked?: string; carried?: true };
+  mark?: { commit: string; at: number; unchecked?: string; carried?: true;
+    /** Sova's own counts of the review the mark needed: promises, and how many differences were open. Absent: a mark with no review. */
+    reviewed?: { matches: number; differs: number; unchecked: number; open: number } };
   /** Marked, its own facts hold, and no merge queue serves the repo (or it is switched off): "Done", with no Land.
       Additive. */
   done?: true;

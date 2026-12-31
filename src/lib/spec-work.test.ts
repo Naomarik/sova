@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import type { SessionWorktreeInfo } from "../../shared/protocol";
 import type { SessionSpecGroup, SessionSpecRow, SessionSpecView, SpecAgreedBlock, SpecDifference, SpecDifferences, SpecDraftStatus, SpecEarlier, SpecMark, SpecNeed, SpecWas, SpecWork } from "../../shared/session-spec";
 import { needBranch, agreedParts, changeLines, differenceState, draftLanding, earlierViews, landingOf, lineParts, newerWork, notAnswered, liveLine, liveNamed, notKeptLine, optionalBlocks, reportLine, reportOn, rowFacts, saidLine, type SectionKey, type StepKey, type StepsView, unreadLine, type WorkContext, type WorkView, workView, writtenAgain } from "./spec-work";
+import { agreedBlocks } from "../../server/session-spec-work";
+import { asWritten } from "./spec-prose";
 import { type DifferKey, leadDraft, needLine, needsAnswer, needTitle, pageRows, rowName, specPage } from "./session-spec";
 
 const DRAFT = "alerts";
@@ -905,6 +907,32 @@ test("the agreed list keeps every word: only the number and a citation in the us
   const chat = (here: boolean): SpecAgreedBlock => ({ kind: "chat", here });
   assert.deepEqual(agreedParts([chat(true), line("A1")]).map(p => p.head), [undefined], "one chat's list needs no head");
   assert.deepEqual(agreedParts([line("A0"), chat(true), line("A1"), chat(true), line("A2"), chat(false), line("A3")]).map(p => [p.head, p.blocks.length]), [[undefined, 1], ["From this chat", 2], ["From another chat", 1]]);
+});
+
+test("from the file to the page: a line shows whole whatever its quote or code holds, and the lines after it keep their numbers and Show Reply", () => {
+  const chat = "0a1b2c3d-1111-2222-3333-444455556666", header = `Replies are message ids in chat ${chat}.`;
+  const branch = [{ kind: "user", id: "a1b2c3d4", blocks: [] }, { kind: "user", id: "b2c3d4e5", blocks: [] }] as unknown as Parameters<typeof agreedBlocks>[2];
+  /** Each part as it is drawn: what it is, and its words, one space between them and no list or code marks. */
+  const drawn = (lines: string) => agreedParts(agreedBlocks(`${header}\n\n${lines}`, chat, branch)).flatMap(p => p.blocks.map(b => {
+    const text = b.kind === "line" ? lineParts(b.text).words : "body" in b ? b.body : b.text;
+    const words = asWritten(text ?? "", b.kind !== "line").map(x => x.runs.map(r => r.text).join("")).join(" ").replace(/\s+/g, " ");
+    return b.kind === "line" ? [b.id, saidLine(b), words, !!b.jump] : [b.kind, words];
+  }));
+  const NEXT = ["A2", "You accepted · b2c3d4e5", "next.", true];
+  const is = (after: string, words: string, cite = "You said · a1b2c3d4") =>
+    assert.deepEqual(drawn(`- A1. You said (a1b2c3d4${after}\n- A2. You accepted (b2c3d4e5): next.`), [["A1", cite, words, true], NEXT], after);
+  is('): "the message ids in chat pantry look odd".', '"the message ids in chat pantry look odd".');
+  is('): "it\nneeds you to look\nand left to us is fine".', '"it needs you to look and left to us is fine".');
+  is('): "first\nLeft to us: nothing\nadded 2026-01-02 by hand".', '"first Left to us: nothing added 2026-01-02 by hand".');
+  is('): "first\n- A2. not a line\n# not a head\nend".', '"first A2. not a line # not a head end".');
+  is('): "first\n\nNeeds you: that".', '"first Needs you: that".');
+  is(', "go (now)\nneeds you", to q1 of al_1): words.', "words.", 'You said · a1b2c3d4, "go (now) needs you", to q1 of al_1');
+  is("): “it\nneeds you now”.", "“it needs you now”.");
+  is('): "x\n# What you agreed\ny".', '"x # What you agreed y".');
+  is("): see\n```\nReplies are message ids in chat pantry1.\nNeeds you: x\n- A9. no\n```", "see Replies are message ids in chat pantry1. Needs you: x - A9. no");
+  // A quote nobody closed is no quote: it hides nothing of the list, and the list's own parts are still its parts.
+  is('): "never closed.', '"never closed.');
+  assert.deepEqual(drawn('- A1. You said (a1b2c3d4): "x".\n\nNeeds you: the "red" one?'), [["A1", "You said · a1b2c3d4", '"x".', true], ["needs", 'the "red" one?']]);
 });
 
 test("a report's part on one promise is that promise's own, up to the next one", () => {

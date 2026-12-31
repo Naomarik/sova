@@ -811,7 +811,17 @@ export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => s
 let reviewCaller: (path: string, call: string | undefined, o?: { anySpec?: boolean }) => Promise<Caller> = async () => ({ refused: "This Sova has no record of its chats. Nothing was saved." });
 export const setReviewCaller = (fn: typeof reviewCaller): void => void (reviewCaller = fn);
 /** The review tool of one chat or worker: the caller is the one this chat's link is, asked at each call. */
-const servedReview = (chatId: ChatId, who: ReviewWho): ToolSpec => reviewTool((call) => reviewCaller(chatId, call.toolCallId), who);
+const servedReview = (chatId: ChatId, who: ReviewWho): ToolSpec => {
+  const tool = reviewTool((call) => reviewCaller(chatId, call.toolCallId), who);
+  return {
+    ...tool,
+    async execute(id, params, signal, ...rest) {
+      const out = await tool.execute(id, params, signal, ...rest);
+      await trialActWait("after", tool.name, id, signal);
+      return out;
+    },
+  };
+};
 
 /** `@align.card`: a card of differences into its work's record, for the chat whose link it came on, Spec on or off (the
     card is align's). */

@@ -109,6 +109,7 @@ import type { AgentCpuHold } from "../shared/agent-cpu";
 import { cpuStillUsed, SlowStartError, START_BUDGET_MS, type SlowStartDetail } from "./chat-runtime/start-budget";
 import { slowStartText, workerStartFailedText } from "./start-notes";
 import { type CallerSources, callerAt, chatFolders, type ReviewWho, workerNamed, workerReviewWho } from "./review-callers";
+import { readSpecHistory } from "./spec-history";
 import { releaseSeat, saveSnapshot, seatFor, setSessions } from "./spec-work/index";
 import { checkChatOf } from "../shared/quiet-chats";
 import { WORKTREES } from "./harness/state-kinds";
@@ -366,7 +367,12 @@ export class ChatHostRouter {
     onChatEvent((e) => {
       if (e.type !== "settled" || callers.isWorker(e.chatId) || !callers.chat(e.chatId)?.specOn) return;
       void callerAt(e.chatId, undefined, callers)
-        .then((c) => ("refused" in c ? undefined : saveSnapshot(c, "turn-end")))
+        .then(async (c) => {
+          if ("refused" in c) return;
+          // What the chat's own record says it changed: a draft whose list names other chats only is kept for it too.
+          const { ctx } = await fileSnapshot(e.chatId, { sessionId: "" });
+          await saveSnapshot(c, "turn-end", readSpecHistory(ctx.state()).map(({ root, draft, at }) => ({ root, draft, at })));
+        })
         .catch((err) => log(`${e.chatId}: its drafts were not saved at the turn's end (${err instanceof Error ? err.message : String(err)})`));
     });
     // Every process starts on the generation's copy, the checkout when there is none: a new chat, a

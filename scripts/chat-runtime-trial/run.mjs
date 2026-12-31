@@ -180,7 +180,7 @@ const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
 };
-const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "hermetic", "tyourclick", "tprofile"];
+const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "trv4", "trv5", "trv6", "hermetic", "tyourclick", "tprofile"];
 const valued = new Set(["--port", "--scratch", "--slice", "--model", "--auth", "--mode", "--driver"]);
 const asked = argv.filter((a, i) => !a.startsWith("--") && !valued.has(argv[i - 1]));
 for (const a of asked) if (![...ALL, "plumbing", "serve", "real", "all"].includes(a)) (console.error(`unknown check ${a}; checks: ${ALL.join(" ")} real`), process.exit(2));
@@ -4467,7 +4467,177 @@ async function trv3() {
   R.check(!rvOffered(o.path) && r[0]?.message.isError, `trv3: Spec off again, the chat has none (${rvShort(r[0])})`);
 }
 
-const table = { tyourclick, trv1, trv2, trv3, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
+const rvAlign = (...ops) => `[call align ${JSON.stringify({ ops })}]`;
+const rvDiffers = (built) => ({ kind: "differs", line: "A1", agreed: "in words", built, why: "Nobody built it." });
+const rvAsk = (topic, finding) => ({ topic, ask: "Fine?", spec: "\u00a7shop/prices", finding, options: [{ label: "Accept it as built", tradeoff: "It stays.", outcome: "accept" }, { label: "Change it", tradeoff: "It takes a while.", outcome: "change" }], recommendation: { choice: "Change it", why: "It was agreed." } });
+const rvCard = (ids) => ({ op: "create", title: `${ids.length} places where this work differs from what you agreed`, summary: "Matches 1 of 2.", differences: RV_DRAFT, questions: ids.map((f, i) => rvAsk(["Numbers", "Icons", "Colors"][i], f)) });
+/** What the work's record has of its card, in order. */
+const rvKinds = () => rvLines().flatMap((l) => (l.kind === "answer" ? l.items.map((x) => x.step) : ["card", "sent"].includes(l.kind) ? [l.kind] : []));
+const rvFinds = () => rvLines().filter((l) => l.kind === "review").flatMap((l) => (l.found ?? []).map((f) => f.id));
+
+/** A card of differences, from a review's finding to the worker who changes it, and into the work's record. */
+async function trv4() {
+  reviewProject();
+  const o = await rvChat(false);
+  const modes = (...on) => post(`/api/mode?path=${encodeURIComponent(o.path)}`, { minorModes: on });
+  await modes("align", "spec");
+  // The list names another chat, so the draft is this one's only once it changed it itself.
+  await turn(o, "say ok");
+  await sleep(1500);
+  R.check(rvLines().length === 0, "trv4: a turn of a chat that only looks on saves nothing of the draft");
+  await turn(o, `[call write ${JSON.stringify({ path: join(proj, `.sova/spec/drafts/${RV_DRAFT}/spec/claims/shop/tax.md`), content: "# \u00a7shop/tax \u2014 tax\n\nThe tax is shown in full words.\n" })}]`);
+  R.check(await waitFor(() => rvLines().some((l) => l.kind === "snapshot"), 15000, 200), "trv4: what the draft holds is saved at the end of the turn that changed it");
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  if (!R.check(v && !v.refused, `trv4: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  let r = await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", tried: [{ how: "read", what: "prices.txt" }], found: ["numbers", "icons", "colors"].map(rvDiffers) }));
+  const finds = rvFinds();
+  if (!R.check(!r[0]?.message.isError && finds.length === 3, `trv4: it finds three differences (${rvShort(r[0])})`)) return;
+
+  r = await turn(o, rvAlign(rvCard(["find_none-such"])));
+  R.check(r[0]?.message.isError && rvKinds().length === 0, `trv4: a question about no difference of this work: no card, nothing on record (${rvShort(r[0])})`);
+  r = await turn(o, rvAlign(rvCard(finds)));
+  if (!R.check(!r[0]?.message.isError && rvKinds().join() === "card,asked,asked,asked", `trv4: the card is made and on record (${rvShort(r[0])}; ${rvKinds()})`)) return;
+  r = await turn(o, rvAlign(rvCard(finds)));
+  R.check(r[0]?.message.isError && /al_1/.test(rvText(r[0])), `trv4: a second card for the same work is refused, naming the first (${rvShort(r[0])})`);
+
+  // A partial go-ahead, then a later answer: only the released one is handed over.
+  await turn(o, rvAlign({ op: "decide", q: "q1", decision: "Change it: whole words", basis: "stated", outcome: "change" }, { op: "status", to: "implementing" }));
+  await turn(o, rvAlign({ op: "decide", q: "q2", decision: "Change it: no icons at all", basis: "stated", outcome: "change" }));
+  R.check(rvKinds().slice(4).join() === "given,released,given", `trv4: the released answer is on record as released, the later one as given (${rvKinds().slice(4)})`);
+  const b = await rvSpawn(o, { name: "Ann", prompt: "say ok" }, "ag_02");
+  const t = await turn(o, `[call team_create ${JSON.stringify({ name: "fixers", objective: "fix", members: [{ role: "hands", model: "trial/m1" }] })}]`);
+  const co = await workerOf(o.path, (x) => JSON.parse(x.spec.env.PI_SUBAGENTS_TEAM_MEMBER ?? "{}").role === "coordinator", 30000);
+  for (const [who, w] of [["a single worker", b], ["a team's coordinator", co]]) {
+    const has = JSON.stringify(w?.spec ?? {});
+    R.check(has.includes("Change it: whole words") && has.includes(finds[0]) && /waiting for the user's go-ahead/.test(has) && !has.includes("no icons at all"), `trv4: ${who} is handed the released answer whole, the later one only as waiting (${w ? "started" : `none: ${rvShort(t[0])}`})`);
+  }
+  // Who has the change, by the record, and its result as that fix.
+  r = await turn(o, rvAlign({ op: "fix", q: "q2", step: "sent", worker: "ag_02" }));
+  R.check(r[0]?.message.isError, `trv4: no fix for an answer that isn't released (${rvShort(r[0])})`);
+  r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_77" }));
+  R.check(r[0]?.message.isError && !rvKinds().includes("sent"), `trv4: nor for a worker nobody knows (${rvShort(r[0])})`);
+  r = await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_02" }));
+  const sent = rvLines().filter((l) => l.kind === "sent");
+  R.check(!r[0]?.message.isError && sent.length === 1 && sent[0].items[0].name === "Ann", `trv4: the change is on record as Ann's (${rvShort(r[0])}; ${JSON.stringify(sent[0]?.items)})`);
+  r = await rvSteer(o, b, rv({ op: "result", results: [{ id: "\u00a7shop/prices", result: "met", fixes: finds[0] }] }));
+  R.check(!r[0]?.message.isError, `trv4: Ann records her result as that fix (${rvShort(r[0])})`);
+  r = await rvSteer(o, b, rv({ op: "result", results: [{ id: "\u00a7shop/prices", result: "met", fixes: finds[1] }] }));
+  R.check(r[0]?.message.isError, `trv4: and not as a fix nobody gave her (${rvShort(r[0])})`);
+
+  // Spec off: the card is align's, and still goes on record.
+  await modes("align");
+  await turn(o, rvAlign({ op: "decide", q: "q3", decision: "Accept it as built", basis: "stated", outcome: "accept" }));
+  R.check(rvKinds().at(-1) === "released" && rvKinds().filter((k) => k === "released").length === 3, `trv4: with Spec off the last answer releases all, on record too (${rvKinds().slice(-4)})`);
+  await modes("align", "spec");
+
+  // A record nobody can read: what is there is still answered, and what only the record can judge isn't taken.
+  const file = join(sova, "spec-work", readdirSync(join(sova, "spec-work")).find((f) => f.startsWith("wk_")));
+  appendFileSync(file, "not a line\n");
+  r = await turn(o, `${rvAlign({ op: "edit_doc", summary: "Matches 1 of 2, 3 differ." })} ${rvAlign({ op: "fix", q: "q2", step: "sent", worker: "ag_02" })} ${rv({ op: "status" })}`);
+  R.check(!r[0]?.message.isError && /not in the record of its work/.test(rvText(r[0])), `trv4: a damaged record: the card is saved and says it isn't on record (${rvShort(r[0])})`);
+  R.check(r[1]?.message.isError && /can't be checked/.test(rvText(r[1])), `trv4: who has a change isn't taken (${rvShort(r[1])})`);
+  const had = workerRecords(o.path).length;
+  const x = await rvSpawn(o, { name: "late", review: RV_DRAFT, prompt: "go" }, "ag_99");
+  R.check(x?.refused && workerRecords(o.path).length === had, `trv4: no reviewer is started on it: the server's own answer, no worker (${String(x?.refused).slice(0, 200)})`);
+}
+
+/** A report whose answer was lost with the server: unknown to the reviewer, saved once however often it is made. */
+async function trv5() {
+  await teardown();
+  await boot({ extra: { SOVA_CHAT_TEST_SERVED: "1", SOVA_CHAT_TEST_ACT_DELAY_MS: "4000" } });
+  reviewProject();
+  const o = await rvChat();
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  if (!R.check(v && !v.refused, `trv5: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  const version = versionIn(rvResults(v.path)[1]);
+  const saved = () => rvLines().filter((l) => l.kind === "review").length;
+  prompt(o.s, `[call agent_steer ${JSON.stringify({ id: "ag_01", message: rvReport(version) })}]`);
+  await waitFor(() => saved() === 1, 60000, 50);
+  o.s.close();
+  await restart();
+  await rvDone(v, 3);
+  R.check(/outcome is unknown/.test(rvText(rvResults(v.path)[2])), `trv5: the server went after the review was saved: its outcome is unknown to the reviewer (${rvShort(rvResults(v.path)[2])})`);
+  const p = { path: o.path, s: await chat(c, o.path) };
+  const r = await rvSteer(p, v, rvReport(version));
+  R.check(!r[0]?.message.isError && saved() === 1, `trv5: made again it gets its answer, and one review is on record (${rvShort(r[0])}; ${saved()})`);
+}
+
+/** The same card over time: an answer changed, a second round, the chat rewound, and a difference that was never one. */
+async function trv6() {
+  reviewProject();
+  const o = await rvChat(false);
+  await post(`/api/mode?path=${encodeURIComponent(o.path)}`, { minorModes: ["align", "spec"] });
+  await turn(o, rv({ op: "plan" }));
+  const read = { tried: [{ how: "read", what: "prices.txt" }] };
+  const begins = `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}`;
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: begins }, "ag_01");
+  if (!R.check(v && !v.refused, `trv6: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", ...read, found: ["numbers", "icons"].map(rvDiffers) }));
+  const [one, two] = rvFinds();
+  let r;
+  for (const id of ["\u00a7shop/tax", "A1", "journey"]) {
+    r = await rvSteer(o, v, `${rv({ op: "take" })} ${rv({ op: "begin", id })}`, 2);
+    await rvSteer(o, v, rvReport(versionIn(r[1])));
+  }
+  r = await turn(o, rvAlign(rvCard([one, two])));
+  if (!R.check(!r[0]?.message.isError && two, `trv6: a card for its two differences (${rvShort(r[0])})`)) return;
+  const said = (q, decision, outcome = "change") => rvAlign({ op: "decide", q, decision, basis: "stated", outcome });
+  const go = rvAlign({ op: "status", to: "implementing" });
+  const handed = async (id) => JSON.stringify((await rvSpawn(o, { name: `w-${id}`, prompt: "say ok" }, id))?.spec ?? {});
+
+  // Changed after its go-ahead: it waits again.
+  await turn(o, `${said("q1", "Change it: whole words")} ${go}`);
+  r = await turn(o, `${rvAlign({ op: "reopen", q: "q1" })} ${said("q1", "Change it: short words")}`);
+  let has = await handed("ag_02");
+  R.check(!has.includes("short words") && !has.includes("whole words") && /waiting for the user's go-ahead/.test(has), `trv6: an answer changed after its go-ahead waits again, and no worker gets either (${r.map(rvShort).join(" | ")}; ${rvKinds()})`);
+  await turn(o, go);
+  has = await handed("ag_03");
+  R.check(has.includes("short words"), "trv6: after another go-ahead a worker gets it");
+
+  // Fixed, found again, asked again: a second round, with the first kept.
+  await turn(o, rvAlign({ op: "fix", q: "q1", step: "sent", worker: "ag_03" }));
+  const w = await rvById(o.path, "ag_03");
+  r = await rvSteer(o, w, rv({ op: "result", results: [{ id: "\u00a7shop/prices", result: "met", fixes: one }] }));
+  R.check(!r[0]?.message.isError, `trv6: the fix is recorded (${rvShort(r[0])})`);
+  writeFileSync(join(proj, "prices.txt"), "prices, in short words");
+  await turn(o, rv({ op: "again" }));
+  r = await rvSteer(o, v, begins, 2);
+  r = await rvSteer(o, v, rv({ op: "report", version: versionIn(r[1]), result: "differs", ...read, still: [one, two] }));
+  R.check(!r[0]?.message.isError, `trv6: the next review finds the same difference (${rvShort(r[0])})`);
+  r = await turn(o, `${rvAlign({ op: "reopen", q: "q1" })} ${rv({ op: "status" })}`);
+  const at = entries(o.path).filter((e) => e.message?.role === "user").length;
+  await turn(o, said("q1", "Accept it as built", "accept"));
+  const round = () => rvLines().flatMap((l) => (l.kind === "answer" ? l.items : [])).filter((x) => x.find === one).at(-1);
+  R.check(round()?.round === 2 && round()?.step === "given", `trv6: its question is reopened and answered in round 2 (${JSON.stringify(round())}; ${rvShort(r[0])})`);
+
+  // Rewound to before that answer, and answered otherwise: the record goes on, and keeps both.
+  const users = entries(o.path).filter((e) => e.message?.role === "user");
+  const from = o.s.got.length;
+  o.s.send({ type: "rewind", id: "rv", entryId: users[at].id });
+  const back = await o.s.until((m) => m.type === "rewound" || m.type === "rewind_refused", 15000, "the rewind");
+  R.check(back.type === "rewound" && o.s.got.length > from, `trv6: the chat is rewound (${JSON.stringify(back).slice(0, 200)})`);
+  r = await turn(o, said("q1", "Change it: once more"));
+  const steps = rvLines().flatMap((l) => (l.kind === "answer" ? l.items : [])).filter((x) => x.find === one && x.round === 2).map((x) => x.step);
+  R.check(!r[0]?.message.isError && steps.join() === "asked,given,replaced,given", `trv6: answered otherwise there, the first answer is on record as replaced (${steps}; ${rvShort(r[0])})`);
+
+  // A second look says the other was never a difference: its question is to be dropped.
+  r = await turn(o, rv({ op: "second_look", difference: two }));
+  R.check(!r[0]?.message.isError, `trv6: the chat asks for a second look (${rvShort(r[0])})`);
+  const v2 = await rvSpawn(o, { name: "other", review: RV_DRAFT, prompt: begins }, "ag_04");
+  if (!R.check(v2 && !v2.refused, `trv6: another reviewer starts (${v2?.refused ?? ""})`)) return;
+  await rvDone(v2, 2);
+  r = await rvSteer(o, v2, rv({ op: "report", version: versionIn(rvResults(v2.path)[1]), result: "differs", ...read, still: [one], mistaken: [{ difference: two, why: "The icons were there before." }] }));
+  R.check(!r[0]?.message.isError, `trv6: it says why it never was one (${rvResults(v2.path).map(rvShort).join(" | ")})`);
+  r = await turn(o, `${rvAlign({ op: "edit_doc", summary: "Matches 1 of 2; one was no difference." })} ${rvAlign({ op: "drop_question", q: "q2", reason: "The icons were there before." })}`);
+  R.check(/Drop each with drop_question and its reason, and name it in your reply: q2 \(The icons were there before\)/.test(rvText(r[0])) && !r[1]?.message.isError && !/Found by mistake/.test(rvText(r[1])), `trv6: the card's next call says so, until its question is dropped (${rvShort(r[0])} | ${rvShort(r[1])})`);
+}
+
+const table = { tyourclick, trv1, trv2, trv3, trv4, trv5, trv6, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
 let code = 0;
 let finished = null;
 /** Stops the server, every chat process and the mock, and writes results.json; once. */

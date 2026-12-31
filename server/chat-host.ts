@@ -110,7 +110,7 @@ import { cpuStillUsed, SlowStartError, START_BUDGET_MS, type SlowStartDetail } f
 import { slowStartText, workerStartFailedText } from "./start-notes";
 import { type CallerSources, callerAt, chatFolders, type ReviewWho, workerNamed, workerReviewWho } from "./review-callers";
 import { readSpecHistory } from "./spec-history";
-import { releaseSeat, saveSnapshot, seatFor, setSessions } from "./spec-work/index";
+import { linkReplies, releaseSeat, saveSnapshot, seatFor, setSessions } from "./spec-work/index";
 import { checkChatOf } from "../shared/quiet-chats";
 import { WORKTREES } from "./harness/state-kinds";
 
@@ -363,17 +363,21 @@ export class ChatHostRouter {
       gone: async (id) => isArchived(id) || ((await sessionPathOfId(id)) === undefined && (await listSessionFiles()).length > 0),
       workerOf: (chat, who) => workerNamed(chat, who, this.workers.recordsOf(chat), (id) => callers.workerName(chat, id)),
     });
-    // What a draft holds when a chat with Spec on ends its turn, whatever changed it (a chat with none answers a refusal).
+    // When a chat with Spec on ends its turn (one with none answers a refusal): what its drafts hold is saved, whatever
+    // changed them, and a mark, or questions put to the user with cards off, is tied to the reply it came in.
     onChatEvent((e) => {
       if (e.type !== "settled" || callers.isWorker(e.chatId) || !callers.chat(e.chatId)?.specOn) return;
+      const failed = (what: string) => (err: unknown) => log(`${e.chatId}: ${what} at the turn's end (${err instanceof Error ? err.message : String(err)})`);
       void callerAt(e.chatId, undefined, callers)
         .then(async (c) => {
           if ("refused" in c) return;
+          const { ctx } = await fileSnapshot(e.chatId, { sessionId: "" }), branch = ctx.branch();
+          const reply = branch.slice(branch.map((h) => h.kind).lastIndexOf("user") + 1).filter((h) => h.kind === "assistant" && h.blocks.some((b) => b.type === "text" && b.text.trim())).at(-1);
           // What the chat's own record says it changed: a draft whose list names other chats only is kept for it too.
-          const { ctx } = await fileSnapshot(e.chatId, { sessionId: "" });
-          await saveSnapshot(c, "turn-end", readSpecHistory(ctx.state()).map(({ root, draft, at }) => ({ root, draft, at })));
+          await saveSnapshot(c, "turn-end", readSpecHistory(ctx.state()).map(({ root, draft, at }) => ({ root, draft, at }))).catch(failed("its drafts were not saved"));
+          if (reply?.id) await linkReplies(c.session, reply.id);
         })
-        .catch((err) => log(`${e.chatId}: its drafts were not saved at the turn's end (${err instanceof Error ? err.message : String(err)})`));
+        .catch(failed("its reply was not tied to what it marked or asked"));
     });
     // Every process starts on the generation's copy, the checkout when there is none: a new chat, a
     // reopen, a reload's replacement, a worker. One already running keeps its own.

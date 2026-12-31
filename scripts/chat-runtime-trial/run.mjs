@@ -180,7 +180,7 @@ const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
 };
-const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "trv4", "trv5", "trv6", "hermetic", "tyourclick", "tprofile"];
+const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "trv1", "trv2", "trv3", "trv4", "trv5", "trv6", "trv7", "hermetic", "tyourclick", "tprofile"];
 const valued = new Set(["--port", "--scratch", "--slice", "--model", "--auth", "--mode", "--driver"]);
 const asked = argv.filter((a, i) => !a.startsWith("--") && !valued.has(argv[i - 1]));
 for (const a of asked) if (![...ALL, "plumbing", "serve", "real", "all"].includes(a)) (console.error(`unknown check ${a}; checks: ${ALL.join(" ")} real`), process.exit(2));
@@ -4637,7 +4637,34 @@ async function trv6() {
   R.check(/Drop each with drop_question and its reason, and name it in your reply: q2 \(The icons were there before\)/.test(rvText(r[0])) && !r[1]?.message.isError && !/Found by mistake/.test(rvText(r[1])), `trv6: the card's next call says so, until its question is dropped (${rvShort(r[0])} | ${rvShort(r[1])})`);
 }
 
-const table = { tyourclick, trv1, trv2, trv3, trv4, trv5, trv6, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
+/** Alignment cards off: the reply asks, the user answers there, and the record has both. */
+async function trv7() {
+  reviewProject();
+  const o = await rvChat();
+  await turn(o, rv({ op: "plan" }));
+  const v = await rvSpawn(o, { name: "reviewer", review: RV_DRAFT, prompt: `${rv({ op: "take" })} ${rv({ op: "begin", id: "\u00a7shop/prices" })}` }, "ag_01");
+  if (!R.check(v && !v.refused, `trv7: a reviewer starts (${v?.refused ?? ""})`)) return;
+  await rvDone(v, 2);
+  await rvSteer(o, v, rv({ op: "report", version: versionIn(rvResults(v.path)[1]), result: "differs", tried: [{ how: "read", what: "prices.txt" }], found: ["numbers", "icons"].map(rvDiffers) }));
+  const finds = rvFinds();
+  let r = await turn(o, rv({ op: "shown", differences: finds }));
+  const asked = rvLines().find((l) => l.kind === "answer");
+  const reply = entries(o.path).findLast((e) => e.message?.role === "assistant");
+  const tied = () => rvLines().filter((l) => l.kind === "reply");
+  await waitFor(() => tied().length, 10000, 100);
+  R.check(!r[0]?.message.isError && asked && tied().length === 1 && tied()[0].of === asked.seq && tied()[0].entry === reply.id, `trv7: what the reply asks is on record, tied to that reply (${rvShort(r[0])}; ${JSON.stringify(tied())}, ${reply?.id})`);
+  // The user's own message carries the call here: the scripted model has no other way to be told.
+  r = await turn(o, rv({ op: "answer", answers: [{ difference: finds[0], choice: "change", text: "Change it", released: true }, { difference: finds[1], choice: "accept", text: "Keep it" }] }));
+  const said = rvLines().filter((l) => l.kind === "answer").flatMap((l) => l.items).filter((x) => x.step !== "asked");
+  const mine = entries(o.path).findLast((e) => e.message?.role === "user");
+  R.check(!r[0]?.message.isError && said.map((x) => x.step).join() === "given,released,given" && said.every((x) => x.source.from === "reply" && JSON.stringify(x.source).includes(mine.id)), `trv7: each answer is on record with the user's message it came from (${rvShort(r[0])}; ${JSON.stringify(said.map((x) => [x.step, x.source]))})`);
+  r = await turn(o, `${rv({ op: "sent", differences: [finds[1]], to: "me" })} ${rv({ op: "sent", differences: [finds[0]], to: "me" })}`);
+  R.check(r[0]?.message.isError && !r[1]?.message.isError, `trv7: only a released change is given to somebody (${r.map(rvShort).join(" | ")})`);
+  await sleep(1500);
+  R.check(tied().length === 1, "trv7: later turns tie nothing more");
+}
+
+const table = { tyourclick, trv1, trv2, trv3, trv4, trv5, trv6, trv7, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
 let code = 0;
 let finished = null;
 /** Stops the server, every chat process and the mock, and writes results.json; once. */

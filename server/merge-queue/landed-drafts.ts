@@ -15,7 +15,11 @@ export interface LandedDraftsRecord {
   commit: string;
   drafts: Record<string, { hash: string; promotions: unknown[]; /** Promise baseline + proposal, only those this run actually promoted. */ pins?: Record<string, string>;
     /** The same promises' words and baseline words alone. For Session detail once the draft is gone; the queue never reads it. */
-    words?: Record<string, string> }>;
+    words?: Record<string, string>;
+    /** The piece of work the draft is, and the differences open on each promise this run promoted, [] for none
+     *  (§tools.spec-agreed/open-findings). For that work's own record (landed-works.ts); absent: not said. */
+    work?: string;
+    open?: Record<string, string[]> }>;
 }
 
 let wordsOf = wordsPin;

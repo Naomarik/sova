@@ -1004,8 +1004,8 @@ test("done marks the branch at its head through Sova's server and prints its ans
 		const back = await f.call(f.ctx(tree), { action: "undone", unchecked: "ignored" });
 		assert.equal(back.content[0].text, "Took back the done mark on feat/m.");
 		assert.deepEqual(sent, [
-			{ action: "done", path: tree, branch: "feat/m", commit: head, unchecked: "the browser view" },
-			{ action: "undone", path: tree, branch: "feat/m", commit: head },
+			{ action: "done", path: tree, branch: "feat/m", commit: head, unchecked: "the browser view", call: "t1" },
+			{ action: "undone", path: tree, branch: "feat/m", commit: head, call: "t1" },
 		]);
 	} finally {
 		r.done();

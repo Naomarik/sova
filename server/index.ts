@@ -116,7 +116,7 @@ import { onLabelled, projectLabels, unionPairs, withLabels } from "./session-lab
 import { onDecisionSettingsWritten, terminalSession } from "./decide-settings";
 import { noteLiveChanged, noteRowsBuilt, noteSessionFile, onSessionEvents } from "./session-events";
 import { MergeFollowUps } from "./merge-followup";
-import { checkReadinessInputs, configureReadiness } from "./merge-readiness";
+import { checkReadinessInputs, configureReadiness, settleMarks } from "./merge-readiness";
 import { addOwnPid, readLiveRecords } from "./live";
 import { claimRecordedChats, scrubChatProcessEnv } from "./chat-runtime/supervisor";
 import { startResourceMonitor, stopResourceMonitor } from "./resource-monitor";
@@ -560,6 +560,8 @@ configureReadiness({
   askReady: (t, commit, missing) => void (missing ? readyAsks().askMissing(t, commit, missing) : readyAsks().ask(t, commit)),
   quietNote: (session, text, of) => void readyAsks().tell(session, of, text),
 });
+// A done mark a stop cut off is finished or undone (§chat.worktrees/ready-to-land).
+void settleMarks().catch((err) => console.warn(`[readiness] marks cut off by a stop: ${err instanceof Error ? err.message : String(err)}`));
 
 // Register the Claude Code provider now rather than when the user first opens a session, so its
 // models are in GET /api/models for the picker straight away (§app.claude-code-provider/always-on).

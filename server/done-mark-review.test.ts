@@ -1,0 +1,202 @@
+// The done mark waits for the review of the work (§tools.spec-agreed/check, §chat.worktrees/ready-to-land): the real
+// record, a real draft in a made-up worktree, the mark route's own function. Git is faked.
+import { dropScratchAgentDir, scratchAgentDir } from "./testing/scratch-agent-dir";
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import type { SessionSummary } from "../shared/protocol";
+import { differs, Hands, pid, Shop } from "./spec-work/work.test.helper";
+import type { GitResult } from "./worktrees";
+
+const r = await import("./merge-readiness");
+const { fileLandingStore } = await import("./ready-to-land");
+const works = await import("./spec-work/index");
+const { review } = await import("./spec-work/tool");
+const real = { ...works, draftsToReview: (await import("./spec-review-needed")).draftsToReview };
+const { store: records } = await import("./spec-work/works");
+
+const HEAD = "a".repeat(40), NEWER = "b".repeat(40), TOTAL = pid("total");
+const shops: Shop[] = [];
+after(() => { for (const s of shops) s.drop(); dropScratchAgentDir(); });
+let n = 0;
+
+function rig(names = ["total"], o: { spec?: boolean; shop?: ConstructorParameters<typeof Shop>[1] } = {}) {
+  const shop = new Shop(names, { draft: `job-${++n}`, ...o.shop }), id = `01a0f111-e385-72b1-a202-${String(n).padStart(12, "0")}`;
+  shops.push(shop);
+  const tree = shop.root, file = join(tree, "..", `marks-${n}.json`), st = { head: HEAD, porcelain: "", realWork: 0, merged: "no" as "no" | "ancestor", subjects: undefined as string[] | undefined };
+  const store = fileLandingStore(() => file);
+  const git = async (args: readonly string[]): Promise<GitResult> => {
+    const k = args.join(" "), ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
+    if (k === "rev-parse HEAD") return ok(`${st.head}\n`);
+    if (k.startsWith("symbolic-ref")) return ok("feat/x\n");
+    if (k === "status --porcelain") return ok(st.porcelain);
+    if (k.startsWith("cat-file") || k.startsWith("merge-base --is-ancestor")) return ok("");
+    return { code: 1, stdout: "", stderr: "" };
+  };
+  const use = (over: object = {}) => r.configureReadiness({
+    insights: { treeStatus: async () => ({ path: tree, source: "session", exists: true, branch: "feat/x", base: "master", merged: st.merged, ahead: 2, behind: 0, dirty: false, head: st.head }) },
+    git, asksUser: () => undefined, now: () => 9_000_000, processStart: 0, landing: store, drafts: () => undefined, nudge: async () => {}, served: async () => true, queueTests: async () => true,
+    realWorkSince: async () => st.realWork, treeStamp: () => null, commitAt: async () => null, passedAfter: async () => false, review: real, ...over,
+  });
+  use();
+  const entry = (type: object, i: number) => ({ ...type, type: "custom", id: `e${n}${i}`.padEnd(8, "0"), parentId: i ? `e${n}${i - 1}`.padEnd(8, "0") : null, timestamp: "2026-11-01T10:00:00.000Z" });
+  const chat = (spec: boolean) => [{ type: "session", version: 3, id, timestamp: "2026-11-01T10:00:00.000Z", cwd: tree },
+    entry({ customType: "worktrees", data: { version: 1, trees: [{ path: tree, branch: "feat/x", base: "b0", baseBranch: "master", status: "active", session: id, how: "created", at: 1 }] } }, 0),
+    entry({ customType: "mode", data: { version: 1, active: { version: 1, mode: "normal", strict: false, minorModes: spec ? ["spec"] : [] } } }, 1)].map((l) => JSON.stringify(l)).join("\n") + "\n";
+  const path = join(tree, "..", `2026-11-01T10-00-00-000Z_${id}.jsonl`);
+  writeFileSync(path, chat(o.spec ?? true));
+  const row = { id, path, cwd: tree, title: "t", createdAt: "", lastActiveAt: "2026-11-01T10:30:00.000Z", model: null, live: null, busy: false, origin: "web", archived: false } as SessionSummary;
+  const ask = async (action: "done" | "undone", more: object = {}, over: Partial<SessionSummary> = {}) => {
+    const a = await r.markBranch({ ...row, ...over }, { action, path: tree, branch: "feat/x", commit: st.head, call: "call_1", ...more });
+    return { status: a.status, said: a.body.ok ? a.body.text : a.body.error };
+  };
+  return {
+    shop, id, tree, st, store, path, use, lead: new Hands(shop.chat(id), review), reviewer: new Hands({ ...shop.seat(`${id}-r`), chat: id }, review), ask,
+    done: (more?: object, over?: Partial<SessionSummary>) => ask("done", more, over), kept: () => store.mark(id, tree),
+    async reads() { r.resetReadiness(); use(); r.readinessOverlay({ ...row }); await r.readinessIdle(); const v = r.readinessReading(path); assert.ok(v.known); return v.value!.trees[0]!; },
+    lines: (kind: string) => { const got = records.read(shop.work); return got && "lines" in got ? got.lines.filter((l) => l.kind === kind) : []; },
+    async reviewed() { await this.lead.call({ op: "plan" }); await this.reviewer.all(); },
+  };
+}
+
+test("praise in a report marks nothing: the mark waits for a review of each promise, and says what has none", async () => {
+  const w = rig();
+  mkdirSync(join(w.shop.dir, "reports"), { recursive: true });
+  writeFileSync(join(w.shop.dir, "reports/check.md"), "Everything was checked and matches. Great work.\n");
+  const no = await w.done();
+  assert.equal(no.status, 409);
+  assert.match(no.said, /isn't divided.*Nothing was marked\.$/);
+  await w.lead.call({ op: "plan" });
+  assert.match((await w.done()).said, /§shop\/total: no review yet.*Nothing was marked\.$/);
+  assert.equal(w.kept(), undefined);
+  assert.equal(w.lines("mark").length, 0);
+  await w.reviewer.all();
+  rmSync(join(w.shop.dir, "reports"), { recursive: true });
+  assert.equal((await w.done()).status, 200, "no report is asked for");
+});
+
+test("the counts are Sova's own, whatever line the chat gives; an open difference holds nothing", async () => {
+  const w = rig(["total", "tax"]);
+  await w.lead.call({ op: "plan" });
+  await w.reviewer.call({ op: "take" });
+  await w.reviewer.reviews(TOTAL, { result: "differs", found: [differs()] });
+  await w.reviewer.all();
+  assert.match((await w.done()).said, /its list of open differences isn't up to date/);
+  await w.lead.call({ op: "write_open" });
+  const yes = await w.done({ unchecked: "checked; 0 differences not settled" }, { align: { openQuestions: 3 } } as Partial<SessionSummary>);
+  assert.equal(yes.status, 200, yes.said);
+  assert.match(yes.said, /Reviewed: 1 matches, 1 differs\. 1 difference is open\./);
+  const mark = (await w.reads()).mark!;
+  assert.deepEqual(mark.reviewed, { matches: 1, differs: 1, unchecked: 0, open: 1 });
+  assert.deepEqual(w.lines("mark").map((l) => l.kind === "mark" && l.step), ["prepared", "complete"]);
+});
+
+test("work that needs no review is marked as before, with no counts: Spec off, no list, no first wording, no draft, End review off", async () => {
+  const setting = join(scratchAgentDir, "end-review.json");
+  for (const [name, w] of [["spec off", rig(["total"], { spec: false })], ["no first wording", rig(["total"], { shop: { first: false } })], ["no list", rig()], ["no draft", rig()], ["End review off", rig()]] as const) {
+    if (name === "no list") rmSync(join(w.shop.dir, "agreed.md"));
+    if (name === "no draft") w.shop.removes();
+    if (name === "End review off") writeFileSync(setting, JSON.stringify({ version: 1, on: false }));
+    w.use();
+    try {
+      const a = await w.done();
+      assert.equal(a.status, 200, `${name}: ${a.said}`);
+      assert.doesNotMatch(a.said, /Reviewed/);
+      assert.deepEqual([w.kept()!.commit, w.kept()!.id, w.kept()!.reviewed], [HEAD, undefined, undefined], name);
+    } finally { rmSync(setting, { force: true }); }
+  }
+});
+
+test("where the record, or whether Spec is on, can't be read, the mark is refused and says so", async () => {
+  const w = rig();
+  await w.reviewed();
+  w.use({ review: { ...real, draftsToReview: async () => ({ why: "Sova can't read whether this chat has Spec on" }) } });
+  assert.deepEqual(await w.done(), { status: 409, said: "Sova can't read whether this chat has Spec on. Nothing was marked." });
+  assert.ok("why" in await real.draftsToReview(join(w.tree, "gone.jsonl"), w.tree), "a conversation that isn't there is no Spec off");
+  w.use();
+  const file = join(scratchAgentDir, "sova", "spec-work", `${w.shop.work}.jsonl`), whole = readFileSync(file, "utf8");
+  writeFileSync(file, `${whole}rubbish\n`);
+  const no = await w.done();
+  assert.equal(no.status, 409);
+  assert.match(no.said, /damaged.*Nothing was marked\.$/);
+  assert.equal(w.kept(), undefined);
+  writeFileSync(file, whole);
+  assert.equal((await w.done()).status, 200);
+});
+
+test("a reworded promise takes the mark; a decision, a note's file or the open list doesn't; nothing does while no review is needed", async () => {
+  const w = rig();
+  await w.reviewed();
+  await w.done();
+  const id = w.kept()!.id;
+  assert.ok(id);
+  w.shop.record("total", { decisions: [{ id: "dec_1" }], openFindings: ["find_1"] });
+  assert.ok((await w.reads()).mark);
+  const setting = join(scratchAgentDir, "end-review.json");
+  w.shop.says("total", "The total is shown as a picture.");
+  writeFileSync(setting, JSON.stringify({ version: 1, on: false }));
+  try { assert.ok((await w.reads()).mark, "End review is off"); } finally { rmSync(setting); }
+  const now = await w.reads();
+  assert.equal(now.mark, undefined);
+  assert.equal(now.notReady, "its chat hasn't marked it done");
+  assert.equal(w.kept(), undefined);
+  assert.deepEqual(w.lines("unmark").map((l) => l.kind === "unmark" && [l.mark, l.why]), [[id, "promise-changed"]]);
+  assert.match((await w.done()).said, /changed.*Nothing was marked\.$/);
+});
+
+test("a commit of real work and the chat's own undone end it in the record too; a landing leaves it there", async () => {
+  for (const [end, why] of [["commit", ["new-commit"]], ["undone", ["taken-back"]], ["landed", []]] as const) {
+    const w = rig();
+    await w.reviewed();
+    await w.done();
+    if (end === "commit") Object.assign(w.st, { head: NEWER, realWork: 1 });
+    if (end === "landed") w.st.merged = "ancestor";
+    if (end === "undone") assert.match((await w.ask("undone")).said, /Took back the done mark/);
+    await w.reads();
+    assert.equal(w.kept(), undefined, end);
+    assert.deepEqual(w.lines("unmark").map((l) => l.kind === "unmark" && l.why), why, end);
+  }
+});
+
+test("a mark cut short counts for nothing until Sova starts again, which finishes the one it had kept and undoes the other", async () => {
+  const kept = rig();
+  await kept.reviewed();
+  kept.use({ review: { ...real, draftsToReview: async () => [kept.shop.draft], completeMark: () => new Promise(() => {}) } });
+  void kept.done();
+  while (!kept.kept()) await new Promise((go) => setTimeout(go, 1));
+  const id = kept.kept()!.id!;
+  assert.equal((await kept.reads()).mark, undefined, "between the steps the branch isn't marked");
+  await r.settleMarks();
+  assert.deepEqual((await kept.reads()).mark!.reviewed, { matches: 1, differs: 0, unchecked: 0, open: 0 });
+  assert.equal((await works.markOf(id) as { state: string }).state, "complete");
+  const lost = rig();
+  await lost.reviewed();
+  await works.prepareMark({ root: lost.tree, branch: "feat/x", commit: HEAD, by: lost.shop.chat(lost.id), drafts: [lost.shop.draft] });
+  await r.settleMarks();
+  assert.equal((await lost.reads()).mark, undefined);
+  assert.deepEqual(lost.lines("unmark").map((l) => l.kind === "unmark" && l.why), ["undone"]);
+});
+
+test("a mark that can't be kept leaves the one before it", async () => {
+  const w = rig();
+  await w.reviewed();
+  await w.done();
+  const before = w.kept();
+  w.use({ review: { ...real, draftsToReview: async () => [w.shop.draft], completeMark: async () => { throw new Error("no room"); } } });
+  const no = await w.done();
+  assert.deepEqual([no.status, /no room.*Nothing was marked\.$/.test(no.said)], [409, true], no.said);
+  assert.deepEqual(w.kept(), before);
+  assert.ok((await w.reads()).mark);
+});
+
+test("what is kept beside a draft never counts as an uncommitted file at the mark", async () => {
+  const w = rig();
+  await w.reviewed();
+  const at = `.sova/spec/drafts/${w.shop.draft}`;
+  w.st.porcelain = [`?? ${at}/agreed.md`, ` M ${at}/first-wording/claims/shop/total.md`, `A  ${at}/reports/check.md`, `?? ${at}/reports/`, `?? "${at}/first-wording/a b.md"`, `R  ${at}/agreed.md -> ${at}/first-wording/old.md`].join("\n") + "\n";
+  const yes = await w.done();
+  assert.equal(yes.status, 200, yes.said);
+  w.st.porcelain += "?? src/new.ts\n";
+  assert.match((await w.done()).said, /1 uncommitted file/);
+});

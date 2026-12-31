@@ -6,7 +6,7 @@
  *
  *   POST <SOVA_URL>/api/worktrees/mark
  *   x-sova-token: <the operator token>   x-sova-caller: <this chat's own key, SOVA_CALLER_KEY>
- *   { "action": "done" | "undone", "path": <worktree top level>, "branch": <branch>, "commit": <full head sha>, "unchecked"?: <text> }
+ *   { "action": "done" | "undone", "path": <worktree top level>, "branch": <branch>, "commit": <full head sha>, "unchecked"?: <text>, "call"?: <tool call id> }
  *   → 200 { ok: true, state, text }   → 4xx/5xx { ok: false, error }
  *
  * The caller key alone says which chat asks, so only the chat that owns the branch can set or clear its mark (the
@@ -38,6 +38,8 @@ export interface MarkRequest {
 	commit: string;
 	/** done: what the chat didn't verify, one short line. */
 	unchecked?: string;
+	/** The tool call it is: the mark links to the reply that made it. */
+	call?: string;
 }
 
 /** What the branch reads as after the call: Ready to land (queue on), Done (queue off or no queue), still kept from
@@ -67,8 +69,9 @@ export function parseMarkRequest(v: unknown): MarkRequest | null {
 	if (typeof v.commit !== "string" || !SHA.test(v.commit)) return null;
 	if (v.unchecked !== undefined && typeof v.unchecked !== "string") return null;
 	if (typeof v.unchecked === "string" && v.unchecked.replace(/\s+/g, " ").trim().length > UNCHECKED_MAX) return null;
+	if (v.call !== undefined && (typeof v.call !== "string" || v.call.length > 256)) return null;
 	const unchecked = v.action === "done" ? cleanUnchecked(v.unchecked) : undefined;
-	return { action: v.action, path: v.path, branch: v.branch, commit: v.commit, ...(unchecked ? { unchecked } : {}) };
+	return { action: v.action, path: v.path, branch: v.branch, commit: v.commit, ...(unchecked ? { unchecked } : {}), ...(v.call ? { call: v.call } : {}) };
 }
 
 /** pi's agent dir as pi resolves it: $PI_CODING_AGENT_DIR (a leading ~ expanded), else ~/.pi/agent. */

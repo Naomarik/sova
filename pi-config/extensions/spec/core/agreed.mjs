@@ -407,8 +407,8 @@ function documentationOnly(dir) {
 
 /**
  * The listed drafts (holding `agreed.md`, not official) that also hold their first wording (`first-wording/` as a
- * folder) and are not documentation-only: those whose non-empty `reports/check.md` the done gate requires when spec
- * mode is on (§tools.spec-agreed/check). Reads file presence and kinds alone, never the check report's contents.
+ * folder) and are not documentation-only: those whose work needs its review before the done mark, while End review and
+ * spec mode are on (§tools.spec-agreed/check). Reads file presence and kinds alone.
  */
 export function checkRequiredDrafts(root) {
   const out = [];

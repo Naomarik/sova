@@ -23,6 +23,14 @@ export async function specModeOn(path: string): Promise<boolean | { why: string 
   } catch { return { why: "Sova can't read whether this chat has Spec on" }; }
 }
 
+/** The drafts in `root` that need their review before the chat at `chatPath` may mark the branch done. */
+export async function draftsToReview(chatPath: string, root: string): Promise<string[] | { why: string }> {
+  const drafts = endReviewOn() ? checkRequiredDrafts(root) : [];
+  if (!drafts.length) return [];
+  const on = await specModeOn(chatPath);
+  return typeof on === "object" ? on : on ? drafts : [];
+}
+
 /** `chat`: its session id. `why` when it can't be told: the mark is then refused, never guessed. */
 export async function reviewNeeded(chat: string, root: string, draft: string): Promise<boolean | { why: string }> {
   if (!endReviewOn() || !checkRequiredDrafts(root).includes(draft)) return false;

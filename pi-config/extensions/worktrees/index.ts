@@ -403,7 +403,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 		promptSnippet: "Create, attach, detach, merge, land and list this session's git worktrees",
 		promptGuidelines: WORKTREE_GUIDELINES,
 		parameters: worktreeParameters(),
-		async execute(_id, params, signal, _update, ctx) {
+		async execute(id, params, signal, _update, ctx) {
 			signal?.throwIfAborted();
 			if (remote) throw new Error("Worktrees are local only; this session runs its tools on a remote target.");
 			sessionId = ctx.sessionManager.getSessionId() || sessionId;
@@ -455,7 +455,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 							if (files) throw new Error(`${f.branch} has ${files} uncommitted file${files === 1 ? "" : "s"}: the mark is for a commit. Commit or remove them, then call worktree done again. Nothing was marked.`);
 						}
 						const unchecked = marking ? cleanUnchecked(params.unchecked) : undefined;
-						const req: MarkRequest = { action: params.action, path: f.path, branch: f.branch, commit: f.head, ...(unchecked ? { unchecked } : {}) };
+						const req: MarkRequest = { action: params.action, path: f.path, branch: f.branch, commit: f.head, ...(unchecked ? { unchecked } : {}), call: id };
 						const answer = await markOf(req);
 						if (!answer.ok) throw new Error(answer.error);
 						return done(answer.text, { mark: { action: req.action, branch: f.branch, commit: f.head, state: answer.state, ...(unchecked ? { unchecked } : {}) }, trees: set?.trees ?? [] });

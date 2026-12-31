@@ -22,7 +22,7 @@ import { specFreshnessOf, type SpecFreshness } from "./spec-freshness";
 import { previewDocs, previewOf } from "./docs-preview";
 import { SETUP_UNREADABLE as UNREADABLE_SETUP, TRIAL_UNREADABLE as UNREADABLE_DRY_RUN } from "./merge-queue/setup-branch";
 export { previewOf };
-import { branchBlockers, cautionWords, checkHolds, markAnswerText, checkFailureOf, checkKindOf, checkKindsOf, filedKindsOf, heldMarkText, type DocsPreview, docsNudgeText, doneReason, factsHold, type LastCheck, lastCheckWords, fileLandingStore, type LandingBlocker, type LandingDocs, landingOf, landingReason, type LandingStore, markReminderText, notReadyWords, resetFailedClaims, tellsToLand } from "./ready-to-land";
+import { branchBlockers, cautionWords, checkHolds, type DoneMark, markAnswerText, checkFailureOf, checkKindOf, checkKindsOf, filedKindsOf, heldMarkText, type DocsPreview, docsNudgeText, doneReason, factsHold, type LastCheck, lastCheckWords, fileLandingStore, type LandingBlocker, type LandingDocs, landingOf, landingReason, type LandingStore, markReminderText, notReadyWords, resetFailedClaims, tellsToLand } from "./ready-to-land";
 import { emitBranchMarked } from "./branch-marks";
 import { projectOfCheckout } from "./edit-ask-paths";
 import { extensionCautions, failedAnswerText, type FinishedBranch, type MarkedTree, type ReadyAsker, unanswered } from "./ready-ask";
@@ -35,8 +35,7 @@ import { atLineStart, BranchScan, lineHead, lineMay, toHEntry } from "./harness/
 import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
-import { checkRequiredDrafts } from "../pi-config/extensions/spec/core/agreed.mjs";
-import { endReviewOn } from "../pi-config/extensions/mode/end-review.ts";
+import type { LedgerCaller, LedgerUnread, MarkCounts } from "../shared/spec-ledger";
 import { settleDraftsSoon } from "./settle-drafts";
 import { commonDirOfTree, DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, gitRunOf, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
 import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
@@ -649,6 +648,16 @@ export async function readReadinessScan(path: string, size: number, prev: Readin
 /** This server process's start: a merge after it isn't running here yet. */
 export const PROCESS_START_MS = Date.now() - process.uptime() * 1000;
 
+export interface ReviewRecord {
+  /** The drafts in a worktree whose work needs its review before the chat at that file may mark it done. */
+  draftsToReview(chatPath: string, root: string): Promise<string[] | { why: string }>;
+  prepareMark(o: { root: string; branch: string; commit: string; by: LedgerCaller; drafts: string[] }): Promise<{ id: string; counts: MarkCounts } | { refused: string }>;
+  completeMark(id: string): Promise<boolean>;
+  undoMark(id: string, why: "taken-back" | "new-commit" | "promise-changed" | "undone"): Promise<unknown>;
+  openMarks(): Promise<{ id: string }[]>;
+  markOf(id: string): Promise<{ state: "prepared" | "complete" | "undone"; changed: string[] } | LedgerUnread | null>;
+}
+
 export interface ReadinessDeps {
   insights: Pick<WorktreeInsights, "treeStatus"> & Partial<Pick<WorktreeInsights, "pushed" | "dirtyLifetime" | "forget">>;
   git: GitRunner;
@@ -713,6 +722,8 @@ export interface ReadinessDeps {
   docsPreview?: (dir: string, head: string, hash: string, done: () => void, again?: true) => DocsPreview | "pending";
   /** The chats' done marks, and the once-per-commit notes. */
   landing: LandingStore;
+  /** The reviews a mark waits for, and the mark in the work's own record (§tools.spec-agreed/check). */
+  review: ReviewRecord;
   /** A served tree read Ready to land at a commit (each reading; the listener dedupes): the merge queue writes its
       branch summary (server/merge-queue/branch-summaries.ts). Absent: nothing is told. */
   readyToLand?: (t: { path: string; branch: string; commit: string }) => void;
@@ -811,6 +822,15 @@ const defaultDeps = (): ReadinessDeps => ({
   docsPreview: previewDocs,
   settleDrafts: (dir) => settleDraftsSoon(dir),
   landing: fileLandingStore(),
+  // Loaded when asked: they read chats through modules that read this one.
+  review: {
+    draftsToReview: async (chatPath, root) => (await import("./spec-review-needed")).draftsToReview(chatPath, root),
+    prepareMark: async (o) => (await import("./spec-work/index")).prepareMark(o),
+    completeMark: async (id) => (await import("./spec-work/index")).completeMark(id),
+    undoMark: async (id, why) => (await import("./spec-work/index")).undoMark(id, why),
+    openMarks: async () => (await import("./spec-work/index")).openMarks(),
+    markOf: async (id) => (await import("./spec-work/index")).markOf(id),
+  },
   // A marked wake, as the merge queue's own (server/merge-queue/wake.ts): never read as the user's word.
   // A request on the merge queue's chat queue in the chat (§chat.merge-queue/requests).
   nudge: async (path, text, info) => (await import("./merge-queue/wake")).sendQueueWake(path, text, undefined, info),
@@ -981,7 +1001,6 @@ function askAbout(t: MarkedTree, commit: string, missing?: readonly string[]): v
   }
 }
 /** Trees being marked now, by session and path: the mark asks about them itself once it is kept. */
-const marking = new Set<string>();
 
 /** Whether a mark made at `at` holds at `head`: the same commit, or one reached with no commit of real work. */
 const markHoldsAt = async (dir: string, at: string, head: string): Promise<boolean> => at === head || (await realWorkPast(dir, at, head)) === 0;
@@ -991,7 +1010,7 @@ const markHoldsAt = async (dir: string, at: string, head: string): Promise<boole
  * after a start, before any chat was read. undefined: no mark, one that no longer holds, landed, or not readable.
  */
 export async function markedBranch(t: MarkedTree): Promise<FinishedBranch | undefined> {
-  const mark = deps.landing.mark(t.session, t.path);
+  const mark = await markStanding(t.session, t.path, undefined, false);
   if (!mark || !existsSync(join(t.path, ".git"))) return undefined;
   const st = await deps.insights.treeStatus(t.path).catch(() => null);
   if (!st?.exists || !st.head || (st.merged !== undefined && st.merged !== "no")) return undefined;
@@ -1163,9 +1182,12 @@ export async function goneWorkOf(t: TrackedWorktree, dirs: readonly string[]): P
 }
 
 /** A session's readiness now: git, the file's facts and the row. */
-export function computeReadiness(s: SessionSummary, facts: FileFacts, publishChecks: () => boolean = () => true, fresh = false, collect?: Map<string, TreeLandingFacts>): Promise<SessionReadiness | undefined> {
-  return opTrack("computeReadiness", () => computeReadinessNow(s, facts, publishChecks, fresh, collect));
+export function computeReadiness(s: SessionSummary, facts: FileFacts, publishChecks: () => boolean = () => true, fresh = false, marking?: BeingMarked): Promise<SessionReadiness | undefined> {
+  return opTrack("computeReadiness", () => computeReadinessNow(s, facts, publishChecks, fresh, marking));
 }
+
+/** The mark a chat asks for, read as if it stood: it is kept only once the branch and its reviews allow it. */
+interface BeingMarked { path: string; mark: DoneMark; weighed?: TreeLandingFacts }
 
 /** What a reading weighed for one tree besides what it publishes: its own blockers and whether the queue serves it. */
 export interface TreeLandingFacts {
@@ -1179,7 +1201,7 @@ export interface TreeLandingFacts {
   conflicts?: { base: string; files: number };
 }
 
-async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishChecks: () => boolean, fresh: boolean, collect?: Map<string, TreeLandingFacts>): Promise<SessionReadiness | undefined> {
+async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishChecks: () => boolean, fresh: boolean, marking?: BeingMarked): Promise<SessionReadiness | undefined> {
   const own = facts.trees.filter((t) => t.status !== "dropped" && t.session === s.id && !isMainCheckout(t.path));
   if (own.length === 0) {
     if (publishChecks()) { checksBySession.delete(s.path); remindBySession.delete(s.path); heldBySession.delete(s.path); failedBySession.delete(s.path); }
@@ -1260,7 +1282,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     const r = treeReadiness(tf, tsf);
     // The chat's mark: at the head, or carried across catch-up merges of the target (a head reached from it with no
     // commit of real work). A real-work commit or a rewrite takes it back, and so does a landing.
-    const mark = landingOn ? deps.landing.mark(s.id, t.path) : undefined;
+    const mark = marking?.path === t.path ? marking.mark : landingOn ? await markStanding(s.id, t.path, s.path, writes) : undefined;
     let marked = false;
     let carried = false;
     if (mark && tf.readable && tf.head && !tf.merged) {
@@ -1269,10 +1291,10 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
         const real = await realWorkPast(t.path, mark.commit, tf.head);
         marked = real === 0;
         carried = marked;
-        if (real !== 0 && real !== null && writes) deps.landing.clearMark(s.id, t.path);
+        if (real !== 0 && real !== null && writes) await endMark(s.id, t.path, "new-commit");
         // Not on the head's history (amended, rebased): no commit it was marked at is there any more.
-        if (real === null && writes && !(await deps.git(["cat-file", "-e", `${mark.commit}^{commit}`], { cwd: t.path }).then((x) => x.code === 0).catch(() => true))) deps.landing.clearMark(s.id, t.path);
-        else if (real === null && writes && (await deps.git(["merge-base", "--is-ancestor", mark.commit, tf.head], { cwd: t.path }).then((x) => x.code === 1).catch(() => false))) deps.landing.clearMark(s.id, t.path);
+        if (real === null && writes && !(await deps.git(["cat-file", "-e", `${mark.commit}^{commit}`], { cwd: t.path }).then((x) => x.code === 0).catch(() => true))) await endMark(s.id, t.path, "new-commit");
+        else if (real === null && writes && (await deps.git(["merge-base", "--is-ancestor", mark.commit, tf.head], { cwd: t.path }).then((x) => x.code === 1).catch(() => false))) await endMark(s.id, t.path, "new-commit");
       }
     } else if (mark && tf.merged && writes) deps.landing.clearMark(s.id, t.path);
     const blockers = branchBlockers(tf, tsf);
@@ -1325,7 +1347,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     }
     // No queue here (or switched off): the same mark reads Done, with no Land, and its branch is summarised (al_1 q5).
     const done = landingOn && !servedHere && marked && holds;
-    collect?.set(t.path, { served: servedHere, ...(caution ? { caution } : {}), ...(blockers ? { blockers } : {}), ...(tf.head ? { head: tf.head } : {}), ...(tf.base ? { base: tf.base } : {}), ...(tf.conflicts ? { conflicts: { base: tf.base ?? "its base", files: tf.conflicts } } : {}) });
+    if (marking?.path === t.path) marking.weighed = { served: servedHere, ...(caution ? { caution } : {}), ...(blockers ? { blockers } : {}), ...(tf.head ? { head: tf.head } : {}), ...(tf.base ? { base: tf.base } : {}), ...(tf.conflicts ? { conflicts: { base: tf.base ?? "its base", files: tf.conflicts } } : {}) };
     if (done && writes && tf.branch && tf.head) deps.finishedAt?.({ path: t.path, branch: tf.branch, commit: tf.head });
     const notReady = landing?.state === "ready" || done || !blockers || !landingOn ? undefined : notReadyWords(blockers, { marked, ...(docsState ? { docs: docsState } : {}), setup: setupWaits });
     // A marked branch something real still holds: one word of its own, never In progress or Not marked done (al_1 q2).
@@ -1340,13 +1362,13 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
       cautions.push(...said);
       if (!(servedHere && deps.approvedAt?.(t.path, tf.branch, head)))
         for (const c of said) if (c.state === "fail") failed.push({ path: t.path, branch: tf.branch, commit: head, ext: c.from!.id, title: c.from!.title, summary: c.text, served: servedHere });
-      const missing = writes && !marking.has(`${s.id}\n${t.path}`) ? unanswered(askers, mark.said, head) : [];
+      const missing = writes ? unanswered(askers, mark.said, head) : [];
       if (missing.length) askAbout({ session: s.id, path: t.path, madeAt: t.base }, head, missing);
     } catch (err) {
       // Whatever goes wrong with an extension's lines, the branch reads as it does without them.
       console.warn(`[readiness] what extensions say of ${tf.branch}: ${(err as Error).message}`);
     }
-    const markHere = mark && marked ? { commit: mark.commit, at: mark.at, ...(mark.unchecked ? { unchecked: mark.unchecked } : {}), ...(carried ? { carried: true as const } : {}) } : undefined;
+    const markHere = mark && marked ? { commit: mark.commit, at: mark.at, ...(mark.unchecked ? { unchecked: mark.unchecked } : {}), ...(mark.reviewed ? { reviewed: mark.reviewed } : {}), ...(carried ? { carried: true as const } : {}) } : undefined;
     trees.push({
       path: t.path,
       branch: tf.branch,
@@ -1419,6 +1441,64 @@ export type MarkResult = { status: 200; body: { ok: true; state: "ready" | "done
 
 const refuse = (status: 400 | 403 | 404 | 409 | 500, error: string): MarkResult => ({ status, body: { ok: false, error } });
 
+const asSentence = (s: string): string => (/[.!?]$/.test(s) ? s : `${s}.`);
+/**
+ * Keeps a mark, with its counts where the work had to be reviewed (§tools.spec-agreed/check). The work's own record takes
+ * it in two steps with Sova's own between them, so one cut short is finished or undone at the next start (settleMarks).
+ * → why there is none, nothing kept.
+ */
+async function keepMark(s: SessionSummary, path: string, facts: FileFacts, mark: DoneMark, drafts: readonly string[], call: string | undefined): Promise<string | undefined> {
+  if (drafts.length) {
+    const { chatFolders } = await import("./review-callers");
+    const by: LedgerCaller = { kind: "chat", session: s.id, chat: s.id, name: "Chat", roots: chatFolders(s.cwd, { version: 1, trees: facts.trees }), ...(call ? { call } : {}) };
+    const r = await deps.review.prepareMark({ root: path, branch: mark.branch, commit: mark.commit, by, drafts: [...drafts] }).catch((err: unknown) => ({ refused: `The record of the review can't be read (${err instanceof Error ? err.message : String(err)})` }));
+    if ("refused" in r) return asSentence(r.refused);
+    mark.id = r.id;
+    mark.reviewed = r.counts;
+  }
+  const before = deps.landing.mark(s.id, path);
+  let kept = false;
+  try {
+    deps.landing.setMark(s.id, path, mark);
+    kept = true;
+    if (mark.id && !(await deps.review.completeMark(mark.id))) throw new Error("the record of its review is gone");
+  } catch (err) {
+    if (kept) before ? deps.landing.setMark(s.id, path, before) : deps.landing.clearMark(s.id, path);
+    if (mark.id) await deps.review.undoMark(mark.id, "undone").catch(() => {});
+    return `Sova couldn't keep the mark (${err instanceof Error ? err.message : String(err)}).`;
+  }
+}
+
+/** Takes a mark back, in the work's own record first: what is only half done is then finished by the next reading. */
+async function endMark(session: string, path: string, why: "taken-back" | "new-commit" | "promise-changed"): Promise<boolean> {
+  const id = deps.landing.mark(session, path)?.id;
+  if (id) await deps.review.undoMark(id, why);
+  return deps.landing.clearMark(session, path);
+}
+
+/** The mark on a tree while the work's record still bears it out. One that covers reviewed work ends when a promise it
+ *  covers was changed since; a record that can't be read now ends nothing. `writes`: a reading that may take it back. */
+async function markStanding(session: string, path: string, chatPath: string | undefined, writes: boolean): Promise<DoneMark | undefined> {
+  const mark = deps.landing.mark(session, path);
+  if (!mark?.id) return mark;
+  const on = await deps.review.markOf(mark.id).catch(() => null);
+  if (!on || "read" in on) return mark;
+  if (on.state === "complete" && !on.changed.length) return mark;
+  if (on.state === "prepared") return undefined;
+  if (on.state === "complete" && chatPath) {
+    const needed = await deps.review.draftsToReview(chatPath, path);
+    if ("why" in needed || !needed.length) return mark;
+  }
+  if (writes) on.state === "undone" ? deps.landing.clearMark(session, path) : await endMark(session, path, "promise-changed");
+  return undefined;
+}
+
+/** At the server's start: a mark cut off between its two steps is finished when Sova had kept it, else undone. */
+export async function settleMarks(): Promise<void> {
+  const kept = new Set(deps.landing.marks().map((m) => m.mark.id));
+  for (const { id } of await deps.review.openMarks()) await (kept.has(id) ? deps.review.completeMark(id) : deps.review.undoMark(id, "undone"));
+}
+
 /**
  * The chat `s` marks one of its branches done, or takes the mark back (§chat.worktrees/ready-to-land). Only the chat
  * that owns the branch: its own worktrees entry tracks the folder, and it is a chat readiness covers (never a worker,
@@ -1426,7 +1506,7 @@ const refuse = (status: 400 | 403 | 404 | 409 | 500, error: string): MarkResult 
  * when the head moved, the branch differs, anything is uncommitted, or there is nothing of its own to land. The answer
  * says at once what of the branch's own still keeps it from Ready to land (or Done). The mark approves nothing.
  */
-export async function markBranch(s: SessionSummary | undefined, req: { action: "done" | "undone"; path: string; branch: string; commit: string; unchecked?: string }): Promise<MarkResult> {
+export async function markBranch(s: SessionSummary | undefined, req: { action: "done" | "undone"; path: string; branch: string; commit: string; unchecked?: string; call?: string }): Promise<MarkResult> {
   const nothing = req.action === "done" ? "Nothing was marked." : "Nothing was changed.";
   if (!s) return refuse(403, `Only the chat that owns a branch can mark it, and Sova doesn't know this chat. ${nothing}`);
   if (excluded(s)) return refuse(403, `Only the chat that owns ${req.branch} can mark it done: a worker, an Overseer, a queue chat, a baton or a remote chat owns no branch. Tell the chat that owns it (or your lead) the work is finished instead. ${nothing}`);
@@ -1441,7 +1521,12 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
   const tree = facts?.trees.find((t) => t.status !== "dropped" && t.session === s.id && canonical(t.path) === want);
   if (!facts || !tree) return refuse(403, `${req.branch} (${req.path}) isn't a worktree this chat owns: only the chat that created or attached it marks it done. ${nothing}`);
   if (req.action === "undone") {
-    const had = deps.landing.clearMark(s.id, tree.path);
+    let had: boolean;
+    try {
+      had = await endMark(s.id, tree.path, "taken-back");
+    } catch (err) {
+      return refuse(500, `Sova couldn't take the mark back (${err instanceof Error ? err.message : String(err)}). ${nothing}`);
+    }
     requeue(s.path);
     return { status: 200, body: { ok: true, state: "cleared", text: had ? `Took back the done mark on ${req.branch}: it no longer reads Ready to land (or Done). Mark it done again with the worktree tool's done action once its work is finished.` : `${req.branch} had no done mark; nothing changed.` } };
   }
@@ -1453,56 +1538,30 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
   if (branch && branch !== req.branch) return refuse(409, `${tree.path} is on ${branch}, not ${req.branch}. ${nothing}`);
   const dirty = countUncommitted((await git(["status", "--porcelain"])).stdout, { cwd: tree.path });
   if (dirty) return refuse(409, `${req.branch} has ${dirty} uncommitted file${dirty === 1 ? "" : "s"}: a mark is for a commit. Commit or remove them, then call worktree done again. ${nothing}`);
-  // The end check before the done mark (§tools.spec-agreed/check): spec mode on and a draft holding both an agreed list
-  // and its first wording, not official, each need a non-empty reports/check.md. Existence and size only, never content.
-  {
-    const { readBranch } = await import("./harness/pi/reader");
-    const { chatModeOf } = await import("./mode-state");
-    const specOn = chatModeOf(stateViewOf(await readBranch(s.path).catch(() => []))).minorModes.includes("spec");
-    if (specOn && endReviewOn()) {
-      const missing = checkRequiredDrafts(tree.path).filter((name) => {
-        try {
-          const st = lstatSync(join(tree.path, ".sova/spec/drafts", name, "reports", "check.md"));
-          return !(st.isFile() && !st.isSymbolicLink() && st.size > 0);
-        } catch {
-          return true;
-        }
-      });
-      if (missing.length) return refuse(409, `${req.branch} needs the end check before it can be marked done: ${missing.length === 1 ? `draft ${missing[0]} has` : `drafts ${missing.join(", ")} have`} no non-empty reports/check.md (the check has not run, or wrote nothing). Run the check, then call worktree done again. ${nothing}`);
-    }
-  }
-  const before = deps.landing.mark(s.id, tree.path);
-  try {
-    deps.landing.setMark(s.id, tree.path, { branch: req.branch, commit: head, at: deps.now(), ...(req.unchecked ? { unchecked: req.unchecked } : {}) });
-  } catch (err) {
-    return refuse(500, `Sova couldn't keep the mark (${err instanceof Error ? err.message : String(err)}). ${nothing}`);
-  }
-  const collect = new Map<string, TreeLandingFacts>();
-  const beingMarked = `${s.id}\n${tree.path}`;
-  marking.add(beingMarked);
-  const value = await computeReadiness(s, facts, () => false, true, collect).catch(() => undefined).finally(() => marking.delete(beingMarked));
+  const drafts = await deps.review.draftsToReview(s.path, tree.path);
+  if ("why" in drafts) return refuse(409, `${drafts.why}. ${nothing}`);
+  // The branch as it would read with this mark. Nothing is kept until all of it allows one.
+  const marking: BeingMarked = { path: tree.path, mark: { branch: req.branch, commit: head, at: deps.now(), ...(req.unchecked ? { unchecked: req.unchecked } : {}) } };
+  const value = await computeReadiness(s, facts, () => false, true, marking).catch(() => undefined);
   const t = value?.trees.find((x) => x.path === tree.path);
-  const weighed = collect.get(tree.path);
-  const undo = () => (before ? deps.landing.setMark(s.id, tree.path, before) : deps.landing.clearMark(s.id, tree.path));
+  const { mark, weighed } = marking;
   if (!t || !weighed) {
-    undo();
     return refuse(500, `Sova couldn't read ${req.branch} just now. ${nothing}`);
   }
   if (t.merged) {
-    undo();
     return refuse(409, `${req.branch} is already in its base branch: there is nothing to land. ${nothing}`);
   }
   if (t.noCommits || !weighed.blockers) {
-    undo();
     return refuse(409, `${req.branch} has no commits of its own past its base${t.noCommits ? "" : " that Sova could count"}: there is nothing to land. ${nothing}`);
   }
   // A temporary commit is no finished work: refused with nothing kept, as uncommitted files are (al_1 a4).
   const temp = weighed.blockers.find((b) => b.kind === "temp");
   if (temp) {
-    undo();
     return refuse(409, `${req.branch} has ${temp.text}: a mark is for finished work. ${temp.fix[0]!.toUpperCase()}${temp.fix.slice(1)}, then call worktree done again. ${nothing}`);
   }
-  const answer = markAnswerText({ branch: req.branch, commit: head, served: weighed.served, ...(t.landing ? { landing: t.landing } : {}), blockers: weighed.blockers, ...(t.notReady ? { notReady: t.notReady } : {}), ...(req.unchecked ? { unchecked: req.unchecked } : {}), ...(weighed.caution ? { caution: weighed.caution } : {}) });
+  const refused = await keepMark(s, tree.path, facts, mark, drafts, req.call);
+  if (refused) return refuse(409, `${refused} ${nothing}`);
+  const answer = markAnswerText({ branch: req.branch, commit: head, served: weighed.served, ...(t.landing ? { landing: t.landing } : {}), blockers: weighed.blockers, ...(t.notReady ? { notReady: t.notReady } : {}), ...(req.unchecked ? { unchecked: req.unchecked } : {}), ...(mark.reviewed ? { reviewed: mark.reviewed } : {}), ...(weighed.caution ? { caution: weighed.caution } : {}) });
   requeue(s.path);
   // Kept and answered: only now does anyone hear of it, and nothing waits for them.
   emitBranchMarked({ id: s.id, path: s.path, project: projectOfCheckout(tree.path), branch: req.branch, commit: head });

@@ -42,6 +42,7 @@ import { realGit } from "./guard";
 import { removeReviewChange, reviewChangeDir, writeReviewChange } from "./review-change";
 import { conflictsBetween } from "./conflicts";
 import { draftsNeutral, gitPath, keepTargetDrafts, removedDrafts } from "./drafts-out";
+import { openIdsOf, readSpecFs } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { isDraftPart } from "../../pi-config/extensions/worktrees/draft-files.ts";
 import { nonDraftConflicts, ownDrafts as sharedOwnDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { factsOf, runScan, SCAN_STEP_ID, SCAN_STEP_LABEL, scanDetail, scanResultOf } from "./names-step";
@@ -1752,24 +1753,26 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
  *  queue writes it onto the branch folder's drafts only once the target is at the tested tip (landed-drafts.ts). */
 function keepLandedDrafts(runDir: string, copy: string, commit: string, names: readonly string[], previous: Map<string, number>, log: (s: string) => void): void {
   const dir = join(copy, ".sova", "spec", "drafts");
-  const drafts: LandedDraftsRecord["drafts"] = {};
+  const drafts: LandedDraftsRecord["drafts"] = {}, openNow = openInSpec(copy);
   for (const n of names) {
     const hash = draftSpecHash(dir, n);
     if (!hash) continue;
-    let promotions: unknown[] = [];
+    let promotions: unknown[] = [], work: string | undefined;
     try {
-      const d = JSON.parse(readFileSync(join(dir, n, "draft.json"), "utf8")) as { promotions?: unknown };
+      const d = JSON.parse(readFileSync(join(dir, n, "draft.json"), "utf8")) as { promotions?: unknown; work?: unknown };
       if (Array.isArray(d.promotions)) promotions = d.promotions;
+      if (typeof d.work === "string") work = d.work;
     } catch {
       /* no receipt to copy: the landing marker alone */
     }
-    const pins: Record<string, string> = {}, versions = new Map<string, { before?: string; after?: string }>();
+    const pins: Record<string, string> = {}, open: Record<string, string[]> = {}, versions = new Map<string, { before?: string; after?: string }>();
     const start = previous.get(n);
     for (const item of promotions.slice(start ?? promotions.length)) {
       const p = item as { ids?: unknown; landing?: unknown };
       if (!p?.landing || !Array.isArray(p.ids)) continue;
       for (const id of p.ids) {
         if (typeof id !== "string") continue;
+        if (openNow) open[id] = openNow(id);
         const v = compareVersion(copy, n, id);
         if (v?.pin && v.change !== "reverted") {
           pins[id] = v.pin;
@@ -1777,12 +1780,24 @@ function keepLandedDrafts(runDir: string, copy: string, commit: string, names: r
         }
       }
     }
-    drafts[n] = { hash, promotions, pins, ...landedWords(versions) };
+    drafts[n] = { hash, promotions, pins, ...landedWords(versions), ...(work ? { work } : {}), ...(openNow ? { open } : {}) };
   }
   try {
     writeFileSync(join(runDir, LANDED_DRAFTS_FILE), JSON.stringify({ commit, drafts } satisfies LandedDraftsRecord, null, 2) + "\n");
   } catch (err) {
     log(`couldn't keep what landed for the branch folder's drafts: ${err instanceof Error ? err.message : String(err)}\n`);
+  }
+}
+
+/** The differences open on each promise of the copy's official spec, once the drafts are in it; undefined: it can't be
+ *  read, so nothing is said of them. */
+function openInSpec(copy: string): ((id: string) => string[]) | undefined {
+  try {
+    const got = readSpecFs(copy);
+    if (got.state !== "present" || got.problems.length) return undefined;
+    return (id) => [...openIdsOf(got.records[id])].sort();
+  } catch {
+    return undefined;
   }
 }
 

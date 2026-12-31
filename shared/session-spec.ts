@@ -34,6 +34,11 @@ export interface SpecDraftStatus {
   reports?: { report: string; name: string; met: SpecMet }[]; // those the division's line names first, in its order. report: SpecReport.key. Absent: no report covers it
   who?: string; // the division's line for it, as written, cut at 200 characters with …
   nobody?: true; // that line says nobody has it
+  // From the work's record; each takes the place of what is named beside its type below
+  review?: SpecReviewState;
+  settled?: true; // review differs: everything it found is settled since
+  open?: SpecOpen;
+  results?: SpecResultSaid[]; // those the division's line names first
 }
 export interface SpecDraft extends SpecDraftStatus {
   before?: string;
@@ -50,6 +55,9 @@ export interface SpecActivity {
   wording?: string; // only what was delivered
   outcome?: SpecOutcome;
   optional?: true; // a review with outcome disagreement or stale, current or not: it asks for no decision, by what it was about when it was made (SpecDraftStatus.optional)
+  verdict?: 'matches' | 'differs' | 'unchecked'; // a review
+  older?: SpecOutcome; // a review from before the record: its own outcome, instead of `verdict`
+  counts?: false; // a review that doesn't count for the done mark
   reason?: string;
   change?: SpecChange;
 }
@@ -130,6 +138,9 @@ export interface SpecEarlier {
   mark?: SpecMark; // the newest done mark from while this draft was the one there, unless taken back
   landed?: SpecWork['landed']; // its first landing, before the next draft of the name was made
   made?: string;
+  differing?: SpecDifferenceList;
+  review?: SpecReviewProgress;
+  steps?: SpecOptionalSteps;
 }
 /** One draft of one worktree, with an agreed list, or with a card of differences whose list was never saved. */
 export interface SpecWork {
@@ -159,12 +170,19 @@ export interface SpecWork {
   // The FIRST landing of this draft on record, whatever happened since: the first whose receipt names it, else the first
   // that names no draft, from `made` on. approvedAt: when the user approved that landing. The group's `landing` is the newest of the worktree
   landed?: { target?: string; commit?: string; at?: string; approvedAt?: string };
+  // From the work's record
+  differing?: SpecDifferenceList; // in place of `differences`
+  review?: SpecReviewProgress;
+  steps?: SpecOptionalSteps;
+  results?: SpecResultCount;
+  team?: SpecTeamLine[];
 }
 /** The chat's own done mark, newest on its active branch and not taken back. */
 export interface SpecMark {
   commit: string; // 7 characters
   at?: string;
   line?: string; // the line given with it, as written
+  note?: string; // the chat's own line, as written, in place of `line` and `left`: no count is read from it
   left?: number; // the count in a line that is exactly "checked; N differences not settled"
   jump?: SpecJump;
 }
@@ -202,6 +220,8 @@ export interface SpecNeed {
   row?: string; // absent when the question's promise has no single row here
   group?: string; // with `row`
   review?: 'stale' | 'disagreement'; // question only: the same promise's review also asks for a decision
+  both?: true; // stale only: another difference on the promise says that what was built differs
+  dropped?: true; // stale and disagreement: the chat dropped the question about it
   card?: string; // question only: al_1
   question?: string; // question only: q3. Never its wording
   worker?: string; // Worker or Worker N, when a worker filed the review or stopped
@@ -225,11 +245,13 @@ export type SessionSpecView = {
   needs: SpecNeed[];
   groups: SessionSpecGroup[];
   cards?: SpecDifferences[]; // cards of differences whose block can't be told: shown at the top only
+  loose?: SpecDifferenceList[]; // in place of `cards`
   gaps: string[];
   warnings?: SpecLookupWarning[];
 } | NotRead;
 /** Same endpoint with &detail=<row.key> */
-export type SessionSpecDetail = { read: 'ok'; revision?: string; events: SpecActivity[]; drafts: SpecDraft[] } | NotRead;
+export type SessionSpecDetail = { read: 'ok'; revision?: string; events: SpecActivity[]; drafts: SpecDraft[];
+  reviews?: SpecSignOff[]; differences?: SpecDifferenceWhole[] } | NotRead; // the differences are those `reviews` names
 /** An agreed list, whole and in the file's order. Text is as written, but for absolute paths and session ids. */
 export type SpecAgreedBlock =
   // A header line: the lines below it are that chat's, until the next. `text`: what the line says beyond its fixed sentence
@@ -249,12 +271,13 @@ export interface SpecDifferenceWords {
   answer?: { text: string; option?: string; at?: string }; // option: the one picked, when one was
   dropped?: string; // why
 }
-export type SpecPartName = 'agreed' | 'division' | 'check' | 'report' | 'differences';
-/** Same endpoint with &part=<SpecPartName>&work=<SpecWork.key>[&report=<SpecReport.key>] */
+export type SpecPartName = 'agreed' | 'division' | 'check' | 'report' | 'differences' | 'differing' | 'review' | 'summary';
+/** Same endpoint with &part=<SpecPartName>&work=<SpecWork.key>[&report=<SpecReport.key>][&subject=<a key SpecReviewProgress gave>] */
 export type SpecPart =
   | { read: 'ok'; part: 'agreed'; revision?: string; blocks: SpecAgreedBlock[]; cut?: true }
   | { read: 'ok'; part: 'division' | 'check' | 'report'; revision?: string; text: string; at?: string }
   | { read: 'ok'; part: 'differences'; revision?: string; title: string; summary: string; questions: SpecDifferenceWords[] }
+  | SpecDifferingPart | SpecReviewPart | SpecSummaryPart
   | NotRead;
 
 // ── From the work's record ───────────────────────────────────────────────────
@@ -355,6 +378,8 @@ export interface SpecDifferenceText {
 }
 /** An opened row's and an agreed line's: they stand where the view may have no entry for them. */
 export type SpecDifferenceWhole = SpecDifferenceEntry & SpecDifferenceText;
+/** &part=differing: every difference of a work in words. Replaces the `differences` part. */
+export interface SpecDifferingPart { read: 'ok'; part: 'differing'; revision?: string; differences: SpecDifferenceText[] }
 /** &part=review&work=…&subject=<a key of `lines.open` or `journey`> */
 export interface SpecReviewPart { read: 'ok'; part: 'review'; revision?: string; reviews: SpecSignOff[]; differences: SpecDifferenceWhole[] }
 /** &part=summary: what the review's coordinator wrote. Nothing is read from it. */

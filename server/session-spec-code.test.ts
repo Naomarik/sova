@@ -1,6 +1,7 @@
 // The reviewed code as the Spec tab reads it: spec_review's own answer for the same files, each looked at once a reading,
 // and never from a hash kept of a file that moved since.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chmodSync, linkSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -54,6 +55,26 @@ test("the digest is the one a review is saved with, and every refusal is the sam
   assert.equal(answers.filter(a => a === "refused").length, 15);
   symlinkSync(p.root, join(tmp, "way-in"));
   for (const file of ["a.ts", "gone.ts"]) await assert.rejects(new ReviewedCode().digest(join(tmp, "way-in"), [file]), "a root that is itself a link");
+});
+
+test("one file's own hash is its content's alone: null when it isn't there, refused as in a digest, kept with it, and of any number of files", async () => {
+  const p = project({ "a.ts": "a", "src/b.ts": "b" }), sha = (body: string) => createHash("sha256").update(body).digest("hex");
+  symlinkSync("a.ts", p.at("link.ts"));
+  p.put("unreadable.ts", "x");
+  chmodSync(p.at("unreadable.ts"), 0);
+  const one = new ReviewedCode();
+  assert.deepEqual([await one.file(p.root, "a.ts"), await one.file(p.root, "src/b.ts"), await one.file(p.root, "gone/x.ts")], [sha("a"), sha("b"), null]);
+  for (const file of ["link.ts", "unreadable.ts", "src", "../x", "/a.ts", "", ".git/config", "a.ts/x"]) await assert.rejects(one.file(p.root, file), undefined, file);
+  await settled();
+  chmodSync(p.at("a.ts"), 0o755);
+  assert.equal(await new ReviewedCode().file(p.root, "a.ts"), sha("a"), "its mode says nothing");
+  await settled();
+  await new ReviewedCode().file(p.root, "a.ts");
+  const before = filesHashed(), again = new ReviewedCode();
+  await again.file(p.root, "a.ts");
+  await again.digest(p.root, ["a.ts"]);
+  assert.equal(filesHashed(), before);
+  assert.equal((await Promise.all(Array.from({ length: 600 }, (_, i) => again.file(p.root, `f${i}.ts`)))).filter(h => h !== null).length, 0);
 });
 
 test("files past 128 MB in one review are refused, whatever other reviews of the reading hold", async () => {

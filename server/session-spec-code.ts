@@ -16,6 +16,8 @@ const SETTLED_MS = 2000;
 /** Read at once up to this size, and other work gets its turn this often. */
 const SMALL = 1024 * 1024, TURN_MS = 10;
 
+const refuse = () => Error("not safe project-relative files");
+
 interface Hashed { hash: string; bytes: number }
 const kept = new Map<string, Hashed & { stamp: string }>();
 let hashed = 0;
@@ -78,34 +80,43 @@ export class ReviewedCode {
 
   /** implementationDigest's answer, refusals included. */
   async digest(root: string, files: readonly string[]): Promise<string> {
-    const refuse = () => Error("not safe project-relative files");
-    if (!files.length || files.length > MAX_FILES || !this.isRoot(root)) throw refuse();
+    if (!files.length || files.length > MAX_FILES) throw refuse();
     const hash = createHash("sha256");
     let remaining = MAX_BYTES;
     for (const file of [...new Set(files)].sort()) {
-      const parts = file.split("/");
-      if (/[\\\0]/.test(file) || parts.some(p => !p || p === "." || p === ".." || p === ".git")) throw refuse();
-      let path = root, status: BigIntStats | undefined;
-      for (const part of parts) {
-        path = join(path, part);
-        if (!(status = this.look(path))) break;
-        if (status.isSymbolicLink()) throw refuse();
-      }
-      if (!status) {
+      const read = await this.read(root, file, remaining);
+      if (!read) {
         hash.update(JSON.stringify([file, null]));
         continue;
       }
-      if (!status.isFile() || status.size > remaining) throw refuse();
-      if (!this.hashes.has(path)) this.hashes.set(path, hashOf(path, status));
-      const { hash: content, bytes } = await this.hashes.get(path)!;
-      if ((remaining -= bytes) < 0) throw refuse();
-      hash.update(JSON.stringify([file, Number(status.mode), content]));
-      if (performance.now() - this.turn > TURN_MS) {
-        await new Promise(resolve => setImmediate(resolve));
-        this.turn = performance.now();
-      }
+      if ((remaining -= read.bytes) < 0) throw refuse();
+      hash.update(JSON.stringify([file, read.mode, read.hash]));
     }
     return hash.digest("hex");
+  }
+
+  /** The sha256 of one file's content, whatever its mode; null when it isn't there. Refuses what `digest` refuses. */
+  async file(root: string, file: string): Promise<string | null> {
+    return (await this.read(root, file, MAX_BYTES))?.hash ?? null;
+  }
+
+  private async read(root: string, file: string, max: number): Promise<Hashed & { mode: number } | undefined> {
+    const parts = file.split("/");
+    if (!this.isRoot(root) || /[\\\0]/.test(file) || parts.some(p => !p || p === "." || p === ".." || p === ".git")) throw refuse();
+    let path = root, status: BigIntStats | undefined;
+    for (const part of parts) {
+      path = join(path, part);
+      if (!(status = this.look(path))) return;
+      if (status.isSymbolicLink()) throw refuse();
+    }
+    if (!status!.isFile() || status!.size > max) throw refuse();
+    if (!this.hashes.has(path)) this.hashes.set(path, hashOf(path, status!));
+    const read = await this.hashes.get(path)!;
+    if (performance.now() - this.turn > TURN_MS) {
+      await new Promise(resolve => setImmediate(resolve));
+      this.turn = performance.now();
+    }
+    return { ...read, mode: Number(status!.mode) };
   }
 
   private isRoot(root: string): boolean {

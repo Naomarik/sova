@@ -10,6 +10,7 @@ import type { AlignDocument } from '../pi-config/extensions/mode/align.ts';
 import type { AnswerItem, LedgerFact, LineBy } from '../shared/spec-ledger';
 import { rowWords } from '../src/lib/session-spec';
 import { liveSessionSpec, readSessionSpec } from './session-spec';
+import { saveSnapshot } from './spec-work';
 import { store } from './spec-work/works';
 import { review } from './spec-work/tool';
 import { differs, Hands, pid, Shop } from './spec-work/work.test.helper';
@@ -235,6 +236,54 @@ test('with cards off each difference and how it ended is listed the same, and it
   assert.equal((await it.row()).open, undefined);
 });
 
+/** One difference through 2 rounds: a change that still differs, then accepted; and one never answered. As its card or its reply has it. */
+async function twoRounds(it: ReturnType<typeof chat>, cards: boolean) {
+  const [one, two] = [...await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }), ...await it.ann.reviews(TAX, { result: 'differs', found: [differs()] })] as [string, string];
+  await it.ann.all();
+  const source = (rev: number): AnswerItem['source'] => cards ? { from: 'card', session: it.id, card: 'al_1', made: '2027-01-01T09:00:00Z', rev, q: 'q1' } : { from: 'reply', session: it.id };
+  const shown = await it.add({ kind: 'answer', items: [one, two].map(find => ({ find, round: 1, step: 'asked' as const, source: source(1) })) });
+  if (cards) it.entries.push(card(it, [{ finding: one }, { finding: two, spec: TAX }]));
+  else { it.entries.push(say('r1', '1. The total. 2. The tax.')); await it.add({ kind: 'reply', of: shown.seq, session: it.id, entry: 'r1' }, { role: 'server' }); }
+  it.marks(1);
+  const answer = async (round: number, choice: 'accept' | 'change', text: string) => { for (const step of ['given', 'released'] as const) await it.step(one, step, { source: source(2), decision: `dec_${round}`, ...(step === 'given' ? { choice, text } : {}) }, round); };
+  await answer(1, 'change', 'With numbers');
+  await it.add({ kind: 'sent', items: [{ find: one, round: 1, to: `${it.id}-ben`, name: 'Ben' }] });
+  await result(it, [{ promise: TOTAL, said: 'met', fixes: { find: one, round: 1 } }]);
+  await it.chat.call({ op: 'again' });
+  await it.ann.call({ op: 'take' });
+  await it.ann.reviews(TOTAL, { result: 'differs', still: [one], why: 'Still words' });
+  await it.ann.all();
+  await it.step(one, 'asked', { source: source(3) }, 2);
+  await answer(2, 'accept', 'Then as it is');
+  it.s.record('total', { decisions: [{ id: 'dec_2', statement: 'Words are fine' }] });
+  await saveSnapshot(it.chat.who, 'turn-end');
+  return [one, two] as const;
+}
+/** What the tab says of a work's differences: the entries, their rounds, both counts' states and the two steps. */
+async function differencesIn(it: ReturnType<typeof chat>) {
+  const w = await it.work(), whole = await it.part('differing');
+  assert.ok(whole.read === 'ok' && whole.part === 'differing');
+  return { list: w.differing!.list.map(({ key: _, q: __, ...d }) => ({ ...d, row: !!d.row })), steps: w.steps, needs: (await it.view()).needs.length, jump: w.differing!.jump?.rowId,
+    rounds: whole.differences.map(d => [d.agreed, d.built, d.why, d.rounds.map(r => [r.n, r.answer?.text, r.answer?.choice, r.answer?.released, r.fixed?.worker, r.reviewed?.settled, r.reviewed?.found])]) };
+}
+test('with cards off the tab says the same as with them on: each difference, every round, how it ended and both steps, also reopened with no worktree', async () => {
+  const seen = [];
+  for (const cards of [true, false]) {
+    const it = await begun();
+    await twoRounds(it, cards);
+    const there = await differencesIn(it);
+    it.s.removes();
+    assert.deepEqual(await differencesIn(it), there, `cards ${cards}: reopened, the draft gone`);
+    const { jump, ...said } = there;
+    seen.push(said);
+    assert.ok(jump && (cards ? jump !== 'r1' : jump === 'r1'), 'to the card, or to the reply that showed them');
+  }
+  assert.deepEqual(seen[1], seen[0]);
+  assert.deepEqual([seen[0]!.list.map(d => [d.id, d.state, d.round, d.put]), seen[0]!.steps, seen[0]!.needs], [[[TOTAL, 'settled-accepted', 2, true], [TAX, 'asked', 1, true]], { differences: false, fixes: false, first: true }, 0]);
+  assert.deepEqual(seen[0]!.rounds, [['Numbers too.', 'Words only.', 'Nobody built it.', [[1, 'With numbers', 'change', true, 'Ben', false, 'Still words'], [2, 'Then as it is', 'accept', true, undefined, undefined, undefined]]],
+    ['Numbers too.', 'Words only.', 'Nobody built it.', [[1, undefined, undefined, undefined, undefined, undefined, undefined]]]]);
+});
+
 // ---------------------------------------------------------------- once the draft is gone, and a name used again
 test('a reopened chat whose draft went lists the same promises, differences and steps from the record alone', async () => {
   const it = await begun();
@@ -243,8 +292,10 @@ test('a reopened chat whose draft went lists the same promises, differences and 
   await it.step(find, 'asked');
   await it.step(find, 'given', { choice: 'change', decision: 'dec_1', text: 'With numbers' });
   it.marks(1, 'phones not looked at');
-  const facts = async () => { const v = await it.view(), g = v.groups[0]!, w = g.works![0]!; return { rows: g.rows.map(r => [r.id, r.title, r.drafts[0]!.change]), list: w.differing!.list.map(d => [d.state, d.round]), steps: w.steps, check: [w.was?.check, w.review?.state, w.review?.promises], note: g.mark?.note, agreed: w.agreed.state === 'ok' && w.agreed.lines }; };
+  await result(it, [{ promise: TOTAL, said: 'met' }, { promise: TAX, said: 'met', part: 'the label' }]);
+  const facts = async () => { const v = await it.view(), g = v.groups[0]!, w = g.works![0]!; return { rows: g.rows.map(r => [r.id, r.title, r.drafts[0]!.change]), list: w.differing!.list.map(d => [d.state, d.round]), steps: w.steps, check: [w.was?.check, w.review?.state, w.review?.promises], note: g.mark?.note, results: [w.results, w.team, g.rows.map(r => r.drafts[0]!.results)], agreed: w.agreed.state === 'ok' && w.agreed.lines }; };
   const before = await facts();
+  assert.deepEqual(before.results.slice(0, 2), [{ of: 2, any: 2, whole: 1 }, [{ name: 'Ben', promises: 2, met: 1 }]]);
   it.s.removes();
   assert.deepEqual(await facts(), before);
   assert.equal((await it.work()).source, 'kept');
@@ -296,4 +347,99 @@ test('a follow-up that reuses the name: the first work keeps its own two steps a
     assert.deepEqual([part.differences[0]!.topic, part.differences[0]!.rounds.map(r => [r.answer?.text, r.fixed?.worker, r.reviewed?.settled])], ['Topic 1', [['With numbers', 'Ben', true]]]);
     if (there) it.s.removes();
   }
+});
+test('a follow-up of the same name with differences of its own: neither work has the other\u2019s, cards on or off, and the first one asks for nothing', async () => {
+  for (const cards of [true, false]) {
+    const it = await begun();
+    await twoRounds(it, cards);
+    await it.lands({});
+    const was = await it.work(), first = await differencesIn(it);
+    assert.deepEqual(was.differing!.list.map(d => d.state), ['settled-accepted', 'left']);
+    // From here on what the chat records is the second work's, whose reviewer is another.
+    (it.s as unknown as { work_: string }).work_ = madeAgain(it, '2027-01-01T13:00:00.000Z');
+    const dora = new Hands({ ...it.s.seat(`${it.id}-dora`), chat: it.id, name: 'Dora' }, review);
+    await it.chat.call({ op: 'plan' });
+    await dora.call({ op: 'take' });
+    const [own] = await dora.reviews(TAX, { result: 'differs', found: [differs()] }) as [string];
+    await it.step(own, 'asked', { source: { from: 'reply', session: it.id } });
+    for (const there of [true, false]) {
+      const now = await it.work(), [before] = now.earlier!, name = `cards ${cards}, ${there ? 'there' : 'gone'}`;
+      assert.deepEqual([now.differing!.list.map(d => [d.id, d.state, d.round]), now.steps], [[[TAX, 'asked', 1]], { differences: false, fixes: false, first: false }], name);
+      const { row: _, ...entry } = before!.differing!.list[0]!, { row: __, ...had } = was.differing!.list[0]!;
+      assert.deepEqual([entry, before!.steps, before!.differing!.jump, before!.differing!.cards.length], [had, was.steps, was.differing!.jump, cards ? 1 : 0], name);
+      const part = await readSessionSpec(it.path, it.deps(), { part: 'differing', work: before!.key });
+      assert.ok(part.read === 'ok' && part.part === 'differing');
+      assert.deepEqual(part.differences.map(d => d.rounds.map(r => r.answer?.text)), first.rounds.map(r => (r[3] as unknown[][]).map(x => x[1])), name);
+      assert.equal((await it.view()).needs.length, 0, name);
+      if (there) it.s.removes();
+    }
+  }
+});
+
+// ---------------------------------------------------------------- what stands apart from the work's own promises
+test('a difference no promise covers is kept on its area\u2019s heading: listed with no row, and it asks from the mark on', async () => {
+  const it = await begun(['page.total', 'page.tax']);
+  await it.ann.reviews(pid('page.total'));
+  await it.ann.reviews(pid('page.tax'));
+  await it.ann.reviews('A1', { result: 'differs', found: [differs()] });
+  await it.ann.all();
+  const says = async () => { const v = await it.view(), w = v.groups[0]!.works![0]!; return { list: w.differing!.list.map(d => [d.id, d.line, d.row, d.state]), needs: v.needs.map(n => [n.kind, n.id, n.row]), rows: v.groups[0]!.rows.map(r => r.drafts[0]!.open) }; };
+  const area = pid('page');
+  assert.deepEqual(await says(), { list: [[area, 'A1', undefined, 'found']], needs: [], rows: [undefined, undefined] });
+  it.marks(1);
+  assert.deepEqual((await says()).needs, [['disagreement', area, undefined]]);
+});
+test('a difference the promise lists and nothing here has a record of: open, its details not on this computer, and it asks nothing', async () => {
+  const it = await begun(), find = 'find_00000000-0000-4000-8000-000000000001';
+  it.s.record('total', { openFindings: [find] });
+  const v = await it.view();
+  assert.deepEqual([v.groups[0]!.works![0]!.differing!.list.map(d => [d.id, d.state, !!d.row]), v.groups[0]!.rows.find(r => r.id === TOTAL)!.drafts[0]!.open, v.needs.length], [[[TOTAL, 'elsewhere', true]], { n: 1, far: 'elsewhere' }, 0]);
+  await it.lands({}, { [TOTAL]: [find] });
+  it.s.removes();
+  assert.deepEqual((await it.work()).differing!.list.map(d => [d.id, d.state]), [[TOTAL, 'elsewhere']], 'as it landed, once the draft is gone');
+});
+test('a review of the official promise says nothing of the draft, and asks when it finds the wording out of date', async () => {
+  const it = await begun();
+  await it.chat.report(await it.chat.begin(TOTAL));
+  const drafts = async () => (await it.view()).groups[0]!.rows.find(r => r.id === TOTAL)!.drafts.map(d => [d.draft, d.review, d.open?.asks]);
+  assert.deepEqual(await drafts(), [[undefined, 'matches', undefined], [it.s.draft, 'never', undefined]].sort((a) => (a[0] ? -1 : 1)));
+  await it.chat.report(await it.chat.begin(TOTAL), { result: 'differs', found: [differs({ kind: 'stale' })] });
+  assert.deepEqual([(await drafts()).find(d => !d[0]), (await it.view()).needs.map(n => [n.kind, n.id])], [[undefined, 'differs', true], [['stale', TOTAL]]]);
+});
+test('a landing the queue never made: one the chat merged by its record, one only Git shows by the mark; neither says a promise landed', async () => {
+  const merged = { target: 'main', sha: SHA, at: T0 + 5 * 60000, how: 'detected' };
+  const tree = (it: ReturnType<typeof chat>, more: Row = {}): Row => ({ type: 'custom', customType: 'worktrees', data: { version: 1, trees: [{ path: it.s.root, branch: 'feat/x', base: SHA, status: 'active', session: it.id, how: 'created', at: 1, ...more }] } });
+  const byChat = await begun();
+  byChat.entries.push(tree(byChat, { status: 'merged', merge: merged }));
+  assert.deepEqual([(await byChat.work()).landed, (await byChat.row()).landing], [{ target: 'main', commit: 'aaaaaaa', at: new Date(merged.at).toISOString() }, 'unknown']);
+  const byGit = await begun();
+  byGit.entries.push(tree(byGit));
+  const live = byGit.deps;
+  byGit.deps = () => ({ ...live(), merged: async () => ({ target: 'main', sha: SHA }) }) as never;
+  assert.equal((await byGit.work()).landed, undefined, 'no mark: nothing says it is this work\u2019s');
+  byGit.marks(1);
+  assert.deepEqual((await byGit.work()).landed, { target: 'main', commit: 'aaaaaaa' });
+});
+test('a record that broke once the draft was gone: it is said, with no count, and nothing of it is made up', async () => {
+  const it = await begun();
+  await it.ann.all();
+  it.entries.push({ type: 'custom', customType: 'sova-spec-kept', data: { v: 1, root: it.s.root, draft: it.s.draft, at: T0, made: Date.parse('2027-01-01T08:00:00Z'), list: { hash: 'a'.repeat(64), text: '- A1. You said (aaaa1111): "total".\n' }, beside: { firstWording: false, division: false, reports: 0, check: false }, rows: [{ id: TOTAL, title: 'Total', change: 'rewritten' }] } });
+  it.s.removes();
+  const path = (store as unknown as { file(w: string): string }).file(it.s.work), text = readFileSync(path, 'utf8');
+  writeFileSync(path, `${text.split('\n')[0]}\nnot a line\n{"seq":3}\n`);
+  const { review, source } = await it.work();
+  assert.deepEqual([source, review?.state, review?.of, (await it.row()).review, await it.words()], ['kept', 'unreadable', 0, 'review-unreadable', 'Draft unavailable'], 'a draft that is gone comes first on the row');
+});
+test('a worker\u2019s own tab: what it was asked and what it found itself, nobody else\u2019s name and nothing only the chat can answer', async () => {
+  const it = await begun(), id = `${it.id}-ben`, by = ben(it);
+  await result(it, [{ said: 'stopped', line: 'A1', question: 'Which paper?' }]);
+  await result(it, [{ said: 'stopped', line: 'A2', question: 'Which ink?' }], ben(it, 'Cleo'));
+  await it.add({ kind: 'nobody', root: it.s.root, promise: TAX, why: 'Nobody has a printer' });
+  await it.ann.reviews(TOTAL, { result: 'differs', found: [differs({ kind: 'stale' })] });
+  const path = join(folder, `${id}.jsonl`);
+  writeFileSync(path, [{ type: 'session', version: 3, id, cwd: it.s.root }, { type: 'custom', customType: 'subagents-worker-session', data: { v: 1, workerId: by.worker } }, MODE].map((l, i) => JSON.stringify(i ? { id: `w${i}`, parentId: i > 1 ? `w${i - 1}` : null, timestamp: new Date(T0).toISOString(), ...l } : l)).join('\n') + '\n');
+  const { records } = liveSessionSpec, wroteIt: typeof records.works = async (s, roots) => (await records.works(s, roots)).map(w => ({ ...w, wrote: 'worker' as const }));
+  const v = await readSessionSpec(path, { ...it.deps(), records: { ...records, works: wroteIt } });
+  assert.ok(v.read === 'ok');
+  assert.deepEqual(v.needs.map(n => [n.kind, n.line, n.text]), [['stopped', 'A1', 'Which paper?']]);
 });

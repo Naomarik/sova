@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,6 +42,30 @@ test("the draft's own baseline, never today's wording, determines each compariso
   symlinkSync(join(root, ".sova/spec", rel), base);
   assert.equal(compareVersion(root, "one", id)!.before, undefined);
   assert.equal(compareVersion(root, "../one", id), undefined);
+});
+
+test("open differences on a record merge from every side: they alone are never a conflict, and still a change to land", t => {
+  const root = mkdtempSync(join(tmpdir(), "compare-lists-"));
+  t.after(() => rmSync(root, { recursive: true }));
+  const find = (n: number) => `find_0000000${n}-0000-4000-8000-000000000001`;
+  const is = (base: object, draft: object, official: object) => {
+    for (const [dir, record] of [["drafts/one/base", base], ["drafts/one/spec", draft], ["", official]] as const) {
+      make(root, dir, "same");
+      writeFileSync(join(root, ".sova/spec", dir, "claims/a/b.json"), JSON.stringify({ [id]: record }));
+    }
+    const file = join(root, ".sova/spec/drafts/one/draft.json"), at = JSON.parse(readFileSync(file, "utf8"));
+    at.base.files["claims/a/b.json"] = createHash("sha256").update(JSON.stringify({ [id]: base })).digest("hex");
+    writeFileSync(file, JSON.stringify(at));
+    const v = compareVersion(root, "one", id)!;
+    return [v.change, v.status];
+  };
+  const plain = { code: ["a.ts"] }, one = { ...plain, openFindings: [find(1)] }, two = { ...plain, openFindings: [find(2)] }, other = { code: ["b.ts"] };
+  assert.deepEqual(is(plain, one, two), ["details", "pending"]);
+  assert.deepEqual(is(one, plain, two), ["details", "pending"]);
+  assert.deepEqual(is(plain, one, other), ["details", "pending"], "the rest moved on the official side alone");
+  assert.deepEqual(is(plain, { ...other, openFindings: [find(1)] }, two), ["details", "pending"], "or in the draft alone");
+  assert.deepEqual(is(plain, { ...other, openFindings: [find(1)] }, { code: ["c.ts"] }), ["details", "conflict"]);
+  assert.deepEqual(is(plain, one, one), ["details", "current"]);
 });
 
 test("cancelled, failed, racing, unchanged and out-of-root writes cannot claim the shared draft", t => {

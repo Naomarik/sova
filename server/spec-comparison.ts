@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { assemble, canonRecord, claimFileOf, claimsRootOf, dirKindsOf, layoutOf, recordFileOf, recordsIn, ROOT_FILE, type SpecRecord } from "../pi-config/extensions/spec/core/layout.mjs";
+import { assemble, canonRecord, claimFileOf, claimsRootOf, dirKindsOf, layoutOf, recordFileOf, recordsIn, ROOT_FILE, type SpecRecord, withOpenIds } from "../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../pi-config/extensions/spec/core/sova-spec.mjs";
 
 export type PromiseChange = "added" | "removed" | "rewritten" | "details" | "reverted" | "unknown";
@@ -72,7 +72,7 @@ function cutOnce(body: string, memo?: SpecMemo): Map<string, string> {
   return cut;
 }
 
-interface Side { text?: string; record?: string; files: string[]; lists?: string[] }
+interface Side { text?: string; record?: string; /** The record without its open differences: two sides' lists always merge. */ rest?: string; files: string[]; lists?: string[] }
 function side(root: string, prefix: string, id: string, hashes?: Record<string, unknown>, memo?: SpecMemo): Side {
   const read = (rel: string) => once(memo, () => {
     const body = specFile(root, prefix + rel);
@@ -112,7 +112,7 @@ function side(root: string, prefix: string, id: string, hashes?: Record<string, 
   if (record !== undefined && !object(record)) throw Error("Invalid record");
   const files = Array.isArray(record?.code) ? record.code.filter((s): s is string => typeof s === "string") : [];
   const lists = Array.isArray(record?.openFindings) ? record.openFindings.filter((s): s is string => typeof s === "string") : [];
-  return { text, record: canonRecord(record) ?? undefined, files, ...(lists.length ? { lists } : {}) };
+  return { text, record: canonRecord(record) ?? undefined, rest: canonRecord(record && withOpenIds(record, [])) ?? undefined, files, ...(lists.length ? { lists } : {}) };
 }
 
 function baseline(root: string, draft: string, id: string, memo?: SpecMemo): Side | undefined {
@@ -153,9 +153,9 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
       const current = side(root, "", id, undefined, memo);
       // Only changed units can clash; a neighbour, or a new record under unchanged
       // wording, doesn't establish a conflict with a wording-only edit.
-      for (const key of ["text", "record"] as const) {
+      for (const [key, said] of [["text", "text"], ["record", "rest"]] as const) {
         if (base[key] === proposed[key] || current[key] === proposed[key]) continue;
-        status = current[key] === base[key] ? "pending" : "conflict";
+        status = [current[said], proposed[said]].includes(base[said]) || current[said] === proposed[said] ? "pending" : "conflict";
         if (status === "conflict") break;
       }
     } catch { status = "unavailable"; }

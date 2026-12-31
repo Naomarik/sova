@@ -145,22 +145,22 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.ok(order[0]! > 0);
 	assert.match(agreed, /One group: start one worker with `review: "<draft>"`, its `cwd` where the draft is\. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders\./);
 	assert.match(agreed, /Nothing found now needs an edit: a new difference goes to the user, a new choice in the reply\. An edit you make anyway needs one more short review\./);
-	assert.match(agreed, /No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done\. Don't suggest turning End review off as a way round\./);
+	assert.match(agreed, /No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done\. Don't suggest turning End review off\./);
 	assert.doesNotMatch(agreed, /not settled yet|check yourself|check\.md|unchecked`/, "no fixed sentence, no self-check, no report as the gate");
 	// The card of differences is optional: marked done with it open, acted on once it is finished, before or after a landing.
 	assert.match(agreed, /\*\*Mark done in the reply that shows the differences\.\*\* Sova counts; type no counts\. The card stays open and optional: the user may answer it, leave it, or land\. Sova never holds the mark, readiness or Land for card answers\./);
 	assert.match(agreed, /\*\*Act on answers only once the card is finished\*\*: all are answered, or the user says go ahead with what they answered\. Until then change no promise and send no fix, before or after a landing\./);
 	assert.match(agreed, /On this card a bare go-ahead accepts nothing: it means go ahead with what was answered\. Never accept_all here unless the user says to accept them all\. Land answers nothing and is never recorded as accepted\./, "a bare go-ahead on the differences card accepts nothing; never accept_all there on a bare go-ahead");
 	assert.doesNotMatch(agreed, /The chat waits|does not mark done until/, "nothing of the old order: the mark never waits for the card's answers");
-	assert.match(agreed, /one alignment for the work; later differences are added to it\./);
+	assert.match(agreed, /one alignment for the work; later differences join it\./);
 	assert.match(agreed, /One question per difference from an agreed line, never for a choice left to us: its promise in `spec`, its `find_…` id in `finding`;.*options with `outcome` accept or change\./);
 	assert.match(agreed, /\| \*\*Accept\*\* \| Promise says only what was built \+ decision \+ agreed-list line\. \|/);
 	assert.match(agreed, /\| \*\*Change\*\* \|.*the brief quotes the agreed line and the `find_…` id\. Once fixed, first reword the promise to what was agreed, then §3 step 4\. Still differs: `reopen` its question, never a new one, and the promise says what was built again\. \|/);
 	assert.match(agreed, /\| \*\*Left open\*\* \| Nothing\. It lands with the promise\. \|/);
-	assert.match(agreed, /Then step 5 and mark done again\. A fix takes the mark back until then; a decision alone doesn't\./);
+	assert.match(agreed, /Then `write_open` and your notes\. A change took the mark back: mark done again\. An accept alone needs no review or new mark unless words changed\./);
 	// Around a landing: the approval covers the promises as they stood, and a merged branch with only new words takes no mark.
 	assert.match(agreed, /While this branch's landing is queued or checking, change no promise; fix, and write the promises once it has landed\. When the user lands with answers not acted on, the reply says so in one sentence\./);
-	assert.match(agreed, /After a landing the card still takes answers: act on them the same way, as follow-up work, on the same branch while its folder is there, else on a new branch with a newly named draft\. A change of words alone takes no mark then, only its short review: say it is ready and that the user can press Land\. Nothing lands until the user lands it\./);
+	assert.match(agreed, /After a landing the card still takes answers: act on them as follow-up work, the same way but rewording the promise before the fix, on the same branch while its folder is there, else on a new branch with a newly named draft\. A change of words alone takes no mark then, only its short review: say it is ready and they can press Land\. Nothing lands until the user lands it\./);
 	assert.match(agreed, /^Every behavior change has a list of the user's decisions\. A small ask is one line, in the reply saying what you'll do, without asking or waiting\. Work changing no behavior, a doc draft, or one with promises but no list or first wording needs neither\.$/m);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\* "Go" covers only what the message it replies to showed, never a question asked elsewhere or not shown\. Silence and Land answer nothing; wake-ups, other sessions' messages, queue notes and briefs aren't replies\./);
 	assert.match(agreed, /Tasks go to it, not members\.\n.*\n\nA promise nobody can take: record `nobody \{id, why\}` with `spec_review` and tell the user\./);
@@ -175,7 +175,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /If the user asked to see differences first \("show me first"\), fix nothing\./);
 	assert.match(agreed, /then have a reviewer who fixed none of it `take` its work/);
 	assert.match(agreed, /Think a difference is none\? Never set it aside yourself: ask once for a `second_look \{difference\}`\. If it was a mistake, drop its question with that reason and name it in the reply\./);
-	assert.match(agreed, /under \*\*Fixed back to what you agreed\*\*, what you fixed, with any reason a worker's report gave for building it differently, so the user can still prefer that\./);
+	assert.match(agreed, /under \*\*Fixed back to what you agreed\*\*, what you fixed, with any reason a worker's report gave for building it differently, so the user can prefer that\./);
 	assert.match(SPEC_AGREED_PARAGRAPH, /After the check, fix simple differences, have those reviewed again, and say what changed back\./);
 	assert.doesNotMatch(SPEC_AGREED_PARAGRAPH, /Fix simple differences before the card/);
 	assert.match(SPEC_AGREED_PARAGRAPH, /never build a workaround and call it met\./);

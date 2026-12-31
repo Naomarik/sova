@@ -1,0 +1,299 @@
+// What a record says of a draft as it is now: for each promise, agreed line and the journey whether the version there now
+// was reviewed, and beside it how far each difference is. Two facts, never one for the other. Reading writes nothing.
+import type { FindingId, FindingState, FindingStanding, GroupStanding, KeptDraft, LedgerLine, MarkCounts, OfficialStanding, PlanGroup, PlanLine, ReviewStanding, ReviewState, Standing, Subject, SubjectStanding, SubjectVersion, WorkId } from "../../shared/spec-ledger";
+import { JOURNEY } from "../../shared/spec-ledger";
+import type { ReviewedCode } from "../session-spec-code";
+import { crossing, planVersion } from "./division";
+import { acceptedIn, decisionAt, fold, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
+import { type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
+import type { Ledger } from "./store";
+
+export interface Now {
+  root: string;
+  /** null: the draft is gone, or another one has its name. */
+  held: HeldDraft | null;
+  /** The checkout's folder is there. */
+  there: boolean;
+  commit: string | null;
+  code: ReviewedCode;
+  /** The done mark needs these reviews. */
+  needed: boolean;
+  /** Differences of other works that this draft's records list, with their own record's reading. */
+  foreign: ReadonlyMap<FindingId, { work: WorkId; from: Folded }>;
+  working(session: string): boolean;
+}
+
+/** What one is counted, reviewed and divided by. */
+export interface Subjects {
+  promises: { id: string; rev: string }[];
+  lines: HeldLine[];
+}
+export function subjectsOf(f: Folded, now: Pick<Now, "held" | "root">): Subjects {
+  if (now.held) return { promises: now.held.promises, lines: now.held.lines };
+  const mine = f.snapshots.filter((s) => s.root === now.root);
+  return { promises: lastOf(mine, (s) => s.rows)?.rows ?? [], lines: linesOf(lastOf(mine, (s) => s.list)?.list?.text ?? "") };
+}
+
+export const planOf = (f: Folded, root: string) => lastOf(f.plans, (p) => p.root === root);
+export const covers = (plan: PlanLine | undefined, held: HeldDraft | null): boolean => !!plan && !!held && plan.version === planVersion(held.promises, held.lines);
+export const crossed = (plan: PlanLine): [string, string][] => crossing(plan.links, plan.groups);
+
+/** Whether only a review Sova gave to its reviewer counts here: the mark needs them, or the work had such a review and landed. */
+export const assignedOnly = (f: Folded, needed: boolean): boolean => needed || (f.plans.length > 0 && f.landed.length > 0);
+
+/** An assignment is open until each of its subjects has a review under it, or it was taken back. */
+export function openSubjects(f: Folded, a: FoldedAssign): Subject[] {
+  if (a.released !== undefined) return [];
+  const done = new Set(f.reviews.filter((r) => r.begin.assign === a.line.seq).map((r) => r.begin.subject));
+  return a.line.subjects.filter((s) => !done.has(s));
+}
+
+export interface Reading { state: ReviewState; current: boolean; outdated?: true; files?: string[]; review?: FoldedReview }
+/** Compares each subject's reviews with what is there now. One reading looks at each file once. */
+export class Reviewed {
+  private readonly read = new Map<Subject, Promise<Reading>>();
+  constructor(readonly f: Folded, readonly now: Now, readonly subjects: Subjects) {}
+
+  of(subject: Subject): Promise<Reading> {
+    let had = this.read.get(subject);
+    if (!had) this.read.set(subject, had = this.look(subject));
+    return had;
+  }
+  /** The version a review of it is held against now; null: there is no such subject. The files are each review's own. */
+  async rev(subject: Subject): Promise<string | null> {
+    if (subject !== JOURNEY) return (/^A/.test(subject) ? this.subjects.lines : this.subjects.promises).find((s) => s.id === subject)?.rev ?? null;
+    const on: [string, number | null][] = [];
+    for (const s of this.others()) { const r = await this.of(s); on.push([s, r.current ? r.review!.line.seq : null]); }
+    return sha(JSON.stringify(["journey", planOf(this.f, this.now.root)?.version ?? null, on.sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
+  }
+  others(): Subject[] { return [...this.subjects.promises.map((p) => p.id), ...this.subjects.lines.map((l) => l.id)]; }
+  all(): Subject[] { return [...this.others(), JOURNEY]; }
+  /** The reviews of it here that may speak for it, newest first, those that Sova gave out before the others. */
+  counting(subject: Subject): FoldedReview[] {
+    const mine = this.f.reviews.filter((r) => r.begin.subject === subject && r.begin.root === this.now.root).reverse();
+    const given = mine.filter((r) => r.assigned);
+    return assignedOnly(this.f, this.now.needed) ? given : [...given, ...mine.filter((r) => !r.assigned)];
+  }
+  private async look(subject: Subject): Promise<Reading> {
+    const mine = this.counting(subject);
+    if (!mine.length) return { state: "never", current: false };
+    if (!this.now.there) return { state: "never", current: false, review: mine[0]! };
+    const rev = await this.rev(subject), newest = mine.reduce((a, b) => (b.line.seq > a.line.seq ? b : a));
+    // Of the assigned ones only the newest speaks; where none of them is current, so does the newest of the others.
+    const speaks = [mine.find((r) => r.assigned), mine.find((r) => !r.assigned)].filter((r): r is FoldedReview => !!r);
+    let first: Reading | undefined;
+    for (const review of speaks) {
+      const got = await this.compare(review, rev);
+      if (got.current) return got;
+      if (review === newest) first = got;
+    }
+    return first!;
+  }
+  private async compare(review: FoldedReview, rev: string | null): Promise<Reading> {
+    const { version } = review.begin, { verdict } = review.line, old = { current: false as const, outdated: true as const, review };
+    const code = verdict === "unchecked" ? {} : await this.moved(version);
+    if (code.unreadable) return { state: "code-unreadable", files: code.unreadable, ...old };
+    if (version.rev !== rev) return { state: "words", ...old };
+    if (code.changed) return { state: "code", files: code.changed, ...old };
+    if (verdict === "unchecked" && version.commit !== this.now.commit) return { state: "never", ...old };
+    return { state: verdict, current: true, review };
+  }
+  /** Which files a version was read with aren't what they were. */
+  async moved(version: SubjectVersion): Promise<{ changed?: string[]; unreadable?: string[] }> {
+    const files = version.files === undefined ? {} : this.f.files.get(version.files) ?? {}, changed: string[] = [], unreadable: string[] = [];
+    for (const [file, was] of Object.entries(files)) {
+      try { if (await this.now.code.file(this.now.root, file) !== was) changed.push(file); } catch { unreadable.push(file); }
+    }
+    return { ...(changed.length ? { changed } : {}), ...(unreadable.length ? { unreadable } : {}) };
+  }
+}
+
+export const isChoice = (x: FoldedFinding) => x.finding.kind === "choice";
+/** How far it is, in the round it is in. `decisions`: those on the promises' records, now or in any snapshot. */
+export function stateOf(x: FoldedFinding, f: Folded, decisions: ReadonlySet<string> = f.decisions): FindingState {
+  const r = roundOf(x), asked = x.rounds.some((y) => y.asked || y.answer);
+  if (r.ended?.settled) return asked ? "settled-changed" : "settled-before";
+  if (acceptedIn(x, decisions, (id) => !f.promises.has(id))) return "settled-accepted";
+  // An answer given after a fix is about what the fix made of it.
+  const mending = Math.max(r.sent?.seq ?? 0, r.fixed?.seq ?? 0);
+  if (mending > (r.answer?.seq ?? 0)) return (r.fixed?.seq ?? 0) > (r.sent?.seq ?? 0) ? "changed" : "changing";
+  if (r.answer) return !r.answer.released ? "waiting" : r.answer.choice === "accept" ? "accepted" : "to-change";
+  if (x.lastStep?.step === "dropped") return "dropped";
+  return r.n > 1 ? "still" : r.asked ? "asked" : "found";
+}
+export const settled = (s: FindingState) => s.startsWith("settled");
+
+function findingStanding(x: FoldedFinding, f: Folded, work: WorkId, own: WorkId, now: Now, decisions: ReadonlySet<string>): FindingStanding {
+  const state = stateOf(x, f, decisions), open = !settled(state) && !isChoice(x), { home } = x.finding;
+  const before = !!home && [...(now.held?.openBefore.values() ?? [])].some((ids) => ids.includes(x.finding.id));
+  return {
+    ...x.finding, work, subject: x.subject, state, open, listed: !isChoice(x) && !!home && (work === own && open || before && !carried(x, work, own, now, state)),
+    ...(open && x.lastStep?.step === "dropped" ? { dropped: true as const } : {}), round: roundOf(x).n, rounds: x.rounds, at: x.at, by: x.by,
+  };
+}
+/** This very draft has what settled it: the change that was reviewed, or the decision on the record. */
+export function carried(x: FoldedFinding, work: WorkId, own: WorkId, now: Pick<Now, "held" | "root">, state: FindingState): boolean {
+  if (!settled(state)) return false;
+  if (state !== "settled-accepted") return x.settledAt?.root === now.root && (x.settledAt.work ?? work) === own;
+  const { decision } = roundOf(x).answer!, at = now.held?.promises.find((p) => p.id === x.finding.home);
+  return at ? !!decision && at.decisions.includes(decision) : work === own;
+}
+
+/** The decisions seen on the records so far, with those there now. */
+export const decisionsWith = (f: Folded, held: HeldDraft | null): ReadonlySet<string> =>
+  held ? new Set([...f.decisions, ...held.promises.flatMap((p) => p.decisions.map((d) => decisionAt(p.id, d)))]) : f.decisions;
+
+/** The differences a review of this subject is shown: those it is about, whatever work found them. */
+export function about(x: FoldedFinding, subject: Subject, listed: readonly FindingId[], own: boolean): boolean {
+  const { finding } = x;
+  if (listed.includes(finding.id)) return true;
+  if (!own) return false;
+  return x.subject === subject || finding.home === subject || finding.line === subject || finding.about === subject || finding.with === subject;
+}
+
+export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
+  const f = fold(ledger.lines), { work } = ledger.header, subjects = subjectsOf(f, now), reviewed = new Reviewed(f, now, subjects);
+  const plan = planOf(f, now.root), only = assignedOnly(f, now.needed), decisions = decisionsWith(f, now.held);
+  const findings = [
+    ...[...f.findings.values()].map((x) => findingStanding(x, f, work, work, now, decisions)),
+    ...[...now.foreign].flatMap(([id, at]) => { const x = at.from.findings.get(id); return x ? [findingStanding(x, at.from, at.work, work, now, decisionsWith(at.from, now.held))] : []; }),
+  ];
+  const byId = new Map(findings.map((x) => [x.id, x])), kindOf = (s: Subject) => (s === JOURNEY ? "journey" : /^A/.test(s) ? "line" : "promise");
+  const place = new Map(plan?.groups.flatMap((g) => [...g.promises, ...g.lines].map((s) => [s, g.g] as const)) ?? []);
+  const all: SubjectStanding[] = [];
+  for (const subject of reviewed.all()) {
+    const got = await reviewed.of(subject), listed = now.held?.open.get(subject) ?? [];
+    const reviews = reviewsOf(f, now, subject, only);
+    const said = got.current && got.state === "differs" ? [...got.review!.line.found.map((x) => x.id), ...got.review!.line.still.map((x) => x.find)].map((id) => byId.get(id)) : [];
+    all.push({
+      subject, kind: kindOf(subject), state: got.state, current: got.current, ...(got.outdated ? { outdated: true as const } : {}), ...(got.files ? { files: got.files } : {}), reviews,
+      ...(said.length && said.every((x) => x && settled(x.state)) ? { settledSince: true as const } : {}),
+      open: findings.filter((x) => x.open && (x.work === work ? x.subject === subject || x.home === subject || x.line === subject : listed.includes(x.id))).map((x) => x.id),
+      ...(place.has(subject) ? { group: place.get(subject)! } : {}),
+    });
+  }
+  const promises = all.filter((s) => s.kind === "promise" && s.current), journey = all.at(-1)!;
+  const again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...mendedSubjects(f, reviewed, stateOfAll(findings))]);
+  const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
+  const completed = completedAt(ledger.lines, now.root);
+  return {
+    work, root: now.root, draft: ledger.header.draft, upto: f.upto,
+    ...(plan ? { plan: { ...plan, covers: now.held ? covers(plan, now.held) : true } } : {}),
+    groups: plan?.groups.map((g) => groupStanding(f, g, all, now)) ?? [],
+    subjects: plan ? all : all.filter((s) => s.kind === "promise" && (s.reviews.length || s.open.length || f.results.some((r) => r.promise === s.subject) || f.intents.some((r) => r.promise === s.subject))),
+    links: { of: crossing, checked: crossing.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length },
+    findings, results: f.results.filter((r) => r.root === now.root).map(({ root: _, ...r }) => r), questions: f.questions,
+    reasons: f.intents.filter((i) => i.root === now.root).map((i) => ({ promise: i.promise, ...(i.pin ? { pin: i.pin } : {}), ...(i.authored ? { authored: true as const } : {}), why: i.why, seq: i.seq, at: i.at, by: i.by })),
+    counts: {
+      matches: promises.filter((s) => s.state === "matches").length, differs: promises.filter((s) => s.state === "differs").length, unchecked: promises.filter((s) => s.state === "unchecked").length,
+      open: findings.filter((x) => x.open).length, done: all.filter((s) => s.current).length, of: all.length, again: again.size,
+    },
+    ...(completed ? { completed } : {}), ...markStanding(f, now), landed: f.landed,
+    missing: missingOf(f, now, all, plan),
+  };
+}
+/** A chat's own reviews of official promises, in one checkout. */
+export async function officialOf(ledger: Ledger, now: Now): Promise<OfficialStanding> {
+  const f = fold(ledger.lines), work = ledger.header.work, ids = [...new Set(f.reviews.filter((r) => r.begin.root === now.root).map((r) => r.begin.subject))];
+  const promises = !now.there ? [] : ids.flatMap((id) => { const p = officialPromise(now.root, id); return p ? [p] : []; });
+  const reviewed = new Reviewed(f, now, { promises, lines: [] }), findings = [...f.findings.values()].filter((x) => x.root === now.root).map((x) => findingStanding(x, f, work, work, now, f.decisions));
+  const subjects: SubjectStanding[] = [];
+  for (const subject of ids) {
+    const got = await reviewed.of(subject);
+    subjects.push({ subject, kind: "promise", state: got.state, current: got.current, ...(got.outdated ? { outdated: true } : {}), ...(got.files ? { files: got.files } : {}), reviews: reviewsOf(f, now, subject, false), open: findings.filter((x) => x.open && x.subject === subject).map((x) => x.id) });
+  }
+  return { root: now.root, upto: f.upto, subjects, findings };
+}
+const reviewsOf = (f: Folded, now: Now, subject: Subject, only: boolean): ReviewStanding[] =>
+  f.reviews.filter((r) => r.begin.subject === subject && r.begin.root === now.root).reverse().map((r) => ({
+    seq: r.line.seq, at: r.line.at, by: r.line.by, subject, counts: r.assigned || !only, verdict: r.line.verdict, ...(r.line.why ? { why: r.line.why } : {}), tried: r.line.tried,
+    version: r.begin.version, found: r.line.found.map((x) => x.id), still: r.line.still, settled: r.line.settled,
+  }));
+const stateOfAll = (findings: readonly FindingStanding[]) => new Map(findings.map((x) => [x.id, x.state]));
+
+/** Where a difference was mended and no review that counts has looked since, though the subject itself may read as it did. */
+export function mendedSubjects(f: Folded, reviewed: Reviewed, states: ReadonlyMap<FindingId, FindingState>): Subject[] {
+  const there = new Set(reviewed.all());
+  return [...f.findings.values()].flatMap((x) => {
+    const { fixed } = roundOf(x);
+    if (!fixed || states.get(x.finding.id) !== "changed") return [];
+    const at = [x.subject, x.finding.home].filter((s): s is string => !!s && there.has(s));
+    // One review of it is enough, wherever it is made.
+    return at.length && !at.some((s) => reviewed.counting(s).some((r) => r.begin.seq > fixed.seq)) ? [at[0]!] : [];
+  });
+}
+
+function groupStanding(f: Folded, g: PlanGroup, all: readonly SubjectStanding[], now: Now): GroupStanding {
+  const mine = [...f.assigns.values()].filter((a) => a.line.root === now.root && a.line.job.why !== "last" && a.line.job.g === g.g);
+  const who = new Map<string, FoldedAssign[]>();
+  for (const a of mine) { const had = who.get(a.line.to) ?? []; who.delete(a.line.to); who.set(a.line.to, [...had, a]); }
+  return {
+    g: g.g, promises: g.promises.length, reviewed: all.filter((s) => s.current && g.promises.includes(s.subject)).length, ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}),
+    reviewers: [...who].map(([session, given]) => ({ session, name: given.at(-1)!.line.by.name ?? "Reviewer", holds: given.some((a) => openSubjects(f, a).length > 0), working: now.working(session) })),
+  };
+}
+
+/** The last time everything had a result: the journey is given out only then, so its newest review says when. */
+const completions = new WeakMap<readonly LedgerLine[], Map<string, Standing["completed"]>>();
+function completedAt(lines: readonly LedgerLine[], root: string): Standing["completed"] {
+  let had = completions.get(lines);
+  if (!had) completions.set(lines, had = new Map());
+  if (had.has(root)) return had.get(root);
+  const f = fold(lines), last = lastOf(f.reviews, (r) => r.assigned && r.begin.root === root && r.begin.subject === JOURNEY);
+  const out = last && { seq: last.line.seq, at: last.line.at, counts: countsAt(lines.slice(0, last.line.seq - 1), root) };
+  had.set(root, out);
+  return out;
+}
+function countsAt(lines: readonly LedgerLine[], root: string): MarkCounts {
+  const f = fold(lines), promises = new Set(planOf(f, root)?.groups.flatMap((g) => g.promises)), said = new Map<Subject, string>();
+  for (const r of f.reviews) if (r.assigned && r.begin.root === root && promises.has(r.begin.subject)) said.set(r.begin.subject, r.line.verdict);
+  const n = (v: string) => [...said.values()].filter((x) => x === v).length;
+  return { matches: n("matches"), differs: n("differs"), unchecked: n("unchecked"), open: [...f.findings.values()].filter((x) => !isChoice(x) && !settled(stateOf(x, f))).length };
+}
+
+function markStanding(f: Folded, now: Now): Pick<Standing, "mark"> {
+  const gone = new Set(f.unmarks.filter((u) => u.why === "taken-back" || u.why === "undone").map((u) => u.mark));
+  const done = lastOf(f.marks, (m) => m.step === "complete" && m.root === now.root && !gone.has(m.id));
+  if (!done) return {};
+  const { step: _, ...prepared } = lastOf(f.marks, (m) => m.id === done.id && m.step === "prepared") ?? done, reply = f.replies.get(done.seq);
+  const ended = lastOf(f.unmarks, (u) => u.mark === done.id)?.why ?? (now.held && prepared.revs && markChanges(prepared.revs, now.held).length ? "promise-changed" : undefined);
+  return { mark: { ...prepared, step: "complete", seq: done.seq, at: done.at, by: done.by, ...(reply ? { reply } : {}), ...(ended === "new-commit" || ended === "promise-changed" ? { ended } : {}) } };
+}
+/** The promises that aren't what they were at the mark, with those the draft has gained or no longer changes. */
+export function markChanges(revs: Record<string, string>, held: HeldDraft): string[] {
+  const now = new Map(held.promises.map((p) => [p.id, p.rev]));
+  return [...new Set([...Object.keys(revs), ...now.keys()])].filter((id) => revs[id] !== now.get(id));
+}
+
+const WHY: Record<ReviewState, string> = {
+  never: "no review yet", words: "its words changed since its review", code: "its code changed since its review", "code-unreadable": "a file its review read can't be read now",
+  matches: "", differs: "", unchecked: "",
+};
+function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: PlanLine | undefined): Standing["missing"] {
+  if (!now.held) return [{ why: "the draft isn't there" }];
+  const broken = [...now.held.problems, ...(now.held.listUnread ? [`agreed.md: ${now.held.listUnread}`] : [])];
+  if (broken.length) return broken.map((why) => ({ why: `the draft can't be read whole: ${why}` }));
+  if (!plan) return [{ why: "the review isn't divided yet: call plan" }];
+  if (!covers(plan, now.held)) return [{ why: "the division no longer covers what the draft holds: call plan again" }];
+  if (!plan.settled) return [{ why: "the review's coordinator hasn't settled the division" }];
+  return all.filter((s) => !s.current).map((s) => ({
+    subject: s.subject,
+    why: s.subject === JOURNEY ? (s.outdated ? "the journey: what it was reviewed on has changed" : "the journey as a whole: no review yet")
+      : s.state === "never" && s.outdated ? "it couldn't be checked at an earlier commit"
+      : s.state === "never" && s.reviews.length ? "only a review that doesn't count" : WHY[s.state],
+  }));
+}
+
+/** What the draft held, by the newest snapshots of it here. */
+export function keptOf(f: Folded, root: string): KeptDraft | null {
+  const mine = f.snapshots.filter((s) => s.root === root);
+  if (!mine.length) return null;
+  const list = lastOf(mine, (s) => s.list), rows = lastOf(mine, (s) => s.rows), beside = mine.flatMap((s) => (s.beside ? [s.beside] : []));
+  return {
+    ...(list ? { list: { ...list.list!, at: list.at } } : {}), ...(rows ? { rows: { rows: rows.rows!, at: rows.at } } : {}),
+    was: {
+      firstWording: beside.some((b) => b.firstWording), division: beside.some((b) => b.division), summary: beside.some((b) => b.summary),
+      reports: Math.max(0, ...beside.map((b) => b.reports)), promises: mine.some((s) => !!s.rows?.length),
+    },
+  };
+}

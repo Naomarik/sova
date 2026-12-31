@@ -4,7 +4,7 @@
 // promise's record lists (`openFindings`).
 //
 // One file per piece of work, `<state root>/spec-work/<work>.jsonl`: a header, then one fact a line. The server is the
-// only writer. A line's `seq` is its place in the file and the only order there is; `at` is to show, never to compare.
+// only writer. A line's `seq` is its line in the file, the header being line 1, and the only order there is; `at` is to show, never to compare.
 
 /** `wk_<uuid>`, made once with the draft (`work` in draft.json); `chat_<session id>`: a chat's reviews of the official promises. */
 export type WorkId = string;
@@ -195,6 +195,8 @@ export type LedgerFact =
       still: FindingRound[];
       /** Shown and found settled: that round ends. */
       settled: FindingRound[];
+      /** Whether its `still` and `settled` end rounds: it counted when it was made. Settled then, for good. */
+      moves?: true;
       /** Journey only: the crossing links it checked. */
       links?: [string, string][];
     }

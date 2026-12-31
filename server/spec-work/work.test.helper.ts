@@ -1,8 +1,9 @@
 // A made-up project with one draft under work, for the tests of its record. Invented words. Import scratch-agent-dir first.
+import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { LedgerCaller, ReviewSeat } from "../../shared/spec-ledger";
+import type { LedgerCaller, ReviewCall, ReviewSeat } from "../../shared/spec-ledger";
 import { scratchRoot } from "../test-scratch";
 
 const MANIFEST = JSON.stringify({ formatVersion: 2, grammar: { claimsRoot: "claims/", directoryKinds: ["section"] } });
@@ -76,3 +77,28 @@ export class Shop {
     return this.worker(session, { seat: { id: `seat-${session}`, work: this.work, root: this.root, draft: this.draft, duty, ...more } });
   }
 }
+
+/** The review tool in one caller's hands. */
+export class Hands {
+  constructor(readonly who: LedgerCaller, private readonly tool: (caller: LedgerCaller, call: ReviewCall) => Promise<string>) {}
+  call(c: ReviewCall): Promise<string> { return this.tool(this.who, c); }
+  async begin(id: string, more: { files?: string[]; draft?: string } = {}): Promise<string> {
+    const said = await this.call({ op: "begin", id, ...more });
+    return /report with version ([\w-]+)/.exec(said)?.[1] ?? assert.fail(said);
+  }
+  report(version: string, more: Partial<Extract<ReviewCall, { op: "report" }>> = {}): Promise<string> { return this.call({ op: "report", version, result: "matches", tried: [{ how: "read", what: "its code" }], ...more }); }
+  /** begin, then report. Answers the ids of what it newly found. */
+  async reviews(id: string, more: Partial<Extract<ReviewCall, { op: "report" }>> = {}): Promise<string[]> { return (await this.report(await this.begin(id), more)).match(/find_[\w-]+/g) ?? []; }
+  /** All it is given, one after another, until there is nothing more. Answers what it was given each time. */
+  async all(): Promise<string[][]> {
+    const out: string[][] = [];
+    for (;;) {
+      const said = await this.call({ op: "take" });
+      const mine = [...said.split("\n\n")[0]!.matchAll(/^- (§\S+|A\d+|the journey as a whole)(.*)$/gm)].filter((m) => !m[2]!.includes("has its result")).map((m) => (m[1]!.startsWith("the") ? "journey" : m[1]!));
+      if (!mine.length) return out;
+      for (const s of mine) await this.reviews(s);
+      out.push(mine);
+    }
+  }
+}
+export const differs = (more: { kind?: "stale" | "differs" | "choice"; line?: string; about?: string; with?: string } = {}) => ({ kind: "differs" as const, agreed: "Numbers too.", built: "Words only.", why: "Nobody built it.", ...more });

@@ -117,7 +117,7 @@ export function planVersion(promises: readonly { id: string; requires: readonly 
 /**
  * The division of what a draft holds. `used`: every group name this work ever had, for a name is never given twice.
  * `settled`: the settled one there is. What it has keeps its place; a new promise joins the group with room it is linked to
- * most, else gets one of its own, and a new line goes to the last reviewer. That is settled at once: whoever settled the
+ * most, or the lightest, and gets one of its own where none has room, and a new line goes to the last reviewer. That is settled at once: whoever settled the
  * first may be gone.
  */
 export function divide(root: string, d: Divided, used: Iterable<string>, before?: Plan): Plan {
@@ -138,9 +138,7 @@ export function divide(root: string, d: Divided, used: Iterable<string>, before?
   const index = new Map(d.promises.map((p, i) => [p.id, i])), links = strengths(d.promises, d.listers), fresh = d.promises.filter((p) => !placed.has(p.id));
   for (const p of fresh) {
     const to = links.get(index.get(p.id)!), pull = (g: PlanGroup) => g.promises.reduce((n, id) => n + (to?.get(index.get(id)!) ?? 0), 0), weight = weightOf(p);
-    const best = groups.filter((g) => g.promises.length && g.promises.length < GROUP_PROMISES && g.weight + weight <= GROUP_WEIGHT && pull(g) > 0).sort((a, b) => pull(b) - pull(a))[0]
-      // With nothing to join, a small group of what else is new.
-      ?? groups.find((g) => g.promises.length && g.promises.every((id) => fresh.some((x) => x.id === id)) && g.promises.length < GROUP_PROMISES && g.weight + weight <= GROUP_WEIGHT);
+    const best = groups.filter((g) => g.promises.length && g.promises.length < GROUP_PROMISES && g.weight + weight <= GROUP_WEIGHT).sort((a, b) => pull(b) - pull(a) || a.weight - b.weight)[0];
     if (best) { best.promises.push(p.id); best.weight += weight; }
     else groups.push({ g: `g${next++}`, promises: [p.id], lines: [], weight });
   }

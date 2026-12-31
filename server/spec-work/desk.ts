@@ -1,0 +1,149 @@
+// One call at work on one record: whose draft it is of, everything read once, and what it adds. Every operation of the
+// review tool runs on one of these, inside the record's queue.
+import { join } from "node:path";
+import { canonical, isWithin } from "../../pi-config/extensions/worktrees/state.ts";
+import { checkRequiredDrafts, listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import type { FindingId, LedgerCaller, LedgerFact, LedgerLine, LineBy, LineOf, WorkId } from "../../shared/spec-ledger";
+import { endReviewInfo } from "../end-review";
+import { decisionAt, fold, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
+import { DRAFT_NAME, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
+import { decisionsWith, isChoice, type Now, Reviewed, settled, stateOf, subjectsOf } from "./standing";
+import { isUnread, LedgerBroken } from "./store";
+import { byOf, ensureWork, foreignOf, nowOf, SERVER, store } from "./works";
+
+/** Why a call is refused, as the agent reads it. Nothing was saved. */
+export class Refused extends Error {}
+export const refuse = (why: string): never => { throw new Refused(why); };
+
+// ── Which draft ──────────────────────────────────────────────────────────────
+
+export interface Place { root: string; draft: string; work?: WorkId }
+
+/** The folder a call names, or each the caller may name. */
+export function rootsFor(caller: LedgerCaller, root: string | undefined): string[] {
+  if (!root) return [...new Set(caller.roots.map(rootAt))];
+  const at = canonical(root.startsWith("/") ? root : join(caller.roots[0] ?? "/", root));
+  if (!caller.roots.some((r) => isWithin(at, r) || at === rootAt(r))) refuse(`${root} is outside this session's folder and its tracked worktrees (${caller.roots.join(", ")}).`);
+  return [rootAt(at)];
+}
+
+/** `kept`: a draft that is gone is enough, known from the chat's own records. */
+export async function placeOf(caller: LedgerCaller, call: { draft?: string; root?: string }, kept = false): Promise<Place> {
+  if (caller.seat) {
+    const { root, draft, work } = caller.seat, there = draftIdentity(root, draft);
+    if (!there || "why" in there || there.work !== work) refuse(`The draft you were given to review, ${draft}, isn't there any more.`);
+    return { root, draft, work };
+  }
+  const roots = rootsFor(caller, call.root);
+  let { draft } = call;
+  if (draft === undefined) {
+    const found = roots.flatMap((root) => listedDrafts(root).map((d) => ({ root, draft: d.name })));
+    if (found.length === 1) return found[0]!;
+    if (found.length) refuse(`Name the draft (and root): ${found.map((f) => `${f.draft} in ${f.root}`).join(", ")}.`);
+    return refuse("There is no draft with an agreed list here. Name the draft.");
+  }
+  if (!DRAFT_NAME.test(draft)) refuse(`${draft} is no draft's name.`);
+  const at = roots.filter((root) => draftIdentity(root, draft!));
+  if (at.length === 1) return { root: at[0]!, draft };
+  if (at.length) refuse(`${draft} is in ${at.length} folders: name one in root (${at.join(", ")}).`);
+  if (kept) {
+    const mine = [...(await store.index()).values()].filter((e) => e.header.draft === draft && e.chats.has(caller.chat) && !e.unread).sort((a, b) => ((a.header.made ?? a.header.at) < (b.header.made ?? b.header.at) ? -1 : 1)).at(-1);
+    const root = mine && [...mine.roots].at(-1);
+    if (root) return { root, draft, work: mine.work };
+  }
+  return refuse(`There is no draft ${draft} in ${roots.join(", ")}.`);
+}
+
+/** Whether the done mark needs this draft's reviews. A caller has Spec on, or it wouldn't be one. */
+export const reviewNeeded = (root: string, draft: string): boolean => endReviewInfo().on && checkRequiredDrafts(root).includes(draft);
+
+// ── The call at work ─────────────────────────────────────────────────────────
+
+/** One difference and the record it lives in. */
+export interface Known { x: FoldedFinding; work: WorkId; from: Folded }
+
+export class Desk {
+  private looked: Reviewed | undefined;
+  private constructor(readonly caller: LedgerCaller, readonly place: Required<Place>, readonly now: Now, private readonly made: string | undefined, private readonly ours: ReadonlySet<WorkId>) {}
+
+  /** Runs `act` with nothing else writing to this record, or to those with differences its promises list. `reading`: adds nothing. */
+  static async at<T>(caller: LedgerCaller, place: Place, act: (d: Desk) => Promise<T>, o: { reading?: true } = {}): Promise<T> {
+    const id = place.work ? { work: place.work } : o.reading ? draftIdentity(place.root, place.draft) : await ensureWork(place.root, place.draft);
+    if (!id || "refused" in id || "why" in id || !id.work) return refuse(id && "refused" in id ? id.refused : NONE);
+    const work = id.work, ours = new Set([work, ...[...(await foreignOf(holds(place.root, place.draft), work)).values()].map((x) => x.work)]);
+    return store.locked([...ours], async () => {
+      const got = store.read(work);
+      if (got && isUnread(got)) throw new LedgerBroken(got);
+      if (!got && o.reading) refuse(NONE);
+      const now = await nowOf(place.root, place.draft, work, reviewNeeded(place.root, place.draft));
+      const desk = new Desk(caller, { ...place, work }, now, "made" in id && typeof id.made === "string" ? id.made : undefined, ours);
+      if (!o.reading) desk.snapshot();
+      return act(desk);
+    });
+  }
+
+  get f(): Folded { const got = store.read(this.place.work); return fold(got && !isUnread(got) ? got.lines : NOTHING); }
+  get held(): HeldDraft { return this.now.held ?? refuse(`The draft ${this.place.draft} isn't there any more.`); }
+  /** What is reviewed and what isn't, by the record as it is this moment. */
+  get reviewed(): Reviewed {
+    const { f } = this;
+    return this.looked?.f === f ? this.looked : (this.looked = new Reviewed(f, this.now, subjectsOf(f, this.now)));
+  }
+
+  add(fact: LedgerFact, by: LineBy = byOf(this.caller)): LedgerLine {
+    return store.append(this.place.work, fact, by, { draft: this.place.draft, ...(this.made ? { made: this.made } : {}) });
+  }
+  /** To another work's record, where one of its differences moved. */
+  addTo(work: WorkId, fact: LedgerFact, by: LineBy = byOf(this.caller)): LedgerLine {
+    return store.append(work, fact, by, { draft: "" });
+  }
+
+  /** What the draft holds now, in what changed since the last time, and what that settles elsewhere. */
+  snapshot(): void {
+    const { held } = this.now;
+    if (!held) return;
+    const mine = this.f.snapshots.filter((s) => s.root === this.place.root), list = lastOf(mine, (s) => s.list)?.list, rows = rowsOf(held), beside = held.beside;
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const next = {
+      ...(held.list && held.list.hash !== list?.hash ? { list: held.list } : {}),
+      // A draft that can't be read whole says nothing of what is no longer in it.
+      ...(!held.problems.length && !same(rows, lastOf(mine, (s) => s.rows)?.rows ?? []) ? { rows } : {}),
+      ...(!same(beside, lastOf(mine, (s) => s.beside)?.beside) ? { beside } : {}),
+    };
+    if (Object.keys(next).length) this.add({ kind: "snapshot", root: this.place.root, ...next }, { ...SERVER, chat: this.caller.chat });
+    this.accepts();
+  }
+  /** Another work's difference is settled here once the decision that accepts it is on the promise's record in this draft. */
+  private accepts(): void {
+    if (!this.now.foreign.size) return;
+    const there = decisionsWith(this.f, this.now.held), at = lastOf(this.f.snapshots, (s) => s.root === this.place.root && !!s.rows)?.seq;
+    for (const [find, { work, from }] of this.now.foreign) {
+      const x = from.findings.get(find), r = x && roundOf(x);
+      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere || !r.answer.decision || !there.has(decisionAt(x!.finding.home, r.answer.decision))) continue;
+      if (this.ours.has(work)) this.addTo(work, { kind: "from", work: this.place.work, line: at, root: this.place.root, accepted: [{ find, round: r.n }] }, SERVER);
+    }
+  }
+
+  // ── the differences ────────────────────────────────────────────────────────
+  known(id: string): Known | undefined {
+    const own = this.f.findings.get(id);
+    if (own) return { x: own, work: this.place.work, from: this.f };
+    for (const [find, at] of this.now.foreign) if (find === id) {
+      const there = store.read(at.work), from = there && !isUnread(there) ? fold(there.lines) : at.from, x = from.findings.get(id);
+      return x && { x, work: at.work, from };
+    }
+  }
+  state(k: Known) { return stateOf(k.x, k.from, decisionsWith(k.from, this.now.held)); }
+  /** Those that aren't settled, choices left to the chat among them, this work's first. */
+  unsettled(): Known[] {
+    const ids: FindingId[] = [...this.f.findings.keys(), ...this.now.foreign.keys()];
+    return ids.flatMap((id) => { const k = this.known(id); return k && !settled(this.state(k)) ? [k] : []; });
+  }
+  open(): Known[] { return this.unsettled().filter((k) => !isChoice(k.x)); }
+}
+const NONE = "Nothing is on record for this draft yet. Call plan first.";
+const NOTHING: readonly LedgerLine[] = [];
+
+/** The seat's own work that isn't done. */
+export const heldBy = (f: Folded, session: string) => [...f.assigns.values()].filter((a) => a.line.to === session && a.released === undefined);
+export type AssignLine = LineOf<"assign">;

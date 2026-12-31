@@ -1,65 +1,60 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SessionWorktreeInfo } from "../../shared/protocol";
-import type { SessionSpecGroup, SessionSpecRow, SpecChange, SpecDraftStatus } from "../../shared/session-spec";
-import { blockSentence, branchName, draftFacts, draftState, history, leadDraft, pageRows, rowName, SPEC_ROWS, specPage, workChip } from "./session-spec";
+import { type SessionSpecGroup, type SessionSpecRow, SPEC_LEAST_FAR, type SpecChange, type SpecDraftStatus, type SpecNeed, type SpecReviewState } from "../../shared/session-spec";
+import { blockSentence, branchName, draftFacts, draftState, farWords, history, leadDraft, needLine, openWords, pageRows, rowName, SPEC_ROWS, specPage, workChip } from "./session-spec";
 
-const draft = (over: Partial<SpecDraftStatus> = {}): SpecDraftStatus => ({ draft: "update", change: "rewritten", status: "pending", landing: "unknown", check: "never", ...over });
+const draft = (over: Partial<SpecDraftStatus> = {}): SpecDraftStatus => ({ draft: "update", change: "rewritten", status: "pending", landing: "unknown", check: "never", review: "never", ...over });
 let made = 0;
 const row = (...drafts: Partial<SpecDraftStatus>[]): SessionSpecRow => ({ key: `r${++made}`, id: `§app.cart/r${made}`, title: "Save", drafts: drafts.map(draft) });
 const rows = (n: number, over: Partial<SpecDraftStatus> = {}) => Array.from({ length: n }, () => row(over));
 const group = (key: string, list: SessionSpecRow[], over: Partial<SessionSpecGroup> = {}): SessionSpecGroup => ({ projectKey: "p", project: "Shop", key, worktree: key, branch: `feat/${key}`, rows: list, ...over });
 
-const checked = { check: "current", outcome: "updated" } as const, landed = { landing: "landed" } as const;
-const decision = { check: "current", outcome: "disagreement" } as const, gone = { status: "unavailable", check: "unreadable" } as const;
+const checked = { review: "matches" } as const, landed = { landing: "landed" } as const;
+const decision = { review: "differs", open: { n: 1, asks: true, far: "found" } } as const, gone = { status: "unavailable" } as const;
 
-test("a row's state: a standing decision first, then the landing, then the check; nothing unread reads as finished", () => {
-  const checks = ["never", "words", "code", "unreadable", "unknown", "current"] as const;
+test("a row's first fact: the first that holds of the table, whatever is open beside it; nothing unread reads as finished", () => {
+  const reviews: SpecReviewState[] = ["never", "words", "code", "review-unreadable", "code-unreadable", "matches", "differs", "unchecked"];
   const changes: (SpecChange | undefined)[] = ["added", "removed", "rewritten", "details", "reverted", "unknown", undefined];
-  for (const check of checks) for (const outcome of ["unchanged", "updated", "stale", "disagreement"] as const)
-    for (const landing of ["landed", "unknown", "unreadable"] as const) for (const status of ["pending", "conflict", "current", "unavailable"] as const)
-      for (const change of changes) {
-        const d = draft({ check, landing, status, change, ...(check === "current" && { outcome }) });
-        const { label } = draftState(d), asks = check === "current" && (outcome === "stale" || outcome === "disagreement");
-        const said = JSON.stringify(d);
-        assert.equal(label === "Decision needed", asks, said);
-        assert.equal(label === "Landed", !asks && landing === "landed", said);
-        assert.equal(label === "Checked", check === "current" && !asks && landing !== "landed" && status !== "unavailable", said);
-        assert.equal(label === "Draft unavailable", !asks && landing !== "landed" && status === "unavailable", said);
-        // A closed row never calls a landed promise a draft.
-        if (landing === "landed") assert.doesNotMatch(`${label} ${draftState(d).note ?? ""}`, /draft/i, said);
-      }
-  assert.deepEqual(checks.map(check => draftState(draft({ check, outcome: "updated" })).label),
-    ["Needs checking", "Words changed since its check", "Code changed since its check", "Couldn't read its code", "Needs checking", "Checked"]);
+  const said = { never: "Needs checking", words: "Words changed since its check", code: "Code changed since its check", "review-unreadable": "Couldn't read its review", "code-unreadable": "Couldn't read its code", matches: "Matches", differs: "Differs", unchecked: "Couldn't check" };
+  for (const review of reviews) for (const open of [undefined, decision.open, { n: 2, far: "left" } as const]) for (const landing of ["landed", "unknown", "unreadable"] as const)
+    for (const status of ["pending", "conflict", "current", "unavailable"] as const) for (const change of changes) {
+      const d = draft({ review, landing, status, change, open }), { label, note } = draftState(d);
+      const expected = landing === "landed" ? "Landed" : status === "unavailable" ? "Draft unavailable" : change === "reverted" && review === "never" ? "" : said[review];
+      assert.equal(label, expected, JSON.stringify(d));
+      // A closed row never calls a landed promise a draft.
+      if (landing === "landed") assert.doesNotMatch(`${label} ${note ?? ""}`, /draft/i);
+    }
+  assert.equal(draftState(draft({ review: "differs", settled: true })).label, "Differs · settled since");
+  assert.equal(draftState(draft({ review: "differs", settled: true, ...landed })).label, "Landed");
+  assert.equal(draftState({ ...draft(), review: undefined }).label, "Needs checking", "no word on it is no review");
 });
 
-test("a disagreement or stale wording that is only an optional difference is checked everywhere a row's state is read; without that fact it still asks", () => {
-  const outcomes = ["disagreement", "stale", "updated"] as const, works = [{ key: "w", draft: "update", source: "files", agreed: { state: "ok", lines: 1, replaced: 0 }, firstWording: { state: "none" }, division: { state: "none" }, reports: [], check: { state: "none" } }] satisfies SessionSpecGroup["works"];
-  for (const optional of [true, undefined]) for (const outcome of outcomes) for (const isLanded of [true, false]) for (const listed of [true, false]) {
-    const it = row({ check: "current", outcome, ...(optional && { optional }), ...(isLanded && landed) }), said = JSON.stringify([it.drafts[0], listed]);
-    const asks = outcome !== "updated" && !optional, state = draftState(it.drafts[0]!);
-    const label = asks ? "Decision needed" : isLanded ? "Landed" : "Checked";
-    assert.deepEqual([state.label, state.tone], [label, asks ? "warn" : "ok"], said);
-    assert.equal(rowName(it), `Save, ${it.id}, Changed, ${label}`, said);
-    assert.equal(draftFacts(it.drafts[0]!)[0], asks ? "Decision needed" : "Checked", said);
-    // The counts, the filter and the order, among rows of every other kind.
-    const open = row({}), list = [row({ status: "conflict" }), open, it, ...rows(23)], block = specPage([group("a", list, listed ? { works } : {})]).blocks.get("a")!;
-    assert.equal(blockSentence([it, open]), isLanded && !asks ? "1 of 2 promises landed. The other isn't checked yet." : `2 promises changed, ${asks ? "none checked yet. 1 needs a decision." : "1 checked."}`, said);
-    assert.equal(block.rows.indexOf(it), asks ? 0 : 25, said);
-    assert.equal(pageRows(block.rows, "all", SPEC_ROWS).filters.some(f => f.key === "decision"), asks, said);
-    const drafts = [draft({ draft: "other" }), it.drafts[0]!];
-    assert.equal(leadDraft({ drafts }), drafts[asks ? 1 : 0], said);
-  }
-  // Out of date again, it needs checking like any other.
-  assert.equal(draftState(draft({ check: "code", optional: true })).label, "Code changed since its check");
+test("a row's second fact: a decision, else how far the one that has got least far is; nothing with none open", () => {
+  const says = (open: SpecDraftStatus["open"]) => openWords(open)?.label;
+  assert.equal(says(undefined), undefined);
+  assert.equal(says({ n: 3, asks: true, far: "found" }), "Decision needed");
+  assert.deepEqual(SPEC_LEAST_FAR.map(far => says({ n: 1, far, round: 2, worker: "List builder" })), [
+    "Dropped", "1 difference open", "1 difference open", "Left open", "Reviewed again: it still differs · round 2", "Answered, waiting for your go-ahead", "To be changed", "Being changed · List builder",
+    "Changed, not reviewed again yet", "Accepted, not on the promise yet", "Open, details not on this computer"]);
+  assert.equal(says({ n: 2, far: "asked" }), "2 differences open, the least far: Not answered");
+  assert.equal(says({ n: 2, far: "changing" }), "2 differences open, the least far: Being changed", "a name that can't be told is left out");
+  assert.deepEqual((["settled-accepted", "settled-changed", "settled-before", "not-known"] as const).map(s => farWords(s)),
+    ["Accepted. On the promise's record.", "Changed and reviewed again", "Fixed before you were asked", "It isn't known whether this was applied."]);
+  // Side by side, to a reader too: neither stands for the other.
+  const heard = (over: Partial<SpecDraftStatus>) => rowName(row(over)).split(", ").slice(3).join(", ");
+  assert.deepEqual([heard({ open: { n: 1, far: "found" } }), heard({ ...checked, open: { n: 1, far: "found" } }), heard({ ...checked, open: { n: 1, far: "left" } }), heard({ ...landed, open: { n: 1, far: "left" } }), heard(decision)],
+    ["Needs checking, 1 difference open", "Matches, 1 difference open", "Matches, Left open", "Landed, Left open", "Differs, Decision needed"]);
 });
 
 test("rows go by what needs most, in recorded order within one rank, and a row with several drafts stands with its neediest", () => {
-  const list = [row(landed), row(checked), row({ check: "code" }), row({ status: "conflict", ...checked }), row(decision), row({ check: "never" }), row(landed, decision)];
+  const open = (far: (typeof SPEC_LEAST_FAR)[number]) => ({ ...checked, open: { n: 1, far } });
+  const list = [row({ change: "reverted" }), row(landed), row(checked), row({ review: "differs", settled: true }), row({ review: "code" }), row({ review: "code-unreadable" }), row({ review: "unchecked" }), row({ ...landed, open: { n: 1, far: "left" } }),
+    row(open("changed")), row(open("asked")), row({ status: "conflict", ...checked }), row({ nobody: true }), row(decision), row({ review: "never" }), row(landed, decision), row({ nobody: true, ...landed })];
   const block = specPage([group("a", list)]).blocks.get("a")!;
-  assert.deepEqual(block.rows.map(r => list.indexOf(r)), [4, 6, 3, 2, 5, 1, 0]);
-  assert.equal(leadDraft(list[6]!), list[6]!.drafts[1]);
-  assert.match(rowName(list[3]!), /^Save, §app\.cart\/r\d+, Changed, Checked, Draft conflict$/);
+  assert.deepEqual(block.rows.map(r => list.indexOf(r)), [12, 14, 11, 15, 10, 9, 7, 8, 6, 4, 5, 13, 3, 2, 1, 0]);
+  assert.equal(leadDraft(list[14]!), list[14]!.drafts[1]);
+  assert.match(rowName(list[10]!), /^Save, §app\.cart\/r\d+, Changed, Matches, Draft conflict$/);
 });
 
 test("the block's sentence", () => {
@@ -82,8 +77,11 @@ test("the block's sentence", () => {
   says("1 promise changed and landed.", rows(1, landed));
   says("3 promises changed, none checked yet. 1 needs a decision.", rows(2), rows(1, decision));
   says("No wording changed. 2 promises checked. 2 need a decision.", rows(2, { ...checked, change: undefined }), rows(2, { ...decision, change: undefined }));
-  says("No wording changed, and no check is current.", rows(2, { change: undefined, check: "code" }));
+  says("No wording changed, and no check is current.", rows(2, { change: undefined, review: "code" }));
   says("No wording changed.", rows(2, { change: "reverted" }));
+  // A review that differs or couldn't check isn't a promise that was found in order.
+  says("4 promises changed, 1 checked.", rows(1, checked), rows(1, { review: "differs", settled: true }), rows(1, { review: "unchecked" }), rows(1, { ...landed, landing: "unknown" }));
+  says("2 promises changed, 1 checked. 1 couldn't be read.", rows(1, checked), rows(1, { review: "review-unreadable" }));
 });
 
 test("25 rows show whole; one more brings pages and only the filters that have rows, and a filter whose rows went reads as All", () => {
@@ -91,7 +89,7 @@ test("25 rows show whole; one more brings pages and only the filters that have r
   assert.deepEqual([pageRows(few, "added", SPEC_ROWS).filters, pageRows(few, "added", SPEC_ROWS).shown.length, pageRows(few, "all", SPEC_ROWS).next], [[], SPEC_ROWS, 0]);
   const many = [...rows(30), ...rows(2, { change: "removed", ...decision }), ...rows(2, { change: "details" })];
   const page = pageRows(many, "all", SPEC_ROWS);
-  assert.deepEqual(page.filters.map(f => [f.key, f.count]), [["all", 34], ["decision", 2], ["rewritten", 30], ["removed", 2]]);
+  assert.deepEqual(page.filters.map(f => [f.key, f.count]), [["all", 34], ["decision", 2], ["differs", 2], ["rewritten", 30], ["removed", 2]]);
   assert.deepEqual([page.shown.length, page.next], [25, 9]);
   assert.deepEqual([pageRows(many, "rewritten", 25).next, pageRows(many, "rewritten", 50).next], [5, 0]);
   assert.equal(pageRows(many, "added", 25).filter, "all");
@@ -118,7 +116,7 @@ test("a block is named by its branch, and has a chip only from the chat's one ro
 test("a branch the queue landed says Landed, also once the queue has dropped its entry; one merged by hand keeps Merged", () => {
   const base = { path: "/w/shop", branch: "feat/shop", status: "merged", merge: { target: "main", sha: "9c41e07b2", how: "detected", at: 5 }, how: "created", exists: true, hasAgentDir: false, runningWorkers: 0 };
   const entry = { state: "landed", commit: "3f2a9c1", landed: { sha: "9c41e07b2", at: "2026-12-14T18:12:00.000Z" }, notes: [] };
-  const chip = (over: object, landing: "landed" | "none") => workChip(group("shop", [{ key: "a", id: "§a/b", drafts: [{ draft: "d", status: "landed", landing, check: "never" } as never] }]), [{ ...base, ...over } as unknown as SessionWorktreeInfo]);
+  const chip = (over: object, landing: "landed" | "none") => workChip(group("shop", [{ key: "a", id: "§a/b", drafts: [{ draft: "d", status: "landed", landing, review: "never" } as never] }]), [{ ...base, ...over } as unknown as SessionWorktreeInfo]);
   assert.deepEqual([chip({ queue: entry }, "landed"), chip({}, "landed"), chip({}, "none")].map(c => [c?.key, c?.label]), [["landed", "Landed"], ["landed", "Landed"], ["merged", "Merged"]]);
 });
 
@@ -131,38 +129,35 @@ test("a removed worktree's block has no chip that only says so again, and keeps 
   assert.equal(says("unmerged", {}), "Removed");
 });
 
-test("the history says each text once, ticks only a review that stands and warns on every one that asks for a decision", () => {
+test("the history says each text once, each review its result and never that it asked; a tick only for the newest that matches", () => {
   const actor = "Chat", text = "## §app.cart/total — Total\n\nThe total is the sum of the items in the cart, tax included.";
   const body = "The total is the sum of the items in the cart, tax included.";
+  const review = { actor, kind: "review" as const, draft: "update" };
   const detail = { read: "ok" as const, drafts: [{ ...draft(checked), before: text, after: `${text} Always.`, reason: "Tax was left out." }], events: [
     { actor, kind: "read" as const, wording: text },
     { actor, kind: "read" as const, wording: "Another passage." }, { actor, kind: "read" as const, wording: "Another  passage." },
     { actor, kind: "change" as const, draft: "update", change: "rewritten" as const },
     { actor, kind: "intent" as const, draft: "update", reason: "Tax was left out." },
-    { actor, kind: "review" as const, draft: "update", outcome: "stale" as const, reason: "Words lag." },
-    { actor, kind: "review" as const, draft: "update", outcome: "updated" as const, reason: "Fits." },
+    { ...review, older: "stale" as const, reason: "Words lag." }, { ...review, older: "disagreement" as const }, { ...review, older: "unchanged" as const }, { ...review, older: "updated" as const },
+    { ...review, verdict: "differs" as const }, { ...review, verdict: "unchecked" as const }, { ...review, verdict: "matches" as const, counts: false as const },
+    { ...review, verdict: "matches" as const, reason: "Fits." },
   ] };
-  const lines = history(detail, { id: "§app.cart/total", title: "Total" });
+  const row = { id: "§app.cart/total", title: "Total" }, lines = history(detail, row);
   assert.deepEqual(lines.map(l => [l.label, l.mark, l.wording ?? l.reason ?? ""]), [
-    ["Read · requested", "none", ""], ["Read · requested", "none", "Another passage."], ["Read · requested", "none", ""],
-    ["Changed", "none", ""], ["Stale wording, decision needed", "warn", "Words lag."], ["Reviewed update", "check", "Fits."],
+    ["Read · requested", "none", ""], ["Read · requested", "none", "Another passage."], ["Read · requested", "none", ""], ["Changed", "none", ""],
+    ["Words out of date", "none", "Words lag."], ["What was built differs", "none", ""], ["No wording change needed", "none", ""], ["Reviewed update", "none", ""],
+    ["Differs", "none", ""], ["Couldn't check", "none", ""], ["Matches · doesn't count for the done mark", "none", ""], ["Matches", "check", "Fits."],
   ]);
   assert.ok(!JSON.stringify(lines.map(l => l.wording)).includes(body));
-  const outdated = history({ ...detail, drafts: [{ ...detail.drafts[0]!, check: "code", outcome: undefined }] }, { id: "§app.cart/total", title: "Total" });
-  assert.equal(outdated.at(-1)?.mark, "none");
+  assert.equal(history({ ...detail, drafts: [{ ...detail.drafts[0]!, review: "code" }] }, row).at(-1)?.mark, "none");
+  assert.doesNotMatch(JSON.stringify(lines.map(l => l.label)), /decision/i);
 });
 
-test("in the history a review that found only an optional difference says no decision is needed, and has neither mark", () => {
-  const review = (outcome: "disagreement" | "stale" | "updated", optional = false) => ({ actor: "Chat", kind: "review" as const, draft: "update", outcome, ...(optional && { optional: true as const }) });
-  const says = (check: SpecDraftStatus["check"], ...events: ReturnType<typeof review>[]) => history({ read: "ok", events, drafts: [draft({ check })] }, { id: "§a/b" }).map(l => [l.label, l.mark]);
-  const old = ["Implementation differs, decision needed", "warn"], open = ["Implementation differs", "none"];
-  for (const check of ["current", "code"] as const) {
-    assert.deepEqual(says(check, review("disagreement", true)), [open]);
-    assert.deepEqual(says(check, review("disagreement")), [old]);
-    assert.deepEqual(says(check, review("disagreement"), review("disagreement", true)), [old, open], "an older one without the fact keeps its words");
-    assert.deepEqual(says(check, review("stale"), review("stale", true)), [["Stale wording, decision needed", "warn"], ["Stale wording", "none"]]);
-  }
-  assert.deepEqual(says("current", review("disagreement", true), review("updated")), [open, ["Reviewed update", "check"]]);
+test("why a promise needs you: a line for each reason", () => {
+  const says = (over: Partial<SpecNeed>) => needLine({ key: "n", kind: "stale", ...over });
+  const stale = "The promise's words are out of date.", built = "What was built differs from the promise.", dropped = "The chat dropped the question about it.";
+  assert.deepEqual([says({}), says({ kind: "disagreement" }), says({ both: true }), says({ dropped: true }), says({ kind: "disagreement", dropped: true })],
+    [stale, built, `${stale}\n${built}`, `${stale}\n${dropped}`, `${built}\n${dropped}`]);
 });
 
 test("an opened row's only draft doesn't repeat its head; one of several says all of its own", () => {
@@ -171,6 +166,7 @@ test("an opened row's only draft doesn't repeat its head; one of several says al
   assert.deepEqual(says({}, true), ["Draft · pending", "No landing on record"]);
   assert.deepEqual(says({ status: "conflict", ...checked, landing: "unreadable" }, true), ["Landing history not read"]);
   // Landed says nothing of the check, so the opened row does.
-  assert.deepEqual(says({ ...landed, check: "code" }, true), ["Code changed since its check", "Draft · pending"]);
+  assert.deepEqual(says({ ...landed, review: "code" }, true), ["Code changed since its check", "Draft · pending"]);
+  assert.deepEqual(says({ ...landed, review: "differs", settled: true }, true), ["Differs · settled since", "Draft · pending"]);
   assert.deepEqual(says({ draft: undefined, change: undefined, ...checked }, true), []);
 });

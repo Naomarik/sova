@@ -1227,6 +1227,8 @@ function agreedReplies(dir) {
     severity: "warn", code: "agreed-typed-before-shown", id: x.line, source: x.id,
     message: `${x.line} (${x.id}): typed before this was shown (typed ${x.typedAt}, ${x.what} shown ${x.shownAt})`,
   })));
+  for (const l of a.lines) if (l.loose && !l.replaced) findings.push({ severity: "warn", code: "agreed-quote-unpaired", id: l.id,
+    message: `${l.id}: its quote marks don't pair up on one line, so the list may be read wrongly here. Write ${l.id} on one line, with each quote closed.` });
   const one = sections.length === 1, lines = sections.flatMap((s) => s.lines);
   const readable = sections.filter((s) => s.chatState === "found");
   const chatState = one ? sections[0].chatState : readable.length ? "found" : sections.some((s) => s.chatState === "unreadable") ? "unreadable" : "not-found";

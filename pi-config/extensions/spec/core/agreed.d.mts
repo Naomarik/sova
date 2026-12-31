@@ -13,6 +13,8 @@ export interface AgreedLine {
   sources: string[];
   /** The chat named by the header above the line, or null before any header. */
   chat: string | null;
+  /** Its quote marks don't pair up on one row, so where the line ends is a guess: `reworded` names it. */
+  loose?: true;
 }
 export interface AgreedSection {
   /** The chat named by the section's header, or null for lines before any header. */

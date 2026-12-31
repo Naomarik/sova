@@ -135,6 +135,24 @@ test("a mark that opens no quote, or one never closed, hides no line below it", 
   }
 });
 
+test("a line whose quote marks don't pair up on one row is told, so the chat can write it on one", () => {
+  const loose = (...rows) => parseAgreed(headed(CHAT1, ...rows)).lines.filter((l) => l.loose).map((l) => l.id);
+  const next = '- A5. You said (90ab12cd): "y".', one = "- A1. You said (ab12cd34): ";
+  for (const rows of [
+    [`${one}"the 5" pipe`, 'Needs you: x".'], [`${one}"the 5" pipe`, "  in the hall\"."], [`${one}"the 5" pipe`, '- A2. not a line".'], [`${one}"never closed`, "  and more."],
+    [`${one}"never closed`, "Needs you: x."], [`${one}“the pipe`, "and more."], [`${one}it says "press.`, '- A2. You said (bbbb2222): plain, 5" wide.'],
+  ]) assert.deepEqual(loose(...rows, next), ["A1"], rows.join("|"));
+  for (const rows of [
+    [`${one}the 5" pipe.`], [`${one}"never closed`], [`${one}"paired`, 'and wrapped".'], [`${one}"paired, `, "", 'Needs you: x".'], [`${one}"x", as in`, "```", 'the 5" pipe', "```"],
+    [`${one}"x".`, "", 'Left to us: the 5" pipe.'], [`${one}"he said "hide it" to`, 'me".'],
+  ]) assert.deepEqual(loose(...rows, next), [], rows.join("|"));
+  const root = project();
+  put(root, `${DIR}/agreed.md`, headed(CHAT1, `${one}"the 5" pipe`, 'Needs you: x".', '- ~~A2. You said (ab12cd34): "never closed', "  old~~ (replaced by A5)", next));
+  const told = run(root, "reworded", "feat").findings.filter((f) => f.code === "agreed-quote-unpaired");
+  assert.deepEqual(told.map((f) => [f.severity, f.id, f.message]), [["warn", "A1", "A1: its quote marks don't pair up on one line, so the list may be read wrongly here. Write A1 on one line, with each quote closed."]]);
+  assert.match(plain(root, {}, "reworded", "feat"), /warn agreed-quote-unpaired: A1: its quote marks/);
+});
+
 test("a code block is text to read: never a header, a line or something that needs you", () => {
   for (const pad of ["", "  "]) for (const f of ["```", "~~~"]) {
     const block = [`${pad}${f}md`, `${pad}Needs you: an example`, `${pad}- A7. You said (ffffffff): an example`, `${pad}Replies are message ids in chat ${CHAT2}.`, "", `${pad}Left to us`, `${pad}${f}`];

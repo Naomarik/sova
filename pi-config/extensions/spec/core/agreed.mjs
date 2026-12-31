@@ -35,6 +35,8 @@ const utf8 = (buf) => { try { const t = new TextDecoder("utf-8", { fatal: true, 
 
 // ---------------------------------------------------------------- the agreed list
 const ITEM = /^ {0,3}(?:[-*+]|[0-9]+[.)])[ \t]+(?:~~|\*\*|__)*(A[0-9]+)(?![0-9A-Za-z])/;
+// The same with a citation: a whole decision, as a list has it.
+const CITED_ITEM = new RegExp(`${ITEM.source}[^\\p{L}\\p{N}]*you (?:said|accepted)[^\\p{L}\\p{N}]*\\([\\s\`]*[0-9a-f]{6}`, "iu");
 // What ends a line's wrapped text without a blank line before it.
 const ENDS = /^(?: ?(?:[-*+]|[0-9]+[.)])[ \t]|#{1,6}\s|(?:left to us|needs you)\b|added \d{4}-)/i;
 // A message id as pi writes it (hex, a prefix of 6 or more, or a whole uuid).
@@ -71,17 +73,19 @@ function turns(l, at) {
  * The list's rows with what isn't the list's own told apart: `inert[i]`, row i starts inside a quote or a code block, so
  * nothing in it is structure; `plain[i]`, the row with quoted words and code blanked. Marks pair as brackets do, each closing
  * one with the nearest open one of its kind, so a quote may hold another, and one that is never closed pairs with nothing and
- * hides nothing. No quote runs past a header line.
+ * hides nothing. No quote runs past a header line. `alone`: the marks that pair with nothing, {row, opens}.
  */
 function readRows(rows) {
   const code = codeOf(rows), inert = [...code].map((c) => c === 2), plain = rows.map((l, i) => (code[i] ? "" : l));
   const header = rows.map((l, i) => (code[i] ? null : HEADER.exec(l)?.[2] ?? null));
   let open = [];
+  const alone = [], leave = () => { for (const o of open) alone.push({ row: o.row, opens: true }); open = []; };
   const blank = (i, from, to) => { plain[i] = plain[i].slice(0, from) + '"'.repeat(Math.max(0, to - from)) + plain[i].slice(to); };
   const close = (kind, row, at) => {
     const k = open.findLastIndex((o) => o.kind === kind);
-    if (k < 0) return;
+    if (k < 0) { alone.push({ row, opens: false }); return; }
     const { row: r, at: a } = open[k];
+    for (const o of open.slice(k + 1)) alone.push({ row: o.row, opens: true });
     open.length = k;
     for (let i = r; i <= row; i++) {
       if (i > r) inert[i] = true;
@@ -89,7 +93,7 @@ function readRows(rows) {
     }
   };
   rows.forEach((l, i) => {
-    if (header[i]) { open = []; return; }
+    if (header[i]) { leave(); return; }
     const end = code[i] === 2 ? FENCE_END.exec(l) : null;
     if (code[i] && !end) return;
     // Inline code and an escaped mark hold no quote's end.
@@ -104,7 +108,8 @@ function readRows(rows) {
       }
     }
   });
-  return { inert, plain, header };
+  leave();
+  return { inert, plain, header, alone };
 }
 
 /** The ids cited: groups in parentheses that open with ids. `plain`: the line with the user's quoted words blanked. */
@@ -138,11 +143,12 @@ const bodyOf = (text) => text.replace(HEAD_WORDS, (_, before, a, b) => (before.m
  * each header (a header with no lines is a section of its own; lines before any header have chat null).
  * `blocks` is the whole file in its order, every line that isn't blank in exactly one of them. Quotes and code blocks are told
  * apart first (readRows): a line inside one goes with the words around it, whatever it opens with. Only a header line copied
- * whole into a quote is still taken for one.
+ * whole into a quote is still taken for one. `loose` on a line: its quote marks don't pair up on one row, so where it ends is a
+ * guess (one mark alone and the text wraps, or two marks alone took in the decision below).
  */
 export function parseAgreed(text) {
   const all = typeof text === "string" ? text.split(/\r?\n/) : [], found = [], sections = [];
-  const { inert, plain, header } = readRows(all), parts = [];
+  const { inert, plain, header, alone } = readRows(all), parts = [];
   let open = null, blanks = 0, chat = null, firstChat = null, sec = null, part = null;
   // A line outside the numbered ones: it opens a part, or goes on with the one above it.
   const beside = (l) => {
@@ -162,6 +168,7 @@ export function parseAgreed(text) {
     }
     const within = open ?? part;
     if (inert[at] && within && l.trim()) {
+      if (open && CITED_ITEM.test(l) && plain[at] !== "") open.loose = true;
       within.rows.push(...new Array(blanks).fill(""), l);
       open?.plain.push(plain[at]);
       blanks = 0;
@@ -171,7 +178,7 @@ export function parseAgreed(text) {
     if (m && (!open || indent <= open.indent + 1)) {
       if (!sec) { sec = { chat: null, items: [] }; sections.push(sec); }
       const index = found.length;
-      found.push(open = { id: m[1], indent, rows: [l], plain: [plain[at]], chat });
+      found.push(open = { id: m[1], indent, rows: [l], plain: [plain[at]], chat, at });
       sec.items.push(index);
       parts.push({ kind: "line", index }); part = null;
       blanks = 0;
@@ -185,9 +192,17 @@ export function parseAgreed(text) {
     open.plain.push(plain[at]);
     blanks = 0;
   });
-  const lines = found.map(({ id, rows, plain, chat }) => {
+  for (const { row, opens } of alone) {
+    let k = found.findLastIndex((f) => f.at <= row);
+    // A row that only looks like a decision (it cites nothing) may be the rest of the quote above it.
+    if (k > 0 && !opens && found[k].at === row && !CITED_ITEM.test(all[row])) k--;
+    const f = found[k], next = f && all[f.at + 1];
+    if (!f || all.slice(f.at, row).some((l) => !l.trim())) continue;
+    if (row > f.at || f.rows.length > 1 || (next?.trim() && !ITEM.test(next) && !header[f.at + 1])) f.loose = true;
+  }
+  const lines = found.map(({ id, rows, plain, chat, loose }) => {
     const t = rows.join("\n"), kind = /^\s*(?:[0-9]+[.)])?\W*A[0-9]+[\W_]*you (said|accepted)\b/i.exec(t)?.[1].toLowerCase() ?? null;
-    return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(plain.join("\n")), chat };
+    return { id, kind, text: t, replaced: struckWhole(t), sources: sourcesOf(plain.join("\n")), chat, ...(loose ? { loose } : {}) };
   });
   const blocks = parts.map(({ kind, index, rows, chat }) => {
     if (kind === "line") return { kind, line: lines[index], text: lines[index].text };

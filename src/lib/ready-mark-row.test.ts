@@ -50,7 +50,15 @@ test("a marked, ready row: Ready to land, the chat's mark, what it didn't check,
   assert.ok(text.indexOf("Chat: marked") < text.indexOf("Code:") && text.indexOf("Code:") < text.indexOf("Its chat has"), text);
 });
 
-test("a mark that says it was checked: its line whole, with no Not checked before it", () => {
+test("a mark whose work was reviewed: Sova's own counts between the mark and what wasn't checked; none without a review", () => {
+  const marked = (mark: object) => draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: "the Safari layout", ...mark } }) }));
+  const text = marked({ reviewed: { matches: 36, differs: 4, unchecked: 2, open: 4 } });
+  assert.match(text, /marked done at c0ffee1\nReviewed: 36 match, 4 differ, 2 couldn't be checked\. 4 differences are open\.\nNot checked: the Safari layout\n/);
+  assert.match(text, /^.*Ready to land/m, "a difference left open holds nothing");
+  assert.doesNotMatch(marked({}), /Reviewed/);
+});
+
+test("an older mark that says it was checked: its line whole, with no Not checked before it", () => {
   const text = draw(tree({ readiness: reading({ landing: { state: "ready", commit: SHA }, mark: { commit: SHA, at: 1, unchecked: checkedMarkLine(1) } }) }));
   assert.ok(text.split("\n").includes(checkedLine(checkedMarkLine(1))!), text);
   assert.doesNotMatch(text, /Not checked/);

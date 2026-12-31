@@ -19,3 +19,15 @@ export function checkedLine(said: string): string | undefined {
   const line = said.trim();
   return line.startsWith("checked;") ? `C${line.slice(1)}` : undefined;
 }
+
+/** Sova's own counts of the review a done mark needed: promises, and the differences still open. */
+export interface ReviewedCounts { matches: number; differs: number; unchecked: number; open: number }
+/** "Reviewed: 36 match, 4 differ, 2 couldn't be checked.": what isn't 0. The mark's answer, a branch's row and the Spec tab
+ * say it with these words. */
+export function reviewedWords({ matches, differs, unchecked }: Omit<ReviewedCounts, "open">): string {
+  const all = matches && !differs && !unchecked;
+  const parts = [matches && `${matches} ${matches === 1 ? "matches" : "match"}`, differs && `${differs} ${differs === 1 ? "differs" : "differ"}`, unchecked && `${unchecked} couldn't be checked`].filter(Boolean);
+  return all ? (matches === 1 ? "Reviewed: it matches." : `Reviewed: all ${matches} match.`) : parts.length ? `Reviewed: ${parts.join(", ")}.` : "Reviewed.";
+}
+/** The same with the open differences: "… 4 differences are open." */
+export const reviewedLine = (c: ReviewedCounts): string => [reviewedWords(c), c.open > 0 && `${c.open} ${c.open === 1 ? "difference is" : "differences are"} open.`].filter(Boolean).join(" ");

@@ -1,7 +1,7 @@
 // A branch's done mark as its rows say it (§chat.worktrees/ready-to-land): the chat's say-so apart from the code's
 // facts. The Worktrees window, the session pane, the composer control's count and the Merge Queue tab read these
 // lines. Pure: no Solid, no DOM.
-import { checkedLine } from "../../shared/mark-line";
+import { checkedLine, reviewedLine } from "../../shared/mark-line";
 import type { WorktreeReadiness } from "../../shared/protocol";
 import { type BranchCaution, cautionLineWords } from "../../shared/ready-asks";
 
@@ -55,8 +55,8 @@ export const NOT_MARKED = "its chat hasn't marked it done";
 /** "Chat: marked done at abc1234" or "Chat: not marked done". */
 export const chatLine = (r: Pick<MarkReading, "mark">): string => (r.mark ? `Chat: marked done at ${short(r.mark.commit)}` : "Chat: not marked done");
 
-/** "Not checked: the Safari layout": what the chat said it didn't check; "Checked; 2 differences not settled" when its
-    line says it was checked. None when it said nothing, or isn't marked. */
+/** "Not checked: the Safari layout": what the chat said it didn't check. An older mark's "checked; …" line is shown as it
+    was written; nothing is counted from it. None when it said nothing, or isn't marked. */
 export function uncheckedLine(r: Pick<MarkReading, "mark">): string | undefined {
   const u = r.mark?.unchecked?.trim();
   return u ? (checkedLine(u) ?? `Not checked: ${u}`) : undefined;
@@ -107,6 +107,8 @@ export function chatActivityNote(a: ChatActivity | undefined): string | undefine
 /** A row's mark lines, in reading order. */
 export interface MarkLines {
   chat: string;
+  /** Sova's own counts of the review the mark needed. */
+  reviewed?: string;
   unchecked?: string;
   code: string;
   /** Not Ready: the one reason; marked but held: what holds it ("2 uncommitted files."). */
@@ -122,9 +124,9 @@ export interface MarkLines {
 }
 
 export function markLines(r: MarkReading, ahead: number | undefined): MarkLines {
-  const unchecked = uncheckedLine(r);
+  const unchecked = uncheckedLine(r), reviewed = r.mark?.reviewed;
   const notReady = notReadyLine(r);
   const note = chatActivityNote(r.chat);
   const cautions = cautionsOf(r);
-  return { chat: chatLine(r), ...(unchecked ? { unchecked } : {}), code: codeLine(r, ahead), ...(notReady ? { notReady } : {}), ...(cautions.length ? { cautions } : {}), ...(note ? { note } : {}) };
+  return { chat: chatLine(r), ...(reviewed ? { reviewed: reviewedLine(reviewed) } : {}), ...(unchecked ? { unchecked } : {}), code: codeLine(r, ahead), ...(notReady ? { notReady } : {}), ...(cautions.length ? { cautions } : {}), ...(note ? { note } : {}) };
 }

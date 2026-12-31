@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorktreeReadiness } from "../../shared/protocol";
 import { type BranchCaution, cautionLineWords, cautionsForLand } from "../../shared/ready-asks";
-import { checkedMarkLine, checkedLine } from "../../shared/mark-line";
+import { checkedMarkLine, checkedLine, reviewedLine } from "../../shared/mark-line";
 import { cautionsOf, cautionsTitle, chatActivityNote, chatLine, checksWords, codeLine, heldOf, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
 import { controlWords, queueRow, readyParts, readyRowLines, rowButtons, type QueueRowInput } from "./merge-queue";
 
@@ -55,6 +55,17 @@ test("one reason when not Ready: the server's first, then a code fact, then the 
   assert.equal(notReadyLine({ state: "in-progress", why: "conflicts with master: 2 files" }), "Not ready: its chat hasn't marked it done");
   // A clean state's why ("checks passed") is no blocker.
   assert.equal(notReadyLine({ state: "ready", why: "checks passed", mark }), undefined);
+});
+
+test("a review's counts: what isn't 0, and the open differences whatever the results", () => {
+  const says = (matches: number, differs: number, unchecked: number, open = 0) => reviewedLine({ matches, differs, unchecked, open });
+  assert.equal(says(36, 4, 2, 4), "Reviewed: 36 match, 4 differ, 2 couldn't be checked. 4 differences are open.");
+  assert.equal(says(6, 0, 0), "Reviewed: all 6 match.");
+  assert.equal(says(6, 0, 0, 1), "Reviewed: all 6 match. 1 difference is open.", "reworded to what was built, and still open");
+  assert.equal(says(1, 0, 0), "Reviewed: it matches.");
+  assert.equal(says(1, 1, 1, 1), "Reviewed: 1 matches, 1 differs, 1 couldn't be checked. 1 difference is open.");
+  assert.equal(says(0, 0, 3), "Reviewed: 3 couldn't be checked.");
+  assert.equal(says(0, 0, 0), "Reviewed.", "no promise: agreed lines and the journey alone");
 });
 
 test("the chat's other work is a quiet note, never a blocker", () => {

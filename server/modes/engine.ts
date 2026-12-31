@@ -536,16 +536,19 @@ export class ModeEngine {
     this.toldProjects = [...this.projectHead];
     this.projectGuides = [];
     this.toldWriter = this.head.includes("spec") ? this.writerInstruction() : undefined;
-    this.toldEndReview = this.head.includes("spec") ? this.endReviewNow() : undefined;
+    const endReview = this.endReviewNow();
+    if (this.head.includes("spec")) this.toldEndReview ??= endReview; // A reopened chat's own, when it was told one.
     if (this.headStyle === undefined || this.headEagerness === undefined) {
       const now = this.alignNow();
       this.headStyle ??= now.style;
       this.headEagerness ??= now.eagerness;
-      if (!this.workerRole && this.head.includes("align") && (this.headStyle !== "default" || this.headEagerness !== "eager")) {
+      const aligned = this.head.includes("align") && (this.headStyle !== "default" || this.headEagerness !== "eager");
+      const reviewOff = this.head.includes("spec") && !endReview;
+      if (!this.workerRole && (aligned || reviewOff)) {
         try {
-          this.port.recordHead({ v: 1, style: this.headStyle, ...(this.headEagerness === "careful" ? { eagerness: this.headEagerness } : {}) });
+          this.port.recordHead({ v: 1, style: this.headStyle, ...(this.headEagerness === "careful" ? { eagerness: this.headEagerness } : {}), ...(reviewOff ? { endReview: false } : {}) });
         } catch {
-          // Best-effort: without it, a reopen reads this head as Default, Eager.
+          // Best-effort: without it, a reopen reads this head as Default, Eager, End review on.
         }
       }
     }
@@ -578,7 +581,6 @@ export class ModeEngine {
     // The agreed-list paragraph is in the prompt or in a note of its own; either way a change is said once, in words
     // that replace what the chat heard before (its paragraph, or the hand-over's line).
     const saysEndReview = !worker && this.remoteTarget === undefined && this.active.minorModes.includes("spec");
-    if (saysEndReview && this.toldEndReview === undefined && head.includes("spec")) this.toldEndReview = endReview;
     const endReviewNote = saysEndReview && !note?.guides.includes("spec") && this.toldEndReview !== endReview ? buildEndReviewNote(endReview) : undefined;
     if (!note && !routeNote && !styleNote && !eagernessNote && !endReviewNote && !projectNote) return undefined;
     if (saysEndReview) this.toldEndReview = endReview;
@@ -1124,7 +1126,9 @@ export class ModeEngine {
     this.toldStyle = restoredHead.style?.told ?? this.headStyle;
     this.headEagerness = restoredHead.headEagerness;
     this.toldEagerness = restoredHead.eagerness?.told ?? this.headEagerness;
-    this.toldEndReview = restoredHead.endReview;
+    // No note told it: a prompt already sent with the spec block did (headStyle: one was sent); a note from before this was kept doesn't say.
+    const headTold = restoredHead.headStyle !== undefined && (this.head ?? this.active.minorModes).includes("spec");
+    this.toldEndReview = restoredHead.endReview ?? (headTold ? restoredHead.headEndReview ?? true : undefined);
     if (orchestrates(this.active.mode) && this.active.strict) this.applyStrictTools();
     else this.restoreTools();
     this.syncAlignTool();

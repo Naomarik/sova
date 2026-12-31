@@ -4,6 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import type { TSchema } from "typebox";
+import { Value } from "typebox/value";
 import { ALIGN_FILE_MAX_BYTES, readAlignFile } from "./align-file.ts";
 import { alignGuideText } from "./align-slim.ts";
 import { alignSpecAgreeText, readAlignArgs, registerAlignTool } from "./align-tool.ts";
@@ -519,7 +521,7 @@ test("an ordinary alignment hands over an answer given while it is implemented a
 
 /** The align tool in a chat with align on: each answer goes on the branch, as pi keeps it. */
 function toolChat(o: { spec?: boolean } = {}) {
-	let docs: AlignDocument[] = [], handed = 0, tool!: { execute(...args: unknown[]): Promise<{ content: { text: string }[]; details: AlignDetails }> };
+	let docs: AlignDocument[] = [], handed = 0, tool!: { parameters: TSchema; execute(...args: unknown[]): Promise<{ content: { text: string }[]; details: AlignDetails }> };
 	let branch: unknown[] = [];
 	registerAlignTool({ registerTool: (t: typeof tool) => void (tool = t), on: () => {} } as never, {
 		docs: () => docs, changed: (doc) => void (docs = [...docs.filter((d) => d.id !== doc.id), doc]), remoteTarget: () => undefined,
@@ -527,6 +529,7 @@ function toolChat(o: { spec?: boolean } = {}) {
 	});
 	return {
 		async call(...ops: unknown[]): Promise<string> {
+			assert.ok(Value.Check(tool.parameters, { ops }), `the schema takes ${JSON.stringify(ops)}`);
 			const { content, details } = await tool.execute("c", { ops }, undefined, undefined, { cwd: "/", sessionManager: { getBranch: () => branch } });
 			branch = [...branch, { type: "message", message: { role: "toolResult", toolName: ALIGN_TOOL, isError: false, content: content.map((c) => ({ type: "text", ...c })), details: JSON.parse(JSON.stringify(details)) } }];
 			return content[0]!.text;
@@ -571,6 +574,14 @@ test("a card of differences hands over its answers' records when they are acted 
 	c.rewind(at);
 	assert.deepEqual(says(await c.call(ANSWER("q1", "Another way"))), ["Another way"]);
 	assert.ok(at > before);
+});
+
+test("a fix step of an older card gets past the schema, so the chat reads where it is recorded now", async () => {
+	const c = toolChat();
+	await c.call(DIFF_CARD);
+	await c.call(ANSWER("q1", "Change it"), ANSWER("q2", "Keep it"));
+	for (const [step, where] of [["fixed", /as the result of that fix \(spec_review\)/], ["matches", /as a review \(spec_review\)/], ["differs", /for the second round, reopen this question/]] as const) await assert.rejects(c.call(FIX(step, "Ann")), where, step);
+	await assert.rejects(c.call(FIX("later")), /step must be sent/);
 });
 
 test("a go-ahead with some open hands over the answered ones' records, the rest theirs once they are answered; a drop that finishes the card does too", async () => {

@@ -193,7 +193,8 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		to: StringEnum(["implementing", "done", "open"] as const, {
 			description: 'status: "implementing" (no question open, except on a card of differences), "done" (finished and verified) or "open" (reopen).',
 		}),
-		step: StringEnum([ALIGN_FIX_STEP], { description: "fix, on a card of differences: the change this answer asks for went back to be made." }),
+		// A plain string: an older step has to reach the per-op check, which says where it is recorded now.
+		step: L(`fix, on a card of differences: "${ALIGN_FIX_STEP}", the change this answer asks for went back to be made.`),
 		worker: L("fix: who has it, by name."),
 		note: L("change_request: what was asked, in a few words."),
 	};

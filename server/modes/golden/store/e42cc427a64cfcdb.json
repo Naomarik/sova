@@ -222,6 +222,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -276,7 +280,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },
@@ -294,7 +298,7 @@
  },
  {
   "name": "align",
-  "description": "@392ac169802cf48e",
+  "description": "@8cc899b0f8e73106",
   "parameters": {
    "type": "object",
    "required": [
@@ -311,7 +315,7 @@
       "required": [
        "op"
       ],
-      "properties": "@4981ceb539bb30e7",
+      "properties": "@ef232c0fe3fdb29f",
       "additionalProperties": false
      },
      "minItems": 1
@@ -321,66 +325,67 @@
   }
  },
  {
-  "name": "vis_guide",
-  "description": "Look up one vis entry before using it: a drawing kind's syntax, or the tour or lookbook workflow, or a part their guide names.",
+  "name": "create_guide",
+  "description": "@f71802cf827cb044",
   "parameters": {
    "type": "object",
    "required": [
-    "kind"
+    "topic"
    ],
    "properties": {
-    "kind": {
+    "topic": {
      "type": "string",
      "enum": [
-      "flow",
-      "sequence",
-      "state",
-      "layers",
-      "tree",
-      "chart",
-      "timeline",
+      "appearance",
+      "models",
+      "workers",
+      "instructions",
+      "skills",
+      "modes",
+      "profiles",
+      "tools",
+      "extensions",
+      "pi-extensions",
+      "scripts",
+      "safety",
+      "project",
+      "landing",
+      "releases",
+      "playbooks",
+      "automation",
+      "cards",
+      "overseers",
+      "attention",
+      "computers"
+     ],
+     "description": "The topic, as Create's table of contents lists it"
+    },
+    "section": {
+     "type": "string",
+     "enum": [
+      "what",
+      "cast",
+      "choices",
       "steps",
-      "wireframe",
-      "matrix",
-      "code",
-      "html",
-      "svg",
-      "tour",
-      "lookbook",
-      "tour-signin",
-      "tour-sites",
-      "tour-sova",
-      "tour-sharing",
-      "lookbook-setup",
-      "lookbook-directions",
-      "lookbook-passing-on"
-     ]
+      "card",
+      "repeats",
+      "commands",
+      "saving"
+     ],
+     "description": "With topic playbooks: one section of its contents page"
     }
    },
    "additionalProperties": false
   }
  },
  {
-  "name": "vis_check",
-  "description": "Check a draft vis html, svg or wireframe fence body (title:/caption: lines included) before you post it: whether it draws, its size (aim under 8192 chars; over 16384 won't draw), cramped wireframe text.",
+  "name": "sova_settings",
+  "description": "@33a84d06d908f213",
   "parameters": {
    "type": "object",
-   "properties": {
-    "kind": {
-     "type": "string",
-     "enum": [
-      "html",
-      "svg",
-      "wireframe"
-     ]
-    },
-    "source": {
-     "type": "string"
-    }
-   },
+   "properties": "@af5ab0f0f4a33f28",
    "required": [
-    "kind",
-    "source"
+    "op"
    ],
    "additionalProperties": false
   }

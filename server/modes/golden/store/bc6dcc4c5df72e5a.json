@@ -215,10 +215,7 @@
  },
  "step": {
   "type": "string",
-  "enum": [
-   "sent"
-  ],
-  "description": "fix, on a card of differences: the change this answer asks for went back to be made."
+  "description": "fix, on a card of differences: \"sent\", the change this answer asks for went back to be made."
  },
  "worker": {
   "type": "string",

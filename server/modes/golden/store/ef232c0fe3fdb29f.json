@@ -84,6 +84,10 @@
   "type": "string",
   "description": "import: the planning worker's JSON file, by absolute path."
  },
+ "id": {
+  "type": "string",
+  "description": "edit: a finding, step or technical note (\"a2\"); edit_rejected: \"x1\"."
+ },
  "text": {
   "type": "string",
   "description": "edit: the item's whole new text."
@@ -211,10 +215,7 @@
  },
  "step": {
   "type": "string",
-  "enum": [
-   "sent"
-  ],
-  "description": "fix, on a card of differences: the change this answer asks for went back to be made."
+  "description": "fix, on a card of differences: \"sent\", the change this answer asks for went back to be made."
  },
  "worker": {
   "type": "string",

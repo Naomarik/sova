@@ -714,7 +714,7 @@ const GENERAL_SETTINGS = {
           opened: { none: "the chat's next prompt and hand-over read the switch afresh through endReviewOn; nothing keeps a copy across a save" },
         },
         {
-          seam: "server/merge-readiness.ts markBranch (endReviewOn() with spec mode on): whether the done mark requires a non-empty reports/check.md",
+          seam: "server/spec-review-needed.ts draftsToReview (endReviewOn() with spec mode on), which markBranch asks: whether the done mark waits for the work's review",
           observe: async (env) => endReviewOn(env.agentDir),
           expect: (v: boolean) => v,
           opened: { none: "the done mark reads the switch afresh through endReviewOn; nothing keeps a copy across a save" },

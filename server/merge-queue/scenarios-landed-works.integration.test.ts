@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { APP, settled, setup, STATE } from "./testing/scenario-kit";
-import type { Fixture } from "./testing/repo";
+import { type Fixture, git } from "./testing/repo";
 import { projectKey } from "./store";
 import { LANDED_DRAFTS_FILE, type LandedDraftsRecord } from "./landed-drafts";
 import { landedWorksOf, landingsOnFile, tellLanded } from "./landed-works";
@@ -62,7 +62,25 @@ describe("what a landing tells the work's record", () => {
     assert.deepEqual(landedWorksOf(dirOf(fx), landed), [], "edited since: it isn't what landed");
   });
 
-  test("Land without specs, a failed run and a merge by hand certify nothing", async () => {
+  test("a run whose check failed after it made the specs official says nothing, nor does merging that branch by hand", async () => {
+    const { fx, h } = await setup();
+    await fx.withSpec();
+    const b = fx.branch("red", { "src/app.txt": APP("line 3 changed"), "tests/b.txt": "fail\n" });
+    fx.draft(b.checkout, "red");
+    const e = await h.waitEntry((await h.add({ branch: b.branch })).id, settled), before = fx.head();
+    assert.notEqual(e.state, "landed");
+    const kept = JSON.parse(readFileSync(join(h.runDir(e.runs.at(-1)!), LANDED_DRAFTS_FILE), "utf8")) as LandedDraftsRecord;
+    assert.ok(kept.drafts.red!.pins!["§b/red"], "the run had made it official in its own copy");
+    const told: unknown[] = [], tell = async () => tellLanded(dirOf(fx), [...landingsOnFile(dirOf(fx)), await h.entry(e.id)], async (work) => void told.push(work), assert.fail);
+    await tell();
+    git(fx.project, ["merge", "-q", "--no-ff", "-m", "by hand", b.branch]);
+    assert.notEqual(fx.head(), before);
+    await h.queue().view({ fresh: true });
+    await tell();
+    assert.deepEqual(told, []);
+  });
+
+  test("Land without specs, and anything but the run that landed, certify nothing", async () => {
     const { fx, h } = await setup();
     await fx.withSpec();
     const b = branchWith(fx, "bare");

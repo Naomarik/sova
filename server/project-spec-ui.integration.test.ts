@@ -421,6 +421,36 @@ test("390px: folded lists keep full totals, open at the focused heading, and pag
   await o.ctx.close();
 });
 
+for (const width of [1280, 390]) test(`${width}px: a promise and an area's heading with a difference left open say so in the list and when opened, and never what differs`, async () => {
+  const HEADING = { id: "§shop/cart", title: "The cart", text: "# §shop/cart — The cart\n\nWhat the cart does, from the first item to paying.", open: 1 };
+  const o = await open(width, TAB, { view: (since, until) => { const v = specView(since, until); return { ...v, headings: [HEADING], ...(v.state === "ok" && { promises: v.promises.map(p => (p.id === TOTAL.id ? { ...p, open: 2 } : p)) }) }; } });
+  const { page } = o;
+  await drawn(page);
+  assert.match(await seen(fold(page, "All promises")), /3 promises/, "a heading is in no count");
+  await fold(page, "All promises").click();
+  const rows = page.locator('section[aria-labelledby="spec-rows"] tbody tr');
+  assert.deepEqual(await rows.locator(".spec-open").allInnerTexts(), ["Differs from what was agreed · 1 open", "Differs from what was agreed · 2 open"]);
+  assert.equal(await rows.first().getAttribute("data-heading"), HEADING.id);
+  await noSideScroll(page);
+  await controlsTall(page, "the list");
+  await rows.first().scrollIntoViewIfNeeded();
+  await shot(page, `${width}-open-list`);
+  await rows.first().locator("a").click();
+  await page.locator(".spec-text").waitFor();
+  const panel = page.locator('section[aria-labelledby="spec-promise-title"]');
+  assert.equal(await seen(panel), "The cart §shop/cart Differs from what was agreed · 1 open What differs is in the Spec tab of the chat that did the work, on its computer. A heading, not a promise. No promise covers what differs. What the cart does, from the first item to paying.");
+  await noSideScroll(page);
+  await shot(page, `${width}-open-heading`);
+  await page.goBack();
+  await page.locator(`a.spec-row-title[href="${promiseHash(TOTAL.id)}"]`).click();
+  await page.locator(".spec-text").waitFor();
+  assert.match(await seen(page.locator('section[aria-labelledby="spec-promise-title"]')), /Differs from what was agreed · 2 open What differs is in the Spec tab/);
+  await noSideScroll(page);
+  await shot(page, `${width}-open-promise`);
+  assert.deepEqual(o.errors, []);
+  await o.ctx.close();
+});
+
 test("390px: rows stack, nothing scrolls sideways, and every control is a full tap target", async () => {
   const o = await open(390, TAB);
   const { page } = o;

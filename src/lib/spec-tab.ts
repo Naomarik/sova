@@ -971,6 +971,8 @@ export function completeView(raw: unknown, asked: { since: string; until: string
         testState: p.testState ?? "none-linked",
       };
     });
+  // Absent is how the read says that no heading has an open difference, so it is never one of the missing parts.
+  const headings = (listOf<SpecHeading>(raw.headings) ?? []).filter((h) => isObj(h) && text(h.id) !== null && typeof h.open === "number" && h.open > 0).map((h) => ({ ...h, title: text(h.title) ?? h.id, text: text(h.text) ?? "" }));
   const counts = (key: "snapshot" | "events", name: string): SpecCount[] => {
     const all = list<SpecCount>(key, name);
     const good = all.filter((c) => isObj(c) && text(c.label) !== null && (c.rows === null ? text(c.why) !== null : Array.isArray(c.rows) && typeof c.denominator === "number"));
@@ -1008,7 +1010,7 @@ export function completeView(raw: unknown, asked: { since: string; until: string
 
   const known = raw.state === "ok" || raw.state === "no-spec" || raw.state === "no-records";
   if (!known && raw.state !== "unreadable") lacks("its state");
-  const rest = { revisionRead: text(raw.revisionRead), interval, snapshot: counts("snapshot", "snapshot counts"), events: counts("events", "period events"), metrics, promises, decisions: list<SpecDecision>("decisions", "decisions").filter(isObj), tests, checks, activity, unlinked, missing, measured: !!measures, useReported: specUse.reported };
+  const rest = { revisionRead: text(raw.revisionRead), interval, snapshot: counts("snapshot", "snapshot counts"), events: counts("events", "period events"), metrics, promises, ...(headings.length && { headings }), decisions: list<SpecDecision>("decisions", "decisions").filter(isObj), tests, checks, activity, unlinked, missing, measured: !!measures, useReported: specUse.reported };
   if (raw.state === "unreadable") return { ...rest, state: "unreadable", why: text(raw.why) ?? NOT_REPORTED };
   return { ...rest, state: known ? (raw.state as "ok" | "no-spec" | "no-records") : promises.length ? "ok" : "no-records" };
 }

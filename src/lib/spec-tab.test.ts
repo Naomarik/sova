@@ -509,6 +509,13 @@ test("a measure is the read's rows in the read's buckets: figures are row counts
   assert.equal(new Set(handoffs).size, 3);
 });
 
+test("headings with an open difference come through the read whole; none is never a missing part, and one that lists nothing isn't kept", () => {
+  const asked = { since: "2026-09-01", until: "2026-10-01" }, heading = { id: "§shop/cart", title: "The cart", text: "# The cart", open: 1 };
+  assert.deepEqual(completeView(view({ headings: [heading, { ...heading, id: "§shop/pay", open: 0 }] }), asked).headings, [heading]);
+  const none = completeView(view(), asked);
+  assert.deepEqual([none.headings, none.missing.some(m => /heading/.test(m))], [undefined, false]);
+});
+
 test("an answer that omits its checks: they read as not read with why, and no row is given a check or a test state it wasn't sent", () => {
   const asked = { since: "2026-11-15", until: "2026-12-15" };
   const whole = { state: "ok", revisionRead: "0123456789abcdef0123", interval, snapshot: [], events: [], metrics: [], promises: [promise("p/one"), promise("p/two", { testState: "passing" })], decisions: [], tests: [], activity: { read: "ok", interval, adoption: [], rows: [], mappingGaps: [], unread: [], actors: [], use: emptyUse() }, unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false } };

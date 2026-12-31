@@ -33,7 +33,10 @@ const same = (f: Pick<FindingStanding, 'id'>, r: FindingRound) => r.find === f.i
 export const keyOf = (key: Key, f: Pick<FindingStanding, 'id'>) => key('find', f.id);
 /** It was put to the user, and its question wasn't dropped since. */
 export const wasPut = (f: FindingStanding): boolean => !f.dropped && f.rounds.some(r => r.asked);
-/** `owed`: the work's promises have to be reviewed first, and it is neither marked done nor landed. */
+/** Whether the work's promises have to be reviewed before a difference is put to the user, by the difference: it is neither
+ * marked done nor landed since it was found. */
+export type Owed = (f: FindingStanding) => boolean;
+/** `owed`: as Owed says of it. */
 export const asksUser = (f: FindingStanding, owed: boolean): boolean =>
   f.open && f.kind !== 'choice' && (!!f.dropped || (!wasPut(f) && (f.kind === 'stale' || !owed)));
 export const stateNow = (f: FindingStanding, landed: boolean): SpecDifferenceState => (f.state === 'asked' && landed ? 'left' : f.state);
@@ -41,9 +44,9 @@ const who = (r: RoundStanding | undefined) => r?.fixed?.by.name ?? r?.sent?.name
 
 const far = (state: SpecDifferenceState) => { const at = (SPEC_LEAST_FAR as readonly SpecDifferenceState[]).indexOf(state); return at < 0 ? Infinity : at; };
 /** The second fact of a row. `ids`: what the promise's own record lists; one no record here knows is open all the same. */
-export function openOf(st: Standing, subject: SubjectStanding | undefined, ids: readonly string[], at: { owed: boolean; landed: boolean }): SpecOpen | undefined {
+export function openOf(st: Pick<Standing, 'findings'>, subject: SubjectStanding | undefined, ids: readonly string[], at: { owed: Owed; landed: boolean }): SpecOpen | undefined {
   const mine = new Set(subject?.open), known = new Set(st.findings.map(f => f.id));
-  const open = st.findings.filter(f => mine.has(f.id)).map(f => ({ state: stateNow(f, at.landed), round: f.round, worker: f.state === 'changing' ? who(f.rounds.at(-1)) : undefined, asks: asksUser(f, at.owed) }));
+  const open = st.findings.filter(f => mine.has(f.id)).map(f => ({ state: stateNow(f, at.landed), round: f.round, worker: f.state === 'changing' ? who(f.rounds.at(-1)) : undefined, asks: asksUser(f, at.owed(f)) }));
   const elsewhere = new Set(ids.filter(id => !known.has(id))).size;
   const n = open.length + elsewhere;
   if (!n) return;
@@ -184,15 +187,15 @@ export function progressOf(st: Standing, key: Key, o: { needed: boolean; gone: b
 
 // ---------------------------------------------------------------- signed off
 const asOf = (by: LineBy): SpecSignOff['as'] => (by.role === 'chat' ? 'chat' : by.duty === 'alone' ? 'reviewer' : by.duty ? 'team' : 'worker');
-/** A subject's reviews, newest first. `needed`: some of them don't count for the done mark. `words`: what a promise says now
+/** A subject's reviews, newest first. `words`: what a promise says now
  * (SubjectVersion.words); a line or the journey goes by whether its newest review is current. */
-export function signOffs(st: Pick<Standing, 'work'> | undefined, s: SubjectStanding, key: Key, o: { needed: boolean; words?: string }): SpecSignOff[] {
+export function signOffs(st: Pick<Standing, 'work'> | undefined, s: SubjectStanding, key: Key, o: { words?: string } = {}): SpecSignOff[] {
   return s.reviews.map((r, i): SpecSignOff => {
     const now = o.words !== undefined && r.version.words !== undefined ? r.version.words === o.words : s.kind !== 'promise' && (i === 0 || r.version.rev === s.reviews[0]!.version.rev) && s.current;
     return {
       key: key('review', r.work ?? st?.work ?? '', String(r.seq)), at: r.at, ...(r.by.role !== 'chat' && r.by.name ? { reviewer: r.by.name } : {}), as: asOf(r.by), verdict: r.verdict,
       ...(s.kind === 'promise' && r.version.words === undefined ? {} : { words: now ? 'now' as const : 'earlier' as const }), tried: r.tried, ...(r.why ? { why: r.why } : {}),
-      ...(o.needed && !r.counts ? { counts: false as const } : {}), found: [...new Set([...r.found, ...r.still.map(x => x.find)])].map(id => keyOf(key, { id })),
+      ...(r.counts ? {} : { counts: false as const }), found: [...new Set([...r.found, ...r.still.map(x => x.find)])].map(id => keyOf(key, { id })),
     };
   });
 }

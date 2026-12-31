@@ -6,7 +6,8 @@ import { AGREED_FILE, FIRST_WORDING_DIR, needsYou, parseAgreed, REPORTS_DIR, rew
 import { claimFileOf, claimsRootOf, dirKindsOf, ROOT_FILE } from '../pi-config/extensions/spec/core/layout.mjs';
 import { specFile, validPromise } from './spec-comparison';
 import type { DraftRow } from './spec-draft-rows';
-import type { KeptWork } from './spec-kept';
+import type { WorkCopy } from './spec-kept';
+import type { LedgerUnread, Standing } from '../shared/spec-ledger';
 import type { HEntry } from '../shared/harness';
 import { reportSections, type ReportSection } from '../shared/spec-report';
 import type { SpecAgreed, SpecAgreedBlock, SpecBeside, SpecEarlier, SpecFirst, SpecMet, SpecReport, SpecUnread, SpecWas, SpecWork } from '../shared/session-spec';
@@ -75,19 +76,10 @@ export function draftsWithList(root: string, kept: ReadonlySet<string>): string[
 
 // ---------------------------------------------------------------- the division
 const ID = /§[\w-]+(?:[./][\w-]+)*/gu;
-const PUNCTUATION = /^[^\p{L}\p{N}]+/u;
-export interface Divided { line: string; nobody: boolean }
-/** Each promise named, by its whole id, with the first line that names it. */
-export function divisionLines(text: string): Map<string, Divided> {
-  const out = new Map<string, Divided>();
-  for (const raw of text.split(/\r?\n/)) {
-    const ids = raw.match(ID);
-    if (!ids) continue;
-    // Only the word itself, opening what the line says of the promise: "nobody else" and "nobody's" say something else.
-    const says = raw.replace(ID, '').replace(PUNCTUATION, '');
-    const nobody = /^nobody(?![\p{L}\p{N}'’]|\s+(?:else|but|except)\b)/iu.test(says);
-    for (const id of ids) if (!out.has(id)) out.set(id, { line: raw.trim(), nobody });
-  }
+/** Each promise named, by its whole id, with the first line that names it, as written. */
+export function divisionLines(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const raw of text.split(/\r?\n/)) for (const id of raw.match(ID) ?? []) if (!out.has(id)) out.set(id, raw.trim());
   return out;
 }
 
@@ -182,27 +174,35 @@ export interface WorkFacts {
   /** When this draft was made, epoch ms, where that is known: what was recorded before that was in another of its name. */
   made?: number;
   /** The chat's kept copy of this very draft: what it is shown from once the draft is gone. */
-  copy?: KeptWork;
+  copy?: WorkCopy;
   /** The drafts of its name in its folder before it that the chat has a copy of, oldest first. What was marked or landed
    * from `from` on, where that is known, and before `before`, epoch ms, was in that one. */
-  earlier?: { wire: SpecEarlier; copy: KeptWork; from?: number; before: number }[];
+  earlier?: { wire: SpecEarlier; copy: WorkCopy; from?: number; before: number; record?: WorkRecord }[];
   /** What the list's Needs you says, whole, one per entry. */
   needs: string[];
   /** The numbers of its lines, A1 on. */
   lines: string[];
   /** The chats the headers of its list, and of those before it, name. */
   chats: string[];
-  division: Map<string, Divided>;
+  division: Map<string, string>;
   /** Report file by its key: the only way a caller's key becomes a file. */
   files: Map<string, string>;
   told: Map<string, Map<string, SpecMet>>;
+  /** Its work's identity, once it has one. */
+  id?: string;
+  /** What Sova recorded of it: absent where nothing is. */
+  record?: WorkRecord;
+  /** The done mark needs its promises reviewed, by reviewers who didn't build them. */
+  needed?: boolean;
   /** What the draft changes. Absent when nobody can say: a copy from before the chat kept its rows, or no list. */
   drafted?: Drafted;
   /** Each promise against the first wording, by its id (firstStates). */
   first?: FirstStates;
 }
+/** A work's own record, as it stands for the draft there now, or for what was kept of it. */
+export interface WorkRecord { id: string; st?: Standing; unread?: LedgerUnread }
 /** open: of a row from the copy, how many differences its words said aren't settled. */
-export type DraftedRow = Omit<DraftRow, 'file'> & { open?: number };
+export type DraftedRow = Omit<DraftRow, 'file'> & { open?: number; said?: string };
 /** The promises a draft changes: from its files, or once they are gone from the chat's copy, which holds no wording. */
 export interface Drafted {
   kept: boolean;
@@ -211,6 +211,8 @@ export interface Drafted {
   undone: Map<string, string>;
   /** The draft is there, but what these are in can't be read: as the chat kept them last. */
   lost?: Map<string, DraftedRow>;
+  /** The differences that the headings of its promises' areas list, by the heading's id. */
+  headings?: Map<string, readonly string[]>;
   /** Some may be missing from `rows`. */
   partial: boolean;
   /** When the copy was kept, epoch ms. */
@@ -226,23 +228,25 @@ function listFacts(text: string) {
     chats: sections.flatMap(s => s.chat ? [s.chat] : []),
   };
 }
-/** The chats a draft's list names; null for lines above any header. */
+/** The chats a list names; null for lines above any header. */
+export const listChats = (text: string): (string | null)[] => parseAgreed(text).sections.map(s => s.chat);
+/** The same of a draft's own list; null for lines above any header. */
 export function chatsOf(root: string, draft: string): (string | null)[] {
   const list = readPart(root, draft, AGREED_FILE);
-  return list.state === 'ok' ? parseAgreed(list.text).sections.map(s => s.chat) : [];
+  return list.state === 'ok' ? listChats(list.text) : [];
 }
 const nothing = { needs: [], lines: [], chats: [], division: new Map(), files: new Map(), told: new Map() };
 
 /** The chat's copy of a draft's list, where it is all there is: the file alone is gone, or blank. One that can't be read says so itself. */
-export const keptInstead = (list: Part, copy: KeptWork | undefined): KeptWork['list'] | undefined =>
+export const keptInstead = (list: Part, copy: WorkCopy | undefined): WorkCopy['list'] | undefined =>
   list.state === 'none' || (list.state === 'ok' && !list.text.trim()) ? copy?.list : undefined;
-const keptAgreed = (list: KeptWork['list'], count: ReturnType<typeof listFacts>['count']): SpecEarlier['agreed'] => ({ state: 'ok', ...count, ...(list.cut ? { cut: true } : {}) });
-const keptAt = ({ at }: KeptWork) => { const saved = iso(at); return saved ? { keptAt: saved } : {}; };
-const wasOf = ({ was: { checkAt, ...was } }: KeptWork): SpecWas => { const at = checkAt === undefined ? undefined : iso(checkAt); return { ...was, ...(at ? { checkAt: at } : {}) }; };
+const keptAgreed = (list: WorkCopy['list'], count: ReturnType<typeof listFacts>['count']): SpecEarlier['agreed'] => ({ state: 'ok', ...count, ...(list.cut ? { cut: true } : {}) });
+const keptAt = ({ at }: WorkCopy) => { const saved = iso(at); return saved ? { keptAt: saved } : {}; };
+const wasOf = ({ was: { checkAt, ...was } }: WorkCopy): SpecWas => { const at = checkAt === undefined ? undefined : iso(checkAt); return { ...was, ...(at ? { checkAt: at } : {}) }; };
 
 /** From the draft's folder. `copy`: the chat's own of this very draft, which says what was there before, and has its list
  * when the file is gone. Then what that list leaves to the user is asked no more. */
-export function readWork(root: string, draft: string, key: Key, group: string, copy?: KeptWork): WorkFacts {
+export function readWork(root: string, draft: string, key: Key, group: string, copy?: WorkCopy): WorkFacts {
   const workKey = key('work', group, draft);
   const list = readPart(root, draft, AGREED_FILE);
   const saved = keptInstead(list, copy);
@@ -294,7 +298,7 @@ export function readWork(root: string, draft: string, key: Key, group: string, c
 }
 
 /** From the chat's own copy, once the draft is gone. What sat beside the draft went with it; one never there isn't said. */
-export function keptWork(root: string, draft: string, kept: KeptWork, key: Key, group: string): WorkFacts {
+export function keptWork(root: string, draft: string, kept: WorkCopy, key: Key, group: string): WorkFacts {
   const facts = listFacts(kept.list.text), was = (there: boolean): SpecBeside => ({ state: there ? 'not-kept' : 'none' });
   return {
     ...nothing, root, draft, copy: kept, needs: facts.needs, lines: facts.ids, chats: facts.chats,
@@ -308,7 +312,7 @@ export function keptWork(root: string, draft: string, kept: KeptWork, key: Key, 
   };
 }
 /** What the chat's copy says of a draft whose block a later one of its name took over, and the chats its list names. */
-export function earlierWork(kept: KeptWork, key: Key, group: string): { wire: SpecEarlier; chats: string[] } {
+export function earlierWork(kept: WorkCopy, key: Key, group: string): { wire: SpecEarlier; chats: string[] } {
   const { count, chats } = listFacts(kept.list.text), made = kept.made === undefined ? undefined : iso(kept.made);
   return { chats, wire: { key: key('earlier', group, kept.draft, String(kept.made)), ...keptAt(kept), agreed: keptAgreed(kept.list, count),
     ...(kept.rows ? { promises: kept.rows.length + (kept.moreRows ?? 0) } : {}), was: wasOf(kept), ...(made ? { made } : {}) } };

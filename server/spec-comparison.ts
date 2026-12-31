@@ -17,6 +17,8 @@ export interface PromiseComparison {
   change: PromiseChange;
   status: "pending" | "conflict" | "current" | "unavailable";
   pin?: string;
+  /** The differences its record lists now. Absent: none. */
+  lists?: string[];
 }
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const object = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
@@ -70,7 +72,7 @@ function cutOnce(body: string, memo?: SpecMemo): Map<string, string> {
   return cut;
 }
 
-interface Side { text?: string; record?: string; files: string[] }
+interface Side { text?: string; record?: string; files: string[]; lists?: string[] }
 function side(root: string, prefix: string, id: string, hashes?: Record<string, unknown>, memo?: SpecMemo): Side {
   const read = (rel: string) => once(memo, () => {
     const body = specFile(root, prefix + rel);
@@ -109,7 +111,8 @@ function side(root: string, prefix: string, id: string, hashes?: Record<string, 
   const record: SpecRecord | undefined = recordsIn(records)[id];
   if (record !== undefined && !object(record)) throw Error("Invalid record");
   const files = Array.isArray(record?.code) ? record.code.filter((s): s is string => typeof s === "string") : [];
-  return { text, record: canonRecord(record) ?? undefined, files };
+  const lists = Array.isArray(record?.openFindings) ? record.openFindings.filter((s): s is string => typeof s === "string") : [];
+  return { text, record: canonRecord(record) ?? undefined, files, ...(lists.length ? { lists } : {}) };
 }
 
 function baseline(root: string, draft: string, id: string, memo?: SpecMemo): Side | undefined {
@@ -140,7 +143,8 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
   const title = (after ?? before ?? "").split("\n", 1)[0]!.split(id)[1]?.replace(/^\s*[—–-]?\s*/, "") ?? "";
   const revision = sha(JSON.stringify([id, after, proposed.record]));
   const files = proposed.record ? proposed.files : base?.files ?? [];
-  if (!base) return { title, revision, files, after, change: "unknown", status: "unavailable" };
+  const lists = proposed.lists ? { lists: proposed.lists } : {};
+  if (!base) return { title, revision, files, after, change: "unknown", status: "unavailable", ...lists };
   const change = before === after ? (base.record === proposed.record ? "reverted" : "details") : !before ? "added" : !after ? "removed" : "rewritten";
   const pin = sha(JSON.stringify([id, before, base.record, revision]));
   let status: PromiseComparison["status"] = "current";
@@ -156,7 +160,7 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
       }
     } catch { status = "unavailable"; }
   }
-  return { title, revision, files, before, after, change, status, pin };
+  return { title, revision, files, before, after, change, status, pin, ...lists };
 }
 
 /** A promise's words and baseline words alone, without its record: what a landing still proves once its draft is gone. */

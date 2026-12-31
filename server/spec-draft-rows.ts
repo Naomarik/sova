@@ -19,6 +19,8 @@ export interface DraftRow {
   pin?: string;
   /** The same of its words alone (wordsPin). */
   words?: string;
+  /** The differences its record lists now. Absent: none. */
+  lists?: string[];
   /** Its file in the spec, "claims/tools/spec.md". */
   file: string;
 }
@@ -58,6 +60,7 @@ export function draftRows(root: string, draft: string, memo: SpecMemo = new Map(
       return {
         id: p.id, title: p.title || version?.title || "", change, before, after, file: p.file,
         ...(version?.pin ? { pin: version.pin, words: wordsPin(p.id, version.before, version.after) } : {}),
+        ...(version?.lists ? { lists: version.lists } : {}),
       };
     });
     return { rows, problems };

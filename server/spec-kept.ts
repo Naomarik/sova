@@ -37,6 +37,12 @@ export interface KeptWork {
   rowsAt?: number;
 }
 
+/** The same, or what the work's own record holds of it: then with the work's id, and each promise's whole version. */
+export type WorkCopy = Omit<KeptWork, 'rows'> & {
+  work?: string;
+  rows?: (Omit<KeptRow, 'change'> & { change: KeptRow['change'] | 'unknown'; /** As a landing's receipt names it. */ pin?: string; /** wordsOnly of what it said. */ said?: string })[];
+};
+
 /** Every draft whose list was saved, oldest first: two of one name in one folder, made at different times, are two. Whether
  * a draft's folder is still there is the caller's to look at. */
 export function keptWorks(state: StateView): KeptWork[] {
@@ -67,23 +73,24 @@ const withRecord = (was: KeptWas, { firstWording, division, reports, check, chec
 });
 /** Of the copies of one name in one folder, that of the draft made at `made`. One saved before this was kept is of that
  * draft when it was saved after the draft was made. */
-export function copyOf(copies: readonly KeptWork[], made: number | undefined): KeptWork | undefined {
+export function copyOf<T extends WorkCopy>(copies: readonly T[], made: number | undefined): T | undefined {
   return made === undefined ? undefined : copies.find(k => k.made === made) ?? copies.filter(k => k.made === undefined && k.at >= made).at(-1);
 }
 /** Whether what was recorded at `at` was in the draft made at `made`, and not in an earlier one of its name. Where the
  * draft doesn't say when it was made, all of it was. */
 export const ofDraft = (at: number, made: number | undefined): boolean => made === undefined || at >= made;
-/** When a draft was made, epoch ms: with its folder and its name, what tells it from every other. Undefined when its
- * draft.json doesn't say. */
-export function draftMade(dir: string): number | undefined {
+/** What tells a draft from every other: its work's id, where it has one, and when it was made, epoch ms, with its folder
+ * and its name. Neither where its draft.json doesn't say. */
+export function draftIdentity(dir: string): { made?: number; work?: string } {
   try {
     const file = join(dir, 'draft.json'), s = stat(file);
-    if (!s?.isFile() || s.size > 8 * 1024 * 1024) return;
-    const { createdAt } = JSON.parse(readFileSync(file, 'utf8')) as { createdAt?: unknown };
+    if (!s?.isFile() || s.size > 8 * 1024 * 1024) return {};
+    const { createdAt, work } = JSON.parse(readFileSync(file, 'utf8')) as { createdAt?: unknown; work?: unknown };
     const made = typeof createdAt === 'string' ? Date.parse(createdAt) : NaN;
-    return Number.isFinite(made) ? made : undefined;
-  } catch { return; }
+    return { ...(Number.isFinite(made) ? { made } : {}), ...(typeof work === 'string' && work ? { work } : {}) };
+  } catch { return {}; }
 }
+export const draftMade = (dir: string): number | undefined => draftIdentity(dir).made;
 
 const sumOf = ({ rows, moreRows }: Partial<Rows>) => createHash('sha256').update(JSON.stringify([rows, moreRows ?? 0])).digest('hex').slice(0, 16);
 /** What is taken out goes first; then each row with a place goes there, first place first. */

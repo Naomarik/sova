@@ -5,7 +5,7 @@ import { readSessionSpec, type PartAsk } from "./session-spec";
 import type { SessionSpecDetail, SessionSpecView, SpecPart, SpecPartName } from "../shared/session-spec";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-const PARTS: readonly string[] = ["agreed", "division", "check", "report", "differences"] satisfies SpecPartName[];
+const PARTS: readonly string[] = ["agreed", "division", "check", "report", "differing", "review", "summary"] satisfies SpecPartName[];
 
 /**
  * The saved branch and its linked workers. Details and parts take only opaque keys an earlier
@@ -20,8 +20,8 @@ export function registerSessionSpecRoutes(app: Hono<any>, read: (path: string, a
     if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
     const part = c.req.query("part");
     if (part === undefined) return c.json(await read(path, c.req.query("detail")), 200, NO_STORE);
-    const work = c.req.query("work"), report = c.req.query("report");
+    const work = c.req.query("work"), report = c.req.query("report"), subject = c.req.query("subject");
     if (!PARTS.includes(part) || !work) return c.json({ error: "Invalid ?part= or missing ?work=" }, 400);
-    return c.json(await read(path, { part: part as SpecPartName, work, ...(report === undefined ? {} : { report }) }), 200, NO_STORE);
+    return c.json(await read(path, { part: part as SpecPartName, work, ...(report === undefined ? {} : { report }), ...(subject === undefined ? {} : { subject }) }), 200, NO_STORE);
   });
 }

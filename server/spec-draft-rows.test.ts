@@ -347,15 +347,15 @@ test('a reading kept from an earlier look gives way to any edit, also one that k
   assert.deepEqual(await first.now(), ['New total.', 'reworded', 'Was total.']);
 });
 
-test('a card of differences finds the row, and the fixed sentence, of a promise nobody recorded', async () => {
+test('a card of differences finds the row of a promise nobody recorded, and reads nothing from its words', async () => {
   const p = project();
   p.shell('claims/app/cart.md', 'Old total.', 'It was agreed that the total is live; this is not settled yet.');
   const at = '2026-12-30T10:00:00.000Z';
   const doc = { id: 'al_1', title: '1 place where this work differs from what you agreed', summary: 's', findings: [], approach: [], rejected: [], phase: 'open', next: { f: 0, a: 0, x: 0, q: 1 }, rev: 1, createdAt: at, updatedAt: at, differences: { draft: 'cart' },
     questions: [{ id: 'q1', topic: 'Total', ask: 'Which?', spec: TOTAL, recommendation: { choice: 'Keep', why: 'w' }, decision: { id: 'd1', text: 'Keep', ask: 'Which?', basis: 'stated', recordedBy: 'agent', at } }] };
   const c = chat(p.root, [tracks(p.root), call('a1', 'align'), { type: 'message', message: { role: 'toolResult', toolCallId: 'a1', toolName: 'align', isError: false, content: [{ type: 'text', text: 'ok' }], details: { v: 1, changes: [], line: '', doc } } }]);
-  const data = await c.view(), group = data.groups[0]!, [question] = group.works![0]!.differences!.questions;
-  assert.deepEqual([question!.row, question!.unsettled, group.works![0]!.differences!.notApplied], [group.rows[0]!.key, true, 1]);
+  const data = await c.view(), group = data.groups[0]!, [question] = group.works![0]!.differing!.list;
+  assert.deepEqual([question!.row, question!.state, group.rows[0]!.drafts[0]!.open], [group.rows[0]!.key, 'not-known', undefined]);
 });
 
 test('kept rows past the limit are said, and never make the work read as all landed', async () => {

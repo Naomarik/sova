@@ -292,9 +292,9 @@ test('with no first wording saved nothing is said of it; one that is empty or pa
 
 test('a promise’s line in the division is the first that names its whole id, as written', () => {
   const lines = divisionLines(`# Division of ${LONG}\n- ${LONG} — Ann (all)\n- ${P} — Bo\n- ${P}: again\nSee ${Q}.\n`);
-  assert.equal(lines.get(P)!.line, `- ${P} — Bo`);
-  assert.equal(lines.get(LONG)!.line, `# Division of ${LONG}`);
-  assert.equal(lines.get(Q)!.line, `See ${Q}.`);
+  assert.equal(lines.get(P), `- ${P} — Bo`);
+  assert.equal(lines.get(LONG), `# Division of ${LONG}`);
+  assert.equal(lines.get(Q), `See ${Q}.`);
 });
 test('a division that is there but blank is nothing on record; what the chat kept of one still says so', async () => {
   for (const blank of ['', ' \n\n']) {
@@ -338,28 +338,16 @@ test('a row and its opened row name first who the division gives the promise; co
   assert.deepEqual([met(divided), met(divided)['Checker-4']], [met(before), 'said']);
   assert.deepEqual([names(workOf(divided.data)), names(workOf(before.data))], [today, today]);
 });
-test('nobody only when the line says nobody of the promise', () => {
-  const says = (line: string) => divisionLines(line).get(P)!.nobody;
-  for (const yes of [`- ${P} — nobody`, `- \`${P}\`: **Nobody**, no member may edit`, `| ${P} | nobody | why |`, `- ${P}, ${Q} — nobody: both need a phone`, `- ${P} — \`nobody\` can take it`]) assert.ok(says(yes), yes);
-  for (const no of [`- ${P} — Ann, nobody else`, `- ${P} — nobody else but Ann`, `- ${P} — nobody's business but Ann's`, `- ${P} — Ann; the phone part is nobody's`, `- ${P}`, `- ${P} — nobodyknows`]) assert.ok(!says(no), no);
-});
-test('who has a promise is cut at 200 characters, the item that needs you at 300, and neither leaks half a path', async () => {
+test('who has a promise is cut at 200 characters and leaks no half a path; what the line says of nobody is only its words', async () => {
   const secret = '/home/someone/private/place/file.ts';
   const line = `- ${P} — nobody: ${'x'.repeat(160)} ${secret} ${'y'.repeat(300)}`;
   const { data } = await read({ 'agreed.md': LIST, 'reports/division.md': `${line}\n- ${Q} — Ann\n- §app.page/other — nobody\n` });
   const row = rowOf(data, P);
-  assert.deepEqual([row.who!.length, row.who!.endsWith('…'), row.nobody], [200, true, true]);
+  assert.deepEqual([row.who!.length, row.who!.endsWith('…'), row.nobody], [200, true, undefined]);
   assert.deepEqual([rowOf(data, Q).who, rowOf(data, Q).nobody], [`- ${Q} — Ann`, undefined]);
-  // The draft doesn't change §app.page/other: nobody is asked about it.
-  assert.deepEqual(data.needs.map(n => [n.kind, n.id, n.text!.length]), [['nobody', P, 300]]);
+  assert.deepEqual(data.needs, [], 'a promise nobody can take is asked about once that is recorded, never from the division');
   assert.doesNotMatch(JSON.stringify(data), /someone|\/home/);
 });
-test('a promise nobody has is asked about even when the chat has no record of changing it', async () => {
-  const { root } = project({ 'agreed.md': LIST, 'reports/division.md': `- ${Q} — nobody\n` });
-  const data = await view(session(root, [SPEC_ON, ...change(root, P)]).path, root);
-  assert.deepEqual(data.needs.map(n => [n.kind, n.id, n.row]), [['nobody', Q, data.groups[0]!.rows.find(row => row.id === Q)!.key]], 'once, and its row is there to go to');
-});
-
 // ---------------------------------------------------------------- the reports
 
 const met = (body: string, id = P) => readReport(`# Report: Ann\n\n## ${id} — title\n${body}\n`).promises.get(P);
@@ -447,32 +435,34 @@ test('past 50 reports the rest is said, never dropped quietly', async () => {
 
 // ---------------------------------------------------------------- the end check
 
+/** Whether the end check is still to come, with nothing of it on record. */
+const owed = (data: View) => { const { review } = workOf(data); return review?.state === 'owed' && !review.begun ? true : review?.state === 'owed' ? 'begun' : undefined; };
 test('a check is owed only with a list, a first wording, Spec and End review on, and no report or done mark', async () => {
   const first = { first: { [P]: 'New words.' } };
   const { root, dir, chat, data } = await read({ 'agreed.md': LIST }, first);
-  assert.equal(workOf(data).owed, true);
-  assert.equal(workOf(await view(chat.path, root, { endReview: () => false })).owed, undefined);
-  assert.equal(workOf((await read({ 'agreed.md': LIST }, first, [])).data).owed, undefined, 'Spec off');
-  assert.equal(workOf((await read({ 'agreed.md': LIST })).data).owed, undefined, 'no first wording');
+  assert.equal(owed(data), true);
+  assert.equal(owed(await view(chat.path, root, { endReview: () => false })), undefined);
+  assert.equal(owed((await read({ 'agreed.md': LIST }, first, [])).data), undefined, 'Spec off');
+  assert.equal(owed((await read({ 'agreed.md': LIST })).data), undefined, 'no first wording');
   const mark = [{ id: 'w1', type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', id: 'w', name: 'worktree', arguments: { action: 'done' } }] } },
     { id: 'w2', type: 'message', message: { role: 'toolResult', toolCallId: 'w', toolName: 'worktree', content: [], details: { trees: [{ path: root, branch: 'feat/x' }], mark: { action: 'done', branch: 'feat/x', commit: '3f2a9c1d', state: 'ready', unchecked: 'phones, at /home/someone/x' } } } }];
   mkdirSync(join(root, '.git'));
   writeFileSync(join(root, '.git/HEAD'), 'ref: refs/heads/feat/x\n');
   const marked = await view(session(root, [SPEC_ON, ...change(root, P), ...mark]).path, root);
-  assert.equal(workOf(marked).owed, undefined, 'marked done');
-  assert.deepEqual([marked.groups[0]!.mark?.commit, marked.groups[0]!.mark?.line, marked.groups[0]!.mark?.jump?.rowId], ['3f2a9c1', 'phones, at [private]', 'w2']);
+  assert.equal(owed(marked), undefined, 'marked done');
+  assert.deepEqual([marked.groups[0]!.mark?.commit, marked.groups[0]!.mark?.note, marked.groups[0]!.mark?.jump?.rowId], ['3f2a9c1', 'phones, at [private]', 'w2']);
   mkdirSync(join(dir, 'reports'));
   writeFileSync(join(dir, 'reports/check.md'), 'Matches 3 of 5.\n');
   utimesSync(join(dir, 'reports/check.md'), 1_800_000_000, 1_800_000_000);
   const checked = workOf(await view(chat.path, root));
-  assert.deepEqual([checked.owed, checked.check], [undefined, { state: 'present', at: '2027-01-15T08:00:00.000Z' }]);
+  assert.deepEqual([checked.review?.state, checked.review?.report], ['older', { state: 'present', at: '2027-01-15T08:00:00.000Z' }], 'a report from before reviews were recorded: whole, and no result of any promise');
 });
 
-test('no check is owed once every changed promise is official, and nobody is asked about one put back', async () => {
-  const { root, dir, put, chat, data } = await read({ 'agreed.md': LIST, 'reports/division.md': `- ${P} — nobody\n` }, { first: { [P]: 'New words.' } });
-  assert.deepEqual([workOf(data).owed, data.needs.length], [true, 1]);
+test('no check is owed once every changed promise is official', async () => {
+  const { root, dir, put, chat, data } = await read({ 'agreed.md': LIST }, { first: { [P]: 'New words.' } });
+  assert.deepEqual([owed(data), data.needs.length], [true, 0]);
   const over = (more: Entry) => ({ compare: async (...a: Parameters<typeof liveSessionSpec.compare>) => ({ ...(await depsOf(root).compare(...a))!, ...more }) });
-  assert.equal(workOf(await view(chat.path, root, over({ status: 'current' }))).owed, undefined);
+  assert.equal(owed(await view(chat.path, root, over({ status: 'current' }))), undefined);
   put('spec/claims/app/page.md', readFileSync(join(dir, 'base/claims/app/page.md'), 'utf8'));
   const back = await view(session(root, [SPEC_ON, ...change(root, P, { change: 'reverted' })]).path, root);
   assert.deepEqual([back.needs, rowOf(back, P).change], [[], 'reverted']);
@@ -486,7 +476,7 @@ test('a worker’s own tab doesn’t ask for what only its chat can be told', as
   assert.deepEqual(data.needs, []);
 });
 
-test('a worker that waits for the user goes by its name in Needs you and on the row, there or gone', async () => {
+test('a worker whose review asks goes by its name in Needs you and on the row; what it said it stopped on is only words', async () => {
   const chatOf = (listed: boolean, name?: string) => {
     const { root } = project(listed ? { 'agreed.md': LIST } : {}), draft = join(root, '.sova/spec/drafts/views');
     const answers = { type: 'message', message: { role: 'assistant', content: [{ type: 'text', text: 'Stopped: A3\n\nThe printer has no such mode.' }], stopReason: 'stop' } };
@@ -500,12 +490,12 @@ test('a worker that waits for the user goes by its name in Needs you and on the 
   };
   const { see, gone } = chatOf(true, 'Crew builder at /home/zoe/app/x');
   const data = await see(), said = (v: View) => v.needs.map(n => [n.kind, n.name, n.worker, !!n.jump]);
-  assert.deepEqual(said(data).sort(), [['stale', 'Crew builder at [private]', 'Worker 1', false], ['stopped', 'Crew builder at [private]', 'Worker 1', false]]);
+  assert.deepEqual(said(data), [['stale', 'Crew builder at [private]', 'Worker 1', false]]);
   assert.deepEqual(rowOf(data, P).workers, ['Crew builder at [private]']);
   assert.doesNotMatch(JSON.stringify(data), /zoe/);
   gone();
-  assert.deepEqual(said(await see()), [['stopped', 'Crew builder at [private]', 'Worker 1', false]], 'opened again once the draft went');
-  assert.deepEqual(said(await chatOf(true).see()).map(([, name, worker]) => [name, worker]), [[undefined, 'Worker 1'], [undefined, 'Worker 1']], 'no name on record');
+  assert.deepEqual(said(await see()), [], 'opened again once the draft went');
+  assert.deepEqual(said(await chatOf(true).see()).map(([, name, worker]) => [name, worker]), [[undefined, 'Worker 1']], 'no name on record');
   const plain = await chatOf(false, 'Crew builder').see();
   assert.deepEqual(plain.needs.map(n => [n.kind, n.worker, 'name' in n]), [['stale', 'Worker 1', false]]);
   assert.doesNotMatch(JSON.stringify(plain), /Crew/);
@@ -581,11 +571,11 @@ test('the row and its history call a worker by its name, twins of one promise by
 });
 
 test('landed work asks for nothing more', async () => {
-  const { root } = project({ 'agreed.md': `${LIST}\nNeeds you: which size?\n`, 'reports/division.md': `- ${P} — nobody\n` }, { first: { [P]: 'x' } });
+  const { root } = project({ 'agreed.md': `${LIST}\nNeeds you: which size?\n` }, { first: { [P]: 'x' } });
   const chat = session(root, [SPEC_ON, ...change(root, P)]);
-  assert.equal((await view(chat.path, root)).needs.length, 2);
-  const data = await view(chat.path, root, { landings: () => async () => 'landed' });
-  assert.deepEqual([data.needs, workOf(data).owed], [[], undefined]);
+  assert.equal((await view(chat.path, root)).needs.length, 1);
+  const data = await view(chat.path, root, { landings: () => Object.assign(async () => 'landed' as const, { first: async () => ({ target: 'main', commit: 'aaaaaaa' }) }) });
+  assert.deepEqual([data.needs, owed(data)], [[], undefined]);
 });
 
 // ---------------------------------------------------------------- once the draft is gone
@@ -682,15 +672,15 @@ test('a path and a session id nobody recorded are in no text of the view, an ope
     { type: 'message', message: { role: 'toolResult', toolCallId: 'w', toolName: 'worktree', content: [], details: { mark: { action: 'done', branch: 'feat/x', commit: '3f2a9c1d', state: 'ready', unchecked: at } } } }]);
   const data = await view(chat.path, root), work = workOf(data);
   const unmarked = await view(session(root, [SPEC_ON, ...change(root, P), ...change(root, Q)]).path, root);
-  assert.deepEqual(unmarked.needs.map(n => n.kind), ['waiting', 'nobody']);
+  assert.deepEqual(unmarked.needs.map(n => n.kind), ['waiting']);
   const row = data.groups[0]!.rows.find(r => r.id === P)!;
   const opened = await readSessionSpec(chat.path, depsOf(root), row.key);
   assert.ok(opened.read === 'ok');
   const { before, after, firstWords, reason } = opened.drafts[0]!;
   for (const [name, text] of Object.entries({ before, after, firstWords, reason })) assert.match(text ?? '', /\[private\]/, name);
-  const parts = await Promise.all((['agreed', 'division', 'check', 'report', 'differences'] as const).map(part => partOf(chat.path, root, work.key, part, work.reports[0]!.key)));
+  const parts = await Promise.all((['agreed', 'division', 'check', 'report', 'differing'] as const).map(part => partOf(chat.path, root, work.key, part, work.reports[0]!.key)));
   assert.deepEqual(parts.map(p => p.read), ['ok', 'ok', 'ok', 'ok', 'ok']);
-  assert.ok(data.groups[0]!.mark?.line && work.differences);
+  assert.ok(data.groups[0]!.mark?.note && work.differing);
   const wire = JSON.stringify([data, unmarked, opened, parts]);
   assert.doesNotMatch(wire, /canary|\/hom|0f0f0f0f|not-a-uuid/);
   assert.ok(!wire.includes(tmp));

@@ -81,9 +81,9 @@ test('a row\u2019s first fact is the record\u2019s, whatever is open, and says w
   assert.deepEqual(factsOf(subject(P, 'differs', { settledSince: true })), { review: 'differs', settled: true });
 });
 test('a row\u2019s second fact: how many are open, and the one that has got least far', () => {
-  const st = stands({ findings: Object.values(STATES) }), open = (names: string[], ids: string[] = [], landed = false) => openOf(st, subject(P, 'matches', { open: names.map(n => `find_${n}`) }), ids, { owed: true, landed });
+  const st = stands({ findings: Object.values(STATES) }), open = (names: string[], ids: string[] = [], landed = false) => openOf(st, subject(P, 'matches', { open: names.map(n => `find_${n}`) }), ids, { owed: () => true, landed });
   assert.equal(open([]), undefined);
-  assert.equal(openOf(st, undefined, [], { owed: true, landed: false }), undefined);
+  assert.equal(openOf(st, undefined, [], { owed: () => true, landed: false }), undefined);
   assert.deepEqual(open(['asked']), { n: 1, far: 'asked' });
   assert.deepEqual(open(['asked'], [], true), { n: 1, far: 'left' });
   assert.deepEqual(open(['changing', 'accepted']), { n: 2, far: 'changing', worker: 'Ben' });
@@ -210,14 +210,13 @@ test('each review newest first: who for whom, which wording, what was tried, wha
   const s = subject(P, 'differs', { reviews: [
     review(9, { verdict: 'differs', why: 'No tax', found: ['find_found'], still: [{ find: 'find_still', round: 2 }] }), review(7, { by: { ...ANN, duty: 'alone' }, version: { rev: 'r0', words: 'w0', commit: 'c' }, settled: [{ find: 'find_settled-changed', round: 1 }] }),
     review(5, { by: BEN, counts: false }), review(4, { by: CHAT, counts: false, verdict: 'unchecked', why: 'No server' })] });
-  const got = signOffs({ work: 'wk_1' }, s, key, { needed: true, words: 'w1' });
+  const got = signOffs({ work: 'wk_1' }, s, key, { words: 'w1' });
   assert.deepEqual(got.map(r => [r.as, r.reviewer, r.verdict, r.words, r.counts, r.found]), [
     ['team', 'Ann', 'differs', 'now', undefined, ['find/find_found', 'find/find_still']], ['reviewer', 'Ann', 'matches', 'earlier', undefined, []], ['worker', 'Ben', 'matches', 'now', false, []], ['chat', undefined, 'unchecked', 'now', false, []]]);
   assert.deepEqual([got[0]!.tried, got[0]!.why, got[3]!.why], [[{ how: 'read', what: 'its code' }], 'No tax', 'No server']);
-  assert.ok(signOffs({ work: 'wk_1' }, s, key, { needed: false, words: 'w1' }).every(r => r.counts === undefined), 'nothing is said of the mark where it needs none');
   assert.deepEqual(namedIn(stands({ findings: Object.values(STATES) }), s).map(f => f.id), ['find_found', 'find_still', 'find_settled-changed']);
   const line = subject('A3', 'words', { outdated: true, reviews: [review(9, { version: { rev: 'x', commit: 'c' } })] });
-  assert.deepEqual(signOffs(undefined, line, key, { needed: true })[0]!.words, 'earlier');
+  assert.deepEqual(signOffs(undefined, line, key)[0]!.words, 'earlier');
 });
 
 // ---------------------------------------------------------------- results, landed

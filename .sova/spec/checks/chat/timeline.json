@@ -85,15 +85,15 @@
   },
   "§chat.timeline/jumping": {
     "by": "the user (Land)",
-    "at": "2026-12-23T21:40:17.583Z",
-    "commit": "7749c0c34dfad03deb87ca16b80a5b3d3b7f4015",
-    "recordSha": "0cb9eb0b6c740f1486bd60b2cb9aefb576cfc4b472183a4102fee20e3e352aeb",
-    "wordsSha256": "008e3ede5d1e28a8ae829294bc5c34a8a6bd10314e43b523fd3f4d1b1d100cc9",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "38e1b913cbf860bfcd363f0f82268872ce3cee6485c83543b9b54f4cc9e254c9",
+    "wordsSha256": "601fc39b93b86429e4c25dcd99d474419b2a95385ddc31c0774dde849944c78b",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "2601a59671cee2084194c3d798b2c1fa0282ad31884b1ff5fbd292e2820ff958"
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
       },
       {
         "path": "server/gallery-tab.integration.test.ts",
@@ -103,7 +103,27 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2d683edfa8adb9c709f72a31ecb924d5fa48a507ee4cfcfc6d86839bc2719a59"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
+      },
+      {
+        "path": "server/session-spec-gap-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "b771cfa2996ae021b299ace6c60eea0bcc8d091fc870611cea219546d45667a7"
+      },
+      {
+        "path": "server/session-spec-needs.ts",
+        "state": "present",
+        "sha256": "ab4d89ddf1213cc1df01c149e4370f9711db4de93e27e4944d103df08881265a"
+      },
+      {
+        "path": "server/session-spec-page-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "49e992d3935b887b432049c223db1b900ebe92221a22eeb09ba2c5a5a314204a"
+      },
+      {
+        "path": "server/session-spec.ts",
+        "state": "present",
+        "sha256": "11c8ae2b542333093c91f9008c0dca731da4020590784777548cc9dcc36fba10"
       },
       {
         "path": "server/transcript-rows.integration.test.ts",
@@ -123,12 +143,12 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "fa07d3824d8e9b10179332ff9dafe2af7a09f0cf84e1b38b89d7b4705aa55c8d"
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "e567621c2b7805ffe3c7a2a9eb935abe820aed110f5668171474583b059c5483"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/InsightStrip.tsx",
@@ -143,7 +163,12 @@
       {
         "path": "src/components/SessionPane.tsx",
         "state": "present",
-        "sha256": "fa611f214da80b1927910cc12b8608ddfb44be3b2c4a4c33c5bdf5dd9096e7df"
+        "sha256": "f0ca2b1698026e9a42070a2a00d6057c8c8ff6953565fdca6608681edb7873b3"
+      },
+      {
+        "path": "src/components/SessionSpec.tsx",
+        "state": "present",
+        "sha256": "6bfd6b6f024d360d4105ffb7ff64741d6cc6ab92db6fa531869b3cceb01ee11b"
       },
       {
         "path": "src/components/SessionTimeline.tsx",
@@ -153,12 +178,12 @@
       {
         "path": "src/components/Thread.tsx",
         "state": "present",
-        "sha256": "8f12f55cdd94f7d13df8851a9f671659eb7a361844ad70c3ce4f4d4002c9440f"
+        "sha256": "0a4a18c805a796a8cba405e4856594c5404c5a58d51a8d142631d69993813038"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "f89b24a044a029a0cd0a13628269491b8cf687d73d4f15f84da5dbf4d6750992"
+        "sha256": "b5a6558a62e3409a93415418ab32123bb659a94537cb4735e0da2ce383f37129"
       },
       {
         "path": "src/lib/jump-reveal.test.ts",
@@ -178,7 +203,7 @@
       {
         "path": "src/lib/jump.ts",
         "state": "present",
-        "sha256": "86c93c17d0099e66998d4d3f7e6ae0ec1369059094afb9143429231d96143777"
+        "sha256": "2403900ecd3f122778ce1d2715b3b5d8bbf602c26376e443b61855b14a05a66a"
       },
       {
         "path": "src/lib/older-rows-view.browser.test.ts",
@@ -201,7 +226,7 @@
         "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
       }
     ],
-    "note": "Read the code at c14ff498d. The landing code is untouched by the fixes; Lookbook items use the same landing on their run's card. Ran 16 unit files fresh at c14ff498d: 207 pass, 0 fail. Saw the browser test of the tab (12 cases) pass at 8a3dbc265, before the four fixes; its three cases added since were read, not seen run. The alignment-card drawing was read in code, not seen landing."
+    "note": "At a5f7f84d0 (tree 4e74550ffc030e56): text unchanged; Show Reply in an earlier work's list and Open the Reply use the same jump (SessionSpecWork.tsx). The rest not compared again. Read, not run by me. Run by the team on that tree: unit 24,552 pass, the tab's 13 integration files 144 pass, 20 journeys on a throwaway server; the whole changed integration set and the spec extension suite ran green only on the freeze before (72b57576c47fdc1d)."
   },
   "§chat.timeline/marker-runs": {
     "by": "the user (Land)",

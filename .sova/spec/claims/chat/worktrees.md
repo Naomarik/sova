@@ -1056,7 +1056,8 @@ shown as older than the text only for that fixed sentence pattern. On the differ
 go-ahead accepts nothing: it means go ahead with what was answered, never `accept_all` unless the
 user explicitly says to accept them all (§tools.spec-agreed/differences-card). Sova's done gate, readiness, the merge queue and Land never read the
 card's answers, and a branch is never held for the card. A row shows them as one quiet, muted note
-("Its chat has 4 open questions", "Its chat is working now"), never as its state. It
+("Its chat has 4 open questions", "Its chat is working now"), never as its state; the differences
+card's questions aren't in it (§chat.alignment/session-mark). It
 reads the same whether Decisions is on or off and whether the model that judges turns
 (§app.decisions/attention-signals) is answering or down; a turn's outcome plays no part in it.
 
@@ -1189,11 +1190,13 @@ is Ready to land and carries its docs: how many drafts, how many promises are ne
 changed, and their names. When they wouldn't (a promise with no verification note, one that changed
 in the branch's spec since its draft was made, a proposal mixed into a file that lands), the landing
 reads **Landing specs** instead (the Session tab's chip and its line "Landing specs · docs don't
-fit"). Sova then tells the session once per head commit, as a merge queue request in its chat
-(§chat.merge-queue/requests: marked as the queue's, never as the user's), what doesn't fit and to
-fix it in its drafts, which needs no commit (never while that commit is in line or already landed,
-§chat.worktrees/blocks-landing); before Land it ends "Once they fit, the user presses
-Land; nothing has been landed or approved yet." The chat answers the request
+fit"). Sova then tells the session once per head commit, when it is idle, as a merge queue request in
+its chat (§chat.merge-queue/requests: marked as the queue's, never as the user's), what doesn't fit
+and to fix it in its drafts, which needs no commit (never while that commit is in line or already
+landed, §chat.worktrees/blocks-landing). What it says comes from a new try of the drafts begun once
+the chat is idle, never from an answer read while it worked, and when they fit by then nothing is
+sent. Before Land it ends "Once they fit, the user presses Land; nothing has been landed or approved
+yet." The chat answers the request
 (§chat.merge-queue/answers): Fixed (drafts), Needs you, or Can't with its why, which is shown on the
 chip ("can't land them: <why>"); the free-text `Can't land specs: <why>` line is no longer read.
 Drafts whose files change after the user approved the branch are the queue's to catch: a change that

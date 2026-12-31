@@ -457,7 +457,8 @@
       "server/spec-drafts-state.test.ts",
       "pi-config/extensions/mode/end-review.ts",
       "server/end-review.ts",
-      "server/merge-readiness.test.ts"
+      "server/merge-readiness.test.ts",
+      "AGENTS.md"
     ],
     "agreed": {
       "by": "naomarik",

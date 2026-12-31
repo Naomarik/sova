@@ -535,7 +535,8 @@ label a person reads says "sessions pane".
     reading (no window known, no reply yet, or just compacted) there is no ring at all, track
     included (§chat.context-window/sidebar-ring).
   - **Its number** is the session's open alignment questions by the composer's own rule
-    (`SessionSummary.alignOpen`): every open question for as long as its alignment is open, on the
+    (`SessionSummary.alignOpen`): every open question, a card of differences' never, for as long as
+    its alignment is open, on the
     open chat and while the chat replies too (§chat.alignment/session-mark). It never shows 0, and
     reads "99+" past 99. It has no numeral for option cards.
   - **With nothing to draw** (no reading, no open alignment) the sigil keeps its empty 18px box,
@@ -888,7 +889,8 @@ rows are exactly as §app.session-list/content-rules describes them, and nothing
 
 The top of the list, above Recent: the sessions blocked on you right now — a dialog open, an
 errored turn, a subagent that ended in an error, an idle session with open alignment questions
-whose branch is not merged (§chat.alignment/session-mark), a baton hand-off (the baton is with you, or a person needs
+whose branch is not merged, a card of differences never counted (§chat.alignment/session-mark), a
+baton hand-off (the baton is with you, or a person needs
 their link, §app.baton/needs-you), a tour recording waiting for you to sign in (§app.tours/sites), and an option card waiting for your answer (§chat.offers/card); a roster proposal stays a decide item. Then, as a
 **softer tier** under the blockers, the turn card's guesses (§app.overseer/attention-digest, soft
 items): a reply that waits on you (§app.decisions/asks-user) and a reply that says it is done

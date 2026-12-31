@@ -1498,7 +1498,9 @@
       "server/merge-readiness.integration.test.ts",
       "server/worktrees.ts",
       "server/overseer-run-note.ts",
-      "server/overseer-tools.test.ts"
+      "server/overseer-tools.test.ts",
+      "server/align-state.ts",
+      "server/overseer-tools.ts"
     ],
     "requires": [
       "§app.overseer/tools",

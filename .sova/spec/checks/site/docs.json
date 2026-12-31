@@ -144,6 +144,21 @@
     ],
     "note": "Read and compared at f1b62996c. Read the whole page: each added point is there. The built site was not opened by me."
   },
+  "§site.docs/needs-you": {
+    "by": "the user (Land)",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "3a494006e3f862dbf4abe40d2ebdaa742b99834cccb375d5237e4a2b7d9250f0",
+    "wordsSha256": "c997967e348c802d7cee3fc15a8f5b85a8591adbbf536eea826e448505eb1a96",
+    "files": [
+      {
+        "path": "site/src/content/docs/needs-you.md",
+        "state": "present",
+        "sha256": "91c448e9072a429055f9d17401b32393772a7fd9c595b9f4be6159205df91b10"
+      }
+    ],
+    "note": "Compared with the page. The docs site was not built."
+  },
   "§site.docs/normal": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",
@@ -181,35 +196,35 @@
   },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
     "recordSha": "7ee22179238eeac74beea4c4541eacaf471c569265fa6cc0daed9ee1ded30cc2",
-    "wordsSha256": "622f0562db92b1581353131cb71d05913f66f6d3d0b42085ee60bc2eaac58759",
+    "wordsSha256": "cf506308aea3ccd615f72d2ff655302fd3d56118408276991531b0ce12d257d9",
     "files": [
       {
         "path": "agents/modes/spec/overview.md",
         "state": "present",
-        "sha256": "4e13d35bf6494104b40cf1ed9c3943f5e81ae3fc42208a77827c58c915af889f"
+        "sha256": "30f147d32403abb20b73461bb689cfc6e1e4ff79bb86f7397d38536b2a3778df"
       },
       {
         "path": "pi-config/extensions/spec/AGREED.md",
         "state": "present",
-        "sha256": "c348a3b9a4f782b7d4075d2ea72d4e83bbb27a4428067921790391adc8adaba5"
+        "sha256": "113497d83f3ee401d6772019df3cceaee169b48000a249d78d0e233a5cca1c64"
       },
       {
         "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
         "state": "present",
-        "sha256": "91c75eb5fad151a10d08b50e41003d73404d57f1d83f17a4abceb1de39862889"
+        "sha256": "9fa1d2e8a87f9d44297daa30448630c40d080209a56c5e5be71d06911fad2cf1"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "3805a7a965399fa631faed2ded492f46c01a8e971508a77a8c9c237b832fb364"
+        "sha256": "1e0b7986d901666086b3fbe218a74b67eec42be8ee21828f9b171bfb9d90a559"
       },
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "25755b53c256f918a4c8865eeb8756813587076c4db6dcd2ace7a10ba1176587"
+        "sha256": "7ddb71383ff97c3a144c4ef1d482ad8c6ae61fe63d984226a3641979c6a53126"
       },
       {
         "path": "site/src/content/docs/worktrees-and-changes.md",
@@ -217,7 +232,7 @@
         "sha256": "2be9b6d9ebcb9ac50c2fa067d1da1b4bacd96969c64e9ad34c01bb8905386b17"
       }
     ],
-    "note": "At 68c573fd5 re-read site/src/content/docs/modes/spec.md, MODE.md, CHANGELOG.md, agents/modes/spec/overview.md, AGREED.md, prompt.ts, spec-mode/modes tests: site page keeps takeover-check line, 'Only after the check has reported', 'Not simple, so on the card' definition, non-fixer recheck/update check report and End review on/off behavior; 68 updates the page's team-briefing brief line to copying every limit, decision and turned-down idea under 'From the chat:' word for word never summarised and adds the branch CHANGELOG entry; matches."
+    "note": "At 55d98492f: compared the finishing and agreed-list parts with the page. The other sections not re-read in full; the docs site was not built."
   },
   "§site.docs/subagent-profiles": {
     "by": "the user (Land)",

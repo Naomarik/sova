@@ -616,20 +616,20 @@
   },
   "§app.merge-queue/run": {
     "by": "the user (Land)",
-    "at": "2026-12-15T20:14:14.619Z",
-    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
-    "recordSha": "3c32c4aa8653fe1674ddfc1eed5d1c06ac355ad1dd26a3b42655b125555d3632",
-    "wordsSha256": "960ff00408cb3778554774712f84f12bc20332af4482a87223f138d13a5216d6",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "23b7c9b24987f4c03559846975926a8be32889a4ca277854c1af0ee5201832bd",
+    "wordsSha256": "50af6a7c206cae3f73ea9a8d35528946037a9c3fe4cf3f1f2cbe8dc4976236a3",
     "files": [
       {
         "path": "pi-config/extensions/worktrees/own-drafts.ts",
         "state": "present",
-        "sha256": "a3ab34b4b5611fb115124c773f6f427ce008da43160b714052a12f44a7abbb92"
+        "sha256": "6d6ec81d6d5d3bad90ef507efd52eadb7ddee0a2237201e2f8c3ba1086eacd40"
       },
       {
         "path": "server/landed-branch-agreement.integration.test.ts",
         "state": "present",
-        "sha256": "ece9f920de6cc91c5345052c4ab87d0b48e57b524585f8b66b0d54f1eeb9089a"
+        "sha256": "485639b5fd2181fcdc5aad7a0b7641f61c4822c8adde49553da445bc924294f4"
       },
       {
         "path": "server/merge-queue/checks.ts",
@@ -659,7 +659,7 @@
       {
         "path": "server/merge-queue/drafts-out.test.ts",
         "state": "present",
-        "sha256": "8e4f944eb41da428f8dd96ef84ddde5e80208992aaaa69c4a2c740e1c0d3c2b6"
+        "sha256": "3656248467f4302cd0a204f3286a4547840b2cff26281551085e3692ae7d06f1"
       },
       {
         "path": "server/merge-queue/drafts-out.ts",
@@ -674,7 +674,7 @@
       {
         "path": "server/merge-queue/landed-drafts.ts",
         "state": "present",
-        "sha256": "d6399c3f82b3d66de0d9c99741b244eff271849fb35c165a51ea527c376969d2"
+        "sha256": "99c57f85ef2045d78af75be517b3dbe2d398be4ea135aecbbd3c261de631f6ee"
       },
       {
         "path": "server/merge-queue/notices.ts",
@@ -694,7 +694,7 @@
       {
         "path": "server/merge-queue/queue.ts",
         "state": "present",
-        "sha256": "f3ce6b068031027b5068b72ffbedd181ad0e4303f15eedacaa343f20cfdae4c2"
+        "sha256": "98694a0141fc7157ca85c75ac5e9ffc87e4dfa46ccb7d8f4d7ec1250d3c3d25c"
       },
       {
         "path": "server/merge-queue/regenerate.integration.test.ts",
@@ -724,17 +724,17 @@
       {
         "path": "server/merge-queue/run.ts",
         "state": "present",
-        "sha256": "b7dbb54e4149fe7f9b71b3e3e1bed3a6ca6b8020adbc270034ff399e8376d926"
+        "sha256": "61dc6459a3c8363b682bbeac6d16c91e0625ec396e05ed30515bf27d8b47bdc1"
       },
       {
         "path": "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
         "state": "present",
-        "sha256": "87bc94184cbc2d6c61abb12fc9ddae9ed6855e1321be83e08948ef9624bdccf4"
+        "sha256": "3f81bed84e907296ffdfc41901b7f216464106ab0936c152f2cd254761aa8402"
       },
       {
         "path": "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
         "state": "present",
-        "sha256": "86dee96e2f6994a21cd7129b42b5712640b0623195199c8d22e7318449825432"
+        "sha256": "099918a7ff30644d51c5b545efae38ea0203314e479a42f4a8056b5bc1d6034a"
       },
       {
         "path": "server/merge-queue/scenarios-land.integration.test.ts",
@@ -750,6 +750,11 @@
         "path": "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
         "state": "present",
         "sha256": "b31642da4214982ec17bc9df5f14a237afaf5c554a33dec5f7a38393ee092ed3"
+      },
+      {
+        "path": "server/merge-queue/scenarios-landed-words.integration.test.ts",
+        "state": "present",
+        "sha256": "2ffa2600644c323211d27f7b0f63ac2a2fdf415de463784dd2ac8258dacc4cab"
       },
       {
         "path": "server/merge-queue/scenarios-nothing-left.integration.test.ts",
@@ -807,6 +812,11 @@
         "sha256": "fd72bebec849fe6d890891051f9a22cd486348010baa41979bb24ff4a09085b6"
       },
       {
+        "path": "server/spec-comparison.ts",
+        "state": "present",
+        "sha256": "5be6a1b0838a230b8c04683af6ebcc965d58cf5f71f92175461fc30662ee1cb1"
+      },
+      {
         "path": "server/spec-runner.ts",
         "state": "present",
         "sha256": "3f8015da269166925916272af25e62eca53809bde26ebfc449cbdabe603f7068"
@@ -817,7 +827,7 @@
         "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
       }
     ],
-    "note": "12 landed-draft queue scenarios and draft capture integration passed"
+    "note": "Compared the sentence this branch added with server/merge-queue/landed-drafts.ts. Read, not run. Older sentences not re-read."
   },
   "§app.merge-queue/scan-setting": {
     "by": "the user (Land)",

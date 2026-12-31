@@ -229,8 +229,8 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
 - **`pnpm test:int -- --landing [--base <rev>]`** is what a landing runs (one of Sova's required
   merge checks, §app.merge-queue/checks):
   the whole everyday set, plus each group a landing runs when triggered (Chat processes, Merge
-  queue, Forms in a browser, Many chats) only when the change since the merge base touches its triggers; Tours never run
-  at landing. It prints one line per group it skipped, with its file
+  queue, Forms in a browser, Automatic cleanup, Many chats, Settings start records, Spec tab) only when
+  the change since the merge base touches its triggers; Tours never run at landing. It prints one line per group it skipped, with its file
   count, its recorded time and why (no change to its triggers, or never at landing). `--groups
   <name,…|all>` runs only those groups' files, and given no name it is a usage error (exit 2), so a
   command typed by hand never passes having run nothing. `--picked-groups [<name,…|all> …]` is the
@@ -393,6 +393,32 @@ belongs to.
 (`server/chat-homes/**`, `scripts/bench-chat-homes/**`), the session list's index, the open cards
 and offers, the worker registry, and the seen, archive, title and signal stores, the test setup and
 the groups module.
+
+**Spec tab** (`spec-tab`) is the Spec tab's slowest browser files (§app.subagents-pane/spec-tab):
+the seven that take a whole piece of work through a real server with a scripted model
+(`server/session-spec-run-browser.integration.test.ts`, and its `-run-more-`, `-run-optional-`,
+`-run-optional-more-`, `-run-cleanup-`, `-run-others-` and `-run-shell-` siblings), and the one that
+pictures every state (`server/session-spec-work-looks-browser.integration.test.ts`), run at a
+landing only when triggered; a release always runs them. Its triggers are what a whole piece of work
+passes through:
+
+- the tab's own code (`server/session-spec*.ts`, its shared and page files, the one that draws tables
+  included, its styles), and the pane, transcript, alignment card and page signals around it;
+- what a draft changes, as the tab lists it, and what a chat keeps and records for it: the kept copy, its spec activity, changes and reviews, and
+  the session state, mode state and modes engine under them;
+- the align and spec mode files and End review;
+- what says a chat waits for the user, which a card of differences is never in: its row in the session
+  list, the message box's counts and the attention digest; and the try of a branch's drafts;
+- the spec core (the draft tools), the subagents extension (the hand-out, a worker's finish, a team's
+  question) and what the server reads of workers and their reports;
+- the worktrees extension, worktrees and their readiness, and the merge queue's run, landing and
+  records;
+- a chat's public share and the relay between computers, because the full run checks that neither ever
+  shows the tab;
+- the browser driver `server/tours/browser.ts`, the test setup and the groups module; a package change
+  doesn't trigger it.
+
+The tab's other browser tests stay in the everyday set.
 
 ## §app.server-runtime/test-chat-slice — A test run's chats run in a slice of its own
 

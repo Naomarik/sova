@@ -65,7 +65,12 @@
       "src/lib/jump-reveal.test.ts",
       "src/lib/jump.test.ts",
       "src/components/SessionGallery.tsx",
-      "server/gallery-tab.integration.test.ts"
+      "server/gallery-tab.integration.test.ts",
+      "src/components/SessionSpec.tsx",
+      "server/session-spec-needs.ts",
+      "server/session-spec.ts",
+      "server/session-spec-page-browser.integration.test.ts",
+      "server/session-spec-gap-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",

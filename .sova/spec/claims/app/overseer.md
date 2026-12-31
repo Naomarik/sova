@@ -192,9 +192,12 @@ host's sender secret never leaves it. The peer's own routes and refusals apply.
   mode or project mode, or a broken project mode, refuses
   the whole call before any session is created, and a mode switch that fails sends no prompt: the
   result says the session was created but its first prompt was not sent. A `sova_set_session`
-  whose `minor_modes` leave `align` out, on a session waiting on the user's alignment answers, is
+  whose `minor_modes` leave `align` out, on a session waiting on the user's alignment answers or with
+  a card of differences still open, is
   refused before anything changes: "It waits on the operator's alignment answers; align stays on
-  until they answer. Nothing was changed." (§app.project-overseer/coding-mode). Send a message to a
+  until they answer. Nothing was changed.", with other words when only the card of differences holds
+  it
+  (§app.project-overseer/coding-mode). Send a message to a
   session (below); archive and unarchive
   (never permanent delete; below; never a scratch session, which only you delete: `sova_archive`
   refuses one with that reason and changes nothing, §app.session-list/scratch); rename; give a session an alias (§app.overseer/session-names); groups (create, move a session in, remove it); set a session's
@@ -545,6 +548,7 @@ check a session in one call instead of trusting a brief, a card or a summary lin
   and how many of its questions are open ("al_3 "Autonomy settings": 2 of 5 questions open"), and
   whether the session waits on the user's answers (§chat.alignment/session-mark) or the user has
   spoken since.
+  Of a card of differences it says instead that one is open and that it is optional.
 - **Merge:** per tracked worktree, its branch and readiness line (§chat.worktrees/readiness,
   "Not marked done · checks passed · 3 commits ahead"), the session's badge when it has one (merged,
   restart pending), and the last check run on the session's branch (a test, typecheck or build the
@@ -587,7 +591,8 @@ same fold Sova's modes use (`pi-config/extensions/mode/align.ts`), so the Overse
   user, or the recommendation accepted) and how long ago. A dropped question is one line with its
   reason.
 - **Waiting.** A line says whether the session waits on the user's answers now
-  (§chat.alignment/session-mark) or the user has spoken since.
+  (§chat.alignment/session-mark) or the user has spoken since; for a card of differences, that it is
+  optional.
 - With no alignment open (and no `doc`), it says so in one line. The text comes from another
   session: it is wrapped as untrusted content like a transcript read, and redacted like every
   tool's output (§app.overseer/tools).
@@ -1767,7 +1772,9 @@ feed's last list while nothing has changed since it was built, and builds a list
   go), "Needs info from you: {…}" (information), and "Asks you: {…}" when no kind is known (an
   older record); without a sentence, "The last reply asks you something.", dated by the classification; `unverified` (soft) when the last reply says
   it is done but names something it didn't run or check, "Says it's done, but didn't run or check
-  everything.", unless the session has an `asks-you` or `open-questions` item; `team-stalled` when the session waits on
+  everything.", unless the session has an `asks-you` or `open-questions` item; neither guess while an
+  open card of differences holds it back (§app.decisions/asks-user); `team-stalled` when the session
+  waits on
   subagents that have all been quiet 15 minutes (§app.decisions/team-stall), "Waiting on {names},
   quiet for {n} min.", dated by when the quiet began. With the feature off, neither appears.
 - **Retired:** `looping`. No turn is asked whether it went in circles and no subagent is checked

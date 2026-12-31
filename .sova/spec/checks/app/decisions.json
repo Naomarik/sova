@@ -1,4 +1,114 @@
 {
+  "§app.decisions/asks-user": {
+    "by": "the user (Land)",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "316ecfab4bd6a8f48b94b6cc4797894ba7e251ac513e9a207c968a768bfbba96",
+    "wordsSha256": "84d5b042baa1dc270fd0fe17e80631264cc5f0803ece3f4c05940c75ce306b21",
+    "files": [
+      {
+        "path": "server/attention-signals.test.ts",
+        "state": "present",
+        "sha256": "6cc7dd9f04f8054d28c8acaf583b6e6c5ace8229999090630eca01e9e46ec891"
+      },
+      {
+        "path": "server/attention-signals.ts",
+        "state": "present",
+        "sha256": "b1fb5b4dc8730c124a3b92ab8677360ddb16310be5ae4e7026551fe1b580a1cf"
+      },
+      {
+        "path": "server/attention.test.ts",
+        "state": "present",
+        "sha256": "d073f9bd3765d16b147af781ba6c99c79778d24c227a19a745309e17f935f778"
+      },
+      {
+        "path": "server/attention.ts",
+        "state": "present",
+        "sha256": "a95fa38e6ed0876df39d0f70f38cba07a49665f46ffa684bce5fb905b5d3ab4f"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/merge-readiness.test.ts",
+        "state": "present",
+        "sha256": "52b1abbafb555c674b603de25b9dc00c5ee7584144f536b80c1b3c1871bbf7d0"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "165aa604985848e1147b6a40c14b00c41fa996f908a21e313b143b34036282ba"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
+      },
+      {
+        "path": "server/session-branches.test.ts",
+        "state": "present",
+        "sha256": "ae0aa2c4add508ad6b0cb4c09ad3c88ad877bc20e9415463905c0e8133e71f4a"
+      },
+      {
+        "path": "server/session-offers.ts",
+        "state": "present",
+        "sha256": "0d21beb10f722b588511cc8395dd2224171405bad88d0257dd5993395c41943d"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "ed37307cf269311e42d1bca7a7b07de1bcb7726170d3cc2fcfeec7f4a6a1fc48"
+      },
+      {
+        "path": "server/signals-store.test.ts",
+        "state": "present",
+        "sha256": "2ec8d004da83340c2f1d11c50cf3b20aa50d04bf9d29beaf8d08e3e6ad5654f7"
+      },
+      {
+        "path": "server/signals-store.ts",
+        "state": "present",
+        "sha256": "e539f573c9c0d7155631d3f570a05e858b6e7b947ec7c2a8319bc5cde90e281b"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "987b5a2df65c5b143be74908c309dc2af80eeb3ebab56219b28bfeedaf04b359"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/agents-board.test.ts",
+        "state": "present",
+        "sha256": "226c0a3b4af8279b7eae887cff702d5c19564ced0240ecf17cc4d0d250da3cdc"
+      },
+      {
+        "path": "src/lib/agents-board.ts",
+        "state": "present",
+        "sha256": "449dc0c4410418f46dfaea8c1dfd2b4844c2faace45cb36718d38e28d47c9344"
+      },
+      {
+        "path": "src/lib/signals.test.ts",
+        "state": "present",
+        "sha256": "3432142aa2eed8495faf07f52689ee2e9bc9ca88f4e330c99dc263cc8054f6a6"
+      },
+      {
+        "path": "src/lib/signals.ts",
+        "state": "present",
+        "sha256": "56566ecc6a49ddbfd9a2c4be8493bfee76d910199476692f36fdf035c20549a8"
+      }
+    ],
+    "note": "Compared the new bullet with signalsOverlay (server/signals-store.ts), alignAnswersOf (server/align-state.ts) and server/attention.ts. Read, not run. Older sentences not re-read."
+  },
   "§app.decisions/attention-signals": {
     "by": "the user (Land)",
     "at": "2026-12-20T20:19:08.727Z",

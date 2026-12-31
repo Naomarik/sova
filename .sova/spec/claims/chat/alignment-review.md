@@ -169,7 +169,8 @@ implementing, not only while a question is open:
   phase ("al_3: run the adversarial implementation review now (align review, phase diff), whatever
   the rule says."), as Go With Recommendations does, blocked the same way. Once a phase ran, its
   verdict line shows in place of its button; no button grants a second round.
-- On a fully answered card not yet implementing, the foot holds Begin (§chat.alignment/card)
+- On a fully answered card not yet implementing, the foot holds Begin where the card has it
+  (§chat.alignment/card)
   before Review Plan or the plan's verdict line, both blocked the same way.
 - While the plan review runs, the card shows only its header and one status line, led by the live
   dot: "Plan review in progress — the alignment may change; it shows once the review finishes.",

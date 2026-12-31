@@ -23,7 +23,8 @@
       "src/lib/align-picks.ts",
       "src/lib/align-picks.test.ts",
       "src/lib/hidden-rows.test.ts",
-      "shared/protocol.ts"
+      "shared/protocol.ts",
+      "site/src/content/docs/modes/align/index.md"
     ],
     "evidence": "verified",
     "kind": "behavior",
@@ -157,7 +158,10 @@
       "src/lib/align.ts",
       "src/lib/align.test.ts",
       "server/align-state.test.ts",
-      "pi-config/extensions/mode/README.md"
+      "pi-config/extensions/mode/README.md",
+      "pi-config/extensions/mode/align-tool.ts",
+      "shared/wire-areas.json",
+      "agents/modes/align/overview.md"
     ],
     "evidence": "verified",
     "kind": "behavior",
@@ -178,6 +182,14 @@
         "at": "2026-12-16T18:41:46.662Z",
         "recordedByModel": "claude-opus-5-5",
         "statement": "At most 4"
+      },
+      {
+        "id": "dec_d65a2bfa-c02d-47be-8647-ae82ad345853",
+        "at": "2026-12-30T09:21:22.302Z",
+        "statement": "The agent's own choice, not put to the user: a card of differences is known by a mark set when it is made, and one titled that way without the mark is refused.",
+        "reason": "A title alone can be worded any way, and an unrecognised card would put optional differences among what needs the user.",
+        "basis": "unknown",
+        "recordedBy": "agent"
       }
     ]
   },
@@ -314,7 +326,8 @@
       "src/lib/summary-diff.test.ts",
       "src/components/WaitingGlyph.tsx",
       "src/lib/waiting.ts",
-      "src/lib/waiting.test.ts"
+      "src/lib/waiting.test.ts",
+      "site/src/content/docs/modes/align/index.md"
     ],
     "requires": [
       "§chat.alignment/state",
@@ -447,7 +460,8 @@
       "server/modes/golden/cases/c16-reopen.json",
       "server/modes/golden/cases/w05-delegate-align-worker.json",
       "agents/modes/align/overview.md",
-      "site/src/content/docs/modes/align/index.md"
+      "site/src/content/docs/modes/align/index.md",
+      "server/modes/engine-review.test.ts"
     ],
     "evidence": "verified",
     "kind": "behavior",

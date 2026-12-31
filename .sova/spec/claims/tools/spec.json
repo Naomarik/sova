@@ -84,7 +84,10 @@
       "server/modes/slim-tools-align.test.ts",
       "site/src/content/docs/modes/spec.md",
       "server/modes/golden/cases/c13-create-align-spec.json",
-      "server/modes/golden/cases/c15-align-flow.json"
+      "server/modes/golden/cases/c15-align-flow.json",
+      "pi-config/extensions/mode/align.test.ts",
+      "pi-config/extensions/mode/README.md",
+      "agents/modes/align/overview.md"
     ],
     "evidence": "verified",
     "kind": "behavior",

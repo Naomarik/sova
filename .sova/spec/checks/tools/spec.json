@@ -737,6 +737,12 @@
           "day": "2026-12-28"
         },
         {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -971,6 +977,12 @@
           "day": "2026-12-28"
         },
         {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1203,6 +1215,12 @@
           "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
         }
       ]
     },
@@ -1442,6 +1460,12 @@
           "day": "2026-12-28"
         },
         {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1670,6 +1694,12 @@
           "day": "2026-12-28"
         },
         {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
+        },
+        {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1896,6 +1926,12 @@
           "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
         }
       ]
     },
@@ -2788,50 +2824,65 @@
   },
   "§tools.spec/align-agree": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "8e3f6047ac7d2fc5838a45178b0fe04f8a8700f6e32bb18c67d26f93051b5dad",
-    "wordsSha256": "8c9ef8815227fe0d3204b9d53a49fa8c85f1bd659211c7c36118ea6cc6fa4304",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "742749f889efea965991750b9f30276c6f2e69eedc8fdaf23cd2cd57c4a8661e",
+    "wordsSha256": "3c9d43f8f885f8c1d727ab2e29ecfa8d3f99791b21f902e45a979a0e100f68e0",
     "files": [
+      {
+        "path": "agents/modes/align/overview.md",
+        "state": "present",
+        "sha256": "617ee3c22f02ffab8b2e3468ff62f36ec801b70ce2949d16cc02181cdd8670a8"
+      },
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "564f3aa03e02806fd4e80f15360636e7cae55cde807bb2318d7d108f13e0e7bd"
+      },
       {
         "path": "pi-config/extensions/mode/align-slim.ts",
         "state": "present",
-        "sha256": "368d0c922afbe5750ede0e14912796e9d12c756e4b8da0a1c4fcd050df3f371b"
+        "sha256": "e99fe70074846b1c32a5551d95486bb1a887abfc984a9c97d4b8f351400b0488"
       },
       {
         "path": "pi-config/extensions/mode/align-tool.ts",
         "state": "present",
-        "sha256": "836c3944440ec358553d1afde20a53aae434428fce077785622f1c12f66da2fe"
+        "sha256": "57684e7dc4abbfdee3f7d8845a4e89f8577fbbd62260b0fe798b553baf3bd629"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.test.ts",
+        "state": "present",
+        "sha256": "08d7d66b8c5833ad4a75bebb007c17eb2d5338be8f2e2a57ccdb5b5242c6d2f8"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "12b53ec3f5aa12b270731a1f66bb1864620622959abe865e119182a33f1448fb"
+        "sha256": "ef3527e9fabc2d002a6cd25aade21dc4f5c8efb8d052c4c817e189aaa88fc6f5"
       },
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "bbfe38d819fc81ebd99580b88bfaeb91a1816fa878a1aa2d96e65ed4c70cee0a"
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "76703700814f4bd0b5255008348dd54b330ddec104db707e99eb0bff4c059816"
+        "sha256": "1e0b7986d901666086b3fbe218a74b67eec42be8ee21828f9b171bfb9d90a559"
       },
       {
         "path": "server/modes/engine-hooks.test.ts",
         "state": "present",
-        "sha256": "06a47f47418fbfdcc0a286c277d2a8c7d7017e865e8b19758784a83ca5e402c7"
+        "sha256": "0f98ec2c5da8bbd3b37f8383b018cc7db8efdc427ee8d907e16b0d957c9d1274"
       },
       {
         "path": "server/modes/golden/cases/c13-create-align-spec.json",
         "state": "present",
-        "sha256": "85bd99a5e7e23b143d94d1445f6758bd5d8ddfcc3d495e64b1d9ffb2b800c694"
+        "sha256": "f3f47c84bdf85ea20ab1e91f5b5fa76c753ea50c0bfbc17dfda7d2c052fc49b9"
       },
       {
         "path": "server/modes/golden/cases/c15-align-flow.json",
         "state": "present",
-        "sha256": "ec5bb810c686f3d006ad9c1fd823cd8fcfbececedb3988d72223c42bf60f47d4"
+        "sha256": "6f6f05ea5535af2d625f6bbd9ee5a29724828d42ef8b39a9821e25ad920d889e"
       },
       {
         "path": "server/modes/slim-tools-align.test.ts",
@@ -2841,10 +2892,10 @@
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
+        "sha256": "7ddb71383ff97c3a144c4ef1d482ad8c6ae61fe63d984226a3641979c6a53126"
       }
     ],
-    "note": "Reviewed go-ahead and follow-up handling with the mode and alignment assertions. The advice travels separately; new answers during implementation do not repeat prior decisions or imply another approval. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "At 55d98492f: compared the paragraph on a card of differences with align-tool.ts and align.ts. Read, not run. The paragraphs on ordinary alignments not re-read in full."
   },
   "§tools.spec/contents-view": {
     "by": "the user (Land)",

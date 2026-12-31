@@ -87,7 +87,8 @@
       "shared/project-overseer-coding-line.test.ts",
       "server/default-profile-accounts.test.ts",
       "server/coding-mode-default.test.ts",
-      "statecharts/src/sova/statecharts/proj.cljc"
+      "statecharts/src/sova/statecharts/proj.cljc",
+      "site/src/content/docs/modes/index.md"
     ],
     "agreed": {
       "by": "the user",

@@ -113,6 +113,30 @@
         "basis": "stated",
         "by": "user",
         "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_80850607-f296-444a-84aa-798b0b56c0dd",
+        "ask": "The chat will mark the work done right after the check. Should it still act on your answers only once you have answered every difference or said go ahead, as you decided on 29 Dec, or on each answer as you give it?",
+        "chosenOption": "Once all are answered, or I say go ahead",
+        "recommendation": "Once all are answered, or I say go ahead",
+        "rationale": "It is what you decided on 29 Dec, and one round of fixing and checking is cheaper than one per answer.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-30T23:54:58.119Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Once all are answered, or I say go ahead"
+      },
+      {
+        "id": "dec_60345eb5-d255-4d0e-86d3-26dff0e0af31",
+        "ask": "When you ask for a difference to be changed after the branch has already landed, what should the chat do?",
+        "chosenOption": "Do it as follow-up work",
+        "recommendation": "Do it as follow-up work",
+        "rationale": "You said differences and fixes are the tail end that happens afterwards, and landing stays your own click.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-30T23:54:58.119Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Do it as follow-up work"
       }
     ],
     "code": [
@@ -132,8 +156,20 @@
       "src/lib/ready-mark.ts",
       "src/lib/ready-mark.test.ts",
       "server/projects/spec.ts",
-      "site/src/content/docs/modes/spec.md"
-    ]
+      "site/src/content/docs/modes/spec.md",
+      "pi-config/extensions/mode/align.ts",
+      "pi-config/extensions/spec/docs/CHANGELOG.md",
+      "server/session-spec-run-optional-browser.integration.test.ts",
+      "server/session-spec-run-cleanup-browser.integration.test.ts",
+      "server/session-spec-run-optional-more-browser.integration.test.ts",
+      "server/session-spec-run-optional.test.helper.ts",
+      "server/session-spec-run-cleanup.test.helper.ts"
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-31T00:09Z",
+      "source": "pi-session:01a2c179-c1eb-713e-886d-3e74bba8d51b#d1d85710"
+    }
   },
   "§tools.spec-agreed/division": {
     "kind": "behavior",
@@ -737,7 +773,8 @@
       "pi-config/extensions/worktrees/safety-net.test.ts",
       "pi-config/extensions/worktrees/set-aside.test.ts",
       "pi-config/extensions/worktrees/spec-committed-drafts.test.ts",
-      "pi-config/extensions/subagents/teams.ts"
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/README.md"
     ]
   },
   "§tools.spec-agreed/stop-and-ask": {
@@ -756,7 +793,8 @@
       "pi-config/extensions/spec/AGREED.md",
       "pi-config/extensions/mode/prompt.ts",
       "pi-config/extensions/subagents/agreed-handout.test.ts",
-      "pi-config/extensions/mode/spec-mode.test.ts"
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "pi-config/extensions/subagents/README.md"
     ]
   },
   "§tools/spec-agreed": {

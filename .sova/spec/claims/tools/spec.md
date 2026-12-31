@@ -547,6 +547,16 @@ including one replaced in the same batch. It needs no extra question, confirmati
 the status change. This is not a new go-ahead and does not repeat the Agree step. Export takes the original facts from Align once, not another account
 reconstructed by the writer.
 
+**A card of differences has words of its own here** (§tools.spec-agreed/differences-card), in place of
+both paragraphs, since what it decides is built already. They come when every question on it is
+answered, or dropped with at least one answered, and when it is set implementing on the user's
+go-ahead with some left open; never on a half-answered card without that. They tell the agent to
+record each answer's decision once, intact, on its promise at the moment that promise's words are
+settled: an accepted one when the promise says only what was built, a change only once the second
+check matches, none while the branch's landing is queued or checking, and none for a question left
+open. They carry the same decision records, for the answered questions alone, each answer once; `get`
+on the card has them again once its answers are acted on. Every other alignment gets the words above.
+
 With spec off, or align off, nothing is added, and neither mode's prompt block carries this step:
 it rides the relevant tool result. With align off, spec alone records a decision directly in its draft,
 with the question's ask and chosen option when it has them; it creates no alignment and no card.

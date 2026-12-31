@@ -8,25 +8,25 @@
   },
   "§app.project-overseer/coding-mode": {
     "by": "the user (Land)",
-    "at": "2026-12-23T08:19:13.238Z",
-    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
-    "recordSha": "70609858f3dab5b8dc88d6995ab3f40a44a630ee26e1802fb580dac2f07f4a42",
-    "wordsSha256": "958c7cc7708d63285e99d4afdcd804215fa937c8cddde07b865fdcdd4e781de4",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "b40029f7612ad7ecfadb98e710b156ba6c1cf6906498d2372ea853a16f303eaa",
+    "wordsSha256": "5547c051b8d4934c365b561bbed94305deab72624b26d3064337fa06b5e7e0c2",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "9b482438e7a49acd550a90faac2d76c755ed6012b1363af2564ac25abf5da5d8"
+        "sha256": "62ad23a415caf86cdaea1a56ec577531e847b50f3c8eca02878c97ead6cf620e"
       },
       {
         "path": "server/build-loadout.ts",
         "state": "present",
-        "sha256": "f4712e76f49ba03498e0dbd723059647ad1cfddd1c9516c686d9fbe5827f82ef"
+        "sha256": "bab77952b8931c1d944ee9a92d9d1d020287dd10ac9986f0cc8a7909765add0f"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "232b21c991bdda52f2386a618a15f6837f4b529037e0c4bd266eb54847dccfb6"
+        "sha256": "fd78f648e354395e77e34dc78783fdf9b24112f1de5122da2008e6d3aa8215fd"
       },
       {
         "path": "server/coding-default-profile.ts",
@@ -46,7 +46,7 @@
       {
         "path": "server/mode-state.ts",
         "state": "present",
-        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+        "sha256": "e095112ccf28fc8b079be58bde75d760f12fc04f2413d6c3f75ace21b3644bb0"
       },
       {
         "path": "server/overseer-org-tools.test.ts",
@@ -76,7 +76,7 @@
       {
         "path": "server/overseer-tools.ts",
         "state": "present",
-        "sha256": "0bab0004ffd4d56e34ab202f2455127ec0305b8f6c4eebb141cd8cbbe22a91d4"
+        "sha256": "2519ce4c1d80af1792dcd32692081981c64363d3e18d7e64c0f974a289b03b14"
       },
       {
         "path": "server/project-coding-mode.test.ts",
@@ -86,12 +86,12 @@
       {
         "path": "server/project-coding-mode.ts",
         "state": "present",
-        "sha256": "9e380507d5dfd85d2b970d6fb5c68daf517f1e173d0b20a7cdef705d7d70c3d7"
+        "sha256": "7bb725dac5491e6f4e96bd682b1995d5c10a1a6b95a888429b84c1be17ba256c"
       },
       {
         "path": "server/project-coding-runtime.test.ts",
         "state": "present",
-        "sha256": "3e0f9c6276c35633bbc2bcc3e5ff27729abe5c013b7ba8688f9984af4d93234a"
+        "sha256": "9961f5d75d3437b3e1f796bd362cca7f9214cd45f9d9105091bb3c1670123d87"
       },
       {
         "path": "server/project-overseer-prompt.md",
@@ -111,12 +111,12 @@
       {
         "path": "server/project-overseer-tools.test.ts",
         "state": "present",
-        "sha256": "0f9d02ff04712d2bb651e0d7e45927ef2abf262534cd03b8bd547dc8d1abb1af"
+        "sha256": "0b28b84b0173b1b980157a8e57dade2d0424370577cffaf3b7cf6982b368aaee"
       },
       {
         "path": "server/project-overseer-tools.ts",
         "state": "present",
-        "sha256": "3cff9cf88432efb9d3a717e862f44e372eb49e75580d2acba14523f1df74dbcf"
+        "sha256": "5ca2382e5b9da7d49676766815ada22271c6785cc340e64f2e464b4f61c0a4c2"
       },
       {
         "path": "server/project-overseer.test.ts",
@@ -126,7 +126,7 @@
       {
         "path": "server/project-overseer.ts",
         "state": "present",
-        "sha256": "44025725b48fdd94da2a5fa0fc8e613a0fb7dd453af4348b718ac89151c8837a"
+        "sha256": "d19c54a8d33c311de20279b69b4e100ed05672f1df8303fd5b977413db86a350"
       },
       {
         "path": "shared/project-overseer-coding-line.test.ts",
@@ -136,7 +136,12 @@
       {
         "path": "shared/project-overseer.ts",
         "state": "present",
-        "sha256": "b33a2f75937df6128d51706d6c41328aa6540782491e993d2f2ec362a5cf3a15"
+        "sha256": "fb1116ec67ffbbbe06ef83696bfe3ce241f5abd1a32dc74d4efe2aa01c382ccb"
+      },
+      {
+        "path": "site/src/content/docs/modes/index.md",
+        "state": "present",
+        "sha256": "2082b99214e06834dd3102cdd894db77bdc448032d354141fbcd63ba83028a86"
       },
       {
         "path": "src/components/ProjectOverseerPanel.tsx",
@@ -146,17 +151,17 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "21e1bb50f2d31ed69e290a0cfbeb3169caf453f4ab14793bf20a1a8592e23a74"
+        "sha256": "b5a6558a62e3409a93415418ab32123bb659a94537cb4735e0da2ce383f37129"
       },
       {
         "path": "src/lib/coding-worktrees.test.ts",
         "state": "present",
-        "sha256": "3574dcb8e9529413e32917bca5a701e7f4a1ee17cfad40da490849a9f0e34c9e"
+        "sha256": "cdfe3f4d6855fde5983bdb33f98f6f38cd535cab76721a5d576d26a1848b442f"
       },
       {
         "path": "src/lib/coding-worktrees.ts",
         "state": "present",
-        "sha256": "4c64f40040ac9bd1d96e744a49c9f3285399c8358cd90df1651d99c66559319b"
+        "sha256": "c1bad1f0b05df358fab20f4839dcc7e2e08dac75a95d2dba1a410c0be392caf5"
       },
       {
         "path": "statecharts/src/sova/statecharts/proj.cljc",
@@ -164,7 +169,7 @@
         "sha256": "37df5ed1be9726d6b8eb1c7db172c0605db152b8f87be0d8f39877021b5c2f77"
       }
     ],
-    "note": "Read the diff of the start refusals and the coding-mode text against this promise; typecheck, build and the unit suite pass at 3a3c8c544; an independent diff review found nothing blocking."
+    "note": "Compared both refusals with server/project-coding-mode.ts and both callers. Read, not run. The other bullets not re-read."
   },
   "§app.project-overseer/coding-worktrees": {
     "by": "the user (Land)",

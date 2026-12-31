@@ -766,10 +766,10 @@
   },
   "§chat.composer/waiting-badge": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
-    "recordSha": "89aa488b28be6bdbeb3370996202de9a6307b5e1cdbabe878b4cb2d121727117",
-    "wordsSha256": "c7b248fdc4a0445eb0eeff19b8511e18ca1655ce8aba2164f20eb613d9687eae",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "08caa6847ffde7ddf51107354d55d89b6f8edbb1f95517a0ee425f3d413602a8",
+    "wordsSha256": "c29b82b31da94eedd8df32f56f8a27a6b70463f58d89952505186899bf6c08b1",
     "files": [
       {
         "path": "server/message-box-extensions-browser.integration.test.ts",
@@ -784,7 +784,7 @@
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "b1cafd07dad03f6e90b0c7559f457e752502561ea993220d55c63207ba80315a"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
       },
       {
         "path": "src/components/WaitingBadge.tsx",
@@ -809,12 +809,12 @@
       {
         "path": "src/lib/waiting.test.ts",
         "state": "present",
-        "sha256": "aa3bd8aac9b892b82d76a35ac1001502a41234dd4b4bd651d43a2f04576eb238"
+        "sha256": "2d43a2429e567673b3cfe8ce00f7294ed6e091330a435ab7ca9854e82e7a1572"
       },
       {
         "path": "src/lib/waiting.ts",
         "state": "present",
-        "sha256": "dad91a8ca2912d169d3ce8f0ae05ba0461f64a2061adc6ef4a75fcab32e50fe3"
+        "sha256": "fc6821b802a8e43b1e9e3df4059caa2ff799e1e137b73971b15962964a95cee7"
       },
       {
         "path": "src/waiting-glyph.css",
@@ -827,14 +827,14 @@
         "sha256": "051995f082208e18a206014dbc5fa52c7e82b22415ec27366203a3c6b3538094"
       }
     ],
-    "note": "Compared the changed words with the code. A browser test raises an extension's card and finds it in the count. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "Compared with waitingCounts (src/lib/waiting.ts). Read, not run. The badge's drawing not re-read."
   },
   "§chat.composer/waiting-dialog": {
     "by": "the user (Land)",
-    "at": "2026-12-24T12:50:10.465Z",
-    "commit": "ba291e003c78c249ddb2c0b13e0c2759025ab15d",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
     "recordSha": "d2ebe0699229eea48a5910c88a44b5bc8ac55f671ff310d73959493995e6a3cb",
-    "wordsSha256": "2dbd8c5469074a529ad59607d6fd7d71dfb7728bc66e3345bc8a8b899531d2ab",
+    "wordsSha256": "c2e51b85293f7595aaf4b31b112ceaffac242bd3da0e8988a309144a90a0fdb4",
     "files": [
       {
         "path": "server/message-box-extensions-browser.integration.test.ts",
@@ -869,12 +869,12 @@
       {
         "path": "src/lib/waiting.test.ts",
         "state": "present",
-        "sha256": "aa3bd8aac9b892b82d76a35ac1001502a41234dd4b4bd651d43a2f04576eb238"
+        "sha256": "2d43a2429e567673b3cfe8ce00f7294ed6e091330a435ab7ca9854e82e7a1572"
       },
       {
         "path": "src/lib/waiting.ts",
         "state": "present",
-        "sha256": "dad91a8ca2912d169d3ce8f0ae05ba0461f64a2061adc6ef4a75fcab32e50fe3"
+        "sha256": "fc6821b802a8e43b1e9e3df4059caa2ff799e1e137b73971b15962964a95cee7"
       },
       {
         "path": "src/waiting.css",
@@ -882,7 +882,7 @@
         "sha256": "051995f082208e18a206014dbc5fa52c7e82b22415ec27366203a3c6b3538094"
       }
     ],
-    "note": "Compared the changed words with the code. A browser test finds an extension's card there, with its name and only Show in Chat. Not tried: a screen reader. An independent reviewer looked at the message box with extensions, and what was fixed then was checked again. The rest of this promise was not checked again. This was read in the same code before it became one commit, bab227200; what was added since, tests and the guide's list of samples, was read too. At bab227200 a full fresh run passed on 2026-12-24: typecheck, build, 23,920 unit tests in 2,105 files (10 skipped) and 3,245 integration tests in 511 files, every slow group among them (16 skipped), 0 failures. The merge queue's checks, run early at that commit, passed too: the changed pi-config suites, the playbook tests, the statecharts and the leak scan. Not verified on this version: Safari, Firefox, macOS, a real phone, two linked computers, a real model."
+    "note": "Compared with waitingAlignments (src/lib/waiting.ts). Read, not run. The other groups not re-read."
   },
   "§chat.composer/worktrees-control": {
     "by": "the user (Land)",

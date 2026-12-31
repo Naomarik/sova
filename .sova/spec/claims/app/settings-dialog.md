@@ -284,14 +284,15 @@ It is saved per computer in the agent dir, like **How the coordinator briefs**
 (§app.team-briefing/mode), in a normal settings file this feature owns (`<agent dir>/end-review.json`,
 one module doing the parse and write, `{ "version": 1, "on": boolean }`). A missing, old, unreadable or
 unknown-version file reads as **on**; only a stored off turns it off. It is not synced, and a change is
-read at the next done mark, end check or card use and by the chat's next hand-over, so it applies at
-once without a restart.
+read at the next done mark, end check or card use and by the chat's next hand-over, and by the Spec tab
+each time the tab is read (§app.subagents-pane/spec-tab-differences), so it applies at once without a
+restart.
 
 - **On**: the end check and differences card run as written in §tools.spec-agreed/check and
   §tools.spec-agreed/differences-card: Sova requires a non-empty `reports/check.md` before the done mark
   only when spec mode is on and the branch's work tree carries a draft holding both `agreed.md` and
-  `first-wording/`, not yet official; the chat waits for the card's answers and landing is never held
-  for it.
+  `first-wording/`, not yet official; the chat marks the branch done as it shows the card, and neither
+  the mark nor a landing waits for the card's answers.
 - **Off**: Sova's done-mark gate requires no `reports/check.md` (readiness, the merge queue and Land
   read none), and the chat is not told to run the end check or show a differences card: no end checker
   runs, no check report is required and no card is made. The chat compares affected promises with the

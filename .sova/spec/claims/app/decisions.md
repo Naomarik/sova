@@ -263,6 +263,12 @@ appends (one line each).
   its Needs you item (`card-waiting`, §app.overseer/attention-digest) and the digest doesn't also list
   this guess. The row's mark stays. Once the card is answered or done, the guess lists again if it
   still holds.
+- **An open card of differences holds back two guesses.** Such a card is optional
+  (§chat.alignment/session-mark), so a reply that shows one shouldn't read as waiting. While one has
+  an open question and the user hasn't written since the chat last changed it, `asks-you` of the kind
+  choose-between-options and `unverified` (§app.decisions/attention-signals) show nowhere: no row
+  mark, no Needs you or digest item. An ask of any other kind, or of none known, still shows: an
+  ignored card never hides a real question.
 - **An open offer asks too.** While an idle session shows an open offer card (§chat.offers/card),
   its row carries `asks-you` as if its last reply asked, with no model call, while the feature is
   on. It clears when the card is answered, set to Not Now, no longer offered or replaced by a newer

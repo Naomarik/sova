@@ -184,41 +184,46 @@ the claims a finished worker's changes landed in), and project coding sessions. 
 find a promise by its decisions or named tests, read current choices and their replacement history,
 and distinguish a recommendation's rationale from a supplied choice reason, including when the
 agent chose. It explains the finishing review before landing: ask first about pre-existing drift, flag a shortfall against agreed
-behaviour and keep the reason for a change separate from the finding. In Session detail → Spec,
-**No wording change needed** requires a review; changing the promise or implementation calls for a
-new one. The review neither promotes a draft nor blocks landing (§app.subagents-pane/spec-tab).
-It has a section on how spec mode keeps what the user agreed (§tools/spec-agreed): a chat taking over
-work that is already built runs the check before changing any code, whatever the reports say; the
-user's own request wins (if they asked to see differences before fixes, everything goes on the card
-and nothing is fixed automatically). Otherwise, **Only after the check has reported:** the chat fixes
-any difference that only misses an agreed line and can simply be fixed (restores agreed behaviour; no
-trade-off, lost feature or cost); **Not simple, so on the card:** it changes how saved data is kept,
-rebuilds a page or flow, or removes something that was built; if unsure it is simple, it goes on the
-card. The checker still reports every difference (simple or not); the chat has the fix rechecked by
-someone other than the fixer, updates the check report before done, and says in its reply what was
-built and what it changed back in a "Fixed back to what you agreed" list distinct from Choices made,
-naming in a few words any reason a worker's report gave for building the difference; the card then
-carries only differences that cannot be met, would cost something, or need the user's choice between
-what was agreed and what was built. The agreed list
-(the `Replies are message ids in chat ...` header may appear again, each one applying to the lines
-below it until the next, a chat taking over from another adds its own header before its first
-new line, and a list that passes between chats is checked against each chat's own messages) and
-what "You accepted" means, what workers are given, when a worker stops and asks, the card of
-differences, which also carries the choices made (only a difference from an agreed line becomes a
-question on the card; a change to a choice left to us is not an agreed line and belongs under
-Choices made, with no card question and no fixed sentence), what was reworded and what wasn't checked, what each
-answer does, that the chat waits for the card's answers until every question is answered, the user
-says to go ahead with what they answered (on the differences card a bare go-ahead accepts nothing —
-it means go ahead with what was answered, never taking all recommendations unless the user explicitly
-says to accept them all), or the user asks to land or lands, what happens when a
-question is left open (the promise says what was built, then the fixed sentence "It was agreed that
-<what was agreed>; this is not settled yet." word for word, with <what was agreed> in one sentence,
-and any agreed stamp is shown as older than the text only when that exact sentence is present),
-what happens when
-the user lands while the card is open (land what was built, apply no answer — no fix made, no accept
-or decision recorded; the chat says plainly the answers so far were not applied, keeps the card open,
-marks the branch done with "checked; N differences not settled", and writes what was built, then that
-fixed sentence, into every open difference's promise), what the reply carries when there is no card, that **End
+behaviour and keep the reason for a change separate from the finding. It describes Session detail → Spec: what needs you first, then
+each branch's promises with their state in words, then what was only read. For work with an agreed
+list it adds how far the work has got, what you agreed, who has each promise and what they reported,
+how the wording moved, the end check, then the two optional steps apart from the rest, the differences
+(read there and answered in the chat) and their fixes, how far a change you asked for got, and what a
+reopened chat still shows (§app.subagents-pane/spec-tab-work). There, **No wording change needed**
+requires a review; changing the promise or implementation calls for a new one. The review neither
+promotes a draft nor blocks landing (§app.subagents-pane/spec-tab). It has a section on how spec mode
+keeps what the user agreed (§tools/spec-agreed): a chat taking over work that is already built runs
+the check before changing any code, whatever the reports say; the user's own request wins (if they
+asked to see differences before fixes, everything goes on the card and nothing is fixed
+automatically). Otherwise, **Only after the check has reported:** the chat fixes any difference that
+only misses an agreed line and can simply be fixed (restores agreed behaviour; no trade-off, lost
+feature or cost); **Not simple, so on the card:** it changes how saved data is kept, rebuilds a page
+or flow, or removes something that was built; if unsure it is simple, it goes on the card. The checker
+still reports every difference (simple or not); the chat has the fix rechecked by someone other than
+the fixer, updates the check report before done, and says in its reply what was built and what it
+changed back in a "Fixed back to what you agreed" list distinct from Choices made, naming in a few
+words any reason a worker's report gave for building the difference; the card then carries only
+differences that cannot be met, would cost something, or need the user's choice between what was
+agreed and what was built. The agreed list (the `Replies are message ids in chat ...` header may
+appear again, each one applying to the lines below it until the next, a chat taking over from another
+adds its own header before its first new line, and a list that passes between chats is checked against
+each chat's own messages) and what "You accepted" means, what workers are given, when a worker stops
+and asks, the card of differences, which also carries the choices made (only a difference from an
+agreed line becomes a question on the card; a change to a choice left to us is not an agreed line and
+belongs under Choices made, with no card question and no fixed sentence), what was reworded and what
+wasn't checked, what each answer does, that the chat marks the branch done in the reply that shows the
+card, with "checked; N differences not settled", writing into each differing promise what was built
+and then the fixed sentence "It was agreed that <what was agreed>; this is not settled yet." word for
+word, with <what was agreed> in one sentence, and any agreed stamp is shown as older than the text
+only when that exact sentence is present; that the card is optional and never marks the chat as
+waiting for you; that the chat acts on the answers only once every question is answered or the user
+says to go ahead with what they answered (on the differences card a bare go-ahead accepts nothing — it
+means go ahead with what was answered, never taking all recommendations unless the user explicitly
+says to accept them all); that a change is fixed and checked again by someone other than the fixer,
+its promise keeping the fixed sentence until then, and the branch marked done again; that landing with
+the card open applies no answer, which the reply says when some weren't acted on, and what is answered
+after it is done as follow-up work that lands only when the user lands it; what the reply carries when
+there is no card, that **End
 review** is a normal per-computer setting on by default (Settings, not Experimental) covering the end
 check and card, that with End review on Sova enforces the check before a branch can be marked done
 only with spec mode on and a draft holding both an agreed list and its first wording (drafts without
@@ -349,6 +354,7 @@ phone notifications, with their settings. The list starts collapsed to its headi
 row is one slim line, its title then its place, with no colored state word. A worktree ready to land is a quiet mark, not a row: it lands
 once you press Land or type "land it" in its chat, through the project's merge queue, where that
 queue is set up and on.
+A card of differences is optional and never puts a chat in the list.
 
 ## §site.docs/overseer — The Overseer (`/docs/overseer/`)
 

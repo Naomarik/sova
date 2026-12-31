@@ -867,6 +867,26 @@
       "§chat/slash-commands"
     ]
   },
+  "§design.copy-deck/spec-tab": {
+    "kind": "note",
+    "authority": "accepted",
+    "about": [
+      "§app.subagents-pane/spec-tab",
+      "§app.subagents-pane/spec-tab-agreed",
+      "§app.subagents-pane/spec-tab-differences",
+      "§app.subagents-pane/spec-tab-kept",
+      "§app.subagents-pane/spec-tab-team",
+      "§app.subagents-pane/spec-tab-work"
+    ],
+    "code": [
+      "src/components/SessionSpec.tsx",
+      "src/lib/session-spec.test.ts",
+      "src/lib/session-spec.ts",
+      "src/components/SessionSpecWork.tsx",
+      "src/lib/spec-work.ts",
+      "src/lib/spec-work.test.ts"
+    ]
+  },
   "§design.copy-deck/subagents-pane": {
     "kind": "note",
     "authority": "accepted",

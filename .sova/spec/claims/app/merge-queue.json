@@ -1848,7 +1848,9 @@
       "server/merge-queue/queue-covered.test.ts",
       "server/merge-queue/strict.ts",
       "server/merge-queue/strict.test.ts",
-      "server/merge-queue/queue-strict.test.ts"
+      "server/merge-queue/queue-strict.test.ts",
+      "server/merge-queue/scenarios-landed-words.integration.test.ts",
+      "server/spec-comparison.ts"
     ]
   },
   "§app.merge-queue/run-logs": {

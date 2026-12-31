@@ -718,6 +718,12 @@
           "day": "2026-12-28"
         },
         {
+          "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
+        },
+        {
           "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -944,6 +950,12 @@
           "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
         }
       ]
     },
@@ -1182,6 +1194,12 @@
           "day": "2026-12-28"
         },
         {
+          "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
+        },
+        {
           "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1408,6 +1426,12 @@
           "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
         }
       ]
     },
@@ -1647,6 +1671,12 @@
           "day": "2026-12-28"
         },
         {
+          "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
+        },
+        {
           "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -1875,6 +1905,12 @@
           "day": "2026-12-28"
         },
         {
+          "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
+        },
+        {
           "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -2101,6 +2137,12 @@
           "state": "passing",
           "revision": "a010dc00c1e37fb11520930ec1423464df943f51",
           "day": "2026-12-28"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
+          "state": "passing",
+          "revision": "b391ac11f8f7ff1549f2f93289a23c48a609df2a",
+          "day": "2026-12-30"
         }
       ]
     },
@@ -2451,60 +2493,65 @@
   },
   "§chat.alignment/card": {
     "by": "the user (Land)",
-    "at": "2026-12-16T19:41:53.065Z",
-    "commit": "096470b1b3eec235c0110469e192f50cef8744c0",
-    "recordSha": "a4e68a62c705ee01ba8ba137b88e20d24453fce3b38a516004697fdb7cfa2151",
-    "wordsSha256": "cf7ebf92aacca8643a72560d10d38bf98fa26b42d8337232457cbe1cc4154990",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "e489ad49207d6f35959befa81b52f4d58bbcdfdf4bf7951c439b624f8eb064a6",
+    "wordsSha256": "604eeabf88d8b806bda5b9322bcb05aea56452e44fafa5ad8aef1b20e8fda399",
     "files": [
       {
         "path": "server/align-state.test.ts",
         "state": "present",
-        "sha256": "2af5aa489f3089f94a1240c3518ba63994dd137b6ab3e366b1c52b90a8ee8114"
+        "sha256": "bf6dac533595f89389e4022a4784aeb5cc089e0c5159b1a0c7183036001d329c"
       },
       {
         "path": "server/transcript.ts",
         "state": "present",
-        "sha256": "2de7c93ff0ce34162776d1bc758c2dc0cd94a8b29727342189900b1c66af0dc1"
+        "sha256": "ba45e5424708538bf83344cbaa547b79765e18dfdd4ec3c4b07e57d59e6f9499"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
+      },
+      {
+        "path": "site/src/content/docs/modes/align/index.md",
+        "state": "present",
+        "sha256": "6a09b66dc001e90578e9e31046b3cb1068516c5c14d3aa14b3a00da640c3f272"
       },
       {
         "path": "src/components/AlignDocCard.tsx",
         "state": "present",
-        "sha256": "7a63e860ecf6ff55dd2f776c58c30041c521341c8c29bd9ba5236e7ef66a6cf8"
+        "sha256": "7dbb3df5674c92d3a21b1b55bb099f40c17e71331015011d4155280680119d85"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
       },
       {
         "path": "src/components/Thread.tsx",
         "state": "present",
-        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+        "sha256": "0a4a18c805a796a8cba405e4856594c5404c5a58d51a8d142631d69993813038"
       },
       {
         "path": "src/design/align-viewer.css",
         "state": "present",
-        "sha256": "7fbbd326d067d70da457f02bedc4e258429490bfaa1c77f58de656bb27139d54"
+        "sha256": "725044ac6531b8d0385fef313ee0ef3ca26a326c2e4780fda6c53a255472f2d6"
       },
       {
         "path": "src/lib/align-card-ssr.mjs",
         "state": "present",
-        "sha256": "7c070b59a0fffb35d1ad1f403c8bc2514087925de45d479dd6ba9b67d33be050"
+        "sha256": "77056f85ed08fb50b2e09524747b2331146aaa2f90475265524f0df98ac681b0"
       },
       {
         "path": "src/lib/align-card.test.ts",
         "state": "present",
-        "sha256": "27be318c100d6aca9e040ad5f34bc63066e42e23fb6451eae06a8120443a4444"
+        "sha256": "743b67cc068109d1ce47b98c2e0adf380ee63fc6d04c363831e7a2c76f637230"
       },
       {
         "path": "src/lib/align-picks.test.ts",
@@ -2529,7 +2576,7 @@
       {
         "path": "src/lib/align.ts",
         "state": "present",
-        "sha256": "66ed5988ecfc44c6ef6d74e67415d63bd12c347a349892e580c89b40eaec054e"
+        "sha256": "0c5a67a0cc187675989bc65b0d0af61214d8c9886c644d554aea0f364f938fbb"
       },
       {
         "path": "src/lib/hidden-rows.test.ts",
@@ -2542,7 +2589,72 @@
         "sha256": "3ff185214de4e5a38cffa085668ae06eaae68c4009d4a6d8ab72a70b8165c47c"
       }
     ],
-    "note": "Spec writer: read the card's recommendation line, ticks and picks (AlignDocCard, ChatView, align-picks, recommendedOption), unchanged on this branch; at 807c3579c align-card, align and align-picks tests pass in the project's runner, and align.test.ts checks that a question that fits reads as the option it copies. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
+    "note": "Compared what a card of differences shows and offers with src/lib/align.ts and AlignDocCard.tsx. Read, not run. The other bullets not re-read."
+  },
+  "§chat.alignment/chip": {
+    "by": "the user (Land)",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "060ac138f775bf7147d4e3438d42727f39d807e10d95cf0fccac96a92ac47af5",
+    "wordsSha256": "1b452df998ca770788b86fe7e04a83f6029a95448c908e5a75666261de0a8756",
+    "files": [
+      {
+        "path": "shared/row-counts.ts",
+        "state": "present",
+        "sha256": "43f0fcf4db1483cf6543ca2fd1b4d9e7fc3181d5b1ade55a6fb13f257eacfd52"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
+      },
+      {
+        "path": "src/components/WaitingDialog.tsx",
+        "state": "present",
+        "sha256": "a176eff5a2c7df336834524d1ad0dc2fc24c6bd5528d4c6d70d87acc30babd0b"
+      },
+      {
+        "path": "src/design/align-viewer.css",
+        "state": "present",
+        "sha256": "725044ac6531b8d0385fef313ee0ef3ca26a326c2e4780fda6c53a255472f2d6"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
+      },
+      {
+        "path": "src/lib/align.test.ts",
+        "state": "present",
+        "sha256": "de79e4bdf5d7ff5412329c005663d8018985d7092b4db0cd118ac7335d348cf6"
+      },
+      {
+        "path": "src/lib/align.ts",
+        "state": "present",
+        "sha256": "0c5a67a0cc187675989bc65b0d0af61214d8c9886c644d554aea0f364f938fbb"
+      },
+      {
+        "path": "src/lib/older-rows.test.ts",
+        "state": "present",
+        "sha256": "f9625067ad4654c7cfab30ff56eaf36faeda54f9a4bfb5c4997bc5b65c6ef2c5"
+      },
+      {
+        "path": "src/lib/older-rows.ts",
+        "state": "present",
+        "sha256": "85f0ab28ef76e017d65df96a7d3094962ab9afd18f76d23510a133090cc0c722"
+      },
+      {
+        "path": "src/lib/waiting.ts",
+        "state": "present",
+        "sha256": "fc6821b802a8e43b1e9e3df4059caa2ff799e1e137b73971b15962964a95cee7"
+      }
+    ],
+    "note": "Compared the counts and the list with src/lib/waiting.ts. Read, not run. The jump not re-read."
   },
   "§chat.alignment/coordinator-card": {
     "by": "the user (Land)",
@@ -2666,35 +2778,50 @@
   },
   "§chat.alignment/document": {
     "by": "the user (Land)",
-    "at": "2026-12-16T19:41:53.065Z",
-    "commit": "096470b1b3eec235c0110469e192f50cef8744c0",
-    "recordSha": "90049d8ef6e4c59e6ee4154265d5ccb92ec25502f8f4d54e85d52efa15f2b0ed",
-    "wordsSha256": "cb53d0c38e1f9e9f5504fa8ca9f3cbbbf6e31ec43c8fb95b7382cbaba0e9632a",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "fc7e51e307d619aa58af081a5db7f9b8ecf0f02863e8af10032883a06c23d45c",
+    "wordsSha256": "d05dca43d5219b8f1db76b0a3d8839229289ddefe3fe401c25e637ae0e26604a",
     "files": [
+      {
+        "path": "agents/modes/align/overview.md",
+        "state": "present",
+        "sha256": "617ee3c22f02ffab8b2e3468ff62f36ec801b70ce2949d16cc02181cdd8670a8"
+      },
       {
         "path": "pi-config/extensions/mode/README.md",
         "state": "present",
-        "sha256": "8f6d17d519f2c8671749a20d2e0b45e6a45604593ac5c60250168caadd3ca2c0"
+        "sha256": "564f3aa03e02806fd4e80f15360636e7cae55cde807bb2318d7d108f13e0e7bd"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-tool.ts",
+        "state": "present",
+        "sha256": "57684e7dc4abbfdee3f7d8845a4e89f8577fbbd62260b0fe798b553baf3bd629"
       },
       {
         "path": "pi-config/extensions/mode/align.test.ts",
         "state": "present",
-        "sha256": "357c030f54d31dfdf1320ee7f5c683fd5c1ae2903617f5e93af9e767e1a8ace6"
+        "sha256": "08d7d66b8c5833ad4a75bebb007c17eb2d5338be8f2e2a57ccdb5b5242c6d2f8"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
+        "sha256": "ef3527e9fabc2d002a6cd25aade21dc4f5c8efb8d052c4c817e189aaa88fc6f5"
       },
       {
         "path": "server/align-state.test.ts",
         "state": "present",
-        "sha256": "2af5aa489f3089f94a1240c3518ba63994dd137b6ab3e366b1c52b90a8ee8114"
+        "sha256": "bf6dac533595f89389e4022a4784aeb5cc089e0c5159b1a0c7183036001d329c"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
+      },
+      {
+        "path": "shared/wire-areas.json",
+        "state": "present",
+        "sha256": "5efa2a91f2a59fb53d9d0751f88cff3658fa97471d48cf874daaf45d5b460110"
       },
       {
         "path": "src/lib/align.test.ts",
@@ -2704,10 +2831,10 @@
       {
         "path": "src/lib/align.ts",
         "state": "present",
-        "sha256": "66ed5988ecfc44c6ef6d74e67415d63bd12c347a349892e580c89b40eaec054e"
+        "sha256": "0c5a67a0cc187675989bc65b0d0af61214d8c9886c644d554aea0f364f938fbb"
       }
     ],
-    "note": "Spec writer at 807c3579c: compared the text with optionFaults, checkOptions and recommendedOption; align.test.ts 58 pass; direct calls at this commit: a label of bold markers alone and 5 options refused, an older misfit accepted as recorded. A new recommendation alone on an older question with 5 options was tried by direct call at cafae9041 and is covered by align.test.ts here. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
+    "note": "At 55d98492f: compared the mark, its refusals and the record of a change with mode/align.ts. Read, not run. Older paragraphs not re-read."
   },
   "§chat.alignment/model": {
     "by": "the user (Land)",
@@ -2776,20 +2903,20 @@
   },
   "§chat.alignment/session-mark": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "71b66254c02f024308ee9139b4497034553964d65a7f1d2a1249b14d84887457",
-    "wordsSha256": "5931c6fc49d4bb3cafe56431d237a9819df803bca0e28cd10b401f3bc6fd005d",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "cdc6f0b8388bd39cf2cb98e7a48206f019de8513899d9263e8988c2ba4d87607",
+    "wordsSha256": "27ca387d01796f8c098ba5933b1c29cf0f8d75ec7457c63f4ad36541fc0ce53a",
     "files": [
       {
         "path": "server/align-state.test.ts",
         "state": "present",
-        "sha256": "2af5aa489f3089f94a1240c3518ba63994dd137b6ab3e366b1c52b90a8ee8114"
+        "sha256": "bf6dac533595f89389e4022a4784aeb5cc089e0c5159b1a0c7183036001d329c"
       },
       {
         "path": "server/align-state.ts",
         "state": "present",
-        "sha256": "4735231eb0dee58167b5b5b6443f9dbda93d4f669c4968940be47cb4cb61d2d7"
+        "sha256": "826d29ac74b744bee58e67451e9eb3c1ed2907ca74ae3db3479960ea82966ea1"
       },
       {
         "path": "server/attention.test.ts",
@@ -2799,12 +2926,12 @@
       {
         "path": "server/attention.ts",
         "state": "present",
-        "sha256": "4434cd6a31732a4f75c76253afac4279b1ece7cdb32b79b541d3f80e96bc1ecc"
+        "sha256": "a95fa38e6ed0876df39d0f70f38cba07a49665f46ffa684bce5fb905b5d3ab4f"
       },
       {
         "path": "server/extension-openings.integration.test.ts",
         "state": "present",
-        "sha256": "6742e0aab9109817969cae0ee66f0044387fc4f00b21f351bfd67c2a991a80db"
+        "sha256": "3af5f9d2b3ac94cfcb544e876bba82866ba707d88085f31f794fed5384b6357a"
       },
       {
         "path": "server/harness/pi/golden/expected/synthetic/align-merge/align-scan.json",
@@ -2829,12 +2956,12 @@
       {
         "path": "server/session-offers.ts",
         "state": "present",
-        "sha256": "014948e83ee159c54463589675788ab8457e76be7033398276405a05cecbe175"
+        "sha256": "0d21beb10f722b588511cc8395dd2224171405bad88d0257dd5993395c41943d"
       },
       {
         "path": "server/session-scan.ts",
         "state": "present",
-        "sha256": "18ed7c552ca8026595aba95879f9394641523ed733299c1716d9baa2a264c491"
+        "sha256": "3d0ff87378248c49490cbe27e14d4d9f2d897847ee02e2b95c0194bee5f24026"
       },
       {
         "path": "server/session-summaries-saved.test.ts",
@@ -2844,27 +2971,27 @@
       {
         "path": "server/session-summaries-store.ts",
         "state": "present",
-        "sha256": "799d016e2fd677faa9fb7f2413fd7531abbd414dbf14d88b99a04e569c59861d"
+        "sha256": "6dbdac2bb555c9f6e9987ea3c714e2064b2b909b28e8cb02d444c180d8922d5d"
       },
       {
         "path": "server/session-summaries.snapshot.json",
         "state": "present",
-        "sha256": "76567c12c2bcd28d40a9206bc7b846fb71a158d29a91494e5ca32dd324fb9a31"
+        "sha256": "a2ae675360fdc62400fb8ff50a6c6bdb79db9f6df52ed98198e7686d9d32d04f"
       },
       {
         "path": "server/sessions-index.ts",
         "state": "present",
-        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+        "sha256": "ed37307cf269311e42d1bca7a7b07de1bcb7726170d3cc2fcfeec7f4a6a1fc48"
       },
       {
         "path": "server/transcript-cards.ts",
         "state": "present",
-        "sha256": "660ebb4262dfe84929022d722f6e21fa6dcc9b3f464c57abd518f8a944c96dc1"
+        "sha256": "0f92b4f2fbd0a931dacaf429958c86bb729047cea9bdc85e44f1c33e93e924a1"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7cdf8867493bc5a1026e9a45c005e31bb9fda47c001d66691a3e97dd0e3670a1"
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
       },
       {
         "path": "shared/senders.ts",
@@ -2874,22 +3001,27 @@
       {
         "path": "shared/transcript-cards.ts",
         "state": "present",
-        "sha256": "db930362220a6cda6fd29410ae12766930a573b3788e9cbcb290b414e782230d"
+        "sha256": "e968656e55dca663c74ebcfb9d888e07f80fa56d6dca000a4d4fad119ab73851"
       },
       {
         "path": "shared/wire-areas.json",
         "state": "present",
-        "sha256": "9ce5a8b39ea87f8b913dd9e79cb7a35fecd312db5e10791fcbb36a08ffafd659"
+        "sha256": "5efa2a91f2a59fb53d9d0751f88cff3658fa97471d48cf874daaf45d5b460110"
+      },
+      {
+        "path": "site/src/content/docs/modes/align/index.md",
+        "state": "present",
+        "sha256": "6a09b66dc001e90578e9e31046b3cb1068516c5c14d3aa14b3a00da640c3f272"
       },
       {
         "path": "src/components/NotificationsSettings.tsx",
         "state": "present",
-        "sha256": "45a51498380ff296e77fd35051ed85fe8bcc88e9c08dc9aee18a825194cff140"
+        "sha256": "19ee3808d45a5c38597ac129895c4e3ec622984d392b7156d7ce9b2d7e3a999d"
       },
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "7496d9d2e72754e4af7fd6bdd094c091b932aa8dcca8d3a90f945161bc4fdac6"
+        "sha256": "987b5a2df65c5b143be74908c309dc2af80eeb3ebab56219b28bfeedaf04b359"
       },
       {
         "path": "src/components/WaitingGlyph.tsx",
@@ -2899,7 +3031,7 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/agents-board.ts",
@@ -2919,42 +3051,97 @@
       {
         "path": "src/lib/summary-diff.test.ts",
         "state": "present",
-        "sha256": "2a20564e476b300bca14459ce4e4376208bd0f87a4ca92a2e08048e05705a72d"
+        "sha256": "561ebca5de4bd78828415e101541a47066c72361ec5e49e82b293a7e55b8c55a"
       },
       {
         "path": "src/lib/summary-diff.ts",
         "state": "present",
-        "sha256": "1a39b566222df7f17ec0ade0baad8e4ca992d0161da823beeef4c0cf18d00098"
+        "sha256": "e4771f8d6d83e9a3f74d4acb468cf344f85277cbe7c0ddcffec9159ccc322d5b"
       },
       {
         "path": "src/lib/waiting.test.ts",
         "state": "present",
-        "sha256": "19b587d1d44cf0e796e30024c2e75710956836000bb63c90e8fb4236ccf5504f"
+        "sha256": "2d43a2429e567673b3cfe8ce00f7294ed6e091330a435ab7ca9854e82e7a1572"
       },
       {
         "path": "src/lib/waiting.ts",
         "state": "present",
-        "sha256": "a8368052122c2cf9b69526f54d5948f33d6a273e21f19baba60cae4ddc699c88"
+        "sha256": "fc6821b802a8e43b1e9e3df4059caa2ff799e1e137b73971b15962964a95cee7"
       }
     ],
-    "note": "Code list updated to the rebuilt files (removed files replaced by their successors, new screen modules claimed); prose unchanged; quoted copy checked against the code at 1c6450662; master vs branch compared in Chrome in review desk2-alignment-r2-79535dc94.md."
+    "note": "Compared the paragraph on a card of differences with alignAnswersOf (server/align-state.ts), sessions-index.ts, attention.ts and merge-readiness.ts. Read, not run; no push was seen. Older paragraphs not re-read."
+  },
+  "§chat.alignment/slim-tools": {
+    "by": "the user (Land)",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "8cd4d11e65829c0c955e7ada6ecf735e2161f5caf0c21b023bb40a18412ddc26",
+    "wordsSha256": "512d3a933a875c689069c9d111449763b179858abdd026d059a4543791ab6604",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align-slim.ts",
+        "state": "present",
+        "sha256": "e99fe70074846b1c32a5551d95486bb1a887abfc984a9c97d4b8f351400b0488"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-tool.ts",
+        "state": "present",
+        "sha256": "57684e7dc4abbfdee3f7d8845a4e89f8577fbbd62260b0fe798b553baf3bd629"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "ef3527e9fabc2d002a6cd25aade21dc4f5c8efb8d052c4c817e189aaa88fc6f5"
+      },
+      {
+        "path": "pi-config/extensions/mode/minor.ts",
+        "state": "present",
+        "sha256": "8cab677603dcadc28269e9f59deb8547610b58695190484d8e2657103563d190"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
+      },
+      {
+        "path": "pi-config/extensions/mode/slim-tools.ts",
+        "state": "present",
+        "sha256": "1e90238a000ab51a5514a99105a038471fc4ca76bd95358e7aaee9a2b7aa9f5d"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "2411cbaa4e1c6154d8636a5c7f454755abba6d93aefb734629be1b5ec72c8447"
+      },
+      {
+        "path": "server/modes/slim-tools-align.test.ts",
+        "state": "present",
+        "sha256": "d4f89d2c64ed1e9c2a2a13c7042a7d244d7dc9189931bc549c9f3a1cd11c36e0"
+      },
+      {
+        "path": "server/modes/tests/fixtures/align-flag-off-master.json",
+        "state": "present",
+        "sha256": "c04e45f95ec93d89d0b3cec37bb5fdb5897bcbaa95f4c793f62ebfaf9c6b3477"
+      }
+    ],
+    "note": "At 55d98492f: compared the op's fields, table line and guide rules with align-tool.ts, align.ts and align-slim.ts. Read, not run. The rest not re-read."
   },
   "§chat.alignment/tool": {
     "by": "the user (Land)",
-    "at": "2026-12-16T19:41:53.065Z",
-    "commit": "096470b1b3eec235c0110469e192f50cef8744c0",
-    "recordSha": "f792c45d862e8855040b9430ebd05ebf5c4a86ba8f81a7cfd819b5ca5f98505d",
-    "wordsSha256": "9df3111e65380becc8873dc75e040845d7f1ecf4a17bb835957076b51f919fb8",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "a6b71fcc4299061500fade8bee6366970fdd14baf0d1966bd30159bfc3d8b6df",
+    "wordsSha256": "d3bda6bdf4515c1137f72c81798b31c53a5cdd069211dd07ef234af3594adcdd",
     "files": [
       {
         "path": "agents/modes/align/overview.md",
         "state": "present",
-        "sha256": "98bec7c62383d795d93abaed7cd5017d84e006cd9d12cb3c61e98e162195cafb"
+        "sha256": "617ee3c22f02ffab8b2e3468ff62f36ec801b70ce2949d16cc02181cdd8670a8"
       },
       {
         "path": "pi-config/extensions/mode/README.md",
         "state": "present",
-        "sha256": "8f6d17d519f2c8671749a20d2e0b45e6a45604593ac5c60250168caadd3ca2c0"
+        "sha256": "564f3aa03e02806fd4e80f15360636e7cae55cde807bb2318d7d108f13e0e7bd"
       },
       {
         "path": "pi-config/extensions/mode/align-file.ts",
@@ -2964,22 +3151,22 @@
       {
         "path": "pi-config/extensions/mode/align-slim.ts",
         "state": "present",
-        "sha256": "dda472b099eec98deb0e279963f71ad22f0306c5ede035b73a52eb0bc44b00dc"
+        "sha256": "e99fe70074846b1c32a5551d95486bb1a887abfc984a9c97d4b8f351400b0488"
       },
       {
         "path": "pi-config/extensions/mode/align-tool.ts",
         "state": "present",
-        "sha256": "c8c3366b2331754dd6d5c846fa2b11709c41f2740a57e07f62edfaad3ae94915"
+        "sha256": "57684e7dc4abbfdee3f7d8845a4e89f8577fbbd62260b0fe798b553baf3bd629"
       },
       {
         "path": "pi-config/extensions/mode/align.test.ts",
         "state": "present",
-        "sha256": "357c030f54d31dfdf1320ee7f5c683fd5c1ae2903617f5e93af9e767e1a8ace6"
+        "sha256": "08d7d66b8c5833ad4a75bebb007c17eb2d5338be8f2e2a57ccdb5b5242c6d2f8"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
+        "sha256": "ef3527e9fabc2d002a6cd25aade21dc4f5c8efb8d052c4c817e189aaa88fc6f5"
       },
       {
         "path": "pi-config/extensions/mode/minor.ts",
@@ -2989,12 +3176,12 @@
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "bbfe38d819fc81ebd99580b88bfaeb91a1816fa878a1aa2d96e65ed4c70cee0a"
+        "sha256": "82be2523d25e22316154c577f90cf26d066c1e84afc16a243ac363cc11e7b886"
       },
       {
         "path": "pi-config/extensions/mode/prompt.ts",
         "state": "present",
-        "sha256": "41d03d770b730c748127c1878f8cedd43817031c122582c70ca8191da81c3485"
+        "sha256": "9ef27a757ab5663a24c8771b84873feb6e230a82f6d4d0f3fa90c9a609ee345a"
       },
       {
         "path": "pi-config/extensions/mode/tests/align-old-ops.jsonl",
@@ -3002,49 +3189,54 @@
         "sha256": "079c94df6c3de740513d5ee3d4a54160bc4e1873d5c6821fff3afc8fa7a99ec0"
       },
       {
+        "path": "server/modes/engine-review.test.ts",
+        "state": "present",
+        "sha256": "a80358e1d8fe1d61d6cf836c97680645bad9b52cdecd46bc6a190926ee91add8"
+      },
+      {
         "path": "server/modes/golden/cases/c13-create-align-spec.json",
         "state": "present",
-        "sha256": "7c5605f43467f125e665e58114267ca773b66aed565aa702ba25852c8ae2610d"
+        "sha256": "f3f47c84bdf85ea20ab1e91f5b5fa76c753ea50c0bfbc17dfda7d2c052fc49b9"
       },
       {
         "path": "server/modes/golden/cases/c15-align-flow.json",
         "state": "present",
-        "sha256": "fe61835f0933aadbb3b54542c02f58d45f71f28245d8f2d5452566ec0941d46e"
+        "sha256": "6f6f05ea5535af2d625f6bbd9ee5a29724828d42ef8b39a9821e25ad920d889e"
       },
       {
         "path": "server/modes/golden/cases/c16-reopen.json",
         "state": "present",
-        "sha256": "a446b68b08768822024b94e24cff5f37912cf5fb6fb1264af2d7144074899876"
+        "sha256": "f8f64e6cb504deeb019c1a0cab52ff596e823ff4e9675748f1d5e1d0fb2f2102"
       },
       {
         "path": "server/modes/golden/cases/w05-delegate-align-worker.json",
         "state": "present",
-        "sha256": "41fc05a4b3f22838d9739e9b4c14c035cc99ed9b3d4657f1f810d6b77d60ab22"
+        "sha256": "f3120fa804fa6ef08e76f9a052581f78f11237778c19677121ee8b85b830bf02"
       },
       {
         "path": "server/modes/tests/fixtures/align-flag-off-master.json",
         "state": "present",
-        "sha256": "a99a68886fa8158054f6becb232b18195d81236eaa4199e42ddfedd194f90eac"
+        "sha256": "c04e45f95ec93d89d0b3cec37bb5fdb5897bcbaa95f4c793f62ebfaf9c6b3477"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
       },
       {
         "path": "site/src/content/docs/modes/align/index.md",
         "state": "present",
-        "sha256": "001976460acb5b114206dfff585e6c224ed08cd84499444ab7b7f2533475185b"
+        "sha256": "6a09b66dc001e90578e9e31046b3cb1068516c5c14d3aa14b3a00da640c3f272"
       }
     ],
-    "note": "Spec writer at 807c3579c: compared the text with applyAlignCall, judgeRecorded, checkOptions and the rule's text in the tool, the import file description and the feature chat's align; align.test.ts 58 pass; direct calls: misfit then accept then mend refused, mend then accept taken, an over-limit refusal names the recommendation, an older misfit accepted first and edited afterwards in one call passes. The wording given beforehand does not mention labels of bold markers alone; the refusal does. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
+    "note": "At 55d98492f: compared fix, status and the tool's answers on a card of differences with align.ts, align-tool.ts and align-slim.ts. Read, not run. The unchanged ops not re-read."
   },
   "§chat.alignment/worker-handoff": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
     "recordSha": "ef625f5b00dd572376bd646608abf4af8add09933daca85564d16fcd811b48fb",
-    "wordsSha256": "61b98a8de2d4c2ec69961e7fc619ef6387b132caa8b2d4f6218a5b360828559c",
+    "wordsSha256": "657e969e10509dae90d70d0958eccbf060b031889963f09e79e6b7e31b7460f1",
     "files": [
       {
         "path": "pi-config/extensions/mode/align-settings.test.ts",
@@ -3054,12 +3246,12 @@
       {
         "path": "pi-config/extensions/mode/align.test.ts",
         "state": "present",
-        "sha256": "0a4045d644aaf68a1d91de3e27cbc296472d6651d0104a2113ee0a6a138038f1"
+        "sha256": "08d7d66b8c5833ad4a75bebb007c17eb2d5338be8f2e2a57ccdb5b5242c6d2f8"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "b5352550a1213ff2c9bf54d807d231c9aad43756fbe5403899d54abb47cc924d"
+        "sha256": "ef3527e9fabc2d002a6cd25aade21dc4f5c8efb8d052c4c817e189aaa88fc6f5"
       },
       {
         "path": "pi-config/extensions/mode/events.ts",
@@ -3094,7 +3286,7 @@
       {
         "path": "pi-config/extensions/subagents/agreed-handout.ts",
         "state": "present",
-        "sha256": "6e13cbe902eedced88ff624347f2a54f6621c5654a527da1ccfab0e3f25478ac"
+        "sha256": "d4e2d926bc0eac910f95b1f7077cb1a496edf294048775c8ded7fc6dfaff60e1"
       },
       {
         "path": "pi-config/extensions/subagents/index.test.ts",
@@ -3134,12 +3326,12 @@
       {
         "path": "server/modes/engine-hooks.test.ts",
         "state": "present",
-        "sha256": "3373d8620c167597ef1ed12141f2a22939e330b9e7d124ffc4fba1280345e40b"
+        "sha256": "0f98ec2c5da8bbd3b37f8383b018cc7db8efdc427ee8d907e16b0d957c9d1274"
       },
       {
         "path": "server/modes/engine-review.test.ts",
         "state": "present",
-        "sha256": "f55c29ebec7a95784fc0cdf40f3ed9becbae336db9632d58d819547819456660"
+        "sha256": "a80358e1d8fe1d61d6cf836c97680645bad9b52cdecd46bc6a190926ee91add8"
       },
       {
         "path": "server/modes/engine.ts",
@@ -3149,7 +3341,7 @@
       {
         "path": "server/modes/tests/fixtures/align-flag-off-master.json",
         "state": "present",
-        "sha256": "59e918eb0172cafcf4a202c48b7a7a439d357cb47256ade5e3024f700140bf38"
+        "sha256": "c04e45f95ec93d89d0b3cec37bb5fdb5897bcbaa95f4c793f62ebfaf9c6b3477"
       },
       {
         "path": "server/settings-proof/experimental-teams.integration.test.ts",
@@ -3189,7 +3381,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
       },
       {
         "path": "src/components/SubagentPane.tsx",
@@ -3202,7 +3394,7 @@
         "sha256": "83f80904af16e805ded0781d595846d3ab33d4a1dc8f0d6f11e2b385a641800a"
       }
     ],
-    "note": "At 68c573fd5 re-read engine.ts workerCardOn/publishWorkerModes, align.ts workerCardText/workerCardPlan, prompt.ts WORKER_CARD_PARAGRAPH/SPEC_AGREED_PARAGRAPH/TEAM_START_INSTRUCTIONS, subagents/index.ts, engine-hooks/align tests, fixture: plan hand-off always on, standalone shortened card/coordinator whole card/member line unchanged; 68 changes only the T1 sentence in prompt.ts, fixture and goldens; matches."
+    "note": "At 55d98492f: compared the sentences on a card of differences with workerCardDoc and coordinatorCardDoc (align.ts). Read, not run. The rest not re-read."
   },
   "§chat/alignment": {
     "by": "the user (Land)",

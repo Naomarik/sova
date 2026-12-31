@@ -882,11 +882,14 @@ user row.
   (§app.overseer/sent-marker), so it never counts as the operator's prompt that ends the session's
   wait on its alignment answers (§chat.alignment/session-mark): the session keeps waiting until the
   operator writes in it. `sova_list_sessions` marks a session that waits: " · waiting on the
-  operator's answers to {n} alignment questions" (1: "question"). While a session waits on them, a
+  operator's answers to {n} alignment questions" (1: "question"). While a session waits on them, or
+  has a card of differences with an open question (optional, but answerable only with align on), a
   mode switch from either Overseer (the project overseer's `sova_send`, the Overseer's
   `sova_set_session`) whose `minor_modes` leave `align` out is refused before anything is applied,
   sent or counted: "It waits on the operator's alignment answers; align stays on until they
-  answer." followed by "Nothing was sent." (`sova_send`) or "Nothing was changed."
+  answer.", or, when a card of differences is open and the session isn't waiting on any other
+  alignment, even one still open, "A card of differences is still open, so
+  align stays on.", followed by "Nothing was sent." (`sova_send`) or "Nothing was changed."
   (`sova_set_session`). A switch that keeps `align`, or names no minor modes, goes as asked. The
   project overseer's `sova_send` to a verb playbook's run (§app.project-runtime/verb-playbooks), or
   to a session an Overseer started asking the operator to confirm the brief

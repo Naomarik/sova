@@ -105,10 +105,10 @@
   },
   "§design.copy-deck/composer": {
     "by": "the user (Land)",
-    "at": "2026-12-17T14:23:59.183Z",
-    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
     "recordSha": "ab375522bfa7177c8cfe3b46bf70ccc012e36b1d8573b5ef2c846a8e1e8958e7",
-    "wordsSha256": "821309307c96f47671af94e8d7e51d6bfc5f2d461b87b4027aa12002875b5bd4",
+    "wordsSha256": "86cff5bf116b3ce62cd0ebac1474ee5b068f29c666144a737c99f28979075dcd",
     "files": [
       {
         "path": "shared/chat-frame.ts",
@@ -119,20 +119,20 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67",
-        "oid": "97a678a2e9a445142216777c7ad633d0214429bb"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0",
+        "oid": "097715bcac23e12b5ca8a1a1f1fd03efec31a6e1"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "270da635ab0429a886d23a2cf920f40afc3a7e598b7fcfeb11fae24e1bb5cc8c",
-        "oid": "e177de124b87cf181993c719b461cea337033a14"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489",
+        "oid": "93c5d1c23a78cdc1ae9014afdc72a03e1f41b81d"
       },
       {
         "path": "src/components/SessionView.tsx",
         "state": "present",
-        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93",
-        "oid": "17215091869ceb4945b0a47a921e6239ffc6a902"
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea",
+        "oid": "254b75d0850a82135b0dd4914f27650c89d06ea6"
       },
       {
         "path": "src/components/ShellCard.tsx",
@@ -143,14 +143,14 @@
       {
         "path": "src/components/Thread.tsx",
         "state": "present",
-        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a",
-        "oid": "9fa3e792b2b12df79a16b4f17b867404633759be"
+        "sha256": "0a4a18c805a796a8cba405e4856594c5404c5a58d51a8d142631d69993813038",
+        "oid": "9b2df05df0b86417a5f3f024e735c7599603879a"
       },
       {
         "path": "src/components/VoiceInput.tsx",
         "state": "present",
-        "sha256": "cadee2a79370eb703101b90c90495ae67e7d873992e11c3dc5e09fcd2223d9ac",
-        "oid": "b6e1ffc580659f3394f47f430b42364be7b91295"
+        "sha256": "b2bec1c4271fd52d09f8e31cf8705af7a9be3964bf70cb1c75494bdf522e5680",
+        "oid": "0ae3d673f3c91583a15e12c8eb8698319cbf6080"
       },
       {
         "path": "src/lib/error-feed.ts",
@@ -185,11 +185,11 @@
       {
         "path": "src/lib/voice/format.ts",
         "state": "present",
-        "sha256": "9eef7e829835187a884f8ef1d9f3c4c45c72bb9bb8f2335acbebfcb5b5cfa1a8",
-        "oid": "6d7722dbb4565f8c57d2e78e7580df8e4801440b"
+        "sha256": "f9059a587f68b7c72ff80fc8129f407df185809ac16ce1e3340462081a1143e8",
+        "oid": "516617e9c93672868068d1e016d884f60c929337"
       }
     ],
-    "note": "Compared the model indicator's accessible name and hover text with Composer.tsx at 9640a7a75. No test covers the accessible name. Only that wording was checked, not the rest of the table. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+    "note": "Compared the changed row with src/lib/waiting.ts. The other rows not re-read."
   },
   "§design.copy-deck/composer-flyout": {
     "by": "the user (Land)",
@@ -449,6 +449,64 @@
       }
     ],
     "note": "Read in the code: the editor's hint, Uploading and the words when images couldn't be added are as written here. Not opened in a browser on this rebuild; what follows was seen earlier, on the old branch: the editor at desktop and phone width. Rebuilt on master 47173615a with the fable branch: the Lookbook's changed lines at d2060ce50 are the same as at e9f928cf9, and this promise's own changes came through the refresh word for word. At d2060ce50: typecheck and build pass; unit tier 24,026 pass, 0 fail; pnpm test:int --changed 2,290 pass, 0 fail, 33 skipped."
+  },
+  "§design.copy-deck/main-pane": {
+    "by": "the user (Land)",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "8e97bfef70d5f0d3e8dd9caabadc58c90793122beb74ecd4fe96710423eb018e",
+    "wordsSha256": "ffd2f21fb91baddb3fb4e4694ab64feb9f615195e6855d9b15d561f27ca62fac",
+    "files": [
+      {
+        "path": "shared/wake.ts",
+        "state": "present",
+        "sha256": "6ee68e8dee0651442f36a56616fa9c20e1cefc797a3816394679284f9e054789",
+        "oid": "81bcc43239bf6877ff5ebcb67857eea1ab7307e3"
+      },
+      {
+        "path": "src/components/AlignDocCard.tsx",
+        "state": "present",
+        "sha256": "7dbb3df5674c92d3a21b1b55bb099f40c17e71331015011d4155280680119d85",
+        "oid": "75d9a2ff955ef404319897304fc9bf2a4e65695c"
+      },
+      {
+        "path": "src/components/SessionSetup.tsx",
+        "state": "present",
+        "sha256": "9d154c55b002ed7144ba8bb855d347debe1db70f894291be430b76fa925b5c2b",
+        "oid": "c06ede87ca6e9a619c84d4be7f80f6418a4ba791"
+      },
+      {
+        "path": "src/components/WakeCard.tsx",
+        "state": "present",
+        "sha256": "580faf430f9bc18f7427af6c42ccf186ab6c0970967edd01778a5abd599570bc",
+        "oid": "e972e2ff0c3010f9ceeb6b8d77c7ec1467484e39"
+      },
+      {
+        "path": "src/lib/align-picks.ts",
+        "state": "present",
+        "sha256": "c47c7dbfb3e0efea619df8cd25fb24a30c6ebf580995333b5f73a89607afc115",
+        "oid": "5ca71ab84970841493ce5cfd8c50db84483db168"
+      },
+      {
+        "path": "src/lib/git-summary.ts",
+        "state": "present",
+        "sha256": "9ce85ef493bfdb0471e6db71622f85a891bac8c80c56ca62cfea2804bf420855",
+        "oid": "3269ffc552ba57b11d90d7d7d1429b4f0d54bb2f"
+      },
+      {
+        "path": "src/lib/session-setup.ts",
+        "state": "present",
+        "sha256": "120955aab6d617e055049d23d64d9648478c97b1556cf2297000fca19e085fbd",
+        "oid": "df43c7859ae10716bfc43c81a344a2d989e44067"
+      },
+      {
+        "path": "src/lib/wake-card.test.ts",
+        "state": "present",
+        "sha256": "6604526ed0127f79d207d6c4f0415735f478a58caa6b4c83b4f87c18bf46b26a",
+        "oid": "951a4a85da6f68be7d6919064473cf17a4ff330a"
+      }
+    ],
+    "note": "Compared the alignment card's two changed rows with AlignDocCard.tsx and src/lib/align.ts. The other rows not re-read."
   },
   "§design.copy-deck/mcp-servers": {
     "by": "the user (Land)",
@@ -919,12 +977,12 @@
   },
   "§design.copy-deck/project-coding": {
     "by": "the user (Land)",
-    "at": "2026-12-28T18:06:14.126Z",
-    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
     "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
-    "wordsSha256": "9efcd618e614c3f0a771f5369583e1f7be84efdf69dcb6d8c1bf048ef5a0afed",
+    "wordsSha256": "92a36e688135b7cf265866c0222e45473bc429e6a4ae00a70e9fb6ee3cb1512d",
     "files": [],
-    "note": "Compared by reading with 9f5924252. The refusals and confirmations match rules/item.cljc, session-unlanded.ts and removeSentence word for word; a missing folder is now named and a branch already gone said so. I opened no browser; the builder has screenshots of the confirmation from an earlier commit. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+    "note": "Compared both refusals word for word with server/project-coding-mode.ts. The rest not re-read."
   },
   "§design.copy-deck/project-sessions": {
     "by": "the user (Land)",
@@ -1405,6 +1463,52 @@
       }
     ],
     "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the Overseer button's title in Sidebar.tsx, which adds its key in brackets through withKey. Master's scratch-session wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: sidebar hover text."
+  },
+  "§design.copy-deck/spec-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "d9b71cb789ad7bb0de140a330eb923f2637f8255538ae429bd9cd838fe58222b",
+    "wordsSha256": "943d0eb2f9a11a60148bc7dd426d78e39cb192bf41f9b85b46a0f511140fd250",
+    "files": [
+      {
+        "path": "src/components/SessionSpec.tsx",
+        "state": "present",
+        "sha256": "6bfd6b6f024d360d4105ffb7ff64741d6cc6ab92db6fa531869b3cceb01ee11b",
+        "oid": "68b2d4a90b323d0c5c289d4b78a88c2b8cb4b759"
+      },
+      {
+        "path": "src/components/SessionSpecWork.tsx",
+        "state": "present",
+        "sha256": "9212d2792f23912a0e8eca1c95ed2ccd31e0e12c96f0486aa4392c37ae88ede0",
+        "oid": "5e9ace83fed7d50964f87c21a0ce5ab548eecd5c"
+      },
+      {
+        "path": "src/lib/session-spec.test.ts",
+        "state": "present",
+        "sha256": "cc1640827313d443b381887e448f38b8ec154eb2c5fbb6c43f6559baf16c32e2",
+        "oid": "9b702302af49fb5943962d56458f0cf7c7132016"
+      },
+      {
+        "path": "src/lib/session-spec.ts",
+        "state": "present",
+        "sha256": "cd585664bff9142fc3c2dab36b0e6ae7cf50ee6bc7035b4656a15c06c705034b",
+        "oid": "cac0ff9820a0e960055aba2ebdfbf645e1c60b24"
+      },
+      {
+        "path": "src/lib/spec-work.test.ts",
+        "state": "present",
+        "sha256": "ddedb98b3ffa6012d3faf55582c732e63f3faa13fba9898db61916c0877a8bdc",
+        "oid": "f55cfc0d06dc2f2131c712e9c3bbf3b787070255"
+      },
+      {
+        "path": "src/lib/spec-work.ts",
+        "state": "present",
+        "sha256": "127b4e312490d2df0184bf532c6ed38414b9624824693198858ef0ff3295127d",
+        "oid": "4c1d0becbb53fe91236ff647ae5126a497987ec5"
+      }
+    ],
+    "note": "At a5f7f84d0 (tree 4e74550ffc030e56): compared the rows Step line, Step facts, Earlier work, Section heads, Team and End check with src/lib/spec-work.ts and SessionSpecWork.tsx. The other rows not compared again. No screen looked at by me. Read, not run by me. Run by the team on that tree: unit 24,552 pass, the tab's 13 integration files 144 pass, 20 journeys on a throwaway server; the whole changed integration set and the spec extension suite ran green only on the freeze before (72b57576c47fdc1d)."
   },
   "§design.copy-deck/subagents-pane": {
     "by": "the user (Land)",

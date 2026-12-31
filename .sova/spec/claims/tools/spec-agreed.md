@@ -2,8 +2,8 @@
 > Part of the Sova design spec · [overview](../design/overview.md)
 
 A chat with spec on lists what the user decided before any code, builds against that list, and, when
-**End review** is on (§app.settings-dialog/end-review), before it calls the work done shows the user
-every place the result differs (§tools.spec-agreed/every-spec-chat). It adds nothing to the official
+**End review** is on (§app.settings-dialog/end-review), shows the user every place the result differs
+as it calls the work done (§tools.spec-agreed/every-spec-chat). It adds nothing to the official
 spec's form: the full English documentation stays as it is.
 
 Three things are kept beside a feature's draft (§tools.spec/land), and none of them ever lands
@@ -16,8 +16,9 @@ Three things are kept beside a feature's draft (§tools.spec/land), and none of 
 | The **reports**: what each worker built, what it chose and why, the division and, when **End review** is on, the check | `reports/` in the draft's folder |
 
 In order: the list, shown to the user; the promises, in the draft; the first wording saved; the
-work divided; the build, with a report per worker; the check and the card of differences when
-**End review** is on (§app.settings-dialog/end-review); done. After
+work divided; the build, with a report per worker; with **End review** on
+(§app.settings-dialog/end-review), the check; done, with the card of differences when there are some.
+The user's answers and the fixes they ask for come after that, or never. After
 landing only the official spec and the decisions on its promises carry forward: nobody keeps these
 files up to date.
 
@@ -203,7 +204,9 @@ then, not as they were.
   workaround and reports the line as met. It says which line, why it can't be done, what it tried, and
   the options it sees. Its other parts go on.
 - **How it asks.** A team member uses `team_ask`. A worker with no such tool ends its turn with an
-  answer that opens `Stopped: A<n>` or `Stopped: §id`.
+  answer. Either one opens `Stopped: A<n>` or `Stopped: §id`, and a coordinator passing a member's
+  question on keeps that opening, so the Spec tab can name the worker that stopped and what it stopped
+  on (§app.subagents-pane/spec-tab-team).
 - **Only the user answers it.** A coordinator passes the question to the chat, and the chat asks the
   user: neither answers for them. The chat says in plain words what can't be done and why, with the
   options: as an alignment question when align is on, else in its reply. The answer goes on the agreed
@@ -232,7 +235,9 @@ under it:
 
 A worker writes only about its own work and never edits another's report. It isn't asked to label or
 judge drift: that is worked out from the reports, the code and the first wording. A worker that takes
-over from another starts its own report. Workers keep their reports there and leave the rest of the
+over from another starts its own report. A brief that asks for a report in another form still keeps
+those headings, one per promise, so the Spec tab can tell which promises it covers
+(§app.subagents-pane/spec-tab-team); only the check's report takes the form its brief gives. Workers keep their reports there and leave the rest of the
 draft and its notes to the chat or its spec writer unless their brief says otherwise.
 
 ## §tools.spec-agreed/division — Every promise has a worker before building starts
@@ -287,10 +292,8 @@ list or no first wording), documentation-only drafts, work exempt from drafts (n
 spec mode off, and **End review** off are marked done exactly as today: no check report is required.
 Sova reads only that the report file is there and not empty, never what it says, and never waits for
 the card's answers: Sova never holds the mark, readiness or Land for an open difference, and
-never reads card answers (§tools.spec-agreed/differences-card). The chat itself waits before it marks
-the branch done while any question on the differences card is unanswered, until every question is
-answered, the user explicitly says to go ahead with what they answered, or the user asks to land or
-lands (§tools.spec-agreed/differences-card).
+never reads card answers (§tools.spec-agreed/differences-card). The chat doesn't wait for them either:
+it marks the branch done once the check has reported and the card is shown.
 
 The check works in this order:
 
@@ -328,7 +331,7 @@ what was built and what it changed back, in a **Fixed back to what you agreed** 
 "remembers the count, since the tablet is shared"), the list's line names that reason in a few words
 so the user can still say they prefer it. The differences card then carries only differences that
 cannot be met, would cost something, or need the user's choice between what was agreed and what was
-built; the waiting rules for what remains on it stand (§tools.spec-agreed/differences-card).
+built; what the chat does with the answers is §tools.spec-agreed/differences-card's.
 
 It changes nothing but its own report, `.sova/spec/drafts/<draft>/reports/check.md` in the draft
 folder's `reports/` directory (§tools.spec-agreed/reports), and returns: how many of the changed
@@ -340,21 +343,22 @@ writes that report also when it couldn't check everything, saying there what it 
 mark the branch done: with **End review** on, spec mode on and a draft holding both an agreed list and
 its first wording, the mark waits for its check report. A check that wrote its report and left
 something unchecked never holds the mark: the report says what wasn't checked and the mark's not
-checked line says it too. One that found differences sends them to the card, and the chat waits for
-the card's answers before marking done until every question is answered, the user explicitly says to
-go ahead with what they answered, or the user asks to land or lands (§tools.spec-agreed/differences-card).
+checked line says it too. One that found differences doesn't hold it either: they go on the card, and
+the mark never waits for its answers.
 A broken check never stops the work being fixed and checked again.
 
 ## §tools.spec-agreed/differences-card — Each difference is the user's to accept or have changed
 
 When **End review** is on (§app.settings-dialog/end-review), the chat turns the check's differences
 into an ordinary alignment, with the `align` tool and the card every alignment has
-(§chat.alignment/document): no new card, no new kind. When End review is off, there is no end check and
+(§chat.alignment/document): no new card, no new kind, only marked as the card of differences for its
+draft, by which Sova knows it. When End review is off, there is no end check and
 no differences card: the chat is not told to show one, and it compares affected promises with the
 code through the normal `spec_review` path as spec mode does today; the agreed list, first wording,
 worker hand-out of the list and promises, division and worker reports still run.
 
-- **Its title** says how many: "5 places where this work differs from what you agreed". **Its summary**
+- **Its title** says how many: "5 places where this work differs from what you agreed" (1: "1 place
+  where this work differs from what you agreed"). **Its summary**
   says how many of the agreed promises are met: "Matches 67 of 72 agreed promises; …".
 - **The user's own request wins**: if the user said something like "don't change any code yet, show
   me first" or otherwise asked to see differences before fixes, everything goes on this card and
@@ -370,7 +374,7 @@ worker hand-out of the list and promises, division and worker reports still run.
   gave a reason for having built a difference (for example "remembers the count, since the tablet is
   shared"), the list's line names that reason in a few words so the user can still say they prefer
   it. This card then carries only differences that cannot be met, would cost something, or need the
-  user's choice between what was agreed and what was built; the waiting rules below apply to what
+  user's choice between what was agreed and what was built; the rules below are for what
   remains on the card.
 - **One question per difference**, naming its promise in `spec`: what was agreed, what was built, why
   and what it costs, in words that need neither the code nor the spec. Its options are real ones, among
@@ -379,65 +383,63 @@ worker hand-out of the list and promises, division and worker reports still run.
   **You said** or **You accepted** line in the agreed list. A change to a choice the user left to us
   (**Left to us**, a choice delegated to the chat included) is not an agreed line: it is never a
   question on this card, gets no fixed sentence and belongs under **Choices made**, with why.
-- **Waiting for answers**: when **End review** is on, the card behaves like an ordinary alignment card. The chat waits while any
-  question on it is unanswered: the chat does not mark the branch done until every question is
-  answered, the user explicitly says to go ahead with what they answered (for example "go ahead with
-  what I've answered" or "finish with what we decided, leave the rest open"), or the user asks to
-  land or lands the branch. Sova never holds the mark, readiness or Land for the card's answers. A
-  half-answer or silence without one of these changes nothing: no answer is applied, the card stays
-  open, and the branch's ready and work state does not change, except when the user asks to land or
-  lands (below). Landing is never blocked by an unanswered question (§tools.spec-agreed/never-lands).
+- **Marked done with the card open**: in the reply that shows the card, the chat writes into each
+  differing promise what was built, then the fixed sentence (below), and marks the branch done with
+  "checked; {n} differences not settled" as the mark's line (1: "checked; 1 difference not settled").
+  N counts every difference not settled, answered-but-not-applied ones included. The card stays open
+  and is optional: the user may answer it, leave it, or land as it is.
+- **The fixed sentence**, word for word, with <what was agreed> in one sentence: "It was agreed that
+  <what was agreed>; this is not settled yet." The promise says what was built, then this sentence; it
+  never describes only the agreed wording, nor holds only the sentence. An `agreed` stamp already on
+  the promise stays (it is the user's yes to what the promise said then, not an answer to the
+  difference), and is shown as older than the text **only** when the promise contains that fixed
+  sentence pattern, never for any other wording (§tools.spec/contents-view, §tools.spec/spec-map,
+  §app.organizations/project-spec). Whitespace between the sentence's words is matched as whitespace:
+  spaces, tabs, a single newline and indentation collapse (not a blank line), so a hard-wrapped
+  promise still matches (as with `\s+` between words, never across a blank line). A test proves
+  promises wrapped at several places and inside a list item read as open, no promise in the repo's
+  current claims reads as open (0 hits), and a promise with the fixed sentence does read as open.
+- **Acted on once the card is finished**: the chat acts on the answers only once every question is
+  answered, or the user explicitly says to go ahead with what they answered (for example "go ahead
+  with what I've answered" or "finish with what we decided, leave the rest open"), for which it sets
+  the card implementing with the rest open (§chat.alignment/tool). Until then a
+  half-answer or silence changes nothing, before or after a landing: no answer is applied, no fix is
+  sent and no promise changes.
 - **A bare go-ahead accepts nothing on this card**: a bare go-ahead ("go ahead", "looks right, go
   ahead" or another go-ahead without explicit answers) accepts nothing on the differences card. It
-  means go ahead with what was answered (the rule below), never `accept_all`; the chat takes the
+  means go ahead with what was answered, never `accept_all`; the chat takes the
   recommendations for the card's open questions only when the user explicitly says to accept them
   all (for example "accept all these differences" or "take the recommendations for all of them").
   This overrides align's general rule that a go-ahead with open questions accepts the
   recommendations (§chat.alignment/model); on this card that rule does not apply. A late go-ahead
   typed about the agreed list before the card appeared, delivered after it, is not an answer to any
   difference.
-- **Accepted**, when reconciled: the promise says only what was built, and the answer goes on it as a
+- **Accepted**: the promise says only what was built, without the fixed sentence, and the answer goes
+  on it as a
   decision with the user as the one who chose (§tools.spec/align-agree). The agreed list gets the new line.
-- **To change**, when reconciled: the promise says again what was agreed, the work goes back to a worker,
-  and the same check is made again of that difference and what the fix touched, by someone other than
-  the fixer. One that still differs comes back as a new question on the same card.
-- **Every answer given**: the chat reconciles every answer above, as accepted or changed, and no
-  difference stays open; no promise gets the fixed open-difference sentence.
-- **Go ahead with what I've answered, leaving the rest open**: when the user explicitly says to go
-  ahead with what they answered (for example "go ahead with what I've answered" or "finish with what
-  we decided, leave the rest open") or gives a bare go-ahead (above), the chat applies the answers
-  already given: an accept puts only
-  what was built in the promise, records the decision with the user as the one who chose, and adds
-  the agreed-list line; a change puts what was agreed back in the promise, sends the work back to a
-  worker to fix, and has it rechecked by someone other than the fixer. Each question left open: its
-  promise says what was built, then the fixed sentence, word for word, with <what was agreed> in one
-  sentence: "It was agreed that <what was agreed>; this is not settled yet." The promise says what
-  was built then, and the fixed sentence marks the difference not settled yet; it never describes
-  only the agreed wording, nor only the sentence.
-  An `agreed` stamp already on the promise stays (it is the user's yes to what the promise said then,
-  not an answer to the difference), and is shown as older than the text **only** when the promise
-  contains that fixed sentence pattern, never for any other wording (§tools.spec/contents-view,
-  §tools.spec/spec-map, §app.organizations/project-spec). Whitespace between the sentence's words is
-  matched as whitespace: spaces, tabs, a single newline and indentation collapse (not a blank line),
-  so a hard-wrapped promise still matches (as with `\s+` between words, never across a blank line).
-  A test proves promises wrapped at several places and inside a list item read as open, no promise
-  in the repo's current claims reads as open (0 hits), and a promise with the fixed sentence does
-  read as open.
-  The chat then marks the branch done with "checked; {n} differences not settled" as the mark's line
-  when some differences are open (1: "checked; 1 difference not settled"); N counts every open
-  difference on the card, answered-but-not-applied ones included; landing is never blocked.
-- **Landing while the card is open**: when the user asks to land or lands with the card half-answered
-  or ignored, the branch lands what was built and no answer is applied: no fix is made, no accept is
-  recorded, no decision is recorded, and no other promise change is made. Each open difference's
-  promise says what was built, then the fixed sentence, word for word, with <what was agreed> in one
-  sentence: "It was agreed that <what was agreed>; this is not settled yet." On bare land no answer
-  is applied: the promise describes the built behaviour, and the fixed sentence says the difference
-  is not settled yet. The chat says plainly that the answers given so far were not applied and that the
-  card stays open, marks the branch done with the same mark line "checked; {n} differences not
-  settled" (1: "checked; 1 difference not settled"; N counts every open difference on the card,
-  answered-but-not-applied ones included), and then lands. It is never recorded as accepted, the card
-  stays open, and landing is never blocked (§tools.spec-agreed/never-lands). Sova's done gate,
-  readiness, the merge queue and Land never read the card's answers.
+- **To change**: the work goes back to a worker, briefed with the agreed line, since the promise
+  doesn't say it yet, and the same check is made again of that difference and what the fix touched, by
+  someone other than the fixer, with `reports/check.md` updated. The promise keeps what was built and
+  the fixed sentence until that check finds that it matches; only then does it say again what was
+  agreed, before the branch is marked done. The chat records on the card (`fix`, §chat.alignment/tool)
+  when a change goes back, when it is fixed and by whom, and what the second check found and by whom.
+  One that still differs comes back as a new question on the same card.
+- **Left open**: the promise stays as it was at the mark: what was built, then the fixed sentence.
+- **Marked done again**: once the answers are applied, the chat marks the branch done with the new
+  count, or with no such line when none is left. A fix is new work, so the branch isn't marked done
+  from the fix until then; an accepted difference changes only a promise, which takes no mark back
+  (§chat.worktrees/ready-to-land).
+- **Landing needs nothing more**: the branch is already marked. It applies no answer and is never
+  recorded as accepting one, the card stays open, and an unanswered question never blocks it
+  (§tools.spec-agreed/never-lands).
+  When the user lands with answers not acted on, the chat's reply says so in one sentence.
+- **While the landing is queued or checking** the chat changes no promise, since the approval covers
+  them as they stood. A fix may go on, and the promises are written once the branch has landed.
+- **After a landing** the card still takes answers, and they are acted on in the same way, as
+  follow-up work: on the same branch while its folder is there, else on a new branch with a newly
+  named draft, so that it doesn't take the first one's place in the Spec tab
+  (§app.subagents-pane/spec-tab-differences). A change of words alone takes no mark then: the chat
+  says it is ready and that the user can press Land. Nothing lands until the user lands it.
 
 **The card is the whole report**: the user reads one place and decides. Beside the questions it carries, as
 findings, **Choices made** (the small ones nobody had settled, with why), **Reworded** (promises whose
@@ -457,8 +459,9 @@ There is no card in two cases:
 - **No differences.** The chat says in one line that the work was checked against what the user agreed
   and all of it is met. It says so only after a check that ran whole.
 - **Align off**, since a chat without align has no alignments. The differences come in the reply as
-  numbered questions with lettered options, and the user answers there; the same waiting and left-open
-  rules apply. An answer becomes a decision on its promise with its ask and chosen option
+  numbered questions with lettered options, and the user answers there; the same rules hold, from the
+  mark in that reply to the answers after a landing, but nothing records how far a change got. An
+  answer becomes a decision on its promise with its ask and chosen option
   (§tools.spec/decision-entries).
 
 **Enforced at the mark, never at Land.** When **End review** is on (§app.settings-dialog/end-review), Sova
@@ -467,24 +470,11 @@ the branch's work tree carries a draft holding both an agreed list (`agreed.md`)
 (`first-wording/`), not yet official: it refuses the mark until each such draft has its check's report
 beside it (§tools.spec-agreed/check), so the branch cannot read Ready to land without it. Drafts begun
 without both, documentation-only drafts, work exempt from drafts, chats with spec mode off and
-**End review** off are marked done as before: no check report is required. The chat also shows the card
-(or, with align off, the differences in its reply) before it marks the branch done, and never marks it
-before the check has run. The chat waits for the card's answers as above: it marks the branch done only
-once every question is answered, the user explicitly says to go ahead with what they answered, or the
-user asks to land or lands; when some differences are left open it marks the branch done with
-"checked; {n} differences not settled" as the mark's line (1: "checked; 1 difference not settled"),
-where N counts every open difference on the card, answered-but-not-applied ones included.
-Sova's own gate never waits for the card and never reads its answers: Sova never holds the mark,
-readiness or Land for an open difference (§tools.spec-agreed/never-lands), and the branch is never
-held for the card. Land is always the user's, at any time. When the user lands while the card is
-open, the branch lands what was built and no answer is applied: no fix is made, no accept is
-recorded, no decision is recorded, and no other promise change is made; the chat says plainly that
-the answers given so far were not applied, marks the branch done with the same "checked; {n}
-differences not settled" line, and keeps the card open. Every open difference's promise says what
-was built, then the fixed sentence, word for word, with <what was agreed> in one sentence: "It was
-agreed that <what was agreed>; this is not settled yet." (with any agreed stamp shown as older
-than the text only when that fixed sentence pattern is there, matched with line wrapping collapsed,
-above). A chat with spec off, a draft without both an agreed list
+**End review** off are marked done as before: no check report is required. The chat never marks it
+before the check has run, and shows the card (or, with align off, the differences in its reply) in the
+same reply as the mark. Sova's own gate never reads the card's answers: Sova never holds the mark,
+readiness or Land for an open difference (§tools.spec-agreed/never-lands), and Land is always the
+user's, at any time. A chat with spec off, a draft without both an agreed list
 and its first wording, or **End review** off is unaffected: no check report is required, no end check
 or card runs, and marking done, readiness and Land work as before.
 

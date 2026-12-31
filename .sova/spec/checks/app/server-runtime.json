@@ -136,15 +136,15 @@
   },
   "§app.server-runtime/slow-groups": {
     "by": "the user (Land)",
-    "at": "2026-12-20T20:19:08.727Z",
-    "commit": "0b855c6a3d32798e422648147214807968405275",
-    "recordSha": "6eebdb7fb87709802710b2065863dad70b8ce77e7bd7f47dec283cd02969be5d",
-    "wordsSha256": "60c60ad7c413e568b563530451d9543c33094464d5701570ba0f6f2edf49c033",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "2e6edd5e4033c48aa235604a2fceba4284426d1de61be99f4293875e4a292d66",
+    "wordsSha256": "4aa19bd267496793d65dd7b716b2e3b77259fa7968dccfb55b41b7ed1d592699",
     "files": [
       {
         "path": "agents/testing/overview.md",
         "state": "present",
-        "sha256": "77eab7d56c58184dc1be6c9e4b566975d9dd158f9f4915d2c0ed890c7251ddca"
+        "sha256": "77a6f63a8a87db96b41037dc1cafa6ae1eb0de56d6d814e897eab39f980097a2"
       },
       {
         "path": "scripts/bench-chat-homes/bench.ts",
@@ -154,7 +154,7 @@
       {
         "path": "scripts/test-groups.mjs",
         "state": "present",
-        "sha256": "ec9635ff8272481522ecd6c1cbe059ea178dc1ee0a1f5acc703d7e010e1926d1"
+        "sha256": "7cdcd07ef69adb97479c989a21796822abb3fa45dbad5902684631e2ee6fe7c3"
       },
       {
         "path": "server/chat-homes/scale.integration.test.ts",
@@ -165,6 +165,46 @@
         "path": "server/forms-browser.test.helper.ts",
         "state": "present",
         "sha256": "a2baf0633918c4185d53af54cf929ed2d0d7fb0ffe1bf77c029fa39696069662"
+      },
+      {
+        "path": "server/session-spec-run-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "137bf701c1928a769a3dc2aafc457cc650199d4b9f773298d6cf9c544119a581"
+      },
+      {
+        "path": "server/session-spec-run-cleanup-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "cd5ff69f8691551b1582817489cf74ac4d69ba1c1ca65b929f637ab61acc83fd"
+      },
+      {
+        "path": "server/session-spec-run-more-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "33fe7a77fb2ed6d22f1cd7d116d9b91f81bbb6e2ba45ae85935a9b87852be954"
+      },
+      {
+        "path": "server/session-spec-run-optional-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f003de305d297de7aad78addc8d19734726f0fa970bdf720d221679597fc1830"
+      },
+      {
+        "path": "server/session-spec-run-optional-more-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "7f36f3daa5a9df78895677912402526d7160fcdb0eef3f54e87ffc597c717600"
+      },
+      {
+        "path": "server/session-spec-run-others-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "eb46157d010d5c0d21a763f8cf1b093bf01d2288907dbc9985ae2d5d6c44eafe"
+      },
+      {
+        "path": "server/session-spec-run-shell-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "0f26cd20c23747af94ba71d7ff6195cb81a5439be5be327fda84f007b2bf29a7"
+      },
+      {
+        "path": "server/session-spec-work-looks-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "43ecebd1e867c4d660a592d387eb5136a85b3335f503a32544e573d7e5955ceb"
       },
       {
         "path": "server/settings-browser-temp.test.helper.ts",
@@ -179,12 +219,12 @@
       {
         "path": "server/settings-browser.integration.test.ts",
         "state": "present",
-        "sha256": "be35d5a2ec334b8f7fe7bf79338f548ace5440c07a4e258c9ca4e6355701d025"
+        "sha256": "d963db463566a7adb4b10cac1bbf035d347fda9ccaa4590612fbce1dc6e1b142"
       },
       {
         "path": "server/test-groups.test.ts",
         "state": "present",
-        "sha256": "fb9d4598f9cc17e71317d486c556559a06344dfba23f1a4621aa15d6e8721ee0"
+        "sha256": "a15adef50b5b19bde17979ee9d54309c206f34a15ab56a10e7e51c8ea19b4d70"
       },
       {
         "path": "server/test-helpers.test.ts",
@@ -192,7 +232,7 @@
         "sha256": "c4df32250b6b540a1565097acce5fcd115ca014a0cada5520bee94a23ffa295c"
       }
     ],
-    "note": "Foundation team prose: the Chat processes group holds the Settings proof's real-process checks; checked against scripts/test-groups.mjs at 1c6450662."
+    "note": "At a5f7f84d0 (tree 4e74550ffc030e56): compared the Spec tab group with scripts/test-groups.mjs and server/test-groups.test.ts: seven journeys and the picture file. The other groups not compared again. Read, not run by me. Run by the team on that tree: unit 24,552 pass, the tab's 13 integration files 144 pass, 20 journeys on a throwaway server; the whole changed integration set and the spec extension suite ran green only on the freeze before (72b57576c47fdc1d)."
   },
   "§app.server-runtime/test-coverage": {
     "by": "the user (Land)",
@@ -393,6 +433,166 @@
       }
     ],
     "note": "Frame team prose: a copy inside another checkout or given outside test files says nothing; checked at 1c6450662."
+  },
+  "§app.server-runtime/test-tiers": {
+    "by": "the user (Land)",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "13e5319081b5e98d957787752ab0c2ab84083f24f4cf9e3c148c4a9eb47b8bad",
+    "wordsSha256": "8179c46560be92c2a1b6f464eb51de39e41258e4995dda6fb4fcad8ae671dde5",
+    "files": [
+      {
+        "path": ".sova/playbook-config/release/references/checks.md",
+        "state": "present",
+        "sha256": "40a92a544e90b5df6fc2c3d649a040b5bd21a363156e9b82f8edcd7009c2b269"
+      },
+      {
+        "path": "AGENTS.md",
+        "state": "present",
+        "sha256": "20bcdbc2d30057d52cf116740058eebb9134e5edd550c5b07ebc3b22e687f47d"
+      },
+      {
+        "path": "agents/testing/overview.md",
+        "state": "present",
+        "sha256": "77a6f63a8a87db96b41037dc1cafa6ae1eb0de56d6d814e897eab39f980097a2"
+      },
+      {
+        "path": "package.json",
+        "state": "present",
+        "sha256": "c0671edc9ac30fe794e080942e5bd1974dc9312f9ebeebcca7773f619c3501b7"
+      },
+      {
+        "path": "pi-config/extensions/process-facts/process-facts.test.ts",
+        "state": "present",
+        "sha256": "d5ed238f61614560e0ede619eaa759e49d047e04568c6ecfe9d27ee26ae3e590"
+      },
+      {
+        "path": "pi-config/extensions/process-facts/process-facts.ts",
+        "state": "present",
+        "sha256": "2f11f7d493005f56fc6d6a14ab0f7c76c8253e7b9d63525a526ff64329562e32"
+      },
+      {
+        "path": "scripts/fake-agy.mjs",
+        "state": "present",
+        "sha256": "9e13b8703c34ee8424b7852768b9ec86b1a2534944ad5e777202d5de6848f00c"
+      },
+      {
+        "path": "scripts/process-probes.test.ts",
+        "state": "present",
+        "sha256": "23894c9c373d1b6a66d8dbe9d1e906ad3d6ca6e92e8ab39c280c2761a12a7d61"
+      },
+      {
+        "path": "scripts/run-tests-picked-groups.integration.test.ts",
+        "state": "present",
+        "sha256": "81f1f4c248ca4e43d117bdc61ad56fdc5302752423a08973badfa29986eb66b8"
+      },
+      {
+        "path": "scripts/run-tests.integration.test.ts",
+        "state": "present",
+        "sha256": "a2feeac64da24e426311125d33febc99f7f9db29d49a2b6dfe89d79a2c66ef98"
+      },
+      {
+        "path": "scripts/run-tests.mjs",
+        "state": "present",
+        "sha256": "f21d116646b61672f8e69d3c7eb86162539898f5b6fdd6692bedae79d653390b"
+      },
+      {
+        "path": "scripts/runner-copy.test.helper.ts",
+        "state": "present",
+        "sha256": "a1101afc16c8a4f381b3e88249488acb5e46f3d60d116403e41cd98aeb0eef54"
+      },
+      {
+        "path": "scripts/test-changed.d.mts",
+        "state": "present",
+        "sha256": "bb475185c70c9c21706673bae1bbfbd5757beb5b33b9427fe6f084085af34efe"
+      },
+      {
+        "path": "scripts/test-changed.mjs",
+        "state": "present",
+        "sha256": "b2f09581d7e9f32a897d169f09d98a70bf015c8e54b72089be8fcbba19af82b3"
+      },
+      {
+        "path": "scripts/test-env.mjs",
+        "state": "present",
+        "sha256": "f737091778a5cb56f49520e377583f2cef99d909e3999267e26ed980b6ee7670"
+      },
+      {
+        "path": "scripts/test-groups.d.mts",
+        "state": "present",
+        "sha256": "c53e8fc7cb79842094b2bc5c0bb255650d4c47a880731fce04579a4bab3668de"
+      },
+      {
+        "path": "scripts/test-groups.mjs",
+        "state": "present",
+        "sha256": "7cdcd07ef69adb97479c989a21796822abb3fa45dbad5902684631e2ee6fe7c3"
+      },
+      {
+        "path": "scripts/test-report.mjs",
+        "state": "present",
+        "sha256": "7d03e67d7f33b658c16c85cece01b160b24f0998cc8d4ab963165c16651ac5e6"
+      },
+      {
+        "path": "scripts/test-report.test.ts",
+        "state": "present",
+        "sha256": "fe73c6185d8d9260d7d74561007598e72046f34bfe1358852d410e4eb2b1874c"
+      },
+      {
+        "path": "scripts/test-tier-guard.mjs",
+        "state": "present",
+        "sha256": "6c1357196f498fb121889188fe504ffc3bc450a695c87750e92796bf0a73cbac"
+      },
+      {
+        "path": "server/antigravity/launch.integration.test.ts",
+        "state": "present",
+        "sha256": "7dd5124a95e94c265a6b80725e61b86f4c46e61dbceee5f1438e3432583c7f34"
+      },
+      {
+        "path": "server/harness-boundary.test.ts",
+        "state": "present",
+        "sha256": "a543c42ef761878e1d377bb61c287fff4881d4d59c2bbbab6e9bdc81973a1bf2"
+      },
+      {
+        "path": "server/mesh/app-test-fixtures.ts",
+        "state": "present",
+        "sha256": "749e8f96436a3af381a4e014b919e24b53d15f806566e926abf968b2d452a84b"
+      },
+      {
+        "path": "server/outline-no-claude.test.ts",
+        "state": "present",
+        "sha256": "b15e4b397ce64bbf7e653b4ef6d716cc0405de146a91528ae87c34db5b4d4a8a"
+      },
+      {
+        "path": "server/run-tests-changed.test.ts",
+        "state": "present",
+        "sha256": "c60f22ed79828b7300df7a4389da66efd7ab35fcb71090ee32bf9ca38480a030"
+      },
+      {
+        "path": "server/test-env.integration.test.ts",
+        "state": "present",
+        "sha256": "ca9a49e7669c3440ec0f7f39c2cc08459da2ba3f8a3a412a25c73ca324a622b3"
+      },
+      {
+        "path": "server/test-env.test.ts",
+        "state": "present",
+        "sha256": "c73ff479d783816727deeb7e38b5c35405bb9986cb76667bac5e782f54ac3f7b"
+      },
+      {
+        "path": "server/test-groups.test.ts",
+        "state": "present",
+        "sha256": "a15adef50b5b19bde17979ee9d54309c206f34a15ab56a10e7e51c8ea19b4d70"
+      },
+      {
+        "path": "server/testing/agent-dir.ts",
+        "state": "present",
+        "sha256": "61a51f1a2b2cc23add2abae81c413676081723aa4eb0ddb539dae314cf67f27e"
+      },
+      {
+        "path": "server/tier-guard.test.ts",
+        "state": "present",
+        "sha256": "797cf05b7e8fc6921746c05c3aec75fc042279695ce74b4bd7d516ac7722f9d6"
+      }
+    ],
+    "note": "At a5f7f84d0 (tree 4e74550ffc030e56): text unchanged; only a file name was added in scripts/test-groups.mjs, its test and the testing guide. The rest not compared again. Read, not run by me. Run by the team on that tree: unit 24,552 pass, the tab's 13 integration files 144 pass, 20 journeys on a throwaway server; the whole changed integration set and the spec extension suite ran green only on the freeze before (72b57576c47fdc1d)."
   },
   "§app/server-runtime": {
     "by": "the user (Land)",

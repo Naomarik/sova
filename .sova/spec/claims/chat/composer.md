@@ -867,7 +867,8 @@ wait for the socket's own word.
 ## §chat.composer/waiting-badge — What's waiting on you, inside the message box
 
 One small badge inside the message box, at its left edge and centred on the last text line, says
-what in this chat waits for your answer: its open alignments (§chat/alignment), its open option
+what in this chat waits for your answer: its open alignments (§chat/alignment), but never a card of
+differences, which is optional (§chat.alignment/session-mark), its open option
 cards, and the cards of an extension that wait for your answer; its arc says how full the chat's context window is. With one line it is centred on that line, beside the text; as the message grows to more
 lines it stays on the bottom one, next to Send, and never rides up with the first. It replaces
 the alignment chip and the Overseer's open-cards chip that used to sit in the
@@ -960,7 +961,8 @@ It holds three groups, each a list of bordered cards, and leaves out a group wit
 - **Extension cards.** Each extension's card in this chat that waits for your answer shows its title and "From
   {extension title}", with **Show in Chat** only, which closes the dialog and jumps to the card. The dialog never
   answers one. They stand after the option cards, newest first.
-- **Alignments.** Each open alignment shows its title, a meter "{decided}/{total}" of its live
+- **Alignments.** Each open alignment, but never a card of differences (§chat.alignment/session-mark),
+  shows its title, a meter "{decided}/{total}" of its live
   questions decided, the topic of its next open question ("Next: {topic}"; "All decided" when
   none is open), and only **Show in Chat**, which closes the dialog and jumps to the alignment's
   newest card (§chat.alignment/chip). The dialog never answers an alignment and never draws a

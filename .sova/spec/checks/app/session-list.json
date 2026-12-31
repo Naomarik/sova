@@ -941,10 +941,10 @@
   },
   "§app.session-list/content-rules": {
     "by": "the user (Land)",
-    "at": "2026-12-18T13:56:04.189Z",
-    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
     "recordSha": "e27b4611575e283e439c111f7a6c8eb77b5922b3144d036d18acced5340a9373",
-    "wordsSha256": "bd4001cf6d50eb461f52d5438d713742135a52a43c1d41e2b875e0427208c8ff",
+    "wordsSha256": "c63a3f416f65a8b22230121ff28dbc1ef99c871b3c388db826dd3a35b466dc75",
     "files": [
       {
         "path": "public/icons/check-double.svg",
@@ -954,12 +954,12 @@
       {
         "path": "server/chat-handle.ts",
         "state": "present",
-        "sha256": "4e7167029782ec0f06f4f4b7ddee0a7b03b8f09216282393ce471647afa180e1"
+        "sha256": "113b32ac3a25c1a10e40317db33f943ac2c648712947e7594da99a2e5e7d9998"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
+        "sha256": "d5fbc9463eb84c173f4b8a126b84687fc719668ad1378ef2e20048a32df1def3"
       },
       {
         "path": "server/merge-queue/wire-unserved.integration.test.ts",
@@ -974,17 +974,17 @@
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "04b95d9a60fa760cf8234d2c6de18cda7c7a714eca4c8eb350952cf2e48e0ff4"
+        "sha256": "165aa604985848e1147b6a40c14b00c41fa996f908a21e313b143b34036282ba"
       },
       {
         "path": "server/session-branches.test.ts",
         "state": "present",
-        "sha256": "08ba6a5a8f45852372f39089bb6f4639e1dc748778d1b79311830fcefb41e23c"
+        "sha256": "ae0aa2c4add508ad6b0cb4c09ad3c88ad877bc20e9415463905c0e8133e71f4a"
       },
       {
         "path": "server/session-scan.ts",
         "state": "present",
-        "sha256": "18ed7c552ca8026595aba95879f9394641523ed733299c1716d9baa2a264c491"
+        "sha256": "3d0ff87378248c49490cbe27e14d4d9f2d897847ee02e2b95c0194bee5f24026"
       },
       {
         "path": "server/sessions-index-jobs.test.ts",
@@ -999,7 +999,7 @@
       {
         "path": "server/sessions-index.ts",
         "state": "present",
-        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+        "sha256": "ed37307cf269311e42d1bca7a7b07de1bcb7726170d3cc2fcfeec7f4a6a1fc48"
       },
       {
         "path": "server/sessions-shell-only.test.ts",
@@ -1019,7 +1019,7 @@
       {
         "path": "server/worktrees.ts",
         "state": "present",
-        "sha256": "822928e0610a4a831dd70916fe3eb22ea70df5c405113afda6d9e4eedee3b2f4"
+        "sha256": "403fe950f7b442a520062810e508fcf800e16924917522bf8d44a1f5892d5078"
       },
       {
         "path": "shared/merge-queue.ts",
@@ -1029,12 +1029,12 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "289af2b62cb0e146fb40d3314dc1ecf062caa24f89d96d4968f90cf9b8c2f243"
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
       },
       {
         "path": "src/components/AutomationsShelf.tsx",
@@ -1059,7 +1059,7 @@
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "ed0befa69d67e96da35e1716bd063cc593cdb7020fbf866797c0c71ab74aa3e5"
+        "sha256": "987b5a2df65c5b143be74908c309dc2af80eeb3ebab56219b28bfeedaf04b359"
       },
       {
         "path": "src/components/WaitingGlyph.tsx",
@@ -1069,12 +1069,12 @@
       {
         "path": "src/components/ui.tsx",
         "state": "present",
-        "sha256": "d4cd52f204b051bf5aa6ea268990323c3817777a8f880d35fa4c1c916df6e669"
+        "sha256": "13880701d06e3c8844c26127ec95c098b3e2f05ad4e72a484164bdb11ceabd98"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/branch-place.ts",
@@ -1124,12 +1124,12 @@
       {
         "path": "src/lib/merge-queue.ts",
         "state": "present",
-        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+        "sha256": "a4eb1b8eee1f9dc8343ad3337b542726f7068df9bd8a95fe6019480287936499"
       },
       {
         "path": "src/lib/profiles.ts",
         "state": "present",
-        "sha256": "f98a4a3b01295d1f57dcca49368c53b95d00ab6e9db8cd70d153426f24c75232"
+        "sha256": "de9c78897167ca9f18b0e81888ac0ec9301058b83888aa6f3344471d359841b7"
       },
       {
         "path": "src/lib/readiness.test.ts",
@@ -1159,17 +1159,17 @@
       {
         "path": "src/lib/row-place.test.ts",
         "state": "present",
-        "sha256": "b163748e1dbf1250aeb1d9b65ba314c4bf21b5425ddca349227c1092df0098b5"
+        "sha256": "4cd03ba6c2680af9ad85e186b76831f5d351c87244c467a1419f62cd3240b7d5"
       },
       {
         "path": "src/lib/row-place.ts",
         "state": "present",
-        "sha256": "0e588105df986d7ba022174c98424d5eb4475ae27374f40f8a1c691206c4074a"
+        "sha256": "57cb1a7d91eb2e3c6e43b238a9d4e5e42e5981ad5576ab5f5c4b5724d9eddbf1"
       },
       {
         "path": "src/lib/row-profile.test.ts",
         "state": "present",
-        "sha256": "49e69e8a042a6a018a227241cbff8064c9bd2f799f01b41370eef5e8883388d8"
+        "sha256": "0d452d1f2c997346c7d250ae10547449dd6c91b801c595634bd52649abe8db16"
       },
       {
         "path": "src/lib/row-profile.ts",
@@ -1199,17 +1199,17 @@
       {
         "path": "src/lib/summary-diff.ts",
         "state": "present",
-        "sha256": "1a39b566222df7f17ec0ade0baad8e4ca992d0161da823beeef4c0cf18d00098"
+        "sha256": "e4771f8d6d83e9a3f74d4acb468cf344f85277cbe7c0ddcffec9159ccc322d5b"
       },
       {
         "path": "src/lib/waiting.test.ts",
         "state": "present",
-        "sha256": "19b587d1d44cf0e796e30024c2e75710956836000bb63c90e8fb4236ccf5504f"
+        "sha256": "2d43a2429e567673b3cfe8ce00f7294ed6e091330a435ab7ca9854e82e7a1572"
       },
       {
         "path": "src/lib/waiting.ts",
         "state": "present",
-        "sha256": "a8368052122c2cf9b69526f54d5948f33d6a273e21f19baba60cae4ddc699c88"
+        "sha256": "fc6821b802a8e43b1e9e3df4059caa2ff799e1e137b73971b15962964a95cee7"
       },
       {
         "path": "src/waiting-glyph.css",
@@ -1217,7 +1217,7 @@
         "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
       }
     ],
-    "note": "Read Sidebar.tsx SessionRow (RowLabels after the facts line) and extensions.css (micro size, muted) at e49c1294d; label-show-row.test.ts: row with nothing to show byte-identical, line placement, peer row. Browser (ui-builder at e49c1294d, two hermetic servers paired (A:4991, B:4992), test extension with needsContract 1.25 and screens [labels]): sessions pane at 1280/420 px, Agents board, B's rows of A with the host mark. Unit suite, typecheck, build green."
+    "note": "Compared the changed sentence with openAlignOf (server/align-state.ts). Read, not run. The rest not re-read."
   },
   "§app.session-list/drop-overlay": {
     "by": "the user (Land)",
@@ -1756,10 +1756,10 @@
   },
   "§app.session-list/needs-you": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
     "recordSha": "9b1fe3d06016519f17871684759a8f8fd84f0530bc8cff3a5380961112836bd9",
-    "wordsSha256": "3a59615283333dfc1bf2c32d853cffa03cb1cda53081ab95ed7d2d8f59c73a94",
+    "wordsSha256": "829965679f436dbe536d10eeaf6e2c75d1d5dfd6c7528d918427e9b53c739318",
     "files": [
       {
         "path": "server/attention-memo.test.ts",
@@ -1774,7 +1774,7 @@
       {
         "path": "server/attention.ts",
         "state": "present",
-        "sha256": "4434cd6a31732a4f75c76253afac4279b1ece7cdb32b79b541d3f80e96bc1ecc"
+        "sha256": "a95fa38e6ed0876df39d0f70f38cba07a49665f46ffa684bce5fb905b5d3ab4f"
       },
       {
         "path": "server/needs-you-rows-ui.integration.test.ts",
@@ -1784,12 +1784,12 @@
       {
         "path": "server/org-routes.ts",
         "state": "present",
-        "sha256": "7443442c971fb8793564c3b63dfc998abc702d0acfff15da8cdf13daffc86156"
+        "sha256": "7c7dfa4211654f5c10a636dfade2565cd65adff04754d7333833a0b50fd7e8de"
       },
       {
         "path": "server/overseer.ts",
         "state": "present",
-        "sha256": "2c480b9f173a851cc182a018b559324e8002021dc70d1215d0d7262e5bb39a48"
+        "sha256": "84e3e84e45931131868236d83e68323c2faff5914029195b379e7c7f255f6794"
       },
       {
         "path": "server/project-services/deploy-attention.ts",
@@ -1824,12 +1824,12 @@
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+        "sha256": "83404b91754322a8e85279d6aab83748d2f416aaa24c3f23a4cc0050acf45884"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
       },
       {
         "path": "src/components/NeedsYouRow.tsx",
@@ -1844,17 +1844,17 @@
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "68dbb1b790ecd2e4fac40459ca3ae903d94786102acec69e98429bc2d8e6f56f"
+        "sha256": "987b5a2df65c5b143be74908c309dc2af80eeb3ebab56219b28bfeedaf04b359"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "a7ef3a0cad02bbaed188ffc7ebd07a8f4800d0e398ef230b9ab1a8c0905b79b0"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+        "sha256": "b5a6558a62e3409a93415418ab32123bb659a94537cb4735e0da2ce383f37129"
       },
       {
         "path": "src/lib/list-refresh.test.ts",
@@ -1897,7 +1897,7 @@
         "sha256": "098c13a924401b2dbda72c12bf05d3947d41404f245793a2052819a202b9f666"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (1 listed and \"2 more outside this filter\", the folded door's name), src/lib/list-top-words.test.ts, needs-you.test.ts, server/needs-you-rows-ui.integration.test.ts. Read only: the region standing with no row."
+    "note": "Compared the changed clause with server/align-state.ts and server/attention.ts. Read, not run. The rest not re-read."
   },
   "§app.session-list/ordinary-surfaces": {
     "by": "the user (Land)",

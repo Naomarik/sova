@@ -590,7 +590,13 @@ gets `rewound` with the text. Refusals come back as `rewind_refused`, never as a
 ## §chat.timeline/jumping — Jumping
 
 `jumpToEntry` in `src/lib/jump.ts`, the one helper the outline strip and this tab
-share; the Gallery's Show in Chat lands by the same rules, and on more (below). The transcript lands on the row, in the middle, at once (§chat.transcript/jump-landing),
+share; the Gallery's Show in Chat lands by the same rules, and on more (below), and the Spec tab's
+(§app.subagents-pane/spec-tab) by the same rules on the message its button names: a question's or a
+card's, a review, a worker's finish message or its team's question, the chat's reply after an end
+check, or the reply of yours an agreed line cites. Where nothing in the chat was recorded as the place
+to answer, its button goes to the end of the chat instead and, where the chat takes a message, puts the
+cursor in the message box.
+The transcript lands on the row, in the middle, at once (§chat.transcript/jump-landing),
 and it tints for ~1.5s (`.entry-jumped`,
 `JUMP_HIGHLIGHT_MS`). **The filter doesn't change a jump**: with Inputs Only on, pressing a row's
 body lands on that message exactly as it would unfiltered, and the filter stays as it was.

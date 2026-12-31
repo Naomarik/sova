@@ -1,4 +1,39 @@
 {
+  "§chat.alignment-review/card": {
+    "by": "the user (Land)",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "752445ec89cc1880e88e51718b93f5ef19b2558527d144576db60d078fc0a62b",
+    "wordsSha256": "fc888acb8f9fc5f9835ba1fcf10f782c1024ae543b871b922ddc24c1b3ecc1ba",
+    "files": [
+      {
+        "path": "src/components/AlignDocCard.tsx",
+        "state": "present",
+        "sha256": "7dbb3df5674c92d3a21b1b55bb099f40c17e71331015011d4155280680119d85"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/design/align-viewer.css",
+        "state": "present",
+        "sha256": "725044ac6531b8d0385fef313ee0ef3ca26a326c2e4780fda6c53a255472f2d6"
+      },
+      {
+        "path": "src/lib/align-review.test.ts",
+        "state": "present",
+        "sha256": "34dcb460aaab92b66af392c45142dc972ee70c4df226872184d84b053e7b4f08"
+      },
+      {
+        "path": "src/lib/align-review.ts",
+        "state": "present",
+        "sha256": "52b18b86b0d85296d727c2ed7008d5ddcf82a475cc8f88999ea93644790b5c18"
+      }
+    ],
+    "note": "Compared the sentence on Begin with footGo (src/lib/align.ts) and AlignDocCard.tsx. Read, not run. The rest not re-read."
+  },
   "§chat.alignment-review/route": {
     "by": "the user (Land)",
     "at": "2026-12-22T10:08:35.912Z",

@@ -734,7 +734,8 @@ own folder, so a failure at any step, the first included, has its log.
    commit, each draft's hash and the spec tool's promotion entries) is kept with the run, for the
    landing to mark the branch's drafts with (§app.merge-queue/land, §app.merge-queue/publish).
    For Session detail, keep a baseline and proposal fingerprint per draft and § promoted in this run
-   when readable, never a landing condition. Nothing reaches the branch's folder here.
+   when readable, never a landing condition. Beside it, when it can be computed, keep one of the
+   baseline's and the proposal's words alone; the queue never reads it. Nothing reaches the branch's folder here.
    The step is skipped, with its reason, for a project
    with no spec, an approval without its specs, or a branch with no drafts of its own ("no spec
    drafts of the branch's own"). A dry run (§app.project-setup/trial) runs this step too, on its

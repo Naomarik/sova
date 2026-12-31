@@ -431,11 +431,16 @@
   },
   "§chat.worktrees/landing-specs": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
-    "recordSha": "bf736f79ee09dd8ef4f4b3d6d83934992326de8dd443a93d62f2b8fd613803dd",
-    "wordsSha256": "58d633ab3401b039fdc7065ba82e3b399388a7217ec8019370a6b6c7a03751bb",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
+    "recordSha": "39139d37f48e232dbcf594938b87f61c9eee054f4a6ad324350e6dade24f2d8a",
+    "wordsSha256": "1e6eea793fae48a70227b2194eadac90a22429ee7cf9898eea7dc14b0e69c09c",
     "files": [
+      {
+        "path": "AGENTS.md",
+        "state": "present",
+        "sha256": "20bcdbc2d30057d52cf116740058eebb9134e5edd550c5b07ebc3b22e687f47d"
+      },
       {
         "path": "pi-config/extensions/mode/end-review.ts",
         "state": "present",
@@ -454,12 +459,12 @@
       {
         "path": "server/docs-preview.integration.test.ts",
         "state": "present",
-        "sha256": "2b54a7c3eb3b221bb332cb428f1c7435578169471d6531c06d59ea97607199c4"
+        "sha256": "8b87901904c9d2fa530a87e4bd9165b8054828f5317b1987728719204cb40319"
       },
       {
         "path": "server/docs-preview.ts",
         "state": "present",
-        "sha256": "7cfc91d0b7715c49a30317d9d23c72629f0a4d6111e152274dd8e375e541dab4"
+        "sha256": "2784eac4816ad6d1e3c658f99913b8de319f5022ba787c1457ae98bf2f21ac0c"
       },
       {
         "path": "server/end-review.ts",
@@ -479,22 +484,22 @@
       {
         "path": "server/merge-readiness.test.ts",
         "state": "present",
-        "sha256": "c4cf2fcbb5d267472d6bcf2e4dce958f33ca5de4b5151d561e71d7e0e5d49c3d"
+        "sha256": "52b1abbafb555c674b603de25b9dc00c5ee7584144f536b80c1b3c1871bbf7d0"
       },
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "024d4f8fa0465434d273b7ea1c62dc065a442b5cc724e39f8b690b7b4f2c35fd"
+        "sha256": "165aa604985848e1147b6a40c14b00c41fa996f908a21e313b143b34036282ba"
       },
       {
         "path": "server/ready-to-land.landing.test.ts",
         "state": "present",
-        "sha256": "d5c592c570fbb7ade67f623d73b54977cb1c8ce927e3671ad424cf1278c8a34f"
+        "sha256": "7628efe37d4a1cb83b073fb5fc73cd81e29f54eca7282dcfbe7f82748c949e13"
       },
       {
         "path": "server/ready-to-land.ts",
         "state": "present",
-        "sha256": "c9b63005b92d193b6b987713a07d65eab2d93b3e79ee803e4239d5c068a798a8"
+        "sha256": "96a044a04e4e8fe5c883273a75f22fd44c4e6953ed7a8e92b2a1c54807d94cd4"
       },
       {
         "path": "server/spec-drafts-state.test.ts",
@@ -517,7 +522,7 @@
         "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
       }
     ],
-    "note": "Read server/merge-readiness.ts, spec-drafts-state.ts, draft-files.ts, end-review.ts and landing tests: draft files are draft tool's own; kept-beside files are never read for content and never count as change; readiness asks only for reports/check.md existence when End review and spec are on with an agreed-list draft that has first wording and is not documentation-only; landing try uses draft land."
+    "note": "Compared when and from what the request is sent with askAboutDrafts and nudgeSpecs (server/merge-readiness.ts), server/docs-preview.ts and server/ready-to-land.ts. Read, not run. The part on send-backs not re-read."
   },
   "§chat.worktrees/merge-card": {
     "by": "the user (Land)",
@@ -1146,10 +1151,10 @@
   },
   "§chat.worktrees/ready-to-land": {
     "by": "the user (Land)",
-    "at": "2026-12-30T08:02:35.523Z",
-    "commit": "1bcecf3327a3acb812acb043d2d6b0abb802bea8",
+    "at": "2026-12-31T16:10:24.798Z",
+    "commit": "3b28a02c1bed8453ba7f820368f0ec63a645894d",
     "recordSha": "bb5e6ee5755a946808599094a0939988534a45f655d5c3c9220d46203b4d3ead",
-    "wordsSha256": "7cb8452a75c9f8ae44d3d8bff2b0d32531bea9013dd780ad9e8ecaae8b6a6af5",
+    "wordsSha256": "a203b07a0cd6d9a26120e8d18c354ddde6068f9892d1ae0eba2b064862cbf62e",
     "files": [
       {
         "path": "pi-config/extensions/mode/end-review.ts",
@@ -1159,7 +1164,7 @@
       {
         "path": "pi-config/extensions/spec/core/agreed.mjs",
         "state": "present",
-        "sha256": "35ec0ee8ed9bfb10f810087972d1fea50c395296c08c88b4da3f1035c9bdccb9"
+        "sha256": "8f4e37a49d364d41bf740b04a8e83bbfffb83ae753d8c413c126042dbf896917"
       },
       {
         "path": "pi-config/extensions/spec/core/open-difference.d.mts",
@@ -1194,7 +1199,7 @@
       {
         "path": "server/docs-preview.ts",
         "state": "present",
-        "sha256": "7cfc91d0b7715c49a30317d9d23c72629f0a4d6111e152274dd8e375e541dab4"
+        "sha256": "2784eac4816ad6d1e3c658f99913b8de319f5022ba787c1457ae98bf2f21ac0c"
       },
       {
         "path": "server/done-check-gate.test.ts",
@@ -1244,7 +1249,7 @@
       {
         "path": "server/merge-queue/scenarios-unanswered-difference.integration.test.ts",
         "state": "present",
-        "sha256": "86179658675878af703d995d80d3aa45b3793a24f94c1c9cbcbbc2037d4cd7cc"
+        "sha256": "54ede510ab991a37ec9352f217a313e8e8a4f279481565b21c6ef524c8942532"
       },
       {
         "path": "server/merge-queue/served.test.ts",
@@ -1274,12 +1279,12 @@
       {
         "path": "server/merge-readiness.test.ts",
         "state": "present",
-        "sha256": "c4cf2fcbb5d267472d6bcf2e4dce958f33ca5de4b5151d561e71d7e0e5d49c3d"
+        "sha256": "52b1abbafb555c674b603de25b9dc00c5ee7584144f536b80c1b3c1871bbf7d0"
       },
       {
         "path": "server/merge-readiness.ts",
         "state": "present",
-        "sha256": "024d4f8fa0465434d273b7ea1c62dc065a442b5cc724e39f8b690b7b4f2c35fd"
+        "sha256": "165aa604985848e1147b6a40c14b00c41fa996f908a21e313b143b34036282ba"
       },
       {
         "path": "server/ready-ask.marks.test.ts",
@@ -1289,7 +1294,7 @@
       {
         "path": "server/ready-to-land.landing.test.ts",
         "state": "present",
-        "sha256": "d5c592c570fbb7ade67f623d73b54977cb1c8ce927e3671ad424cf1278c8a34f"
+        "sha256": "7628efe37d4a1cb83b073fb5fc73cd81e29f54eca7282dcfbe7f82748c949e13"
       },
       {
         "path": "server/ready-to-land.mark.test.ts",
@@ -1299,7 +1304,7 @@
       {
         "path": "server/ready-to-land.ts",
         "state": "present",
-        "sha256": "c9b63005b92d193b6b987713a07d65eab2d93b3e79ee803e4239d5c068a798a8"
+        "sha256": "96a044a04e4e8fe5c883273a75f22fd44c4e6953ed7a8e92b2a1c54807d94cd4"
       },
       {
         "path": "server/session-branches.test.ts",
@@ -1339,7 +1344,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "964488bfb570673e6a12c2dae1725f45fe0af3bd74b8611372c5297fe9356e5d"
+        "sha256": "2dc8fa3088692f87354ff6132cb7185c5767c18b97c0d0c7c8f46bf730df2af5"
       },
       {
         "path": "src/components/WorktreesModal.tsx",
@@ -1377,7 +1382,7 @@
         "sha256": "c8947fd1c5bdd33849c0ae71088b58d95d0f089b7406e9dfb146c01bccc588bd"
       }
     ],
-    "note": "At fda4e01dd re-read this record's rewritten paragraph against AGREED.md §1/§4, prompt.ts (162 words, cap 180), spec-mode.test.ts/modes.test.ts pins, mode/end-review.ts, server/end-review.ts, merge-readiness.ts markBranch, agreed.mjs checkRequiredDrafts, done-check-gate.test.ts, open-difference.mjs and shared/mark-line.ts: gate requires non-empty reports/check.md only with End review+spec on and listed draft with agreed.md+first-wording/ (not official/doc-only; answers never hold mark); mark line 'checked; N differences not settled' (1 singular), fixed sentence older-than-text unchanged; prose now carries takeover, 'Only after the check has reported', 'Not simple, so on the card' and non-fixer recheck; matches."
+    "note": "Compared the quiet note's count with server/merge-readiness.ts and server/align-state.ts. Read, not run. The rest not re-read."
   },
   "§chat.worktrees/retirement": {
     "by": "the user (Land)",

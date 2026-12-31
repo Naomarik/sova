@@ -135,7 +135,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /^Left to us \(ef56ab78, "the rest is up to you"\): file name, time zone\.$/m, "the example names what was handed back, so the user can correct it");
 	// The names it gives a chat for the card are the align tool's own.
 	for (const op of ["decide", "accept", "accept_all", "fix"] as const) assert.ok(ALIGN_OPS.includes(op), `${op} is an align op`);
-	assert.match(agreed, /`\{op: "fix", q, step: "sent", worker\}` on the card/);
+	assert.match(agreed, /`\{op: "fix", q, step: "sent", worker\}` on the card \(`ag_NN` or "me"\)/);
 	assert.ok(DECISION_BASES.includes("delegated"));
 	// The end: reviewed by others, never by the chat itself; one order, and nothing in it sends the work round again.
 	assert.match(agreed, /every changed promise, every agreed line and the whole journey is reviewed by someone who built, coordinated and wrote none of it\. \*\*You never review your own work, not even one line\.\*\*/);
@@ -143,7 +143,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	const order = ["1. **Review.** `plan`.", "2. **Fix what is simple**", "3. **Reword** each promise that still differs", "4. **Review again.** `again`", "5. **`write_open`**, your notes, then the mark"].map((step) => agreed.indexOf(step));
 	assert.deepEqual(order, [...order].sort((a, b) => a - b), "the steps stand in their order");
 	assert.ok(order[0]! > 0);
-	assert.match(agreed, /One group: start one worker with `review: \{draft\}`\. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders\./);
+	assert.match(agreed, /One group: start one worker with `review: "<draft>"`, its `cwd` where the draft is\. More: a new team with it, up to 6 reviewers and one more marked `last: true`, none of the builders\./);
 	assert.match(agreed, /Nothing found now needs an edit: a new difference goes to the user, a new choice in the reply\. An edit you make anyway needs one more short review\./);
 	assert.match(agreed, /No reviewer can start, or one fails: say the work was not reviewed and why, and don't mark it done\. Don't suggest turning End review off as a way round\./);
 	assert.doesNotMatch(agreed, /not settled yet|check yourself|check\.md|unchecked`/, "no fixed sentence, no self-check, no report as the gate");

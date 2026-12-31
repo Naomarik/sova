@@ -1844,7 +1844,7 @@ hashes are not on master; they are listed only to map old references.
   difference, and one that is still there after a fix is a reopened question, not a new one. Gone: the fixed sentence, the
   counts typed into the mark, `reports/check.md` as the gate, the chat checking a small change itself, the reviewer's four
   steps (they are in the reviewer's own instructions, `subagents/review-brief.ts`). Each agreed line is written unwrapped.
-  1,479 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
+  1,480 words (cap 1,500). The chat's paragraph says the same: 171 words, 147 with End review off (cap 180).
 - `WRITING.md`: `spec_review` is `begin`, compare, `report` with `matches`, `differs` or `unchecked`. 1,289 words (cap 1,290).
 - The hand-out: a builder records its results and questions with `spec_review`; its report keeps Built, Chose and Not checked.
   A reviewer gets the list, the titles and its own rules, and no report file.

@@ -18,8 +18,12 @@ export interface LedgerEntry {
   roots: Set<string>;
   /** Who wrote: a chat by itself, or only through a worker. */
   chats: Map<string, "chat" | "worker">;
+  /** Every chat it names, whoever wrote. */
+  sessions: Set<string>;
   finds: Set<FindingId>;
   landed: boolean;
+  /** Each done mark, and how far it came. */
+  marks: Map<string, "prepared" | "complete" | "undone">;
   unread?: LedgerUnread;
 }
 export const isUnread = (v: unknown): v is LedgerUnread => !!v && typeof v === "object" && "read" in v;
@@ -203,14 +207,17 @@ function syncDir(dir: string): void {
 }
 
 function entryOf(work: WorkId, { header, lines }: Ledger): LedgerEntry {
-  const e: LedgerEntry = { work, header, roots: new Set(), chats: new Map(), finds: new Set(), landed: false };
+  const e: LedgerEntry = { work, header, roots: new Set(), chats: new Map(), sessions: new Set(), finds: new Set(), landed: false, marks: new Map() };
   for (const line of lines) note(e, line);
   return e;
 }
 function note(e: LedgerEntry, line: LedgerLine): void {
   if ("root" in line && typeof line.root === "string") e.roots.add(line.root);
   const { chat, role } = line.by;
+  if (chat) e.sessions.add(chat);
   if (chat && role !== "server" && (role === "chat" || !e.chats.has(chat))) e.chats.set(chat, role === "chat" ? "chat" : "worker");
   if (line.kind === "review") for (const f of line.found) e.finds.add(f.id);
   if (line.kind === "landed") e.landed = true;
+  if (line.kind === "mark") e.marks.set(line.id, line.step);
+  if (line.kind === "unmark") e.marks.set(line.mark, "undone");
 }

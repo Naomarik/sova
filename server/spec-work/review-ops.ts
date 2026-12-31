@@ -21,7 +21,7 @@ export const AT_ONCE = 6;
 const SHARED = 30;
 
 const isLine = (id: string) => /^A\d+$/.test(id);
-const ledgerOf = (d: Desk) => { const got = store.read(d.place.work); return got && !isUnread(got) ? got : { header: { v: 1 as const, work: d.place.work, draft: d.place.draft, at: "" }, lines: [] }; };
+export const ledgerOf = (d: Desk) => { const got = store.read(d.place.work); return got && !isUnread(got) ? got : { header: { v: 1 as const, work: d.place.work, draft: d.place.draft, at: "" }, lines: [] }; };
 const divided = (d: Desk) => ({ promises: d.held.promises.map((p) => ({ ...p, words: p.size.words, changed: p.size.changed })), lines: d.held.lines, listers: d.held.listers });
 const usedGroups = (d: Desk) => d.f.plans.flatMap((p) => p.groups.map((g) => g.g));
 const planNow = (d: Desk) => planOf(d.f, d.place.root);

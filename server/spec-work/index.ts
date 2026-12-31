@@ -5,5 +5,7 @@ export { releaseSeat } from "./review-ops";
 export { setSessions, type Sessions } from "./sessions";
 export { reviewTool, type ReviewWho, seatFor } from "./tool";
 export { ensureWork, keptDraft, officialStanding, standing, worksOf } from "./works";
+export { forget } from "./forget";
+export { completeMark, linkReplies, type MarkMissing, markOf, openMarks, prepareMark, recordLanded, undoMark } from "./marks";
 export { wantedLists } from "./open-lists";
 export { beforeRemoval, saveSnapshot, type Touched } from "./snapshots";

@@ -18,8 +18,8 @@ export class Shop {
   readonly root: string;
   readonly draft: string;
   readonly words = new Map<string, { was: string; now: string | null; rec: Rec; recWas?: Rec }>();
-  constructor(readonly names: string[], o: { draft?: string; lines?: string[]; work?: string | null; rec?: Record<string, Rec>; first?: boolean } = {}) {
-    this.root = scratchRoot("spec-work-shop-");
+  constructor(readonly names: string[], o: { draft?: string; lines?: string[]; work?: string | null; rec?: Record<string, Rec>; first?: boolean; root?: string } = {}) {
+    this.root = o.root ?? scratchRoot("spec-work-shop-");
     this.draft = o.draft ?? "prices";
     for (const n of names) {
       this.words.set(n, { was: `The ${n} is shown.`, now: `The ${n} is shown in words and numbers.`, rec: { code: [`src/${n}.ts`], ...o.rec?.[n] } });
@@ -28,7 +28,7 @@ export class Shop {
     this.list((o.lines ?? names.map((n) => `the ${n} is in numbers too`)));
     this.put(`${this.dir}/draft.json`, "");
     this.writes();
-    this.work_ = o.work === undefined ? `wk_${sha(this.root).slice(0, 8)}` : o.work;
+    this.work_ = o.work === undefined ? `wk_${sha(this.dir).slice(0, 8)}` : o.work;
     this.json();
     if (o.first ?? true) this.put(`${this.dir}/first-wording/manifest.json`, MANIFEST);
   }

@@ -59,6 +59,7 @@ const isNeeded = async (chat: string, root: string, draft: string): Promise<bool
 
 // ── The call at work ─────────────────────────────────────────────────────────
 
+export interface DeskOptions { reading?: true; finds?: readonly string[] }
 /** One difference and the record it lives in. */
 export interface Known { x: FoldedFinding; work: WorkId; from: Folded }
 
@@ -68,18 +69,29 @@ export class Desk {
 
   /** Runs `act` with nothing else writing to this record, or to those with differences its promises list. `reading`: adds nothing.
    * `finds`: differences named by someone who had them from this record before, though no promise lists them now. */
-  static async at<T>(caller: LedgerCaller, place: Place, act: (d: Desk) => Promise<T>, o: { reading?: true; finds?: readonly string[] } = {}): Promise<T> {
-    const id = place.work ? { work: place.work } : o.reading ? draftIdentity(place.root, place.draft) : await ensureWork(place.root, place.draft);
-    if (!id || "refused" in id || "why" in id || !id.work) return refuse(id && "refused" in id ? id.refused : NONE);
-    const work = id.work, ours = new Set([work, ...[...(await foreignOf(holds(place.root, place.draft), work, o.finds)).values()].map((x) => x.work)]);
-    return store.locked([...ours], async () => {
-      const got = store.read(work);
-      if (got && isUnread(got)) throw new LedgerBroken(got);
-      if (!got && o.reading) refuse(NONE);
-      const now = await nowOf(place.root, place.draft, work, await isNeeded(caller.chat, place.root, place.draft), undefined, o.finds);
-      const desk = new Desk(caller, { ...place, work }, now, "made" in id && typeof id.made === "string" ? id.made : undefined, ours);
-      if (!o.reading) desk.snapshot();
-      return act(desk);
+  static async at<T>(caller: LedgerCaller, place: Place, act: (d: Desk) => Promise<T>, o: DeskOptions = {}): Promise<T> {
+    return Desk.all(caller, [place], ([d]) => act(d!), o);
+  }
+  /** The same on several records at once, for what is recorded in all of them or in none. */
+  static async all<T>(caller: LedgerCaller, places: readonly Place[], act: (d: Desk[]) => Promise<T>, o: DeskOptions = {}): Promise<T> {
+    const at: { place: Required<Place>; made?: string; ours: Set<WorkId> }[] = [];
+    for (const place of places) {
+      const id = place.work ? { work: place.work } : o.reading ? draftIdentity(place.root, place.draft) : await ensureWork(place.root, place.draft);
+      if (!id || "refused" in id || "why" in id || !id.work) return refuse(id && "refused" in id ? id.refused : NONE);
+      const { work } = id, foreign = await foreignOf(holds(place.root, place.draft), work, o.finds);
+      at.push({ place: { ...place, work }, ...("made" in id && typeof id.made === "string" ? { made: id.made } : {}), ours: new Set([work, ...[...foreign.values()].map((x) => x.work)]) });
+    }
+    return store.locked(at.flatMap((x) => [...x.ours]), async () => {
+      const desks: Desk[] = [];
+      for (const { place, made, ours } of at) {
+        const got = store.read(place.work);
+        if (got && isUnread(got)) throw new LedgerBroken(got);
+        if (!got && o.reading) refuse(NONE);
+        const now = await nowOf(place.root, place.draft, place.work, await isNeeded(caller.chat, place.root, place.draft), undefined, o.finds);
+        desks.push(new Desk(caller, place, now, made, ours));
+      }
+      if (!o.reading) for (const d of desks) d.snapshot();
+      return act(desks);
     });
   }
 

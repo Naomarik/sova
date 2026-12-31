@@ -8,16 +8,21 @@ import { setTheme, type Shown, spec, type StateName, STATES, workHarness } from 
 
 const { h, show } = workHarness();
 
+/** Those where one opened promise is worth a look: its review out of date, its second round, its reviews by several. */
+const SIGNED: StateName[] = ["differences", "not-reviewed-again", "still-differs", "changed", "landed"];
 for (const name of Object.keys(STATES) as StateName[]) test(`${name}: fits a phone and the pane, in both themes, with nothing cut off sideways`, async () => {
   const o = await show(name);
   await setTheme(o.page, "dark");
   await tall(o, `${name}-1440-dark`);
   // Everything there is, open: the words, tables, code and addresses of every section.
   for (const b of await spec(o.page).locator(".spec-section-title > .spec-fold[aria-expanded=false], .spec-steps-head").all().then(l => l.reverse())) await b.click();
-  for (const b of await spec(o.page).getByRole("button", { name: /^Read (Division|Report)/ }).all()) await b.click();
+  for (const b of await spec(o.page).getByRole("button", { name: /^Read (Division|Report|Summary)/ }).all()) await b.click();
   if (name === "long") for (const id of ["how-it-warns", "every-word"]) await spec(o.page).locator(`[data-promise="§pantry.alerts/${id}"] .spec-toggle`).click();
+  // Each agreed line and the journey, and one promise with its sign-offs, where there are any.
+  for (const b of await spec(o.page).locator(".spec-check-open, .spec-difference-head[aria-expanded=false]").all().then(l => l.reverse())) await b.click();
+  if (SIGNED.includes(name)) await spec(o.page).locator('[data-promise="§pantry.alerts/quiet-hours"] .spec-toggle').click();
   await until("its parts are read", async () => (await spec(o.page).locator("[data-part][aria-busy=true]").count()) === 0);
-  assert.doesNotMatch(await words(spec(o.page)), /\d+%|No report\b|Accepted as built ·/);
+  assert.doesNotMatch(await words(spec(o.page)), /\d+%|No report\b|not settled/);
   for (const width of [1440, 390]) {
     await o.page.setViewportSize({ width, height: 900 });
     await noSideScroll(o.page);

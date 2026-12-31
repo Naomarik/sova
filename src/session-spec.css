@@ -200,7 +200,8 @@ span.spec-fold { padding-inline-start: calc(var(--space-3) + 16px + var(--space-
 .spec-reply { display: flex; flex-direction: column; align-items: start; }
 .spec-reply > .button { margin-inline-start: calc(-1 * var(--space-3)); }
 /* A topic is said whole; what was built stands for one in a single line. */
-.spec-difference-topic[data-cut] { flex-basis: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spec-difference-topic[data-cut] { flex-basis: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spec-mistaken { border-top: var(--stroke-thin) solid var(--color-border); }
 .spec-fixed-first { padding-top: var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); }
 .spec-said { display: grid; grid-template-columns: minmax(6ch,auto) minmax(0,1fr); gap: var(--space-1) var(--space-3); }
 .spec-said dt { color: var(--color-ink-muted); font-size: var(--fs-caption); line-height: calc(var(--fs-body) * var(--lh-body)); }
@@ -297,6 +298,8 @@ span.spec-fold { padding-inline-start: calc(var(--space-3) + 16px + var(--space-
   overflow-wrap: anywhere;
   text-align: start;
 }
+/* Beside two facts a title needs more room, or they go under it. */
+.spec-first:has(.spec-open-fact) > .spec-toggle { flex-basis: 24ch; }
 .spec-read .spec-toggle { color: var(--color-ink-2); font-weight: var(--fw-medium); }
 /* The disclosure covers the whole head; Copy stays its own target above it. */
 .spec-toggle::after { content: ''; position: absolute; inset: 0; }

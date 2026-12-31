@@ -1,6 +1,6 @@
 // What a review found and how it went: the differences with every round, the end check, and each promise's sign-offs.
 import { type Accessor, createMemo, createUniqueId, For, Index, type JSX, Match, Show, Switch } from "solid-js";
-import type { SpecDifferenceEntry, SpecDifferenceList, SpecDifferenceText, SpecDifferenceWhole, SpecSignOff, SpecWork } from "../../shared/session-spec";
+import type { SpecDifferenceEntry, SpecDifferenceList, SpecDifferenceState, SpecDifferenceText, SpecDifferenceWhole, SpecSignOff, SpecWork } from "../../shared/session-spec";
 import { optionLetter } from "../lib/align";
 import { stampTime } from "../lib/format";
 import { asWritten } from "../lib/spec-prose";
@@ -12,8 +12,8 @@ const Stamp = (props: { at: string; tab: SpecTab }) => <time datetime={props.at}
 const LABELS = [["agreed", "Agreed"], ["built", "Built"], ["why", "Why"], ["cost", "Cost"]] as const;
 
 /** One difference in words: what was agreed and built, the question as the card has it, and each round. */
-function DifferenceWords(props: { words: SpecDifferenceText; tab: SpecTab }) {
-  const rounds = createMemo(() => roundsOf(props.words, at => stampTime(at, props.tab.now())));
+function DifferenceWords(props: { words: SpecDifferenceText; state: SpecDifferenceState; tab: SpecTab }) {
+  const rounds = createMemo(() => roundsOf(props.words, at => stampTime(at, props.tab.now()), props.state));
   return <div class="spec-difference-words">
     <dl class="spec-said">
       <For each={LABELS}>{([key, label]) => <Show when={props.words[key]}>{text => <><dt>{label}</dt><dd><Prose blocks={asWritten(text())} /></dd></>}</Show>}</For>
@@ -35,30 +35,32 @@ function DifferenceWords(props: { words: SpecDifferenceText; tab: SpecTab }) {
   </div>;
 }
 
-/** Every difference of a work, one entry each: those the chat fixed before the user was asked last. */
+/** Every difference of a work, one entry each: those the chat fixed before the user was asked last, and after them
+    those found by mistake. */
 export function Differences(props: { tab: SpecTab; work: string; differing: SpecDifferenceList; titleOf(id: string): string | undefined; onOpen?(): void }) {
   return <Part tab={props.tab} work={props.work} part="differing" beside={() => props.differing}>{(answer, differing) => {
-    const early = (d: SpecDifferenceEntry) => d.state === "settled-before";
-    const keys = (which: boolean) => createMemo(() => differing().list.filter(d => early(d) === which).map(d => d.key), [], { equals: (a, b) => a.join() === b.join() });
-    const main = keys(false), fixed = keys(true);
+    const placeIn = (d: SpecDifferenceEntry) => (d.state === "settled-before" ? "fixed" : d.state === "settled-mistake" ? "mistaken" : "main");
+    const keys = (which: ReturnType<typeof placeIn>) => createMemo(() => differing().list.filter(d => placeIn(d) === which).map(d => d.key), [], { equals: (a, b) => a.join() === b.join() });
+    const main = keys("main"), fixed = keys("fixed"), mistaken = keys("mistaken");
     // A few are read at a glance; more than that are a list to pick from.
     const few = () => differing().list.length <= 3;
     const Entry = (p: { name: string }) => {
       const entry = createMemo<SpecDifferenceEntry>(before => differing().list.find(d => d.key === p.name) ?? before!);
       const words = () => answer().differences.find(d => d.key === p.name);
+      /** With no question on a card it has no topic: what was built names it, cut to its line. With no words here at all, its place does. */
+      const built = () => (words()?.topic ? undefined : words()?.built);
       const place = () => (entry().id ? props.titleOf(entry().id!) ?? entry().id : entry().line);
       const id = createUniqueId(), key = `difference:${props.work}:${p.name}`, shown = () => props.tab.open(key, few());
       return <li class="spec-difference" data-difference={entry().key} data-difference-state={entry().state} data-question={entry().q}>
         <button type="button" class="spec-difference-head" aria-expanded={shown()} aria-controls={id} onClick={() => { props.onOpen?.(); props.tab.setOpen(key, !shown()); }}>
           <span class="spec-difference-first">
-            {/* With no question on a card it has no topic: what was built names it, cut to its line. */}
-            <span class="spec-difference-topic" data-cut={words()?.topic ? undefined : ""}><Show when={entry().q}>{q => <><span class="text-mono text-muted">{q()}</span> </>}</Show><Title text={words()?.topic ?? words()?.built ?? ""} /></span>
+            <span class="spec-difference-topic" data-cut={built() ? "" : undefined}><Show when={entry().q}>{q => <><span class="text-mono text-muted">{q()}</span> </>}</Show><Title text={words()?.topic ?? built() ?? place() ?? ""} /></span>
             <span class="spec-difference-state text-caption">{differenceState(entry(), words())}</span>
           </span>
           <Icon name="chevron-right" small class="spec-chevron" />
-          <Show when={place()}>{title => <span class="spec-difference-promise text-caption"><Title text={title()} /></span>}</Show>
+          <Show when={(words()?.topic || built()) && place()}>{title => <span class="spec-difference-promise text-caption"><Title text={title()} /></span>}</Show>
         </button>
-        <div id={id} hidden={!shown()}><Show when={shown() && words()}>{w => <DifferenceWords words={w()} tab={props.tab} />}</Show></div>
+        <div id={id} hidden={!shown()}><Show when={shown() && words()}>{w => <DifferenceWords words={w()} state={entry().state} tab={props.tab} />}</Show></div>
       </li>;
     };
     return <>
@@ -67,10 +69,12 @@ export function Differences(props: { tab: SpecTab; work: string; differing: Spec
         <h6 class="spec-eyebrow spec-fixed-first">{fixed().length} fixed before you were asked</h6>
         <ul class="spec-differences"><For each={fixed()}>{name => <Entry name={name} />}</For></ul>
       </Show>
-      <Show when={differing().cards.length} fallback={<div class="spec-reply">
+      <Show when={mistaken().length}><ul class="spec-differences spec-mistaken"><For each={mistaken()}>{name => <Entry name={name} />}</For></ul></Show>
+      {/* Nothing to answer while none was put to the user. */}
+      <Show when={differing().cards.length} fallback={<Show when={differing().list.some(d => d.put)}><div class="spec-reply">
         <p class="spec-note">Read them here. Answer in the chat.</p>
         <Show when={differing().jump}>{reply => <button type="button" class="button button-sm button-ghost" onClick={() => props.tab.show(reply())}>Open the Reply<Icon name="arrow-right" small /></button>}</Show>
-      </div>}><p class="spec-note">Read them here. Answers go on the card in the chat.</p></Show>
+      </div></Show>}><p class="spec-note">Read them here. Answers go on the card in the chat.</p></Show>
     </>;
   }}</Part>;
 }
@@ -92,7 +96,7 @@ export function SignOffs(props: { reviews: readonly SpecSignOff[]; differences: 
       <For each={review().found}>{name => <Show when={props.differences.find(d => d.key === name)}>{d => (
         <div class="spec-found" data-difference={name} data-difference-state={d().choice ? "choice" : d().state}>
           <p class="spec-found-head"><Show when={d().topic}>{topic => <Title text={topic()} />}</Show><Show when={!d().choice}><span class="spec-difference-state text-caption">{differenceState(d(), d())}</span></Show></p>
-          <Show when={told().get(name) === key}><DifferenceWords words={d()} tab={props.tab} /></Show>
+          <Show when={told().get(name) === key}><DifferenceWords words={d()} state={d().state} tab={props.tab} /></Show>
         </div>
       )}</Show>}</For>
     </li>;
@@ -118,13 +122,16 @@ export function Check(props: { tab: SpecTab; work: SpecWork; view: WorkView }) {
   const report = () => (review()?.state === "older" ? review()!.report : undefined);
   const gone = () => props.work.source === "kept" && (!review() || report()?.state === "not-kept");
   const Line = (p: { line: Accessor<CheckLine> }) => {
-    const { part, of, subject } = p.line();
+    const { part, of } = p.line(), subject = () => p.line().subject;
     const mark = { "data-group": part === "group" && of, "data-agreed-line": part === "line" && of, "data-links": part === "links" && "", "data-journey": part === "journey" && "", "data-results": part === "results" && "" };
+    /** A separator stays with the word before it, so no line opens with one. */
+    const text = () => p.line().text.replaceAll(" · ", "\u00a0· ");
     const facts = Object.fromEntries(Object.entries(mark).filter(([, v]) => v !== false));
     return <li {...facts}>
-      <Show when={subject} fallback={p.line().text}>
-        <Opens plain id={`subject:${key()}:${p.line().key}`} tab={props.tab} label={<span>{p.line().text}</span>}>
-          <Part tab={props.tab} work={key()} part="review" subject={p.line().subject}>{answer => <SignOffs reviews={answer().reviews} differences={answer().differences} tab={props.tab} />}</Part>
+      {/* Read each time: the journey can be opened only from its first review on. */}
+      <Show when={subject()} fallback={text()}>
+        <Opens plain id={`subject:${key()}:${p.line().key}`} tab={props.tab} label={<span>{text()}</span>}>
+          <Part tab={props.tab} work={key()} part="review" subject={subject()}>{answer => <SignOffs reviews={answer().reviews} differences={answer().differences} tab={props.tab} />}</Part>
         </Opens>
       </Show>
     </li>;

@@ -55,12 +55,13 @@ export function goneParts(w: Pick<SpecWork, "was" | "firstWording" | "division" 
 /* ---- Differences ---- */
 
 const OPEN: ReadonlySet<SpecDifferenceState> = new Set(SPEC_LEAST_FAR), UNANSWERED: ReadonlySet<SpecDifferenceState> = new Set(["asked", "left", "still"]);
-/** The counts of a work's differences, the one place they are made. `open`: not settled yet, whatever its answer. The rest
-    are of those put to the user alone: `n` of them, `unanswered` and `answered`. */
+/** The counts of a work's differences, the one place they are made. `open`: not settled yet, whatever its answer, and never
+    an older one. The rest are of those put to the user alone: `n` of them, `unanswered` and `answered`. One found by mistake
+    is in none: it was never a difference, and its question has nothing left to answer. */
 export function tallyOf(differing: SpecDifferenceList | undefined) {
-  const list = differing?.list ?? [], put = list.filter(d => d.put);
+  const list = differing?.list ?? [], put = list.filter(d => d.put && d.state !== "settled-mistake");
   const unanswered = put.filter(d => UNANSWERED.has(d.state)).length;
-  return { n: put.length, unanswered, answered: put.length - unanswered, open: list.filter(d => OPEN.has(d.state)).length, of: (state: SpecDifferenceState) => put.filter(d => d.state === state).length };
+  return { n: put.length, unanswered, answered: put.length - unanswered, open: list.filter(d => OPEN.has(d.state) && !d.older).length, of: (state: SpecDifferenceState) => put.filter(d => d.state === state).length };
 }
 /** Whether an answer can still be given: on a card that takes one, or in the chat with alignment cards off. */
 export const answerable = (d: SpecDifferenceList) => !d.cards.length || d.cards.some(c => c.phase === "open" || c.phase === "implementing");
@@ -74,6 +75,10 @@ const lastAnswer = (words: SpecDifferenceText | undefined) => answerOf(words?.ro
 export function differenceState(entry: SpecDifferenceEntry, words?: SpecDifferenceText): string {
   const { state } = entry, answer = lastAnswer(words);
   if (state === "dropped" && words?.dropped) return `Dropped: ${words.dropped}`;
+  if (state === "settled-mistake") {
+    const last = words?.rounds.at(-1)?.reviewed;
+    return dots(last?.why ? `Found by mistake: ${last.why}` : farWords(state), last?.reviewer);
+  }
   if (state === "waiting" && answer) return `Answered: ${answer} · waiting for your go-ahead`;
   if (state === "not-known") return dots(answer && `Answered: ${answer}`, farWords(state));
   return farWords(state, entry);
@@ -87,9 +92,13 @@ export function roundLines(round: Round, stamp: (at: string) => string): string[
     reviewed?.found,
   ].filter((l): l is string => !!l);
 }
-/** Its rounds as they are listed: none for a single one with nothing to say yet. */
-export const roundsOf = ({ rounds }: SpecDifferenceText, stamp: (at: string) => string): { n: number; lines: string[] }[] =>
-  rounds.map(r => ({ n: r.n, lines: roundLines(r, stamp) })).filter(r => rounds.length > 1 || r.lines.length);
+/** Its rounds as they are listed: none for a single one with nothing to say yet. A later one says that it waits for an
+    answer, so its head never stands alone. */
+export const roundsOf = ({ rounds }: SpecDifferenceText, stamp: (at: string) => string, state?: SpecDifferenceState): { n: number; lines: string[] }[] =>
+  rounds.map((r, i) => {
+    const lines = roundLines(r, stamp), waits = !lines.length && i > 0 && i === rounds.length - 1 && state;
+    return { n: r.n, lines: waits ? [farWords(UNANSWERED.has(state) ? "asked" : state)] : lines };
+  }).filter(r => rounds.length > 1 || r.lines.length);
 
 export interface OptionalBlock { key: string; title: string; answered?: string; body: string; button?: "Review in Chat" | "Open the Reply"; jump?: SpecJump; group?: string }
 const LEAVE = "or land as it is. What you leave stays on record as open, never as accepted.";
@@ -221,7 +230,7 @@ type StepWork = Pick<SpecWork, "agreed" | "was" | "firstWording" | "promisesUnre
     changes, all of them among the rows when `whole`. */
 function mainSteps(work: StepWork, { n, whole, marked, unread }: { n: number; whole: boolean; marked?: { fact: string; at?: string }; unread: boolean }): Pick<StepsView, "steps" | "now"> {
   const { agreed, was, firstWording: first, division, review, results, landed } = work, gone = goneParts(work);
-  const checked = !!was?.check || review?.state === "done" || (review?.state === "older" && reportSaid(review) !== UNREAD);
+  const checked = !!was?.check || !!review?.once || review?.state === "done" || (review?.state === "older" && reportSaid(review) !== UNREAD);
   const wording = gone.firstWording ? "first wording not kept" : first.state === "present" && "first wording saved";
   const all = [
     stepOf("agreed", "Agreed list", agreed.state === "ok" || !!was, listSaid(agreed), agreed.state === "ok" ? agreed.at : undefined),
@@ -260,7 +269,10 @@ function optionalSteps({ differing, steps, landed }: Pick<SpecWork, "differing" 
 function differencesMeta(work: Pick<SpecWork, "differing" | "landed">, settled: boolean): string {
   const { n, answered, open } = tallyOf(work.differing), all = work.differing!.list.length;
   if (settled && open) return `${open} open`;
-  if (!n) return open ? `${open} open` : `${all} fixed before you were asked`;
+  if (!n) {
+    const mistakes = work.differing!.list.filter(d => d.state === "settled-mistake").length, fixed = all - mistakes;
+    return open ? `${open} open` : dots(fixed > 0 && `${fixed} fixed before you were asked`, mistakes > 0 && `${mistakes} found by mistake`);
+  }
   return answered || settled ? `${answered} of ${n} answered` : `${n} · optional`;
 }
 
@@ -324,7 +336,7 @@ export function checkLines(r: SpecReviewProgress): CheckLine[] {
     out.push({ key: `group:${g.n}`, part: "group", of: String(g.n), text: dots(`Group ${g.n}`, promises(g.promises), `${g.reviewed} reviewed`, ...who(g.reviewers), area > 1 && `Large area, ${area} reviewers`, g.tooLarge && `Flagged as too large: ${g.tooLarge}`) });
   } else if (r.reviewer) out.push({ key: "reviewer", part: "group", text: dots(r.reviewer.name, r.reviewer.state) });
   if (r.lines.of) out.push({ key: "lines", part: "lines", text: `${r.lines.done} of ${r.lines.of} agreed lines reviewed` });
-  for (const l of r.lines.open) out.push({ key: `line:${l.line}`, part: "line", of: l.line, subject: l.key, text: `${l.line}: ${subjectSaid[l.state]}` });
+  for (const l of r.lines.open) out.push({ key: `line:${l.line}`, part: "line", of: l.line, ...(l.state !== "never" && { subject: l.key }), text: `${l.line}: ${subjectSaid[l.state]}` });
   if (r.links?.of) out.push({ key: "links", part: "links", text: `${r.links.done} of ${r.links.of} links between groups checked` });
   out.push({ key: "journey", part: "journey", ...(r.journey.key && { subject: r.journey.key }), text: `The whole journey: ${subjectSaid[r.journey.state]}` });
   return out;

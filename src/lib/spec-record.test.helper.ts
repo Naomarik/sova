@@ -3,9 +3,9 @@ import type { SessionSpecGroup, SessionSpecRow, SessionSpecView, SpecDifferenceE
 
 export const DRAFT = "alerts", PLACE = { target: "main", commit: "9c41e07" };
 let made = 0;
-/** One promise the draft changes. `check` is an old field a server still sends for a while: nothing here reads it. */
+/** One promise the draft changes. */
 export const row = (over: Partial<SpecDraftStatus> = {}, key = `r${++made}`): SessionSpecRow => ({ key, id: `§pantry.alerts/${key}`, title: `Promise ${key}`,
-  drafts: [{ draft: DRAFT, change: "added", status: "pending", landing: "unknown", check: "never", review: "never", ...over }] });
+  drafts: [{ draft: DRAFT, change: "added", status: "pending", landing: "unknown", review: "never", ...over }] });
 export const rows = (n: number, over: Partial<SpecDraftStatus> = {}) => Array.from({ length: n }, () => row(over));
 export const landed = { landing: "landed" } as const, matches = { review: "matches" } as const;
 
@@ -26,7 +26,7 @@ export const owed = progress({ state: "owed", begun: undefined, done: 0, promise
 export const signOff = (over: Partial<SpecSignOff> = {}): SpecSignOff => ({ key: "s1", at: "2026-12-30T14:00:00Z", reviewer: "Reviewer 1", as: "team", verdict: "matches", words: "now", tried: [{ how: "read", what: "src/alerts.ts" }], found: [], ...over });
 
 export const work = (over: Partial<SpecWork> = {}): SpecWork => ({ key: "w1", draft: DRAFT, source: "files", agreed: { state: "ok", lines: 7, replaced: 1, at: "2026-12-30T10:00:00Z" },
-  firstWording: { state: "none" }, division: { state: "none" }, reports: [], check: { state: "none" }, ...over });
+  firstWording: { state: "none" }, division: { state: "none" }, reports: [], ...over });
 export const mark = (note?: string): SpecMark => ({ commit: "3f2a9c1", at: "2026-12-30T15:00:00Z", ...(note && { note }) });
 export const group = (list: SessionSpecRow[], over: Partial<SessionSpecGroup> = {}): SessionSpecGroup => ({ projectKey: "p", project: "Pantry", key: "g", worktree: "pantry-alerts", branch: "feat/alerts", rows: list, ...over });
 export const view = (groups: SessionSpecGroup[], over: Partial<Extract<SessionSpecView, { read: "ok" }>> = {}): Extract<SessionSpecView, { read: "ok" }> => ({ read: "ok", spec: "on", align: "on", needs: [], groups, gaps: [], ...over });

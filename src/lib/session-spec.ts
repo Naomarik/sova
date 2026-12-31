@@ -81,6 +81,7 @@ export function farWords(state: SpecDifferenceState, { round, worker }: { round?
     case "settled-accepted": return "Accepted. On the promise's record.";
     case "settled-changed": return "Changed and reviewed again";
     case "settled-before": return "Fixed before you were asked";
+    case "settled-mistake": return "Found by mistake";
     case "not-known": return "It isn't known whether this was applied.";
   }
 }

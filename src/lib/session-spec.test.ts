@@ -4,7 +4,7 @@ import type { SessionWorktreeInfo } from "../../shared/protocol";
 import { type SessionSpecGroup, type SessionSpecRow, SPEC_LEAST_FAR, type SpecChange, type SpecDraftStatus, type SpecNeed, type SpecReviewState } from "../../shared/session-spec";
 import { blockSentence, branchName, draftFacts, draftState, farWords, history, leadDraft, needLine, openWords, pageRows, rowName, SPEC_ROWS, specPage, workChip } from "./session-spec";
 
-const draft = (over: Partial<SpecDraftStatus> = {}): SpecDraftStatus => ({ draft: "update", change: "rewritten", status: "pending", landing: "unknown", check: "never", review: "never", ...over });
+const draft = (over: Partial<SpecDraftStatus> = {}): SpecDraftStatus => ({ draft: "update", change: "rewritten", status: "pending", landing: "unknown", review: "never", ...over });
 let made = 0;
 const row = (...drafts: Partial<SpecDraftStatus>[]): SessionSpecRow => ({ key: `r${++made}`, id: `§app.cart/r${made}`, title: "Save", drafts: drafts.map(draft) });
 const rows = (n: number, over: Partial<SpecDraftStatus> = {}) => Array.from({ length: n }, () => row(over));

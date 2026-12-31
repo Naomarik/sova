@@ -4,37 +4,21 @@
 export type SpecChange = 'added' | 'removed' | 'rewritten' | 'details' | 'reverted' | 'unknown';
 export type SpecOutcome = 'unchanged' | 'updated' | 'stale' | 'disagreement';
 export type SpecRead = 'read' | 'partial' | 'match' | 'failed' | 'missing' | 'unreadable' | 'no-spec';
-/** How the newest review stands against today's files. */
-export type SpecCheck =
-  | 'never' // nothing reviewed it
-  | 'current' // it matches the promise and the implementation; `outcome` says what it found
-  | 'words' // the promise's wording differs from what was reviewed, whether or not code moved too
-  | 'code' // the same promise, but a reviewed file changed or was deleted
-  | 'unreadable' // a reviewed code file can't be read, so nobody can say whether it changed
-  | 'unknown'; // only the promise's record changed, what changed isn't on record, or the promise can't be compared (status unavailable; then never unreadable)
 /** A promise's wording against its first wording, as the draft tool's `reworded` compares them. */
 export type SpecFirst = 'same' | 'reworded' | 'added' | 'removed' | 'unknown';
-/** What a worker's reports say of a promise. `yes`: a plain yes under its heading; `said`: anything else. Never a check. */
-export type SpecMet = 'yes' | 'said';
 export interface SpecDraftStatus {
   draft?: string; // absent for an official promise review
   change?: SpecChange; // with an agreed list: as the draft itself has it, on the chat's record or not
   status: 'pending' | 'conflict' | 'current' | 'unavailable';
   landing: 'landed' | 'unknown' | 'unreadable'; // landed: the queue's own proof for this version
-  check: SpecCheck;
-  outcome?: SpecOutcome; // only while check is current
-  // Only with outcome disagreement or stale: it asks for no decision, for what it found is an optional difference (the
-  // promise's words carry the fixed sentence, or for a disagreement a live question on this draft's card names it), or a
-  // disagreement can still become one (End review on, this draft not marked done)
-  optional?: true;
   updating?: boolean;
   workers?: string[]; // who changed it, else who reviewed it, in recorded order: Worker or Worker N, with an agreed list the name on the chat's record; the chat isn't listed
-  // Only for a draft with an agreed list. Its difference, if any, is the SpecWork's question that names this row.
+  // Only for a draft with an agreed list
   first?: SpecFirst; // only when the first wording is saved
-  reports?: { report: string; name: string; met: SpecMet }[]; // those the division's line names first, in its order. report: SpecReport.key. Absent: no report covers it
+  reports?: { report: string; name: string }[]; // those the division's line names first, in its order. report: SpecReport.key. Absent: no report covers it
   who?: string; // the division's line for it, as written, cut at 200 characters with …
-  nobody?: true; // that line says nobody has it
-  // From the work's record; each takes the place of what is named beside its type below
+  nobody?: true; // it is on record that nobody can take it
+  // From the work's record, or from the reviews of before there was one
   review?: SpecReviewState;
   settled?: true; // review differs: everything it found is settled since
   open?: SpecOpen;
@@ -53,8 +37,6 @@ export interface SpecActivity {
   kind: SpecRead | 'change' | 'review' | 'intent' | 'updating';
   frame?: boolean;
   wording?: string; // only what was delivered
-  outcome?: SpecOutcome;
-  optional?: true; // a review with outcome disagreement or stale, current or not: it asks for no decision, by what it was about when it was made (SpecDraftStatus.optional)
   verdict?: 'matches' | 'differs' | 'unchecked'; // a review
   older?: SpecOutcome; // a review from before the record: its own outcome, instead of `verdict`
   counts?: false; // a review that doesn't count for the done mark
@@ -86,36 +68,6 @@ export interface SpecReport {
   blank?: true; // nothing at all, not even its title: with `empty`
   at?: string;
   unreadable?: SpecUnread;
-}
-export interface SpecDifference {
-  q: string; // q3
-  id?: string; // the promise it names
-  row?: string; // that promise's row in this group, when it has one
-  state: 'open' | 'answered' | 'dropped';
-  at?: string; // when it was answered or dropped
-  on?: true; // answered: the answer is on the promise's record
-  unsettled?: true; // the promise's words carry "It was agreed that …; this is not settled yet." It may stand beside a `fix`, never one that `matches`
-  // How far the change its current answer asks for got, as the chat recorded it on the card. Absent: nothing recorded for this answer.
-  fix?: {
-    step: 'sent' | 'fixed' | 'matches' | 'differs';
-    at: string; // when that step was recorded
-    fixedAt?: string;
-    worker?: string; // only when it is exactly one linked worker's name
-    checker?: string; // the same
-    report?: 'after' | 'before'; // the check's report was last written at or after fixedAt, or before it. Absent: not known, never said as before
-    over?: true; // differs, and a live question asked after that names the same promise: this one no longer counts
-  };
-}
-/** A card of differences: counts and states. Its words are the `differences` part. */
-export interface SpecDifferences {
-  card: string; // al_4
-  work?: string; // SpecWork.key. Only in `cards`, on an older card of a draft whose block shows a newer one; absent where its block can't be told
-  phase: 'open' | 'implementing' | 'done' | 'dropped'; // done and dropped take no more answers
-  questions: SpecDifference[];
-  earlier?: true; // first made before this work's draft was: an earlier draft's card, taken over with its folder, so it says nothing of a check of this one. Only on a work's `differences`; absent where either time isn't known
-  jump?: SpecJump;
-  notApplied?: number; // answered with no `fix`, and the promise still carries the fixed sentence. Not settled: these, the open ones, and each `fix` that isn't `matches` or `over`
-  sinceMark?: true; // the card, or a promise it names, moved on after the done mark: the mark's line and count no longer stand. Absent with no mark
 }
 /** What any copy the chat saved of this very draft says was there, whatever is there now: a step that happened stays
  * ticked by it, and its section says the same. Each only where one says so. No count and no sentence of the block goes by it. */
@@ -157,21 +109,15 @@ export interface SpecWork {
   reports: SpecReport[];
   reportsNotKept?: number; // how many there were
   reportsUnread?: SpecUnread; // their folder, or those past the first 50
-  check: SpecBeside | { state: 'empty'; at?: string };
-  owed?: true; // a check: End review and Spec on, list and first wording there, no check on record, not marked done
   promisesUnread?: SpecUnread; // a file of the draft's spec can't be read: promises in it may be missing from the rows, so never say "all"
   promisesNotKept?: number; // source kept: how many changed promises past the first 500 the copy left out. Never "all" either
-  differences?: SpecDifferences;
-  // Align off: the chat's reply that has the differences. Its first after this draft's first done mark whose line has a
-  // count; before such a mark, its first after the report's last write
-  reply?: SpecJump;
   made?: string; // when the draft was made, when known
   earlierMark?: true; // the group's `mark` is from before this draft was made, so an earlier draft's: this one isn't marked done by it
   // The FIRST landing of this draft on record, whatever happened since: the first whose receipt names it, else the first
   // that names no draft, from `made` on. approvedAt: when the user approved that landing. The group's `landing` is the newest of the worktree
   landed?: { target?: string; commit?: string; at?: string; approvedAt?: string };
   // From the work's record
-  differing?: SpecDifferenceList; // in place of `differences`
+  differing?: SpecDifferenceList;
   review?: SpecReviewProgress;
   steps?: SpecOptionalSteps;
   results?: SpecResultCount;
@@ -181,9 +127,7 @@ export interface SpecWork {
 export interface SpecMark {
   commit: string; // 7 characters
   at?: string;
-  line?: string; // the line given with it, as written
-  note?: string; // the chat's own line, as written, in place of `line` and `left`: no count is read from it
-  left?: number; // the count in a line that is exactly "checked; N differences not settled"
+  note?: string; // the chat's own line, as written: no count is read from it
   jump?: SpecJump;
 }
 export interface SessionSpecGroup {
@@ -244,8 +188,7 @@ export type SessionSpecView = {
   workers?: number; // worker records this chat links, running or not
   needs: SpecNeed[];
   groups: SessionSpecGroup[];
-  cards?: SpecDifferences[]; // cards of differences whose block can't be told: shown at the top only
-  loose?: SpecDifferenceList[]; // in place of `cards`
+  loose?: SpecDifferenceList[]; // cards of differences whose work can't be told: shown at the top only
   gaps: string[];
   warnings?: SpecLookupWarning[];
 } | NotRead;
@@ -261,30 +204,18 @@ export type SpecAgreedBlock =
   // `body`: `text` without the opening words that the small head says ("Left to us", "Needs you")
   | { kind: 'left' | 'needs'; text: string; body: string }
   | { kind: 'added' | 'text'; text: string };
-export interface SpecDifferenceWords {
-  q: string;
-  topic: string;
-  ask: string;
-  context?: string;
-  options: { label: string; tradeoff: string }[];
-  recommended?: { choice: string; why: string };
-  answer?: { text: string; option?: string; at?: string }; // option: the one picked, when one was
-  dropped?: string; // why
-}
-export type SpecPartName = 'agreed' | 'division' | 'check' | 'report' | 'differences' | 'differing' | 'review' | 'summary';
+export type SpecPartName = 'agreed' | 'division' | 'check' | 'report' | 'differing' | 'review' | 'summary';
 /** Same endpoint with &part=<SpecPartName>&work=<SpecWork.key>[&report=<SpecReport.key>][&subject=<a key SpecReviewProgress gave>] */
 export type SpecPart =
   | { read: 'ok'; part: 'agreed'; revision?: string; blocks: SpecAgreedBlock[]; cut?: true }
   | { read: 'ok'; part: 'division' | 'check' | 'report'; revision?: string; text: string; at?: string }
-  | { read: 'ok'; part: 'differences'; revision?: string; title: string; summary: string; questions: SpecDifferenceWords[] }
   | SpecDifferingPart | SpecReviewPart | SpecSummaryPart
   | NotRead;
 
 // ── From the work's record ───────────────────────────────────────────────────
-// What the tab reads once the record (shared/spec-ledger.ts) is the source. Each replaces what is named in its comment;
-// the types above go as their readers and their page move over.
+// What the record of a work's review (shared/spec-ledger.ts) says, as the tab reads it.
 
-/** Whether the version there now was reviewed, landing aside. Replaces `check`, `outcome` and `optional`. */
+/** Whether the version there now was reviewed, landing aside. */
 export type SpecReviewState =
   | 'review-unreadable' // the record, or an older review, can't be read
   | 'code-unreadable'
@@ -292,7 +223,7 @@ export type SpecReviewState =
   | 'code' // reviewed once; only its code differs now
   | 'matches' | 'differs' | 'unchecked' // current
   | 'never'; // none yet, or out of date and the cause can't be told
-/** How far one difference is: the same keys for a row, an entry and a count. Replaces SpecDifference.state and its fix. */
+/** How far one difference is: the same keys for a row, an entry and a count. */
 export type SpecDifferenceState =
   | 'dropped' // its question was dropped and no review settled it: it asks at once
   | 'found' // not put to the user
@@ -305,6 +236,7 @@ export type SpecDifferenceState =
   | 'accepted' // and released, not on the promise's record yet
   | 'elsewhere' // the promise lists it and nothing here has a record of it
   | 'settled-accepted' | 'settled-changed' | 'settled-before' // before: fixed before the user was asked
+  | 'settled-mistake' // another look found that it was no difference: its last round has who said so and why. Last in the list
   | 'not-known'; // an older card's answer: whether it was applied isn't on record. Never counted as open
 /** Every open state, the one that has got least far first. */
 export const SPEC_LEAST_FAR = ['dropped', 'found', 'asked', 'left', 'still', 'waiting', 'to-change', 'changing', 'changed', 'accepted', 'elsewhere'] as const satisfies readonly SpecDifferenceState[];
@@ -317,7 +249,7 @@ export interface SpecOpen {
   round?: number; // that one's, from the second on
   worker?: string; // that one's, while it is being changed
 }
-/** SpecDraftStatus.results: a builder's own word. Replaces a report's `met`. */
+/** SpecDraftStatus.results: a builder's own word. */
 export interface SpecResultSaid {
   name: string;
   said: 'met' | 'partly' | 'not-met' | 'stopped';
@@ -351,14 +283,14 @@ export interface SpecDifferenceEntry {
   older?: true; // a question from before differences had an identity: never counted as open
   worker?: string; // who has the change, or fixed it
 }
-/** Replaces SpecDifferences. */
+/** The differences of a work, on its cards or on none. */
 export interface SpecDifferenceList {
   cards: { card: string; phase: 'open' | 'implementing' | 'done' | 'dropped'; jump?: SpecJump }[]; // oldest first; [] with cards off
   work?: string;
   list: SpecDifferenceEntry[]; // the cards' order, then those not on one; those fixed before the user was asked last
   jump?: SpecJump; // the newest card, or with cards off the reply that showed them
 }
-/** One difference in words: the `differences` part, an opened row, an agreed line. Replaces SpecDifferenceWords. */
+/** One difference in words: the `differing` part, an opened row, an agreed line. */
 export interface SpecDifferenceText {
   key: string;
   topic?: string; // its question's. Absent without one
@@ -374,19 +306,19 @@ export interface SpecDifferenceText {
     n: number;
     answer?: { text: string; option?: string; at?: string; choice?: 'accept' | 'change'; released?: boolean; from: 'card' | 'reply' };
     fixed?: { at: string; worker?: string };
-    reviewed?: { at: string; reviewer?: string; settled: boolean; found?: string };
+    reviewed?: { at: string; reviewer?: string; settled: boolean; found?: string; mistaken?: true; why?: string }; // why: with mistaken
   }[]; // oldest first, at least one
 }
 /** An opened row's and an agreed line's: they stand where the view may have no entry for them. */
 export type SpecDifferenceWhole = SpecDifferenceEntry & SpecDifferenceText;
-/** &part=differing: every difference of a work in words. Replaces the `differences` part. */
+/** &part=differing: every difference of a work in words. */
 export interface SpecDifferingPart { read: 'ok'; part: 'differing'; revision?: string; differences: SpecDifferenceText[] }
 /** &part=review&work=…&subject=<a key of `lines.open` or `journey`> */
 export interface SpecReviewPart { read: 'ok'; part: 'review'; revision?: string; reviews: SpecSignOff[]; differences: SpecDifferenceWhole[] }
 /** &part=summary: what the review's coordinator wrote. Nothing is read from it. */
 export interface SpecSummaryPart { read: 'ok'; part: 'summary'; revision?: string; text: string; at?: string }
 type SpecReviewer = { name: string; state: 'running' | 'ended' };
-/** SpecWork.review: the end check. Replaces `check` and `owed`. Absent: this work needs none and has none. */
+/** SpecWork.review: the end check. Absent: this work needs none and has none. */
 export interface SpecReviewProgress {
   state: 'owed' | 'running' | 'done' | 'older' | 'unreadable'; // as it stands now, so it can go back. older: a report from before the record, and nothing else
   begun?: true; // owed: something is on record
@@ -394,6 +326,7 @@ export interface SpecReviewProgress {
   of: number;
   promises: { matches: number; differs: number; unchecked: number }; // current ones; the mark's three counts
   again: number; // of `of`: reviewed once, out of date now
+  once?: true; // every result was there at one time, whatever a fix put out of date since: the step stays ticked
   groups?: { n: number; promises: number; reviewed: number; reviewers: SpecReviewer[]; area?: string; tooLarge?: string }[]; // absent: one reviewer. n: its own for good, so one that goes leaves a gap
   reviewer?: SpecReviewer;
   lines: { done: number; of: number; open: { line: string; key: string; state: 'differs' | 'unchecked' | 'never' | 'again' }[] };

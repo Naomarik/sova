@@ -302,6 +302,12 @@ test("the bar: only while a review that has begun isn't finished, before the mar
   for (const state of ["older", "unreadable"] as const) assert.equal(bar({ work: { review: progress({ state }) } })[0], undefined);
 });
 
+test("the end check's step stays ticked once every result was there, however many a fix has put out of date since", () => {
+  const step = (review: SpecReviewProgress) => { const s = stepIn(seen({ work: { review } }), "check")!; return [s.state, s.fact]; };
+  assert.deepEqual(step(progress({ state: "owed", again: 1, done: 11, once: true })), ["done", "11 of 12 reviewed · 1 to review again"]);
+  assert.deepEqual(step(progress({ state: "owed", again: 1 })), ["todo", "8 of 12 reviewed · 1 to review again"]);
+});
+
 test("End review off: no check and no differences unless one is on record", () => {
   const ctx = { endReview: "off" } as const, keys = (w: Partial<SpecWork>) => { const v = seen({ rows: rows(2), ctx, work: w }); return [[...v.steps, ...v.optional].map(s => s.key), v.sections.map(s => s.key)].flat().filter(k => k === "check" || k === "differences" || k === "fixes").concat(v.reviewOff ? ["off" as never] : []); };
   assert.deepEqual(keys({}), ["off"]);
@@ -347,6 +353,10 @@ test("open and not answered are two counts: whatever is not settled, and what wa
   const v = seen({ rows: rows(2, landed), ctx: LANDED.ctx, work: withLanding({ differing, steps: { differences: false, fixes: false, first: false } }) });
   assert.match(v.sentence, /6 differences are still open/);
   assert.deepEqual([v.sections[0]!.meta, stepIn(v, "differences")!.fact, v.left!.text], ["6 open", "1 left open", "1 not answered. You can still answer it."]);
+  // A question from before differences had an identity can be answered and is never open; one found by mistake is neither.
+  const steps = { differences: false, fixes: false, first: false }, old = seen({ mark: mark(), work: { differing: card(d(1, "asked", { older: true }), d(2, "settled-mistake")), review: reviewed(2), steps } });
+  assert.deepEqual([old.sentence, old.sections[0]!.meta, stepIn(old, "differences")!.fact], ["Reviewed: all 2 match.", "0 of 1 answered", "1 not answered"]);
+  assert.equal(seen({ work: { differing: card(d(1, "settled-mistake"), d(2, "settled-before")), review: reviewed(2) } }).sections[0]!.meta, "1 fixed before you were asked · 1 found by mistake");
 });
 
 test("a difference's state in words, every row of the table, the answer the card's own", () => {
@@ -356,6 +366,8 @@ test("a difference's state in words, every row of the table, the answer the card
     "Found, not put to you yet", "Not answered", "Left open", "Answered: Accept as built · waiting for your go-ahead", "Accepted, not on the promise yet", "To be changed", "Being changed", "Being changed · List builder", "Changed, not reviewed again yet",
     "Reviewed again: it still differs · round 2", "Accepted. On the promise's record.", "Changed and reviewed again", "Fixed before you were asked", "Dropped: Fixed before you saw it", "Dropped", "Open, details not on this computer",
     "Answered: Accept as built · It isn't known whether this was applied."]);
+  const mistaken = { at: "2026-12-30T16:40:00Z", settled: true, mistaken: true as const };
+  assert.deepEqual([{ reviewer: "Reviewer 2", why: "It was the test's own item" }, {}].map(x => says("settled-mistake", {}, [{ n: 1, reviewed: { ...mistaken, ...x } }])), ["Found by mistake: It was the test's own item · Reviewer 2", "Found by mistake"]);
   assert.equal(says("waiting", {}, [{ n: 1, answer: { text: "Only on phones", from: "reply" } }]), "Answered: Only on phones · waiting for your go-ahead");
   assert.equal(differenceState(d(1, "waiting")), "Answered, waiting for your go-ahead", "its words aren't read yet");
 });
@@ -364,6 +376,7 @@ test("every round stays, each with its answer, its fix and the review after it, 
   const at = (t: string) => t.slice(11, 16), first = { n: 1, answer: { text: "Change it", from: "card" as const }, fixed: { at: "2026-12-30T16:20:00Z", worker: "List builder" }, reviewed: { at: "2026-12-30T16:40:00Z", reviewer: "Reviewer 2", settled: false, found: "It still groups them at night." } };
   assert.deepEqual(roundsOf(words("d1", { rounds: [first, { n: 2 }] }), at), [
     { n: 1, lines: ["Answered: Change it", "Fixed 16:20 · List builder; reviewed again 16:40 · Reviewer 2", "It still groups them at night."] }, { n: 2, lines: [] }]);
+  assert.deepEqual((["still", "waiting", undefined] as const).map(state => roundsOf(words("d1", { rounds: [first, { n: 2 }] }), at, state)[1]!.lines), [["Not answered"], ["Answered, waiting for your go-ahead"], []], "a round that waits says for what");
   assert.deepEqual(roundsOf(words("d1"), at), [], "one round with nothing said of it yet");
   assert.deepEqual(roundsOf(words("d1", { rounds: [{ n: 1, answer: { text: "Yes, fine", option: "Accept as built", from: "reply" } }] }), at)[0]!.lines, ["Answered: Accept as built, as the chat recorded it"]);
   assert.deepEqual(roundsOf(words("d1", { rounds: [{ n: 1, fixed: { at: first.fixed.at } }] }), at)[0]!.lines, ["Fixed 16:20"]);

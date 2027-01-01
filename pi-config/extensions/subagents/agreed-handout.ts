@@ -76,6 +76,13 @@ export function handedLine(who: string, handed: readonly Handed[]): string | und
 	}).join("; ")}.`;
 }
 
+/** The drafts with an agreed list in the worktrees a chat tracks (`trees`: their folders), each with its work tree's top. */
+export const heldIn = (trees: readonly string[]): { draft: string; root: string }[] =>
+	[...new Set(trees.filter((t) => fs.existsSync(t)).flatMap((t) => specRootOf(t) ?? []))].flatMap((root) => listedDrafts(root).map((d) => ({ draft: d.name, root })));
+/** The line for workers who were handed nothing while such a worktree has a list: where it is, and how they get it. */
+export const notHandedLine = (who: string, held: readonly { draft: string; root: string }[]): string =>
+	`Nothing of an agreed list was handed to ${who}, because none is in the folder they started in: ${held.map((h) => `draft ${h.draft} has one, in ${h.root}`).join("; ")}. Whoever works on such a draft needs it: stop it and start it again with that folder as its cwd (in a team, on each member). Sova hands one that keeps running nothing of it, so send it the path of that draft's agreed.md and its promises to read.`;
+
 /** A draft's reports directory: its own `reports/` folder, beside the draft (it travels with the draft and never lands). */
 export const reportsDirOf = (draftDir: string): string => path.join(draftDir, REPORTS_DIR);
 

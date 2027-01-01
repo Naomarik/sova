@@ -124,14 +124,14 @@ import { canonicalClaudeId, claudeBareId, claudeOffer, unverifiedClaudeNote } fr
 import { CLAUDE_CODE_BACKEND, PROVIDER as CLAUDE_CLI_PROVIDER, claudeOnPi, continuationMessage, continuationOptions, continuationTools, seedContinuationSession } from "./claude-workers.ts";
 import { readConnectedAccounts } from "./builtin-profiles.ts";
 import { workerSpecBrief, writesCode } from "./spec-brief.ts";
-import { draftsFor, handedLine, specRootOf, startHandout, steerHandout, type Handed } from "./agreed-handout.ts";
+import { draftsFor, handedLine, heldIn, notHandedLine, specRootOf, startHandout, steerHandout, type Handed } from "./agreed-handout.ts";
 import { reviewCoordinatorTask, reviewerLine, reviewTeamLine } from "./review-brief.ts";
 import { checkReviewMembers, REVIEW_KIND, reviewDuty, reviewRoot, withoutEditing } from "./review-start.ts";
 import type { WorkerReview } from "./worker-host.ts";
 import { AGREED_STATE_ENV, agreedStateFile, readAgreedState, SPEC_HOOK_STATE, workerKeyOf, writeAgreedState } from "../mode/agreed-watch.ts";
 import { usageOut } from "../provider-limits/usage-out.ts";
 import { PROJECT_TOOLS_FILE_ENV, PROJECT_TOOLS_WORKER_SLOT, writeWorkerToolsFile } from "../mode/project-tools.ts";
-import { restoreActive as restoreWorktrees, treeOf, workerCwdRefusal as worktreeCwdRefusal, type WorktreesActive } from "../worktrees/state.ts";
+import { activeTrees, restoreActive as restoreWorktrees, treeOf, workerCwdRefusal as worktreeCwdRefusal, type WorktreesActive } from "../worktrees/state.ts";
 
 /** Sova's Claude catalog as agent_models lists it; no CLI process runs for it. */
 const claudeChoices = (): BackendModel[] => claudeOffer().map((m) => ({ id: m.id, name: m.name, description: `Claude ${m.name}`, ...(m.efforts.length ? { efforts: [...m.efforts] } : {}) }));
@@ -993,7 +993,9 @@ export function registerSubagents(
 	const agreedFile = (id: string) => agreedStateFile(agentDir(), workerKey(id));
 	/** What the hand-out of a worker's start came to, for the answer that names it. */
 	const handedAtStart = new WeakMap<Worker, Handed[]>();
-	/** One line per different hand-out, naming its workers; none when nobody was handed anything. */
+	/** Who was handed nothing at its start, while a worktree this chat tracks holds an agreed list: where. */
+	const missedAtStart = new WeakMap<Worker, ReturnType<typeof heldIn>>();
+	/** One line per different hand-out, naming its workers, and one for those who missed one; none when there is neither. */
 	const handedLines = (workers: readonly Worker[]): string[] => {
 		const by = new Map<string, { ids: string[]; handed: Handed[] }>();
 		for (const a of workers) {
@@ -1004,7 +1006,8 @@ export function registerSubagents(
 			if (same) same.ids.push(a.id);
 			else by.set(key, { ids: [a.id], handed });
 		}
-		return [...by.values()].map((h) => handedLine(h.ids.join(", "), h.handed)!);
+		const missed = workers.filter((a) => missedAtStart.has(a));
+		return [...[...by.values()].map((h) => handedLine(h.ids.join(", "), h.handed)!), ...(missed.length ? [notHandedLine(missed.map((a) => a.id).join(", "), missedAtStart.get(missed[0]!)!)] : [])];
 	};
 	/** A coordinated member's own note folder, `<shared>/teams/<session key>/<team_id>/<role slug>`. */
 	const memberNoteDir = (teamId: string, role: string): string => noteDirOf(handoffDir(sharedTeamsDir(sharedFolder()), sessionKey(), teamId), role);
@@ -1968,6 +1971,7 @@ export function registerSubagents(
 		const earlySettled = new Set<Worker>();
 		/** Report files this batch took: given back if it is rolled back. */
 		const reports: string[] = [];
+		let held: ReturnType<typeof heldIn> | undefined;
 		try {
 			for (const [index, { spec, cwd, model, tools, systemPrompt, mcp, extensions, forkSession, backend, prepared: backendPrepared, flags, treeConfig, givenModes, plan: planGiven, landed, projectToolsFile, agreedRoot, getsAgreed, review, part }] of prepared.entries()) {
 				for (let i = 0; i < (spec.count ?? 1); i++) {
@@ -2051,6 +2055,8 @@ export function registerSubagents(
 					);
 					group.agents.push(runner);
 					if (given?.handed.length) handedAtStart.set(runner, given.handed);
+					// Only as it starts for the first time: a resumed worker and a successor keep the folder they had.
+					else if (getsAgreed && !resuming && !request.succeeds && (held ??= heldIn(activeTrees(worktreeSet).map((t) => t.path))).length) missedAtStart.set(runner, held);
 					workerModes.set(runner, givenModes);
 					if (planGiven !== undefined) workerPlans.set(runner, { ...planGiven });
 					if (sandboxNotes[index] !== undefined) workerSandbox.set(runner, sandboxNotes[index]!);

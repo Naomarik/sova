@@ -18,7 +18,7 @@ const LEDGER_ENV = "SOVA_SPEC_LEDGER";
 import { workerSpecBrief } from "./spec-brief.ts";
 import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, type WorkerLaunch } from "../sandbox/state.ts";
 import { SHARED_DIR_ENV } from "../sandbox/shared-folder.ts";
-import { C, CD, LIST, tree as agreedTree } from "./tests/agreed-tree.ts";
+import { C, CD, LIST, put, tree as agreedTree } from "./tests/agreed-tree.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../mode/events.ts";
 import { NAMED_CARD_HEADING, NAMED_CARD_OPENING, workerCardHeldText, workerCardReferenceHeldText } from "../mode/align.ts";
 import workerMarkExtension from "./worker-mark.ts";
@@ -5463,6 +5463,40 @@ test("agreed hand-out: every spec worker's way in: a spawn, a team at its start,
 		const roster = (await h.ask(coordinator.id, { type: "roster" })).text!;
 		assert.ok(roster.includes("Build §a.b/c") && !roster.includes("Words of c"), "the roster repeats the brief, never what was added");
 		assert.ok(!JSON.stringify(h.appended).includes("Words of c"), "nor does any record of this session");
+	} finally { await h.cleanup(); }
+});
+
+test("agreed hand-out: a worker or team started outside the worktree that holds the list: the answer says once that nothing was handed over, and names the folder; nothing is said where nothing is missing", async () => {
+	const claims = { "a/b.md": `${C}\n${CD}` }, plain = agreedTree({ "no-list": { claims } }), held = agreedTree({ "feature-x": { list: LIST, claims } }), other = agreedTree({ "feature-y": { list: LIST, claims } }), official = agreedTree({ "feature-z": { list: LIST, claims } });
+	put(path.join(official.root, ".sova/spec/claims/a/b.md"), claims["a/b.md"]);
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	h.ctx.cwd = plain.root;
+	let trees: { path: string; status?: string }[] = [{ path: held.root }, { path: official.root }, { path: plain.root }];
+	h.ctx.sessionManager.getBranch = () => worktreesBranch(trees);
+	h.bus.emit(SANDBOX_STATE_EVENT, { ...SANDBOX_OFF, workerLaunch: workerLaunchOf() });
+	const said = async (tool: string, args: object): Promise<string[]> => (await h.call(tool, args)).content[0].text.split("\n").filter((l: string) => /^Nothing of an agreed list/.test(l));
+	try {
+		assert.deepEqual(await said("agent_spawn", { prompt: "p" }), [], "spec off");
+		h.bus.emit(MODE_STATE_EVENT, STATE_SPEC_ON);
+		h.bus.emit(MODE_WORKER_EVENT, SPEC_ON);
+		// One line for everyone who got nothing, and nobody else in it.
+		const [line, ...more] = await said("agent_spawn", { agents: [{ prompt: "Build §a.b/c" }, { prompt: "p", tools: ["read"] }, { prompt: "Build §a.b/c", cwd: held.root }] });
+		assert.deepEqual(more, []);
+		assert.ok(line!.startsWith(`Nothing of an agreed list was handed to ag_02, ag_03, because none is in the folder they started in: draft feature-x has one, in ${held.root}.`), line);
+		assert.match(line!, /stop it and start it again with that folder as its cwd \(in a team, on each member\)/);
+		assert.ok(!line!.includes(official.root) && !line!.includes("no-list"), "neither a draft that is official nor one with no list");
+		assert.deepEqual(await said("agent_spawn", { prompt: "p", cwd: held.root }), [], "handed its list");
+
+		const [team, ...rest] = await said("team_create", { name: "Crew", objective: `Build feature-x in ${held.root}`, members: [{ role: "dev", prompt: "p" }, { role: "writer", prompt: "q" }] });
+		const ids = (...roles: string[]) => roles.map((r) => h.workers.find((w: any) => w.name === r).id).join(", ");
+		assert.deepEqual(rest, []);
+		assert.ok(team!.includes(`handed to ${ids("coordinator", "dev", "writer")}, because`), `never the monitor: ${team}`);
+		assert.equal((await said("team_add", { team: "Crew", members: [{ role: "late", prompt: "p" }] })).length, 1);
+
+		trees.push({ path: other.root });
+		assert.ok((await said("agent_spawn", { prompt: "p" }))[0]!.includes(`draft feature-x has one, in ${held.root}; draft feature-y has one, in ${other.root}.`), "every such folder");
+		trees = [{ path: held.root, status: "dropped" }, { path: official.root }, { path: plain.root }];
+		assert.deepEqual(await said("agent_spawn", { prompt: "p" }), [], "no tracked worktree holds one");
 	} finally { await h.cleanup(); }
 });
 

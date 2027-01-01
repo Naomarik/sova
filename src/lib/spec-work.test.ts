@@ -317,6 +317,7 @@ test("sections: their order, their one line, and the one that opens by itself", 
   // Alignment cards off: the very same.
   is([["differences", "2 · optional"], list, ["promises", "1"]], "differences", { rows: rows(1), work: { differing: reply(d(1), d(2)) } });
   is([list, ["promises", "Can't be read"]], "agreed", { work: { promisesUnread: { why: "x" } } });
+  is([list, ["promises", "Can't be read"]], "promises", { rows: rows(2), work: { promisesUnread: { why: "x" } } });
   is([list, ["promises", "1"], ["team", "Not kept"], ["check", "Report not kept"]], "promises", { rows: rows(1), work: { source: "kept", division: { state: "not-kept" }, reportsNotKept: 2, review: progress({ state: "older", report: { state: "not-kept" } }) } });
   // A part deleted while the draft stands: its head says so and there is nothing to open.
   const bare = (w: Partial<SpecWork>, m?: SpecMark) => seen({ work: w, mark: m }).sections.filter(s => s.key === "team" || s.key === "check").map(s => [s.meta, !!s.bare]);

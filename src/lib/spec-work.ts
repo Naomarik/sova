@@ -309,7 +309,7 @@ export function workView(work: SpecWork, rows: readonly SessionSpecRow[], ctx: W
   const sections: Section[] = [];
   if (differing?.list.length) sections.push({ key: "differences", name: "Differences", meta: differencesMeta(work, settled) });
   if (work.agreed.state !== "none") sections.push({ key: "agreed", name: "What you agreed", meta: listSaid(work.agreed) });
-  if (rows.length || work.promisesUnread) sections.push({ key: "promises", name: "Promises", meta: rows.length ? String(rows.length) : UNREAD });
+  if (rows.length || work.promisesUnread) sections.push({ key: "promises", name: "Promises", meta: work.promisesUnread ? UNREAD : String(rows.length) });
   // With the draft still there a part that went is said by its head alone; what else there is to read still opens.
   const team = work.team?.length ?? 0, saidIn = work.reports.filter(r => !r.empty).length + (work.reportsMore ?? 0);
   if (work.division.state !== "none" || team || work.reports.length || work.reportsUnread || gone.division || gone.reports) {

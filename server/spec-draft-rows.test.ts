@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import type { SessionSummary } from '../shared/protocol';
 import { blockSentence, rowWords } from '../src/lib/session-spec';
+import { workView } from '../src/lib/spec-work';
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'spec-draft-rows-')));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -280,6 +281,24 @@ test('where a file of the draft can’t be read the block says so, keeps the res
   rmSync(join(p.dir, 'base'), { recursive: true });
   const lost = await c.view();
   assert.deepEqual([lost.groups[0]!.rows.map(r => [r.id, r.drafts[0]!.change]), !!lost.groups[0]!.works![0]!.promisesUnread], [[[SHIP, 'rewritten']], true]);
+});
+
+test('the head of Promises never counts while a file of the draft can’t be read, whatever rows are still known', async () => {
+  const p = project(), file = join(p.dir, 'draft.json'), had = readFileSync(file, 'utf8');
+  p.shell('claims/app/ship.md', 'Old cost.', 'New cost.');
+  const c = chat(p.root, fact(p, SHIP, { kind: 'change' })), head = async () => {
+    const group = (await c.view()).groups[0]!;
+    return [group.rows.length, workView(group.works![0]!, group.rows, { group, endReview: 'on' }).sections.find(s => s.key === 'promises')!.meta];
+  };
+  assert.deepEqual(await head(), [1, '1']);
+  const losses = { gone: () => rmSync(file), emptied: () => writeFileSync(file, ''), 'cut short': () => writeFileSync(file, had.slice(0, 40)), 'chmod 0': () => chmodSync(file, 0) };
+  for (const [what, lose] of Object.entries(losses)) {
+    lose();
+    assert.deepEqual(await head(), [1, "Can't be read"], what);
+    rmSync(file, { force: true });
+    writeFileSync(file, had);
+  }
+  assert.deepEqual(await head(), [1, '1'], 'put back');
 });
 
 test('while a promise’s file can’t be read, a recorded text shows only when it is what the chat kept last, and the readable ones stay the draft’s own', async () => {

@@ -10,6 +10,10 @@ import { fileURLToPath } from "node:url";
 import { landDocs } from "../../pi-config/extensions/worktrees/spec.ts";
 import type { HEntry } from "../../shared/harness";
 import type { KeptDraft, LandedLine, Standing } from "../../shared/spec-ledger";
+import { fold } from "./fold";
+import { refreshedAway } from "./receipts";
+import type { Ledger } from "./store";
+import { store } from "./works";
 import { scratchRoot } from "../test-scratch";
 import { execGit } from "../worktrees";
 import { beforeRemoval, draftLanded, keptDraft, saveSnapshot, standing } from "./index";
@@ -161,6 +165,29 @@ test("landed, committed and refreshed in one turn, on the default branch or in a
     assert.deepEqual([l!.pins, l!.commit, more], [Object.fromEntries(rows.map((r) => [r.id, r.pin])), w.git("rev-parse", "main"), undefined]);
     assert.deepEqual([now.still?.map((x) => x.row), now.missing, (await keptDraft(w.s.work, w.root) as KeptDraft).rows!.rows], [rows, [], rows]);
   }
+});
+
+test("landed and refreshed in the turn in which a promise's decisions or its named tests changed: that version was never saved, and no other is put on record for it; its open list alone changing is no other version", async () => {
+  const DEC = { id: "dec_00000000-0000-4000-8000-000000000001", statement: "Keep what was built.", recordedBy: "the chat", at: "2027-01-01" }, find = "find_00000000-0000-4000-8000-000000000001";
+  for (const [what, saved, landed, counts] of [["a decision written", {}, { decisions: [DEC] }, false], ["a decision taken out again", { decisions: [DEC] }, {}, false], ["a test named", {}, { tests: ["src/total.test.ts"] }, false], ["its open list", {}, { openFindings: [find] }, true]] as const) {
+    const w = await work(), file = join(w.s.dir, "spec/claims/shop/total.json"), { [TOTAL]: record } = JSON.parse(readFileSync(file, "utf8")) as Record<string, object>, has = (more: object) => writeFileSync(file, `${JSON.stringify({ [TOTAL]: { ...record, ...more } }, null, 2)}\n`);
+    has(saved); await w.turn();
+    const was = (await keptDraft(w.s.work, w.root) as KeptDraft).rows!.rows.find((r) => r.id === TOTAL)!.pin;
+    has(landed);
+    assert.equal(w.tool("evidence", "mine", "--id", TOTAL, "--by", "chat", "--verification", "looked", "--note").exit, 0);
+    w.land(); w.git("add", ...SPEC); w.git("commit", "-qm", "spec");
+    assert.equal(w.tool("refresh", "mine").exit, 0);
+    await w.turn(); await w.turn();
+    assert.deepEqual((await w.landed()).map((l) => l.pins[TOTAL]).filter(Boolean), counts ? [was] : [], what);
+  }
+});
+
+test("refreshed before its landing was on record, and Git doesn't have what the draft began from: nothing says which version landed", async () => {
+  const w = await work(), json = join(w.s.dir, "draft.json"), away = () => refreshedAway(fold((store.read(w.s.work) as Ledger).lines), holds(w.root, "mine")!).map((r) => r.id);
+  w.land(); w.git("add", ...SPEC); w.git("commit", "-qm", "spec"); w.tool("refresh", "mine");
+  assert.deepEqual(away().sort(), [pid("tax"), TOTAL]);
+  writeFileSync(json, readFileSync(json, "utf8").replaceAll(w.git("rev-parse", "HEAD~1"), "0".repeat(40)));
+  assert.deepEqual(away(), []);
 });
 
 test("refreshed in the same turn and not landed, or put back in the folder: nothing landed", async () => {

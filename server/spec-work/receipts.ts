@@ -2,9 +2,10 @@
 // draft's work once what it wrote is what the spec on the default branch says. By the hash of each claim, never by text.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { claimFileOf, claimsRootOf, dirKindsOf, gitBlobs, landsOn, recordFileOf, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { canonRecord, claimFileOf, claimsRootOf, dirKindsOf, gitBlobs, landsOn, layoutOf, recordFileOf, recordsIn, ROOT_FILE, type SpecRecord, withOpenIds } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { claimUnits, receiptClaims } from "../../pi-config/extensions/spec/core/official.mjs";
 import type { FindingId, LandedLine, SnapshotRow } from "../../shared/spec-ledger";
+import { passages, versionPin } from "../spec-comparison";
 import { storedDraftJson } from "../spec-drafts-state";
 import { execGit, queueTargetOfTree } from "../worktrees";
 import { type Folded, landedAs, lastOf } from "./fold";
@@ -12,7 +13,7 @@ import { draftFolder, type HeldDraft, officialRevs } from "./held";
 import type { Still } from "./standing";
 
 /** What one `land` left in the draft it landed (`promotions` in its draft.json). */
-interface Receipt { at: string; ids: string[]; files: string[]; landing: { commit: string }; openFindings?: Record<string, [said: FindingId[], wrote: FindingId[]]> }
+interface Receipt { at: string; ids: string[]; files: string[]; landing: { commit: string; authority?: unknown }; openFindings?: Record<string, [said: FindingId[], wrote: FindingId[]]> }
 const strings = (v: unknown) => Array.isArray(v) && v.every((s) => typeof s === "string");
 function isReceipt(v: unknown): v is Receipt {
   const r = v as Receipt | null;
@@ -60,11 +61,32 @@ export async function landedByTool(held: HeldDraft, had: readonly LandedLine[], 
 }
 
 /** Promises a refresh took out of the draft's changes before their landing was on record, each in the version last saved from
- * here: only where the folder's own spec says that very version. Whether it landed is for the receipt and the default branch to say. */
+ * here: only where the folder's own spec says that very version, its decisions and named tests too, all but its open list.
+ * Whether it landed is for the receipt and the default branch to say. */
 export function refreshedAway(f: Folded, held: HeldDraft): SnapshotRow[] {
-  const changed = new Set(held.promises.map((p) => p.id)), rows = held.problems.length ? [] : (lastOf(f.snapshots, (s) => s.root === held.root && !!s.rows)?.rows ?? []).filter((r) => !changed.has(r.id) && !landedAs(f.landed, held.root, r.id, r.pin));
-  const official = rows.length ? officialRevs(held.root, rows.map((r) => r.id), new Map()) : undefined;
-  return rows.filter((r) => official!.get(r.id) === r.rev);
+  const { root } = held, changed = new Set(held.promises.map((p) => p.id)), rows = held.problems.length ? [] : (lastOf(f.snapshots, (s) => s.root === root && !!s.rows)?.rows ?? []).filter((r) => !changed.has(r.id) && !landedAs(f.landed, root, r.id, r.pin));
+  const stored = rows.length ? storedDraftJson(draftFolder(root, held.draft))?.promotions : undefined, receipts = Array.isArray(stored) ? stored.filter(isReceipt) : [];
+  if (!receipts.length) return [];
+  // A saved row has its version as one hash with what the draft began from, and the refresh replaced that. It is taken again
+  // from the commit each receipt landed on: the same hash proves both, and with any other nothing is known.
+  const own = (rel: string) => { try { return readFileSync(join(root, ".sova/spec", rel), "utf8"); } catch { return undefined; } };
+  try {
+    const manifest = JSON.parse(own(ROOT_FILE) ?? "null"), claims = claimsRootOf(manifest), kinds = dirKindsOf(manifest);
+    const at = (commit: string, rel: string) => `${commit}:./.sova/spec/${rel}`, files = (id: string) => [`${claims}/${claimFileOf(id, kinds)}`, `${claims}/${recordFileOf(id, kinds)}`] as const;
+    const was = gitBlobs(root, [...new Set(receipts.flatMap((r) => [ROOT_FILE, ...rows.flatMap((row) => files(row.id))].map((rel) => at(r.landing.commit, rel))))]);
+    if (!(was instanceof Map)) return [];
+    const said = (read: (rel: string) => string | null | undefined, id: string) => {
+      const [md, json] = files(id), top = JSON.parse(read(ROOT_FILE) ?? "null"), record: SpecRecord | undefined = recordsIn(layoutOf(top) === 1 ? top : JSON.parse(read(json) ?? "null"))[id];
+      return { text: passages(read(md) ?? "").get(id), record };
+    };
+    const whole = ({ text, record }: ReturnType<typeof said>) => ({ text, rest: canonRecord(record && withOpenIds(record, [])) ?? undefined });
+    return rows.filter((row) => receipts.some((r) => {
+      const now = said(own, row.id), before = said((rel) => was.get(at(r.landing.commit, rel)), row.id), { authority, ...bare } = now.record ?? {};
+      // The landing itself gives a record that has none its "accepted".
+      const record = Array.isArray(r.landing.authority) && r.landing.authority.includes(row.id) ? bare : now.record;
+      return r.ids.includes(row.id) && row.pin === versionPin(row.id, whole(before), whole({ ...now, record }));
+    }));
+  } catch { return []; }
 }
 
 /** The promises that landed from this folder and that the draft no longer changes, each as it landed: a refresh has made the

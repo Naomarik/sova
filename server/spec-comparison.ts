@@ -164,8 +164,7 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
   const lists = proposed.lists ? { lists: proposed.lists } : {};
   if (!base) return { title, revision, files, after, change: "unknown", status: "unavailable", ...lists };
   const change = before === after ? (base.record === proposed.record ? "reverted" : "details") : !before ? "added" : !after ? "removed" : "rewritten";
-  // The open list isn't part of the version a landing names: other work opens and settles what is on it.
-  const pin = sha(JSON.stringify([id, before, base.rest, sha(JSON.stringify([id, after, proposed.rest]))]));
+  const pin = versionPin(id, base, proposed);
   let status: PromiseComparison["status"] = "current";
   if (draft && change !== "reverted") {
     try {
@@ -182,6 +181,10 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
   }
   return { title, revision, files, before, after, change, status, pin, ...lists };
 }
+
+/** A promise's version with what it began from, each its words and its whole record, as a landing names it. The open list
+ * isn't part of it: other work opens and settles what is on that. */
+export const versionPin = (id: string, before: Pick<Side, "text" | "rest">, after: Pick<Side, "text" | "rest">) => sha(JSON.stringify([id, before.text, before.rest, sha(JSON.stringify([id, after.text, after.rest]))]));
 
 /** A promise's words and baseline words alone, without its record: what a landing still proves once its draft is gone. */
 export const wordsPin = (id: string, before: string | undefined, after: string | undefined) => sha(JSON.stringify(["words", id, before ?? null, after ?? null]));

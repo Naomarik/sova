@@ -50,8 +50,8 @@ import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, readAgreed, rewordedPromises, takenWords } from "./agreed.mjs";
 import { uncommittedEntries } from "./porcelain.mjs";
 import { repliesOf, repliesOfSections } from "./replies.mjs";
-import { blocksOf, claimTexts, claimUnits, draftOfficial, landedOpenOf, promotionClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, openIdsOf, withOpenIds, mergeOpenIds, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
+import { blocksOf, claimTexts, claimUnits, draftOfficial, landedOpenOf, promotionClaims, receiptClaims } from "./official.mjs";
+import { assemble, serialize, isRecordFile, gitBlobs, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, openIdsOf, recordsIn, withOpenIds, mergeOpenIds, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
 import { decisionTextProblem, decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
@@ -2307,12 +2307,46 @@ async function cmdLand(root, o) {
 const MARK_OPEN = (id) => `<<<<<<< current: ${id} changed here since the draft was made`, MARK_MID = "=======", MARK_CLOSE = ">>>>>>> draft";
 const nl = (t) => (t === "" || t.endsWith("\n") ? t : `${t}\n`);
 const markBlock = (id, c, p) => `${MARK_OPEN(id)}\n${nl(c)}${MARK_MID}\n${nl(p)}${MARK_CLOSE}\n`;
+// The new base: current, but for what only this folder has official and by this draft's own receipt. The default branch's
+// committed spec lacks that, so it stays the draft's own change: its base there is what it was. Where no default branch
+// can be told, the base is current whole. → {files: Map path→{buf, sha256}, kept: [§ id]}
+async function refreshedBase(root, rel, a, cc) {
+  const g = await gitInfo(root), branch = g.git ? defaultBranch(root) : null, tip = branch && (resolveCommit(root, `refs/heads/${branch}`) ?? resolveCommit(root, `refs/remotes/origin/${branch}`));
+  const wrote = new Map(), paths = new Set(), files = new Map([...a.cur.files].map(([p, f]) => [p, { buf: f.buf, sha256: f.sha256 }]));
+  for (const pr of tip ? withStored(join(root, rel), a.d).promotions : []) if (receiptClaims(pr) && Array.isArray(pr.files)) {
+    for (const p of pr.files) paths.add(p);
+    for (const [k, v] of Object.entries(receiptClaims(pr))) if (/^[tr]:/.test(k) && Array.isArray(v)) wrote.set(k, v);
+  }
+  if (!wrote.size) return { files, kept: [] };
+  const at = (p) => `${tip}:${g.prefix ? `${g.prefix}/` : ""}${SPEC}/${p}`, blobs = gitBlobs(root, [...paths].map(at));
+  if (!(blobs instanceof Map)) return { files, kept: [] };
+  const units = (read) => new Map([...paths].flatMap((p) => [...claimUnits(p, read(p))]));
+  const mine = units((p) => a.prop.files.get(p)?.buf ?? null), here = units((p) => a.cur.files.get(p)?.buf ?? null), there = units((p) => { const t = blobs.get(at(p)); return t == null ? null : Buffer.from(t); });
+  const keeps = new Set([...wrote].filter(([k, [said, w]]) => (mine.get(k) ?? null) === said && (here.get(k) ?? null) === w && (there.get(k) ?? null) !== w).map(([k]) => k));
+  // A promise one side hasn't at all goes whole, its words and its record.
+  const ids = uniqSorted([...keeps].map((k) => k.slice(2))), whole = (id) => !recOf(a.base, id) || !recOf(a.cur, id), has = (u, id) => keeps.has(`${u}:${id}`) || whole(id), kept = new Set(ids);
+  const put = (p, text) => { if (text === null) files.delete(p); else { const buf = Buffer.from(text); files.set(p, { buf, sha256: sha(buf) }); } };
+  for (const p of uniqSorted(ids.filter((id) => has("t", id)).flatMap((id) => [a.bc.decls.get(id)?.file, cc.decls.get(id)?.file]).filter(Boolean))) {
+    const [b, c] = [[a.base, a.bc], [a.cur, cc]].map(([t, x]) => (t.files.has(p) ? cutFile(t.files.get(p).buf, x.decls, p) : { pre: "", spans: [] }));
+    const theirs = (id) => ids.includes(id) && has("t", id);
+    if (!b || !c) { for (const [id, d] of [...a.bc.decls, ...cc.decls]) if (d.file === p) kept.delete(id); continue; }
+    const was = new Map(b.spans.map((s) => [s.id, s])), out = c.spans.flatMap((s) => (!theirs(s.id) ? [s] : was.has(s.id) ? [{ ...s, text: was.get(s.id).text }] : []));
+    b.spans.forEach((s, i) => { if (theirs(s.id) && !c.spans.some((x) => x.id === s.id)) out.splice(out.findLastIndex((x) => b.spans.slice(0, i).some((y) => y.id === x.id)) + 1, 0, s); });
+    const text = (c.spans.length ? c.pre : b.pre) + out.map((s) => s.text + s.gap).join("");
+    put(p, text.trim() ? text : null);
+  }
+  const m = structuredClone(a.cur.manifest), records = recordsIn(m);
+  for (const id of kept) if (has("r", id)) { const was = recOf(a.base, id); if (was) records[id] = withOpenIds(was, openIdsOf(recOf(a.cur, id))); else delete records[id]; }
+  // Only the files whose records are others now: the rest keep their bytes.
+  for (const [p, buf] of recordWrites(a.cur.layout, m, a.cur)) if (canon(Object.fromEntries(claimUnits(p, buf))) !== canon(Object.fromEntries(claimUnits(p, a.cur.files.get(p)?.buf ?? null)))) put(p, buf && buf.toString("utf8"));
+  return { files, kept: [...kept] };
+}
 async function cmdRefresh(root, o) {
   const build = async () => {
     const a = await analyze(root, o.name);
     if (!a.cur.exists) throw new Fail(1, "no-current", "there is no current spec to move the draft onto");
-    const sameBase = treePrint(a.base) === treePrint(a.cur);
-    const cc = await declsOf(root, SPEC);
+    const cc = await declsOf(root, SPEC), base = await refreshedBase(root, draftRel(o.name), a, cc);
+    const print = (files) => [...files].map(([p, f]) => `${p} ${f.sha256}`).sort().join("\n"), sameBase = print(a.base.files) === print(base.files);
     const conflicts = [], files = new Map();
     for (const f of a.files) {
       const cur = a.cur.files.get(f.path)?.buf ?? null, mine = a.prop.files.get(f.path)?.buf ?? null;
@@ -2341,10 +2375,11 @@ async function cmdRefresh(root, o) {
     const spec = new Map(p.cand);
     for (const [path, buf] of files) { if (buf === null) spec.delete(path); else spec.set(path, buf); }
     const changedHere = [...cc.decls].filter(([id, d]) => a.bc.decls.get(id)?.textSha256 !== d.textSha256).map(([id]) => id);
-    const merged = changedHere.filter((id) => !conflicts.some((c) => c.id === id)).sort();
-    return { a, spec, conflicts: conflicts.sort((x, y) => String(x.id).localeCompare(String(y.id))), merged, sameBase };
+    const merged = changedHere.filter((id) => !conflicts.some((c) => c.id === id) && !base.kept.includes(id)).sort();
+    return { a, base, spec, conflicts: conflicts.sort((x, y) => String(x.id).localeCompare(String(y.id))), merged, sameBase };
   };
-  const show = (b) => ({ name: o.name, rebased: !b.sameBase, merged: b.merged, conflicts: b.conflicts });
+  const show = (b) => ({ name: o.name, rebased: !b.sameBase, merged: b.merged, conflicts: b.conflicts,
+    ...(b.base.kept.length ? { kept: b.base.kept, keptWhy: "official in this folder only, by this draft's own landing: the default branch's spec doesn't have it yet, so it stays this draft's own change" } : {}) });
   const first = await build();
   if (first.sameBase) return { exit: 0, written: false, ...show(first) };
   if (!o.write) return { exit: first.conflicts.length ? 1 : 0, written: false, ...show(first) };
@@ -2355,13 +2390,13 @@ async function cmdRefresh(root, o) {
     const rel = draftRel(o.name), tmpRel = `${DRAFTS}/.refresh-${randomBytes(6).toString("hex")}`;
     await mkdir(join(root, tmpRel));
     try {
-      for (const [side, tree] of [["base", new Map([...b.a.cur.files].map(([p, f]) => [p, f.buf]))], ["spec", b.spec]]) {
+      for (const [side, tree] of [["base", new Map([...b.base.files].map(([p, f]) => [p, f.buf]))], ["spec", b.spec]]) {
         await mkdir(join(root, tmpRel, side));
         for (const [p, buf] of tree) { await mkdir(join(root, tmpRel, side, dirname(p)), { recursive: true }); await writeFile(join(root, tmpRel, side, p), buf, { flag: "wx" }); }
       }
       const g = await gitInfo(root), commit = g.git ? resolveCommit(root, "HEAD") : null;
       const d = structuredClone(b.a.d);
-      d.base = { specExisted: true, claimsRoot: b.a.cur.claimsRoot ?? "claims", files: Object.fromEntries([...b.a.cur.files].map(([p, f]) => [p, f.sha256])), ...(commit ? { commit } : {}) };
+      d.base = { specExisted: true, claimsRoot: b.a.cur.claimsRoot ?? "claims", files: Object.fromEntries([...b.base.files].map(([p, f]) => [p, f.sha256])), ...(commit ? { commit } : {}) };
       d.refreshes = [...(Array.isArray(d.refreshes) ? d.refreshes : []), { at: new Date().toISOString(), merged: b.merged, conflicts: b.conflicts.map((c) => c.id) }];
       await writeFile(join(root, tmpRel, "draft.json"), JSON.stringify(d, null, 2) + "\n", { flag: "wx" });
       // Swap in: the old base/ and spec/ go only once the new ones are whole.

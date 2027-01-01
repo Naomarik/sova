@@ -200,7 +200,12 @@ The machine can't tell which label is correct.
    `nothingToLand` and writes nothing. Exit 0 when everything lands or there is nothing to land, 1 with
    findings, 2 when it can't read the drafts. It needs Git (`not-git`): without Git, promote by hand.
 6. **`refresh NAME [--write]`** moves a draft onto the current spec: `base/` becomes current byte for
-   byte (and `draft.json`'s `base.files` and `base.commit`), and `spec/` is the per-declaration
+   byte (and `draft.json`'s `base.files` and `base.commit`), but for what only this folder has official:
+   a claim this draft's own promotion or landing wrote, that the draft still says so, and that the
+   default branch's committed spec doesn't have. That stays the draft's own change, with the base it
+   had, and the answer names it in `kept`, with why in `keptWhy`; once the default branch has it, the
+   next refresh takes it into `base/`. Where no default branch can be told, `base/` is current whole.
+   `spec/` is the per-declaration
    three-way merge promotion computes. A declaration both sides changed is written as one block for the
    chat to rewrite as one text, then delete the marker lines:
    ```

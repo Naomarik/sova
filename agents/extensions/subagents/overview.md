@@ -148,7 +148,8 @@ engine has answered by then. The old Experimental file `align-worker-card.json` 
 **The agreed hand-out** (§tools.spec-agreed/handout, /division; the README has the rules). `agreed-handout.ts` composes
 what a spec worker is given of a draft's `agreed.md` and changed promises; `mode/agreed-watch.ts` holds the per-worker
 state file and the midway note, run by `mode/spec-worker.ts` and, for a worker on its worktree's own agent dir, by
-`server/modes/engine.ts`. Drafts are read only through `spec/core/agreed.mjs`. Added text goes after the brief
+`server/modes/engine.ts`. That note stays within what one tool result carries (`TOOL_RESULT_CHARS`, `roomBeside`): a caller
+hands it the room its result has left. Drafts are read only through `spec/core/agreed.mjs`. Added text goes after the brief
 (`afterTask`, or inside `laneSteer`), never into the recorded task. Its environment name, `SOVA_SPEC_AGREED_FILE`, is in
 both lists of what a test must not inherit (`scripts/test-env.mjs`, claude-code's `tests/chat-env.mjs`), with
 `SOVA_SHARED_DIR`: spec workers' report files are kept beside the draft in its tree, in `.sova/spec/drafts/<draft>/reports/`,

@@ -60,7 +60,7 @@ import { agentSlotReason, backendsOf, routeAll, routeNotice, routeWriter, slotNo
 import { SPEC_WRITER_LABEL, specBackends, specKey } from "../../pi-config/extensions/mode/spec.ts";
 import { NO_HELPER_PROFILE_FLAG, OFF_PROFILE_ID, pickableHelpers, profilesReader, resolveSubagents, type ResolvedSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { readConnectedAccounts } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
-import { AGREED_STATE_ENV, AgreedWatch } from "../../pi-config/extensions/mode/agreed-watch.ts";
+import { AGREED_STATE_ENV, AgreedWatch, roomBeside } from "../../pi-config/extensions/mode/agreed-watch.ts";
 import { AGREED_PROCEDURE_FILE, CensusHook, driftNote, LANDED_FILE_ENV, SpecWriteGuard, toolText, writeLanded } from "../../pi-config/extensions/mode/spec-guard.ts";
 import { endReviewOn } from "../../pi-config/extensions/mode/end-review.ts";
 import {
@@ -1392,15 +1392,16 @@ export class ModeEngine {
     writeLanded(this.env[LANDED_FILE_ENV], this.specCensus.snapshot());
     const text = [forbidden, driftNote(event.toolName, event.input, event.content), census, failure].filter(Boolean).join("\n");
     const parent = event.parentToolCallId;
-    // Not on a call inside another: the model never reads that result.
-    const agreed = this.workerRole && typeof parent !== "string" ? this.agreedWatch.note(event.toolName, event.input, ctx.cwd()) : undefined;
     if (typeof parent === "string" && text) this.hoistedNotes.set(parent, [...(this.hoistedNotes.get(parent) ?? []), text]);
     if (typeof parent === "string" && procedure) this.hoistedProcedure.set(parent, procedure);
     const hoisted = this.hoistedNotes.get(event.toolCallId);
     this.hoistedNotes.delete(event.toolCallId);
     const handedOver = this.hoistedProcedure.get(event.toolCallId) ?? procedure;
     this.hoistedProcedure.delete(event.toolCallId);
-    const all = [[...new Set((hoisted ?? []).flatMap((t) => t.split("\n")))].join("\n"), text, handedOver ? `\n${handedOver}` : "", agreed].filter(Boolean).join("\n");
+    const said = [[...new Set((hoisted ?? []).flatMap((t) => t.split("\n")))].join("\n"), text, handedOver ? `\n${handedOver}` : ""].filter(Boolean).join("\n");
+    // Not on a call inside another: the model never reads that result.
+    const agreed = this.workerRole && typeof parent !== "string" ? this.agreedWatch.note(event.toolName, event.input, ctx.cwd(), roomBeside(toolText(event.content), said)) : undefined;
+    const all = [said, agreed].filter(Boolean).join("\n");
     if (!all) return undefined;
     const structured = event.structuredContent;
     return { content: [...event.content, { type: "text" as const, text: all }], ...(structured !== undefined ? { structuredContent: structured } : {}) };

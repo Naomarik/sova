@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
-import { AGREED_STATE_ENV, AgreedWatch, readAgreedState, writeAgreedState } from "../mode/agreed-watch.ts";
+import { AGREED_STATE_ENV, AgreedWatch, readAgreedState, TOOL_RESULT_CHARS, writeAgreedState } from "../mode/agreed-watch.ts";
 import { handedLine, namedIds, namesDraft, specRootOf, startHandout, steerHandout, takeReport, type HandoutWorker } from "./agreed-handout.ts";
 import { C, CD, LIST, put, scratch, tree } from "./tests/agreed-tree.ts";
 
@@ -316,6 +316,54 @@ test("agreed watch: each change once with the new words whole, a change back too
 	assert.equal(watch.note(), undefined, "a draft that is gone says nothing");
 });
 
+/** A draft of `k` promises of some `size` characters, its worker given them all, and every one reworded since. */
+function many(k: number, size: number, listSize = 0) {
+	const id = (i: number) => `§m.x/p-${String.fromCharCode(97 + i)}`, words = (i: number, v: string) => `## ${id(i)} — Number ${i}\n\n${v} ${i}. ${`"Quoted" words.\n`.repeat(size / 16)}End of ${i}.\n`;
+	const all = (v: string) => Array.from({ length: k }, (_, i) => words(i, v)).join("\n");
+	const t = tree({ "feature-x": { list: LIST, claims: { "m/x.md": all("Old") } } });
+	const file = path.join(t.root, "state/w.json");
+	let clock = 1_000;
+	writeAgreedState(file, start(t, "Build it.", {}, { now: clock }).state, true);
+	put(t.claims("feature-x", "m/x.md"), all("New"));
+	const list = `${LIST}- A3. You said (ab0114b6): "round${"!".repeat(listSize)}"\n`;
+	put(path.join(t.dirOf("feature-x"), "agreed.md"), list);
+	return { t, file, list, id, words, watch: () => new AgreedWatch(() => file, () => ++clock) };
+}
+/** As a result counts what it carries. */
+const carried = (...texts: string[]) => texts.reduce((n, s) => n + JSON.stringify(s).length, 0);
+
+test("agreed watch: many changes at once stay within what a tool result carries: the list first, each promise whole or named with its file, never cut, and told once", () => {
+	const m = many(22, 4_000), watch = m.watch(), note = watch.note()!;
+	assert.ok(carried(note) <= TOOL_RESULT_CHARS, `${carried(note)}`);
+	const whole = Array.from({ length: 22 }, (_, i) => i).filter((i) => note.includes(m.words(i, "New")));
+	assert.ok(whole.length > 3 && whole.length < 22, `${whole.length} whole`);
+	assert.ok(note.indexOf(m.list) > 0 && note.indexOf(m.list) < note.indexOf("<promise "), "the list, whole and first");
+	assert.equal(note.match(/<promise /g)!.length, whole.length, "none is cut");
+	const named = note.slice(note.lastIndexOf("</promise>"));
+	for (let i = 0; i < 22; i++) assert.equal(named.includes(m.id(i)), !whole.includes(i), m.id(i));
+	assert.ok(named.includes(m.t.claims("feature-x", "m/x.md")), "and where to read them");
+	assert.match(named, /changed too.*read each/is);
+	assert.equal(watch.note(), undefined, "told once, the named ones too");
+	watch.rearm();
+	const again = watch.note()!;
+	assert.ok(carried(again) <= TOOL_RESULT_CHARS && again.includes(m.list) && /Your history was compacted/.test(again) && again.includes(m.id(21)));
+});
+
+test("agreed watch: the tool's own output has its room; where not even the names fit beside it, the next call tells it", () => {
+	const m = many(22, 4_000), watch = m.watch();
+	assert.equal(watch.note(undefined, undefined, undefined, 500), undefined);
+	assert.equal(m.watch().note(undefined, undefined, undefined, 500), undefined, "nor is it taken as told");
+	const room = 3_000, note = watch.note(undefined, undefined, undefined, room)!;
+	assert.ok(carried(note) <= room && note.includes(m.list) && note.includes(m.id(21)) && !note.includes("<promise "));
+	assert.equal(watch.note(), undefined);
+});
+
+test("agreed watch: a list too long for it is named with its file, and the promises still come", () => {
+	const m = many(1, 1_000, TOOL_RESULT_CHARS), note = m.watch().note()!;
+	assert.ok(carried(note) <= TOOL_RESULT_CHARS && !note.includes("<agreed-list") && note.includes(m.words(0, "New")));
+	assert.ok(note.includes(path.join(m.t.dirOf("feature-x"), "agreed.md")));
+});
+
 test("agreed watch in a pi worker (spec-worker.ts): a tool result carries the change once, and everything after a compaction; without a list it is untouched", async () => {
 	const { default: specWorker } = await import("../mode/spec-worker.ts");
 	const handlers = new Map<string, any>();
@@ -339,6 +387,11 @@ test("agreed watch in a pi worker (spec-worker.ts): a tool result carries the ch
 		assert.equal(await result(), undefined, "once");
 		await handlers.get("session_compact")({}, ctx);
 		assert.ok((await result()).content[1].text.includes(C));
+		const m = many(22, 4_000);
+		process.env[AGREED_STATE_ENV] = m.file;
+		await handlers.get("session_start")({}, ctx);
+		const long = await handlers.get("tool_result")({ toolCallId: "2", toolName: "read", input: { path: "x" }, content: [{ type: "text", text: "own\n".repeat(6_000) }] }, ctx);
+		assert.ok(carried(...long.content.map((c: { text: string }) => c.text)) <= TOOL_RESULT_CHARS && long.content[1].text.includes(m.id(21)), "the whole result, its own output with it");
 	} finally {
 		if (before === undefined) delete process.env[AGREED_STATE_ENV]; else process.env[AGREED_STATE_ENV] = before;
 	}

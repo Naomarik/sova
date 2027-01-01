@@ -9,7 +9,8 @@
  *
  * AgreedWatch runs in the worker, at each tool result: a stat-only stamp first, the words only when it
  * moved. Each change is told once, with the new text whole; after a compaction the list and the worker's
- * promises are given again. Nothing here throws, and a list that can't be read is left as it was.
+ * promises are given again. What one tool result has no room for is named with its file, never cut, and with no room
+ * for the names either the next result tells it all. Nothing here throws, and a list that can't be read is left as it was.
  * Node builtins and the spec core only; no pi imports.
  */
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -25,7 +26,18 @@ export const SPEC_HOOK_STATE = "spec-hooks";
 export const workerKeyOf = (sessionKey: string, id: string): string => `${sessionKey.slice(0, 112)}-${id}`;
 export const agreedStateFile = (agentDir: string, workerKey: string): string => join(agentDir, SPEC_HOOK_STATE, "agreed", `${workerKey}.json`);
 
-/** One text the worker has: its hash, and when it got it (ms). */
+/**
+ * What one tool result may carry, its tool's own output with it. Claude Code takes one of more than 50,000 characters out
+ * of the conversation and names a file in its place; pi sets no such limit, and has the same one here. A little is kept for
+ * what goes around the texts.
+ */
+export const TOOL_RESULT_CHARS = 48_000;
+/** A text as a result carries it: written as JSON. */
+const sizeOf = (text: string): number => JSON.stringify(text).length;
+/** What is left for a note beside these. */
+export const roomBeside = (...texts: readonly string[]): number => TOOL_RESULT_CHARS - texts.reduce((n, t) => n + sizeOf(t), 0);
+
+/** One text the the worker has: its hash, and when it got it (ms). */
 export interface Had { hash: string; at: number }
 export interface DraftHad {
 	list?: Had;
@@ -102,6 +114,14 @@ export const asOf = (at: number): string => `as the draft had it at ${new Date(a
 
 // ── The watch ────────────────────────────────────────────────────────────────
 
+/** One thing to tell, whole. `name`: what it is called where there is no room for it, and the file that has it. None: it is always told whole. */
+interface Part { text: string; name?: string; file?: string }
+/** What isn't here whole, each by its name, those of one file together. */
+function elsewhere(parts: readonly Part[], again: boolean): string {
+	const files = new Map<string, string[]>();
+	for (const p of parts) if (p.name && p.file) files.set(p.file, [...(files.get(p.file) ?? []), p.name]);
+	return `${again ? "There is no room here for the words of these" : "These changed too, and there is no room here for their words"}. Read each, whole, before you go on:\n${[...files].map(([file, names]) => `- ${names.join(", ")}: in ${file}`).join("\n")}`;
+}
 /** A promise the draft no longer changes. */
 const UNCHANGED = "unchanged";
 
@@ -137,17 +157,17 @@ export class AgreedWatch {
 
 	/**
 	 * What changed since the worker last had it, or undefined. A draft file this very call wrote is the
-	 * worker's own words: taken as had, never told back.
+	 * worker's own words: taken as had, never told back. `room`: what its tool result has left (roomBeside).
 	 */
-	note(toolName?: string, input?: unknown, cwd?: string): string | undefined {
+	note(toolName?: string, input?: unknown, cwd?: string, room = TOOL_RESULT_CHARS): string | undefined {
 		try {
-			return this.look(toolName, input, cwd);
+			return this.look(room, toolName, input, cwd);
 		} catch {
 			return undefined;
 		}
 	}
 
-	private look(toolName?: string, input?: unknown, cwd?: string): string | undefined {
+	private look(room: number, toolName?: string, input?: unknown, cwd?: string): string | undefined {
 		const file = this.file();
 		if (!file) return undefined;
 		const state = readAgreedState(file);
@@ -158,7 +178,7 @@ export class AgreedWatch {
 		if (stamp === this.stamp && !again) return undefined;
 		const own = ownFile(toolName, input, cwd);
 		const at = this.now();
-		const parts: string[] = [];
+		const lists: Part[] = [], promises: Part[] = [];
 		let moved = again;
 		for (const draft of draftsIn(state.roots).drafts) {
 			const given = state.drafts[draft.name];
@@ -166,29 +186,52 @@ export class AgreedWatch {
 			const mine = (told.drafts[draft.name] ??= { promises: {} });
 			const said = this.draftParts(draft, given, mine, again, own, at);
 			moved ||= said.moved;
-			parts.push(...said.parts);
+			if (said.list) lists.push(said.list);
+			promises.push(...said.parts);
+		}
+		const parts = [...lists, ...promises], note = parts.length ? this.composed(parts, state, again, at, room) : undefined;
+		if (parts.length && note === undefined) {
+			// Nothing of it was told: what the file says it was told stands.
+			this.told = undefined;
+			return undefined;
 		}
 		this.stamp = stamp;
 		if (moved) {
 			delete told.again;
 			writeJson(toldFile(file), told);
 		}
-		if (!parts.length) return undefined;
-		const review = state.worker?.review;
-		const head = again
-			? `[agreed list] Your history was compacted. ${review ? "This is the list the work is reviewed against" : "This is what you build against"}, whole, ${asOf(at)}${review && review.duty !== "coordinator" ? ". Your work itself: call spec_review {\"op\": \"take\"} again, which says what already has a result" : ""}:`
-			: `[agreed list] What ${review ? "the work is reviewed" : "you build"} against changed while you worked. Each text below is whole, ${asOf(at)}. ${review ? "Go by it from here on; what it changes is reviewed again." : "Check the work you have done against it; where it can't be met, stop that part and ask."}`;
-		return [head, ...parts, ...(again && state.rules ? [state.rules] : [])].join("\n\n");
+		return note;
 	}
 
-	private draftParts(draft: ListedDraft, given: DraftHad, mine: DraftHad, again: boolean, own: string | undefined, at: number): { parts: string[]; moved: boolean } {
-		const parts: string[] = [];
+	/** The note within its room: each part whole for as long as the rest can still be named. Undefined: not even the names fit. */
+	private composed(parts: readonly Part[], state: AgreedState, again: boolean, at: number, room: number): string | undefined {
+		const review = state.worker?.review;
+		const head = again
+			? `[agreed list] Your history was compacted. ${review ? "This is the list the work is reviewed against" : "This is what you build against"}, each text whole, ${asOf(at)}${review && review.duty !== "coordinator" ? ". Your work itself: call spec_review {\"op\": \"take\"} again, which says what already has a result" : ""}:`
+			: `[agreed list] What ${review ? "the work is reviewed" : "you build"} against changed while you worked. Each text below is whole, ${asOf(at)}. ${review ? "Go by it from here on; what it changes is reviewed again." : "Check the work you have done against it; where it can't be met, stop that part and ask."}`;
+		const note = (whole: ReadonlySet<Part>) => {
+			const rest = parts.filter((p) => !whole.has(p));
+			return [head, ...parts.filter((p) => whole.has(p)).map((p) => p.text), ...(rest.length ? [elsewhere(rest, again)] : []), ...(again && state.rules ? [state.rules] : [])].join("\n\n");
+		};
+		const whole = new Set(parts.filter((p) => !p.name));
+		if (sizeOf(note(whole)) > room) return undefined;
+		for (const p of parts) if (p.name) {
+			whole.add(p);
+			if (sizeOf(note(whole)) > room) whole.delete(p);
+		}
+		return note(whole);
+	}
+
+	private draftParts(draft: ListedDraft, given: DraftHad, mine: DraftHad, again: boolean, own: string | undefined, at: number): { list?: Part; parts: Part[]; moved: boolean } {
+		const parts: Part[] = [];
+		let list: Part | undefined;
 		let moved = false;
 		// A blank file is one being written: the next look has it.
 		if (draft.agreed.state === "ok" && draft.agreed.text.trim()) {
 			const { hash, text } = draft.agreed;
 			if (again || newest(given.list, mine.list)?.hash !== hash) {
-				if (again || own !== resolve(draft.dir, "agreed.md")) parts.push(`${again ? "The" : "The new"} agreed list of draft \`${draft.name}\`:\n${listText(draft.name, text)}`);
+				const listFile = resolve(draft.dir, "agreed.md"), name = `${again ? "the" : "the new"} agreed list of draft \`${draft.name}\``;
+				if (again || own !== listFile) list = { text: `T${name.slice(1)}:\n${listText(draft.name, text)}`, name, file: listFile };
 				mine.list = { hash, at };
 				moved = true;
 			}
@@ -207,12 +250,12 @@ export class AgreedWatch {
 			mine.promises[id] = { hash, at };
 			moved = true;
 			if (!p) {
-				if (had !== UNCHANGED) parts.push(`${id}: draft \`${draft.name}\` no longer changes this promise; the official spec's words stand.`);
+				if (had !== UNCHANGED) parts.push({ text: `${id}: draft \`${draft.name}\` no longer changes this promise; the official spec's words stand.` });
 			} else if (again || own !== resolve(draft.dir, "spec", p.file)) {
-				parts.push(promiseText(draft.name, p));
+				parts.push({ text: promiseText(draft.name, p), ...(p.text && p.state !== "removed" ? { name: id, file: resolve(draft.dir, "spec", p.file) } : {}) });
 			}
 		}
-		return { parts, moved };
+		return { ...(list ? { list } : {}), parts, moved };
 	}
 }
 

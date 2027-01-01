@@ -417,6 +417,26 @@ test("the agreed list's paragraph (§tools.spec-agreed/every-spec-chat): a chat 
   assert.equal(await chat({ worker: true }), false);
 });
 
+test("a worker told of many changed promises: its tool's result, the tool's own output and every note together, stays within what one result carries", async () => {
+  const { AGREED_STATE_ENV, roomBeside, writeAgreedState } = await import("../../pi-config/extensions/mode/agreed-watch.ts");
+  const { startHandout } = await import("../../pi-config/extensions/subagents/agreed-handout.ts");
+  const { LIST, put, tree } = await import("../../pi-config/extensions/subagents/tests/agreed-tree.ts");
+  const ids = Array.from({ length: 22 }, (_, i) => `\u00a7m.x/p-${String.fromCharCode(97 + i)}`), claims = (v: string) => ids.map((id) => `## ${id} \u2014 One\n\n${v}. ${"More words.\n".repeat(400)}`).join("\n");
+  const t = tree({ "feature-x": { list: LIST, claims: { "m/x.md": claims("Old") } } }), file = join(t.root, "state/w.json"), before = process.env[AGREED_STATE_ENV];
+  writeAgreedState(file, startHandout({ roots: [t.root], worker: { name: "builder", writes: true }, brief: "Build it." }).state);
+  put(t.claims("feature-x", "m/x.md"), claims("New"));
+  try {
+    process.env[AGREED_STATE_ENV] = file;
+    const p = fakePi([], { cwd: t.root, worker: true, flags: { minor: "spec" } });
+    await p.start();
+    const got = (await p.fire("tool_result", { toolCallId: "t1", toolName: "read", input: { path: "x" }, content: [{ type: "text", text: "own\n".repeat(4_000) }] })) as { content: { text: string }[] };
+    assert.ok(roomBeside(...got.content.map((c) => c.text)) >= 0 && got.content[0]!.text.startsWith("own"));
+    for (const id of ids) assert.ok(got.content[1]!.text.includes(id), id);
+  } finally {
+    if (before === undefined) delete process.env[AGREED_STATE_ENV]; else process.env[AGREED_STATE_ENV] = before;
+  }
+});
+
 test("a takeover chat's first tool result touching a draft with an agreed list carries the writing procedure and AGREED.md; spec off, a worker and an unlisted draft get none", async () => {
   const project = mkdtempSync(join(scratch, "draft-touch-"));
   try {

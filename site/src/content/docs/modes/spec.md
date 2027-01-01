@@ -315,7 +315,8 @@ names, or of every promise the draft changes when the brief names none. A line y
 the brief. The chat's answer says what was handed over.
 
 If the list or one of its promises changes while a worker runs, a worker that can edit files gets the
-new text at its next step; the chat tells the others. A worker that was already running when the list
+new text at its next step; the chat tells the others. When more changed than fits in one note, the rest is
+named there with the file to read it in. A worker that was already running when the list
 was first written gets it with the next instruction that names one of the promises.
 
 When a team does the work, its coordinator divides the promises before anyone builds, writes down

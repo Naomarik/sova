@@ -215,6 +215,10 @@ test('landed, what other work does to its code later asks for none of its review
   const whole = progressOf(at(), key, { needed: false, gone: false, summary: false })!, fact = (more: Partial<Standing> = {}) => factsOf(at(more).subjects[0]);
   assert.deepEqual([whole.groups!.map(g => [g.reviewed, g.waits]), whole.lines, whole.links, whole.journey.state], [[[5, undefined], [5, undefined]], { done: 2, of: 2, open: [] }, { done: 1, of: 2 }, 'matches']);
   assert.deepEqual([fact(), fact({ landed: [] })], [{ review: 'matches' }, { review: 'code' }]);
+  // Refreshed since, the draft changes none of them: at rest each group has what its division gave it, and taken up again only what there is now.
+  const cut = { plan: { ...plan!, groups: [{ g: 'g1', promises: [P, Q], lines: [], weight: 1 }, { g: 'g2', promises: ['\u00a7shop/fee'], lines: [], weight: 1 }] }, groups: [group('g1', { promises: 0 }), group('g2', { promises: 1, waits: true })] };
+  const counted = (more: Partial<Standing> = {}) => progressOf(at({ ...cut, ...more }), key, { needed: false, gone: false, summary: false })!.groups!.map(g => [g.n, g.reviewed, g.promises]);
+  assert.deepEqual([counted(), counted({ plan: { ...cut.plan, seq: 21 } })], [[[1, 2, 2], [2, 1, 1]], [[2, 0, 1]]]);
   const differs = [subject(P, 'code', { outdated: true, reviews: [review(8, { verdict: 'differs', found: ['find_x'] })] }), ...moved.slice(1)];
   assert.deepEqual([fact({ subjects: differs, findings: [find('find_x', 'found', [round()])] }), fact({ subjects: differs, findings: [find('find_x', 'settled-accepted', [round()])] })], [{ review: 'differs' }, { review: 'differs', settled: true }]);
   for (const [what, more] of Object.entries({

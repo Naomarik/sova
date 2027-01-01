@@ -5,6 +5,7 @@ import { type AlignQuestion, questionState } from '../pi-config/extensions/mode/
 import { type FindingRound, type FindingStanding, JOURNEY, type LineBy, type ReviewStanding, type RoundStanding, type Standing, type Subject, type SubjectStanding } from '../shared/spec-ledger';
 import { SPEC_LEAST_FAR, type SpecDifferenceEntry, type SpecDifferenceList, type SpecDifferenceState, type SpecDifferenceText, type SpecDraftStatus, type SpecJump, type SpecNeed, type SpecOpen, type SpecOptionalSteps, type SpecResultCount, type SpecResultSaid, type SpecReviewProgress, type SpecSignOff } from '../shared/session-spec';
 import { type AlignCard, placeJump } from './session-spec-differences';
+import { groupsLeft } from './spec-work/index';
 import { promiseId } from './session-spec-reads';
 
 type Key = (...parts: string[]) => string;
@@ -184,7 +185,7 @@ export function asItLanded(st: Standing): Standing {
     && st.findings.every(f => f.work !== st.work || f.rounds.every(r => (r.sent?.seq ?? 0) < at && (r.fixed?.seq ?? 0) < at));
   if (!rests) return as(st);
   const { of } = st.links, seen = new Set(st.subjects.find(s => s.kind === 'journey')?.reviews.find(r => r.counts)?.links?.map(l => l.join())), links = { of, checked: of.filter(l => seen.has(l.join())).length };
-  return as({ ...st, subjects: st.subjects.map(s => resultLanded(st, s)), links, groups: st.groups.map(({ waits: _, ...g }) => ({ ...g, reviewed: g.promises })), counts: { ...st.counts, ...kept, done: st.counts.of, again: 0 } });
+  return as({ ...st, subjects: st.subjects.map(s => resultLanded(st, s)), links, groups: st.groups.map(({ waits: _, ...g }) => { const n = st.plan?.groups.find(x => x.g === g.g)?.promises.length ?? g.promises; return { ...g, promises: n, reviewed: n }; }), counts: { ...st.counts, ...kept, done: st.counts.of, again: 0 } });
 }
 /** `needed`: the done mark waits for it. `gone`: the checkout can't be compared any more, so what the mark or the finished
  * check counted then speaks. Undefined: this work needs none and has none. */
@@ -203,7 +204,7 @@ export function progressOf(st: Standing, key: Key, o: { needed: boolean; gone: b
     done: finished ? counts.of : counts.done, of: counts.of,
     promises: came,
     again: finished ? 0 : counts.again,
-    ...(st.groups.length > 1 ? { groups: st.groups.map(g => ({ n: Number(/\d+/.exec(g.g)?.[0] ?? 0), promises: g.promises, reviewed: g.reviewed, reviewers: g.reviewers.map(person), ...(g.waits && !o.gone ? { waits: true as const } : {}), ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}) })) } : {}),
+    ...(st.groups.length > 1 ? { groups: groupsLeft(st).map(g => ({ n: Number(/\d+/.exec(g.g)?.[0] ?? 0), promises: g.promises, reviewed: g.reviewed, reviewers: g.reviewers.map(person), ...(g.waits && !o.gone ? { waits: true as const } : {}), ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}) })) } : {}),
     ...(one ? { reviewer: person(one) } : {}),
     lines: { done: lines.filter(s => s.current || (finished && s.reviews.some(r => r.counts))).length, of: lines.length,
       // One whose every difference is settled has nothing left to show here.

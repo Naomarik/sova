@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { scratchRoot } from "./test-scratch";
-import { completeMark, prepareMark, recordLanded } from "./spec-work/index";
+import { completeMark, prepareMark, recordLanded, standing } from "./spec-work/index";
 import { holds } from "./spec-work/held";
 import { review } from "./spec-work/tool";
 import { Hands, pid, Shop } from "./spec-work/work.test.helper";
@@ -200,6 +200,94 @@ test("one promise landed and one official in this folder alone, in one draft: re
   assert.ok("id" in got, JSON.stringify(got));
   w.git("merge", "-q", "feat/one");
   assert.equal(await w.needs(), false, "the default branch says both now");
+});
+
+/** Landed and refreshed, then the total reworded and made official here: the follow-up. `more`: what else it changes. */
+async function goesOn(w: ReturnType<typeof work>, more: () => void) {
+  w.lands(); w.commits();
+  w.git("merge", "-q", "feat/one"); await w.recorded();
+  const file = join(w.s.dir, "spec/claims/shop/total.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("in words and numbers", "in blue"));
+  more();
+  w.at("add", "src"); w.at("commit", "-q", "--allow-empty", "-m", "more code");
+  w.lands(["total"]); w.commits();
+  assert.deepEqual(w.refreshes().kept, [pid("total")]);
+}
+const stands = async (w: ReturnType<typeof work>) => { const s = await standing({ root: w.root, draft: "mine", work: w.s.work }, { needed: true }); assert.ok(s && !("unreadable" in s) && "groups" in s); return s; };
+test("follow-up work changes code that a landed promise was read with: the last part waits for what the done mark waits for, never for the landed one", async () => {
+  const TAX = pid("tax"), TOTAL = pid("total");
+  const ways: Record<string, { first?: (w: ReturnType<typeof work>) => Promise<unknown>; more?: (w: ReturnType<typeof work>) => void }> = {
+    "its own code": { more: (w) => w.s.code("tax", 9) },
+    "code of the other that its review had read": { first: async (w) => w.reviewer.report(await w.reviewer.begin(TAX, { files: ["src/total.ts"] })), more: (w) => w.s.code("total", 9) },
+    "it couldn't be checked, and there is a new commit": { first: async (w) => w.reviewer.report(await w.reviewer.begin(TAX), { result: "unchecked", why: "no way to run it" }) },
+  };
+  for (const [how, { first, more }] of Object.entries(ways)) {
+    const w = work();
+    await w.lead.call({ op: "plan" });
+    await w.reviewer.call({ op: "take" });
+    await first?.(w);
+    await w.reviewer.all();
+    await goesOn(w, () => more?.(w));
+    await w.lead.call({ op: "again" });
+    const before = await stands(w);
+    assert.deepEqual([before.missing.map((m) => m.subject), before.groups.map((g) => [g.reviewed, g.promises])], [[TOTAL, "journey"], [[0, 1]]], how);
+    assert.deepEqual((await w.reviewer.all()).flat(), [TOTAL, "journey"], how);
+    const s = await stands(w);
+    assert.deepEqual([s.groups.map((g) => [g.reviewed, g.promises]), s.counts.done === s.counts.of], [[[1, 1]], true], how);
+    assert.ok("id" in await w.mark(), how);
+  }
+});
+
+test("the landed one reworded again by the follow-up is owed like any other, and the last part waits for it", async () => {
+  const w = work(), TAX = pid("tax"), TOTAL = pid("total");
+  await w.lead.call({ op: "plan" });
+  await w.reviewer.all();
+  await goesOn(w, () => w.s.code("tax", 9));
+  const file = join(w.s.dir, "spec/claims/shop/tax.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("in words and numbers", "in red"));
+  await w.lead.call({ op: "again" });
+  assert.deepEqual((await stands(w)).groups.map((g) => [g.reviewed, g.promises]), [[0, 2]]);
+  const end = new Hands(w.s.seat("end", "last"), review);
+  await assert.rejects(end.call({ op: "take" }), new RegExp(`Still missing: .*${TAX}.*`));
+  assert.match(await w.reviewer.call({ op: "take" }), new RegExp(`- ${TAX}[^]*- ${TOTAL}`));
+  await w.reviewer.reviews(TOTAL);
+  await assert.rejects(end.call({ op: "take" }), new RegExp(`Still missing: ${TAX}\\.`));
+  await w.reviewer.reviews(TAX);
+  assert.deepEqual((await w.reviewer.all()).flat(), ["journey"]);
+  assert.ok("id" in await w.mark());
+});
+
+test("a landed one that nobody had reviewed is given to nobody either", async () => {
+  const w = work(), TOTAL = pid("total");
+  await w.lead.call({ op: "plan" });
+  await goesOn(w, () => {});
+  assert.deepEqual((await w.reviewer.all()).flat(), [TOTAL, "A1", "A2", "journey"]);
+  assert.ok("id" in await w.mark());
+});
+
+test("a reviewer who held the landed one when it landed goes on with the rest", async () => {
+  const w = work(), TOTAL = pid("total");
+  await w.lead.call({ op: "plan" });
+  await w.reviewer.call({ op: "take" });
+  await goesOn(w, () => {});
+  assert.deepEqual((await w.reviewer.all()).flat(), [TOTAL, "A1", "A2", "journey"]);
+  assert.ok("id" in await w.mark());
+});
+
+test("several groups, one of them landed: the team's last reviewer gets the last part once the follow-up's group is done", async () => {
+  const w = work(), TAX = pid("tax"), TOTAL = pid("total");
+  w.s.says("tax", `The tax is shown in words and numbers.${" So it is.".repeat(1500)}`); // too long for one group with the other
+  await w.lead.call({ op: "plan" });
+  await new Hands(w.s.seat("head", "coordinator"), review).call({ op: "settle" });
+  const one = new Hands(w.s.seat("one", "reviewer"), review), end = new Hands(w.s.seat("end", "last"), review);
+  await one.all(); await end.all();
+  await goesOn(w, () => w.s.code("tax", 9));
+  await w.lead.call({ op: "again" });
+  await assert.rejects(end.call({ op: "take" }), new RegExp(`Still missing: ${TOTAL}\\.`));
+  assert.deepEqual((await one.all()).flat(), [TOTAL]);
+  assert.deepEqual((await stands(w)).groups.map((g) => [g.reviewed, g.promises]).sort(), [[0, 0], [1, 1]]);
+  assert.deepEqual((await end.all()).flat(), ["journey"]);
+  assert.ok("id" in await w.mark());
 });
 
 // The cases the rule was read against before it was built, each by its number there.

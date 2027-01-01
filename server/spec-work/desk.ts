@@ -10,7 +10,7 @@ import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { landedByTool } from "./receipts";
-import { decisionsWith, goneFrom, isChoice, owedAnew, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
+import { awaited, decisionsWith, goneFrom, isChoice, owedAnew, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
 import { byOf, ensureWork, foldNow, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
 
@@ -247,6 +247,8 @@ export class Desk {
   shown(...to: Subject[]): Known[] { const others = this.reviewed.others(); return this.unsettled().filter((k) => shownTo(k, this.now.held, others).some((s) => to.includes(s))); }
   /** What is owed a review though it is as it was read, and why. */
   owed(): Promise<Map<Subject, string>> { return owedAnew(this.reviewed, this.all(), this.place.work); }
+  /** What the done mark waits for, once the division is settled and covers the draft. */
+  async awaited(): Promise<Set<Subject>> { return awaited(this.reviewed, await this.owed()); }
   /** No decision can go where it is kept: a released accept settles it alone. */
   undecided({ x, work }: Pick<Known, "x" | "work">): boolean { return onHeading(x) || goneFrom(this.held, x, work === this.place.work) || this.held.promises.some((p) => p.id === x.finding.home && p.change === "removed"); }
   open(): Known[] { return this.unsettled().filter((k) => !isChoice(k.x)); }

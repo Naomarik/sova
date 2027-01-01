@@ -73,14 +73,14 @@ export async function again(caller: LedgerCaller, call: Of<"again">): Promise<st
     // An answer adds an agreed line: what is new gets its place here too, or its reviewer would be sent away.
     dividesNow(d);
     const r = d.reviewed, out = new Map<Subject, string>(), fresh: Subject[] = [], owed = await d.owed();
-    for (const s of r.others()) {
+    for (const s of await d.awaited()) {
+      if (s === JOURNEY) continue;
       const got = await r.of(s);
       if (!got.current && !got.outdated) fresh.push(s);
-      if (got.outdated) out.set(s, got.state === "words" ? "its words changed" : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 5)}` : got.state === "code-unreadable" ? `it was read with a file that can't be read now: ${some(got.files ?? [], 5)}` : "it couldn't be checked at an earlier commit");
+      else out.set(s, got.current ? owed.get(s)! : got.state === "words" ? "its words changed" : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 5)}` : got.state === "code-unreadable" ? `it was read with a file that can't be read now: ${some(got.files ?? [], 5)}` : "it couldn't be checked at an earlier commit");
     }
-    for (const [s, why] of owed) if (s !== JOURNEY && !out.has(s)) out.set(s, why);
     const adds = headingsToAdd(d).map((h) => `Add ${h} to the draft, a title is enough: an open difference that no promise covers goes there. Then call spec_review with op "again", and it is reviewed too.`);
-    if (!out.size && !fresh.length && !owed.size && !(await r.of(JOURNEY)).outdated) refuse(["Nothing that was reviewed has changed, and no fix waits for a review.", ...adds].join("\n"));
+    if (!out.size && !fresh.length && !owed.has(JOURNEY) && !(await r.of(JOURNEY)).outdated) refuse(["Nothing that was reviewed has changed, and no fix waits for a review.", ...adds].join("\n"));
     const subjects = [...out.keys(), JOURNEY], had = lastOf(d.f.agains, (a) => a.root === d.place.root);
     // The same call again, before anything of it was looked at.
     if ((out.size || !fresh.length) && !(had && JSON.stringify(had.subjects) === JSON.stringify(subjects) && !d.f.reviews.some((x) => x.assigned && x.begin.seq > had.seq && subjects.includes(x.begin.subject)))) d.add({ kind: "again", root: d.place.root, subjects });
@@ -94,8 +94,11 @@ export async function again(caller: LedgerCaller, call: Of<"again">): Promise<st
 
 // ── giving out ───────────────────────────────────────────────────────────────
 
-/** A subject is given out when no review that counts was ever made of it, or the chat said since that it is to be made again. */
+const isThere = (d: Desk, s: Subject) => d.reviewed.all().includes(s);
+/** A subject is given out when no review that counts was ever made of it, or the chat said since that it is to be made again.
+ * Never what landed and the draft no longer changes, though the division still has it. */
 async function offered(d: Desk, s: Subject): Promise<"first" | "again" | null> {
+  if (!isThere(d, s)) return null;
   const mine = d.reviewed.counting(s).filter((r) => r.assigned);
   if (!mine.length) return "first";
   const named = lastOf(d.f.agains, (a) => a.root === d.place.root && a.subjects.includes(s));
@@ -111,6 +114,8 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     if (!plan) return refuse("The review isn't divided yet. The chat has to call plan first; end your turn and say so.");
     if (!covers(plan, d.held, d.reviewed.subjects.still)) return refuse("The draft changed since it was divided. The chat has to call plan again; end your turn and say so.");
     if (!plan.settled) return refuse("The review's coordinator hasn't settled the groups yet. End your turn and say so.");
+    // Work of something that isn't there any more can't be finished: what is left of it is given out anew.
+    letGo(d, heldBy(d.f, caller.session).filter((a) => a.line.root === d.place.root && openSubjects(d.f, a).some((s) => !isThere(d, s))), "ended");
     const mine = heldBy(d.f, caller.session).find((a) => a.line.root === d.place.root && openSubjects(d.f, a).length > 0);
     if (mine) return assignment(d, plan, mine, call.part);
     const others = openAssigns(d), working = new Set(others.filter((a) => sessions().working(a.line.to)).map((a) => a.line.to));
@@ -152,13 +157,11 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     }
     if (seat.duty === "reviewer") return "There is nothing to take now: every group has its results or is with another reviewer. End your turn.";
     // The last part, once every group has its results.
-    const missing: Subject[] = [], owed = await d.owed();
-    for (const s of plan.groups.flatMap((g) => [...g.promises, ...g.lines])) if (owed.has(s) || !(await d.reviewed.of(s)).current || await offered(d, s)) missing.push(s);
-    const lines = [];
-    for (const s of plan.last.lines) { if (await offered(d, s)) lines.push(s); else if (owed.has(s) || !(await d.reviewed.of(s)).current) missing.push(s); }
+    const waits = await d.awaited(), lines: Subject[] = [];
+    for (const s of plan.last.lines) if (await offered(d, s)) lines.push(s);
+    const missing = [...waits].filter((s) => s !== JOURNEY && !lines.includes(s));
     if (missing.length) return refuse(`The last part comes when everything else has a result for what is there now. Still missing: ${some(missing.map(nameOf))}. End your turn and say so.`);
-    const journey = owed.has(JOURNEY) || !(await d.reviewed.of(JOURNEY)).current;
-    if (!journey && !lines.length) return "There is nothing to take: everything has its result. End your turn.";
+    if (!waits.has(JOURNEY) && !lines.length) return "There is nothing to take: everything has its result. End your turn.";
     const holder = [...lines, JOURNEY].map((s) => taken.get(s)).find((a) => !!a);
     if (holder && working.has(holder.line.to)) return `The last part is with ${holder.line.by.name ?? "another reviewer"}. End your turn.`;
     if (holder) letGo(d, new Set([holder]), "ended");
@@ -180,7 +183,7 @@ const leftOf = (d: Desk, l: LineOf<"look">): Subject[] => {
   const k = d.known(l.find), r = k && roundOf(k.x);
   if (!r || r.n !== l.round || r.answer || r.ended) return [];
   const done = new Set(d.f.reviews.filter((x) => { const a = x.begin.assign === undefined ? undefined : d.f.assigns.get(x.begin.assign)?.line; return a?.job.why === "look" && a.job.find === l.find && a.job.round === l.round && x.line.seq > l.seq; }).map((x) => x.begin.subject));
-  return l.subjects.filter((s) => !done.has(s));
+  return l.subjects.filter((s) => !done.has(s) && isThere(d, s));
 };
 async function lookFor(d: Desk, caller: LedgerCaller, open: readonly FoldedAssign[], working: ReadonlySet<string>): Promise<{ line: LineOf<"look">; held?: FoldedAssign } | undefined> {
   for (const line of d.f.looks) {
@@ -349,7 +352,7 @@ export async function begin(caller: LedgerCaller, call: Of<"begin">): Promise<st
       assign = a!.line.seq;
       if (id === JOURNEY) {
         const rest = openSubjects(d.f, a!).filter((s) => s !== JOURNEY);
-        for (const s of d.reviewed.others()) if (!rest.includes(s) && !(await d.reviewed.of(s)).current) rest.push(s);
+        for (const s of await d.awaited()) if (s !== JOURNEY && !rest.includes(s)) rest.push(s);
         if (rest.length) refuse(`The journey comes last. Still without a result for what is there now: ${some(rest)}.`);
       }
     }

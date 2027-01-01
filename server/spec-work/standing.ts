@@ -251,7 +251,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   // One whose review named what was mended since, or was none, is owed another, though its version is the one that was read.
   const owed = await owedAnew(reviewed, [
     ...[...f.findings.values()].map((x) => ({ x, own: true })), ...[...now.foreign].flatMap(([id, at]) => { const x = at.from.findings.get(id); return x ? [{ x, own: false }] : []; }),
-  ], work), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed.keys()]);
+  ], work), waits = await awaited(reviewed, owed), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed.keys()]);
   const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
   const completed = completedAt(ledger.lines, now.root);
   // As the reviews that stand have it: one reported again in a later review of the same subject is the same choice.
@@ -267,17 +267,17 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     work, root: now.root, draft: ledger.header.draft, upto: f.upto, ...(ledger.newer ? { newer: true as const } : {}),
     ...(plan ? { plan: { ...plan, covers: !now.held || covers(plan, now.held, subjects.still, subjects.lines) } } : {}),
     ...(still.length ? { still } : {}),
-    groups: plan?.groups.map((g) => groupStanding(f, g, [...all.filter((s) => !owed.has(s.subject)), ...still.map((x) => x.standing)], now)) ?? [],
+    groups: plan?.groups.map((g) => groupStanding(f, g, subjects, waits, now)) ?? [],
     subjects: plan ? all : all.filter((s) => s.kind === "promise" && (s.reviews.length || s.open.length || f.results.some((r) => r.promise === s.subject) || f.intents.some((r) => r.promise === s.subject))),
     links: { of: crossing, checked: crossing.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length },
     findings, results: f.results.filter((r) => r.root === now.root).map(({ root: _, ...r }) => r), questions: f.questions,
     reasons: f.intents.filter((i) => i.root === now.root).map((i) => ({ promise: i.promise, ...(i.pin ? { pin: i.pin } : {}), ...(i.authored ? { authored: true as const } : {}), why: i.why, seq: i.seq, at: i.at, by: i.by })),
     earlier: [...earlier], counts: {
       matches: promises.filter((s) => s.state === "matches").length, differs: promises.filter((s) => s.state === "differs").length, unchecked: promises.filter((s) => s.state === "unchecked").length,
-      ...restOf(all, findings, work, choices, earlier.size), done: all.filter((s) => s.current && !owed.has(s.subject)).length, of: all.length, again: again.size,
+      ...restOf(all, findings, work, choices, earlier.size), done: all.length - waits.size, of: all.length, again: again.size,
     },
     ...(completed ? { completed } : {}), ...markStanding(f, now), landed: f.landed,
-    missing: missingOf(f, now, all, plan, owed, subjects.still),
+    missing: missingOf(f, now, all.filter((s) => waits.has(s.subject)), plan, owed, subjects.still),
   };
 }
 /** What a review came to beside its promises' results: of the differences, this very work's alone, as the Spec tab lists them. */
@@ -335,14 +335,22 @@ export async function owedAnew(reviewed: Reviewed, all: readonly Named[], work: 
   return out;
 }
 
-function groupStanding(f: Folded, g: PlanGroup, all: readonly SubjectStanding[], now: Now): GroupStanding {
+/** What has no result that counts for what is there now: what the done mark waits for and, but for the journey, what the last
+ * part waits for. What landed and the draft no longer changes is none of it: nobody is given that again. */
+export async function awaited(reviewed: Reviewed, owed: ReadonlyMap<Subject, string>): Promise<Set<Subject>> {
+  const out = new Set<Subject>();
+  for (const s of reviewed.all()) if (owed.has(s) || !(await reviewed.of(s)).current) out.add(s);
+  return out;
+}
+
+function groupStanding(f: Folded, g: PlanGroup, subjects: Subjects, waits: ReadonlySet<Subject>, now: Now): GroupStanding {
   const mine = [...f.assigns.values()].filter((a) => a.line.root === now.root && "g" in a.line.job && a.line.job.g === g.g);
   const who = new Map<string, FoldedAssign[]>();
   for (const a of mine) { const had = who.get(a.line.to) ?? []; who.delete(a.line.to); who.set(a.line.to, [...had, a]); }
   const reviewers = [...who].map(([session, given]) => ({ session, name: given.at(-1)!.line.by.name ?? "Reviewer", holds: given.some((a) => openSubjects(f, a).length > 0), working: now.working(session), ended: now.ended(session) }));
-  const left = [...g.promises, ...g.lines].some((id) => !all.find((s) => s.subject === id)?.current);
+  const has = subjects.promises.flatMap((p) => (g.promises.includes(p.id) ? [p.id] : [])), left = [...has, ...g.lines].some((s) => waits.has(s));
   return {
-    g: g.g, promises: g.promises.length, reviewed: all.filter((s) => s.current && g.promises.includes(s.subject)).length, ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}),
+    g: g.g, promises: has.length, reviewed: has.filter((s) => !waits.has(s)).length, ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}),
     ...(left && !reviewers.some((r) => r.holds && !r.ended) ? { waits: true as const } : {}), reviewers,
   };
 }
@@ -387,7 +395,7 @@ const WHY: Record<ReviewState, string> = {
   never: "no review yet", words: "its words changed since its review", code: "its code changed since its review", "code-unreadable": "a file its review read can't be read now",
   matches: "", differs: "", unchecked: "",
 };
-function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: PlanLine | undefined, owed: ReadonlyMap<Subject, string>, still?: readonly Still[]): Standing["missing"] {
+function missingOf(f: Folded, now: Now, waits: readonly SubjectStanding[], plan: PlanLine | undefined, owed: ReadonlyMap<Subject, string>, still?: readonly Still[]): Standing["missing"] {
   if (!now.held) return [{ why: "the draft isn't there" }];
   const broken = [...now.held.problems, ...(now.held.listUnread ? [`agreed.md: ${now.held.listUnread}`] : [])];
   if (broken.length) return broken.map((why) => ({ why: `the draft can't be read whole: ${why}` }));
@@ -396,7 +404,7 @@ function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: P
   if (!plan) return [{ why: "the review isn't divided yet: call plan" }];
   if (!covers(plan, now.held, still)) return [{ why: "the division no longer covers what the draft holds: call plan again" }];
   if (!plan.settled) return [{ why: "the review's coordinator hasn't settled the division" }];
-  return all.filter((s) => !s.current || owed.has(s.subject)).map((s) => ({
+  return waits.map((s) => ({
     subject: s.subject,
     why: s.current ? `${owed.get(s.subject)}, and it wasn't reviewed again: call spec_review with op "again"` : s.subject === JOURNEY ? (s.outdated ? "the journey: what it was reviewed on has changed" : "the journey as a whole: no review yet")
       : s.state === "never" && s.outdated ? "it couldn't be checked at an earlier commit"

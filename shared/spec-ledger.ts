@@ -426,6 +426,7 @@ export interface FindingStanding extends Finding {
 }
 export interface GroupStanding {
   g: string;
+  /** Those the draft changes now: what landed and was refreshed since isn't among them. */
   promises: number;
   reviewed: number;
   area?: string;

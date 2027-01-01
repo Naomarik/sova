@@ -30,7 +30,9 @@ type Row = Record<string, unknown>;
 export type Ok = Extract<SessionSpecView, { read: 'ok' }>;
 let n = 0;
 const TOTAL = pid('total'), TAX = pid('tax'), SHA = 'a'.repeat(40);
-const T0 = Date.UTC(2027, 0, 1, 9);
+// The record's own lines get the real time, so the rest is told from when this file starts: what a job records comes before its landing's approval, and a draft of the same name after that landing.
+const T0 = Date.now(), hours = (n: number) => new Date(T0 + n * 3_600_000).toISOString();
+const APPROVED = hours(2), LANDED = hours(3), LATER = hours(4);
 const MODE: Row = { type: 'custom', customType: 'mode', data: { active: { version: 1, mode: 'normal', strict: false, minorModes: ['spec', 'align'] } } };
 const say = (id: string, text = 'words'): Row => ({ id, type: 'message', message: { role: 'assistant', content: [{ type: 'text', text }] } });
 
@@ -47,7 +49,7 @@ function chat(names: string[], o: ConstructorParameters<typeof Shop>[1] = {}) {
     add: (fact: LedgerFact, who: LineBy = by) => store.locked([s.work], () => store.append(s.work, fact, who, { draft: s.draft, made: '2027-01-01T08:00:00.000Z' })),
     step: (find: string, step: AnswerItem['step'], more: Partial<AnswerItem> = {}, round = 1) => it.add({ kind: 'answer', items: [{ find, round, step, source: { from: 'reply', session: id }, ...more }] }),
     marks: (m: number, line?: string, action = 'done', more: object = {}) => entries.push({ id: `mark${m}`, type: 'message', timestamp: new Date(T0 + m * 60000).toISOString(), message: { role: 'toolResult', toolCallId: `m${m}`, toolName: 'worktree', isError: false, content: [], details: { mark: { action, branch: 'feat/x', commit: SHA, ...(line ? { unchecked: line } : {}), ...more }, trees: [{ path: s.root, branch: 'feat/x' }] } } }),
-    lands: (pins: Record<string, string>, open: Record<string, string[]> = {}) => it.add({ kind: 'landed', root: s.root, run: 'mr_1', target: 'main', commit: SHA, landedAt: '2027-01-01T12:00:00Z', approvedAt: '2027-01-01T11:00:00Z', pins, open }, { role: 'server' }),
+    lands: (pins: Record<string, string>, open: Record<string, string[]> = {}) => it.add({ kind: 'landed', root: s.root, run: 'mr_1', target: 'main', commit: SHA, landedAt: LANDED, approvedAt: APPROVED, pins, open }, { role: 'server' }),
     deps: () => ({ ...liveSessionSpec, listSessions: async () => [], projects: () => [{ id: 'shop', root: s.root, name: 'Shop' }], titles: async () => new Map<string, string>(), endReview: () => it.on.endReview, merged: async () => undefined }) as typeof liveSessionSpec,
     write() {
       const lines = entries.map((e, i): Row => ({ id: `e${i}`, timestamp: new Date(T0 + i).toISOString(), ...e }));
@@ -166,7 +168,7 @@ test('landed: the row by the version that landed, and what is open then is left 
   const pins = Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!]));
   await it.lands(pins, { [TOTAL]: [find] });
   assert.deepEqual([await it.words(), await it.words(TAX)], ['Landed, Left open', 'Landed']);
-  assert.deepEqual((await it.work()).landed, { target: 'main', commit: 'aaaaaaa', at: '2027-01-01T12:00:00Z', approvedAt: '2027-01-01T11:00:00Z' });
+  assert.deepEqual((await it.work()).landed, { target: 'main', commit: 'aaaaaaa', at: LANDED, approvedAt: APPROVED });
   it.s.record('tax', { decisions: [{ id: 'dec_9', statement: 'x' }] });
   assert.equal((await it.row(TAX)).landing, 'unknown', 'only its record moved: that version never landed');
 });
@@ -589,7 +591,7 @@ test('a follow-up that reuses the name: the first work keeps its own two steps a
   await it.lands({});
   const before = await it.work();
   assert.deepEqual([before.steps, before.differing!.list.map(d => d.state)], [{ differences: true, fixes: true, first: true }, ['settled-changed']]);
-  const work = madeAgain(it, '2027-01-01T13:00:00.000Z');
+  const work = madeAgain(it, LATER);
   assert.notEqual(work, first);
   await it.chat.call({ op: 'plan' });
   for (const there of [true, false]) {
@@ -612,7 +614,7 @@ test('a follow-up of the same name with differences of its own: neither work has
     const was = await it.work(), first = await differencesIn(it);
     assert.deepEqual(was.differing!.list.map(d => d.state), ['settled-accepted', 'left']);
     // From here on what the chat records is the second work's, whose reviewer is another.
-    (it.s as unknown as { work_: string }).work_ = madeAgain(it, '2027-01-01T13:00:00.000Z');
+    (it.s as unknown as { work_: string }).work_ = madeAgain(it, LATER);
     const dora = new Hands({ ...it.s.seat(`${it.id}-dora`), chat: it.id, name: 'Dora' }, review);
     await it.chat.call({ op: 'plan' });
     await dora.call({ op: 'take' });
@@ -658,7 +660,7 @@ test('a draft.json gone, emptied, cut short or unreadable: the block says so and
     assert.deepEqual(await it.work(), before, `${what}, and put back`);
   }
   // Another draft of that name there, of which nothing is on record yet, its list its own or word for word the first one's: still nothing of the first is claimed for it.
-  madeAgain(it, '2027-01-01T13:00:00.000Z');
+  madeAgain(it, LATER);
   names();
   const words = readFileSync(list, 'utf8'), later = readFileSync(file, 'utf8');
   for (const lose of Object.values(losses)) for (const text of [words, first]) {
@@ -688,7 +690,7 @@ test('later work on a promise with a difference from earlier work: the row still
   await it.step(find, 'asked');
   it.marks(1);
   await it.lands({}, { [TOTAL]: [find] });
-  madeAgain(it, '2027-01-01T13:00:00.000Z');
+  madeAgain(it, LATER);
   it.s.record('total', { openFindings: [find] });
   await it.chat.call({ op: 'plan' });
   const now = await it.work(), [first] = now.earlier!;
@@ -700,7 +702,7 @@ test('a follow-up whose promise still lists an earlier work\u2019s open differen
   const it = await begun(), [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string], unknown = 'find_00000000-0000-4000-8000-000000000001';
   await it.ann.all();
   await it.lands({}, { [TOTAL]: [find] });
-  const again = madeAgain(it, '2027-01-01T13:00:00.000Z');
+  const again = madeAgain(it, LATER);
   /** As the spec it began from lists them. */
   const lists = (open: string[]) => {
     const file = `${it.s.dir}/draft.json`, { work, createdAt } = JSON.parse(readFileSync(file, 'utf8'));

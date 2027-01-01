@@ -10,7 +10,7 @@
 // WRITE_BUILTINS_SNAPSHOT=1 pnpm test -- src/lib/transcript-builtins-dom.test.ts
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -21,6 +21,8 @@ type TranscriptItem = import("../../shared/protocol").TranscriptItem;
 
 const SNAPSHOT = new URL("./transcript-builtins-dom.snapshot.json", import.meta.url);
 const AT = "2026-02-01T10:00:00.000Z";
+// The year the rows are of: a date of another year prints it.
+mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-01T12:00:00.000Z") });
 
 const row = (id: string, over: Partial<TranscriptItem>): TranscriptItem => ({ id, kind: "info", at: AT, ...over }) as TranscriptItem;
 const user = (id: string, text = "Hello") => row(id, { kind: "user", text });

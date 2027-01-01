@@ -309,8 +309,8 @@ export type ReviewOp =
       links?: string[];
     }
   // a builder, the chat for its own work, a building team's coordinator (nobody)
-  | { op: "result"; results: { id: string; result: ResultSaid; part?: string; question?: string; line?: string; fixes?: string }[] }
-  | { op: "nobody"; id: string; why: string }
+  | { op: "result"; results: { id: string; result: ResultSaid; part?: string; question?: string; line?: string; fixes?: string }[]; /** The same as it said before, meant anew. */ again?: boolean }
+  | { op: "nobody"; id: string; why: string; again?: boolean }
   | { op: "withdraw"; question: string }
   | { op: "intent"; id: string; reason: string; authored?: boolean };
 export type ReviewOpName = ReviewOp["op"];

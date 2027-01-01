@@ -21,8 +21,8 @@ const OPS: { [K in ReviewOpName]: { says: string; needs?: Fields<K>[]; takes?: F
   answer: { says: "with alignments off: what the user answered; the same again with released: true once it may be acted on, which gives the command that records each accepted one on its promise: run it as given, never write a decision of your own for it", needs: ["answers"], takes: ["message", "draft", "root"] },
   question_answered: { says: "the user answered a worker's question", needs: ["question"], takes: ["draft", "root"] },
   release: { says: "take back what a reviewer that ended left unfinished", needs: ["reviewer"], takes: ["draft", "root"] },
-  result: { says: "what you finished of each promise you built, or the fix of a difference", needs: ["results"], takes: ["draft", "root"] },
-  nobody: { says: "a promise nobody can take, with why: a question for the user", needs: ["id", "why"], takes: ["draft", "root"] },
+  result: { says: "what you finished of each promise you built, or the fix of a difference", needs: ["results"], takes: ["again", "draft", "root"] },
+  nobody: { says: "a promise nobody can take, with why: a question for the user", needs: ["id", "why"], takes: ["again", "draft", "root"] },
   withdraw: { says: "your question no longer needs an answer", needs: ["question"], takes: ["draft", "root"] },
   intent: { says: "why a promise's words were changed in a draft", needs: ["id", "reason"], takes: ["authored", "draft", "root"] },
 };
@@ -102,6 +102,7 @@ const FIELDS = {
     ),
     "One entry each. All your parts of one promise go in one call.",
   ),
+  again: { type: "boolean", description: "True only to record once more what you said before, after something newer." },
   reason: text("In a sentence, with no paths, private text or ids."),
   authored: { type: "boolean", description: "True only when you made this exact change yourself." },
 } satisfies Record<string, object>;

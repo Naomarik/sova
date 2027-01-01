@@ -42,8 +42,11 @@ test("a builder's results: several in one call, a part never the whole, said aga
   await w.ben.call({ op: "result", results: [{ id: TOTAL, result: "not-met" }] });
   await w.ann.call({ op: "result", results: [{ id: TAX, result: "partly" }] });
   assert.deepEqual((await w.now()).results.map((r) => [r.by.name, r.promise, r.said, r.part]), [["Ann", TOTAL, "met", "the words"], ["Ben", TOTAL, "not-met", undefined], ["Ann", TAX, "partly", undefined]]);
-  await w.ann.call(call);
-  assert.equal((await w.now()).results.find((r) => r.promise === TAX)!.said, "met", "said once more after something else, it is said anew");
+  const n = w.lines().length, again = await w.ann.call(call);
+  assert.match(again, new RegExp(`newer since.*${TAX} partly.*again: true`, "s"), "a repeat never takes back what was said since");
+  assert.deepEqual([w.lines().length, (await w.now()).results.find((r) => r.promise === TAX)!.said], [n, "partly"]);
+  for (let i = 0; i < 2; i++) await w.ann.call({ ...call, again: true } as ReviewCall);
+  assert.deepEqual([w.lines().length, (await w.now()).results.find((r) => r.promise === TAX)!.said], [n + 1, "met"], "said so, it is recorded anew, once");
   await refused(w.ann.call({ op: "result", results: [{ id: pid("nowhere"), result: "met" }] }), /doesn't change/);
   await refused(w.ann.call({ op: "result", results: [{ id: "A1", result: "met" }] }), /only stopped/);
   await refused(w.ann.call({ op: "result", results: [{ id: TOTAL, result: "stopped" }] }), /what you ask/);
@@ -66,8 +69,25 @@ test("a worker's question stays through everything but its answer or its own wit
   const next = w.as({ ...w.ben.who, session: "ben-2", took: [w.ben.who.session] });
   await next.call({ op: "withdraw", question: (await w.now()).questions[0]!.id });
   assert.deepEqual(await open(), []);
-  await w.ann.call(ask);
-  assert.deepEqual(await open(), ["Which rate?"], "asked once more after its answer, a new question");
+  assert.match(await w.ann.call(ask), new RegExp(`Question ${id.replace(".", "\\.")} was answered.*again: true`, "s"));
+  assert.deepEqual(await open(), [], "an answered question is never asked again by a repeat");
+  await w.ann.call({ ...ask, again: true } as ReviewCall);
+  assert.deepEqual(await open(), ["Which rate?"]);
+});
+
+test("a batch sent again after something else was said: one question, which its one answer ends, and nobody's promise the same", async () => {
+  const w = shop(["total", "tax"]), batch: ReviewCall = { op: "result", results: [{ id: TOTAL, result: "stopped", question: "Which rate?" }, { id: TAX, result: "partly" }] };
+  const id = /is (\d+\.0)\./.exec(await w.ann.call(batch))![1]!;
+  await w.ann.call({ op: "result", results: [{ id: TAX, result: "met" }] });
+  assert.match(await w.ann.call(batch), new RegExp(`${TAX} met`));
+  assert.deepEqual((await w.now()).questions.map((q) => q.id), [id]);
+  await w.chat.call({ op: "question_answered", question: id });
+  await w.ann.call(batch);
+  assert.deepEqual([(await w.now()).questions, (await w.now()).results.find((r) => r.promise === TAX)!.said], [[], "met"]);
+  const why = { op: "nobody" as const, id: TOTAL, why: "Nobody knows the rate." }, lost = /question (\d+\.0)/.exec(await w.chat.call(why))![1]!;
+  await w.chat.call({ op: "question_answered", question: lost });
+  assert.match(await w.chat.call(why), new RegExp(`Question ${lost.replace(".", "\\.")} was answered`));
+  assert.deepEqual((await w.now()).questions, []);
 });
 
 test("a promise nobody can take is a question of the coordinator's, and of no plain worker's", async () => {
@@ -91,6 +111,14 @@ test("a fix is recorded by who has it, the chat for one it makes itself, and by 
   await w.as({ ...w.ben.who, session: "ann-2", took: [w.ann.who.session] }).call(fix(a!));
   assert.equal(await w.state(a!), "changed");
   await w.chat.call({ op: "sent", differences: [b!], to: "me" });
+  await w.chat.call(fix(b!));
+  assert.equal(await w.state(b!), "changed");
+  // Said again nothing is added; given out anew, the same words are a fix of their own.
+  const n = w.lines().length;
+  await w.chat.call(fix(b!));
+  assert.equal(w.lines().length, n);
+  await w.chat.call({ op: "sent", differences: [b!], to: "me" });
+  assert.equal(await w.state(b!), "changing");
   await w.chat.call(fix(b!));
   assert.equal(await w.state(b!), "changed");
 });

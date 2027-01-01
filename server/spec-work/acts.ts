@@ -24,40 +24,52 @@ export const onCard = (k: Known): boolean => { const r = roundOf(k.x); return r.
 export async function result(caller: LedgerCaller, call: Of<"result">): Promise<string> {
   if (!call.results.length) refuse("Name at least one result.");
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
+    const isLine = (id: string) => /^A\d+$/.test(id), agreed = (x: string) => d.held.lines.some((l) => l.id === x), round = (id: string) => { const k = d.known(id.trim()); return k && { find: k.x.finding.id, round: roundOf(k.x).n }; };
     const items = call.results.map((r): ResultItem => {
-      const id = r.id?.trim() ?? "", line = r.line?.trim(), agreed = (x: string) => d.held.lines.some((l) => l.id === x), stopped = r.result === "stopped";
-      // A fix may have put the promise back to what it was: the work no longer changes it, and the fix is of it all the same.
-      const mends = r.fixes ? theDifference(d, r.fixes).x : undefined, back = !!mends && [mends.subject, mends.finding.home, mends.finding.about].includes(id);
-      if (/^A\d+$/.test(id) ? !stopped || !agreed(id) : !back && !d.held.promises.some((p) => p.id === id)) refuse(/^A\d+$/.test(id) ? (agreed(id) ? `A result is of a promise; only stopped can be about ${id} alone.` : `The agreed list has no line ${id} that stands.`) : `${d.place.draft} doesn't change ${id || "a promise with no id"}.`);
-      if (line && !agreed(line)) refuse(`The agreed list has no line ${line} that stands.`);
-      if (stopped && !r.question?.trim()) refuse(`Say in question what you ask about ${id}.`);
-      if (!stopped && (r.question || line)) refuse("question and line go with stopped alone.");
-      let fixes: FindingRound | undefined;
-      if (r.fixes) {
-        const k = theDifference(d, r.fixes), now = roundOf(k.x);
-        if (settled(d.state(k))) refuse(`${r.fixes} is settled already.`);
-        if (!now.sent || !mineOf(caller).has(now.sent.to)) refuse(now.sent ? `${r.fixes} was given to ${now.sent.name}, not to you.` : `${r.fixes} wasn't given to anyone. The chat records who has it first.`);
-        fixes = { find: k.x.finding.id, round: now.n };
-      }
-      return { ...(/^A/.test(id) ? { line: id } : { promise: id }), said: r.result, ...(r.part?.trim() ? { part: r.part.trim() } : {}), ...(stopped ? { question: r.question!.trim(), ...(line ? { line } : {}) } : {}), ...(fixes ? { fixes } : {}) };
+      const id = r.id?.trim() ?? "", line = r.line?.trim(), fixes = r.fixes ? round(r.fixes) : undefined;
+      return { ...(isLine(id) ? { line: id } : { promise: id }), said: r.result, ...(r.part?.trim() ? { part: r.part.trim() } : {}), ...(r.question?.trim() ? { question: r.question.trim() } : {}), ...(line ? { line } : {}), ...(fixes ? { fixes } : {}) };
     });
-    const said = (l: LineOf<"result">) => [`Saved: ${l.items.map((i) => `${i.promise ?? i.line} ${i.said}${i.part ? ` (${i.part})` : ""}`).join(", ")}.`, ...l.items.flatMap((i, n) => (i.said === "stopped" ? [`Your question about ${i.promise ?? i.line} is ${l.seq}.${n}. It stays open until the user answers it or you withdraw it.`] : []))].join("\n");
-    // The same as the newest it said of these: said again.
-    const names = new Set(items.map((i) => i.promise ?? i.line)), had = lastOf(d.f.resultLines, (l) => l.by.session === caller.session && l.root === d.place.root && l.items.some((i) => names.has(i.promise ?? i.line)));
-    if (had && JSON.stringify(had.items) === JSON.stringify(items) && !had.items.some((i, n) => i.said === "stopped" && d.f.asked.get(`${had.seq}.${n}`)?.ended)) return said(had);
+    const said = (l: LineOf<"result">) => [`Saved: ${l.items.map(saying).join(", ")}.`, ...l.items.flatMap((i, n) => (i.said === "stopped" ? [`Your question about ${i.promise ?? i.line} is ${l.seq}.${n}. It stays open until the user answers it or you withdraw it.`] : []))].join("\n");
+    // The very same said before: nothing is saved twice. A fix is another one where the difference was given out anew since.
+    const mine = d.f.resultLines.filter((l) => l.by.session === caller.session && l.root === d.place.root), had = lastOf(mine, (l) => JSON.stringify(l.items) === JSON.stringify(items));
+    if (had && !items.some((i) => i.fixes && (roundOf(d.known(i.fixes.find)!.x).sent?.seq ?? 0) > had.seq)) {
+      const names = new Set(items.map((i) => i.promise ?? i.line)), now = d.f.results.filter((r) => r.by.session === caller.session && r.root === d.place.root && names.has(r.promise ?? r.line) && r.seq > had.seq);
+      const over = had.items.flatMap((i, n) => (i.said === "stopped" ? d.f.asked.get(`${had.seq}.${n}`) ?? [] : [])).filter((q) => q.ended);
+      if (!now.length && !over.length) return said(had);
+      if (!call.again) return [
+        "You recorded just this before, so nothing was added.", ...(now.length ? [`You recorded something newer since, which stands: ${now.map(saying).join(", ")}.`] : []), ...over.map((q) => `Question ${q.id} was ${q.ended!.how}.`), ANEW,
+      ].join("\n");
+    }
+    for (const [n, i] of items.entries()) {
+      const r = call.results[n]!, id = r.id?.trim() ?? "", stopped = i.said === "stopped";
+      // A fix may have put the promise back to what it was: the work no longer changes it, and the fix is of it all the same.
+      const k = r.fixes ? theDifference(d, r.fixes) : undefined, back = !!k && [k.x.subject, k.x.finding.home, k.x.finding.about].includes(id);
+      if (isLine(id) ? !stopped || !agreed(id) : !back && !d.held.promises.some((p) => p.id === id)) refuse(isLine(id) ? (agreed(id) ? `A result is of a promise; only stopped can be about ${id} alone.` : `The agreed list has no line ${id} that stands.`) : `${d.place.draft} doesn't change ${id || "a promise with no id"}.`);
+      if (i.line && !agreed(i.line)) refuse(`The agreed list has no line ${i.line} that stands.`);
+      if (stopped && !i.question) refuse(`Say in question what you ask about ${id}.`);
+      if (!stopped && (i.question || i.line)) refuse("question and line go with stopped alone.");
+      if (k) {
+        const { sent } = roundOf(k.x);
+        if (settled(d.state(k))) refuse(`${r.fixes} is settled already.`);
+        if (!sent || !mineOf(caller).has(sent.to)) refuse(sent ? `${r.fixes} was given to ${sent.name}, not to you.` : `${r.fixes} wasn't given to anyone. The chat records who has it first.`);
+      }
+    }
     const line = d.add({ kind: "result", root: d.place.root, items }) as LineOf<"result">;
     d.tell();
     return said(line);
   }, { reach: reachOf(caller, call.results.flatMap((r) => r.fixes ?? [])) });
 }
+const saying = (i: ResultItem) => `${i.promise ?? i.line} ${i.said}${i.part ? ` (${i.part})` : ""}`;
+const ANEW = "To record it once more all the same, make this call with again: true.";
 
 export async function nobody(caller: LedgerCaller, call: Of<"nobody">): Promise<string> {
   const why = call.why.trim();
   if (!why) refuse("Say in why nobody can take it.");
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     if (!d.held.promises.some((p) => p.id === call.id)) refuse(`${d.place.draft} doesn't change ${call.id}.`);
-    const had = d.f.questions.find((q) => q.kind === "nobody" && q.promise === call.id && q.text === why);
-    return `Saved as question ${had?.id ?? `${d.add({ kind: "nobody", root: d.place.root, promise: call.id, why }).seq}.0`}: nobody can take ${call.id}. It stays open until the user answers it.`;
+    const had = [...d.f.asked.values()].filter((q) => q.kind === "nobody" && q.promise === call.id && q.text === why).at(-1);
+    if (had?.ended && !call.again) return `You recorded just this before, so nothing was added. Question ${had.id} was ${had.ended.how}.\n${ANEW}`;
+    return `Saved as question ${had && !had.ended ? had.id : `${d.add({ kind: "nobody", root: d.place.root, promise: call.id, why }).seq}.0`}: nobody can take ${call.id}. It stays open until the user answers it.`;
   });
 }
 /**

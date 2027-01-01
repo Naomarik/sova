@@ -2,7 +2,7 @@
 // Each row state, each difference state and each step here comes from what was recorded, never from words or times.
 import { dropScratchAgentDir, scratchAgentDir } from './testing/scratch-agent-dir';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import type { SessionSpecDetail, SessionSpecView, SpecDraftStatus, SpecPart, SpecWork } from '../shared/session-spec';
@@ -367,6 +367,28 @@ test('with the draft gone the end check says of each agreed line and the journey
   assert.deepEqual([(before[1] as { done: number }).done, before[3]], [2, [[['differs', 'now']], [['matches', 'now']]]]);
   it.s.removes();
   assert.deepEqual(await says(), before);
+});
+
+test('the agreed list alone gone or emptied: the end check says what it said, marked or not, and a promise reworded since is still seen', async () => {
+  const it = await begun(), list = join(it.s.dir, 'agreed.md'), text = readFileSync(list, 'utf8');
+  await it.ann.reviews(TOTAL);
+  await it.ann.reviews('A1');
+  const says = async () => { const w = await it.work(); return [w.review, await it.words(), await it.words(TAX), w.agreed.state === 'ok' && w.agreed.lines, (await it.view()).needs.length]; };
+  await saveSnapshot(it.chat.who, 'turn-end');
+  for (const marked of [false, true]) {
+    if (marked) { await it.ann.reviews(TAX); await it.ann.reviews('A2'); await it.ann.all(); it.marks(1); }
+    const before = await says(), { done, of } = before[0] as { done: number; of: number };
+    assert.deepEqual([done, of], [marked ? 5 : 2, 5]);
+    for (const gone of [() => rmSync(list), () => writeFileSync(list, '')]) {
+      gone();
+      assert.ok((await it.work()).keptAt, 'the list shown is the kept one');
+      assert.deepEqual(await says(), before, `marked ${marked}`);
+      writeFileSync(list, text);
+    }
+  }
+  rmSync(list);
+  it.s.says('tax', 'The tax is not shown.');
+  assert.deepEqual([(await it.work()).review?.again, await it.words(TAX)], [2, 'Words changed since its check'], 'the promise and the journey');
 });
 
 /** The draft's folder gone, and another draft made there under its name: a work of its own. */

@@ -240,6 +240,68 @@ test('an agreed line added after the done mark, as an accepted answer adds one, 
   }
 });
 const LEFT = [4, 6, 0, 2, 'again', [2, 3], [['A9', 'never']]];
+test('marked again after its landing, once what an accepted answer added was reviewed: from then on the end check and status are as of that mark; a mark taken back, and one that new work ended, are not used', async () => {
+  const { draftRows } = await import('./spec-draft-rows');
+  for (const then of ['it stands', 'it is taken back', 'new work ended it', 'the folder is another\u2019s'] as const) {
+    const it = await begun(), list = join(it.s.dir, 'agreed.md'), words = async () => { const { review: r } = await it.work(); return [r!.done, r!.of, r!.again, r!.promises.matches, r!.journey.state, [r!.lines.done, r!.lines.of], r!.lines.open.map(l => [l.line, l.state])]; };
+    const says = async () => { const got = await words(), status = await it.chat.call({ op: 'status' }); assert.match(status, new RegExp(`^Reviewed: ${got[0]} of ${got[1]} `, 'm'), then); return got; };
+    const lands = (root = it.s.root) => it.add({ kind: 'landed', root, run: 'mr_1', target: 'main', commit: SHA, pins: Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])), open: {} }, { role: 'server' });
+    const mark = async () => {
+      const got = await prepareMark({ root: it.s.root, branch: 'feat/prices', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] });
+      assert.ok('id' in got, JSON.stringify(got));
+      await completeMark(got.id);
+      return got.id;
+    };
+    const adds = (n: number) => writeFileSync(list, `${readFileSync(list, 'utf8')}\n- A${n}. You accepted (cccc3333): "as built, ${n}".\n`);
+    await it.ann.all();
+    await mark();
+    adds(3);
+    await saveSnapshot(it.s.chat(it.id), 'turn-end');
+    await lands();
+    assert.deepEqual(await says(), [4, 6, 1, 2, 'again', [2, 3], [['A3', 'never']]], 'landed with a line nobody reviewed');
+    await it.chat.call({ op: 'again' });
+    await it.ann.all();
+    const WHOLE = [6, 6, 0, 2, 'matches', [3, 3], []];
+    assert.deepEqual(await says(), WHOLE, 'reviewed');
+    const id = await mark();
+    assert.deepEqual(await says(), WHOLE, `${then}: marked again`);
+    it.s.code('total', 9);
+    assert.deepEqual(await says(), WHOLE, `${then}: other work on its code`);
+    if (then === 'it is taken back') await undoMark(id, 'taken-back');
+    if (then === 'new work ended it') await undoMark(id, 'new-commit');
+    if (then === 'the folder is another\u2019s') await lands('/another/folder');
+    const AS_LANDED = [4, 6, 0, 2, 'again', [2, 3], [['A3', 'never']]], stands = then === 'it stands' || then.startsWith('the folder');
+    if (stands) {
+      // A line added after the newest mark is owed while the draft is there, and isn't what was marked.
+      adds(4);
+      await saveSnapshot(it.s.chat(it.id), 'turn-end');
+      assert.deepEqual((await says())[6], [['A4', 'never']], `${then}: a line added after the mark`);
+    }
+    it.s.removes();
+    assert.deepEqual(await words(), stands ? WHOLE : AS_LANDED, `${then}: opened again, its draft gone`);
+  }
+});
+test('struck or put back after the landing and marked again: the end check is of what was marked, never an old result beside what is there', async () => {
+  const { draftRows } = await import('./spec-draft-rows');
+  for (const how of ['struck', 'put back'] as const) {
+    const it = await begun(), list = join(it.s.dir, 'agreed.md'), says = async () => { const { review: r } = await it.work(); return [r!.done, r!.of, r!.again, r!.promises.matches, r!.journey.state, [r!.lines.done, r!.lines.of]]; };
+    await it.ann.all();
+    await it.lands(Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
+    if (how === 'struck') writeFileSync(list, readFileSync(list, 'utf8').replace(/- (A2\..*)/, '- ~~$1~~')); else it.s.says('tax', it.s.words.get('tax')!.was);
+    assert.deepEqual(await says(), [5, 5, 0, 2, 'matches', [2, 2]], `${how}: it rests as it landed`);
+    // Something to review brings the work on: then it is marked as it is.
+    writeFileSync(list, `${readFileSync(list, 'utf8')}\n- A3. You said (cccc3333): "more".\n`);
+    it.s.record('total', { decisions: [{ id: 'dec_1' }] });
+    await it.chat.call({ op: 'again' });
+    await it.ann.all();
+    const got = await prepareMark({ root: it.s.root, branch: 'feat/prices', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] });
+    assert.ok('id' in got, JSON.stringify(got));
+    const now = await says();
+    await completeMark(got.id);
+    await it.lands(Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
+    assert.deepEqual([now, await says()], how === 'struck' ? [[5, 5, 0, 2, 'matches', [2, 2]], [5, 5, 0, 2, 'matches', [2, 2]]] : [[5, 5, 0, 1, 'matches', [3, 3]], [5, 5, 0, 1, 'matches', [3, 3]]], how);
+  }
+});
 test('landed before any review was divided, and reviewed afterwards: while it rests the end check and status name no count, no bar and nothing to review again, and the reviews can be opened; divided before, it keeps the counts it landed with', async () => {
   const { draftRows } = await import('./spec-draft-rows');
   for (const before of [false, true]) {

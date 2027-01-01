@@ -284,15 +284,16 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     missing: missingOf(f, now, all.filter((s) => waits.has(s.subject)), plan, owed, subjects.still),
   };
 }
-/** What was there when it last landed from here, by the newest snapshots before that, and what each had been reviewed to.
- * A done mark that stood then says that all it covered was reviewed: an agreed line added since, as an accepted answer adds one,
- * is shown without a review and is no part of that count, nor does it put the journey out of date.
+/** What was there when it last landed from here, or was marked done again after that, by the newest snapshots before, and what
+ * each had been reviewed to. A done mark that stood then says that all it covered was reviewed: an agreed line added since and
+ * landed with it, as an accepted answer adds one, is shown without a review and is no part of that count, nor does it put the
+ * journey out of date.
  * Nothing where no review was divided by then, or nobody saved what there was. */
 function landingOf(reviewed: Reviewed, only: boolean, work: WorkId, findings: readonly FindingStanding[], earlier: number, mark: Standing["mark"]): Standing["landing"] {
-  const { f, now } = reviewed, at = lastOf(f.landed, (l) => l.root === now.root)?.seq ?? 0, then = <T extends { root: string; seq: number }>(of: readonly T[], is: (x: T) => unknown = () => true) => lastOf(of, (x) => x.root === now.root && x.seq < at && !!is(x));
+  const { f, now } = reviewed, marked = mark?.counts && !mark.ended ? mark : undefined, at = Math.max(lastOf(f.landed, (l) => l.root === now.root)?.seq ?? 0, marked?.seq ?? 0), then = <T extends { root: string; seq: number }>(of: readonly T[], is: (x: T) => unknown = () => true) => lastOf(of, (x) => x.root === now.root && x.seq < at && !!is(x));
   const plan = then(f.plans), rows = then(f.snapshots, (s) => s.rows)?.rows;
   if (!plan || !rows) return;
-  const lines = linesOf(then(f.snapshots, (s) => s.list)?.list?.text ?? ""), revs = new Map([...rows, ...lines].map((x) => [x.id, x.rev])), marked = mark?.counts && !mark.ended && mark.seq < at ? mark : undefined, stands = new Map(findings.map((x) => [x.id, x]));
+  const lines = linesOf(then(f.snapshots, (s) => s.list)?.list?.text ?? ""), revs = new Map([...rows, ...lines].map((x) => [x.id, x.rev])), stands = new Map(findings.map((x) => [x.id, x]));
   const subjects: SubjectStanding[] = [], read: FoldedReview[] = [];
   for (const subject of [...revs.keys(), JOURNEY]) {
     const review = reviewed.counting(subject).find((r) => r.line.seq < at), others = subject === JOURNEY && !marked && (read.length < revs.size || read.some((r) => r.line.seq > (review?.line.seq ?? 0)));

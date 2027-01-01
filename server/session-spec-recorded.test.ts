@@ -11,7 +11,7 @@ import { agreedStateFile, workerKeyOf } from '../pi-config/extensions/mode/agree
 import type { AnswerItem, LedgerFact, LineBy } from '../shared/spec-ledger';
 import { needLine, needReporter, needTitle, rowWords } from '../src/lib/session-spec';
 import { markLines } from '../src/lib/ready-mark';
-import { differencePlace, landingOf, newerWork, signOffWords, workView } from '../src/lib/spec-work';
+import { checkLines, differencePlace, landingOf, newerWork, signOffWords, workView } from '../src/lib/spec-work';
 import { markAnswerText } from './ready-to-land';
 import { liveSessionSpec, readSessionSpec } from './session-spec';
 import { ReviewedCode } from './session-spec-code';
@@ -214,6 +214,41 @@ test('landed, the end check rests just as long as the done mark asks for nothing
   it.s.code('total', 2);
   await it.add({ kind: 'landed', root: '/another/folder', run: 'mr_9', target: 'main', commit: SHA, pins, open: {} }, { role: 'server' });
   assert.deepEqual([await says(it), await it.words(), (await it.work()).landed], [[3, 5, 2, 'again'], 'Code changed since its check', undefined]);
+});
+test('landed before any review was divided, and reviewed afterwards: while it rests the end check and status name no count, no bar and nothing to review again, and the reviews can be opened; divided before, it keeps the counts it landed with', async () => {
+  const { draftRows } = await import('./spec-draft-rows');
+  for (const before of [false, true]) {
+    const it = chat(['total', 'tax']), { s } = it, lands = () => it.lands(Object.fromEntries(draftRows(s.root, s.draft).rows.map(r => [r.id, r.pin!])));
+    cpSync(join(s.dir, 'spec'), join(s.dir, 'first-wording'), { recursive: true });
+    const list = join(s.dir, 'agreed.md');
+    writeFileSync(list, readFileSync(list, 'utf8').replace(/in chat \S+\./, `in chat ${it.id}.`));
+    await it.chat.call({ op: 'intent', id: TOTAL, reason: 'why' });
+    const says = async () => {
+      const { groups: [group] } = await it.view(), work = group!.works![0]!, view = workView(work, group!.rows, { group: group!, endReview: 'on', landing: landingOf(group!, []) }), check = view.sections.find(x => x.key === 'check');
+      return { head: check && [check.meta, check.bar], lines: work.review ? checkLines(work.review).filter(l => l.key !== 'reviewer').map(l => [l.text, !!l.subject]) : [], sentence: view.sentence, status: await it.chat.call({ op: 'status' }) };
+    };
+    if (before) { await it.chat.call({ op: 'plan' }); await it.ann.call({ op: 'take' }); await it.ann.reviews(TOTAL); await lands(); }
+    else {
+      await lands();
+      assert.equal((await says()).head, undefined, 'nothing of a review is on record');
+      await it.chat.call({ op: 'plan' });
+      assert.deepEqual((await says()).head, ['', undefined], 'divided since');
+      await it.ann.call({ op: 'take' }); await it.ann.reviews('A1', { result: 'differs', found: [differs()] }); await it.ann.all();
+    }
+    for (const moved of [false, true]) {
+      if (moved) s.code('total', 9);
+      const { head, lines, sentence, status } = await says(), name = `${before ? 'divided before' : 'divided since'}, ${moved ? 'its code changed by other work' : 'nothing moved'}`;
+      assert.match(sentence, /^Landed\. The promises are official\./, name);
+      assert.match(status, /The done mark waits for no review of this work now\.$/, name);
+      assert.doesNotMatch(status, /To review again/, name);
+      if (before) { assert.deepEqual(head, ['1 of 5 reviewed', undefined], name); assert.match(status, /^Reviewed: 1 of 5 /m, name); continue; }
+      assert.deepEqual(head, ['', undefined], name);
+      assert.deepEqual(lines, [['A1: Differs', true], ['The whole journey: Matches', true]], name);
+      assert.doesNotMatch(status, /\d+ of \d+|\d+ match|Reviewed:/, name);
+      assert.match(status, /What its review had come to when it landed isn't on record, so there is no count\./, name);
+      assert.deepEqual((await it.opened()).reviews?.map(r => r.verdict), ['matches'], `${name}: a promise's reviews open from its row`);
+    }
+  }
 });
 test('landed, the folder caught up with the target and the draft refreshed: it changes nothing any more and reads Landed as before, also once it is gone; one really put back reads Reverted, and going on in it asks for what is new alone', async () => {
   const { draftRows } = await import('./spec-draft-rows');

@@ -60,15 +60,18 @@ export const groupsLeft = (s: Standing): Standing["groups"] => s.groups.filter((
 /** How far it all is. `number`: how a question is named to who asks. */
 export function progress(s: Standing, whole: boolean, number: (id: string) => string): string {
   const { counts: c } = s, out: string[] = [];
+  // Landed, with nothing on record of what its review had come to: what came after doesn't stand in for it.
+  const counted = !s.rests || !!s.landing;
   if (!s.plan || !s.plan.settled || whole) out.push(division(s));
+  if (!counted) out.push("What its review had come to when it landed isn't on record, so there is no count.");
   const lines = s.subjects.filter((x) => x.kind === "line"), came = (v: Verdict) => lines.filter((x) => x.current && x.state === v), cant = came("unchecked"), journey = s.subjects.find((x) => x.kind === "journey" && x.current);
-  out.push([`Reviewed: ${c.done} of ${c.of} (promises, agreed lines and the journey).`, `Promises: ${c.matches} match the code, ${c.differs} differ, ${c.unchecked} couldn't be checked.`,
+  if (counted) out.push([`Reviewed: ${c.done} of ${c.of} (promises, agreed lines and the journey).`, `Promises: ${c.matches} match the code, ${c.differs} differ, ${c.unchecked} couldn't be checked.`,
     ...(lines.length ? [`Agreed lines: ${came("matches").length} match, ${came("differs").length} differ, ${c.lines ?? 0} couldn't be checked${cant.length ? ` (${some(cant.map((x) => x.subject), 40)})` : ""}.`] : []),
     ...(journey ? [`The whole journey ${journey.state === "unchecked" ? "couldn't be checked" : SAID[journey.state as Verdict]}.`] : [])].join(" "));
-  for (const g of groupsLeft(s)) out.push(`${g.g}: ${g.reviewed} of ${g.promises} promises. ${g.reviewers.length ? g.reviewers.map((r) => `${r.name}${r.holds ? (r.working ? ", at work on it" : ", has it but isn't running") : ", had it"}`).join("; ") : "Nobody has taken it"}.`);
+  if (counted) for (const g of groupsLeft(s)) out.push(`${g.g}: ${g.reviewed} of ${g.promises} promises. ${g.reviewers.length ? g.reviewers.map((r) => `${r.name}${r.holds ? (r.working ? ", at work on it" : ", has it but isn't running") : ", had it"}`).join("; ") : "Nobody has taken it"}.`);
   const again = s.subjects.filter((x) => x.outdated || (x.current && s.missing.some((m) => m.subject === x.subject))), never = s.subjects.filter((x) => !x.current && !x.outdated);
-  if (never.length && s.plan) out.push(`No result yet: ${some(never.map((x) => nameOf(x.subject)), 40)}.`);
-  if (again.length) out.push(`To review again: ${again.map((x) => `${nameOf(x.subject)} (${s.missing.find((m) => m.subject === x.subject)?.why ?? "it changed"}${x.files?.length ? `: ${some(x.files, 5)}` : ""})`).join("; ")}.`);
+  if (counted && never.length && s.plan) out.push(`No result yet: ${some(never.map((x) => nameOf(x.subject)), 40)}.`);
+  if (counted && again.length) out.push(`To review again: ${again.map((x) => `${nameOf(x.subject)} (${s.missing.find((m) => m.subject === x.subject)?.why ?? "it changed"}${x.files?.length ? `: ${some(x.files, 5)}` : ""})`).join("; ")}.`);
   const open = s.findings.filter((f) => f.open);
   if (open.length) out.push(`Open differences:\n${open.map(listed).join("\n")}`);
   const choices = s.findings.filter((f) => f.kind === "choice" && !f.state.startsWith("settled"));

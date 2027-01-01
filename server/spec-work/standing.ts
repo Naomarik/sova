@@ -268,7 +268,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   }
   const landing = now.rests ? landingOf(reviewed, only, work, findings, earlier.size, mark.mark) : undefined;
   return {
-    work, root: now.root, draft: ledger.header.draft, upto: f.upto, needed: now.needed, ...(landing ? { landing } : {}), ...(ledger.newer ? { newer: true as const } : {}),
+    work, root: now.root, draft: ledger.header.draft, upto: f.upto, needed: now.needed, ...(now.rests ? { rests: true as const } : {}), ...(landing ? { landing } : {}), ...(ledger.newer ? { newer: true as const } : {}),
     ...(plan ? { plan: { ...plan, covers: !now.held || covers(plan, now.held, subjects.still, subjects.lines) } } : {}),
     ...(still.length ? { still } : {}),
     groups: plan?.groups.map((g) => groupStanding(f, g, subjects, waits, now)) ?? [],

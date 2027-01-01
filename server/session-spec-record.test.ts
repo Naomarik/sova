@@ -211,13 +211,13 @@ test('landed work at rest: the end check is of what landed, each row of what is 
     groups: [group('g1', { promises: 2, reviewed: 2 }), group('g2', { promises: 1, reviewed: 1 })], links: { of: [[P, Q], [Q, P]] as [string, string][], checked: 1 }, counts: { ...came, done: 5, of: 5, again: 0 } };
   const at = (more: Partial<Standing> = {}) => asItLanded(stands({ plan: { ...plan!, covers: false }, counts: { ...came, matches: 0, done: 1, of: 4, again: 3 }, subjects: now, groups: [group('g1', { reviewed: 0, waits: true }), group('g2', { promises: 0 })], ...more }));
   const shows = (more: Partial<Standing> = {}) => { const r = progressOf(at(more), key, { needed: false, gone: false, summary: false })!; return [r.state, r.done, r.of, r.again, r.promises.matches, r.groups!.map(g => [g.n, g.reviewed, g.promises, g.waits]), r.lines, r.links, r.journey.state]; };
-  assert.deepEqual(shows({ landing }), ['done', 5, 5, 0, 2, [[1, 2, 2, undefined], [2, 1, 1, undefined]], { done: 2, of: 2, open: [{ line: 'A2', key: 'subject/wk_1//w/A2', state: 'differs' }] }, { done: 1, of: 2 }, 'matches']);
+  assert.deepEqual(shows({ rests: true, landing }), ['done', 5, 5, 0, 2, [[1, 2, 2, undefined], [2, 1, 1, undefined]], { done: 2, of: 2, open: [{ line: 'A2', key: 'subject/wk_1//w/A2', state: 'differs' }] }, { done: 1, of: 2 }, 'matches']);
   assert.deepEqual(shows(), ['owed', 1, 4, 3, 0, [[1, 0, 5, true]], { done: 1, of: 1, open: [] }, undefined, 'again'], 'a group whose promises all landed is over');
   const rows = (more: Partial<Standing> = {}) => at(more).subjects.slice(0, 2).map(s => factsOf(s).review);
-  assert.deepEqual([rows({ landing }), rows()], [['matches', 'words'], ['code', 'words']], 'a row never says an old result of words that are others now');
+  assert.deepEqual([rows({ rests: true, landing }), rows()], [['matches', 'words'], ['code', 'words']], 'a row never says an old result of words that are others now');
   // Landed before its review was whole: what had its result by then, and nothing is asked for.
   const part = { ...landing, subjects: [...landing.subjects.slice(0, 1), ...landing.subjects.slice(1).map(s => ({ ...s, state: 'never' as const, current: false, reviews: [] }))], counts: { ...came, matches: 1, done: 1, of: 5, again: 0 } };
-  assert.deepEqual(shows({ landing: part }).slice(0, 5), ['owed', 1, 5, 0, 1]);
+  assert.deepEqual(shows({ rests: true, landing: part }).slice(0, 5), ['owed', 1, 5, 0, 1]);
 });
 test('groups, the agreed lines that still say something, the links and the journey', () => {
   const said = progress({ plan, links: { of: [[P, Q]], checked: 0 },

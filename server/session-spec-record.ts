@@ -173,24 +173,27 @@ export function progressOf(now: Standing, key: Key, o: { needed: boolean; gone: 
   if (!plan && !o.needed) return;
   const kept = o.gone && !st.landing ? st.mark?.counts ?? st.completed?.counts : undefined, finished = !!kept && (!!st.completed || !!st.mark);
   const { open: _, stale: _s, done: _d, of: _o, again: _a, ...came } = { ...counts, ...kept };
+  // At rest with nothing on record of what it landed with: no count of what came after stands in for it.
+  const uncounted = !!st.rests && !st.landing;
   const lines = st.subjects.filter(s => s.kind === 'line'), journey = st.subjects.find(s => s.kind === 'journey'), whole = !!counts.of && counts.done === counts.of && plan?.covers !== false;
   // With nothing left to compare with, what its newest counting review said is what stands.
   const verdict = (s: SubjectStanding) => { const last = finished ? s.reviews.find(r => r.counts) : undefined; return last ? LINE[last.verdict] : looked(s); };
   const person = (r: Standing['groups'][number]['reviewers'][number]) => ({ name: r.name, state: r.ended ? 'ended' as const : r.working ? 'running' as const : 'between' as const });
   const one = st.groups.length === 1 ? st.groups[0]!.reviewers.at(-1) : undefined, newest = st.subjects.flatMap(s => s.reviews.filter(r => r.counts)).reduce<ReviewStanding | undefined>((a, b) => (!a || b.seq > a.seq ? b : a), undefined);
+  const open: SpecReviewProgress['lines']['open'] = lines.flatMap(s => { const state = verdict(s); return state === 'matches' || (state === 'differs' && s.settledSince) ? [] : [{ line: s.subject, key: subjectKey(key, st, s.subject), state }]; });
+  const shown = { ...(one ? { reviewer: person(one) } : {}), journey: { state: journey ? verdict(journey) : 'never' as const, ...(journey?.reviews.length ? { key: subjectKey(key, st, JOURNEY) } : {}) },
+    ...(st.newer ? { newer: true as const } : {}), ...(o.summary ? { summary: true as const } : {}), ...(newest ? { at: newest.at } : {}) };
+  if (uncounted) return { ...shown, state: 'uncounted', ...(st.completed ? { once: true as const } : {}), done: 0, of: 0, promises: { matches: 0, differs: 0, unchecked: 0 }, again: 0, lines: { done: 0, of: 0, open: open.filter(l => l.state !== 'never' && l.state !== 'again') } };
   return {
-    state: finished || whole ? 'done' : st.groups.some(g => g.reviewers.some(r => r.working)) ? 'running' : 'owed', ...(begun || plan ? { begun: true as const } : {}), ...(st.completed ? { once: true as const } : {}),
+    ...shown, state: finished || whole ? 'done' : st.groups.some(g => g.reviewers.some(r => r.working)) ? 'running' : 'owed', ...(begun || plan ? { begun: true as const } : {}), ...(st.completed ? { once: true as const } : {}),
     done: finished ? counts.of : counts.done, of: counts.of,
     promises: came,
     again: finished ? 0 : counts.again,
     ...(st.groups.length > 1 ? { groups: groupsLeft(st).map(g => ({ n: Number(/\d+/.exec(g.g)?.[0] ?? 0), promises: g.promises, reviewed: g.reviewed, reviewers: g.reviewers.map(person), ...(g.waits && !o.gone ? { waits: true as const } : {}), ...(g.area ? { area: g.area } : {}), ...(g.tooLarge ? { tooLarge: g.tooLarge } : {}) })) } : {}),
-    ...(one ? { reviewer: person(one) } : {}),
     lines: { done: lines.filter(s => s.current || (finished && s.reviews.some(r => r.counts))).length, of: lines.length,
       // One whose every difference is settled has nothing left to show here.
-      open: lines.flatMap(s => { const state = verdict(s); return state === 'matches' || (state === 'differs' && s.settledSince) ? [] : [{ line: s.subject, key: subjectKey(key, st, s.subject), state }]; }) },
+      open },
     ...(st.links.of.length ? { links: { done: st.links.checked, of: st.links.of.length } } : {}),
-    journey: { state: journey ? verdict(journey) : 'never', ...(journey?.reviews.length ? { key: subjectKey(key, st, JOURNEY) } : {}) },
-    ...(st.newer ? { newer: true as const } : {}), ...(o.summary ? { summary: true as const } : {}), ...(newest ? { at: newest.at } : {}),
   };
 }
 

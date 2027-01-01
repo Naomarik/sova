@@ -460,8 +460,10 @@ export interface Standing {
   draft: string;
   /** The last seq it was made from. */
   upto: number;
-  /** While landed work rests, which is as long as the done mark asks for nothing of it: what was reviewed and landed, in place
-   * of what is there now. That list, those promises and the results they had then. */
+  /** It landed from here, and the done mark asks for nothing of it. */
+  rests?: true;
+  /** While it rests, what was reviewed and landed, in place of what is there now: that list, those promises and the results they
+   * had then. Absent while it rests: that isn't on record, so nothing is counted. */
   landing?: { subjects: SubjectStanding[]; groups: GroupStanding[]; links: Standing["links"]; counts: Standing["counts"] };
   /** Whether the done mark asks for this work's review now. What is `missing` is said either way, and only then waited for. */
   needed: boolean;

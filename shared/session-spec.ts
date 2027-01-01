@@ -332,7 +332,7 @@ export interface SpecSummaryPart { read: 'ok'; part: 'summary'; revision?: strin
 type SpecReviewer = { name: string; state: 'running' | 'between' | 'ended' }; // between: it is there, and has no turn running
 /** SpecWork.review: the end check. Absent: this work needs none and has none. */
 export interface SpecReviewProgress {
-  state: 'owed' | 'running' | 'done' | 'older' | 'unreadable'; // as it stands now, so it can go back. older: a report from before the record, and nothing else
+  state: 'owed' | 'running' | 'done' | 'uncounted' | 'older' | 'unreadable'; // as it stands now, so it can go back. uncounted: it landed, and what its review had come to by then isn't on record: no number here is one. older: a report from before the record, and nothing else
   begun?: true; // owed: something is on record
   done: number; // promises, agreed lines and the journey: the bar, the step and the sentence
   of: number;

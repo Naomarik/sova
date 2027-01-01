@@ -235,7 +235,7 @@ const stepOf = (key: StepKey, name: string, done: boolean, fact?: string | false
 const listSaid = (agreed: SpecWork["agreed"]) => (agreed.state === "ok" ? dots(!!agreed.lines && lines(agreed.lines), !!agreed.replaced && `${agreed.replaced} replaced`) : UNREAD);
 const reportSaid = (r: SpecReviewProgress) => (r.report?.state === "present" ? "Report written" : r.report?.state === "unreadable" ? (r.report.tooLong ? "Report written" : UNREAD) : "Report not kept");
 const checkSaid = (r: SpecReviewProgress | undefined): string =>
-  r?.state === "unreadable" ? UNREAD : r?.state === "older" ? reportSaid(r) : r?.state === "done" ? verdictCounts(r.promises) || "Reviewed" : r && begun(r) ? dots(reviewedOf(r), again(r)) : r ? NONE_YET : "Not kept";
+  r?.state === "unreadable" ? UNREAD : r?.state === "older" ? reportSaid(r) : r?.state === "done" ? verdictCounts(r.promises) || "Reviewed" : r?.state === "uncounted" ? "" : r && begun(r) ? dots(reviewedOf(r), again(r)) : r ? NONE_YET : "Not kept";
 
 /** What the main steps go by. An earlier work has it too, from what is on record of it. */
 type StepWork = Pick<SpecWork, "agreed" | "was" | "firstWording" | "promisesUnread" | "division" | "reports" | "reportsNotKept" | "reportsUnread" | "review" | "results" | "landed">;
@@ -341,7 +341,8 @@ const subjectSaid = { ...verdictLabel, never: "Not reviewed yet", again: "To rev
 export interface CheckLine { key: string; text: string; part: "results" | "group" | "lines" | "line" | "links" | "journey"; /** A group's own number, or the agreed line's. */ of?: string; /** Its reviews can be opened. */ subject?: string }
 /** What the opened section says, a line each, in its order. */
 export function checkLines(r: SpecReviewProgress): CheckLine[] {
-  if (!begun(r)) return [];
+  // Uncounted: what on record can be opened, a line each, and nothing counted.
+  if (!begun(r) && (r.state !== "uncounted" || !r.at)) return [];
   const out: CheckLine[] = [], { promises: p } = r;
   const results = dots(verdictCounts(p).replaceAll(", ", " · "), again(r));
   if (results) out.push({ key: "results", part: "results", text: results });

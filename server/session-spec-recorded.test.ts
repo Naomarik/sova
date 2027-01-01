@@ -369,6 +369,16 @@ test('with the draft gone the end check says of each agreed line and the journey
   it.s.removes();
   assert.deepEqual(await says(), before);
 });
+test('a row whose worktree is gone says that it was reviewed, and one nobody reviewed for the mark says nothing of it', async () => {
+  const it = await begun(), state = async (promise: string) => { const { review, reviewed } = await it.row(promise); return [review, reviewed]; };
+  await it.ann.reviews(TOTAL);
+  await it.chat.report(await it.chat.begin(TAX, { draft: it.s.draft }));
+  await saveSnapshot(it.chat.who, 'turn-end');
+  assert.deepEqual([await state(TOTAL), await state(TAX)], [['matches', undefined], ['never', undefined]]);
+  rmSync(it.s.root, { recursive: true });
+  const gone = [await state(TOTAL), await state(TAX)];
+  assert.deepEqual(gone.map(x => x[1]), [true, undefined], JSON.stringify(gone));
+});
 
 test('the agreed list alone gone or emptied: the end check says what it said, marked or not, and a promise reworded since is still seen', async () => {
   const it = await begun(), list = join(it.s.dir, 'agreed.md'), text = readFileSync(list, 'utf8');

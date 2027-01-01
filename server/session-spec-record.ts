@@ -56,8 +56,8 @@ export function openOf(st: Pick<Standing, 'findings'>, subject: SubjectStanding 
     ...(least && least.round > 1 ? { round: least.round } : {}), ...(least?.worker ? { worker: least.worker } : {}),
   };
 }
-export const factsOf = (s: SubjectStanding | undefined): Pick<SpecDraftStatus, 'review' | 'settled'> =>
-  ({ review: s?.state ?? 'never', ...(s?.settledSince ? { settled: true as const } : {}) });
+export const factsOf = (s: SubjectStanding | undefined): Pick<SpecDraftStatus, 'review' | 'reviewed' | 'settled'> =>
+  ({ review: s?.state ?? 'never', ...(s?.state === 'never' && s.reviews.some(r => r.counts) ? { reviewed: true as const } : {}), ...(s?.settledSince ? { settled: true as const } : {}) });
 
 // ---------------------------------------------------------------- the list of differences
 interface Placed { entry: SpecDifferenceEntry; text: SpecDifferenceText }

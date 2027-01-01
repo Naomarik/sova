@@ -889,8 +889,8 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
         // The record speaks for the draft. A review from before it does only where none of the record's counts, and gives a
         // state only where the done mark needs no review, or was given before there was a record.
         const stands = !spoken && (!at?.work.needed || (at.marked && !st));
-        d.review = record?.unread ? 'review-unreadable' : spoken ? factsOf(subject).review : stands ? olderState(answer) : 'never';
-        if (spoken && factsOf(subject).settled) d.settled = true;
+        if (!record?.unread && spoken) Object.assign(d, factsOf(subject));
+        else d.review = record?.unread ? 'review-unreadable' : stands ? olderState(answer) : 'never';
         const owed: Owed = at?.owed ?? (() => false), open = st ? openOf(st, subject, lists ?? [], { owed, landed: !!at?.landed }) : undefined;
         if (open) d.open = open;
         if (st && subject) for (const id of subject.open) {

@@ -21,6 +21,7 @@ export interface SpecDraftStatus {
   nobody?: true; // it is on record that nobody can take it
   // From the work's record, or from the reviews of before there was one
   review?: SpecReviewState;
+  reviewed?: true; // review never, though one that counts is on record: its worktree is gone, or it couldn't be checked at an earlier commit
   settled?: true; // review differs: everything it found is settled since
   open?: SpecOpen;
   results?: SpecResultSaid[]; // those the division's line names first

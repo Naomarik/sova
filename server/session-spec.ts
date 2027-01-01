@@ -722,7 +722,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
   const actorOf = (by: LineBy): string | undefined => by.session === session ? isWorker ? 'Worker' : 'Chat'
     : labels.get(by.session ?? '') ?? (isWorker ? undefined : by.role === 'chat' ? 'Another chat' : by.name ?? 'Worker');
   const results = works.flatMap(w => w.record?.st?.results ?? []);
-  ownReports(works, [...branchWorkers(own.branch).map(w => workerOf(session, w.id)), ...results.map(x => recordedBy(x.by))], new Map(results.flatMap(x => x.by.name ? [[recordedBy(x.by), x.by.name] as const] : [])));
+  ownReports(works, [...branchWorkers(own.branch).map(w => workerOf(session, w.id)), ...results.map(x => recordedBy(x.by))], new Map(results.flatMap(x => x.by.name ? [[recordedBy(x.by), x.by.name] as const] : [])), recordedBy);
   const callRows = new Map(own.branch.flatMap(h => h.kind === 'assistant' && h.id ? h.blocks.flatMap((b, i) => b.type === 'toolCall' ? [[b.id, `${h.id}:${i}`] as const] : []) : []));
   const here = new Set(own.branch.flatMap(h => h.id ? [h.id] : []));
   const callOf = (by: LineBy): SpecJump | undefined => {

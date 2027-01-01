@@ -618,6 +618,20 @@ test('a draft.json gone, emptied, cut short or unreadable: the block says so and
     try { assert.deepEqual([await own(), (await it.work()).earlier?.map(e => e.made)], [NOTHING, [before.made]]); } finally { rmSync(file, { force: true }); writeFileSync(file, later); }
   }
 });
+test('two builders of one name, given one report by a folder and draft used again: it is hers who recorded in this work, once; before that it goes by its file', async () => {
+  const it = await begun(), report = join(it.s.dir, 'reports/Ann.md'), dir = (worker: string) => agreedStateFile(scratchAgentDir, workerKeyOf(it.id, worker));
+  it.s.put(report, `# Report: Ann\n\n## ${TOTAL} \u2014 Total\nDone.\n`);
+  // The earlier work's Ann started first.
+  for (const id of ['ag_1', 'ag_5']) {
+    it.entries.push({ type: 'custom', customType: 'subagents-worker-manifest', data: { v: 1, kind: 'worker-manifest', workerId: id, backend: 'pi', at: 1, name: 'Ann', status: 'waiting' } });
+    mkdirSync(dirname(dir(id)), { recursive: true });
+    writeFileSync(dir(id), JSON.stringify({ v: 1, roots: [it.s.root], worker: { name: 'Ann', writes: true }, drafts: { [it.s.draft]: { promises: {}, report } } }));
+  }
+  const team = async () => (await it.work()).team?.map(t => [t.name, !!t.report, t.promises, t.met]);
+  assert.deepEqual(await team(), [['Ann', true, 1, undefined]]);
+  await it.add({ kind: 'result', root: it.s.root, items: [{ promise: TOTAL, said: 'met' }] }, { role: 'worker', session: `${it.id}-later`, chat: it.id, name: 'Ann', worker: 'ag_5' });
+  assert.deepEqual(await team(), [['Ann', true, 1, 1]]);
+});
 test('later work on a promise with a difference from earlier work: the row still says it, and the difference, its steps and how far it is stay the first work\u2019s', async () => {
   const it = await begun(), [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string];
   await it.ann.all();

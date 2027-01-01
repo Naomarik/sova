@@ -11,7 +11,7 @@ import { specFile, validPromise } from './spec-comparison';
 import type { DraftRow } from './spec-draft-rows';
 import type { WorkCopy } from './spec-kept';
 import { agentRoot } from './state-root';
-import type { LedgerUnread, Standing } from '../shared/spec-ledger';
+import type { LineBy, LedgerUnread, Standing } from '../shared/spec-ledger';
 import type { HEntry } from '../shared/harness';
 import { reportSections, type ReportSection } from '../shared/spec-report';
 import type { SpecAgreed, SpecAgreedBlock, SpecBeside, SpecEarlier, SpecFirst, SpecReport, SpecUnread, SpecWas, SpecWork } from '../shared/session-spec';
@@ -141,17 +141,24 @@ export function readReport(text: string): Told {
 /** One worker, whichever chat started it. */
 export const workerOf = (chat: string, worker: string): string => workerKeyOf(sessionDirKey(chat, ''), worker);
 /** Names each report by the worker Sova gave that very file to, as it saved it at that worker's start. What the report calls
- * itself is never read: one with no such path goes by its file. `results`: the names they recorded under. */
-export function ownReports(works: readonly WorkFacts[], workers: Iterable<string>, results: ReadonlyMap<string, string>): void {
+ * itself is never read: one with no such path goes by its file. Given to several, as a folder and a name used again can have
+ * it, it is the one's who recorded a result in this very work; with none or several of those nobody can say, and it goes by
+ * its file too. `results`: the names they recorded under. */
+export function ownReports(works: readonly WorkFacts[], workers: Iterable<string>, results: ReadonlyMap<string, string>, recordedBy: (by: LineBy) => string): void {
   const states = [...new Set(workers)].flatMap(worker => { const state = readAgreedState(agreedStateFile(agentRoot(), worker)); return state ? [{ worker, state }] : []; });
   for (const work of works) {
     work.owners = new Map();
+    const here = new Set(work.record?.st?.results.map(r => recordedBy(r.by))), holders = new Map<SpecWork['reports'][number], { worker: string; name?: string }[]>();
     for (const { worker, state } of states) {
       const given = state.drafts[work.draft]?.report, file = given && canonical(dirname(given)) === canonical(join(draftPath(work.root, work.draft), REPORTS_DIR)) ? basename(given) : undefined;
       const report = file && work.wire.reports.find(r => work.files.get(r.key) === file);
-      if (!report) continue;
-      work.owners.set(report.key, worker);
-      report.name = results.get(worker) ?? state.worker?.name ?? report.name;
+      if (report) holders.set(report, [...holders.get(report) ?? [], { worker, name: state.worker?.name }]);
+    }
+    for (const [report, all] of holders) {
+      const [owner, other] = all.length > 1 ? all.filter(h => here.has(h.worker)) : all;
+      if (!owner || other) continue;
+      work.owners.set(report.key, owner.worker);
+      report.name = results.get(owner.worker) ?? owner.name ?? report.name;
     }
   }
 }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { projectKey } from "./merge-queue/store";
-import { OFFICIAL } from "./session-spec-review-jobs.test.helper";
+import { KEPT, OFFICIAL } from "./session-spec-review-jobs.test.helper";
 import { Reviewed, rv } from "./session-spec-review-work.test.helper";
 import { call, git, LiveChat, realPath, says, Tab, type Target, text, until } from "./session-spec-run.test.helper";
 
@@ -103,12 +103,19 @@ export async function oldChat(t: Target, restart: () => Promise<void>) {
   const last = { dots: "A● P● B● C● M● L●", sentence: OFFICIAL, needs: none, rows: { horn: "Landed", meal: "Landed" } };
   await building.shows(tab, "landed here", last);
   await landed.shows(tab, "the old one that landed, at the end", { ...first, needs: none });
+  // Its folder is cleaned up, and only then the user changes an answer on its card: nobody can tell which work that is, and the answer counts all the same.
+  landed.remove();
+  await landed.shows(tab, "the old one that landed, its worktree gone", { ...first, needs: none, chip: "Landed · cleaned up", sentence: `${OFFICIAL}${KEPT}` });
+  await chat.say("al_1: 1b after all.", [{ call: "align", args: { doc: "al_1", ops: [{ op: "status", to: "open" }, { op: "reopen", q: "q1" }, building.decide("q1", "change")] } }, says("Noted, the route too.")]);
+  // An answer given after the landing puts the two optional steps behind it.
+  const late = { ...first, dots: "A● P● B● C● M● L● (D● F●)", needs: none, chip: "Landed · cleaned up", sentence: `${OFFICIAL}${KEPT}`, entries: { ...first.entries, "The route": `Answered: ${CHANGE} · ${UNKNOWN}` } };
+  await landed.shows(tab, "answered once its draft was gone", late);
   await tab.close();
   await new Promise((r) => setTimeout(r, 4_000));
   await restart();
   const again = await Tab.open(t, chatAt);
   await building.shows(again, "landed here, opened again", last);
-  await landed.shows(again, "the old one that landed, opened again", { ...first, needs: none });
+  await landed.shows(again, "the old one that landed, opened again", late);
   await marked.shows(again, "the old one that was marked, opened again", { dots: second.dots, needs: none, entries: answered.entries, ...CHECKED });
   await again.close();
 }

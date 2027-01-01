@@ -39,7 +39,7 @@ export const OPS_OF: Record<ReviewWho, readonly ReviewOpName[]> = {
 const FINISH = "Finish each affected promise before landing: begin per §id (its draft too), compare its words with what was built, then report. An edit to either asks for a new begin and report. Update only approved changes and differences shown on the card. Words already out of date: ask before rewriting. Short of what was agreed: surface it for decision, never silently weaken the promise. Record an intent for each changed version. Landing notes are still recorded apart.";
 const OTHERS = "In a draft with an agreed list others review the work: record results there, not reviews, unless your brief asks for one. Otherwise:";
 const LEADS: Record<ReviewWho, string> = {
-  chat: `Record and follow the review of a piece of work, promise by promise, in the record Sova keeps of it. Needs Spec on. ${FINISH} Where AGREED.md's check runs, reviewers you start do the reviewing, and a review of your own never counts for the done mark.`,
+  chat: `Record and follow the review of a piece of work, promise by promise, in the record Sova keeps of it. Needs Spec on. Where AGREED.md's check runs, reviewers you start do the reviewing, and a review of your own never counts for the done mark. ${FINISH}`,
   "review-coordinator": "Run the review of finished work: settle its groups, follow how far it is, and hand on what a reviewer left. You review nothing yourself.",
   reviewer: "Review finished work: take what Sova gives you, then begin and report for each part of it, one at a time. Nothing else counts as your review.",
   coordinator: `Record a promise nobody can take, and your own part of the review record. Needs Spec on. ${OTHERS} ${FINISH}`,

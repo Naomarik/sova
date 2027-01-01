@@ -115,9 +115,9 @@ one is never changed.
 |---|---|---|---|
 | This chat | Claude Code `claude-opus-5-6` (Opus 5.6) · medium | `openai-codex/gpt-6.2-sol` (GPT-6.2 Sol) · medium | `ollama-cloud/deepseek-v4.1-flash` (DeepSeek V4.1 Flash) · high |
 | Planning | Claude Code `claude-fable-5-2` · high where your Claude plan includes it, else `claude-opus-5-6` · high | pi `openai-codex/gpt-6.2-sol` · xhigh | pi `ollama-cloud/deepseek-v4.1-flash` · max |
-| Investigation | Claude Code `claude-opus-5-6` · medium | the same Sol · low | the same Flash · low |
+| Investigation | Claude Code `claude-opus-5-6` · medium | the same Sol · low | the same Flash · high |
 | Routine | Claude Code `claude-opus-5-6` · medium | the same Sol · medium | the same Flash · high |
-| Complex | Claude Code `claude-opus-5-6` · high | the same Sol · high | the same Flash · high |
+| Complex | Claude Code `claude-opus-5-6` · high | the same Sol · high | the same Flash · max |
 | Teams | coordinator Claude Code `claude-opus-5-6` · medium, monitor Claude Code `claude-haiku-5-5` · medium | none chosen: both run on the chat's own model | coordinator the same Flash · high, monitor the same Flash · low |
 
 No route has a fallback, except that every Fable route in the Claude profile falls back to Claude Code

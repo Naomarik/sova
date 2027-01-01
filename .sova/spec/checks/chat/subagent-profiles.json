@@ -1,10 +1,10 @@
 {
   "§chat.subagent-profiles/builtins": {
     "by": "the user (Land)",
-    "at": "2026-12-23T08:19:13.238Z",
-    "commit": "10390517ab75e15e30d9b5814046ada80da2e8c2",
-    "recordSha": "6575a5c7245ed7056b2715231f521783315a7f971b4ea2dbbbf6e89ff61f7757",
-    "wordsSha256": "2d7ace0655cb73d0d83caafb7482593429966eea5c6700bf3f66ef180adb5f3c",
+    "at": "2027-01-01T20:41:09.278Z",
+    "commit": "3adf99fda6a7237b849a8ad54bc1a93fe64ac7f1",
+    "recordSha": "3b82284f69cb0cfb8ad70c274028bad50b2ff2e730fc8cd0f63d012023bd70d1",
+    "wordsSha256": "3a8fb50f02599ad73e55404be9a5ce522436568e4a4475a451b88b65ae14474e",
     "files": [
       {
         "path": "pi-config/extensions/claude-code/accounts.ts",
@@ -19,7 +19,7 @@
       {
         "path": "pi-config/extensions/subagents/builtin-profiles.ts",
         "state": "present",
-        "sha256": "66094a2a29ba71ac9d6bdcfc3cab9863a16b718c50663508bd9ad8fe0997a64c"
+        "sha256": "68b72c72f0bb132a9f46f95141a0295d09ad27263a4fe922f135cedb46827781"
       },
       {
         "path": "pi-config/extensions/subagents/subagent-profiles.test.ts",
@@ -72,7 +72,7 @@
         "sha256": "a3dab4c6b5b3e0a9a54cabf05870d2b79eeb232e9eb1fc61390826aab5b6470a"
       }
     ],
-    "note": "Read at 3a3c8c544: builtinSessionProfile (server/profile-sources.ts) sets no mode, tool change, power or mark. Only that sentence changed; the rest of the promise was not reviewed again. Reading only."
+    "note": "Compared every DeepSeek cell with the output of builtinHelpers(\"deepseek\") and BUILTIN_CHAT_MODELS in the uncommitted working tree: chat high, Planning max, Investigation high, Routine high, Complex max, coordinator high, monitor low, all pi ollama-cloud/deepseek-v4.1-flash. Paragraph below the table, read against builtin-profiles.ts and profile-sources.ts for DeepSeek: no fallback, monitor 60% context, every 10 minutes, pause at 90%, 5-minute margin, retire timeout 10 minutes, no spec writer, reviewer or alignment override, no mode, add-ons or tool change, id deepseek. No tests run; the Claude and OpenAI columns and the bullets were not re-verified."
   },
   "§chat.subagent-profiles/edited-builtin": {
     "by": "the user (Land)",

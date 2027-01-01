@@ -26,8 +26,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-21T22:23Z",
-      "source": "pi-session:978bf4b7-787c-4189-ba10-d9dde027d37f#72d2a84a"
+      "at": "2026-12-29T08:15Z",
+      "source": "pi-session:78d1df0c-b097-41e2-989e-be51bb5ab7c7#40571f53"
     },
     "decisions": [
       {
@@ -74,6 +74,31 @@
         "recommendation": "Pickers and Sova's fallbacks",
         "rationale": "It is the smallest change and follows the rules already agreed. You can run Opus 5.6 on real work first, then move the Claude profile and playbooks in one small follow-up once the effort levels feel right.",
         "supersedes": "dec_e0e48077-ed70-4e70-bbd0-c8d4a43fa6c8",
+        "recordedBy": "spec-writer"
+      },
+      {
+        "id": "dec_3865c34d-edc2-42aa-b74b-75f385d3ec80",
+        "ask": "Should complex work go to max in Sova's built-in DeepSeek profile, in your own Deepseek profile, or in both?",
+        "chosenOption": "Both",
+        "recommendation": "Both",
+        "rationale": "The request names the built-in profile, but only a change to the saved one reaches the user's own chats.",
+        "recommendedBy": "claude-opus-5-6",
+        "basis": "accepted-recommendation",
+        "by": "user",
+        "recordedBy": "agent",
+        "at": "2026-12-29T08:14:48.342Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Both"
+      },
+      {
+        "id": "dec_67a10e0b-9fac-4e3f-9449-0010d1b247f5",
+        "at": "2026-12-29T08:15:47.073Z",
+        "statement": "In the DeepSeek profile Investigation runs at high effort; Complex runs at max",
+        "basis": "stated",
+        "by": "user",
+        "recommendation": "Investigation stays at low",
+        "recommendedBy": "claude-opus-5-6",
+        "rationale": "Investigation covers quick, focused lookups; any that feed a design already run as Planning at max.",
         "recordedBy": "spec-writer"
       }
     ]

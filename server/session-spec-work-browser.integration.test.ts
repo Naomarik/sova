@@ -733,6 +733,17 @@ test("work without a list has its head, its counts and its promises, and nothing
   await h.close(o);
 });
 
+test("the chat's own note on its mark shows once: in End check where there is one, else under the line that says why there is none", async () => {
+  const o = await show("review-off-marked"), NOTE = "Not checked: the phone layout", times = async () => (await seen(spec(o.page))).split(NOTE).length - 1;
+  assert.match(await seen(spec(o.page)), /End review is off in Settings, so no review is needed\. Not checked: the phone layout/);
+  assert.equal(await times(), 1);
+  o.say(STATES.marked);
+  await h.refresh(o);
+  await until("there is an End check", async () => (await section(o.page, "check").count()) === 1 && (await spec(o.page).locator("[data-mark-note]").count()) === 0);
+  assert.deepEqual(o.errors, []);
+  await h.close(o);
+});
+
 test("in the chat a card of differences is calm and says optional; an ordinary card is as it was", async () => {
   const o = await show("differences");
   await button(o.page, "Review in Chat").click();

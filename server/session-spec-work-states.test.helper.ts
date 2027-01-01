@@ -199,6 +199,7 @@ export const STATES = {
   "align-off-marked": reviewedState(three("settled-changed"), { ...done, differing: inReply(three("settled-changed")), view: { align: "off" } }),
   "align-off-landed": reviewedState(three("settled-changed", "left", "left"), { ...done, landed: main, differing: inReply(three("settled-changed", "left", "left")), view: { align: "off" } }),
   "review-off": { view: view([group(rowsOf(n => worked(n)), [work(team)])], { endReview: "off" }), trees: [inProgress] },
+  "review-off-marked": { view: view([group(rowsOf(n => worked(n)), [work(team)], mark("the phone layout"))], { endReview: "off" }), trees: [ready] },
   landed: reviewedState(three("settled-accepted", "left", "left"), { note: "the phone's own notification sound", landed: main }),
   kept: { view: view([group(rowsOf(() => landed), [work({ ...KEPT, review: progress(), ...settling(card(three("settled-accepted", "settled-changed", "settled-accepted"), "done"), { landed: main }) })], { ...mark(), gone: true, landing: { target: "main", commit: "9c41e07", at: at("18:12") } })]),
     trees: [tree({ exists: false, gone: "merged" })] },

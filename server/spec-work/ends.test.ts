@@ -11,7 +11,8 @@ import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { draftSpecHash } from "../spec-drafts-state";
 import { headingFor, holds } from "./held";
 import { draftNeed } from "../spec-review-needed";
-import { catchUp, prepareMark, recordLanded, saveSnapshot, setSessions, standing } from "./index";
+import { catchUp, endCheckOf, prepareMark, recordLanded, saveSnapshot, setSessions, standing } from "./index";
+import { progressOf } from "../session-spec-record";
 import { review } from "./tool";
 import { store } from "./works";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -490,6 +491,130 @@ test("a difference of landed work mended in a follow-up's draft: owed once, ther
   await later.ben.call({ op: "result", draft, results: [{ id: TOTAL, result: "met", fixes: a }] });
   assert.deepEqual([await need(w), await need(later)], [false, true]);
   assert.deepEqual(await later.owed(), [TOTAL, "journey"]);
+});
+
+/** A work that landed with a difference open, on a promise, from an agreed line or on its area's heading; and a follow-up with a
+ * draft of its own that changes another promise and lists that difference as the spec has it. */
+async function besides(on: "a promise" | "an agreed line" | "a heading", gone = false, o: { elsewhere?: boolean; bare?: boolean } = {}) {
+  const at = on === "a heading" ? "box.total" : "total", w = shop([at], { lines: ["it is in numbers too", "it is quick"] });
+  await w.chat.call({ op: "plan" });
+  await w.ann.call({ op: "take" });
+  const [a] = await w.ann.reviews(on === "a promise" ? pid(at) : "A2", { result: "differs", found: [differs(on === "an agreed line" ? { about: pid(at) } : {})] }) as [string];
+  await w.ann.all();
+  const home = (await w.now()).findings[0]!.home!;
+  assert.equal(home, on === "a heading" ? "\u00a7shop/box" : TOTAL);
+  await recordLanded(w.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: Object.fromEntries(holds(w.s.root, w.s.draft)!.promises.map((p) => [p.id, p.pin!])), open: { [home]: [a] } });
+  if (gone) w.s.removes();
+  const later = shop([at, "fee"], { ...(o.elsewhere ? {} : { root: w.s.root }), ...(o.bare ? { first: false } : {}) }), t = later.s.words.get(at)!, draft = later.s.draft;
+  Object.assign(t, { now: t.was, recWas: { ...t.rec, ...(on === "a heading" ? {} : { openFindings: [a] }) } });
+  later.s.record(at, t.recWas!);
+  if (on === "a heading") for (const spec of [".sova/spec", `${later.s.dir}/base`, `${later.s.dir}/spec`]) {
+    const file = `${spec}/claims/shop/box.json`, rec = JSON.parse(readFileSync(file.startsWith("/") ? file : join(later.s.root, file), "utf8"));
+    later.s.put(file, JSON.stringify({ ...rec, [home]: { ...rec[home], openFindings: [a] } }));
+  }
+  later.s.json();
+  if (o.bare) rmSync(`${later.s.dir}/agreed.md`);
+  const mark = async () => {
+    if (!(await draftNeed(later.s.root, draft))) return "asks nothing";
+    const got = await prepareMark({ root: later.s.root, branch: "b", commit: `c${Math.random()}`, by: later.chat.who, drafts: [draft] });
+    return "id" in got ? "given" : got.missing![0]!.missing.map((m) => m.subject ?? m.why);
+  };
+  /** The mark, the tool's status and the Spec tab's End check, which say one thing. */
+  const says = async () => {
+    const got = await mark(), p = progressOf(await later.now(), (...x) => x.join("/"), { needed: true, gone: false, summary: false })!, status = await later.chat.call({ op: "status", draft });
+    assert.match(status, new RegExp(`Reviewed: ${p.done} of ${p.of} `));
+    assert.equal(/To review again: the journey as a whole/.test(status), p.again === 1);
+    return [got, p.done, p.of, p.again];
+  };
+  return { w, a, later, draft, home, mark, says, give: () => later.chat.call({ op: "sent", draft, differences: [a], to: "ben" }), fix: async () => { later.s.code(at, Math.random()); await later.ben.call({ op: "result", draft, results: [{ id: home, result: "met", fixes: a }] }); } };
+}
+
+test("a landed work's difference mended in a follow-up whose draft doesn't change its promise: the follow-up's journey is owed a review that says what became of it, once, and the first work nothing", async () => {
+  for (const on of ["a promise", "an agreed line", "a heading"] as const) for (const gone of [false, true]) for (const first of [false, true]) {
+    const name = `${on}, ${gone ? "the first draft gone" : "both drafts there"}, ${first ? "mended before the review" : "after it"}`, it = await besides(on, gone), { w, a, later, draft } = it, rested = async () => { const { done, of, again, matches, differs } = endCheckOf(await w.now()).counts; return [done, of, again, matches, differs]; }, was = await rested();
+    await later.chat.call({ op: "plan", draft });
+    if (!first) { await later.ann.all(); assert.deepEqual(await it.says(), ["given", 4, 4, 0], name); }
+    await it.give();
+    if (!first) assert.deepEqual(await it.says(), ["given", 4, 4, 0], `${name}: given out alone it holds nothing`);
+    await it.fix();
+    if (first) { await later.ann.call({ op: "take" }); for (const s of [pid("fee"), "A1", "A2"]) await later.ann.reviews(s); }
+    assert.deepEqual(await it.says(), [["journey"], 3, 4, first ? 0 : 1], name);
+    if (!gone) assert.equal(await draftNeed(w.s.root, w.s.draft), false, `${name}: owed once`);
+    if (!first) await later.chat.call({ op: "again", draft });
+    const given = await later.ann.call({ op: "take" });
+    assert.ok(given.includes(a) && given.includes("Built: Words only."), name);
+    await assert.rejects(later.ann.reviews("journey"), /was fixed: say whether it is settled, still there, or was found by mistake/, name);
+    await later.ann.reviews("journey", { settled: [a] });
+    assert.deepEqual([await w.state(a), await rested()], ["settled-before", was], `${name}: the first work's reviews stay as they landed`);
+    await later.chat.call({ op: "write_open", draft });
+    assert.deepEqual(holds(later.s.root, draft)!.open.get(it.home) ?? [], [], `${name}: this draft carries what settled it`);
+    assert.deepEqual(await it.says(), ["given", 4, 4, 0], `${name}: reviewed, it asks for nothing more`);
+    await recordLanded(later.s.work, { root: later.s.root, run: "r2", target: "main", commit: "d", pins: Object.fromEntries(holds(later.s.root, draft)!.promises.map((p) => [p.id, p.pin!])), open: {} });
+    assert.equal(await it.mark(), "asks nothing", `${name}: landed, it rests`);
+    later.s.removes();
+    assert.deepEqual(await reads(w, a), ["settled-before", false, undefined], `${name}: for good`);
+  }
+});
+
+test("that fix looked at and still there: the follow-up is marked done with it open, and a new fix is owed its look again", async () => {
+  const it = await besides("a promise"), { w, a, later, draft } = it;
+  await later.chat.call({ op: "plan", draft });
+  await later.ann.all();
+  await it.give(); await it.fix();
+  await later.ann.call({ op: "take" });
+  await later.ann.reviews("journey", { result: "differs", still: [a] });
+  assert.deepEqual([await w.state(a), (await w.now()).findings.find((f) => f.id === a)!.round], ["still", 2]);
+  await later.chat.call({ op: "write_open", draft });
+  assert.deepEqual([holds(later.s.root, draft)!.open.get(TOTAL), await it.says()], [[a], ["given", 4, 4, 0]]);
+  await it.give(); await it.fix();
+  assert.deepEqual(await it.says(), [["journey"], 3, 4, 1]);
+  await later.ann.call({ op: "take" });
+  await later.ann.reviews("journey", { settled: [a] });
+  await later.chat.call({ op: "write_open", draft });
+  assert.deepEqual([await w.state(a), await it.says()], ["settled-before", ["given", 4, 4, 0]]);
+});
+
+test("the same in a follow-up in another folder: owed there, and settled for the first work too", async () => {
+  const it = await besides("a promise", false, { elsewhere: true }), { w, a, later, draft } = it;
+  assert.notEqual(later.s.root, w.s.root);
+  await later.chat.call({ op: "plan", draft });
+  await later.ann.all();
+  await it.give(); await it.fix();
+  assert.deepEqual(await it.says(), [["journey"], 3, 4, 1]);
+  assert.equal(await draftNeed(w.s.root, w.s.draft), false);
+  await later.ann.call({ op: "take" });
+  await later.ann.reviews("journey", { settled: [a] });
+  await later.chat.call({ op: "write_open", draft });
+  assert.deepEqual([await w.state(a), await it.says()], ["settled-before", ["given", 4, 4, 0]]);
+});
+
+test("that fix looked at in the work the difference was found in: it counts for the follow-up too, settled or still there", async () => {
+  for (const still of [false, true]) {
+    const it = await besides("a promise"), { w, a, later, draft } = it;
+    await later.chat.call({ op: "plan", draft });
+    await later.ann.all();
+    await it.give(); await it.fix();
+    assert.deepEqual(await it.mark(), ["journey"]);
+    await w.chat.call({ op: "again", draft: w.s.draft });
+    await w.ann.call({ op: "take" });
+    await w.ann.reviews(TOTAL, still ? { result: "differs", still: [a] } : { settled: [a] });
+    assert.equal(await w.state(a), still ? "still" : "settled-before");
+    await later.chat.call({ op: "write_open", draft });
+    assert.deepEqual(await it.says(), ["given", 4, 4, 0]);
+  }
+});
+
+test("a follow-up that never had an agreed list is marked done with no check, this fix in it or not; a reviewer it gets all the same is shown it", async () => {
+  const it = await besides("a promise", false, { bare: true }), { w, a, later, draft } = it;
+  await later.chat.call({ op: "plan", draft });
+  await it.give(); await it.fix();
+  assert.deepEqual([await it.mark(), await w.state(a)], ["asks nothing", "changed"]);
+  assert.match(await later.chat.call({ op: "status", draft }), /The done mark waits for no review of this work now\.$/);
+  await later.ann.call({ op: "take" });
+  await later.ann.reviews(pid("fee"));
+  assert.ok((await later.ann.call({ op: "take" })).includes(a));
+  await later.ann.reviews("journey", { settled: [a] });
+  assert.equal(await w.state(a), "settled-before");
 });
 
 test("accepted after its work landed, the decision written into that same draft: settled while the draft is there, open again once it is thrown away, and for good once it landed again", async () => {

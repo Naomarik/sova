@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { AlignDocument, AlignQuestion } from "../../pi-config/extensions/mode/align.ts";
 import type { AnswerItem, LedgerCaller, LedgerLine, Standing } from "../../shared/spec-ledger";
-import { putCard, setSessions, standing } from "./index";
+import { holds } from "./held";
+import { putCard, recordLanded, setSessions, standing } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -250,6 +251,26 @@ test("one chat with a draft of the same name in two projects: the card is about 
   assert.equal("work" in next && next.work, f.work, JSON.stringify(next));
 });
 
+test("the card of a landed work gives a change, made in a follow-up whose draft leaves that promise alone: the follow-up's journey is owed the look at it, and the card's work has how it ended", async () => {
+  const w = await card(), a = w.ids[0]!;
+  await w.chat.call({ op: "write_open" });
+  await recordLanded(w.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: Object.fromEntries(holds(w.s.root, w.s.draft)!.promises.map((p) => [p.id, p.pin!])), open: { [TOTAL]: [a] } });
+  const s = new Shop(["total", "fee"], { root: w.s.root, draft: `${w.s.draft}-next` }), t = s.words.get("total")!, draft = s.draft;
+  shops.push(s);
+  Object.assign(t, { now: t.was, rec: { ...t.rec, openFindings: [a] }, recWas: { ...t.rec, openFindings: [a] } });
+  s.writes(); s.json();
+  const rita = new Hands({ ...s.seat(`${w.id}-r2`), chat: w.id }, review), owed = async () => ((await standing({ root: s.root, draft }, { needed: true })) as Standing).missing.map((m) => m.subject);
+  await w.chat.call({ op: "plan", draft });
+  await rita.all();
+  await w.put(answers("change")); await w.put(release); await w.put(sends());
+  assert.deepEqual([await w.state(), await owed()], ["changing 1", []]);
+  await new Hands({ ...s.worker(`${w.id}-ann`, { name: "Ann" }), chat: w.id }, review).call({ op: "result", draft, results: [{ id: TOTAL, result: "met", fixes: a }] });
+  assert.deepEqual([await w.state(), await owed()], ["changed 1", ["journey"]]);
+  await rita.call({ op: "take" });
+  await rita.reviews("journey", { settled: [a] });
+  await w.chat.call({ op: "write_open", draft });
+  assert.deepEqual([await w.state(), await owed()], ["settled-changed 1", []]);
+});
 test("a card from before differences were recorded takes its answers, also where its draft is gone or two projects have one of that name", async () => {
   const w = await card({}), b = new Shop(["ship"], { draft: w.s.draft }), g = new Shop(["total"], { draft: `${w.s.draft}-gone` });
   shops.push(b, g);

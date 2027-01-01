@@ -103,7 +103,8 @@ export async function ensureWork(root: string, draft: string): Promise<{ work: W
 
 /** The differences a call names, and which of them it may reach though no promise of its draft lists them. */
 export interface Reach { named: readonly FindingId[]; mine(work: LedgerEntry, x: FoldedFinding): boolean }
-/** The differences of other works that the promises a draft changes list, or with the draft gone listed when it landed.
+/** The differences of other works that the promises a draft changes list, or with the draft gone listed when it landed; and those
+ * mended in this very work, whose reviewers look at the fix also where its draft changes nothing of their promise.
  * With them those a call names, when any promise of the draft or of its base lists them, or they are the caller's. */
 export async function foreignOf(root: string, held: HeldDraft | null, own: WorkId, reach?: Reach): Promise<Now["foreign"]> {
   const out = new Map<FindingId, { work: WorkId; from: Folded }>();
@@ -111,6 +112,7 @@ export async function foreignOf(root: string, held: HeldDraft | null, own: WorkI
   const own_ = f?.findings, landed = held || !f ? [] : Object.values(landedLists(f, root) ?? {}).flat();
   const named = reach?.named ?? [], listed = new Set([...landed, ...[...areas].flatMap((id) => [...(held!.open.get(id) ?? []), ...(held!.openBefore.get(id) ?? [])])]);
   if (named.length && held) for (const ids of [...held.open.values(), ...held.openBefore.values()]) for (const id of ids) if (named.includes(id)) listed.add(id);
+  for (const l of f?.resultLines ?? []) if (l.root === root) for (const i of l.items) if (i.fixes && i.said === "met") listed.add(i.fixes.find);
   const ids = new Set([...named, ...listed].filter((id) => !own_?.has(id)));
   if (!ids.size) return out;
   const all = await store.index();

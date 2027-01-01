@@ -88,7 +88,8 @@ export interface Finding {
   about?: string;
   /** The other promise, where two contradict each other. */
   with?: string;
-  /** The record whose `openFindings` lists it: the reviewed promise, else `about`, else the area's heading. Absent for a choice. */
+  /** The record whose `openFindings` lists it: the reviewed promise, else `about`, else the area's heading, which may have to
+   * be added to the draft first (`noHeading`). Absent for a choice. */
   home?: string;
   /** Its home takes no decision (an area's heading, a section or a note): there a released accept settles it alone. */
   undecided?: true;
@@ -384,6 +385,8 @@ export interface FindingStanding extends Finding {
   open: boolean;
   /** open, or settled in another draft that hasn't landed: whether this draft's record has to list it. */
   listed: boolean;
+  /** Its home is a heading the draft hasn't got yet. Until it is added the difference stands on no record. */
+  noHeading?: true;
   /** Its question was dropped and it wasn't put to the user again since, whatever state it is in: it asks at once. */
   dropped?: true;
   round: number;

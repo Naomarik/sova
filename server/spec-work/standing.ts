@@ -7,7 +7,7 @@ import { listFaults, parseAgreed } from "../../pi-config/extensions/spec/core/ag
 import { some } from "./answers";
 import { crossing, planVersion } from "./division";
 import { acceptedIn, decisionAt, fold, GONE, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
-import { type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
+import { headingFor, type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
 import type { Ledger } from "./store";
 
 export interface Now {
@@ -154,6 +154,8 @@ export function stateOf(x: FoldedFinding, f: Folded, decisions: ReadonlySet<stri
   if (x.lastStep?.step === "dropped") return "dropped";
   return x.rounds.at(-2)?.ended?.settled === false ? "still" : r.asked ? "asked" : "found";
 }
+/** What is kept there has no record to stand on: its area has no heading yet. */
+export const lacksHeading = (held: HeldDraft | null, home: string): boolean => !!held && !held.open.has(home) && !headingFor(held, home).there;
 export const settled = (s: FindingState) => s.startsWith("settled");
 
 function findingStanding(x: FoldedFinding, f: Folded, work: WorkId, own: WorkId, now: Now, decisions: ReadonlySet<string>): FindingStanding {
@@ -161,6 +163,7 @@ function findingStanding(x: FoldedFinding, f: Folded, work: WorkId, own: WorkId,
   const before = !!home && [...(now.held?.openBefore.values() ?? [])].some((ids) => ids.includes(x.finding.id));
   return {
     ...x.finding, work, subject: x.subject, state, open, listed: !isChoice(x) && !!home && (work === own && open || before && !carried(x, work, own, now, state)),
+    ...(open && work === own && home && lacksHeading(now.held, home) ? { noHeading: true as const } : {}),
     ...(open && x.lastStep?.step === "dropped" ? { dropped: true as const } : {}), round: roundOf(x).n, rounds: x.rounds, at: x.at, by: x.by,
   };
 }

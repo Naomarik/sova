@@ -194,6 +194,20 @@ export function areaOf(id: string, dirKinds: readonly string[] = ["section"]): s
   return parts.length > 1 && !dirKinds.includes(parts[0]!) ? `§${parts[0]}/${parts[1]}` : id;
 }
 
+/**
+ * The area's heading for what belongs to no promise, or to one that goes: of that promise, or of the work, where it is the
+ * area with most of the changed promises, one that is there before one that isn't. `there` false: it has to be added. A
+ * name of one part has nothing above it ("§shop/tax"), and its area's heading is then the part's own ("§shop/shop").
+ */
+export function headingFor(held: HeldDraft, of?: string): { id: string; there: boolean } {
+  const headed = new Set([...[...held.open.keys()].filter((id) => held.areaOf(id) !== id).map(held.areaOf), ...held.promises.filter((p) => p.bare).map((p) => p.id)]);
+  const one = (id: string) => { const at = held.areaOf(id), ns = id.slice(1).split("/")[0]!; return at !== id || headed.has(id) ? at : `\§${ns}/${ns.split(".").at(-1)}`; };
+  const n = new Map<string, number>();
+  for (const id of of === undefined ? held.promises.map((p) => p.id) : [of]) n.set(one(id), (n.get(one(id)) ?? 0) + 1);
+  const all = [...n].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1)).map(([id]) => ({ id, there: held.open.has(id) }));
+  return all.find((h) => h.there) ?? all[0] ?? { id: "", there: false };
+}
+
 /** An official promise as it is now. null: there is none. */
 export function officialPromise(root: string, id: string): Pick<HeldPromise, "id" | "title" | "text" | "rev" | "words" | "code"> | null {
   const v = compareVersion(root, undefined, id), spec = readSpecFs(root);

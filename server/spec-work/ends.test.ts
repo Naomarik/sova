@@ -9,6 +9,7 @@ import type { HEntry } from "../../shared/harness";
 import type { LedgerCaller, ReviewCall, Standing } from "../../shared/spec-ledger";
 import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { draftSpecHash } from "../spec-drafts-state";
+import { headingFor, holds } from "./held";
 import { catchUp, recordLanded, setSessions, standing } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
@@ -220,4 +221,36 @@ test("mended in a follow-up: the work it was found in owes no review for that, b
   await later.ann.call({ op: "take" });
   await later.ann.reviews(TOTAL, { settled: [a] });
   assert.deepEqual([await w.state(a), (await w.now()).counts], ["settled-before", { ...counts, open: 0 }]);
+});
+
+test("no promise covers the line and the area has no heading: the one to add is named, no promise gets the difference, and once added it is reviewed and has it", async () => {
+  const w = shop(["total", "tax"], { lines: ["the total is in numbers too", "it is quick"] }), HEAD = "\u00a7shop/shop";
+  await w.chat.call({ op: "plan" });
+  await w.ann.call({ op: "take" });
+  const v = await w.ann.begin("A2"), said = await w.ann.report(v, { result: "differs", found: [differs()] }), a = /find_[\w-]+/.exec(said)![0];
+  assert.match(said, new RegExp(`${HEAD} .*has to be added to the draft`));
+  const it = async () => (await w.now()).findings.find((f) => f.id === a)!;
+  assert.deepEqual([(await it()).home, (await it()).noHeading, (await it()).undecided, (await it()).open], [HEAD, true, true, true]);
+  assert.deepEqual((await w.now()).subjects.map((x) => [x.subject, x.open]), [[TAX, []], [TOTAL, []], ["A1", []], ["A2", [a]], ["journey", []]], "no promise has it");
+  await w.ann.all();
+  await assert.rejects(w.chat.call({ op: "again" }), new RegExp(`Nothing that was reviewed has changed.*Add ${HEAD} to the draft`, "s"));
+  w.s.adds("shop", "");
+  w.s.put(`${w.s.dir}/spec/claims/shop/shop.md`, `# ${HEAD} \u2014 The shop\n`);
+  w.s.put(`${w.s.dir}/spec/claims/shop/shop.json`, JSON.stringify({ [HEAD]: { kind: "behavior", code: [] } }));
+  assert.equal((await it()).noHeading, undefined);
+  assert.doesNotMatch(await w.chat.call({ op: "again" }), /Add /);
+  const given = await w.ann.call({ op: "take" });
+  assert.match(given, new RegExp(`- ${HEAD} \\(new\\)`));
+  assert.match(given, new RegExp(a), "its reviewer is shown it");
+});
+
+test("which heading: that of the area most of the work is in, one there is before one to add; for a promise that goes, its own first", () => {
+  const of = (w: ReturnType<typeof shop>, id?: string) => headingFor(holds(w.s.root, w.s.draft)!, id);
+  assert.deepEqual(of(shop(["box.a", "box.b", "bag.c"])), { id: "\u00a7shop/box", there: true });
+  assert.deepEqual(of(shop(["box.a", "bag.c", "bag.d"])), { id: "\u00a7shop/bag", there: true });
+  const mixed = shop(["a", "b", "box.c"]);
+  assert.deepEqual(of(mixed), { id: "\u00a7shop/box", there: true });
+  assert.deepEqual(of(mixed, "\u00a7shop/a"), { id: "\u00a7shop/shop", there: false });
+  assert.deepEqual(of(shop(["a", "b"])), { id: "\u00a7shop/shop", there: false });
+  assert.deepEqual(of(shop(["box.a", "box"]), "\u00a7shop/box"), { id: "\u00a7shop/box", there: true }, "a heading is its own");
 });

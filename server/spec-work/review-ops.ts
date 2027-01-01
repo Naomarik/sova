@@ -10,9 +10,9 @@ import { difference, division, inParts, nameOf, progress, SAID, some, stateWords
 import { Desk, heldBy, type Known, placeOf, type Place, refuse, rootsFor } from "./desk";
 import { divide, settle, weightOf } from "./division";
 import { fold, type FoldedAssign, lastOf, roundOf, wasAnswered } from "./fold";
-import { draftIdentity, holds, officialPromise, sha } from "./held";
+import { draftIdentity, headingFor, holds, officialPromise, sha } from "./held";
 import { sessions } from "./sessions";
-import { assignedOnly, covers, crossed, isChoice, listTrouble, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
+import { assignedOnly, covers, crossed, isChoice, lacksHeading, listTrouble, openSubjects, planOf, Reviewed, settled, standingOf } from "./standing";
 import { isUnread, LedgerBroken } from "./store";
 import { byOf, nowOf, officialWork, store } from "./works";
 
@@ -79,11 +79,13 @@ export async function again(caller: LedgerCaller, call: Of<"again">): Promise<st
       if (got.outdated) out.set(s, got.state === "words" ? "its words changed" : got.state === "code" ? `code it was read with changed: ${some(got.files ?? [], 5)}` : got.state === "code-unreadable" ? `it was read with a file that can't be read now: ${some(got.files ?? [], 5)}` : "it couldn't be checked at an earlier commit");
     }
     for (const s of mended) if (s !== JOURNEY && !out.has(s)) out.set(s, "a difference on it was fixed");
-    if (!out.size && !fresh.length && !mended.length && !(await r.of(JOURNEY)).outdated) refuse("Nothing that was reviewed has changed, and no fix waits for a review.");
+    const adds = headingsToAdd(d).map((h) => `Add ${h} to the draft, a title is enough: an open difference that no promise covers goes there. Then call again, and it is reviewed too.`);
+    if (!out.size && !fresh.length && !mended.length && !(await r.of(JOURNEY)).outdated) refuse(["Nothing that was reviewed has changed, and no fix waits for a review.", ...adds].join("\n"));
     const subjects = [...out.keys(), JOURNEY], had = lastOf(d.f.agains, (a) => a.root === d.place.root);
     // The same call again, before anything of it was looked at.
     if ((out.size || !fresh.length) && !(had && JSON.stringify(had.subjects) === JSON.stringify(subjects) && !d.f.reviews.some((x) => x.assigned && x.begin.seq > had.seq && subjects.includes(x.begin.subject)))) d.add({ kind: "again", root: d.place.root, subjects });
     return [
+      ...adds,
       ...(out.size ? ["To be reviewed again:", ...[...out].map(([s, why]) => `- ${nameOf(s)}: ${why}`)] : []), ...(fresh.length ? [`With no result yet: ${some(fresh.map(nameOf), 40)}.`] : []), "Then the journey as a whole, last.",
       `A reviewer that is there gets them with take, but the journey only as the team's last reviewer or when it works alone. With none there, start one.${planNow(d)!.settled ? "" : " The review's coordinator settles the groups first."}`,
     ].join("\n");
@@ -404,13 +406,15 @@ export async function report(caller: LedgerCaller, call: Of<"report">): Promise<
       refuse(`${nameOf(b.subject)} has your result already: ${SAID[has.verdict]}. It takes no second one. If you see a difference only now, say so in your last message: the chat can ask for a second look at one that is on record, and for a new review once something changed.`);
     }
     if (a?.released !== undefined && !d.f.reported.has(seq)) refuse(`${nameOf(b.subject)} was taken back from you, so nothing more of it can be saved. Call take for what is there now.`);
-    const area = () => { const n = new Map<string, number>(); for (const p of all.promises) { const h = all.areaOf(p.id); n.set(h, (n.get(h) ?? 0) + 1); } return [...n].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1)).map(([h]) => h).find((h) => all.open.has(h)); };
     const home = (about?: string): string | undefined => {
       const p = about ?? (b.subject.startsWith("§") ? b.subject : undefined);
-      if (!p) return area();
-      const at = all.promises.find((x) => x.id === p), h = all.areaOf(p);
-      // Only a promise this work changes and keeps has a list of its own here.
-      return at && at.change !== "removed" ? p : h !== p && all.open.has(h) ? h : area();
+      if (p) {
+        // Only a promise this work changes and keeps has a list of its own here.
+        const at = all.promises.find((x) => x.id === p);
+        if (at && at.change !== "removed") return p;
+      }
+      const its = p ? headingFor(all, p) : undefined, works = headingFor(all);
+      return (its && (its.there || !works.there) ? its : works).id || undefined;
     };
     return saves({ r: d.reviewed, b, add: (f) => d.add(f), caller, call: said, known: (x) => d.known(x), work, home, decides: (h) => all.promises.some((x) => x.id === h && x.decides && (b.subject === h || !!call.found?.some((f) => f.about?.trim() === h))), counts: b.assign !== undefined || !assignedOnly(d.f, d.now.needed), d,
       lineOf: (l) => all.lines.some((x) => x.id === l), promiseOf: (p) => all.open.has(p) || all.promises.some((x) => x.id === p) });
@@ -500,10 +504,13 @@ async function saves(o: Saving): Promise<string> {
   o.d?.tell();
   return savedWords(o, line);
 }
+/** The headings that open differences of this work wait for, all or of those named. */
+const headingsToAdd = (d: Desk, of?: readonly string[]): string[] => [...new Set(d.open().flatMap((k) => (k.work === d.place.work && k.x.finding.home && (!of || of.includes(k.x.finding.id)) && lacksHeading(d.held, k.x.finding.home) ? [headingFor(d.held, k.x.finding.home).id] : [])))];
 function savedWords(o: Saving, line: LineOf<"review">): string {
   const { b, d, caller } = o, left = d && b.assign !== undefined ? openSubjects(d.f, d.f.assigns.get(b.assign)!) : [];
   return [
     `Saved: ${nameOf(b.subject)} ${SAID[line.verdict]}.${o.counts ? "" : " It doesn't count for the done mark, and settles nothing: only a reviewer started for this review does that."}`,
+    ...(d ? headingsToAdd(d, line.found.map((f) => f.id)).map((h) => `${h} has to be added to the draft, a title is enough: no promise covers what you found, and it goes on that heading. ${caller.seat ? "Say so in your last message." : "Then call again."}`) : []),
     ...line.found.map((f) => `${f.id}: ${f.kind === "choice" ? "a choice left to the chat" : f.line ? `differs from ${f.line}` : f.kind === "stale" ? "the words are out of date" : "differs"}. ${f.built}`),
     ...(caller.seat ? [left.length ? `Still to do: ${left.map(nameOf).join(", ")}.` : "That was all of it. Call take for more while you have room for it; else end your turn."] : []),
   ].join("\n");

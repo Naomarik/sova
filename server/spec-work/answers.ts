@@ -62,9 +62,9 @@ export function progress(s: Standing, whole: boolean, number: (id: string) => st
   const { counts: c } = s, out: string[] = [];
   if (!s.plan || !s.plan.settled || whole) out.push(division(s));
   const lines = s.subjects.filter((x) => x.kind === "line"), came = (v: Verdict) => lines.filter((x) => x.current && x.state === v), cant = came("unchecked"), journey = s.subjects.find((x) => x.kind === "journey" && x.current);
-  out.push([`Reviewed: ${c.done} of ${c.of} (promises, agreed lines and the journey).`, `Promises: ${c.matches} match, ${c.differs} differ, ${c.unchecked} couldn't be checked.`,
-    ...(lines.length ? [`Agreed lines: ${came("matches").length} match, ${came("differs").length} differ, ${cant.length} couldn't be checked${cant.length ? ` (${some(cant.map((x) => x.subject), 40)})` : ""}.`] : []),
-    ...(journey ? [`The journey as a whole ${journey.state === "unchecked" ? "couldn't be checked" : SAID[journey.state as Verdict]}.`] : [])].join(" "));
+  out.push([`Reviewed: ${c.done} of ${c.of} (promises, agreed lines and the journey).`, `Promises: ${c.matches} match the code, ${c.differs} differ, ${c.unchecked} couldn't be checked.`,
+    ...(lines.length ? [`Agreed lines: ${came("matches").length} match, ${came("differs").length} differ, ${c.lines ?? 0} couldn't be checked${cant.length ? ` (${some(cant.map((x) => x.subject), 40)})` : ""}.`] : []),
+    ...(journey ? [`The whole journey ${journey.state === "unchecked" ? "couldn't be checked" : SAID[journey.state as Verdict]}.`] : [])].join(" "));
   for (const g of groupsLeft(s)) out.push(`${g.g}: ${g.reviewed} of ${g.promises} promises. ${g.reviewers.length ? g.reviewers.map((r) => `${r.name}${r.holds ? (r.working ? ", at work on it" : ", has it but isn't running") : ", had it"}`).join("; ") : "Nobody has taken it"}.`);
   const again = s.subjects.filter((x) => x.outdated || (x.current && s.missing.some((m) => m.subject === x.subject))), never = s.subjects.filter((x) => !x.current && !x.outdated);
   if (never.length && s.plan) out.push(`No result yet: ${some(never.map((x) => nameOf(x.subject)), 40)}.`);

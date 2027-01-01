@@ -154,6 +154,20 @@ test("a mark, and what a reply asked, are tied once to the reply that ended thei
   assert.deepEqual(await seen(), [undefined, "r1", "r4"]);
 });
 
+test("every promise matches and no agreed line could be checked: status, the mark's counts and its words say the same number", async () => {
+  const w = shop(["total"], { lines: ["one", "two", "three", "four"] }), cant = { result: "unchecked" as const, why: "the reply can't be read" };
+  await w.chat.call({ op: "plan" });
+  await w.reviewer.call({ op: "take" });
+  await w.reviewer.reviews(TOTAL);
+  for (const a of ["A1", "A2", "A3", "A4"]) await w.reviewer.reviews(a, cant);
+  await w.reviewer.all();
+  const said = await w.chat.call({ op: "status" }), got = await w.prepare();
+  assert.match(said, /Promises: 1 match the code, 0 differ, 0 couldn't be checked\. Agreed lines: 0 match, 0 differ, 4 couldn't be checked \(A1, A2, A3, A4\)\. The whole journey matches\./);
+  assert.ok("counts" in got);
+  assert.deepEqual([got.counts.unchecked, got.counts.lines, got.counts.all], [0, 4, undefined]);
+  assert.equal(reviewedLine(got.counts), "Reviewed. 4 couldn't be checked.");
+});
+
 test("what the mark keeps of the review beside the promises' results, over every draft it covers", async () => {
   const counts = async (w: ReturnType<typeof shop>, drafts = [w.s.draft]) => { const got = await prepareMark({ root: w.s.root, branch: "b", commit: "c", by: w.s.chat(w.id), drafts }); return "counts" in got ? got.counts : assert.fail(got.refused); };
   const clean = shop(["total"]), mixed = shop(["total", "tax"], { root: clean.s.root });

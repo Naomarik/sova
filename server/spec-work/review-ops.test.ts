@@ -223,7 +223,7 @@ test("work is taken back when the chat asks, by name or number, and when a succe
 test("status counts the agreed lines and the journey beside the promises, and names each line that couldn't be checked", async () => {
   const w = shop(["total"], { lines: ["one", "two", "three"] }), says = async () => (await w.chat.call({ op: "status" })).split("\n\n").find((x) => x.startsWith("Reviewed:"));
   await w.chat.call({ op: "plan" });
-  assert.equal(await says(), "Reviewed: 0 of 5 (promises, agreed lines and the journey). Promises: 0 match, 0 differ, 0 couldn't be checked. Agreed lines: 0 match, 0 differ, 0 couldn't be checked.");
+  assert.equal(await says(), "Reviewed: 0 of 5 (promises, agreed lines and the journey). Promises: 0 match the code, 0 differ, 0 couldn't be checked. Agreed lines: 0 match, 0 differ, 0 couldn't be checked.");
   await w.alone.call({ op: "take" });
   const cant = { result: "unchecked" as const, why: "the reply can't be read" };
   await w.alone.reviews(TOTAL);
@@ -231,7 +231,7 @@ test("status counts the agreed lines and the journey beside the promises, and na
   for (const a of ["A2", "A3"]) await w.alone.reviews(a, cant);
   await w.alone.call({ op: "take" });
   await w.alone.reviews("journey", cant);
-  assert.equal(await says(), "Reviewed: 5 of 5 (promises, agreed lines and the journey). Promises: 1 match, 0 differ, 0 couldn't be checked. Agreed lines: 1 match, 0 differ, 2 couldn't be checked (A2, A3). The journey as a whole couldn't be checked.");
+  assert.equal(await says(), "Reviewed: 5 of 5 (promises, agreed lines and the journey). Promises: 1 match the code, 0 differ, 0 couldn't be checked. Agreed lines: 1 match, 0 differ, 2 couldn't be checked (A2, A3). The whole journey couldn't be checked.");
 });
 
 test("a saved review of a reviewer that ended still counts", async () => {

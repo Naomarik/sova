@@ -287,12 +287,12 @@ function countsAt(lines: readonly LedgerLine[], root: string): MarkCounts {
   return { matches: n("matches"), differs: n("differs"), unchecked: n("unchecked"), open: [...f.findings.values()].filter((x) => !isChoice(x) && !settled(stateOf(x, f))).length };
 }
 
-function markStanding(f: Folded, now: Now): Pick<Standing, "mark"> {
+function markStanding(f: Folded, now: Now): Pick<Standing, "mark" | "markTaken"> {
   const here = new Set(f.marks.filter((m) => m.root === now.root).map((m) => m.id)), undone = new Set(f.unmarks.filter((u) => u.why === "undone").map((u) => u.mark));
   // One the chat took back leaves none, not an earlier one; one that never came to be leaves the one before it.
-  const since = lastOf(f.unmarks, (u) => u.why === "taken-back" && here.has(u.mark))?.seq ?? 0;
+  const back = lastOf(f.unmarks, (u) => u.why === "taken-back" && here.has(u.mark)), since = back?.seq ?? 0;
   const done = lastOf(f.marks, (m) => m.step === "complete" && m.root === now.root && m.seq > since && !undone.has(m.id));
-  if (!done) return {};
+  if (!done) return back ? { markTaken: { at: back.at } } : {};
   const { step: _, ...prepared } = lastOf(f.marks, (m) => m.id === done.id && m.step === "prepared") ?? done, reply = f.replies.get(done.seq);
   const ended = lastOf(f.unmarks, (u) => u.mark === done.id)?.why ?? (now.held && prepared.revs && markChanges(prepared.revs, now.held).length ? "promise-changed" : undefined);
   return { mark: { ...prepared, step: "complete", seq: done.seq, at: done.at, by: done.by, ...(reply ? { reply } : {}), ...(ended === "new-commit" || ended === "promise-changed" ? { ended } : {}) } };

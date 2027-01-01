@@ -442,6 +442,8 @@ export interface Standing {
   completed?: { seq: number; at: string; counts: MarkCounts };
   /** The newest complete mark the chat didn't take back. `ended`: it was made, and no longer counts for the branch as it is. */
   mark?: MarkLine & { seq: number; at: string; by: LineBy; reply?: { session: string; entry: string }; ended?: "new-commit" | "promise-changed" };
+  /** When the chat took its newest mark back; never beside `mark`. A chat's own word of a mark that isn't newer counts for nothing. */
+  markTaken?: { at: string };
   /** Oldest first. */
   landed: (LandedLine & { seq: number })[];
   /** What the done mark still waits for, but for the lists on the records: [] when nothing. */

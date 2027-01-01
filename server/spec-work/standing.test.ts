@@ -244,10 +244,20 @@ test("a mark counts until it is taken back; one that a promise changed under sta
   mark("m3")();
   b.add({ kind: "unmark", mark: "m3", why: "taken-back" });
   assert.equal((await b.standing()).mark, undefined, "no earlier mark stands in for one that is taken back");
+  const at = b.lines.at(-1)!.at;
+  assert.deepEqual((await b.standing()).markTaken, { at });
+  mark("m4");
+  b.add({ kind: "unmark", mark: "m4", why: "undone" });
+  assert.equal((await b.standing()).markTaken?.at, at, "one that never came to be changes nothing");
   mark("m1")();
-  assert.equal((await b.standing()).mark?.id, "m1");
+  assert.deepEqual([(await b.standing()).mark?.id, (await b.standing()).markTaken], ["m1", undefined], "marked again, nothing is taken back");
+  b.add({ kind: "unmark", mark: "m1", why: "new-commit" });
+  assert.deepEqual([(await b.standing()).mark?.ended, (await b.standing()).markTaken], ["new-commit", undefined]);
   b.add({ kind: "unmark", mark: "m1", why: "taken-back" });
-  assert.equal((await b.standing()).mark, undefined);
+  const last = b.lines.at(-1)!.at;
+  assert.deepEqual([(await b.standing()).mark, (await b.standing()).markTaken], [undefined, { at: last }]);
+  b.shop.removes();
+  assert.deepEqual((await b.standing()).markTaken, { at: last }, "also with the draft gone");
 });
 
 test("an agreed line's review goes by the line's text; a line that is replaced has no subject any more", async () => {

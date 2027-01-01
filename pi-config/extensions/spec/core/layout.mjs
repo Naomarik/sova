@@ -335,13 +335,17 @@ export function readSpecGit(root, commit, { prefix = "", specRel = DEFAULT_SPEC,
     ...(withProse ? { claimBodies: new Map(mds.map((f) => [f, text(f)])) } : {}), problems: [...problems, ...a.problems] };
 }
 
+/** The `merge.target` the project's file names as committed at `rev`. → string | null (none, or unreadable) */
+export function declaredTarget(root, rev) {
+  const r = git(root, ["show", `${rev}:.sova/project.json`]);
+  try { const t = r.status === 0 ? JSON.parse(r.out.toString("utf8"))?.merge?.target : null; return typeof t === "string" ? t : null; } catch { return null; }
+}
 // The branch this project's work lands onto, the one rule: the merge queue's target when the caller knows one, else the
 // `merge.target` the main checkout has committed in .sova/project.json, else the branch origin's HEAD names, else master,
 // else main; the first that is there, here or as last fetched. → {name, commit} | null (none can be told)
 export function landsOn(root, queueTarget) {
   const out = (...args) => { const r = git(root, args); return r.status === 0 ? r.out.toString("utf8").trim() : ""; };
-  const declared = () => { try { return JSON.parse(out("show", "main-worktree/HEAD:.sova/project.json") || "null")?.merge?.target; } catch { return null; } };
-  for (const ask of [() => queueTarget, declared, () => out("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, ""), () => "master", () => "main"]) {
+  for (const ask of [() => queueTarget, () => declaredTarget(root, "main-worktree/HEAD"), () => out("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, ""), () => "master", () => "main"]) {
     const name = ask();
     if (typeof name !== "string" || !/^[\w./-]+$/.test(name) || name.includes("..")) continue;
     for (const ref of ["heads", "remotes/origin"]) { const commit = out("rev-parse", "--verify", "--quiet", `refs/${ref}/${name}^{commit}`); if (commit) return { name, commit }; }

@@ -52,6 +52,8 @@ export declare function fixFor(root: string, specRel?: string): () => string;
 export declare function readSpecFs(root: string, specRel?: string, options?: { withProse?: boolean; read?: (rel: string) => string }): SpecRead;
 export declare function gitBlobs(root: string, specs: string[]): Map<string, string | null> | { error: string };
 export declare function readSpecGit(root: string, commit: string, options?: { prefix?: string; specRel?: string; withProse?: boolean; blobs?: typeof gitBlobs }): SpecRead;
+/** The `merge.target` the project's file names as committed at `rev`; null: none, or unreadable. */
+export declare function declaredTarget(root: string, rev: string): string | null;
 /** The branch this project's work lands onto: the queue's target, else the committed merge.target, else origin's HEAD, master, main. */
 export declare function landsOn(root: string, queueTarget?: string | null): { name: string; commit: string } | null;
 export declare function readRecords(root: string, options?: { specRel?: string; at?: string; prefix?: string }): { layout: Layout; meta: Record<string, unknown>; records: Records } | null;

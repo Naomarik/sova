@@ -38,7 +38,7 @@ import { cleanUnchecked, inSova, type MarkAnswer, type MarkRequest, postMark, UN
 import { servedFile, servedKey, servedRoot } from "./served.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
 import { carryAgreedDrafts, draftNames, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
-import { landsOn } from "../spec/core/layout.mjs";
+import { declaredTarget, landsOn } from "../spec/core/layout.mjs";
 import { countUncommitted } from "../spec/core/porcelain.mjs";
 import {
 	activeTrees,
@@ -587,15 +587,5 @@ async function landsThroughQueue(git: Git, cwd: string, target: string): Promise
 	const main = /^branch refs\/heads\/(.+)$/m.exec(first)?.[1];
 	if (main === target) return true;
 	const mainPath = /^worktree (.+)$/m.exec(first)?.[1] ?? cwd;
-	for (const rev of ["HEAD", `refs/heads/${target}`]) {
-		const shown = await git(["show", `${rev}:.sova/project.json`], mainPath);
-		if (shown.code !== 0) continue;
-		try {
-			const declared = (JSON.parse(shown.stdout) as { merge?: { target?: unknown } } | null)?.merge?.target;
-			if (declared === target) return true;
-		} catch {
-			// not JSON: nothing declared
-		}
-	}
-	return false;
+	return ["HEAD", `refs/heads/${target}`].some((rev) => declaredTarget(mainPath, rev) === target);
 }

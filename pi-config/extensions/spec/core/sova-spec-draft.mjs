@@ -51,7 +51,7 @@ import { AGREED_FILE, FIRST_WORDING_DIR, changedPromises, readAgreed, rewordedPr
 import { uncommittedEntries } from "./porcelain.mjs";
 import { repliesOf, repliesOfSections } from "./replies.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, landedOpenOf, promotionClaims, receiptClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, gitBlobs, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, openIdsOf, recordsIn, withOpenIds, mergeOpenIds, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
+import { assemble, serialize, isRecordFile, gitBlobs, landsOn, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, openIdsOf, recordsIn, withOpenIds, mergeOpenIds, dirKindsOf, onlyKeptBeside, REPORTS_DIR, ROOT_FILE } from "./layout.mjs";
 import { decisionTextProblem, decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
@@ -2320,7 +2320,7 @@ function committedSpec(root, g, commit, paths) {
 // merged it in, never a newer one, which would make of work that landed a proposal to undo what came after it. Where no
 // default branch can be told, the base is current whole. → {files: Map path→{buf, sha256}, kept: [§ id]}
 async function refreshedBase(root, rel, a, cc) {
-  const g = await gitInfo(root), branch = g.git ? defaultBranch(root) : null, tip = branch && (resolveCommit(root, `refs/heads/${branch}`) ?? resolveCommit(root, `refs/remotes/origin/${branch}`));
+  const g = await gitInfo(root), tip = g.git ? landsOn(root)?.commit : undefined;
   const wrote = new Set(), paths = new Set(), files = new Map([...a.cur.files].map(([p, f]) => [p, { buf: f.buf, sha256: f.sha256 }]));
   for (const pr of tip ? withStored(join(root, rel), a.d).promotions : []) if (receiptClaims(pr) && Array.isArray(pr.files)) {
     for (const p of pr.files) paths.add(p);

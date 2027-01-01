@@ -38,6 +38,7 @@ import { cleanUnchecked, inSova, type MarkAnswer, type MarkRequest, postMark, UN
 import { servedFile, servedKey, servedRoot } from "./served.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
 import { carryAgreedDrafts, draftNames, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
+import { landsOn } from "../spec/core/layout.mjs";
 import { countUncommitted } from "../spec/core/porcelain.mjs";
 import {
 	activeTrees,
@@ -233,9 +234,10 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	async function plainMerge(t: { path: string; branch: string }, tracked: TrackedWorktree | undefined, target: string, withoutDocs: boolean) {
 		// Into the main branch only the official spec arrives: the branch's drafts are set aside on it (kept in its folder
 		// as local files), and what is left of drafts in its history never reaches the target (git.ts mergeWorktree).
-		const targetDrafts = target === (await mainBranch(git, t.path).catch(() => undefined));
-		// Into another branch they would be official there before anybody reviewed them (§tools.spec-agreed/check).
-		if (!withoutDocs && !targetDrafts && (options.mark || inSova()) && draftNames(t.path).length) {
+		const lands = landsOn(t.path)?.name, targetDrafts = target === lands || target === (await mainBranch(git, t.path).catch(() => undefined));
+		// Into another branch than the one the project lands onto they would be official there before anybody reviewed them
+		// (§tools.spec-agreed/check).
+		if (!withoutDocs && target !== lands && (options.mark || inSova()) && draftNames(t.path).length) {
 			const may = await markOf({ action: "official", path: t.path, branch: t.branch, commit: (await git(["rev-parse", "HEAD"], t.path)).stdout.trim() });
 			if (!may.ok) throw new Error(`Nothing was merged: ${may.error}`);
 		}

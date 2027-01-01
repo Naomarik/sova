@@ -2,12 +2,11 @@
 // draft's work once what it wrote is what the spec on the default branch says. By the hash of each claim, never by text.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { claimFileOf, claimsRootOf, dirKindsOf, gitBlobs, recordFileOf, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { claimFileOf, claimsRootOf, dirKindsOf, gitBlobs, landsOn, recordFileOf, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { claimUnits, receiptClaims } from "../../pi-config/extensions/spec/core/official.mjs";
-import { mainBranch } from "../../pi-config/extensions/worktrees/git.ts";
 import type { FindingId, LandedLine, SnapshotRow } from "../../shared/spec-ledger";
 import { storedDraftJson } from "../spec-drafts-state";
-import { execGit, gitRunOf, queueTargetOfTree } from "../worktrees";
+import { execGit, queueTargetOfTree } from "../worktrees";
 import { type Folded, landedAs } from "./fold";
 import { draftFolder, type HeldDraft, officialRevs } from "./held";
 import type { Still } from "./standing";
@@ -34,8 +33,8 @@ export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]):
   });
   if (!fresh.length) return [];
   const git = async (...args: string[]) => { const r = await execGit(args, { cwd: root }).catch(() => undefined); return r?.code === 0 ? r.stdout : undefined; };
-  const target = await mainBranch(gitRunOf(execGit), root, queueTargetOfTree(root) ?? undefined), out: Omit<LandedLine, "kind">[] = [];
-  if (!target) return [];
+  const main = landsOn(root, queueTargetOfTree(root)), out: Omit<LandedLine, "kind">[] = [];
+  if (!main) return [];
   const own = (file: string) => { try { return readFileSync(join(dir, "spec", file)); } catch { return null; } };
   for (const r of fresh) {
     const upTo = (all.slice(0, all.indexOf(r) + 1) as Receipt[]).filter((x) => receiptClaims(x) && strings(x.files)), wrote = Object.assign({}, ...upTo.map(receiptClaims)) as NonNullable<ReturnType<typeof receiptClaims>>;
@@ -43,17 +42,17 @@ export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]):
     const says = (at: 0 | 1, now: ReadonlyMap<string, string>) => units.every((unit) => wrote[unit]?.[at] === (now.get(unit) ?? null));
     if (!says(0, new Map(files.flatMap((f) => [...claimUnits(f, own(f))])))) continue;
     const saysAt = async (at: string) => says(1, new Map((await Promise.all(files.map(async (f) => { const text = await git("show", `${at}:./.sova/spec/${f}`); return [...claimUnits(f, text === undefined ? null : Buffer.from(text))]; }))).flat()));
-    if (!await saysAt(`refs/heads/${target}`)) continue;
+    if (!await saysAt(main.commit)) continue;
     // When that branch came to say it: the first commit on its own line that has all of it and what was landed, a merge where it
     // was merged. Git leaves such a merge out of a line asked for by file, so each is looked at.
-    const range = `${r.landing.commit}..refs/heads/${target}`, after = new Set((await git("rev-list", "--ancestry-path", range))?.split("\n"));
+    const range = `${r.landing.commit}..${main.commit}`, after = new Set((await git("rev-list", "--ancestry-path", range))?.split("\n"));
     const line = (await git("log", "--first-parent", "--reverse", "--format=%H%x00%cI%x00%(trailers:key=Sova-Spec-Landing,valueonly,separator=%x20)", range))?.split("\n").map((l) => l.split("\0")) ?? [];
     let first: string[] | undefined;
     for (const at of line) if (at[0] && after.has(at[0]) && await saysAt(at[0])) { first = at; break; }
     const [commit, landedAt, by] = first ?? [];
     if (!commit || by?.startsWith("merge-queue")) continue;
     const mine = r.ids.filter((id) => pins.has(id));
-    out.push({ root, run: `land ${r.at}`, target, commit, ...(landedAt ? { landedAt } : {}), pins: Object.fromEntries(mine.map((id) => [id, pins.get(id)!])), open: Object.fromEntries(mine.map((id) => [id, r.openFindings?.[id]?.[1] ?? []])) });
+    out.push({ root, run: `land ${r.at}`, target: main.name, commit, ...(landedAt ? { landedAt } : {}), pins: Object.fromEntries(mine.map((id) => [id, pins.get(id)!])), open: Object.fromEntries(mine.map((id) => [id, r.openFindings?.[id]?.[1] ?? []])) });
   }
   return out;
 }
@@ -73,10 +72,10 @@ export async function landedStill(f: Folded, held: HeldDraft): Promise<Still[]> 
 /** Those of these promises of which the folder's own spec says just what the default branch's committed one does, here or as last fetched. */
 async function onDefault(root: string, ids: readonly string[]): Promise<Set<string>> {
   const out = new Set<string>(), spec = join(root, ".sova/spec"), own = (file: string) => { try { return readFileSync(join(spec, file)); } catch { return null; } };
-  const target = await mainBranch(gitRunOf(execGit), root, queueTargetOfTree(root) ?? undefined).catch(() => undefined), prefix = (await execGit(["rev-parse", "--show-prefix"], { cwd: root }).catch(() => undefined))?.stdout.trim() ?? "";
-  if (!target) return out;
+  const main = landsOn(root, queueTargetOfTree(root)), prefix = (await execGit(["rev-parse", "--show-prefix"], { cwd: root }).catch(() => undefined))?.stdout.trim() ?? "";
+  if (!main) return out;
   const manifest = JSON.parse(own(ROOT_FILE)?.toString("utf8") ?? "null"), claims = claimsRootOf(manifest), kinds = dirKindsOf(manifest), of = ids.map((id) => ({ id, files: [`${claims}/${claimFileOf(id, kinds)}`, `${claims}/${recordFileOf(id, kinds)}`, ROOT_FILE] }));
-  for (const ref of [`refs/heads/${target}`, `refs/remotes/origin/${target}`]) {
+  for (const ref of [main.commit, `refs/remotes/origin/${main.name}`]) {
     const at = (file: string) => `${ref}:${prefix}.sova/spec/${file}`, got = gitBlobs(root, [...new Set(of.flatMap((x) => x.files))].map(at));
     if (!(got instanceof Map) || got.get(at(ROOT_FILE)) == null) continue;
     for (const { id, files } of of) {

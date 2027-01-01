@@ -1,11 +1,10 @@
 // Whether a draft's work has landed, so that nothing of it is owed a review: a landing on its work's record, or the
 // default branch's own committed spec saying what the draft says. The draft's own receipt proves neither.
 import { isOpenDraft } from "../../pi-config/extensions/spec/core/agreed.mjs";
-import { assemble, claimFileOf, claimsRootOf, DEFAULT_SPEC, dirKindsOf, gitBlobs, layoutOf, type Manifest, recordFileOf, recordsIn, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { assemble, claimFileOf, claimsRootOf, DEFAULT_SPEC, dirKindsOf, gitBlobs, landsOn, layoutOf, type Manifest, recordFileOf, recordsIn, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
 import type { WorkId } from "../../shared/spec-ledger";
 import { passages } from "../spec-comparison";
-import { mainBranch } from "../../pi-config/extensions/worktrees/git.ts";
-import { execGit, gitRunOf, queueTargetOfTree } from "../worktrees";
+import { execGit, queueTargetOfTree } from "../worktrees";
 import { draftLanded, fold, lastOf } from "./fold";
 import { type HeldDraft, holds, linesOf, promiseFull } from "./held";
 import { isUnread } from "./store";
@@ -13,16 +12,11 @@ import { store } from "./works";
 
 /** `prefix`: where the checkout's folder is in its repository, "" at the top. */
 interface Main { commit: string; prefix: string }
-/** The default branch a checkout lands on, as last fetched where only its host has it. Asked once for all who share it. */
+/** The branch a checkout lands on, as last fetched where only its host has it. Asked once for all who share it. */
 export function mainOf(root: string): () => Promise<Main | null> {
   const ask = async (): Promise<Main | null> => {
-    const git = gitRunOf(execGit), out = async (...args: string[]) => { const r = await git(args, root); return r.code === 0 ? r.stdout.trim() : undefined; };
-    const target = queueTargetOfTree(root), here = await mainBranch(git, root);
-    for (const ref of [...(target ? [`heads/${target}`, `remotes/origin/${target}`] : []), ...(here ? [`heads/${here}`] : []), "remotes/origin/HEAD"]) {
-      const commit = await out("rev-parse", "--verify", "--quiet", `refs/${ref}^{commit}`);
-      if (commit) return { commit, prefix: (await out("rev-parse", "--show-prefix")) ?? "" };
-    }
-    return null;
+    const at = landsOn(root, queueTargetOfTree(root));
+    return at && { commit: at.commit, prefix: (await execGit(["rev-parse", "--show-prefix"], { cwd: root })).stdout.trim() };
   };
   let at: Promise<Main | null> | undefined;
   return () => (at ??= ask().catch(() => null));

@@ -1,11 +1,11 @@
 // The review itself: dividing it, giving it out, and taking each result. Each runs on one Desk.
 import { randomUUID } from "node:crypto";
-import { mainBranch } from "../../pi-config/extensions/worktrees/git.ts";
 import type { Finding, FindingRound, LedgerCaller, LineOf, PlanLine, ReviewCall, Subject, SubjectVersion, Tried, Verdict, WorkId } from "../../shared/spec-ledger";
 import { JOURNEY } from "../../shared/spec-ledger";
 import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import { landsOn } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { ReviewedCode } from "../session-spec-code";
-import { execGit, gitRunOf, queueTargetOfTree } from "../worktrees";
+import { execGit, queueTargetOfTree } from "../worktrees";
 import { difference, division, inParts, nameOf, progress, SAID, some, stateWords } from "./answers";
 import { Desk, heldBy, type Known, numberIn, placeOf, type Place, refuse, rootsFor } from "./desk";
 import { divide, settle, weightOf } from "./division";
@@ -296,10 +296,10 @@ async function sharedFiles(d: Desk, plan: PlanLine): Promise<string[]> {
 /** What the work changed: from where its branch left the one it lands on to the files as they are now. */
 export async function changedFiles(root: string): Promise<{ files: string[] } | { why: string }> {
   try {
-    const target = await mainBranch(gitRunOf(execGit), root, queueTargetOfTree(root) ?? undefined);
-    if (!target) return { why: "there is no branch it lands on" };
-    const base = await execGit(["merge-base", "HEAD", `refs/heads/${target}`], { cwd: root });
-    if (base.code !== 0) return { why: `it shares no history with ${target}` };
+    const main = landsOn(root, queueTargetOfTree(root));
+    if (!main) return { why: "there is no branch it lands on" };
+    const base = await execGit(["merge-base", "HEAD", main.commit], { cwd: root });
+    if (base.code !== 0) return { why: `it shares no history with ${main.name}` };
     const [diff, fresh] = await Promise.all([execGit(["diff", "--name-only", "--relative", "-z", base.stdout.trim()], { cwd: root }), execGit(["ls-files", "--others", "--exclude-standard", "-z"], { cwd: root })]);
     if (diff.code !== 0 || fresh.code !== 0) return { why: "Git didn't answer" };
     return { files: [...new Set(`${diff.stdout}${fresh.stdout}`.split("\0").filter(Boolean))] };

@@ -335,6 +335,20 @@ export function readSpecGit(root, commit, { prefix = "", specRel = DEFAULT_SPEC,
     ...(withProse ? { claimBodies: new Map(mds.map((f) => [f, text(f)])) } : {}), problems: [...problems, ...a.problems] };
 }
 
+// The branch this project's work lands onto, the one rule: the merge queue's target when the caller knows one, else the
+// `merge.target` the main checkout has committed in .sova/project.json, else the branch origin's HEAD names, else master,
+// else main; the first that is there, here or as last fetched. → {name, commit} | null (none can be told)
+export function landsOn(root, queueTarget) {
+  const out = (...args) => { const r = git(root, args); return r.status === 0 ? r.out.toString("utf8").trim() : ""; };
+  const declared = () => { try { return JSON.parse(out("show", "main-worktree/HEAD:.sova/project.json") || "null")?.merge?.target; } catch { return null; } };
+  for (const ask of [() => queueTarget, declared, () => out("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, ""), () => "master", () => "main"]) {
+    const name = ask();
+    if (typeof name !== "string" || !/^[\w./-]+$/.test(name) || name.includes("..")) continue;
+    for (const ref of ["heads", "remotes/origin"]) { const commit = out("rev-parse", "--verify", "--quiet", `refs/${ref}/${name}^{commit}`); if (commit) return { name, commit }; }
+  }
+  return null;
+}
+
 // Records only, for callers that need nothing else: the spec in a directory (or at a revision) as
 // {layout, meta, records} | null when there is no spec. Throws an Error with .code on a problem (layout-mixed among them).
 export function readRecords(root, { specRel = DEFAULT_SPEC, at, prefix = "" } = {}) {

@@ -204,8 +204,10 @@ The machine can't tell which label is correct.
    a claim this draft's own promotion or landing wrote, and that the folder's spec says otherwise than the
    default branch's, whatever was merged into it since. That stays the draft's own change: its base is the
    default branch's text as far as this branch has merged it in, never newer. The answer names it in `kept`,
-   with why in `keptWhy`; once the default branch has it, the next refresh takes it into `base/`. Where no
-   default branch can be told, `base/` is current whole.
+   with why in `keptWhy`; once the default branch has it, the next refresh takes it into `base/`. The default
+   branch here is the one the project lands onto: the `merge.target` its main checkout has committed in
+   `.sova/project.json`, else the one `origin`'s HEAD names, else `master`, else `main`. Where none can be
+   told, `base/` is current whole.
    `spec/` is the per-declaration
    three-way merge promotion computes. A declaration both sides changed is written as one block for the
    chat to rewrite as one text, then delete the marker lines:

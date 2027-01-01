@@ -52,6 +52,8 @@ export declare function fixFor(root: string, specRel?: string): () => string;
 export declare function readSpecFs(root: string, specRel?: string, options?: { withProse?: boolean; read?: (rel: string) => string }): SpecRead;
 export declare function gitBlobs(root: string, specs: string[]): Map<string, string | null> | { error: string };
 export declare function readSpecGit(root: string, commit: string, options?: { prefix?: string; specRel?: string; withProse?: boolean; blobs?: typeof gitBlobs }): SpecRead;
+/** The branch this project's work lands onto: the queue's target, else the committed merge.target, else origin's HEAD, master, main. */
+export declare function landsOn(root: string, queueTarget?: string | null): { name: string; commit: string } | null;
 export declare function readRecords(root: string, options?: { specRel?: string; at?: string; prefix?: string }): { layout: Layout; meta: Record<string, unknown>; records: Records } | null;
 /** What a chat keeps beside a draft, in its folder: never read by a landing (agreed.mjs). */
 export declare const AGREED_FILE: "agreed.md";

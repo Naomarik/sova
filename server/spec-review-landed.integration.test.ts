@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { Standing } from "../shared/spec-ledger";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { scratchRoot } from "./test-scratch";
@@ -21,11 +22,18 @@ const shops: Shop[] = [];
 after(() => { for (const s of shops) s.drop(); dropScratchAgentDir(); });
 const gitAt = (cwd: string) => (...a: string[]) => execFileSync("git", ["-c", "user.name=f", "-c", "user.email=f@example.invalid", ...a], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 let n = 0;
-/** A draft nobody reviewed yet, its code committed: on main, or in a worktree of its own. */
-function work(tree = true) {
+/** A draft nobody reviewed yet, its code committed: on main, or in a worktree of its own. `develop`: the project says that it
+ * lands onto develop, which the main checkout has, while main is its host's first branch and says of the total what the draft does. */
+function work(tree = true, develop = false) {
   const main = scratchRoot("review-landed-"), root = tree ? join(main, "trees/one") : main, id = `l${++n}`;
   const first = new Shop(["total", "tax"], { draft: "mine", root: main }), git = gitAt(main), at = gitAt(root);
   git("init", "-q", "-b", "main"); first.put(".gitignore", "/trees/\n.sova/spec/drafts/\n"); git("add", "src", ".gitignore", ...SPEC); git("commit", "-qm", "one");
+  if (develop) {
+    first.put(".sova/project.json", JSON.stringify({ merge: { target: "develop" } })); git("add", ".sova/project.json"); git("commit", "-qm", "project"); git("branch", "develop");
+    const claim = join(main, ".sova/spec/claims/shop/total.md");
+    writeFileSync(claim, readFileSync(claim, "utf8").replace("is shown", "is shown in words and numbers")); git("commit", "-qam", "a hotfix on main");
+    git("update-ref", "refs/remotes/origin/main", "main"); git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"); git("checkout", "-q", "develop");
+  }
   if (tree) { first.removes(); git("worktree", "add", "-q", root, "-b", "feat/one"); }
   const s = tree ? new Shop(["total", "tax"], { draft: "mine", root, work: `wk_${n}0000000` }) : first;
   shops.push(first);
@@ -33,7 +41,7 @@ function work(tree = true) {
   const tool = (...a: string[]) => JSON.parse(execFileSync("node", [join(core, "sova-spec-draft.mjs"), ...a, "--root", root, "--json", "--write"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })) as { exit: number };
   const reviewer = new Hands({ ...s.seat(`${id}-r`), chat: id }, review), lead = new Hands(s.chat(id), review);
   return {
-    s, root, main, git, at, lead, reviewer, needs: () => draftNeed(root, "mine"),
+    s, root, main, git, at, lead, reviewer, chat: id, needs: () => draftNeed(root, "mine"),
     lands(of = ["total", "tax"]) {
       for (const p of of.map(pid)) assert.equal(tool("evidence", "mine", "--id", p, "--by", "chat", "--verification", "looked", "--note").exit, 0);
       assert.equal(tool("land", "--commit", "HEAD", "--by", "chat", "--verification", "looked").exit, 0);
@@ -196,6 +204,27 @@ test("other work on the same promise merged in after it was made official in its
   assert.ok("id" in await w.mark());
   w.git("merge", "-q", "feat/one");
   assert.equal(await w.needs(), false, "the default branch says it now");
+});
+
+test("a project that lands onto another branch than its host's first: that one is asked, by the gate, by refresh and for a landing alike, also with no queue loaded", async () => {
+  const w = work(true, true), both = [pid("tax"), pid("total")];
+  w.s.says("tax", w.s.words.get("tax")!.was);
+  assert.equal(await w.needs(), true, "main says all of it, which is no landing here");
+  w.s.says("tax", "The tax is shown in words and numbers.");
+  w.lands(); w.commits();
+  assert.deepEqual([w.refreshes().kept, changed(w)], [both, both], "develop lacks both");
+  await w.lead.call({ op: "plan", draft: "mine" });
+  const no = await w.mark();
+  assert.match("refused" in no ? no.refused : "", new RegExp(`${both[0]}: no review yet, ${both[1]}: no review yet`));
+  await w.reviewer.all();
+  assert.ok("id" in await w.mark());
+  // Really landed there: on record by the tool's receipt, asked for nothing, and forgotten by refresh, whatever main says.
+  w.git("merge", "-q", "--no-ff", "feat/one", "-m", "landed");
+  assert.equal(await w.needs(), false);
+  await saveSnapshot(w.s.chat(w.chat), "turn-end");
+  const now = await standing({ root: w.root, draft: "mine", work: w.s.work }, { needed: true }) as Standing;
+  assert.deepEqual(now.landed.map((l) => [l.target, Object.keys(l.pins).sort()]), [["develop", both]]);
+  assert.deepEqual([w.refreshes().kept, changed(w), await w.needs()], [undefined, [], false]);
 });
 
 test("one promise landed and one official in this folder alone, in one draft: refreshed, the landed one rests with its review, and the other is the draft's own change and is asked for", async () => {

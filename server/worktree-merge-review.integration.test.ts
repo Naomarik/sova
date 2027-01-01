@@ -3,7 +3,7 @@
 import { dropScratchAgentDir, scratchAgentDir } from "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, chmodSync, cpSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -91,6 +91,20 @@ test("a record that can't be read merges nothing into another branch, and the an
   a.noted();
   await a.merges("side");
   assert.match(r.git("show", "side:.sova/spec/claims/shop/total.md"), /in words and numbers/, "read again, it is reviewed, and it merges");
+});
+
+test("into the branch the project says it lands onto nothing is asked first, whatever it is called; into main it is, where that is another", async () => {
+  const r = await repo();
+  r.git("branch", "-m", "side", "trunk"); r.git("checkout", "-q", "trunk");
+  const a = await r.tree("one", "mine", "total", "trunk");
+  a.noted();
+  await assert.rejects(a.merges("trunk"), /before they were reviewed/, "it isn't said yet");
+  mkdirSync(join(r.main, ".sova"), { recursive: true }); writeFileSync(join(r.main, ".sova/project.json"), JSON.stringify({ merge: { target: "trunk" } }));
+  r.git("add", ".sova/project.json"); r.git("commit", "-qm", "project");
+  await assert.rejects(a.merges("main"), /before they were reviewed/);
+  await a.merges("trunk");
+  assert.match(r.git("show", "trunk:.sova/spec/claims/shop/total.md"), /in words and numbers/);
+  assert.equal(await a.needs(), false);
 });
 
 // Branches stacked on one another, each case by its number in the reading the rule was built from.

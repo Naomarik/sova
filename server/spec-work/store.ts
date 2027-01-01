@@ -2,14 +2,17 @@
 // then one fact a line. Nothing else opens them, and nothing here knows what a fact means.
 //
 // A line is written in one append and synced, so a stop leaves whole lines and at most one cut-off end. That end was
-// never answered for: the next write takes it away. A whole line that doesn't parse, or stands in the wrong place, is
-// something else: the record is damaged, is said to be, and gets nothing more.
+// never answered for: the next write takes it away. A whole line that doesn't parse, stands in the wrong place or isn't what
+// its kind should be (shape.ts) is something else: the record is damaged, is said to be, and gets nothing more. A kind
+// nobody here knows is a newer Sova's: whoever changes what a line means makes a new kind of it.
 import { closeSync, constants, fsyncSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { FindingId, LedgerFact, LedgerHeader, LedgerLine, LedgerUnread, LineBy, WorkId } from "../../shared/spec-ledger";
 import { stateRoot } from "../state-root";
+import { isKnown, looksRight, wrongWith } from "./shape";
 
-export interface Ledger { header: LedgerHeader; lines: readonly LedgerLine[] }
+/** newer: it has lines of a newer Sova. They are kept among the others, say nothing here, and nothing is written after them. */
+export interface Ledger { header: LedgerHeader; lines: readonly LedgerLine[]; newer?: true }
 /** What is known of every record without reading it again. */
 export interface LedgerEntry {
   work: WorkId;
@@ -87,6 +90,8 @@ export class LedgerStore {
       if (i) {
         const line = v as LedgerLine;
         if (line.seq !== i + 1 || typeof line.kind !== "string" || !line.by) return damaged(i + 1, "isn't where it belongs");
+        const wrong = wrongWith(line, lines);
+        if (wrong) return damaged(i + 1, wrong);
         lines.push(line);
         continue;
       }
@@ -94,7 +99,7 @@ export class LedgerStore {
       if (typeof header.v === "number" && header.v > 1) return { read: "unreadable", why: "a newer Sova wrote it" };
       if (header.v !== 1 || header.work !== work || typeof header.draft !== "string") return damaged(1, "isn't its header");
     }
-    const held: Held = { stamp, good, ...(header ? { ledger: { header, lines } } : {}) };
+    const held: Held = { stamp, good, ...(header ? { ledger: { header, lines, ...(lines.every(isKnown) ? {} : { newer: true as const }) } } : {}) };
     this.held.set(work, held);
     for (const oldest of this.held.keys()) {
       if (this.held.size <= KEPT) break;
@@ -123,8 +128,11 @@ export class LedgerStore {
   append(work: WorkId, fact: LedgerFact, by: LineBy, make: { draft: string; made?: string }): LedgerLine {
     const file = this.file(work), was = this.load(work), at = new Date().toISOString();
     if (was && "read" in was) throw new LedgerBroken(was);
+    if (was?.ledger?.newer) throw new LedgerBroken({ read: "newer", why: "from a newer version of Sova" });
     const had = was?.ledger && { good: was.good, ledger: was.ledger };
     const line = { seq: had ? had.ledger.lines.length + 2 : 2, at, by, ...fact } as LedgerLine;
+    const wrong = wrongWith(JSON.parse(JSON.stringify(line)) as LedgerLine, had?.ledger.lines ?? []);
+    if (wrong) throw Error(`this can't be saved: it ${wrong}`);
     const body = Buffer.from(`${had ? "" : `${JSON.stringify({ v: 1, work, draft: make.draft, at, ...(make.made ? { made: make.made } : {}) } satisfies LedgerHeader)}\n`}${JSON.stringify(line)}\n`);
     if (!had) mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
     const fd = openSync(file, constants.O_RDWR | constants.O_NOFOLLOW | (was ? 0 : constants.O_CREAT | constants.O_EXCL), 0o600);
@@ -186,7 +194,7 @@ export class LedgerStore {
   private goodLines(work: WorkId): LedgerLine[] {
     try {
       return readFileSync(this.file(work), "utf8").split("\n").slice(1).flatMap((l) => {
-        try { const v = JSON.parse(l) as LedgerLine; return v?.by && typeof v.kind === "string" ? [v] : []; } catch { return []; }
+        try { const v = JSON.parse(l) as LedgerLine; return v?.by && typeof v.kind === "string" && looksRight(v) ? [v] : []; } catch { return []; }
       });
     } catch { return []; }
   }
@@ -203,8 +211,10 @@ export class LedgerStore {
 
 /** A write to a record that can't be read. */
 export class LedgerBroken extends Error {
-  constructor(readonly unread: LedgerUnread) { super(`the record of this work ${unread.read === "damaged" ? "is damaged" : "can't be read"} (${unread.why})`); }
+  constructor(readonly unread: LedgerUnread) { super(`the record of this work can't be used: ${unusable(unread)}`); }
 }
+/** Why a record can't be used, as a sentence says it. */
+export const unusable = ({ read, why }: LedgerUnread): string => (read === "newer" ? `it is ${why}` : `${read === "damaged" ? "it is damaged" : "it can't be read"} (${why})`);
 
 function syncDir(dir: string): void {
   try { const fd = openSync(dir, "r"); try { fsyncSync(fd); } finally { closeSync(fd); } } catch { /* some systems can't sync a folder; the file is there */ }

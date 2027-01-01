@@ -8,7 +8,7 @@ import { placeOf, Refused } from "./desk";
 import { answer, answered, intent, nobody, result, sent, shown, withdraw } from "./acts";
 import { writeOpen } from "./open-lists";
 import { again, begin, plan, release, report, secondLook, settles, status, take } from "./review-ops";
-import { isUnread, LedgerBroken } from "./store";
+import { isUnread, LedgerBroken, unusable } from "./store";
 import { ensureWork, store } from "./works";
 
 export type ReviewWho = "chat" | "reviewer" | "review-coordinator" | "coordinator" | "worker";
@@ -30,7 +30,7 @@ export async function review(caller: LedgerCaller, call: ReviewCall, branch: Bra
     return await run(caller, call, branch);
   } catch (e) {
     if (e instanceof Refused) throw new SpecToolRefusal(`${e.message} Nothing was saved.`);
-    if (e instanceof LedgerBroken) throw new SpecToolRefusal(`Sova can't use the record of this work: ${e.unread.read === "damaged" ? "it is damaged" : "it can't be read"} (${e.unread.why}). Tell the user. Nothing was saved.`);
+    if (e instanceof LedgerBroken) throw new SpecToolRefusal(`Sova can't use the record of this work: ${unusable(e.unread)}. Tell the user. Nothing was saved.`);
     throw new SpecToolRefusal(`It isn't known whether this was saved (${e instanceof Error ? e.message : String(e)}). Make the same call again: nothing is saved twice.`);
   }
 }
@@ -54,7 +54,8 @@ export async function seatFor(chat: LedgerCaller, r: { draft: string; root?: str
         if ("refused" in got) return got;
     // A reviewer that could save nothing isn't started. A work with nothing on record yet is no trouble.
     const there = store.read(got.work);
-    if (there && isUnread(there)) return { refused: `Sova can't use the record of this work's review: ${there.read === "damaged" ? "it is damaged" : "it can't be read"} (${there.why}).` };
+    const not = there && (isUnread(there) ? there : there.newer ? { read: "newer" as const, why: "from a newer version of Sova" } : undefined);
+    if (not) return { refused: `Sova can't use the record of this work's review: ${unusable(not)}.` };
     return { seat: { id: randomUUID(), work: got.work, root, draft, duty: r.duty } };
   } catch (e) { return { refused: e instanceof Refused ? e.message : `The draft can't be read: ${e instanceof Error ? e.message : String(e)}.` }; }
 }

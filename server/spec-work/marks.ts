@@ -10,7 +10,7 @@ import { draftIdentity, holds } from "./held";
 import { wantedLists } from "./open-lists";
 import { ledgerOf } from "./review-ops";
 import { markChanges, standingOf } from "./standing";
-import { isUnread, LedgerBroken } from "./store";
+import { isUnread, LedgerBroken, unusable } from "./store";
 import { SERVER, store } from "./works";
 
 /** What a mark still waits for, for each draft that lacks something. */
@@ -45,7 +45,7 @@ export async function prepareMark(o: { root: string; branch: string; commit: str
     });
   } catch (e) {
     if (e instanceof Refused) return { refused: e.message };
-    if (e instanceof LedgerBroken) return { refused: `Sova can't use the record of this work's review: ${e.unread.read === "damaged" ? "it is damaged" : "it can't be read"} (${e.unread.why}).` };
+    if (e instanceof LedgerBroken) return { refused: `Sova can't use the record of this work's review: ${unusable(e.unread)}.` };
     throw e;
   }
 }

@@ -1,12 +1,13 @@
 // The done mark over the record, what landed, and which records go. A mark is made in two steps; only a complete one counts.
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import type { Standing } from "../../shared/spec-ledger";
 import { setProjectSessionRoots } from "../paths";
 import { completeMark, forget, keptDraft, linkReplies, markOf, openMarks, prepareMark, recordLanded, standing, undoMark } from "./index";
+import { stateRoot } from "../state-root";
 import { review } from "./tool";
 import { store } from "./works";
 import { differs, Hands, pid, type Rec, Shop } from "./work.test.helper";
@@ -239,4 +240,24 @@ test("a label alone is no change that could settle a difference, and a label set
   w.s.record("total", { evidence: "verified" });
   await w.reviewer.call({ op: "take" });
   await assert.rejects(w.reviewer.reviews(TOTAL, { settled: [a!] }), /Nothing changed since/);
+});
+
+test("a record with a line of a newer Sova still says what it has; nothing is added, no mark is given, and it is never cleared away", async () => {
+  const w = shop(["total"]);
+  await w.ready();
+  const lines = w.lines();
+  appendFileSync(join(stateRoot(), "spec-work", `${w.s.work}.jsonl`), `${JSON.stringify({ seq: lines.length + 2, at: "x", by: { role: "server" }, kind: "tomorrow" })}\n`);
+  const s = await w.now();
+  assert.deepEqual([s.newer, s.counts.matches, s.missing], [true, 1, []]);
+  assert.match(why(await w.prepare()), /from a newer version of Sova/);
+  await assert.rejects(w.chat.call({ op: "intent", draft: w.s.draft, id: TOTAL, reason: "why" }), /from a newer version of Sova.*Nothing was saved/);
+  assert.match(await w.chat.call({ op: "status" }), /Reviewed: 3 of 3/);
+  // Beside one that goes, so that what keeps it is the newer line.
+  const lost = shop(["total"]);
+  await lost.chat.call({ op: "plan" });
+  for (const x of [w, lost]) x.s.drop();
+  chatFile("another");
+  mkdirSync(HOMES, { recursive: true });
+  const went = await forget();
+  assert.deepEqual([w, lost].map((x) => went.includes(x.s.work)), [false, true]);
 });

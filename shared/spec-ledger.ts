@@ -430,6 +430,8 @@ export interface Standing {
   draft: string;
   /** The last seq it was made from. */
   upto: number;
+  /** A newer Sova wrote in this record: there is more on it than is said here, and nothing can be written to it. */
+  newer?: true;
   /** The newest division, and whether it covers what the draft has now. */
   plan?: PlanLine & { seq: number; covers: boolean };
   groups: GroupStanding[];
@@ -470,5 +472,6 @@ export interface WorkRef {
 }
 /** A chat's own reviews of official promises, in one checkout: no draft, no division, no mark. */
 export interface OfficialStanding { root: string; upto: number; subjects: SubjectStanding[]; findings: FindingStanding[] }
-/** The record can't be used: said, never guessed around. */
-export interface LedgerUnread { read: "damaged" | "unreadable"; why: string }
+/** The record can't be used: said, never guessed around. newer: a newer Sova wrote in it. It is read all the same
+ * (`Standing.newer`), so this comes only where something was to be written. */
+export interface LedgerUnread { read: "damaged" | "unreadable" | "newer"; why: string }

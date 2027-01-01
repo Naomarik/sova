@@ -7,7 +7,7 @@ import { Desk, isMine, type Known, placeOf, type Place, Refused, refuse } from "
 import { roundOf } from "./fold";
 import { sessions } from "./sessions";
 import { isChoice, settled } from "./standing";
-import { LedgerBroken } from "./store";
+import { LedgerBroken, unusable } from "./store";
 import { type Reach, store } from "./works";
 
 export interface OtherCard { card: string; made: string; title: string }
@@ -127,6 +127,6 @@ export async function putCard(caller: LedgerCaller, { doc, cards = [], drops = [
     }, { reach: reachOf(caller, doc, finds) });
   } catch (e) {
     if (e instanceof Refused) return { refused: e.message };
-    return { unrecorded: e instanceof LedgerBroken ? `the work's record ${e.unread.read === "damaged" ? "is damaged" : "can't be read"} (${e.unread.why})` : e instanceof Error ? e.message : String(e) };
+    return { unrecorded: e instanceof LedgerBroken ? `the work's record can't be used: ${unusable(e.unread)}` : e instanceof Error ? e.message : String(e) };
   }
 }

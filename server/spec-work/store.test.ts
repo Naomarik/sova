@@ -38,8 +38,8 @@ test("a cut-off last line is passed over by a reading, and taken away by the nex
   const before = w.text(), s = w.open();
   assert.deepEqual(w.kinds(s), ["2 again"]);
   assert.equal(w.text(), before, "reading mended nothing");
-  await w.add({ kind: "ask-end", ask: "2.0", how: "answered" }, s);
-  assert.deepEqual(w.kinds(w.open()), ["2 again", "3 ask-end"]);
+  await w.add({ kind: "nobody", root: "/r", promise: "p", why: "w" }, s);
+  assert.deepEqual(w.kinds(w.open()), ["2 again", "3 nobody"]);
 });
 
 test("a file cut off inside its first line, or empty, is no record yet: the next write starts it", async () => {
@@ -67,6 +67,49 @@ for (const [what, line] of [["doesn't parse", "{nonsense}"], ["has another's num
     assert.equal(e.unread?.read, "damaged");
     assert.deepEqual([[...e.roots], [...e.chats]], [["/r"], [["s1", "chat"]]], "it is still known whose it is");
   });
+
+/** A record with a file set, a begin that names it and its review. */
+async function reviewed() {
+  const w = fresh();
+  await w.add({ kind: "files", fh: "h", files: { "a.ts": "1" } });
+  await w.add({ kind: "begin", root: "/r", subject: "A1", version: { rev: "r", files: "h", commit: null }, saw: [] });
+  await w.add({ kind: "review", begin: 3, verdict: "matches", tried: [{ how: "read", what: "it" }], found: [], still: [], settled: [] });
+  return w;
+}
+test("a line changed by hand marks its own record as damaged, with the line; every other record is read as ever", async () => {
+  const w = await reviewed(), whole = w.text(), other = join(w.dir, "wk_2.jsonl"), header = (work: string) => `${JSON.stringify({ v: 1, work, draft: "d", at: "x" })}\n`;
+  writeFileSync(other, `${header("wk_2")}${JSON.stringify({ seq: 2, at: "x", by: { role: "server" }, ...again() })}\n`);
+  for (const [from, to, line] of [
+    ['"kind":"files"', '"kind":"filez"', 3], ['"still":[]', '"still":5', 4], ['"found":[]', '"found":[{"id":1}]', 4], ['"begin":3', '"begin":2', 4], ['"begin":3', '"begin":9', 4],
+    ['"files":"h"', '"files":"g"', 3], ['"files":{"a.ts":"1"}', '"files":["a.ts"]', 2], ['"role":"chat"', '"role":"user"', 2], ['"verdict":"matches"', '"verdict":"fine"', 4],
+  ] as const) {
+    assert.ok(whole.includes(from), from);
+    writeFileSync(w.file, whole.replace(from, to));
+    const s = w.open(), got = s.read(w.work);
+    assert.ok(isUnread(got) && got.read === "damaged" && got.why.startsWith(`line ${line} `), `${to}: ${JSON.stringify(got)}`);
+    const all = await s.index();
+    assert.deepEqual([all.size, all.get(w.work)?.unread?.read, all.get("wk_2")?.unread], [2, "damaged", undefined], to);
+    await assert.rejects(w.add(again(), s), LedgerBroken);
+  }
+});
+
+test("nothing that wouldn't be read again is ever written", async () => {
+  const w = await reviewed(), before = w.text();
+  await assert.rejects(w.add({ kind: "review", begin: 2 } as never), /isn't a review as it should be/);
+  await assert.rejects(w.add({ kind: "release", assign: 2, why: "ended" }), /points to line 2/);
+  assert.equal(w.text(), before);
+});
+
+test("a line of a newer Sova isn't damage: the record is read, says so, and gets nothing more", async () => {
+  const w = await reviewed();
+  appendFileSync(w.file, `${JSON.stringify({ seq: 5, at: "x", by: { role: "server" }, kind: "verdict-of-tomorrow", root: "/later" })}\n`);
+  const s = w.open(), got = s.read(w.work);
+  assert.ok(got && !isUnread(got) && got.newer && got.lines.length === 4);
+  const before = w.text();
+  await assert.rejects(w.add(again(), s), (e: Error) => e instanceof LedgerBroken && /newer version of Sova/.test(e.message));
+  assert.equal(w.text(), before);
+  assert.equal((await s.index()).get(w.work)!.unread, undefined);
+});
 
 test("one a newer Sova wrote is left alone", async () => {
   const w = fresh();

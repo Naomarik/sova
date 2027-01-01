@@ -7,6 +7,7 @@ import { storeFile } from "../archive-compress/store";
 import { homesPointerProblem, homesRoot } from "../chat-homes/root";
 import { extraSessionRoots, LIVE_DIR, SESSIONS_DIR } from "../paths";
 import { draftFolder, draftIdentity } from "./held";
+import { isUnread } from "./store";
 import { store } from "./works";
 
 /** Whether a path isn't there. Any other trouble looking is no answer, and throws. */
@@ -45,7 +46,8 @@ export async function forget(): Promise<string[]> {
   if (!there) return [];
   const out: string[] = [];
   for (const e of [...(await store.index()).values()]) try {
-    if (e.landed || e.unread) continue;
+    const is = store.read(e.work);
+    if (e.landed || !is || isUnread(is) || is.newer) continue;
     const draftThere = [...e.roots].some((root) => {
       if (missing(draftFolder(root, e.header.draft))) return false;
       const who = draftIdentity(root, e.header.draft);

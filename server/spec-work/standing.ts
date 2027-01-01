@@ -230,7 +230,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
   const completed = completedAt(ledger.lines, now.root);
   return {
-    work, root: now.root, draft: ledger.header.draft, upto: f.upto,
+    work, root: now.root, draft: ledger.header.draft, upto: f.upto, ...(ledger.newer ? { newer: true as const } : {}),
     ...(plan ? { plan: { ...plan, covers: !now.held || plan.version === planVersion(now.held.promises, subjects.lines) } } : {}),
     groups: plan?.groups.map((g) => groupStanding(f, g, all.filter((s) => !owed.has(s.subject)), now)) ?? [],
     subjects: plan ? all : all.filter((s) => s.kind === "promise" && (s.reviews.length || s.open.length || f.results.some((r) => r.promise === s.subject) || f.intents.some((r) => r.promise === s.subject))),

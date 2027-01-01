@@ -24,7 +24,7 @@ Taking over from another chat: add your own `Replies are message ids in chat ...
 
 Taking over work that is already built: run the check (§3) before changing any code, whatever the reports say.
 
-Start with their opening request, then points they said mattered, then answers.
+Order: opening request, points they said mattered, answers.
 
 - **You said**: their words, quoting key ones.
 - **You accepted**: a choice you offered, only when all three hold: they typed that message; it came after you showed them that exact choice; it answers it.
@@ -42,7 +42,7 @@ Never commit or delete the list, first wording or reports: what is kept beside a
 
 ## 2. Build
 
-Alone: record each choice as a decision on its promise.
+Alone: record each choice as a decision on its promise, each finished promise with `result {results}` (`spec_review`).
 
 In each worker's brief name its promises by §; Sova adds their words, the list, and how to record results. Whatever its form, a report keeps one `## §id` heading per promise.
 

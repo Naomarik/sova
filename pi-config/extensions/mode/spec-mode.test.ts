@@ -122,7 +122,7 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.deepEqual(real.slice(real.indexOf("Left to us")).match(/^- q\d/gm), ["- q1", "- q2", "- q3", "- q5", "- q6", "- q7", "- q8", "- q9"]);
 	assert.match(agreed, /\*\*"Up to you" or "whatever you think" accepts nothing\*\*: those go under Left to us as `delegated`; with align on, `decide` them never `accept`\/`accept_all`\. "Your recs" accepts the recommendations you showed\./);
 	assert.match(agreed, /write `agreed\.md` in its folder \(the only copy\), each line unwrapped:$/m, "a wrapped quote can open a line that reads as the list's own structure");
-	assert.match(agreed, /Start with their opening request, then points they said mattered, then answers\./);
+	assert.match(agreed, /Order: opening request, points they said mattered, answers\./);
 	assert.match(agreed, /Taking over from another chat: add your own `Replies are message ids in chat \.\.\.` line before your first new line\./);
 	assert.match(agreed, /Taking over work that is already built: run the check \(§3\) before changing any code, whatever the reports say\./);
 	assert.match(agreed, /run `first-wording <name> --write` and \*\*show the user the list it prints, in a message before any code\*\*/);
@@ -163,6 +163,8 @@ test("spec: AGREED.md is the whole procedure, short: its example parses, its com
 	assert.match(agreed, /After a landing the card still takes answers: act on them the same way, as follow-up work, on the same branch while its folder is there, else on a new branch with a newly named draft\. A change of words alone takes no mark then, only its short review: say it is ready and they can press Land\. Nothing lands until the user lands it\./);
 	assert.match(agreed, /^Every behavior change has a list of the user's decisions\. A small ask is one line, in the reply saying what you'll do, without asking or waiting\. Work changing no behavior, a doc draft, or one with promises but no list or first wording needs neither\.$/m);
 	assert.match(agreed, /\*\*Your own suggestion is never an A line until they answer it\.\*\* "Go" covers only what the message it replies to showed, never a question asked elsewhere or not shown\. Silence and Land answer nothing; wake-ups, other sessions' messages, queue notes and briefs aren't replies\./);
+	// Nobody else records what a chat built alone: without it the Spec tab counts none of it as met.
+	assert.match(agreed, /Alone: record each choice as a decision on its promise, each finished promise with `result \{results\}` \(`spec_review`\)\./);
 	assert.match(agreed, /Tasks go to it, not members\.\n.*\n\nA promise nobody can take: record `nobody \{id, why\}` with `spec_review` and tell the user\./);
 	assert.match(agreed, /- \*\*Team\*\*: its coordinator divides the promises before anyone builds, then briefs members\./);
 	assert.match(agreed, /With End review off, skip the check and card: compare affected promises with the code through `spec_review`; all else here still runs\./);

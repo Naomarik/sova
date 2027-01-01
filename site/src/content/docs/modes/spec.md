@@ -337,6 +337,7 @@ promise what was written on it. A worker that can write files keeps its report b
 folder's `reports/` directory, with the division; they travel with the draft and never land. A Planning &
 specs or Investigation member, which edits no project files, may write its handover note and reports there or
 in the chat's shared folder.
+A chat that builds alone records what it finished in the same way, and keeps no report.
 
 ### When a worker stops and asks
 

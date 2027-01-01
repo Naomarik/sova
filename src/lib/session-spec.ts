@@ -149,21 +149,22 @@ export function allLanded(rows: readonly SessionSpecRow[]): boolean {
 export function blockSentence(rows: readonly SessionSpecRow[], works?: readonly SpecWork[], landingUnread?: boolean): string {
   const { work, changed, unread, landed, ...read } = standing(rows), whole = read.whole && !landingUnread && !rowsMissing(works);
   const n = changed.length, checked = tally(changed, "matches"), others = n - landed;
-  const out: string[] = [];
+  // Nobody can say that none was checked where what was recorded of a review can't be read.
+  const unknown = !checked && !!tally(work, "review-unreadable"), out: string[] = [];
   if (!n) {
     const reviewed = tally(work, "matches", "landed");
     // Only put back, never reviewed: there is no check to be out of date.
     const unreviewed = work.every(r => r.drafts.every(d => reviewOf(d) === "never"));
-    out.push(reviewed ? `No wording changed. ${count(reviewed, "promise")} checked.` : unreviewed ? "No wording changed." : "No wording changed, and no check is current.");
+    out.push(reviewed ? `No wording changed. ${count(reviewed, "promise")} checked.` : unreviewed || unknown ? "No wording changed." : "No wording changed, and no check is current.");
   } else if (n === 1) {
-    out.push(landed ? "1 promise changed and landed." : checked ? "1 promise changed and checked." : "1 promise changed, not checked yet.");
+    out.push(landed ? "1 promise changed and landed." : checked ? "1 promise changed and checked." : unknown ? "1 promise changed." : "1 promise changed, not checked yet.");
   } else if (!landed) {
-    out.push(`${n} promises changed, ${!checked ? "none checked yet" : checked === n && whole ? "all checked" : `${checked} checked`}.`);
+    out.push(unknown ? `${n} promises changed.` : `${n} promises changed, ${!checked ? "none checked yet" : checked === n && whole ? "all checked" : `${checked} checked`}.`);
   } else if (!others) {
     out.push(whole ? `All ${n} promises landed.` : `${n} of ${n} promises landed.`);
   } else {
     out.push(`${landed} of ${n} promises landed.`);
-    if (others === 1) out.push(checked ? "The other is checked." : "The other isn't checked yet.");
+    if (unknown) { /* said below: couldn't be read */ } else if (others === 1) out.push(checked ? "The other is checked." : "The other isn't checked yet.");
     else out.push(!checked ? `None of the other ${others} are checked.` : checked === others && whole ? `The other ${others} are checked.` : `${checked} of the other ${others} ${checked === 1 ? "is" : "are"} checked.`);
   }
   const decide = work.filter(asks).length;

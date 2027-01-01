@@ -46,7 +46,7 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
   }
   is("6 promises changed, 4 checked.", { rows: [...rows(4, matches), ...rows(2)], mark: mark() });
   is("6 promises changed, 4 checked.", { rows: [...rows(4, matches), ...rows(2)], mark: mark(), work: { review: owed } });
-  is("2 promises changed, none checked yet. 2 couldn't be read.", { rows: rows(2, { review: "review-unreadable" }), work: { review: progress({ state: "unreadable" }) } });
+  is("2 promises changed. 2 couldn't be read.", { rows: rows(2, { review: "review-unreadable" }), work: { review: progress({ state: "unreadable" }) } });
   // Landed.
   const done = rows(6, landed), open = card(d(1, "left"), d(2, "accepted"), d(3, "settled-accepted"));
   is("Landed. The promises are official.", { rows: done, ...LANDED });

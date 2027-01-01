@@ -83,6 +83,12 @@ test("the block's sentence", () => {
   // A review that differs or couldn't check isn't a promise that was found in order.
   says("4 promises changed, 1 checked.", rows(1, checked), rows(1, { review: "differs", settled: true }), rows(1, { review: "unchecked" }), rows(1, { ...landed, landing: "unknown" }));
   says("2 promises changed, 1 checked. 1 couldn't be read.", rows(1, checked), rows(1, { review: "review-unreadable" }));
+  // Where a review can't be read nobody knows that none was made.
+  const lost = { review: "review-unreadable" } as const;
+  says("2 promises changed. 1 couldn't be read.", rows(1), rows(1, lost));
+  says("1 promise changed. 1 couldn't be read.", rows(1, lost));
+  says("1 of 3 promises landed. 2 couldn't be read.", rows(1, landed), rows(2, lost));
+  says("No wording changed. 1 couldn't be read.", rows(1, { ...lost, change: undefined }));
 });
 
 test("25 rows show whole; one more brings pages and only the filters that have rows, and a filter whose rows went reads as All", () => {

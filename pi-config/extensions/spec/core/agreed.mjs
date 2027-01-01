@@ -367,8 +367,10 @@ const present = (p) => { try { lstatSync(p); return true; } catch { return false
  * The drafts of the work tree at `root` that hold an agreed list, readable or not, and aren't official yet. One whose
  * draft.json can't be read is never official (official.mjs), so it is listed; a folder with no draft.json is no draft.
  */
-export function listedDrafts(root) {
-  const held = draftsOf(root).filter((d) => holdsList(d.dir) && present(join(d.dir, "draft.json")));
+export const listedDrafts = (root) => listedOr(root, () => false);
+/** The same, and those whose list was there before though it is gone now: `had(name)`. */
+function listedOr(root, had) {
+  const held = draftsOf(root).filter((d) => (holdsList(d.dir) || had(d.name)) && present(join(d.dir, "draft.json")));
   if (!held.length) return [];
   const spec = join(String(root), ".sova/spec"), stored = storedReceipts(root), receipts = (dir) => (Object.hasOwn(stored, basename(dir)) && obj(stored[basename(dir)]) ? stored[basename(dir)] : {});
   const json = (dir, read) => {
@@ -381,7 +383,7 @@ export function listedDrafts(root) {
       const o = draftOfficial(spec, dir, join(String(root), DRAFTS), { json: (x, read) => { const d = json(x, read); if (x === dir) own = d; return d; } });
       if ((o?.official && (o.changed || own?.promotions?.length)) || landedAsIs(dir, receipts(dir).landed ?? own?.landed)) return [];
       const agreed = readAgreed(dir);
-      return agreed.state === "none" ? [] : [{ name, dir, agreed }];
+      return agreed.state === "none" && !had(name) ? [] : [{ name, dir, agreed }];
     } catch { return [{ name, dir, agreed: readAgreed(dir) }]; } // nobody can say that it is official
   });
 }
@@ -409,14 +411,15 @@ function documentationOnly(dir) {
 /**
  * The listed drafts (holding `agreed.md`, not official) that also hold their first wording (`first-wording/` as a
  * folder) and are not documentation-only: those whose work needs its review before the done mark, while End review and
- * spec mode are on (§tools.spec-agreed/check). Reads file presence and kinds alone.
+ * spec mode are on (§tools.spec-agreed/check). Reads file presence and kinds alone. `had`: by draft, which of the two
+ * were there before, by a record of the caller's; one gone missing since counts as held.
  */
-export function checkRequiredDrafts(root) {
-  const out = [];
-  for (const d of listedDrafts(root)) {
+export function checkRequiredDrafts(root, had = {}) {
+  const out = [], before = (name) => (Object.hasOwn(had, name) ? had[name] : {});
+  for (const d of listedOr(root, (name) => !!before(name).list)) {
     let st = null;
     try { st = lstatSync(join(d.dir, FIRST_WORDING_DIR)); } catch { /* absent */ }
-    if (!st?.isDirectory()) continue;
+    if (!st?.isDirectory() && !before(d.name).firstWording) continue;
     if (documentationOnly(d.dir)) continue;
     out.push(d.name);
   }

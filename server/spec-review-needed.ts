@@ -1,9 +1,10 @@
 // Whether a piece of work's done mark needs its review (§tools.spec-agreed/check): End review on, the chat's spec mode
-// on, and a draft not official yet that holds both an agreed list and its first wording.
-import { readdirSync, statSync } from "node:fs";
+// on, and a draft not official yet that holds both an agreed list and its first wording, or held them by its work's record.
+import { lstatSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { checkRequiredDrafts } from "../pi-config/extensions/spec/core/agreed.mjs";
+import { AGREED_FILE, checkRequiredDrafts, FIRST_WORDING_DIR } from "../pi-config/extensions/spec/core/agreed.mjs";
 import { endReviewOn } from "../pi-config/extensions/mode/end-review.ts";
+import { canonical } from "../pi-config/extensions/worktrees/state.ts";
 import { stateViewOf } from "./harness/pi/state";
 import { chatModeOf } from "./mode-state";
 
@@ -35,18 +36,40 @@ function unopened(root: string): string | undefined {
   return shut && `${drafts}/${shut.name}`;
 }
 
+/** The drafts of `root` whose work needs its review where both settings are on. A file the work's record saw and that is
+ * gone since counts as there; `why` where that record can't be read. */
+export async function requiredDrafts(root: string): Promise<string[] | { why: string }> {
+  const at = join(root, ".sova/spec/drafts"), there = (path: string) => { try { return !!lstatSync(path, { throwIfNoEntry: false }); } catch { return true; } };
+  let names: string[] = [];
+  try { names = readdirSync(at); } catch { /* none, or said by `unopened` */ }
+  const lacks = names.filter((n) => there(join(at, n, "draft.json")) && !(there(join(at, n, AGREED_FILE)) && there(join(at, n, FIRST_WORDING_DIR))));
+  if (!lacks.length) return checkRequiredDrafts(root);
+  // Only one that would need it: what landed or is documentation alone isn't asked about.
+  const would = checkRequiredDrafts(root, Object.fromEntries(lacks.map((n) => [n, { list: true, firstWording: true }])));
+  const { draftIdentity, keptDraft } = await import("./spec-work/index"), had: Record<string, { list: boolean; firstWording: boolean }> = {};
+  for (const name of lacks.filter((n) => would.includes(n))) {
+    const who = draftIdentity(root, name), kept = who && "work" in who && who.work ? await keptDraft(who.work, canonical(root)) : null;
+    if (!kept) continue;
+    if ("read" in kept) return { why: `Sova can't read the record of the draft ${name}'s work (${kept.why}), so it can't tell whether it was reviewed` };
+    had[name] = { list: !!kept.list, firstWording: kept.was.firstWording };
+  }
+  return checkRequiredDrafts(root, had);
+}
+
 /** The drafts in `root` that need their review before the chat at `chatPath` may mark the branch done. */
 export async function draftsToReview(chatPath: string, root: string): Promise<string[] | { why: string }> {
   if (!endReviewOn()) return [];
-  const drafts = checkRequiredDrafts(root), shut = unopened(root);
-  if (!drafts.length && !shut) return [];
+  const drafts = await requiredDrafts(root), shut = unopened(root);
+  if (!("why" in drafts) && !drafts.length && !shut) return [];
   const on = await specModeOn(chatPath);
   return typeof on === "object" ? on : !on ? [] : shut ? { why: `Sova can't open ${shut}, so it can't tell whether its work was reviewed` } : drafts;
 }
 
 /** `chat`: its session id. `why` when it can't be told: the mark is then refused, never guessed. */
 export async function reviewNeeded(chat: string, root: string, draft: string): Promise<boolean | { why: string }> {
-  if (!endReviewOn() || !checkRequiredDrafts(root).includes(draft)) return false;
+  if (!endReviewOn()) return false;
+  const drafts = await requiredDrafts(root);
+  if (!("why" in drafts) && !drafts.includes(draft)) return false;
   const { indexedSessionPaths } = await import("./sessions-index"), path = indexedSessionPaths().get(chat);
   return path ? specModeOn(path) : { why: "Sova can't find this chat's conversation, so it can't tell whether it has Spec on" };
 }

@@ -1,12 +1,12 @@
 // The records of a chat's pieces of work, as the Spec tab reads them: which are this chat's, what each kept of its draft,
 // and what each says of the draft now. What the record says in the tab's words is session-spec-record.ts's. Reads only.
-import { checkRequiredDrafts } from '../pi-config/extensions/spec/core/agreed.mjs';
 import { canonical } from '../pi-config/extensions/worktrees/state.ts';
 import type { SpecActivity, SpecSignOff } from '../shared/session-spec';
 import type { KeptDraft, LedgerUnread, LineBy, OfficialStanding, Standing, WorkRef } from '../shared/spec-ledger';
 import type { AlignCard } from './session-spec-differences';
 import { listChats, type WorkFacts, type WorkRecord } from './session-spec-work';
 import { copyOf, type WorkCopy } from './spec-kept';
+import { requiredDrafts } from './spec-review-needed';
 import { keptDraft, officialStanding, standing, worksOf } from './spec-work';
 
 /** Where the records are read, so that a test can hand in one. */
@@ -16,7 +16,7 @@ export const liveRecords = {
   standing,
   official: officialStanding,
   /** Whether the done mark needs a draft's promises reviewed, End review and Spec on. */
-  needed: async (_chat: string, root: string, draft: string): Promise<boolean> => checkRequiredDrafts(root).includes(draft),
+  needed: async (_chat: string, root: string, draft: string): Promise<boolean> => { const drafts = await requiredDrafts(root); return 'why' in drafts || drafts.includes(draft); },
 };
 export type Records = typeof liveRecords;
 

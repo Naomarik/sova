@@ -1878,7 +1878,7 @@ hashes are not on master; they are listed only to map old references.
   `/single-read`, `/kept-check`, `/draft-refresh`, `/agreed-promotion`. Numbers: the replay suite
   passes 25 of 25 with no expectation changed; no reading size was measured.
 
-**What the first whole check of it mended** (branch `feat/promise-reviews`, ecc462d19 to f6ca3492a; not on master yet).
+**What the first whole check of it mended** (branch `feat/promise-reviews`, from ecc462d19 on; not on master yet).
 
 - Goal: 4 (code and spec agree after building). In the spec tools: a landed draft stays landed when only the open
   differences on its records changed since (b5ca11a26). The labels `authority` and `evidence` put no review out of date and
@@ -1888,6 +1888,8 @@ hashes are not on master; they are listed only to map old references.
   `nobody` and `intent` sent again add nothing; `again: true` records them anew (0aba791e2, 003f6e518). A difference no promise
   covers waits for its area's heading, which the answer names (7061fc8fa). What later work settled stands once that has
   landed, or while its draft is there and carries it (9894d41b9).
+- Work made official by `land --write` itself, with no merge queue, counts as landed by that receipt in its draft, once the
+  default branch's spec says what it wrote (9c3345f7d).
 - On a card of differences, what was answered and released is read from the work's record, also after going back in the
   chat (7690c9069).
 - A chat with nothing on record of what it was told of End review is told once (ecc462d19).

@@ -137,7 +137,7 @@ When the work has [a list of what you agreed](#keeping-what-you-agreed), its blo
 on how far the work has got, in place of the counts. Once all is reviewed it says "Reviewed: everything matches
 what you agreed." only when every promise, every agreed line and the whole journey match and nothing ever
 differed. Else it says what is open, such as "Reviewed. 1 difference from what you agreed is open.", or "Nothing is
-left open.", and what couldn't be checked. Under it is a line of steps: agreed list, promises written, divided, built, end check, marked done, landed. When differences were put to you, two more stand
+left open.", what is still open on these promises from earlier work, and what couldn't be checked. Under it is a line of steps: agreed list, promises written, divided, built, end check, marked done, landed. When differences were put to you, two more stand
 apart from the rest, in another colour: **Differences** and **Fixes**. They are optional. They come after
 Landed, or before it when you settled the differences before you landed anything. A step with nothing on
 record is left out once a later one is ticked. Open the line for each step's fact and time. A step is ticked
@@ -220,7 +220,8 @@ already on the default branch are left as they are. Drafts that wouldn't fit (a 
 that changed on the default branch since) hold the branch and go back to its chat, which fixes them without
 a new commit. The merge queue makes them official in its merge copy before its checks run, so the docs that
 land were tested; pressing Land never records you as agreeing to them. Where nothing lands branches, the
-agent runs that one step itself before its last commit; drafts made on the default branch in the project's
+agent runs that one step itself before its last commit, and its work reads **Landed** in the Spec tab once what
+that step wrote is on the default branch; drafts made on the default branch in the project's
 main folder stay uncommitted there (Git ignores them in that folder only). A draft whose branch already
 landed without it lands with that branch's next Land.
 

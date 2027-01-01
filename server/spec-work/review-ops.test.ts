@@ -367,6 +367,26 @@ test("under still goes what begin showed, or what differs from an agreed line, w
   assert.deepEqual((await w.now()).missing, []);
 });
 
+test("with no fix on record, a line's review settles what it found once the code it was found on changed: a promise's review that only named it doesn't count as the last that found it, one that was shown it does", async () => {
+  // `shown`: the difference is about the promise, so its review is shown it, and found it again on its own code.
+  for (const shown of [false, true]) {
+    const w = shop(["total", "tax"]), line = () => w.alone.begin("A1", { files: ["src/tax.ts"] });
+    await w.chat.call({ op: "plan" });
+    await w.alone.call({ op: "take" });
+    const [a] = (await w.alone.report(await line(), { result: "differs", found: [differs(shown ? { about: TOTAL } : {})] })).match(/find_[\w-]+/g)!;
+    await w.alone.reviews(TOTAL, { still: [a!] });
+    await w.alone.all();
+    const settles = async () => { await w.chat.call({ op: "again" }); await w.alone.call({ op: "take" }); return w.alone.report(await line(), { settled: [a!] }); };
+    w.s.code("tax", 2);
+    if (shown) {
+      await refused(settles(), /Nothing changed since/);
+      w.s.code("total", 2);
+    }
+    assert.match(await settles().catch((e: Error) => e.message), /Saved: A1 matches/, String(shown));
+    assert.equal((await w.now()).findings[0]!.state, "settled-before");
+  }
+});
+
 test("named under still where begin didn't show it, an accepted one that isn't on its promise yet and one to be changed stay as they are: round, answer and state, and still one question", async () => {
   const typed = [{ kind: "user", id: "aaaa1111", blocks: [] }] as unknown as HEntry[];
   for (const [choice, state] of [["accept", "accepted"], ["change", "to-change"]] as const) {

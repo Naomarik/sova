@@ -541,9 +541,10 @@ function savedWords(o: Saving, line: LineOf<"review">): string {
   ].join("\n");
 }
 
-/** Whether what a difference is about moved since a review last named it: for one from an agreed line the code, else the words or the code. */
+/** Whether what a difference is about moved since a review last found it: for one from an agreed line the code, else the words or the code. One
+ * that wasn't shown it and named it all the same didn't find it on what it read. */
 async function movedSince(r: Reviewed, x: Known["x"], from: Known["from"], b: LineOf<"begin">): Promise<boolean> {
-  const id = x.finding.id, last = lastOf(from.reviews, (v) => v.line.found.some((f) => f.id === id) || v.line.still.some((s) => s.find === id));
+  const id = x.finding.id, last = lastOf(from.reviews, (v) => v.line.found.some((f) => f.id === id) || v.begin.saw.some((s) => s.find === id) && v.line.still.some((s) => s.find === id));
   if (!last) return true;
   const was = last.begin.version, files = was.files === undefined ? undefined : from.files.get(was.files);
   if (files) {

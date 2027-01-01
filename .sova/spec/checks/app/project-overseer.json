@@ -173,10 +173,10 @@
   },
   "§app.project-overseer/coding-worktrees": {
     "by": "the user (Land)",
-    "at": "2026-12-28T18:06:14.126Z",
-    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
+    "at": "2027-01-01T20:05:16.108Z",
+    "commit": "cf157d3c0f68fed5852bfb4b640e63e718264562",
     "recordSha": "2710e2b4c80d1a7cfdb2dee84bf9799a80f0ed14e0491d558748c1766a071c23",
-    "wordsSha256": "af77d505714429fbba8227f77b76b8d9a6eb3e43da0cf5e1cf56636ef5fb534d",
+    "wordsSha256": "2561e44094123326b7514222eb9229f81801c8b0ec850146a7af67b19ca3907b",
     "files": [
       {
         "path": "pi-config/extensions/worktrees/followed.ts",
@@ -186,7 +186,7 @@
       {
         "path": "pi-config/extensions/worktrees/git.ts",
         "state": "present",
-        "sha256": "afc1915aa796509525e186d09753ea04834f2c3bfb07245d2333a62c6548b7c8"
+        "sha256": "9d5bdeb3a53f371dc6d986eb5fef6344296f20d41e950b3861eae66d507ae584"
       },
       {
         "path": "server/build-loadout.ts",
@@ -216,7 +216,7 @@
       {
         "path": "server/merge-queue-ui.integration.test.ts",
         "state": "present",
-        "sha256": "8a92da93805eaf840ff18dc8e1e96528806de06ac0cb9536e7a645f3115626e7"
+        "sha256": "529f2d9c2f51744a57f67008fc07eaeb4e24f7165c2b4600f955534923d06780"
       },
       {
         "path": "server/merge-queue/queue.test.ts",
@@ -226,7 +226,7 @@
       {
         "path": "server/merge-queue/queue.ts",
         "state": "present",
-        "sha256": "9e8ae77d2608d60551441e0e1cd0b3658028c241272dd9e5380227ba72c99a33"
+        "sha256": "b30e860a60ffbf4d25e863a23fb0934ceaf5850808004e3c1fd0eadaecbec064"
       },
       {
         "path": "server/merge-queue/view.ts",
@@ -236,7 +236,7 @@
       {
         "path": "server/merge-queue/wire.ts",
         "state": "present",
-        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+        "sha256": "0a0517afd4c83b33a055c356298d1109604f47a06ba866f9b29128c4bf727a13"
       },
       {
         "path": "server/org-started.test.ts",
@@ -291,12 +291,12 @@
       {
         "path": "server/project-overseer-tools.ts",
         "state": "present",
-        "sha256": "6da3b1ceef47a20a9623dbbe2d6ccffe09464d8afe7dc3e775c6c9e335b6cb83"
+        "sha256": "5ca2382e5b9da7d49676766815ada22271c6785cc340e64f2e464b4f61c0a4c2"
       },
       {
         "path": "server/project-overseer.ts",
         "state": "present",
-        "sha256": "d19c54a8d33c311de20279b69b4e100ed05672f1df8303fd5b977413db86a350"
+        "sha256": "37352332567fb59ea09b0014c305f3f6cc385870883170232440528277c38462"
       },
       {
         "path": "server/project-services/checkout-teardown.test.ts",
@@ -331,7 +331,7 @@
       {
         "path": "server/project-worktrees.ts",
         "state": "present",
-        "sha256": "26092cf92eadae96db44eb81d5b261d926f60fe8a3204213f3e100bda01cc5c7"
+        "sha256": "39819e49b8f1844412d2eaa91c2b1d6b9a058f8724cb03fb0f808d03ac3a32df"
       },
       {
         "path": "server/session-labels.test.ts",
@@ -346,12 +346,12 @@
       {
         "path": "server/session-unlanded.ts",
         "state": "present",
-        "sha256": "8d86ed2e1201eb7beb9f6ab4ead449a2854b96fad3aba26a3ad7ce0072ded60d"
+        "sha256": "fb2e49a9e522dd9e4ca0cae465705a78e5c7f5cc05b6d8f84dc4c7182d240a8c"
       },
       {
         "path": "server/worktree-leftovers.ts",
         "state": "present",
-        "sha256": "2e66c9e55b2f87ed98a93e6395e7dfb7b0fed06412dd07284488c415870d6f52"
+        "sha256": "de6bf407974a5f8a8d87ada883cac596f830a7a0033eaea02fdc3146f1ccbc98"
       },
       {
         "path": "server/worktree-targeted-removal.test.ts",
@@ -361,17 +361,17 @@
       {
         "path": "shared/project-overseer.ts",
         "state": "present",
-        "sha256": "fb1116ec67ffbbbe06ef83696bfe3ce241f5abd1a32dc74d4efe2aa01c382ccb"
+        "sha256": "a81f2dc26a33fc8111a0aab381b71098c7e14e51c5391954e64d0938287c731d"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "7376a145ad96e912cb88ef9c9450fb8752ede457b5d5d0a93e195550ad5af9d1"
+        "sha256": "08ddbfa845b148d2475a31fe35627dd04c4e79f6102fa98bd9d7b8a527c6aa9c"
       },
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "8c86c5bf7ecea349772a8647188cabab829d60c61adbb5deac6798c4ad81fc76"
+        "sha256": "3124609c696ea7770af6ec27326a12688745af82f615f0bfac3e82a9c8ad2a1e"
       },
       {
         "path": "src/components/EmptyWorktrees.tsx",
@@ -386,7 +386,7 @@
       {
         "path": "src/components/ProjectSessionsTab.tsx",
         "state": "present",
-        "sha256": "312feffe401f3bd537175ee30b191bbe326002720348105dfed22d561ce1d814"
+        "sha256": "30eac20104d74b643fdea2536a86cab9d371131646684ccc26dfae69f456ea61"
       },
       {
         "path": "src/components/RemoveAnywayListing.tsx",
@@ -396,7 +396,7 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "5251f36c65de2f758869527cf20a2aa185475620c939883b4accd515c457dddc"
+        "sha256": "ab900aa360ae6e5d120369b863fba50e6adcb763fd9a2bab890806986c932d63"
       },
       {
         "path": "src/lib/coding-worktrees-fresh.browser.test.ts",
@@ -406,12 +406,12 @@
       {
         "path": "src/lib/coding-worktrees.test.ts",
         "state": "present",
-        "sha256": "cdfe3f4d6855fde5983bdb33f98f6f38cd535cab76721a5d576d26a1848b442f"
+        "sha256": "a394aabfc61b97ff315ae8b8b7eb27827662ae2b27ee3b8e8d5d27accb173517"
       },
       {
         "path": "src/lib/coding-worktrees.ts",
         "state": "present",
-        "sha256": "c1bad1f0b05df358fab20f4839dcc7e2e08dac75a95d2dba1a410c0be392caf5"
+        "sha256": "edb1b3ef6f09d641db1bec85fa8b10f1596d3d72dee9675a5546e3825be7b31d"
       },
       {
         "path": "src/lib/merge-queue-sent-back.test.ts",
@@ -441,12 +441,12 @@
       {
         "path": "src/lib/project-sessions.test.ts",
         "state": "present",
-        "sha256": "dee981f9d2d5b98ac48ba36f22c57e340a4d79893d60adb52e54779df91a7364"
+        "sha256": "d152612f60887fb8edf6b6c10130cb5c6eaaec94612ab814317bb69af12be29d"
       },
       {
         "path": "src/lib/project-sessions.ts",
         "state": "present",
-        "sha256": "17c5a9ba3f29756e5edcd8b923faca0ec0c7e0bb85073bdd53615c7ca35d594d"
+        "sha256": "f5afafa5f3a145628698b760fe1121782ac9fd3cebe35ae5bb1c72dd92fed91a"
       },
       {
         "path": "src/projects.css",
@@ -489,7 +489,7 @@
         "sha256": "232afa581c68d989e2238d8dba64e87045141a043be7b5239eb3206f1bddc123"
       }
     ],
-    "note": "Compared by reading with 9f5924252. The page's reading, the build's record, deletion by ancestry, Merge Branch, and what a removal keeps and reads match. project-worktrees.test.ts fails and kills each git call in turn; gap-next-build.test.ts covers the removal, a history git couldn't name, and the confirmation on a missing folder, its name and a branch already gone included. An empty branch with an expired history recorded as merged was read, not tested. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+    "note": "At 315e5f939: read the project reads against the text; server/project-overseer.test.ts checks both reads mark an archived session and only that one, and passes."
   },
   "§app.project-overseer/drive": {
     "by": "the user (Land)",
@@ -813,15 +813,15 @@
   },
   "§app.project-overseer/sessions-list": {
     "by": "the user (Land)",
-    "at": "2026-12-28T18:06:14.126Z",
-    "commit": "cc3f1170bd45b07524dd8fcf44c326da31fe8da3",
-    "recordSha": "8e8c738dc060f6e149123c9f83d5ee69ae4e906989b3dc3eb96608f3e3767900",
-    "wordsSha256": "7282d52c03a80fa385e86b3922155e8bd87beeb92dbe59378cfe3f54a0a0f997",
+    "at": "2027-01-01T20:05:16.108Z",
+    "commit": "cf157d3c0f68fed5852bfb4b640e63e718264562",
+    "recordSha": "0c1eb712d3c3bf5d77e94e3e16bff17d606ae7e25e9e0ade8acd8f6b2b6f637c",
+    "wordsSha256": "2aec90da15b599133bcd26eb94bad832d7775641bd42a8fc700b8e307043f1ae",
     "files": [
       {
         "path": "server/merge-queue-ui.integration.test.ts",
         "state": "present",
-        "sha256": "8a92da93805eaf840ff18dc8e1e96528806de06ac0cb9536e7a645f3115626e7"
+        "sha256": "529f2d9c2f51744a57f67008fc07eaeb4e24f7165c2b4600f955534923d06780"
       },
       {
         "path": "src/App.tsx",
@@ -841,7 +841,7 @@
       {
         "path": "src/components/ProjectSessionsTab.tsx",
         "state": "present",
-        "sha256": "312feffe401f3bd537175ee30b191bbe326002720348105dfed22d561ce1d814"
+        "sha256": "30eac20104d74b643fdea2536a86cab9d371131646684ccc26dfae69f456ea61"
       },
       {
         "path": "src/components/ProjectsView.tsx",
@@ -856,7 +856,7 @@
       {
         "path": "src/components/SessionList.tsx",
         "state": "present",
-        "sha256": "fe67dab1f086b58e22ef993694cf551cc595bf1b28e9fed0155c7cb86a79a941"
+        "sha256": "368fbe2df3e7d511f7e317b198e2899051a3cb29a83d3ea30484016c388baaed"
       },
       {
         "path": "src/components/SessionRowMenu.tsx",
@@ -891,12 +891,12 @@
       {
         "path": "src/lib/project-sessions.test.ts",
         "state": "present",
-        "sha256": "dee981f9d2d5b98ac48ba36f22c57e340a4d79893d60adb52e54779df91a7364"
+        "sha256": "d152612f60887fb8edf6b6c10130cb5c6eaaec94612ab814317bb69af12be29d"
       },
       {
         "path": "src/lib/project-sessions.ts",
         "state": "present",
-        "sha256": "17c5a9ba3f29756e5edcd8b923faca0ec0c7e0bb85073bdd53615c7ca35d594d"
+        "sha256": "f5afafa5f3a145628698b760fe1121782ac9fd3cebe35ae5bb1c72dd92fed91a"
       },
       {
         "path": "src/lib/row-context.ts",
@@ -919,7 +919,7 @@
         "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
       }
     ],
-    "note": "Compared by reading with 9f5924252. recordedBranchState and sessionBranches keep an empty session with a missing or removed folder out of Landed, with its words unchanged, on the page's own word and beside the chat's (project-sessions.test.ts, gap-next-build.test.ts). Known gap, as on master: a session whose folder is missing or removed and whose branch still holds unlanded commits lists under Landed. I did not open the tab. The builder's runs on this commit, not mine: pnpm test --fresh 24,110 pass; test:int --changed --fresh, 439 files, 2,818 pass; gap-next-build.test.ts 55 pass in each of 10 fresh runs; worktrees extension 121 pass; statecharts 289 tests; 0 failures in all; typecheck and build pass. Not run on this commit: charts saved by older versions, start paths and held starts (last run on slightly earlier commits), and a real Overseer recording a merge. Not verified: pages in a browser, a real release or merge queue run, macOS, Node, a remote peer, live data. Reviewers' verdict on this commit: clear, no blockers. Removals decide as on master in all 711 cases, and git failing or killed at each call gave no new kind of outcome; no wrong free in 144 session shapes and 881 runs with git killed or failing; a page read after a ref moved, with 30 removed builds, took 4 git runs and about 70 ms."
+    "note": "At 315e5f939: read the grouping, marks and tab code against the text; unit tests of the grouping rule over every combination and the merge-queue-ui browser tests (archived row absent at 1280 and 390, branch still on Merge Queue with Land, all-archived empty line) pass. The toast Undo was not covered by a test."
   },
   "§app.project-overseer/settings": {
     "by": "the user (Land)",

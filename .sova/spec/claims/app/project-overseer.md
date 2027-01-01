@@ -1040,8 +1040,9 @@ judgement.
   the list is longer than 200 only while more than 200 are live, and trims back as they
   settle. A retired session is no longer organizational (§app.organizations/org-sessions); its
   transcript and its cost stay.
-- **The project page lists them** on its Sessions tab, every coding session the project started
-  (the overseer's and the operator's), grouped by what needs you first, each row with its branches,
+- **The project page lists them** on its Sessions tab, the coding sessions the project started
+  (the overseer's and the operator's), archived ones left out unless one still runs or a blocker in it
+  waits on you, grouped by what needs you first, each row with its branches,
   its landing state in words and its **⋯** menu (§app.project-overseer/sessions-list). "Sessions
   the overseer started" (the gathering sessions and offers, while placed) is on the Requirements
   tab. Copy: §design.copy-deck/project-coding.
@@ -1049,8 +1050,8 @@ judgement.
   rows never wait on git. `GET /api/projects/:pid/overseer` runs no git at all: it answers the
   overseer's own state (exists, busy, unread, paused, settings, usage) and `coding`, each coding
   session as the project records it (title, who started it, working or idle and its workers, age,
-  the branch and target it recorded, `inRoot`, `later`, the recorded merge and removal times), with
-  none of git's facts. It, and every answer of its routes that carries the same state, takes the
+  the branch and target it recorded, `inRoot`, `later`, the recorded merge and removal times, and
+  `archived` on one that is archived), with none of git's facts. It, and every answer of its routes that carries the same state, takes the
   label pairs the session list reads (`labels=`, as the session routes take them,
   §app.extensions/list-top-filter): each record then has `labels`, the named labels this computer
   holds for that session; a request naming none, or naming them wrongly, gets the answer as before. `GET /api/projects/:pid/overseer/worktrees` answers `{available, reason?,
@@ -1178,12 +1179,14 @@ judgement.
 
 ## §app.project-overseer/sessions-list — The Sessions tab's list of coding sessions
 
-The project page's Sessions tab (§app.organizations/project-page) lists every coding session the
-project started (the overseer's and the operator's, §app.project-overseer/coding-worktrees) under
+The project page's Sessions tab (§app.organizations/project-page) lists the coding sessions the
+project started (the overseer's and the operator's, §app.project-overseer/coding-worktrees) that
+aren't archived, and an archived one only while something still runs in it or a blocker in it waits
+on you (**Archived sessions**, below), under
 the heading "Coding sessions", "Sorted by what needs you first." and what the quiet mark means,
 with **New Coding Session** (primary) at its right, as one full-width list in groups, each with its
-name and count beside it, in this order, an empty group left out; a session lists in the first
-that holds of Needs you, Working, Ready to land, Landed and Old, else in Idle:
+name and count beside it, in this order, an empty group left out; a session that isn't archived
+lists in the first that holds of Needs you, Working, Ready to land, Landed and Old, else in Idle:
 
 - **Needs you** ("{n} waiting on you"): by the sidebar's own Needs-you rule
   (§app.session-list/needs-you), so it matches the sidebar with no extension's filter on; its name and count in the home
@@ -1204,6 +1207,21 @@ that holds of Needs you, Working, Ready to land, Landed and Old, else in Idle:
   as one line "Latest: {title} · landed {time}, and {n} more" with **Show Landed**, which opens it
   (the chevron beside its name closes it again); open, it lists the first 50, then **Show {n}
   More**.
+
+**Archived sessions.** An archived session lists in no group, whatever its branches say, landed
+ones included, with two exceptions: **Needs you** while a blocker in it waits on you (an open
+dialog, a failed turn, a helper's error), the only things that bring an archived build back to
+the sidebar's Needs you (§app.overseer/attention-digest), until it is handled or dismissed; and
+**Working** while its turn runs or its workers do, until they stop. It leaves the tab the moment
+you archive it, and Unarchive, or Undo on the toast, puts it back in its group. A group's count
+counts only the rows it lists. A session whose branches all landed and that isn't archived still
+lists in Landed. Archiving doesn't touch its branch: one with work to land stays on the project's
+Merge Queue tab with Land (§app.merge-queue/view); in a project the queue doesn't serve, Unarchive
+brings back the row and its Merge Branch. The chat itself is in the sidebar's Archive
+(§app.session-list/regions-top-and-archive) and under Archived on the Agents board
+(§app.insights/team-cards). Whether a session is archived comes from the session list where it holds
+the session, else from the project's own read (§app.project-overseer/coding-worktrees, **Read in two
+steps**), so an archived session never shows for a moment while the session list is still loading.
 
 Within a group the last active comes first. A row's facts come from the project's two reads
 (§app.project-overseer/coding-worktrees, **Read in two steps**) joined, by session, with the
@@ -1291,7 +1309,8 @@ of has none), its age, its
 branches with Land, and a ⋯ holding only this tab's own items (none when it offers neither); no
 summary, spend, Session details or session actions.
 
-With no coding session: "No coding sessions yet. Yours and the overseer's are listed here." The
+With none to list (no coding session yet, or every one archived and out of the list): "No coding
+sessions yet. Yours and the overseer's are listed here." The
 list takes the board's widths and steps (§app.insights/team-cards, **Wide and narrow**): from
 1200px of list the group's name beside its card, above it below that; from 720px Activity 116px,
 Branch clamp(148px, a sixth of the list, 280px) and the actions 160px; under 720px (a phone, or
@@ -1306,7 +1325,8 @@ branch lines with their words and the Ready branch popover, Land with its confir
 details, rename, the ⋯ menu and the widths are one set of parts that this tab and the Agents
 board (§app.insights/team-cards) are both built from, so a change to either's look, wording or
 groups lands on both. What stays this tab's own: its heading with **New Coding Session**, its
-grouping (the sidebar's Needs-you rule, its branches read from the project and its queue), its
+grouping (the sidebar's Needs-you rule, archived sessions left out, its branches read from the
+project and its queue), its
 ⋯ items Merge Branch and Remove Worktree…, its third line without the project's name, a Land
 refusal among the row's own errors, and the reduced row. What stays the board's own: its search,
 chips, totals and its own Needs-you rule.

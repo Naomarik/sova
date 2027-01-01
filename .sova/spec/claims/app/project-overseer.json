@@ -838,7 +838,9 @@
       "§app.merge-queue/approve",
       "§app.insights/session-token-rate",
       "§chat.composer/land-confirm",
-      "§app.project-overseer/ready-branch-popover"
+      "§app.project-overseer/ready-branch-popover",
+      "§app.overseer/attention-digest",
+      "§app.merge-queue/view"
     ],
     "code": [
       "src/components/ProjectSessionsTab.tsx",
@@ -864,10 +866,25 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-24T16:37Z",
-      "source": "pi-session:520891aa-9476-46a7-b275-2671279489f4#90319ff5"
+      "at": "2026-12-29T08:04Z",
+      "source": "pi-session:fbe4b4c9-f18f-4626-8753-ff78e24fa71b#0e51f29a"
     },
-    "evidence": "verified"
+    "evidence": "verified",
+    "decisions": [
+      {
+        "id": "dec_4c2cdf49-1024-4f8d-a6a4-b5c4f483b301",
+        "ask": "Once a session is archived, should it stay in the Sessions tab's folded Landed group when all its work has landed, or leave the tab completely?",
+        "chosenOption": "Leave every group",
+        "recommendation": "Keep them in Landed",
+        "rationale": "You asked about unlanded work. Landed is folded and out of the way, and emptying it would be a second visible change nobody asked for; it is easy to tighten later.",
+        "basis": "stated",
+        "reason": "The Sessions tab should stay clean; landed sessions that are not archived may still show.",
+        "recordedBy": "agent",
+        "at": "2026-12-29T08:02:21.929Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "Leave every group"
+      }
+    ]
   },
   "§app.project-overseer/settings": {
     "kind": "behavior",

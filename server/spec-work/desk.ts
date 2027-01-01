@@ -112,7 +112,7 @@ export class Desk {
     for (const place of places) {
       const id = place.work ? { work: place.work } : o.reading ? draftIdentity(place.root, place.draft) : await ensureWork(place.root, place.draft);
       if (!id || "refused" in id || "why" in id || !id.work) return refuse(id && "refused" in id ? id.refused : NONE);
-      const { work } = id, foreign = await foreignOf(holds(place.root, place.draft), work, o.finds);
+      const { work } = id, foreign = await foreignOf(place.root, holds(place.root, place.draft), work, o.finds);
       at.push({ place: { ...place, work }, ...("made" in id && typeof id.made === "string" ? { made: id.made } : {}), ours: new Set([work, ...[...foreign.values()].map((x) => x.work)]) });
     }
     return store.locked(at.flatMap((x) => [...x.ours]), async () => {
@@ -205,7 +205,7 @@ export class Desk {
   /** Those a review of any of these is shown. */
   shown(...to: Subject[]): Known[] { const others = this.reviewed.others(); return this.unsettled().filter((k) => shownTo(k, this.now.held, others).some((s) => to.includes(s))); }
   /** What is owed a review for a fix alone. */
-  mended(): Promise<Subject[]> { return mendedSubjects(this.reviewed, this.all()); }
+  mended(): Promise<Subject[]> { return mendedSubjects(this.reviewed, this.all(), this.place.work); }
   /** No decision can go where it is kept: a released accept settles it alone. */
   undecided({ x }: Known): boolean { return onHeading(x) || this.held.promises.some((p) => p.id === x.finding.home && p.change === "removed"); }
   open(): Known[] { return this.unsettled().filter((k) => !isChoice(k.x)); }

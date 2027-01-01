@@ -370,7 +370,8 @@ export interface RoundStanding {
   dropped?: { seq: number; at: string; why?: string };
   answer?: { seq: number; at: string; choice: "accept" | "change"; text?: string; decision?: string; released: boolean; source: AnswerSource; releasedSeq?: number };
   sent?: { seq: number; at: string; to: string; name: string };
-  fixed?: { seq: number; at: string; by: LineBy };
+  /** work: the one it was mended in, when it isn't the one that found it. */
+  fixed?: { seq: number; at: string; by: LineBy; work?: WorkId };
   /** The review that ended it. */
   ended?: { seq: number; at: string; by: LineBy; settled: boolean; /** It never was a difference; `why` says so. */ mistaken?: true; why?: string };
 }

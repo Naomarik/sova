@@ -168,6 +168,9 @@ export function shownTo({ x, own }: Named, held: HeldDraft | null, others: reado
   return !at.length || (own && x.subject === JOURNEY) ? [...at, JOURNEY] : at;
 }
 
+/** What each record listed when this work last landed from this folder. */
+export const landedLists = (f: Folded, root: string): Record<string, FindingId[]> | undefined => lastOf(f.landed, (l) => l.root === root)?.open;
+
 export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   const f = fold(ledger.lines), { work } = ledger.header, subjects = subjectsOf(f, now), reviewed = new Reviewed(f, now, subjects);
   const plan = planOf(f, now.root), only = assignedOnly(f, now.needed), decisions = decisionsWith(f, now.held);
@@ -177,9 +180,10 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   ];
   const byId = new Map(findings.map((x) => [x.id, x])), kindOf = (s: Subject) => (s === JOURNEY ? "journey" : /^A/.test(s) ? "line" : "promise");
   const place = new Map(plan?.groups.flatMap((g) => [...g.promises, ...g.lines].map((s) => [s, g.g] as const)) ?? []);
-  const all: SubjectStanding[] = [];
+  // With the draft gone, what its records listed is what its landing says they did.
+  const all: SubjectStanding[] = [], lists = now.held ? undefined : landedLists(f, now.root);
   for (const subject of reviewed.all()) {
-    const got = await reviewed.of(subject), listed = now.held?.open.get(subject) ?? [];
+    const got = await reviewed.of(subject), listed = (now.held ? now.held.open.get(subject) : lists?.[subject]) ?? [];
     const reviews = reviewsOf(f, now, subject, only);
     const said = got.current && got.state === "differs" ? [...got.review!.line.found.map((x) => x.id), ...got.review!.line.still.map((x) => x.find)].map((id) => byId.get(id)) : [];
     all.push({
@@ -193,7 +197,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   // One whose review named what was mended since is owed another, though its version is the one that was read.
   const owed = new Set(await mendedSubjects(reviewed, [
     ...[...f.findings.values()].map((x) => ({ x, own: true })), ...[...now.foreign].flatMap(([id, at]) => { const x = at.from.findings.get(id); return x ? [{ x, own: false }] : []; }),
-  ])), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed]);
+  ], work)), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed]);
   const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
   const completed = completedAt(ledger.lines, now.root);
   return {
@@ -231,22 +235,24 @@ const reviewsOf = (f: Folded, now: Now, subject: Subject, only: boolean): Review
   }));
 
 /** What is owed a review though its version may be the one that was read: a difference was mended that the review which
- * speaks for it named, else that would go on saying what is no longer so; or one nobody has looked at since its fix. */
-export async function mendedSubjects(reviewed: Reviewed, all: readonly Named[]): Promise<Subject[]> {
-  const out: Subject[] = [], byId = new Map(all.map((k) => [k.x.finding.id, k.x])), waits = new Map<Subject, FoldedFinding[]>();
+ * speaks for it named, else that would go on saying what is no longer so; or one nobody has looked at since its fix. What another work
+ * mended is for that work's reviewers. */
+export async function mendedSubjects(reviewed: Reviewed, all: readonly Named[], work: WorkId): Promise<Subject[]> {
+  const here = (own: boolean, by: WorkId | undefined) => (own ? by === undefined || by === work : by === work);
+  const out: Subject[] = [], byId = new Map(all.map((k) => [k.x.finding.id, k])), waits = new Map<Subject, Named[]>();
   for (const k of all) {
     const r = roundOf(k.x);
     // An answer given after the fix is about what the fix made of it.
-    if (!r.fixed || r.ended || (r.answer?.seq ?? 0) > r.fixed.seq) continue;
+    if (!r.fixed || !here(k.own, r.fixed.work) || r.ended || (r.answer?.seq ?? 0) > r.fixed.seq) continue;
     const at = shownTo(k, reviewed.now.held, reviewed.others()), s = k.own && at.includes(k.x.subject) ? k.x.subject : at[0]!;
-    waits.set(s, [...(waits.get(s) ?? []), k.x]);
+    waits.set(s, [...(waits.get(s) ?? []), k]);
   }
   for (const s of reviewed.all()) {
     const r = (await reviewed.of(s)).review;
     if (!r) continue;
     const saw = new Map(r.begin.saw.map((x) => [x.find, x]));
     // By its round and that round's fix, both of the difference's own record: another work's lines are counted apart.
-    const later = (x: FoldedFinding | undefined) => { const seen = x && saw.get(x.finding.id); return !!x?.rounds.some((y) => y.fixed && (!seen || y.n > seen.round || (y.n === seen.round && y.fixed.seq !== seen.fix))); };
+    const later = (k: Named | undefined) => { const seen = k && saw.get(k.x.finding.id); return !!k?.x.rounds.some((y) => y.fixed && here(k.own, y.fixed.work) && (!seen || y.n > seen.round || (y.n === seen.round && y.fixed.seq !== seen.fix))); };
     const named = [...r.line.found.map((x) => x.id), ...[...r.line.still, ...r.line.settled, ...r.line.mistaken ?? []].map((x) => x.find)];
     if (named.some((id) => later(byId.get(id))) || waits.get(s)?.some(later)) out.push(s);
   }

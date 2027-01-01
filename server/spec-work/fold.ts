@@ -101,7 +101,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     got.r.ended = { seq: line.seq, at: line.at, by: line.by, settled: true, mistaken: true, why: at.why };
     got.x.settledAt = { root, seq: line.seq, ...(work ? { work } : {}) };
   };
-  const fixed = (line: LedgerLine, at: FindingRound) => { const got = current(at); if (got) got.r.fixed = { seq: line.seq, at: line.at, by: line.by }; };
+  const fixed = (line: LedgerLine, at: FindingRound) => { const got = current(at); if (got) got.r.fixed = { seq: line.seq, at: line.at, by: line.by, ...(line.kind === "from" ? { work: line.work } : {}) }; };
 
   for (const line of lines) switch (line.kind) {
     case "snapshot":

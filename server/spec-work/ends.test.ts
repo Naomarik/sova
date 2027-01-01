@@ -9,7 +9,7 @@ import type { HEntry } from "../../shared/harness";
 import type { LedgerCaller, ReviewCall, Standing } from "../../shared/spec-ledger";
 import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { draftSpecHash } from "../spec-drafts-state";
-import { catchUp, setSessions, standing } from "./index";
+import { catchUp, recordLanded, setSessions, standing } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -181,4 +181,43 @@ test("landed while a worker has the change: its fix is taken with no draft named
   land(other.s);
   await w.ben.call(fix);
   await assert.rejects(w.ben.call({ op: "result", results: [{ id: TOTAL, result: "met" }] }), (e: Error) => e.message.includes("Name the draft") && e.message.includes(w.s.draft) && e.message.includes(other.s.draft));
+});
+
+/** A work that landed with one difference open, and a second draft beside it that lists it. */
+async function followed() {
+  const w = shop(["total"]);
+  await w.chat.call({ op: "plan" });
+  await w.ann.call({ op: "take" });
+  const [a] = await w.ann.reviews(TOTAL, { result: "differs", found: [differs()] });
+  await w.ann.all();
+  const later = shop(["total"], { root: w.s.root }), draft = later.s.draft;
+  later.s.record("total", { openFindings: [a!] });
+  await later.chat.call({ op: "plan", draft });
+  return { w, a: a!, later, draft };
+}
+
+test("the draft is gone after its landing: another work's difference it landed with is still known, one nobody has on record is not", async () => {
+  const { w, a, later } = await followed(), far = "find_00000000-0000-4000-8000-000000000009";
+  await later.ann.all();
+  const was = await later.now(), of = (s: Standing) => [s.findings.map((f) => [f.id, f.state, f.work]), s.subjects.find((x) => x.subject === TOTAL)!.open, s.counts.open];
+  assert.deepEqual(of(was), [[[a, "found", w.s.work]], [a], 1]);
+  await recordLanded(later.s.work, { root: later.s.root, run: "r1", target: "main", commit: "c", pins: {}, open: { [TOTAL]: [a, far] } });
+  later.s.removes();
+  assert.deepEqual(of(await later.now()), of(was));
+  later.s.drop();
+  assert.deepEqual(of(await later.now()), of(was), "nor does it need the folder");
+});
+
+test("mended in a follow-up: the work it was found in owes no review for that, before the follow-up's review or after", async () => {
+  const { w, a, later, draft } = await followed(), { counts } = await w.now();
+  await later.ann.all();
+  await later.chat.call({ op: "sent", draft, differences: [a], to: "ben" });
+  await later.ben.call({ op: "result", draft, results: [{ id: TOTAL, result: "met", fixes: a }] });
+  assert.deepEqual(await later.owed(), [TOTAL]);
+  assert.equal(await w.state(a), "changed");
+  assert.deepEqual((await w.now()).counts, counts);
+  await later.chat.call({ op: "again", draft });
+  await later.ann.call({ op: "take" });
+  await later.ann.reviews(TOTAL, { settled: [a] });
+  assert.deepEqual([await w.state(a), (await w.now()).counts], ["settled-before", { ...counts, open: 0 }]);
 });

@@ -285,25 +285,27 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   };
 }
 /** What was there when it last landed from here, by the newest snapshots before that, and what each had been reviewed to.
+ * A done mark that stood then says that all it covered was reviewed: an agreed line added since, as an accepted answer adds one,
+ * is shown without a review and is no part of that count, nor does it put the journey out of date.
  * Nothing where no review was divided by then, or nobody saved what there was. */
 function landingOf(reviewed: Reviewed, only: boolean, work: WorkId, findings: readonly FindingStanding[], earlier: number, mark: Standing["mark"]): Standing["landing"] {
   const { f, now } = reviewed, at = lastOf(f.landed, (l) => l.root === now.root)?.seq ?? 0, then = <T extends { root: string; seq: number }>(of: readonly T[], is: (x: T) => unknown = () => true) => lastOf(of, (x) => x.root === now.root && x.seq < at && !!is(x));
   const plan = then(f.plans), rows = then(f.snapshots, (s) => s.rows)?.rows;
   if (!plan || !rows) return;
-  const lines = linesOf(then(f.snapshots, (s) => s.list)?.list?.text ?? ""), revs = new Map([...rows, ...lines].map((x) => [x.id, x.rev])), stands = new Map(findings.map((x) => [x.id, x]));
+  const lines = linesOf(then(f.snapshots, (s) => s.list)?.list?.text ?? ""), revs = new Map([...rows, ...lines].map((x) => [x.id, x.rev])), marked = mark?.counts && !mark.ended && mark.seq < at ? mark : undefined, stands = new Map(findings.map((x) => [x.id, x]));
   const subjects: SubjectStanding[] = [], read: FoldedReview[] = [];
   for (const subject of [...revs.keys(), JOURNEY]) {
-    const review = reviewed.counting(subject).find((r) => r.line.seq < at), others = subject === JOURNEY && (read.length < revs.size || read.some((r) => r.line.seq > (review?.line.seq ?? 0)));
+    const review = reviewed.counting(subject).find((r) => r.line.seq < at), others = subject === JOURNEY && !marked && (read.length < revs.size || read.some((r) => r.line.seq > (review?.line.seq ?? 0)));
     const current = !!review && !others && (subject === JOURNEY || review.begin.version.rev === revs.get(subject));
     if (current) read.push(review);
     const said = current && review.line.verdict === "differs" ? [...review.line.found.map((x) => x.id), ...review.line.still.map((x) => x.find)].map((id) => stands.get(id)) : [];
     subjects.push({ subject, kind: subject === JOURNEY ? "journey" : revs.has(subject) && lines.some((l) => l.id === subject) ? "line" : "promise", state: current ? review.line.verdict : review ? "words" : "never", current, ...(review && !current ? { outdated: true as const } : {}),
       reviews: reviewsOf(f, now, subject, only).filter((r) => r.seq < at), ...(said.length && said.every((x) => x && settled(x.state)) ? { settledSince: true as const } : {}), open: [] });
   }
-  const waits = new Set(subjects.filter((s) => !s.current).map((s) => s.subject)), links = crossed(plan), checked = subjects.at(-1)!.current ? read.at(-1)!.line.links ?? [] : [], n = (v: string) => subjects.filter((s) => s.kind === "promise" && s.current && s.state === v).length;
-  const came: MarkCounts = mark?.counts && mark.seq < at ? mark.counts : { matches: n("matches"), differs: n("differs"), unchecked: n("unchecked"), ...restOf(subjects, findings, work, read.reduce((k, r) => k + r.line.found.filter((x) => x.kind === "choice").length, 0), earlier) };
+  const added = new Set(marked ? lines.filter((l) => !subjects.some((s) => s.subject === l.id && s.current)).map((l) => l.id) : []), waits = new Set(subjects.filter((s) => !s.current && !added.has(s.subject)).map((s) => s.subject)), links = crossed(plan), checked = subjects.at(-1)!.current ? read.at(-1)!.line.links ?? [] : [], n = (v: string) => subjects.filter((s) => s.kind === "promise" && s.current && s.state === v).length;
+  const came: MarkCounts = marked?.counts ?? { matches: n("matches"), differs: n("differs"), unchecked: n("unchecked"), ...restOf(subjects, findings, work, read.reduce((k, r) => k + r.line.found.filter((x) => x.kind === "choice").length, 0), earlier) };
   return { subjects, groups: plan.groups.map((g) => { const { waits: _w, ...shown } = groupStanding(f, g, { promises: rows, lines }, waits, now); return shown; }),
-    links: { of: links, checked: links.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length }, counts: { ...came, done: subjects.length - waits.size, of: subjects.length, again: 0 } };
+    links: { of: links, checked: links.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length }, counts: { ...came, done: subjects.length - added.size - waits.size, of: subjects.length - added.size, again: 0 } };
 }
 /** What a review came to beside its promises' results: of the differences, this very work's alone, as the Spec tab lists them. */
 function restOf(all: readonly SubjectStanding[], findings: readonly FindingStanding[], work: WorkId, choices: number, earlier: number): Omit<MarkCounts, "matches" | "differs" | "unchecked"> {

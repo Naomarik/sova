@@ -217,6 +217,28 @@ test('landed, the end check rests just as long as the done mark asks for nothing
   await it.add({ kind: 'landed', root: '/another/folder', run: 'mr_9', target: 'main', commit: SHA, pins, open: {} }, { role: 'server' });
   assert.deepEqual([await says(it), await it.words(), (await it.work()).landed], [[3, 5, 2, 'again'], 'Code changed since its check', undefined]);
 });
+test('an agreed line added after the done mark, as an accepted answer adds one, and landed with it: it is owed its review while the draft is there, and once that is gone the end check has the mark\u2019s counts and asks for nothing; with no mark standing it says how far it had got', async () => {
+  const { draftRows } = await import('./spec-draft-rows');
+  for (const how of ['marked', 'no mark', 'mark ended'] as const) {
+    const it = await begun(), list = join(it.s.dir, 'agreed.md'), says = async () => { const { review: r } = await it.work(); return [r!.state, r!.done, r!.of, r!.again, r!.promises.matches, r!.journey.state, [r!.lines.done, r!.lines.of], r!.lines.open.map(l => [l.line, l.state])]; };
+    await it.ann.all();
+    if (how !== 'no mark') {
+      const got = await prepareMark({ root: it.s.root, branch: 'feat/prices', commit: SHA, by: it.s.chat(it.id), drafts: [it.s.draft] });
+      assert.ok('id' in got, JSON.stringify(got));
+      await completeMark(got.id);
+      if (how === 'mark ended') await undoMark(got.id, 'new-commit');
+    }
+    writeFileSync(list, `${readFileSync(list, 'utf8')}\n- A9. You accepted (cccc3333): "as built".\n`);
+    await saveSnapshot(it.s.chat(it.id), 'turn-end');
+    const owed = [4, 6, 1, 2, 'again', [2, 3], [['A9', 'never']]];
+    assert.deepEqual((await says()).slice(1), owed, how);
+    await it.lands(Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
+    assert.deepEqual((await says()).slice(1), how === 'no mark' ? LEFT : owed, `${how}, landed`);
+    it.s.removes();
+    assert.deepEqual(await says(), how === 'marked' ? ['done', 5, 5, 0, 2, 'matches', [2, 3], [['A9', 'never']]] : ['running', ...LEFT], `${how}, and its draft gone`);
+  }
+});
+const LEFT = [4, 6, 0, 2, 'again', [2, 3], [['A9', 'never']]];
 test('landed before any review was divided, and reviewed afterwards: while it rests the end check and status name no count, no bar and nothing to review again, and the reviews can be opened; divided before, it keeps the counts it landed with', async () => {
   const { draftRows } = await import('./spec-draft-rows');
   for (const before of [false, true]) {

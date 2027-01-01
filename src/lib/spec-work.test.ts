@@ -329,12 +329,15 @@ test("sections: their order, their one line, and the one that opens by itself", 
   assert.deepEqual(bare({ review: progress({ state: "unreadable" }) }, mark("a real phone")), [["The review record can't be read.", false]], "what wasn't checked stands under it");
 });
 
-test("the bar: only while a review that has begun isn't finished, before the mark and the landing; with the very numbers beside it", () => {
+test("the bar: while a review that has begun isn't finished, also once new work took the mark back; none while the mark stands or once it landed; with the very numbers beside it", () => {
   const bar = (at: At) => { const s = seen(at).sections.find(x => x.key === "check")!; return [s.bar && `${s.bar.done} of ${s.bar.of} reviewed`, s.meta]; };
   assert.deepEqual(bar({ work: { review: owed } }), [undefined, "None on record yet"]);
   for (const review of [progress(), progress({ state: "owed", again: 2 }), progress({ done: 0 })]) { const [shown, beside] = bar({ work: { review } }); assert.ok(shown && shown === beside, JSON.stringify(review)); }
   assert.deepEqual(bar({ work: { review: reviewed(2) } }), [undefined, "Reviewed · 2 promises match the code"]);
-  for (const over of [{ mark: mark() }, LANDED]) assert.deepEqual(bar({ ...over, work: { ...("work" in over ? over.work : {}), review: progress({ again: 1 }) } }), [undefined, "8 of 12 reviewed"]);
+  const back = (over: At) => bar({ ...over, work: { ...over.work, review: progress({ state: "owed", again: 1 }) } }), NEWER: At = { mark: mark(), ctx: { newer: true } };
+  for (const over of [{ mark: mark() }, LANDED, { ...LANDED, ...NEWER, ctx: { ...LANDED.ctx, newer: true } }, { work: LANDED.work, ...NEWER }]) assert.deepEqual(back(over), [undefined, "8 of 12 reviewed"]);
+  assert.deepEqual(back(NEWER), ["8 of 12 reviewed", "8 of 12 reviewed"]);
+  assert.equal(bar({ ...NEWER, work: { review: reviewed(2) } })[0], undefined, "nothing is owed");
   for (const state of ["older", "unreadable"] as const) assert.equal(bar({ work: { review: progress({ state }) } })[0], undefined);
 });
 

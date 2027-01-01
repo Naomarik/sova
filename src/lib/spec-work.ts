@@ -317,8 +317,8 @@ export function workView(work: SpecWork, rows: readonly SessionSpecRow[], ctx: W
     sections.push({ key: "team", name: "Team", meta: work.reports.length ? (saidIn > 0 ? count(saidIn, "report") : "") : gone.division || gone.reports ? "Not kept" : "", ...(bare && { bare }) });
   }
   if (review || work.was?.check) {
-    // Before its first review nothing has moved: words, and no bar. Nor once the work is marked or landed.
-    const bar = review && begun(review) && review.state !== "done" && !settled ? { done: review.done, of: review.of } : undefined;
+    // Before its first review nothing has moved: words, and no bar. Nor while the mark stands, or once the work landed.
+    const bar = review && begun(review) && review.state !== "done" && !landed && (!mark || ctx.newer) ? { done: review.done, of: review.of } : undefined;
     const meta = !review ? "Not kept" : review.state === "unreadable" ? "The review record can't be read." : review.state === "done" ? dots("Reviewed", verdictCounts(review.promises)) : begun(review) ? reviewedOf(review) : checkSaid(review);
     const bare = (!review || review.state === "unreadable") && !note;
     sections.push({ key: "check", name: "End check", meta, ...(bar && { bar }), ...(review?.report?.state === "present" && { at: review.report.at }), ...(bare && { bare }) });

@@ -493,7 +493,7 @@ test("the chat's own line on its mark is said as its own under End check, and no
   await h.close(o);
 });
 
-test("the end check: one bar while a review is under way, with the very numbers beside it, and none once it is done, marked or landed", async () => {
+test("the end check: one bar while a review is under way, with the very numbers beside it, and none once it is done, while its mark stands, or once it landed", async () => {
   const o = await show("reviewing");
   const bar = spec(o.page).getByRole("progressbar");
   const facts = () => bar.evaluateAll(all => all.map(b => [b.getAttribute("aria-label"), b.getAttribute("aria-valuenow"), b.getAttribute("aria-valuemax"), b.closest("[data-section]")?.getAttribute("data-section")]));
@@ -523,12 +523,13 @@ test("the end check: one bar while a review is under way, with the very numbers 
   await until("the journey's reviews", async () => (await section(o.page, "check").locator("[data-journey] [data-sign-off]").count()) === 2);
   await button(o.page, "Read Summary").click();
   await until("the summary, as written", async () => /The alerts match, but for the screen at night\./.test(await seen(section(o.page, "check"))));
-  // A fix that is reviewed again after the mark moves no bar; nor is there one before the first review.
-  for (const [name, said] of [["not-reviewed-again", "End check 11 of 12 reviewed"], ["owed", "End check None on record yet"], ["landed", "End check Reviewed · 4 promises match the code, 2 differ"]] as const) {
+  // A fix after the mark takes it back, and a review is owed again. None before the first review, and none for work that landed.
+  for (const [name, said, bars] of [["not-reviewed-again", "End check 11 of 12 reviewed", 1], ["landed-newer", "End check 11 of 12 reviewed", 0], ["owed", "End check None on record yet", 0], ["landed", "End check Reviewed · 4 promises match the code, 2 differ", 0]] as const) {
     o.say(STATES[name]);
     await h.refresh(o);
     await until(`${name}: ${said}, not ${await seen(head(o.page, "check"))}`, async () => (await seen(head(o.page, "check"))) === said);
-    assert.equal(await bar.count(), 0, name);
+    // Whether the mark stands is the branch's own row's to say, which the page reads apart.
+    await until(`${name}: ${bars} bars`, async () => (await bar.count()) === bars);
   }
   assert.deepEqual(o.errors, []);
   await h.close(o);

@@ -30,8 +30,16 @@ async function card(...more: Parameters<typeof differs>[0][]) {
   const lines = (): LedgerLine[] => { const got = store.read(s.work); return got && "lines" in got ? [...got.lines] : []; };
   return {
     s, id, ids, doc, chat, reviewer, me, lines,
-    /** One change of the card. */
-    async put(act: (d: AlignDocument) => void = () => {}, o: { as?: LedgerCaller; cards?: { card: string; made: string; title: string }[] } = {}) { act(doc); doc.rev++; const got = await putCard(o.as ?? me, { doc, cards: o.cards ?? [] }); if ("work" in got) doc.differences!.work = got.work; return got; },
+    /** One change of the card, as align makes it: with no question left open every answer is released, and what the record
+     * answers is on the card. `of`: an older one the chat went back to. */
+    async put(act: (d: AlignDocument) => void = () => {}, o: { as?: LedgerCaller; cards?: { card: string; made: string; title: string }[]; drops?: string[]; of?: AlignDocument } = {}) {
+      const at = o.of ?? doc;
+      act(at); at.rev++;
+      if (at.questions.every((q) => q.decision || q.dropped)) release(at);
+      const got = await putCard(o.as ?? me, { doc: at, cards: o.cards ?? [], ...(o.drops ? { drops: o.drops } : {}) });
+      if ("work" in got) { at.differences!.work = got.work; for (const q of at.questions) { const has = got.sent[q.id]; if (has && q.fix) Object.assign(q.fix, { to: has.to, worker: has.name }); } }
+      return got;
+    },
     steps: () => lines().flatMap((l) => (l.kind === "answer" ? l.items : [])) as AnswerItem[],
     now: async () => (await standing({ root: s.root, draft: s.draft, work: s.work }, { needed: true })) as Standing,
     state: async (i = 0) => { const f = (await standing({ root: s.root, draft: s.draft, work: s.work }, { needed: true }) as Standing).findings.find((x) => x.id === ids[i])!; return `${f.state} ${f.round}`; },
@@ -64,7 +72,7 @@ test("asked, answered, released, given to a worker: each step once, whichever ca
   await w.put(release);
   assert.equal(await w.state(), "to-change 1");
   const got = await w.put(sends());
-  assert.deepEqual("work" in got && got.sent, { q1: { to: `${w.id}-ann`, name: "Ann" } });
+  assert.deepEqual("work" in got && [got.sent.q1!.to, got.sent.q1!.name, got.answers.q1!.released, got.answers.q2], [`${w.id}-ann`, "Ann", true, null]);
   assert.equal(await w.state(), "changing 1");
   const had = w.lines().length;
   await w.put();
@@ -144,11 +152,85 @@ test("a chat that went back sends an older card: what that one lacks stays as it
   assert.equal(await w.state(), "to-change 1", "a card that doesn't know the answer takes none back");
   const again = { ...structuredClone(before), rev: 3 };
   Q(again).decision = decision("accept");
-  await putCard(w.me, { doc: again });
+  await w.put(() => {}, { of: again });
   assert.equal(await w.state(), "accepted 1");
   assert.deepEqual(w.steps().map((s) => s.step), ["asked", "given", "released", "replaced", "given", "released"]);
   await putCard(w.me, { doc: w.doc });
   assert.equal(await w.state(), "accepted 1", "an answer that was replaced doesn't come back");
+});
+
+test("gone back to before an answer was changed: nothing of the older answer is released or given to a worker, and the next question isn't held up", async () => {
+  const w = await card({}, {});
+  await w.put((d) => { answers("change")(d); release(d); });
+  const before = structuredClone(w.doc), older = Q(before).decision!.id;
+  await w.put(reopen());
+  await w.put(answers("accept"));
+  const held = w.lines().length, later = Q(w.doc).decision!.id;
+  const got = await w.put(release, { of: before });
+  assert.deepEqual("work" in got && [got.answers.q1!.decision, got.answers.q1!.released], [later, false], "what it is told is the record's");
+  refusal(await w.put(sends(), { of: before }), /q1's change can't be given from here: the record of this work has the user's answer "Keep it", not released yet, which this card doesn't: the chat went back to before it\. That answer stands until the user gives another one here/);
+  assert.equal(w.lines().length, held);
+  delete Q(before).fix;
+  // The last open question answered there: that one is released, the older answer isn't.
+  await w.put(answers("change", 1), { of: before });
+  assert.deepEqual([await w.state(), await w.state(1)], ["waiting 1", "to-change 1"]);
+  await w.put(sends(1), { of: before });
+  assert.equal(await w.state(1), "changing 1");
+  // Answered again, then released and given, as ever.
+  await w.put((d) => { reopen()(d); answers("change")(d); }, { of: before });
+  await w.put(sends(), { of: before });
+  assert.equal(await w.state(), "changing 1");
+  assert.ok(!w.steps().some((s) => s.step === "released" && s.decision === older && s !== w.steps().find((x) => x.decision === older && x.step === "released")), "the older one was released once, when it stood");
+});
+
+test("gone back to before an answer: a question can't be dropped there; one that was dropped then and answered since stays answered", async () => {
+  const w = await card();
+  await w.put();
+  const before = structuredClone(w.doc);
+  await w.put((d) => { answers("change")(d); sends()(d); });
+  refusal(await w.put((d) => { Q(d).dropped = { why: "not needed", at: "" }; }, { of: before, drops: ["q1"] }), /q1 can't be dropped from here: the record of this work has the user's answer "Change it", which this card doesn't/);
+  assert.equal(await w.state(), "changing 1");
+  await w.put(() => {}, { of: before });
+  assert.equal(await w.state(), "changing 1", "another call on a card that had it dropped takes nothing back");
+  await w.put((d) => { Q(d).decisionHistory = [Q(d).decision!]; delete Q(d).decision; delete Q(d).fix; Q(d).dropped = { why: "no", at: "" }; }, { drops: ["q1"] });
+  assert.deepEqual([w.steps().at(-1)!.step, (await w.now()).findings[0]!.rounds[0]!.answer], ["dropped", undefined], "where the chat has the answer it can");
+});
+
+test("gone back to before a change went to another worker: that card gives it back to nobody; a new fix moves it", async () => {
+  const w = await card();
+  await w.put((d) => { answers("change")(d); sends(0, "me")(d); });
+  const before = structuredClone(w.doc);
+  await w.put(sends());
+  const held = w.lines().length, has = async () => (await w.now()).findings[0]!.rounds[0]!.sent!.name;
+  await w.put(() => {}, { of: before });
+  assert.deepEqual([w.lines().length, await has()], [held, "Ann"]);
+  await w.put(sends(0, "me"), { of: before });
+  assert.equal(await has(), "Chat");
+});
+
+test("a fix of an answer the next review has overtaken is refused, not left out in silence", async () => {
+  const w = await card();
+  await w.put((d) => { answers("change")(d); sends()(d); });
+  await w.mended(false);
+  refusal(await w.put(sends()), /q1's answer doesn't stand any more on the record of this work: reopen it and ask the user again first/);
+});
+
+test("a card reaches its own work's differences and those its draft or the draft's base lists, never another work's by its id", async () => {
+  const w = await card({ line: "A1" }), b = new Shop(["ship"], { draft: `card-${n}-b` });
+  shops.push(b);
+  const mine = b.chat(w.id), ask = (who: LedgerCaller, draft: string) => putCard(who, { doc: { ...structuredClone(w.doc), id: "al_2", createdAt: "2027-01-01T11:00:00Z", differences: { draft } } });
+  for (const who of [b.chat("nobody"), mine, { ...mine, roots: [b.root, w.s.root] }]) {
+    await new Hands(who, review).call({ op: "plan", draft: b.draft });
+    refusal(await ask(who, b.draft), /is no difference of this work/);
+  }
+  refusal(await putCard(b.chat("nobody"), { doc: { ...w.doc, differences: { draft: w.s.draft, work: w.s.work } } }), /There is no draft/);
+  assert.equal(w.steps().length, 0, "nothing on the other work's record");
+  // A follow-up begun from a spec that lists it, which doesn't change that promise yet.
+  const f = new Shop(["total", "fee"], { root: w.s.root, draft: `card-${n}-f` }), t = f.words.get("total")!, rec = { code: ["src/total.ts"], openFindings: [w.ids[0]!] };
+  Object.assign(t, { now: t.was, rec, recWas: rec });
+  f.writes(); f.json();
+  assert.ok("work" in await ask({ ...w.me, session: "another", chat: "another" }, f.draft));
+  assert.equal(await w.state(), "asked 1");
 });
 
 test("a question dropped asks at once; opened again, or asked anew by another, it is asked", async () => {

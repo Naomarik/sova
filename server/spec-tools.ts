@@ -9,7 +9,7 @@ import { DraftCapture } from "./spec-draft-capture";
 /** The spec look-up of a chat (`worker` false) or a worker, and the review tool where the server declared it (`review`,
  * its declaration as this process registers it: the call runs in the server, which knows the caller by the link).
  * Nothing here says who may review: a chat process that was declared none has none. */
-export function specToolExtension(o: { worker?: boolean; review?: ToolSpec; putCard?: (doc: unknown, cards: unknown) => Promise<CardAnswer> } = {}) {
+export function specToolExtension(o: { worker?: boolean; review?: ToolSpec; putCard?: (doc: unknown, cards: unknown, drops: unknown) => Promise<CardAnswer> } = {}) {
   return {
     name: "sova-spec",
     hidden: true,
@@ -21,8 +21,8 @@ export function specToolExtension(o: { worker?: boolean; review?: ToolSpec; putC
       if (o.review) pi.registerTool({ ...toPiTool(o.review), ...(o.worker ? {} : { defaultActive: false }) } as never);
       // A card of differences goes into its work's record, in the server, before align saves it, whether or not Spec is on.
       if (o.putCard) pi.events?.on(CARD_RECORD_EVENT, (ask) => {
-        const { doc, cards, reply } = ask as CardRecordAsk;
-        reply(o.putCard!(doc, cards));
+        const { doc, cards, drops, reply } = ask as CardRecordAsk;
+        reply(o.putCard!(doc, cards, drops));
       });
       const capture = new DraftCapture();
       pi.on("tool_call", async (event, ctx) => { await capture.start(event, toolCtx(ctx)); });

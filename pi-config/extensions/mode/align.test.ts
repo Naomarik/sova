@@ -8,7 +8,7 @@ import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { ALIGN_FILE_MAX_BYTES, readAlignFile } from "./align-file.ts";
 import { alignGuideText } from "./align-slim.ts";
-import type { CardAnswer, OtherCard } from "./events.ts";
+import type { CardAnswer, CardStanding, OtherCard } from "./events.ts";
 import { alignSpecAgreeText, readAlignArgs, registerAlignTool } from "./align-tool.ts";
 import {
 	ALIGN_ENTRY_TYPE,
@@ -19,6 +19,7 @@ import {
 	alignCounts,
 	alignStateNote,
 	alignStatus,
+	answerStanding,
 	applyAlignCall,
 	basisOfDecision,
 	changeLine,
@@ -56,6 +57,7 @@ import {
 	workerCardPlan,
 	workerCardReferenceHeldText,
 	workerCardText,
+	withRecord,
 } from "./align.ts";
 
 const NOW = "2026-09-28T10:00:00.000Z";
@@ -315,6 +317,8 @@ test("a card of differences: refused under its title without the mark, and with 
 const answeredCard = () => run([{ ops: [DIFF_CARD] }, { ops: [{ op: "decide", q: "q1", decision: "Change it", basis: "stated", outcome: "change" }] }]).docs;
 /** The same, once the user said to go ahead with that answer. */
 const goingCard = () => run([{ ops: [{ op: "status", to: "implementing" }] }], answeredCard()).docs;
+/** The results of the calls that made it, as a reopened chat reads them: what was released comes from the go-ahead among them. */
+const goingCalls = () => played([[DIFF_CARD], [SAY("q1", "Change it")], [GO_AHEAD]]).all;
 const FIX = (step: string, worker?: string, q = "q1") => ({ op: "fix", q, step, ...(worker === undefined ? {} : { worker }) });
 /** A saved result read back, as a reopened chat does. */
 const reread = (details: AlignDetails) => foldAlignments([{ type: "message", message: { role: "toolResult", toolName: "align", isError: false, details: JSON.parse(JSON.stringify(details)) } }]).docs;
@@ -323,19 +327,22 @@ const reread = (details: AlignDetails) => foldAlignments([{ type: "message", mes
 const LANDING = /While this branch's landing is queued or checking, change no promise and record no decision: fix, and write both once it has landed\.$/;
 
 test("fix: a change that went back to be made is kept on its answer, with who has it, and shown by get", () => {
-	let docs = goingCard();
+	const all = goingCalls();
+	let docs = foldAlignments(saved(all)).docs;
 	const decision = docs[0]!.questions[0]!.decision!.id!, at = "2026-09-28T11:00:00.000Z";
 	const send = (op: Record<string, unknown>) => {
 		const out = applyAlignCall(docs, { doc: "al_1", ops: [op] }, { ...env, now: at });
 		assert.deepEqual(out.details.changes, [{ kind: "edited", ids: [op.q] }], "an ordinary edit to every reader of changes");
-		docs = reread(out.details);
+		all.push(out.details);
+		docs = foldAlignments(saved(all)).docs;
 		return docs[0]!.questions.find((q) => q.id === op.q)!.fix;
 	};
 	assert.deepEqual(send(FIX("sent", " Ann  B ")), { decision, step: "sent", at, worker: "Ann B" });
 	assert.match(toMarkdown(docs[0]!), /Change: sent back to Ann B, 2026-09-28T11/);
 	assert.deepEqual(send(FIX("sent")), { decision, step: "sent", at }, "sent again: nobody named, nobody kept");
 	// A finished card still takes it, without opening again; each question keeps its own.
-	docs = run([{ ops: [{ op: "decide", q: "q2", decision: "Change it", outcome: "change" }, { op: "status", to: "done" }] }], docs).docs;
+	all.push(applyAlignCall(docs, { ops: [{ op: "decide", q: "q2", decision: "Change it", outcome: "change" }, { op: "status", to: "done" }] }, env).details);
+	docs = foldAlignments(saved(all)).docs;
 	assert.equal(send(FIX("sent", "Di", "q2"))!.worker, "Di");
 	assert.deepEqual([docs[0]!.phase, docs[0]!.questions[0]!.fix!.step], ["done", "sent"]);
 });
@@ -448,11 +455,12 @@ test("a worker fixing one difference is handed the card with its open questions 
 	assert.match(coordinatorCardText(plain)!, /\n### Open \(not decided\)\n/);
 });
 
-/** A branch's align results as they are saved; `old`: as a card saved before it kept which answers were released. */
+/** A branch's align results as they are saved; `old`: a card from before its questions named a recorded difference. */
 const saved = (all: readonly AlignDetails[], old = false) =>
 	all.map((details) => {
 		const copy = JSON.parse(JSON.stringify(details)) as AlignDetails;
-		if (old) delete (copy.doc?.differences as { released?: unknown } | undefined)?.released;
+		delete (copy.doc?.differences as { released?: unknown } | undefined)?.released;
+		if (old) for (const q of copy.doc?.questions ?? []) delete q.finding;
 		return { type: "message", message: { role: "toolResult", toolName: "align", isError: false, details: copy } };
 	});
 /** Calls in turn on what a chat reads back from its saved results, and the results so far. */
@@ -517,7 +525,7 @@ test("an old card whose go-aheads can't be read back: nobody knows which answers
 		}
 		throwsAlign(() => applyAlignCall(docs, { ops: [FIX("sent", "Ann")] }, env), /isn't known whether/);
 		// The next go-ahead settles it.
-		assert.match(workerCardText(run([{ ops: [GO_AHEAD] }], docs).docs)!, /Decided with the user:\n- q1 Sort order: Change it\n {2}The recorded .*\n- q2 Imports: Remove imports\n/);
+		assert.match(workerCardText(run([{ ops: [GO_AHEAD] }], docs).docs)!, /Decided with the user:\n- q1 Sort order: Change it\n- q2 Imports: Remove imports\n/);
 	}
 });
 
@@ -525,6 +533,14 @@ test("an ordinary alignment hands over an answer given while it is implemented a
 	const { docs } = played([[CREATE, { op: "accept_all" }, GO_AHEAD], [{ op: "add", questions: [Q("Late")] }], [{ op: "decide", q: "q4", decision: "At once", basis: "stated" }]]);
 	assert.match(workerCardText(docs)!, /Decided with the user:[\s\S]*- q4 Late: At once/);
 	assert.match(coordinatorCardText(docs)!, /- q4 Late\. Decided: At once/);
+});
+
+type CardOn = Extract<CardAnswer, CardStanding>;
+/** A record that has on its card exactly what the card itself says. */
+const onRecord = (doc: AlignDocument, more: Partial<CardStanding> & { findings?: Record<string, { line?: string; agreed: string }>; mistaken?: Record<string, string> } = {}): CardAnswer => ({
+	work: "wk_1", findings: {}, sent: {},
+	answers: Object.fromEntries(doc.questions.map((q) => [q.id, q.decision?.id && !q.dropped ? { decision: q.decision.id, choice: q.decision.outcome ?? "change", text: q.decision.text, at: q.decision.at, released: answerStanding(doc, q) === "released" } : null])),
+	...more,
 });
 
 /** The align tool in a chat with align on: each answer goes on the branch, as pi keeps it. */
@@ -535,7 +551,7 @@ function toolChat(o: { spec?: boolean; record?: (doc: AlignDocument) => CardAnsw
 	registerAlignTool({ registerTool: (t: typeof tool) => void (tool = t), on: () => {} } as never, {
 		docs: () => docs, changed: (doc) => void (docs = [...docs.filter((d) => d.id !== doc.id), doc]), remoteTarget: () => undefined,
 		specOn: () => o.spec !== false, specProcedure: async () => (handed++ ? undefined : "PROCEDURE"),
-		putCard: async (doc, cards) => (asked.push({ doc: structuredClone(doc), cards }), o.record ? o.record(doc) : { work: "wk_1", findings: {}, sent: {} }),
+		putCard: async (doc, cards) => (asked.push({ doc: structuredClone(doc), cards }), o.record ? o.record(doc) : onRecord(doc)),
 	});
 	return {
 		async call(...ops: unknown[]): Promise<string> {
@@ -545,6 +561,7 @@ function toolChat(o: { spec?: boolean; record?: (doc: AlignDocument) => CardAnsw
 			return content[0]!.text;
 		},
 		doc: () => docs.at(-1)!,
+		saved: () => branch,
 		asked,
 		at: () => branch.length,
 		rewind(to: number) { branch = branch.slice(0, to); docs = foldAlignments(branch).docs; },
@@ -679,15 +696,15 @@ test("an answer on a card of differences says what it comes to: required, never 
 });
 
 test("a card of differences goes into its work's record before it is saved: what the record answers is on the card, and a refusal changes nothing", async () => {
-	const ONE = DIFFQ("Sort order").finding, sent: Record<string, { to: string; name: string }> = {};
+	const ONE = DIFFQ("Sort order").finding, sent: CardStanding["sent"] = {};
 	let answer: ((doc: AlignDocument) => CardAnswer) | undefined;
-	const c = toolChat({ record: (doc) => answer?.(doc) ?? { work: "wk_7", findings: { [ONE]: { line: "A3", agreed: "Newest first" } }, sent } });
+	const c = toolChat({ record: (doc) => answer?.(doc) ?? { ...onRecord(doc, { sent, findings: { [ONE]: { line: "A3", agreed: "Newest first" } } }), work: "wk_7" } as CardAnswer });
 	await c.call(DIFF_CARD);
 	assert.deepEqual(c.asked.map((a) => [a.doc.questions.length, a.cards]), [[2, []]], "asked about the card as it will be");
 	assert.equal(c.doc().differences!.work, "wk_7");
 	assert.deepEqual(c.doc().questions.map((q) => q.agreed), [{ line: "A3", text: "Newest first" }, undefined]);
 	await c.call(ANSWER("q1", "Change it"), GO_AHEAD);
-	sent.q1 = { to: "s-ann", name: "Ann" };
+	sent.q1 = { to: "s-ann", name: "Ann", at: NOW };
 	await c.call(FIX("sent", "ag_03"));
 	assert.deepEqual([c.asked.at(-1)!.doc.questions[0]!.fix!.worker, c.asked.at(-1)!.doc.questions[0]!.fix!.to], ["ag_03", undefined], "as the chat wrote it");
 	assert.deepEqual([c.doc().questions[0]!.fix!.worker, c.doc().questions[0]!.fix!.to], ["Ann", "s-ann"], "as the record names them");
@@ -700,7 +717,7 @@ test("a card of differences goes into its work's record before it is saved: what
 	answer = () => ({ refused: "Another chat has this work's card of differences (al_1). Nothing was saved." });
 	await assert.rejects(c.call({ op: "edit_doc", summary: "Other." }), /^Error: Another chat has this work's card of differences \(al_1\)\. Nothing was changed\./);
 	assert.equal(JSON.stringify(c.doc()), before);
-	answer = () => ({ work: "wk_7", findings: {}, sent: {}, mistaken: { q2: "The page was empty before too." } });
+	answer = (doc) => onRecord(doc, { mistaken: { q2: "The page was empty before too." } });
 	assert.match(await c.call({ op: "edit_doc", summary: "Other." }), /Found by mistake, so there is nothing left to ask\. Drop each with drop_question and its reason, and name it in your reply: q2 \(The page was empty before too\)\./);
 	// The chat's other cards of differences go with it; an ordinary alignment and a dropped card don't, and an ordinary one is never recorded.
 	answer = undefined;
@@ -716,7 +733,7 @@ test("a card of differences goes into its work's record before it is saved: what
 
 test("a record that can't be reached: what only it can judge is refused, everything else is saved and says so", async () => {
 	let down = false;
-	const c = toolChat({ record: () => (down ? { unrecorded: "the work's record is damaged (line 3)." } : { work: "wk_1", findings: {}, sent: {} }) });
+	const c = toolChat({ record: (doc) => (down ? { unrecorded: "the work's record is damaged (line 3)." } : onRecord(doc)) });
 	await c.call({ ...DIFF_CARD, questions: [...DIFF_CARD.questions, DIFFQ("Third")] });
 	await c.call(ANSWER("q1", "Change it"), GO_AHEAD);
 	down = true;
@@ -724,9 +741,88 @@ test("a record that can't be reached: what only it can judge is refused, everyth
 	await assert.rejects(c.call({ op: "add", questions: [DIFFQ("Late")] }), refused("which difference a question asks about"));
 	await assert.rejects(c.call({ op: "edit_question", q: "q3", finding: "find_other" }), refused("which difference a question asks about"));
 	await assert.rejects(c.call(FIX("sent", "ag_03")), refused("who a change was given to"));
-	for (const op of [ANSWER("q2", "Keep it"), { op: "reopen", q: "q2" }, { op: "edit_doc", summary: "s" }, FIX("sent"), { op: "drop_question", q: "q3", reason: "r" }]) assert.match(await c.call(op), /Saved on this card, but not in the record of its work \(the work's record is damaged \(line 3\)\), so the Spec tab doesn't have it yet\. The next call on this card makes up for it\./, JSON.stringify(op));
+	for (const op of [ANSWER("q2", "Keep it"), { op: "reopen", q: "q2" }, { op: "edit_doc", summary: "s" }, FIX("sent"), { op: "drop_question", q: "q3", reason: "r" }]) assert.match(await c.call(op), /Saved on this card, but not in the record of its work \(the work's record is damaged \(line 3\)\), so the Spec tab doesn't have it yet, and no worker is handed an answer as released\. The next call on this card makes up for it\./, JSON.stringify(op));
+	// Released while it couldn't be recorded: how to write the decision down comes with the call that makes up for it, once.
+	const later = toolChat({ record: (doc) => (down ? { unrecorded: "away" } : onRecord(doc)) });
+	down = false;
+	await later.call(DIFF_CARD);
+	down = true;
+	assert.deepEqual(says(await later.call(ANSWER("q1", "Change it"), GO_AHEAD)), []);
+	down = false;
+	assert.deepEqual(says(await later.call({ op: "edit_doc", summary: "s" })), ["Change it"]);
+	assert.deepEqual(says(await later.call({ op: "edit_doc", summary: "t" })), []);
 	const d = toolChat({ record: () => ({ unrecorded: "no Sova server hosts this chat" }) });
 	await assert.rejects(d.call(DIFF_CARD), /a new card of differences can't be checked/);
+});
+
+test("a question that ever had an answer keeps the difference it asked about: another one gets a question of its own", () => {
+	const other = { op: "edit_question", q: "q1", finding: "find_another-1" }, same = { ...other, finding: DIFFQ("Sort order").finding };
+	run([{ ops: [other] }], run([{ ops: [DIFF_CARD] }]).docs);
+	for (const [what, docs] of [["answered", answeredCard()], ["reopened", run([{ ops: [{ op: "reopen", q: "q1" }] }], answeredCard()).docs]] as const) {
+		throwsAlign(() => applyAlignCall(docs, { ops: [other] }, env), /q1 has had an answer, which belongs to the difference it asked about \(find_sort-order-1\): drop it and ask about find_another-1 in a new question/, what);
+		run([{ ops: [same] }], docs);
+		run([{ ops: [{ op: "drop_question", q: "q1", reason: "asked about the wrong one" }, { op: "add", questions: [{ ...DIFFQ("Sort order"), finding: "find_another-1" }] }] }], docs);
+	}
+	throwsAlign(() => applyAlignCall(answeredCard(), { ops: [{ op: "reopen", q: "q1" }, other] }, env), /has had an answer/, "nor by opening it in the same call");
+});
+
+test("what was released is never saved on the card: only the record of its work has it", async () => {
+	const c = toolChat();
+	await c.call(DIFF_CARD);
+	await c.call(ANSWER("q1", "Change it"), GO_AHEAD);
+	assert.doesNotMatch(JSON.stringify(c.saved()), /"released"/);
+	assert.equal(answerStanding(c.doc(), c.doc().questions[0]!), "released", "the chat's own go-ahead is what it tells the record");
+});
+
+test("who is handed a card, and get, are told what the record has: a later answer than the card's, one that no longer stands, and no answer as decided where it can't be asked", async () => {
+	const three = { ...DIFF_CARD, questions: [...DIFF_CARD.questions, DIFFQ("Third")] };
+	let record: (doc: AlignDocument) => CardAnswer = onRecord;
+	const c = toolChat({ record: (doc) => record(doc) });
+	await c.call(three);
+	await c.call(ANSWER("q1", "Change it"), ANSWER("q2", "Keep it"), GO_AHEAD);
+	const later = { decision: "dec_later", choice: "accept" as const, text: "Leave the order", at: NOW };
+	const on = (q1: CardStanding["answers"][string]) => (doc: AlignDocument) => { const all = onRecord(doc) as CardOn; return { ...all, answers: { ...all.answers, q1 } }; };
+	const handed = (answer: CardAnswer) => { const doc = withRecord(c.doc(), "answers" in answer ? answer : undefined); return [workerCardText([doc])!, coordinatorCardText([doc])!]; };
+
+	record = on({ ...later, released: false });
+	for (const card of handed(record(c.doc()))) {
+		assert.match(standsUnder(card, "q1"), /Answered, waiting for the user's go-ahead/);
+		assert.match(standsUnder(card, "q2"), /Decided/, "one question's older answer holds up no other");
+		assert.doesNotMatch(card, /q1[^\n]*Change it|Leave the order/, "neither answer");
+	}
+	let got = await c.call({ op: "get" });
+	assert.match(got, /Decided: Leave the order \(unknown\) \(waits for the user's go-ahead: not to be acted on yet\)/);
+	assert.match(got, /q1: the record of this work has the user's answer "Leave the order", not released yet, which this card doesn't, because the chat went back to before it\. That answer counts/);
+	assert.deepEqual(says(got), ["Keep it"]);
+
+	record = on({ ...later, released: true });
+	for (const card of handed(record(c.doc()))) assert.match(card, /q1 Sort order[.:] (Decided: )?Leave the order/);
+	got = await c.call({ op: "get" });
+	assert.deepEqual(says(got), ["Leave the order", "Keep it"]);
+
+	record = on(null);
+	for (const card of handed(record(c.doc()))) assert.match(standsUnder(card, "q1"), /Open \(not decided, never work to do\)/);
+	assert.match(await c.call({ op: "get" }), /q1: its answer on this card doesn't stand any more on the record of this work\.\nTell the user/);
+
+	for (const answer of [{ unrecorded: "the work's record is damaged (line 3)." }, { refused: "Another chat has this work's card of differences (al_1)." }]) {
+		record = () => answer;
+		for (const card of handed(answer)) {
+			for (const q of ["q1", "q2"]) assert.match(standsUnder(card, q), /isn't known which of these answers the user released.*none counts as decided/);
+			assert.doesNotMatch(card, /Decided with the user|### Decided/);
+		}
+		got = await c.call({ op: "get" });
+		assert.match(got, /can't be told \(.*(damaged|Another chat).*\), so it isn't known which of its answers the user released\./);
+		assert.deepEqual(says(got), []);
+	}
+});
+
+test("a call on a card the chat went back with says what the record has; its own go-ahead hands that question's answer to nobody", async () => {
+	const c = toolChat({ record: (doc) => { const all = onRecord(doc) as CardOn, mine = doc.questions[0]!; return { ...all, answers: { ...all.answers, q1: mine.decision?.text === "Once more" ? all.answers.q1! : { decision: "dec_later", choice: "accept", text: "Leave it", at: NOW, released: true } } }; } });
+	assert.deepEqual(says(await c.call(DIFF_CARD)), ["Leave it"], "the one the record has is to be written down, once");
+	const said = await c.call(ANSWER("q2", "Keep it"), GO_AHEAD);
+	assert.match(said, /q1: the record of this work has the user's answer "Leave it", which this card doesn't/);
+	assert.deepEqual(says(said), ["Keep it"]);
+	assert.doesNotMatch(await c.call(ANSWER("q1", "Once more")), /the record of this work has the user's answer/, "answered again here, that answer counts");
 });
 
 test("with spec off a card of differences says what comes next and hands nothing over", async () => {

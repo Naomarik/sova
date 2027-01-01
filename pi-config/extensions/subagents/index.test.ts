@@ -5362,8 +5362,22 @@ test("mode: each spawn asks for the worker modes again, so what changed since th
 		quiet.emit(MODE_WORKER_EVENT, SPEC_ON);
 		await q.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
 		assert.equal(q.workers[1].systemPrompt, `BRIEF\n\n${WORKER_BLOCK}`, "the newest announcement");
-		assert.deepEqual(asks, [{ version: 1 }, { version: 1 }, { version: 1 }], "the same ask as at load, once per spawn: no new event or payload");
+		assert.deepEqual(asks.map((a) => { const { reply, ...rest } = a as { reply?: unknown }; return [rest, typeof reply]; }), [[{ version: 1 }, "undefined"], [{ version: 1 }, "function"], [{ version: 1 }, "function"]], "the same ask as at load, once per spawn, which waits for an answer where one is given");
 	} finally { await q.close(); }
+});
+
+test("mode: an engine that answers the ask itself is waited for, and each of two spawns at once gets its own answer", async () => {
+	const bus = eventBus();
+	bus.on(MODE_WORKER_DISCOVER_EVENT, (d: any) => {
+		const named = d.named?.[0] as string | undefined;
+		d.reply?.(new Promise((done) => setTimeout(() => done({ version: 1, minorModes: [], card: `PLAN ${named}`, plan: { id: named, title: "t" } }), named === "al_1" ? 30 : 1)));
+	});
+	const h = harness(bus);
+	try {
+		bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [], card: "ANNOUNCED", plan: { id: "al_9", title: "t" } });
+		await Promise.all(["al_1", "al_2"].map((id) => h.call("agent_spawn", { prompt: `see ${id}` })));
+		assert.deepEqual(h.workers.map((w: { systemPrompt: string }) => w.systemPrompt).sort(), ["PLAN al_1", "PLAN al_2"]);
+	} finally { await h.close(); }
 });
 
 test("mode: the worker modes are asked for at load; a remote claude-code worker gets its brief, then the block", async () => {

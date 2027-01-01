@@ -11,7 +11,7 @@ import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, las
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { decisionsWith, isChoice, mendedSubjects, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
-import { byOf, ensureWork, foreignOf, nowOf, SERVER, store } from "./works";
+import { byOf, ensureWork, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
 
 /** Why a call is refused, as the agent reads it. Nothing was saved. */
 export class Refused extends Error {}
@@ -49,8 +49,13 @@ function isOwn(caller: LedgerCaller, { root, draft }: Place, index: ReadonlyMap<
   });
 }
 
-/** `kept`: a draft that is gone is enough, known from the chat's own records. */
-export async function placeOf(caller: LedgerCaller, call: { draft?: string; root?: string }, kept = false): Promise<Place> {
+/** Whether the record of a work names the caller's chat. */
+export const isMine = (caller: LedgerCaller) => (e: LedgerEntry): boolean => e.chats.has(caller.chat);
+/** The differences a call names: it reaches those of every work of this chat, its draft there or not. */
+export const reachOf = (caller: LedgerCaller, named: readonly string[]): Reach => ({ named: named.map((id) => id.trim()), mine: isMine(caller) });
+
+/** `kept`: a draft that is gone is enough, known from the chat's own records: by its name, or by a difference the call names. */
+export async function placeOf(caller: LedgerCaller, call: { draft?: string; root?: string; finds?: readonly string[] }, kept = false): Promise<Place> {
   if (caller.seat) {
     const { root, draft, work } = caller.seat, there = draftIdentity(root, draft);
     if (!there || "why" in there || there.work !== work) refuse(`The draft you were given to review, ${draft}, isn't there any more.`);
@@ -58,11 +63,18 @@ export async function placeOf(caller: LedgerCaller, call: { draft?: string; root
   }
   const roots = rootsFor(caller, call.root);
   let { draft } = call;
+  const named = JSON.stringify(call).match(/find_[\w-]+/g) ?? [];
+  const past = async (is: (e: LedgerEntry) => boolean): Promise<Place | undefined> => {
+    if (!kept) return;
+    const e = [...(await store.index()).values()].filter((x) => !x.unread && isMine(caller)(x) && is(x)).sort((a, b) => ((a.header.made ?? a.header.at) < (b.header.made ?? b.header.at) ? -1 : 1)).at(-1), root = e && [...e.roots].at(-1);
+    return root ? { root, draft: e.header.draft, work: e.work } : undefined;
+  };
+  const byFind = () => past((e) => named.some((id) => e.finds.has(id)));
   if (draft === undefined) {
     let found = roots.flatMap((root) => listedDrafts(root).map((d) => ({ root, draft: d.name })));
     // None is under way: those that landed as they are, for what comes in late. Of several, the one whose difference is named.
     if (!found.length) {
-      const index = await store.index(), named = JSON.stringify(call).match(/find_[\w-]+/g) ?? [];
+      const index = await store.index();
       const late = roots.flatMap((root) => withList(root).map((d) => ({ root, ...d })));
       const its = late.filter((d) => named.some((id) => index.get(d.work)?.finds.has(id)));
       found = (its.length ? its : late).map(({ root, draft }) => ({ root, draft }));
@@ -74,18 +86,13 @@ export async function placeOf(caller: LedgerCaller, call: { draft?: string; root
     }
     if (found.length === 1) return found[0]!;
     if (found.length) refuse(`Name the draft (and root): ${found.map((f) => `${f.draft} in ${f.root}`).join(", ")}.`);
-    return refuse("There is no draft with an agreed list here. Name the draft.");
+    return await byFind() ?? refuse("There is no draft with an agreed list here. Name the draft.");
   }
   if (!DRAFT_NAME.test(draft)) refuse(`${draft} is no draft's name.`);
   const at = roots.filter((root) => draftIdentity(root, draft!));
   if (at.length === 1) return { root: at[0]!, draft };
   if (at.length) refuse(`${draft} is in ${at.length} folders: name one in root (${at.join(", ")}).`);
-  if (kept) {
-    const mine = [...(await store.index()).values()].filter((e) => e.header.draft === draft && e.chats.has(caller.chat) && !e.unread).sort((a, b) => ((a.header.made ?? a.header.at) < (b.header.made ?? b.header.at) ? -1 : 1)).at(-1);
-    const root = mine && [...mine.roots].at(-1);
-    if (root) return { root, draft, work: mine.work };
-  }
-  return refuse(`There is no draft ${draft} in ${roots.join(", ")}.`);
+  return await past((e) => e.header.draft === draft) ?? await byFind() ?? refuse(`There is no draft ${draft} in ${roots.join(", ")}.`);
 }
 
 /** Whether the done mark needs this draft's reviews, as the mark itself asks. Where it can't be told, they are taken as needed. */
@@ -93,7 +100,7 @@ const isNeeded = async (chat: string, root: string, draft: string): Promise<bool
 
 // ── The call at work ─────────────────────────────────────────────────────────
 
-export interface DeskOptions { reading?: true; finds?: readonly string[] }
+export interface DeskOptions { reading?: true; reach?: Reach }
 /** One difference and the record it lives in. */
 export interface Known { x: FoldedFinding; work: WorkId; from: Folded }
 
@@ -102,7 +109,7 @@ export class Desk {
   private constructor(readonly caller: LedgerCaller, readonly place: Required<Place>, readonly now: Now, private readonly made: string | undefined, private readonly ours: ReadonlySet<WorkId>) {}
 
   /** Runs `act` with nothing else writing to this record, or to those with differences its promises list. `reading`: adds nothing.
-   * `finds`: differences named by someone who had them from this record before, though no promise lists them now. */
+   * `reach`: the differences the call names. */
   static async at<T>(caller: LedgerCaller, place: Place, act: (d: Desk) => Promise<T>, o: DeskOptions = {}): Promise<T> {
     return Desk.all(caller, [place], ([d]) => act(d!), o);
   }
@@ -112,7 +119,7 @@ export class Desk {
     for (const place of places) {
       const id = place.work ? { work: place.work } : o.reading ? draftIdentity(place.root, place.draft) : await ensureWork(place.root, place.draft);
       if (!id || "refused" in id || "why" in id || !id.work) return refuse(id && "refused" in id ? id.refused : NONE);
-      const { work } = id, foreign = await foreignOf(place.root, holds(place.root, place.draft), work, o.finds);
+      const { work } = id, foreign = await foreignOf(place.root, holds(place.root, place.draft), work, o.reach);
       at.push({ place: { ...place, work }, ...("made" in id && typeof id.made === "string" ? { made: id.made } : {}), ours: new Set([work, ...[...foreign.values()].map((x) => x.work)]) });
     }
     return store.locked(at.flatMap((x) => [...x.ours]), async () => {
@@ -121,7 +128,7 @@ export class Desk {
         const got = store.read(place.work);
         if (got && isUnread(got)) throw new LedgerBroken(got);
         if (!got && o.reading) refuse(NONE);
-        const now = await nowOf(place.root, place.draft, place.work, await isNeeded(caller.chat, place.root, place.draft), undefined, o.finds);
+        const now = await nowOf(place.root, place.draft, place.work, await isNeeded(caller.chat, place.root, place.draft), undefined, o.reach);
         desks.push(new Desk(caller, place, now, made, ours));
       }
       if (!o.reading) for (const d of desks) { await d.snapshot(); d.tell(); }

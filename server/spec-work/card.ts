@@ -3,20 +3,22 @@
 import { answerStanding, type AlignDocument, type AlignQuestion } from "../../pi-config/extensions/mode/align.ts";
 import type { AnswerItem, AnswerSource, FindingId, LedgerCaller, WorkId } from "../../shared/spec-ledger";
 import { noReviewer, takerOf } from "./acts";
-import { Desk, type Known, placeOf, type Place, Refused, refuse } from "./desk";
+import { Desk, isMine, type Known, placeOf, type Place, Refused, refuse } from "./desk";
 import { roundOf } from "./fold";
 import { sessions } from "./sessions";
 import { isChoice, settled } from "./standing";
 import { LedgerBroken } from "./store";
-import { store } from "./works";
+import { type Reach, store } from "./works";
 
 export interface OtherCard { card: string; made: string; title: string }
 export interface CardOnRecord {
   work: WorkId;
   /** What each difference is, for the worker's card. */
   findings: Record<FindingId, { line?: string; agreed: string }>;
+  /** What the user's answer to each question is, null where it has none that stands. */
+  answers: Record<string, { decision: string; choice: "accept" | "change"; text: string; at: string; released: boolean } | null>;
   /** Who has each question's change, by the question. */
-  sent: Record<string, { to: string; name: string }>;
+  sent: Record<string, { to: string; name: string; at: string }>;
   /** Live questions about a difference that was found by mistake, with why. */
   mistaken?: Record<string, string>;
 }
@@ -34,27 +36,30 @@ function questionsOf(doc: AlignDocument): AlignQuestion[] {
 }
 
 async function workOf(caller: LedgerCaller, doc: AlignDocument, finds: readonly string[]): Promise<Place> {
-  const { draft, work } = doc.differences!, index = await store.index();
-  if (work) {
-    const e = index.get(work);
-    if (e) {
-      const at = [...e.roots].filter((r) => caller.roots.includes(r)), root = at.at(-1) ?? [...e.roots].at(-1);
-      if (root) return { root, draft: e.header.draft, work };
-    }
+  const { draft, work } = doc.differences!, e = work && (await store.index()).get(work);
+  if (e) {
+    const root = [...e.roots].filter((r) => caller.roots.includes(r)).at(-1) ?? (isMine(caller)(e) ? [...e.roots].at(-1) : undefined);
+    if (root) return { root, draft: e.header.draft, work: e.work };
   }
-  try { return await placeOf(caller, { draft }, true); } catch (e) {
-    // The folder may be gone and the name used again: whichever work of this chat has every difference it asks about.
-    const mine = [...index.values()].filter((x) => x.chats.has(caller.chat) && finds.length && finds.every((f) => x.finds.has(f)));
-    if (mine.length === 1) return { root: [...mine[0]!.roots].at(-1)!, draft: mine[0]!.header.draft, work: mine[0]!.work };
-    throw e;
-  }
+  return placeOf(caller, { draft, finds }, true);
 }
+/** A card asks about its own work's differences and those its promises list, and goes on with one it asked about before. */
+const reachOf = (caller: LedgerCaller, doc: AlignDocument, named: readonly string[]): Reach => ({
+  named, mine: (_, x) => x.rounds.some(({ asked }) => asked?.source.from === "card" && asked.source.session === caller.session && asked.source.card === doc.id && asked.source.made === doc.createdAt),
+});
+
+/** Every answer the question had or has on this card. */
+const answersOf = (q: AlignQuestion) => new Set([...(q.decisionHistory ?? []), q.decision].map((d) => d?.id));
+/** The record's answer to it, when this card never had that one: the chat went back to before it was given. */
+const newer = (k: Known, q: AlignQuestion) => { const { answer } = roundOf(k.x); return answer && !answersOf(q).has(answer.decision) ? answer : undefined; };
 
 /** What moved on one question since the record last heard of it. Only what the card itself says takes a step back: a chat
- * that went back in its history sends an older card, and what that one lacks stays as it is. */
-function steps(k: Known, over: boolean, q: AlignQuestion, doc: AlignDocument, source: Extract<AnswerSource, { from: "card" }>): AnswerItem[] {
+ * that went back in its history sends an older card, and what that one lacks stays as it is. `drops`: this call drops it. */
+function steps(k: Known, over: boolean, q: AlignQuestion, doc: AlignDocument, source: Extract<AnswerSource, { from: "card" }>, drops: boolean): AnswerItem[] {
   const { x } = k, r = roundOf(x), out: AnswerItem[] = [], find = x.finding.id, last = x.lastStep;
   const past = new Set((q.decisionHistory ?? []).map((d) => d.id)), now = q.decision?.id;
+  const later = newer(k, q);
+  if (q.dropped && later && !over) return drops ? refuse(`${q.id} can't be dropped from here: ${heldWords(later)}`) : [];
   if (q.dropped) return over || last?.step === "dropped" ? [] : [{ find, round: r.n, step: "dropped", why: q.dropped.why, source }];
   const again = () => over || !!(r.answer && (r.sent || r.fixed));
   let round = r.n;
@@ -73,11 +78,14 @@ function steps(k: Known, over: boolean, q: AlignQuestion, doc: AlignDocument, so
   return out;
 }
 
+const heldWords = (a: { text?: string; choice: string; released: boolean }) => `the record of this work has the user's answer "${a.text ?? a.choice}"${a.released ? "" : ", not released yet"}, which this card doesn't: the chat went back to before it. That answer stands until the user gives another one here.`;
+
 /**
- * Records what a card of differences says now. `cards`: the chat's other cards of differences on its branch that aren't
- * dropped. `refused`: the change to the card isn't made. `unrecorded`: the record couldn't take it; the next call does.
+ * Records what a card of differences says now, and answers what the record has on each of its questions. `cards`: the
+ * chat's other cards of differences on its branch that aren't dropped. `drops`: the questions this call drops.
+ * `refused`: the change to the card isn't made. `unrecorded`: the record couldn't take it; the next call does.
  */
-export async function putCard(caller: LedgerCaller, { doc, cards = [] }: { doc: AlignDocument; cards?: readonly OtherCard[] }): Promise<CardOnRecord | { refused: string } | { unrecorded: string }> {
+export async function putCard(caller: LedgerCaller, { doc, cards = [], drops = [] }: { doc: AlignDocument; cards?: readonly OtherCard[]; drops?: readonly string[] }): Promise<CardOnRecord | { refused: string } | { unrecorded: string }> {
   try {
     if (!doc.differences) return { refused: `${doc.id} is no card of differences.` };
     const questions = questionsOf(doc), finds = questions.map((q) => q.finding!), place = await workOf(caller, doc, finds);
@@ -91,13 +99,14 @@ export async function putCard(caller: LedgerCaller, { doc, cards = [] }: { doc: 
         const k = d.known(q.finding!);
         if (!k) { if (q.dropped) continue; refuse(`${q.id} asks about ${q.finding}, which is no difference of this work.`); }
         if (isChoice(k!.x)) refuse(`${q.id} asks about ${q.finding}, a choice left to you: mend it or keep it, and list it in your reply. It is never on the card.`);
-        const items = steps(k!, settled(d.state(k!)), q, doc, { ...source, q: q.id });
+        const items = steps(k!, settled(d.state(k!)), q, doc, { ...source, q: q.id }, drops.includes(q.id));
         const to = facts.find((x) => x.work === k!.work);
         if (items.length) { if (to) to.items.push(...items); else facts.push({ work: k!.work, items }); }
-        // Who has the change, as the chat wrote it; one with `to` is this record's own answer to an earlier call.
-        const { fix } = q, r = roundOf(k!.x), standing = items.some((i) => i.step === "given") ? items.find((i) => i.step === "given")!.decision : r.answer?.decision;
-        if (!fix || fix.step !== "sent" || !fix.worker || fix.decision !== standing || q.dropped || q.decision?.id !== standing) continue;
-        if (fix.to) { if (r.sent?.to !== fix.to && !r.fixed) give.push({ k: k!, to: fix.to, name: fix.worker }); continue; }
+        // Who has the change, when the chat gives it in this call: one with `to` is this record's own answer to an earlier one.
+        const { fix } = q, r = roundOf(k!.x), standing = items.find((i) => i.step === "given")?.decision ?? r.answer?.decision;
+        if (!fix || fix.step !== "sent" || !fix.worker || fix.to || q.dropped) continue;
+        if (fix.decision !== standing) { const later = newer(k!, q); refuse(later ? `${q.id}'s change can't be given from here: ${heldWords(later)}` : `${q.id}'s answer doesn't stand any more on the record of this work: reopen it and ask the user again first.`); }
+        if (settled(d.state(k!)) && !items.length) refuse(`${q.id}'s difference is settled already: there is nothing to change.`);
         const who = takerOf(caller, fix.worker);
         noReviewer(d, who);
         if (r.sent?.to !== who.to || (r.fixed?.seq ?? 0) > r.sent.seq) give.push({ k: k!, ...who });
@@ -112,9 +121,10 @@ export async function putCard(caller: LedgerCaller, { doc, cards = [] }: { doc: 
         ...(Object.keys(mistaken).length ? { mistaken } : {}),
         work: d.place.work,
         findings: Object.fromEntries(now.map(({ k }) => [k.x.finding.id, { ...(k.x.finding.line ? { line: k.x.finding.line } : {}), agreed: k.x.finding.agreed }])),
-        sent: Object.fromEntries(now.flatMap(({ q, r }) => (r.sent && !q.dropped ? [[q.id, { to: r.sent.to, name: r.sent.name }]] : []))),
+        answers: Object.fromEntries(now.map(({ q, r: { answer: a } }) => [q.id, a?.decision ? { decision: a.decision, choice: a.choice, text: a.text ?? a.choice, at: a.at, released: a.released } : null])),
+        sent: Object.fromEntries(now.flatMap(({ q, r }) => (r.sent && !q.dropped ? [[q.id, { to: r.sent.to, name: r.sent.name, at: r.sent.at }]] : []))),
       };
-    }, { finds });
+    }, { reach: reachOf(caller, doc, finds) });
   } catch (e) {
     if (e instanceof Refused) return { refused: e.message };
     return { unrecorded: e instanceof LedgerBroken ? `the work's record ${e.unread.read === "damaged" ? "is damaged" : "can't be read"} (${e.unread.why})` : e instanceof Error ? e.message : String(e) };

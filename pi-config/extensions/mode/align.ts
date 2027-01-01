@@ -11,6 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import type { CardAnswer, CardStanding, OtherCard } from "./events.ts";
 
 /** The tool's name, in the loadout and on every tool result. */
 export const ALIGN_TOOL = "align";
@@ -245,8 +246,9 @@ export interface AlignDocument {
 		draft: string;
 		/** The piece of work it is about, from its record. Absent: from before works had one. */
 		work?: string;
-		/** The answers (decision ids) of those it has now that the user released to be acted on. Absent: nobody knows which,
-		 * which is neither none nor all (answerStanding). */
+		/** The answers (decision ids) of those it has now that the user released to be acted on. Never saved here: worked out
+		 * from the chat's go-aheads, or as the work's record has them (`withRecord`), which is what anyone is told. Absent:
+		 * nobody knows which, which is neither none nor all (answerStanding). */
 		released?: string[];
 	};
 	createdAt: string;
@@ -610,10 +612,12 @@ const namesPromise = (q: Pick<AlignQuestion, "spec">): boolean => /^§[\w-]+(?:[
 export type AlignAnswerStanding = "none" | "released" | "waiting" | "unknown";
 export function answerStanding(doc: AlignDocument, q: AlignQuestion): AlignAnswerStanding {
 	if (q.dropped || !q.decision) return "none";
-	if (!doc.differences || openQuestionsOf(doc).length === 0) return "released";
+	if (!doc.differences || (!q.finding && openQuestionsOf(doc).length === 0)) return "released";
 	if (!doc.differences.released) return "unknown";
 	return q.decision.id !== undefined && doc.differences.released.includes(q.decision.id) ? "released" : "waiting";
 }
+/** The same beside an answer, for the chat that holds the card. */
+const STANDING_WORDS: Record<AlignAnswerStanding, string> = { waiting: " (waits for the user's go-ahead: not to be acted on yet)", unknown: " (not known whether the user released it: ask before acting on it)", released: "", none: "" };
 
 const answerIds = (doc: AlignDocument, except: ReadonlySet<string> = new Set()): string[] =>
 	liveQuestionsOf(doc).flatMap((q) => (q.decision?.id !== undefined && !except.has(q.id) ? [q.decision.id] : []));
@@ -632,12 +636,12 @@ function settleReleased(doc: AlignDocument): void {
 }
 
 /**
- * The released answers of a card saved before it kept them, from the go-aheads on the branch: `before` is its snapshot
+ * The released answers of a card read back, from the go-aheads on the branch: `before` is its snapshot
  * just before this one. A revision missing between the two may have been a go-ahead, so nothing is known then until the
  * next one, or until every question is answered.
  */
 function rebuildReleased(doc: AlignDocument, before: AlignDocument | undefined, changes: readonly AlignChange[]): void {
-	if (!doc.differences || doc.differences.released) return;
+	if (!doc.differences) return;
 	const go = changes.map((c) => c.kind === "status" && c.to === "implementing").lastIndexOf(true);
 	if (go >= 0) {
 		const since = new Set(changes.slice(go + 1).flatMap((c) => (c.kind === "decided" ? [c.q] : c.kind === "accepted" ? c.qs : [])));
@@ -645,6 +649,39 @@ function rebuildReleased(doc: AlignDocument, before: AlignDocument | undefined, 
 	} else if (doc.rev === 1) doc.differences.released = [];
 	else if (before?.differences?.released && before.rev === doc.rev - 1) doc.differences.released = before.differences.released;
 	settleReleased(doc);
+}
+
+/** A card of differences put into its work's record, as it is now or is about to be saved: what the record has on it, or why not. */
+export function askRecord(put: ((doc: AlignDocument, cards: readonly OtherCard[], drops: readonly string[]) => Promise<CardAnswer>) | undefined, docs: readonly AlignDocument[], doc: AlignDocument, drops: readonly string[] = []): Promise<CardAnswer> {
+	const cards = docs.filter((d) => d.differences && d.phase !== "dropped" && d.id !== doc.id).map((d) => ({ card: d.id, made: d.createdAt, title: d.title }));
+	return (put?.(doc, cards, drops) ?? Promise.resolve({ unrecorded: "no Sova server hosts this chat" } as CardAnswer)).catch((error): CardAnswer => ({ unrecorded: error instanceof Error ? error.message : String(error) }));
+}
+
+/**
+ * A card of differences as the record of its work has its answers, which is what workers, coordinators and `get` are told:
+ * a chat that went back holds an older card. `record` undefined: it couldn't be asked, so nobody knows which answers were
+ * released. A question with no recorded difference (a card from before there were any) keeps what the chat's go-aheads say.
+ */
+export function withRecord(doc: AlignDocument, record: CardStanding | undefined): AlignDocument {
+	if (!doc.differences || !doc.questions.some((q) => q.finding)) return doc;
+	const { released: went, ...differences } = doc.differences;
+	if (!record) return { ...doc, differences };
+	const released = doc.questions.flatMap((q) => (!q.finding && q.decision?.id !== undefined && went?.includes(q.decision.id) ? [q.decision.id] : []));
+	const questions = doc.questions.map((q): AlignQuestion => {
+		const a = record.answers[q.id];
+		if (!q.finding || q.dropped || a === undefined) return q;
+		if (a?.released) released.push(a.decision);
+		const { decision: had, fix: _, ...rest } = q, sent = record.sent[q.id];
+		const past = had && had.id !== a?.decision ? { decisionHistory: [...(q.decisionHistory ?? []), had] } : {};
+		if (!a) return { ...rest, ...past };
+		const known = [had, ...(q.decisionHistory ?? [])].find((d) => d?.id === a.decision);
+		return {
+			...rest, ...past,
+			decision: known ?? { id: a.decision, text: a.text, ask: q.ask, basis: "unknown", recordedBy: "agent", at: a.at, outcome: a.choice, ...(q.spec ? { target: q.spec } : {}) },
+			...(sent ? { fix: { decision: a.decision, step: ALIGN_FIX_STEP, at: sent.at, worker: sent.name, to: sent.to } } : {}),
+		};
+	});
+	return { ...doc, questions, differences: { ...differences, released } };
 }
 
 /**
@@ -879,10 +916,9 @@ export interface AlignOutcome {
 	details: AlignDetails;
 	/** An explicit go-ahead, not a late review's automatic return to implementing. */
 	goAhead?: boolean;
-	/** A card of differences whose answers are to be acted on now, as `text` says. */
-	acts?: true;
-	/** The documents a `get` showed. */
+	/** The documents a `get` showed, and `text` with others in their place: a card of differences as its work's record has it. */
 	read?: AlignDocument[];
+	say?(shown: readonly AlignDocument[]): string;
 	/** The tool result's text: the compact echo, plus markdown for `get`. */
 	text: string;
 }
@@ -1337,9 +1373,10 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	if (doc && changed) details.doc = doc;
 	const lines = doc ? echoLines(after, doc.id, changed ? details.line : "") : [gets.length === 0 ? "No open alignments on this branch." : ""];
 	if (!doc) lines.push(...otherDocsLine(after, undefined));
-	const body = gets.length > 0 ? `\n\n${gets.map((doc) => toMarkdown(doc, true)).join("\n\n---\n\n")}` : "";
+	const body = (shown: readonly AlignDocument[]) => (shown.length > 0 ? `\n\n${shown.map((doc) => toMarkdown(doc, true)).join("\n\n---\n\n")}` : "");
 	const more = extra.length > 0 ? `\n\n${extra.join("\n\n")}` : "";
-	return { details, ...(goAhead ? { goAhead } : {}), ...(acts ? { acts } : {}), ...(gets.length ? { read: gets } : {}), text: `${marked}${lines.filter((l) => l !== "").join("\n")}${body}${more}`.trim() };
+	const say = (shown: readonly AlignDocument[]) => `${marked}${lines.filter((l) => l !== "").join("\n")}${body(shown)}${more}`.trim();
+	return { details, ...(goAhead ? { goAhead } : {}), ...(gets.length ? { read: gets, say } : {}), text: say(gets) };
 }
 
 function reviewPhaseOf(value: unknown, where: string): AlignReviewPhase {
@@ -1448,7 +1485,11 @@ function editQuestion(d: AlignDocument, o: Record<string, unknown>, where: strin
 		if (value.trim() === "") delete q[key];
 		else q[key] = value.trim();
 	}
-	if (o.finding !== undefined) q.finding = findingInput(o.finding, `${where}: finding`);
+	if (o.finding !== undefined) {
+		const finding = findingInput(o.finding, `${where}: finding`);
+		need(finding === q.finding || !(q.decision || q.decisionHistory?.length), `${where}: ${q.id} has had an answer, which belongs to the difference it asked about (${q.finding ?? "none was named"}): drop it and ask about ${finding} in a new question`);
+		q.finding = finding;
+	}
 	if (o.options !== undefined) {
 		const options = list(o.options, `${where}: options`, option);
 		if (options.length === 0) delete q.options;
@@ -1993,8 +2034,6 @@ export function normalizeAlignDocument(v: unknown): AlignDocument | undefined {
 			const d = v.differences;
 			if (!isRecord(d) || !str(d.draft) || !DRAFT_NAME.test(d.draft)) return undefined;
 			doc.differences = { draft: d.draft, ...(nonEmpty(d.work) ? { work: d.work } : {}) };
-			// A list that isn't one reads as not known, never as none, and never costs the snapshot.
-			if (Array.isArray(d.released) && d.released.every(str)) doc.differences.released = [...d.released];
 		}
 		if (v.review !== undefined) {
 			const review = normReview(v.review);
@@ -2547,7 +2586,7 @@ export function alignStateNote(docs: readonly AlignDocument[], afterCompaction =
 		for (const q of doc.questions) {
 			const state = questionState(q);
 			if (state === "open") lines.push(`  ${q.id} ${q.topic}: ${oneLine(q.ask)}${optionsLine(q)} (rec: ${recommendedText(q)})`);
-			else if (afterCompaction && state === "decided") lines.push(`  ${q.id} ${q.topic}: decided — ${oneLine(q.decision!.text)}${{ waiting: " (waits for the user's go-ahead: not to be acted on yet)", unknown: " (not known whether the user released it: ask before acting on it)", released: "", none: "" }[answerStanding(doc, q)]}`);
+			else if (afterCompaction && state === "decided") lines.push(`  ${q.id} ${q.topic}: decided — ${oneLine(q.decision!.text)}${STANDING_WORDS[answerStanding(doc, q)]}`);
 			else if (afterCompaction) lines.push(`  ${q.id} ${q.topic}: dropped — ${oneLine(q.dropped!.why)}`);
 		}
 		// A card of differences may stay open for good, and isn't done while it has open questions.
@@ -2635,7 +2674,7 @@ export function toMarkdown(doc: AlignDocument, forAgent = false): string {
 			if (forAgent && q.finding) out.push("", `Asks about: ${q.finding}`);
 			if (q.decision) {
 				const basis = basisOfDecision(q.decision);
-				out.push("", `Decided: ${q.decision.text} (${basis === "stated" ? "user" : basis.replace("-", " ")})`);
+				out.push("", `Decided: ${q.decision.text} (${basis === "stated" ? "user" : basis.replace("-", " ")})${forAgent ? STANDING_WORDS[answerStanding(doc, q)] : ""}`);
 				if (q.fix) out.push("", fixLine(q.fix));
 			}
 			if (q.dropped) out.push("", `Dropped: ${q.dropped.why}`);

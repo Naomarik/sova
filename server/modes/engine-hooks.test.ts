@@ -14,7 +14,9 @@ type Entry = import("./tests/engine-host.fixture").Entry;
 const { CREATE_INSTRUCTIONS } = await import("../../pi-config/extensions/mode/create/guide.ts");
 const { CARD_RECORD_EVENT } = await import("../../pi-config/extensions/mode/events.ts");
 type CardRecordAsk = import("../../pi-config/extensions/mode/events.ts").CardRecordAsk;
-const { ALIGN_NUDGE_MESSAGE } = await import("../../pi-config/extensions/mode/align.ts");
+type CardAnswer = import("../../pi-config/extensions/mode/events.ts").CardAnswer;
+type AlignDocument = import("../../pi-config/extensions/mode/align.ts").AlignDocument;
+const { ALIGN_NUDGE_MESSAGE, answerStanding } = await import("../../pi-config/extensions/mode/align.ts");
 const { MODE_NOTE_TYPE } = await import("../../pi-config/extensions/mode/state.ts");
 const { PROJECT_SNAPSHOT_TYPE } = await import("../../pi-config/extensions/mode/project-format.ts");
 const { SPEC_AGREED_PARAGRAPH, SPEC_AGREED_PARAGRAPH_OFF } = await import("../../pi-config/extensions/mode/prompt.ts");
@@ -364,10 +366,12 @@ test("a card of differences: the record handed over with its answer carries the 
   // No Sova server hosts this chat yet: a new card can't be recorded, so it isn't made.
   await assert.rejects(run({ op: "create", title: "A card", summary: "S.", differences: "boats", questions: [question("Color", "§app.boat/color")] }), /a new card of differences can't be checked.*no Sova server hosts this chat/);
   const recorded: { rev: number; cards: number }[] = [];
+  const has = (doc: AlignDocument): CardAnswer => ({ work: "wk_1", findings: {}, sent: {}, answers: Object.fromEntries(doc.questions.map((q) => [q.id, q.decision?.id ? { decision: q.decision.id, choice: q.decision.outcome!, text: q.decision.text, at: q.decision.at, released: answerStanding(doc, q) === "released" } : null])) });
+  let record: (doc: AlignDocument) => CardAnswer = has;
   p.on(CARD_RECORD_EVENT, (ask) => {
-    const { doc, cards, reply } = ask as CardRecordAsk;
-    recorded.push({ rev: (doc as { rev: number }).rev, cards: cards.length });
-    reply(Promise.resolve({ work: "wk_1", findings: {}, sent: {} }));
+    const { doc, cards, reply } = ask as CardRecordAsk, card = doc as AlignDocument;
+    recorded.push({ rev: card.rev, cards: cards.length });
+    reply(Promise.resolve(record(card)));
   });
   await run({ op: "create", title: "2 places where this work differs from what you agreed", summary: "S.", differences: "boats", questions: [question("Color", "§app.boat/color"), question("Name", "§app.boat/name")] });
   assert.deepEqual(records((await run({ op: "decide", q: "q1", decision: "Change it", basis: "stated", outcome: "change" })).content[0]!.text), []);
@@ -376,7 +380,15 @@ test("a card of differences: the record handed over with its answer carries the 
   assert.match(all.content[0]!.text, /Writing procedure \(once/, "a go-ahead's hand-over");
   assert.deepEqual(records((await run({ op: "status", to: "implementing" })).content[0]!.text), []);
   assert.deepEqual(records((await run({ op: "get" })).content[0]!.text), given, "the same records, asked for");
-  assert.deepEqual(recorded, [1, 2, 3, 4].map((rev) => ({ rev, cards: 0 })), "each change of the card is recorded once, before it is saved; reading it isn't");
+  assert.deepEqual(recorded, [1, 2, 3, 4, 4].map((rev) => ({ rev, cards: 0 })), "each change of the card is recorded once, before it is saved; get asks what is there");
+  // A worker about to start: what it is handed is asked of the record then, whoever it is for.
+  const starts = async () => { let asked: Promise<{ card?: string; coordinatorCard?: string }> | undefined; p.emit("mode:worker-discover", { version: 1, reply: (e: typeof asked) => (asked = e) }); const e = await asked!; return [e.card!, e.coordinatorCard!]; };
+  for (const card of await starts()) assert.match(card, /Change it/);
+  record = (doc) => { const all = has(doc) as Extract<CardAnswer, { work: string }>; return { ...all, answers: { ...all.answers, q1: { decision: "dec_later", choice: "accept", text: "Leave the color", at: "2027-01-01T10:00:00Z", released: false } } }; };
+  for (const card of await starts()) { assert.match(card, /Answered, waiting for the user's go-ahead/); assert.doesNotMatch(card.split("Earlier answers")[0]!, /q1 Color[^\n]*Change it|Leave the color/); }
+  record = () => ({ unrecorded: "the work's record is damaged" });
+  for (const card of [...(await starts()), (p.askWorkerModes() as { card: string }).card]) { assert.match(card, /isn't known which of these answers the user released/); assert.doesNotMatch(card, /Decided with the user|### Decided/); }
+  record = has;
   assert.ok(given.every((r) => !("outcome" in r.decision)), "what is done with an answer is no part of the decision");
   // The work's record settles an accept by this id alone, once it stands on the promise.
   const card = (all.details as { doc: { questions: { decision?: { id?: string } }[] } }).doc;

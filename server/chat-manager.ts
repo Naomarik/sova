@@ -254,7 +254,7 @@ export interface ChatHosts {
   /** The transcript cards' note of answers given at once since `since` (§chat.transcript-cards/answering). */
   cardNote?: (sessionId: string, since: string | null, holds: string[]) => Promise<string | null>;
   /** Puts a card of differences into its work's record (server/spec-work/), or says why it isn't there. */
-  putCard?: (doc: unknown, cards: unknown) => Promise<CardAnswer>;
+  putCard?: (doc: unknown, cards: unknown, drops: unknown) => Promise<CardAnswer>;
   /** Asking extensions before an edit (§app.extensions/edit-ask). */
   editAsk?: EditAskPort;
   /** The context file and skill decisions a new chat in `cwd` starts with (the approval list lives in the server's engines). */

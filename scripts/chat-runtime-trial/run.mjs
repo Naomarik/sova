@@ -4635,6 +4635,11 @@ async function trv6() {
   o.s.send({ type: "rewind", id: "rv", entryId: users[at].id });
   const back = await o.s.until((m) => m.type === "rewound" || m.type === "rewind_refused", 15000, "the rewind");
   R.check(back.type === "rewound" && o.s.got.length > from, `trv6: the chat is rewound (${JSON.stringify(back).slice(0, 200)})`);
+  // That card has the question open; the record has the answer it lacks. A worker is told what the record has.
+  has = await handed("ag_04");
+  R.check(/Answered, waiting for the user's go-ahead[^-]*- q1 /.test(has) && !/Open \(not decided[^-]*- q1 /.test(has), `trv6: gone back, a worker is told q1 is answered and waits, as the record has it (${/Decided with the user[\s\S]{0,500}|Answered, waiting[\s\S]{0,300}/.exec(has)?.[0]})`);
+  r = await turn(o, `${rvAlign({ op: "drop_question", q: "q1", reason: "Not needed." })} ${rvAlign({ op: "get" })}`);
+  R.check(r[0]?.message.isError && /q1 can't be dropped from here: the record of this work has the user's answer "Accept it as built"/.test(rvText(r[0])) && /Decided: Accept it as built [^\n]*waits for the user's go-ahead/.test(rvText(r[1])) && round()?.step === "given", `trv6: gone back, the question can't be dropped over that answer, and get shows it (${r.map(rvShort).join(" | ")})`);
   r = await turn(o, said("q1", "Change it: once more"));
   const steps = rvLines().flatMap((l) => (l.kind === "answer" ? l.items : [])).filter((x) => x.find === one && x.round === 2).map((x) => x.step);
   R.check(!r[0]?.message.isError && steps.join() === "asked,given,replaced,given", `trv6: answered otherwise there, the first answer is on record as replaced (${steps}; ${rvShort(r[0])})`);
@@ -4642,7 +4647,7 @@ async function trv6() {
   // A second look says the other was never a difference: its question is to be dropped.
   r = await turn(o, rv({ op: "second_look", difference: two }));
   R.check(!r[0]?.message.isError, `trv6: the chat asks for a second look (${rvShort(r[0])})`);
-  const v2 = await rvSpawn(o, { name: "other", review: RV_DRAFT, prompt: begins }, "ag_04");
+  const v2 = await rvSpawn(o, { name: "other", review: RV_DRAFT, prompt: begins }, "ag_05");
   if (!R.check(v2 && !v2.refused, `trv6: another reviewer starts (${v2?.refused ?? ""})`)) return;
   await rvDone(v2, 2);
   r = await rvSteer(o, v2, rv({ op: "report", version: versionIn(rvResults(v2.path)[1]), result: "differs", ...read, still: [one], mistaken: [{ difference: two, why: "The icons were there before." }] }));
@@ -4693,6 +4698,12 @@ async function trv7() {
   R.check(open.includes(finds[0]) && !open.includes(finds[1]), `trv7: that settles it, and only it (${open.replace(/\s+/g, " ").slice(0, 300)})`);
   await turn(o, rv({ op: "write_open" }));
   R.check(listed().openFindings?.join() === finds[0], `trv7: and it is off the promise's list (${JSON.stringify(listed().openFindings)})`);
+
+  // The work's folder cleaned away: the other is answered anew all the same, and its decision waits for a follow-up's draft.
+  rmSync(join(proj, `.sova/spec/drafts/${RV_DRAFT}`), { recursive: true, force: true });
+  r = await turn(o, `${rv({ op: "shown", differences: [finds[0]] })} ${rv({ op: "answer", answers: [{ difference: finds[0], choice: "accept", text: "Leave it", released: true }] })}`);
+  const last = rvLines().flatMap((l) => (l.kind === "answer" ? l.items : [])).filter((x) => x.find === finds[0]).at(-1);
+  R.check(!r[0]?.message.isError && /draft is gone, so its decision has no place yet/.test(rvText(r[1])) && last?.step === "released" && last.choice === "accept", `trv7: with the draft gone the user's answer is still taken (${r.map(rvShort).join(" | ")})`);
 }
 
 /** Two chats on one draft, and a card a worker's task only names. */

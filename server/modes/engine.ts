@@ -17,6 +17,7 @@ import {
   ALIGN_STATE_MESSAGE,
   ALIGN_TOOL,
   alignStateNote,
+  askRecord,
   looksLikeUncapturedPlan,
   marksChangeRequest,
   openDocsOf,
@@ -24,6 +25,7 @@ import {
   reviewRequestMessage,
   workerCardPlan,
   workerCardText,
+  withRecord,
   type AlignDocument,
   type AlignReviewerSlot,
   type AlignReviewPhase,
@@ -298,9 +300,9 @@ export class ModeEngine {
       review: () => (this.reviewFlag ? { reviewer: () => this.reviewerSlot(), startText: reviewStartText } : undefined),
       style: () => this.alignNow().style,
       specOn: () => hasMinor(this.active, "spec"),
-      putCard: (doc, cards) => {
+      putCard: (doc, cards, drops) => {
         let answer: Promise<CardAnswer> | undefined;
-        port.emit(CARD_RECORD_EVENT, { version: 1, doc, cards, reply: (a) => (answer = a) } satisfies CardRecordAsk);
+        port.emit(CARD_RECORD_EVENT, { version: 1, doc, cards, drops, reply: (a) => (answer = a) } satisfies CardRecordAsk);
         return answer ?? Promise.resolve({ unrecorded: "no Sova server hosts this chat" });
       },
       specProcedure: () => (this.specOn() && this.env.PI_SPEC_CENSUS_HOOK !== "0" ? this.specCensus.takeProcedure() : Promise.resolve(undefined)),
@@ -315,7 +317,8 @@ export class ModeEngine {
     const port = this.port;
     port.on(MODE_WORKER_DISCOVER_EVENT, (data) => {
       const ask = parseModeWorkerDiscoverEvent(data);
-      if (ask) this.publishWorkerModes(ask.named);
+      if (ask?.reply) ask.reply(this.workerModesOnRecord(ask.named));
+      else if (ask) this.publishWorkerModes(ask.named);
     });
     port.on(MODE_DISCOVER_EVENT, () => this.publishActive());
     port.on(REMOTE_SESSION_EVENT, (data) => {
@@ -389,7 +392,27 @@ export class ModeEngine {
     this.syncHostSection();
   }
 
+  /** What workers get from now on, announced. Of a card of differences no answer counts as released here. */
   private publishWorkerModes(named: readonly string[] = []): void {
+    try {
+      this.port.emit(MODE_WORKER_EVENT, this.workerModes(this.alignDocs.map((doc) => withRecord(doc, undefined)), named));
+    } catch {
+      // Best-effort: without it, workers get no mode text.
+    }
+  }
+
+  /** What the worker about to start gets, each card of differences as the record of its work has it now. */
+  private async workerModesOnRecord(named: readonly string[] = []): Promise<ModeWorkerEvent> {
+    const docs = this.alignDocs;
+    const asked = docs.map(async (doc) => {
+      if (!doc.differences || this.workerRole || (doc.phase !== "implementing" && !named.includes(doc.id))) return doc;
+      const answer = doc.questions.some((q) => q.finding) ? await askRecord(this.alignHost.putCard, docs, doc) : undefined;
+      return withRecord(doc, answer && "answers" in answer ? answer : undefined);
+    });
+    return this.workerModes(await Promise.all(asked), named);
+  }
+
+  private workerModes(docs: readonly AlignDocument[], named: readonly string[] = []): ModeWorkerEvent {
     const minors = workerMinorModes(this.active.minorModes);
     // Asked as a worker starts: one started or resumed now gets an extension's mode as it stands now, or nothing of it.
     if (!this.workerRole) this.syncOwned();
@@ -404,10 +427,10 @@ export class ModeEngine {
     // The plan the chat hands its workers (§chat.alignment/worker-handoff; §chat.alignment/coordinator-card):
     // standard, read at every publish, so the next worker a chat starts carries it; plans the chat named by id
     // ride on the discovery question before each start as reference only. A worker hands nothing on.
-    const card = this.workerRole ? undefined : workerCardText(this.alignDocs, named);
-    const coordinatorCard = this.workerRole ? undefined : coordinatorCardText(this.alignDocs, named);
-    const plan = card === undefined && coordinatorCard === undefined ? undefined : workerCardPlan(this.alignDocs, named);
-    const event: ModeWorkerEvent = {
+    const card = this.workerRole ? undefined : workerCardText(docs, named);
+    const coordinatorCard = this.workerRole ? undefined : coordinatorCardText(docs, named);
+    const plan = card === undefined && coordinatorCard === undefined ? undefined : workerCardPlan(docs, named);
+    return {
       version: 1,
       minorModes: minors,
       ...(prompt === undefined ? {} : { prompt }),
@@ -416,11 +439,6 @@ export class ModeEngine {
       ...(coordinatorCard === undefined ? {} : { coordinatorCard }),
       ...(plan === undefined ? {} : { plan }),
     };
-    try {
-      this.port.emit(MODE_WORKER_EVENT, event);
-    } catch {
-      // Best-effort: without it, workers get no mode text.
-    }
   }
 
   private syncHostSection(block: string | undefined = this.modeBlock()): void {

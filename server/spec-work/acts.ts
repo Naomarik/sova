@@ -6,9 +6,9 @@ import type { AnswerItem, FindingRound, LedgerCaller, LineOf, ResultItem, Review
 import { SENT_MARKERS } from "../../pi-config/extensions/worktrees/landing.ts";
 import { decisionTextProblem } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { stateWords } from "./answers";
-import { Desk, type Known, placeOf, refuse, rootsFor } from "./desk";
-import { fold, lastOf, roundOf } from "./fold";
-import { officialPromise } from "./held";
+import { Desk, isMine, type Known, type Place, placeOf, reachOf, Refused, refuse, rootsFor } from "./desk";
+import { fold, lastOf, onHeading, roundOf } from "./fold";
+import { draftIdentity, officialPromise } from "./held";
 import { sessions } from "./sessions";
 import { isChoice, settled } from "./standing";
 import { byOf, officialWork, store } from "./works";
@@ -48,7 +48,7 @@ export async function result(caller: LedgerCaller, call: Of<"result">): Promise<
     const line = d.add({ kind: "result", root: d.place.root, items }) as LineOf<"result">;
     d.tell();
     return said(line);
-  });
+  }, { reach: reachOf(caller, call.results.flatMap((r) => r.fixes ?? [])) });
 }
 
 export async function nobody(caller: LedgerCaller, call: Of<"nobody">): Promise<string> {
@@ -60,10 +60,28 @@ export async function nobody(caller: LedgerCaller, call: Of<"nobody">): Promise<
     return `Saved as question ${had?.id ?? `${d.add({ kind: "nobody", root: d.place.root, promise: call.id, why }).seq}.0`}: nobody can take ${call.id}. It stays open until the user answers it.`;
   });
 }
+/**
+ * The work a question is of. Its number is a line of one record, so a follow-up that took an earlier work's name can have
+ * the same one: where two fit, each is named with its work, and that is how the next call names it.
+ */
+async function askedIn(caller: LedgerCaller, call: { question: string; draft?: string; root?: string }): Promise<{ place: Place; id: string }> {
+  const [, work, id = ""] = /^(?:(\S+):)?(\S*)$/.exec(call.question.trim()) ?? [];
+  const here = await placeOf(caller, call, true).catch((e: unknown) => { if (e instanceof Refused) return e; throw e; });
+  const at = new Map<WorkId, Place>(), index = await store.index();
+  for (const e of index.values()) if (isMine(caller)(e) && e.work.startsWith("wk_") && (call.draft === undefined || e.header.draft === call.draft)) at.set(e.work, { root: [...e.roots].at(-1)!, draft: e.header.draft, work: e.work });
+  if (!(here instanceof Refused)) { const who = draftIdentity(here.root, here.draft), own = here.work ?? (who && "work" in who ? who.work : undefined); if (own) at.set(own, { ...here, work: own }); }
+  const all = [...at].flatMap(([w, place]) => { const got = store.read(w); return got && "lines" in got ? [{ w, place, asked: fold(got.lines).asked }] : []; });
+  const fits = all.filter((x) => (!work || x.w === work) && x.asked.has(id)), open = fits.filter((x) => !x.asked.get(id)!.ended), one = open.length ? open : fits;
+  if (one.length === 1) return { place: one[0]!.place, id };
+  if (one.length) refuse(`${id} is a question of ${one.length} works: make the call again with ${one.map((x) => `${x.w}:${id} ("${x.asked.get(id)!.text}")`).join(" or ")}.`);
+  const others = all.flatMap((x) => [...x.asked.values()].filter((q) => !q.ended).map((q) => `${all.length > 1 ? `${x.w}:` : ""}${q.id}`));
+  if (!others.length && here instanceof Refused) throw here;
+  return refuse(`There is no question ${call.question} here${others.length ? `. Open ones: ${others.join(", ")}` : ""}.`);
+}
 async function ends(caller: LedgerCaller, call: { question: string; draft?: string; root?: string }, how: "answered" | "withdrawn"): Promise<string> {
-  return Desk.at(caller, await placeOf(caller, call, true), async (d) => {
-    const q = d.f.asked.get(call.question.trim());
-    if (!q) return refuse(`There is no question ${call.question} here${d.f.questions.length ? `. Open ones: ${d.f.questions.map((x) => x.id).join(", ")}` : ""}.`);
+  const { place, id } = await askedIn(caller, call);
+  return Desk.at(caller, place, async (d) => {
+    const q = d.f.asked.get(id)!;
     if (how === "withdrawn" && !mineOf(caller).has(q.by.session ?? "")) refuse(`Question ${q.id} is ${q.by.name ?? "another worker"}'s: only who asked it withdraws it.`);
     if (q.ended && q.ended.how !== how) refuse(`Question ${q.id} was ${q.ended.how} already.`);
     if (!q.ended) d.add({ kind: "ask-end", ask: q.id, how });
@@ -108,7 +126,7 @@ export function noReviewer(d: Desk, who: { to: string; name: string }): void {
 export async function sent(caller: LedgerCaller, call: Of<"sent">): Promise<string> {
   if (!call.differences.length) refuse("Name at least one difference.");
   const who = takerOf(caller, call.to);
-  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+  return Desk.at(caller, await placeOf(caller, call, true), async (d) => {
     noReviewer(d, who);
     const out = new Map<WorkId, FindingRound[]>();
     for (const id of new Set(call.differences)) {
@@ -122,7 +140,7 @@ export async function sent(caller: LedgerCaller, call: Of<"sent">): Promise<stri
     }
     for (const [w, them] of out) { const fact = { kind: "sent" as const, items: them.map((x) => ({ ...x, ...who })) }; if (w === d.place.work) d.add(fact); else d.addTo(w, fact); }
     return `Saved: ${who.name} has ${call.differences.join(", ")}. ${who.to === caller.session ? "When it is fixed, record it" : "When it is fixed, that worker records it"} with result and fixes; then someone who didn't fix it reviews it again.`;
-  });
+  }, { reach: reachOf(caller, call.differences) });
 }
 
 /** With a card for this work, the card is where the user is asked and answers. */
@@ -130,7 +148,7 @@ const noCard = (d: Desk) => { if (d.f.card) refuse(`This work has a card of diff
 
 export async function shown(caller: LedgerCaller, call: Of<"shown">): Promise<string> {
   if (!call.differences.length) refuse("Name at least one difference.");
-  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+  return Desk.at(caller, await placeOf(caller, call, true), async (d) => {
     noCard(d);
     const items = new Map<WorkId, AnswerItem[]>();
     for (const id of new Set(call.differences)) {
@@ -142,7 +160,7 @@ export async function shown(caller: LedgerCaller, call: Of<"shown">): Promise<st
     }
     for (const [w, them] of items) if (w === d.place.work) d.add({ kind: "answer", items: them }); else d.addTo(w, { kind: "answer", items: them });
     return `Saved: your reply puts ${call.differences.join(", ")} to the user. Record each answer with answer once they gave it.`;
-  });
+  }, { reach: reachOf(caller, call.differences) });
 }
 
 /** The user's own message: typed by them in this chat, never one another session, a chat queue or the Overseer sent. */
@@ -159,7 +177,7 @@ export async function answer(caller: LedgerCaller, call: Of<"answer">, branch: (
   if (new Set(call.answers.map((a) => a.difference)).size !== call.answers.length) refuse("One difference has two answers.");
   const from = typedMessage(branch(), call.message?.trim() || undefined);
   if ("refused" in from) return refuse(from.refused);
-  return Desk.at(caller, await placeOf(caller, call), async (d) => {
+  return Desk.at(caller, await placeOf(caller, call, true), async (d) => {
     noCard(d);
     const source = { from: "reply" as const, session: caller.session, message: from.id }, items = new Map<WorkId, AnswerItem[]>(), after: (() => string)[] = [];
     for (const a of call.answers) {
@@ -174,11 +192,11 @@ export async function answer(caller: LedgerCaller, call: Of<"answer">, branch: (
       if (a.released && !(same && now.released)) own.push({ ...at, step: "released", choice: a.choice, decision });
       if (own.length) items.set(k.work, [...(items.get(k.work) ?? []), ...own]);
       const released = a.released || (same && now.released);
-      after.push(() => `${a.difference}: ${!released ? `${a.choice}, recorded. It waits until the user says go ahead: then make the same call with released true.` : a.choice === "change" ? "to be changed. Record who has it with sent. No decision goes on the promise." : d.undecided(k) ? "accepted. No decision can go where it is kept, so no decision is recorded." : `accepted. Record it on the promise, as it is here:\n${decisionCommand(d.place, d.known(a.difference.trim())!)}`}`);
+      after.push(() => `${a.difference}: ${!released ? `${a.choice}, recorded. It waits until the user says go ahead: then make the same call with released true.` : a.choice === "change" ? "to be changed. Record who has it with sent. No decision goes on the promise." : !d.now.held && !onHeading(k.x) ? "accepted. This work's draft is gone, so its decision has no place yet: begin a follow-up draft, then make this same call again with that draft's name, and you get the command that records it." : d.undecided(k) ? "accepted. No decision can go where it is kept, so no decision is recorded." : `accepted. Record it on the promise, as it is here:\n${decisionCommand(d.place, d.known(a.difference.trim())!)}`}`);
     }
     for (const [w, them] of items) if (w === d.place.work) d.add({ kind: "answer", items: them }); else d.addTo(w, { kind: "answer", items: them });
     return ["Saved.", ...after.map((words) => words())].join("\n");
-  });
+  }, { reach: reachOf(caller, call.answers.map((a) => a.difference)) });
 }
 /** The draft tool's own call for an accepted difference, with the id this record waits for. */
 function decisionCommand(at: { root: string; draft: string }, k: Known): string {

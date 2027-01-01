@@ -8,7 +8,7 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type, type TSchema } from "typebox";
 import { readAlignFile } from "./align-file.ts";
-import type { CardAnswer, OtherCard } from "./events.ts";
+import type { CardAnswer, CardStanding, OtherCard } from "./events.ts";
 import { renderAlignCall, renderAlignResult } from "./align-ui.ts";
 import { ALIGN_GUIDE_OP, alignCompactDescription, alignGuideText, alignRefusalRules, alignReviewHowTo, alignSlimOps } from "./align-slim.ts";
 import { foldToolNames } from "./slim-tools.ts";
@@ -21,7 +21,9 @@ import {
 	ALIGN_OPTIONS_RULE,
 	answerStanding,
 	applyAlignCall,
+	askRecord,
 	projectSafeDecision,
+	withRecord,
 	type AlignDecision,
 	type AlignDetails,
 	type AlignDocument,
@@ -44,10 +46,20 @@ export interface AlignToolHost {
 	style?(): "default" | "simplified" | "pm";
 	/** Whether the spec minor mode is on now: a go-ahead then is also the spec's Agree step. */
 	specOn?(): boolean;
-	/** Puts a card of differences into the record of its work (Sova's server), before the card is saved. */
-	putCard?(doc: AlignDocument, cards: readonly OtherCard[]): Promise<CardAnswer>;
+	/** Puts a card of differences into the record of its work (Sova's server), before the card is saved, and answers what is there. */
+	putCard?(doc: AlignDocument, cards: readonly OtherCard[], drops: readonly string[]): Promise<CardAnswer>;
 	/** The spec writing procedure, once per session: its text when the session hasn't been told it yet, else undefined. */
 	specProcedure?(): Promise<string | undefined>;
+}
+
+/** Where the chat went back to before something on this card: the record has the later answer, and that one counts. */
+function olderWords(doc: AlignDocument, { answers }: CardStanding): string | undefined {
+	const said = doc.questions.flatMap((q) => {
+		const a = answers[q.id], mine = [q.decision, ...(q.decisionHistory ?? [])].map((d) => d?.id);
+		if (a && !mine.includes(a.decision)) return [`${q.id}: the record of this work has the user's answer "${a.text}"${a.released ? "" : ", not released yet"}, which this card doesn't, because the chat went back to before it. That answer counts, for workers too; the one here doesn't.`];
+		return a === null && q.decision ? [`${q.id}: its answer on this card doesn't stand any more on the record of this work.`] : [];
+	});
+	return said.length ? `${said.join("\n")}\nTell the user, and where they want something else have them answer again: reopen the question if it is decided here, and decide it with what they say now.` : undefined;
 }
 
 /**
@@ -55,9 +67,8 @@ export interface AlignToolHost {
  * A refusal changes nothing. When it can't be recorded, what only the record can judge is refused (a new card, what a
  * question asks about, who a change was given to), and everything else is saved: the next call makes up for it.
  */
-async function recordCard(host: AlignToolHost, docs: readonly AlignDocument[], previous: AlignDocument | undefined, doc: AlignDocument): Promise<string | undefined> {
-	const cards = docs.filter((d) => d.differences && d.phase !== "dropped" && d.id !== doc.id).map((d) => ({ card: d.id, made: d.createdAt, title: d.title }));
-	const answer = await (host.putCard?.(doc, cards) ?? Promise.resolve({ unrecorded: "no Sova server hosts this chat" } as CardAnswer)).catch((error): CardAnswer => ({ unrecorded: error instanceof Error ? error.message : String(error) }));
+async function recordCard(host: AlignToolHost, docs: readonly AlignDocument[], previous: AlignDocument | undefined, doc: AlignDocument, drops: readonly string[]): Promise<{ note?: string; record?: CardStanding }> {
+	const answer = await askRecord(host.putCard, docs, doc, drops);
 	if ("refused" in answer) throw new AlignError(answer.refused.replace(/ ?Nothing was saved\.$/, "").replace(/\.$/, ""));
 	if ("unrecorded" in answer) {
 		const why = answer.unrecorded.replace(/\.$/, "");
@@ -66,7 +77,7 @@ async function recordCard(host: AlignToolHost, docs: readonly AlignDocument[], p
 			: doc.questions.some((q) => q.finding !== undefined && q.finding !== had.get(q.id)?.finding) ? "which difference a question asks about"
 			: doc.questions.some((q) => q.fix?.worker && !q.fix.to && q.fix.at !== had.get(q.id)?.fix?.at) ? "who a change was given to" : undefined;
 		if (only) throw new AlignError(`${only} can't be checked, because the record of this work can't be reached (${why}). Try again; if it stays so, tell the user`);
-		return `Saved on this card, but not in the record of its work (${why}), so the Spec tab doesn't have it yet. The next call on this card makes up for it.`;
+		return { note: `Saved on this card, but not in the record of its work (${why}), so the Spec tab doesn't have it yet, and no worker is handed an answer as released. The next call on this card makes up for it.` };
 	}
 	doc.differences!.work = answer.work;
 	for (const q of doc.questions) {
@@ -76,7 +87,21 @@ async function recordCard(host: AlignToolHost, docs: readonly AlignDocument[], p
 		if (has && q.fix) q.fix = { ...q.fix, worker: has.name, to: has.to };
 	}
 	const mistaken = Object.entries(answer.mistaken ?? {});
-	return mistaken.length ? `Found by mistake, so there is nothing left to ask. Drop each with drop_question and its reason, and name it in your reply: ${mistaken.map(([q, reason]) => `${q} (${reason.replace(/\.$/, "")})`).join("; ")}.` : undefined;
+	const wrong = mistaken.length ? `Found by mistake, so there is nothing left to ask. Drop each with drop_question and its reason, and name it in your reply: ${mistaken.map(([q, reason]) => `${q} (${reason.replace(/\.$/, "")})`).join("; ")}.` : undefined;
+	return { record: answer, note: [olderWords(doc, answer), wrong].filter(Boolean).join("\n\n") };
+}
+
+/** The cards a `get` shows, as the record of their work has them, and why where it couldn't be asked. */
+async function asRecorded(host: AlignToolHost, docs: readonly AlignDocument[], shown: readonly AlignDocument[]): Promise<{ docs: AlignDocument[]; notes: string[] }> {
+	const notes: string[] = [];
+	const out = await Promise.all(shown.map(async (doc) => {
+		if (!doc.differences || !doc.questions.some((q) => q.finding)) return doc;
+		const answer = await askRecord(host.putCard, docs, doc);
+		if ("answers" in answer) { const older = olderWords(doc, answer); if (older) notes.push(older); return withRecord(doc, answer); }
+		notes.push(`What the record of ${doc.id}'s work has can't be told (${("refused" in answer ? answer.refused : answer.unrecorded).replace(/\.$/, "")}), so it isn't known which of its answers the user released.`);
+		return withRecord(doc, undefined);
+	}));
+	return { docs: out, notes };
 }
 
 /**
@@ -115,7 +140,8 @@ function decisionRow(q: AlignQuestion, answer: AlignDecision): string {
 /**
  * The same for a card of differences (spec/AGREED.md section 4), after the line that says its answers are acted on now and
  * when each promise's words change. There is nothing to write before building: a change keeps its promise as it is. `given`:
- * what align has answered on this branch so far, so that each answer's record comes once. "" when none is new.
+ * what align has answered on this branch so far, so that each answer's record comes once, with the first call after which
+ * the work's record has it as released. "" when none is new.
  */
 export function differenceRecordsText(doc: AlignDocument, given: string): string {
 	const rows = answerRows(doc).filter(({ id, row }) => !given.includes(row.startsWith("{") ? `"id":"${id}"` : row)).map(({ row }) => row);
@@ -133,6 +159,13 @@ export function differenceRecordsAgain(doc: AlignDocument): string {
 	return rows.length ? [`The decision records of ${doc.id}'s answers, each for its promise once that has its settled words (AGREED.md section 4):`, ...rows.map(({ row }) => row)].join("\n") : "";
 }
 
+/** What is saved of a call: which answers were released isn't, the record of the work has that. */
+const savedDetails = (details: AlignDetails): AlignDetails => {
+	const { doc } = details;
+	if (!doc?.differences) return details;
+	const { released: _, ...differences } = doc.differences;
+	return { ...details, doc: { ...doc, differences } };
+};
 /** The answers of a card the user released, each as its row. */
 const answerRows = (doc: AlignDocument) => doc.questions.flatMap((q) => (answerStanding(doc, q) !== "released" ? [] : [{ id: q.decision!.id, row: decisionRow(q, q.decision!) }]));
 const RECORDS_LEAD = "Record each answer's decision below once";
@@ -349,17 +382,19 @@ export function registerAlignTool(pi: ExtensionAPI, host: AlignToolHost, form: A
 				});
 				const doc = outcome.details.doc;
 				const previous = doc && docs.find((d) => d.id === doc.id);
-				const recorded = doc?.differences ? await recordCard(host, docs, previous, doc) : undefined;
+				const drops = outcome.details.changes.flatMap((c) => (c.kind === "question-dropped" ? [c.q] : []));
+				const recorded = doc?.differences ? await recordCard(host, docs, previous, doc, drops) : {};
 				if (doc) host.changed(doc);
 				const followUp = previous?.phase === "implementing" && (doc?.phase === "implementing" || doc?.phase === "done") &&
 					outcome.details.changes.some((c) => c.kind === "decided" || c.kind === "accepted");
 				const specOn = !!host.specOn?.();
-				const step = !specOn || !doc ? "" : doc.differences ? (outcome.acts ? differenceRecordsText(doc, recordsGivenOn(ctx.sessionManager?.getBranch() ?? [])) : "")
+				const step = !specOn || !doc ? "" : doc.differences ? differenceRecordsText(withRecord(doc, recorded.record), recordsGivenOn(ctx.sessionManager?.getBranch() ?? []))
 					: outcome.goAhead || followUp ? alignSpecAgreeText(doc, outcome.goAhead ? undefined : previous) : "";
 				const procedure = step || (specOn && outcome.goAhead) ? await host.specProcedure?.() : undefined;
-				const again = specOn ? (outcome.read ?? []).map(differenceRecordsAgain) : [];
-				const text = [outcome.text, recorded, ...again, step, procedure].filter(Boolean).join("\n\n");
-				return { content: [{ type: "text" as const, text }], details: outcome.details as AlignDetails };
+				const read = outcome.say && (await asRecorded(host, host.docs(), outcome.read!));
+				const again = specOn ? (read?.docs ?? []).map(differenceRecordsAgain) : [];
+				const text = [read ? outcome.say!(read.docs) : outcome.text, recorded.note, ...(read?.notes ?? []), ...again, step, procedure].filter(Boolean).join("\n\n");
+				return { content: [{ type: "text" as const, text }], details: savedDetails(outcome.details) };
 			} catch (error) {
 				if (error instanceof AlignError) throw new Error(`${error.message}. Nothing was changed.\n\n${alignRefusalRules(error.message, shape)}`);
 				throw error;

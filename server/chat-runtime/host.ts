@@ -572,8 +572,8 @@ export class ChatRuntimeHost {
         report: (reports) => this.ask("edit.report", { reports }),
         note: (sessionId, had) => this.ask("edit.note", { sessionId, had }),
       },
-      putCard: async (doc, cards) => {
-        const out = await this.action("@align.card", { doc, cards });
+      putCard: async (doc, cards, drops) => {
+        const out = await this.action("@align.card", { doc, cards, drops });
         return out.ok ? (out.result as CardAnswer) : { unrecorded: out.error.message };
       },
       cardNote: (sessionId, since, holds) => this.ask("cards.note", { sessionId, since, holds }),

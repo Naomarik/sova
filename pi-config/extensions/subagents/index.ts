@@ -1711,6 +1711,20 @@ export function registerSubagents(
 			const reviews = request.team ? request.team.review !== undefined && request.team.members[index]?.duty !== "monitor" : spec.review !== undefined;
 			return reviews ? { ...spec, tools: withoutEditing(spec.tools ?? pi.getActiveTools().filter((name) => BUILTIN_TOOLS.has(name))) } : spec;
 		});
+		// The parent's worker modes as they are now: a snapshot for this batch, which a later switch never
+		// reaches. A resume takes them afresh too (the spec's raw systemPrompt never carries them).
+		// Asked for again first, as at load: what workers get reads the plan and modes as they stand now
+		// (the plan hand-off is read when a worker starts), and any plan id the objective or prompt names rides
+		// on the question so the engine can attach that plan as reference only. Waited for before anything is checked:
+		// Sova's engine asks a work's record what of a card of differences is handed over. With no one answering (a plain
+		// pi terminal) the last announcement stands, as before.
+		const namedIds = [...new Set([request.namedText, ...specs.flatMap((spec) => [spec.prompt, spec.systemPrompt])]
+			.filter((text): text is string => typeof text === "string")
+			.flatMap((text) => [...text.matchAll(/\bal_[1-9][0-9]*\b/g)].map((match) => match[0])))];
+		let modesAsked: Promise<ModeWorkerEvent> | undefined;
+		pi.events?.emit(MODE_WORKER_DISCOVER_EVENT, { version: 1, ...(namedIds.length > 0 ? { named: namedIds } : {}), reply: (event: Promise<ModeWorkerEvent>) => (modesAsked = event) });
+		const modesNow = (modesAsked && parseModeWorkerEvent(await modesAsked)) ?? modeWorker;
+		signal?.throwIfAborted();
 		// A parent Sova holds to limits: what it may not ask for is refused before any of it is read or resolved.
 		for (const spec of request.specs.map(withoutRetiredWeb)) {
 			const refused = workerHost?.current()?.refuses?.(spec);
@@ -1738,18 +1752,6 @@ export function registerSubagents(
 		let worktreeSet: WorktreesActive | undefined;
 		try { worktreeSet = remote ? undefined : restoreWorktrees(ctx.sessionManager.getBranch()); }
 		catch { worktreeSet = undefined; }
-		// The parent's worker modes as they are now: a snapshot for this batch, which a later switch never
-		// reaches. A resume takes them afresh too (the spec's raw systemPrompt never carries them).
-		// Asked for again first, as at load: what workers get reads the plan and modes as they stand now
-		// (the plan hand-off is read when a worker starts), and any plan id the objective or prompt names rides
-		// on the question so the engine can attach that plan as reference only. pi's event bus calls its
-		// listeners as it emits, so Sova's engine has answered by the next line; with no one listening (a plain
-		// pi terminal) the last announcement stands, as before.
-		const namedIds = [...new Set([request.namedText, ...specs.flatMap((spec) => [spec.prompt, spec.systemPrompt])]
-			.filter((text): text is string => typeof text === "string")
-			.flatMap((text) => [...text.matchAll(/\bal_[1-9][0-9]*\b/g)].map((match) => match[0])))];
-		pi.events?.emit(MODE_WORKER_DISCOVER_EVENT, { version: 1, ...(namedIds.length > 0 ? { named: namedIds } : {}) });
-		const modesNow = modeWorker;
 		/**
 		 * The role of the coordinator a team request's member answers to (§chat.alignment/worker-handoff),
 		 * or undefined for the coordinator itself, for a monitor, for a chat's own worker, and for a team

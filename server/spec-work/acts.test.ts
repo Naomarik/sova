@@ -8,6 +8,7 @@ import { setSessions, standing } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
 import { typedMessage } from "./acts";
+import { fold } from "./fold";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
 
 const shops: Shop[] = [];
@@ -136,6 +137,52 @@ test("an accepted difference on an area's heading needs no decision: its release
   assert.equal((await w.now()).findings[0]!.home, "§shop/shop");
   assert.match(await w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Fine", released: true }] }), /no decision is recorded/);
   assert.equal(await w.state(a!), "settled-accepted");
+});
+
+test("with alignments off and the landed work's draft cleaned away: asked, answered and given all the same; the decision waits for a follow-up's draft", async () => {
+  const w = shop(["total", "tax"]), [a, b] = await w.found({ line: "A1" }, {}), say = (more: object = {}) => w.chat.call({ op: "answer", answers: [{ difference: a!, choice: "accept", text: "Keep it", released: true }], ...more });
+  await w.chat.call({ op: "shown", differences: [a!] });
+  w.s.removes();
+  await w.chat.call({ op: "shown", differences: [b!] });
+  const kept = async (id: string) => ((await standing({ root: w.s.root, draft: w.s.draft, work: w.s.work }, { needed: true })) as Standing).findings.find((f) => f.id === id)!.state;
+  const gone = await say();
+  assert.match(gone, /accepted\. This work's draft is gone, so its decision has no place yet: begin a follow-up draft, then make this same call again with that draft's name/);
+  assert.equal(await say({ draft: w.s.draft }), gone, "named or not");
+  assert.equal(await kept(a!), "accepted");
+  await w.chat.call({ op: "answer", answers: [{ difference: b!, choice: "change", text: "Numbers", released: true }] });
+  await w.chat.call({ op: "sent", differences: [b!], to: "ag_1" });
+  assert.equal(await kept(b!), "changing");
+  // Another chat can't, and a difference nobody has on record is none.
+  const other = new Hands(w.s.chat("other"), (who, call) => review(who, call, () => talk));
+  await refused(other.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "No" }] }), /There is no draft/);
+  await refused(w.chat.call({ op: "shown", differences: ["find_nowhere"] }), /There is no draft/);
+  // The follow-up begins from a spec that lists the one to change, and changes nothing of that promise yet: whoever has
+  // it can record the fix before a word is reworded.
+  const f = new Shop(["total", "fee"], { root: w.s.root, draft: `${w.s.draft}-next` }), t = f.words.get("total")!, rec = { code: ["src/total.ts"], openFindings: [b!] };
+  shops.push(f);
+  Object.assign(t, { now: t.was, rec, recWas: rec });
+  f.writes(); f.json();
+  await refused(other.call({ op: "answer", answers: [{ difference: a!, choice: "change", text: "No" }] }), /is no difference of/);
+  assert.match(await say(), new RegExp(`decision ${f.draft} `), "with no draft named, the one that is there");
+  assert.match(await w.ann.call({ op: "result", results: [{ id: TOTAL, result: "met", fixes: b! }] }), /Saved/);
+  assert.equal(await kept(b!), "changed");
+});
+
+test("an earlier work's question is ended by its number, its draft gone and its name used again; where two works have that number, it is named with its work", async () => {
+  const ask = (q: string): ReviewCall => ({ op: "result", results: [{ id: TOTAL, result: "stopped", question: q }] }), idIn = (said: string) => /is (\d+\.0)\./.exec(said)![1]!;
+  const w = shop(["total"]), id = idIn(await w.ann.call(ask("Which rate?"))), open = (s: Shop) => { const got = store.read(s.work); return got && "lines" in got ? [...fold(got.lines).questions].map((q) => q.text) : []; };
+  w.s.removes();
+  const f = new Shop(["total", "fee"], { root: w.s.root, draft: w.s.draft, work: `wk_again${n}-0001` });
+  shops.push(f);
+  const same = idIn(await w.ben.call(ask("Which fee?")));
+  assert.equal(same, id);
+  await refused(w.chat.call({ op: "question_answered", question: id }), new RegExp(`${id.replace(".", "\\.")} is a question of 2 works: make the call again with ${w.s.work}:${id} \\("Which rate\\?"\\) or ${f.work}:${id}`));
+  await refused(w.chat.call({ op: "question_answered", question: "99.0", draft: w.s.draft }), /no question 99\.0 here\. Open ones: wk_/);
+  await w.chat.call({ op: "question_answered", question: `${w.s.work}:${id}` });
+  assert.deepEqual([open(w.s), open(f)], [[], ["Which fee?"]]);
+  await w.chat.call({ op: "question_answered", question: id });
+  assert.deepEqual(open(f), [], "the one that is still open");
+  await refused(new Hands(w.s.chat("other"), review).call({ op: "question_answered", question: `${w.s.work}:${id}` }), /no question/);
 });
 
 test("a choice left to the chat is never put to the user", async () => {

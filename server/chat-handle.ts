@@ -830,7 +830,7 @@ const cardAction = (chatId: ChatId): ToolSpec => ({
   label: "@align.card",
   description: "A server action (never declared to a model).",
   parameters: { type: "object" },
-  async execute(_id, params: { doc: AlignDocument; cards?: OtherCard[] }) {
+  async execute(_id, params: { doc: AlignDocument; cards?: OtherCard[]; drops?: string[] }) {
     const caller = await reviewCaller(chatId, undefined, { anySpec: true });
     return { content: [], details: "refused" in caller ? caller : await putCard(caller, params) };
   },

@@ -375,8 +375,8 @@ export interface RoundStanding {
   sent?: { seq: number; at: string; to: string; name: string };
   /** work: the one it was mended in, when it isn't the one that found it. */
   fixed?: { seq: number; at: string; by: LineBy; work?: WorkId };
-  /** The review that ended it. */
-  ended?: { seq: number; at: string; by: LineBy; settled: boolean; /** It never was a difference; `why` says so. */ mistaken?: true; why?: string };
+  /** The review that ended it. work: the one that review was made in, when it isn't the one that found it. */
+  ended?: { seq: number; at: string; by: LineBy; work?: WorkId; settled: boolean; /** It never was a difference; `why` says so. */ mistaken?: true; why?: string };
 }
 export interface FindingStanding extends Finding {
   work: WorkId;
@@ -385,6 +385,9 @@ export interface FindingStanding extends Finding {
   open: boolean;
   /** open, or settled in another draft that hasn't landed: whether this draft's record has to list it. */
   listed: boolean;
+  /** Later work settled it, and that hasn't landed: it stays settled only while that work's draft is there and carries it.
+   * Never in the later work itself. */
+  unlanded?: true;
   /** Its home is a heading the draft hasn't got yet. Until it is added the difference stands on no record. */
   noHeading?: true;
   /** Its question was dropped and it wasn't put to the user again since, whatever state it is in: it asks at once. */

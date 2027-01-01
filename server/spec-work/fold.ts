@@ -14,8 +14,8 @@ export interface FoldedFinding {
   lastStep?: { step: AnswerItem["step"]; seq: number; source: AnswerItem["source"] };
   /** Every decision id an answer to it ever had. */
   decided: Set<string>;
-  /** A follow-up's draft has the accepting decision. */
-  acceptedThere?: true;
+  /** The line that says a follow-up's draft has the accepting decision. */
+  acceptedThere?: number;
   /** What settled it: a review's checkout, or that of the draft with the decision, and the work it is of when it isn't this one. */
   settledAt?: { root: string; seq: number; work?: WorkId };
 }
@@ -45,9 +45,14 @@ export interface Folded {
   landed: LineOf<"landed">[];
   /** "<work> <seq>" of each line of another work that this record was told of. */
   told: Set<string>;
+  /** What other works did to differences of this one, by line. */
+  from: Map<number, LineOf<"from">>;
   snapshots: LineOf<"snapshot">[];
-  /** "§id dec_…": the decisions a snapshot saw on a promise's record; "§id *" where the draft removes the promise. */
-  decisions: Set<string>;
+  /** "§id dec_…": the decisions on the promises' records, and "§id *" where the draft removes the promise. By checkout, as
+   * the newest snapshot there saw it, and under LANDED those that landed. */
+  decided: Map<string, ReadonlySet<string>>;
+  /** All of them. */
+  decisions: ReadonlySet<string>;
   upto: number;
 }
 
@@ -60,13 +65,17 @@ export const wasAnswered = (f: FoldedFinding): boolean => f.decided.size > 0;
 export const decisionAt = (home: string | undefined, decision: string | undefined) => `${home} ${decision}`;
 /** In a decision's place: the draft removes the promise, so none can go there any more. */
 export const GONE = "*";
+export const LANDED = "";
+export const decisionsOn = (rows: readonly { id: string; change: string; decisions?: readonly string[] }[]): Set<string> =>
+  new Set(rows.flatMap((p) => (p.change === "removed" ? [GONE] : p.decisions ?? []).map((d) => decisionAt(p.id, d))));
+export const allOf = (sets: Iterable<ReadonlySet<string>>): Set<string> => new Set([...sets].flatMap((s) => [...s]));
 /** It is kept where no decision goes. */
 export const onHeading = ({ finding }: Pick<FoldedFinding, "finding">): boolean => !finding.home || !!finding.undecided;
-/** The answer is an accept the user released, and its decision was seen on the record it belongs on. */
-export function acceptedIn(f: FoldedFinding, decisions: ReadonlySet<string>): boolean {
+/** The answer is an accept the user released, and its decision is on the record it belongs on, here or (`there`) in a follow-up. */
+export function acceptedIn(f: FoldedFinding, decisions: ReadonlySet<string>, there = f.acceptedThere !== undefined): boolean {
   const { answer } = roundOf(f);
   if (answer?.choice !== "accept" || !answer.released) return false;
-  return !!f.acceptedThere || onHeading(f) || decisions.has(decisionAt(f.finding.home, GONE)) || (!!answer.decision && decisions.has(decisionAt(f.finding.home, answer.decision)));
+  return there || onHeading(f) || decisions.has(decisionAt(f.finding.home, GONE)) || (!!answer.decision && decisions.has(decisionAt(f.finding.home, answer.decision)));
 }
 
 const memo = new WeakMap<readonly LedgerLine[], Folded>();
@@ -79,14 +88,14 @@ export function fold(lines: readonly LedgerLine[]): Folded {
 function foldAll(lines: readonly LedgerLine[]): Folded {
   const f: Folded = {
     plans: [], assigns: new Map(), begins: new Map(), reported: new Map(), reviews: [], agains: [], looks: [], files: new Map(), findings: new Map(), resultLines: [], results: [], questions: [], asked: new Map(),
-    intents: [], marks: [], unmarks: [], replies: new Map(), landed: [], told: new Set(), snapshots: [], decisions: new Set(), upto: lines.at(-1)?.seq ?? 1,
+    intents: [], marks: [], unmarks: [], replies: new Map(), landed: [], told: new Set(), from: new Map(), snapshots: [], decided: new Map(), decisions: new Set(), upto: lines.at(-1)?.seq ?? 1,
   };
   const next = (x: FoldedFinding, line: LedgerLine) => { const r: RoundStanding = { n: x.rounds.length + 1, began: { seq: line.seq, at: line.at } }; x.rounds.push(r); delete x.settledAt; delete x.acceptedThere; return r; };
   const current = ({ find, round }: FindingRound) => { const x = f.findings.get(find); return x && roundOf(x).n === round && !roundOf(x).ended ? { x, r: roundOf(x) } : undefined; };
   const settle = (line: LedgerLine, at: FindingRound, root: string, work?: WorkId) => {
     const got = current(at);
     if (!got) return;
-    got.r.ended = { seq: line.seq, at: line.at, by: line.by, settled: true, ...("why" in line && typeof line.why === "string" ? { why: line.why } : {}) };
+    got.r.ended = { seq: line.seq, at: line.at, by: line.by, ...(work ? { work } : {}), settled: true, ...("why" in line && typeof line.why === "string" ? { why: line.why } : {}) };
     got.x.settledAt = { root, seq: line.seq, ...(work ? { work } : {}) };
   };
   const stays = (line: LedgerLine, at: FindingRound) => {
@@ -100,7 +109,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     const got = current(at);
     // Once the user has answered it, in whatever round, it is theirs to end.
     if (!got || wasAnswered(got.x)) return;
-    got.r.ended = { seq: line.seq, at: line.at, by: line.by, settled: true, mistaken: true, why: at.why };
+    got.r.ended = { seq: line.seq, at: line.at, by: line.by, ...(work ? { work } : {}), settled: true, mistaken: true, why: at.why };
     got.x.settledAt = { root, seq: line.seq, ...(work ? { work } : {}) };
   };
   const fixed = (line: LedgerLine, at: FindingRound) => { const got = current(at); if (got) got.r.fixed = { seq: line.seq, at: line.at, by: line.by, ...(line.kind === "from" ? { work: line.work } : {}) }; };
@@ -108,8 +117,7 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
   for (const line of lines) switch (line.kind) {
     case "snapshot":
       f.snapshots.push(line);
-      if (line.rows) for (const d of f.decisions) if (d.endsWith(` ${GONE}`)) f.decisions.delete(d);
-      for (const row of line.rows ?? []) for (const d of row.change === "removed" ? [GONE] : row.decisions ?? []) f.decisions.add(decisionAt(row.id, d));
+      if (line.rows) f.decisions = allOf(f.decided.set(line.root, decisionsOn(line.rows)).values());
       break;
     case "plan": f.plans.push(line); break;
     case "assign": f.assigns.set(line.seq, { line }); break;
@@ -132,11 +140,12 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     }
     case "from":
       f.told.add(`${line.work} ${line.line}`);
+      f.from.set(line.seq, line);
       for (const at of line.fixed ?? []) fixed(line, at);
       for (const at of line.settled ?? []) settle(line, at, line.root, line.work);
       for (const at of line.still ?? []) stays(line, at);
       for (const at of line.mistaken ?? []) never(line, at, line.root, line.work);
-      for (const at of line.accepted ?? []) { const got = current(at); if (got) { got.x.acceptedThere = true; got.x.settledAt = { root: line.root, seq: line.seq, work: line.work }; } }
+      for (const at of line.accepted ?? []) { const got = current(at); if (got) { got.x.acceptedThere = line.seq; got.x.settledAt = { root: line.root, seq: line.seq, work: line.work }; } }
       break;
     case "result": {
       f.resultLines.push(line);
@@ -163,7 +172,10 @@ function foldAll(lines: readonly LedgerLine[]): Folded {
     case "mark": f.marks.push(line); break;
     case "unmark": f.unmarks.push(line); break;
     case "reply": f.replies.set(line.of, { session: line.session, entry: line.entry }); break;
-    case "landed": f.landed.push(line); break;
+    case "landed":
+      f.landed.push(line);
+      f.decided.set(LANDED, allOf([f.decided.get(LANDED) ?? [], f.decided.get(line.root) ?? []] as ReadonlySet<string>[]));
+      break;
     case "open-written": break;
   }
   // The message a question came with is known only after it.

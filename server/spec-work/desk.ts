@@ -11,7 +11,7 @@ import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, las
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { decisionsWith, isChoice, mendedSubjects, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
-import { byOf, ensureWork, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
+import { byOf, ensureWork, foldNow, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
 
 /** Why a call is refused, as the agent reads it. Nothing was saved. */
 export class Refused extends Error {}
@@ -106,6 +106,7 @@ export interface Known { x: FoldedFinding; work: WorkId; from: Folded }
 
 export class Desk {
   private looked: Reviewed | undefined;
+  private readonly folds = new WeakMap<readonly LedgerLine[], Folded>();
   private constructor(readonly caller: LedgerCaller, readonly place: Required<Place>, readonly now: Now, private readonly made: string | undefined, private readonly ours: ReadonlySet<WorkId>) {}
 
   /** Runs `act` with nothing else writing to this record, or to those with differences its promises list. `reading`: adds nothing.
@@ -136,7 +137,14 @@ export class Desk {
     });
   }
 
-  get f(): Folded { const got = store.read(this.place.work); return fold(got && !isUnread(got) ? got.lines : NOTHING); }
+  get f(): Folded { return this.foldOf(this.place.work) ?? fold(NOTHING); }
+  private foldOf(work: WorkId): Folded | undefined {
+    const got = store.read(work);
+    if (!got || isUnread(got)) return;
+    let had = this.folds.get(got.lines);
+    if (!had) this.folds.set(got.lines, had = foldNow(got));
+    return had;
+  }
   get held(): HeldDraft { return this.now.held ?? refuse(`The draft ${this.place.draft} isn't there any more.`); }
   /** What is reviewed and what isn't, by the record as it is this moment. */
   get reviewed(): Reviewed {
@@ -180,7 +188,7 @@ export class Desk {
     const there = decisionsWith(this.f, this.now.held), at = lastOf(this.f.snapshots, (s) => s.root === this.place.root && !!s.rows)?.seq;
     for (const [find, { work, from }] of this.now.foreign) {
       const x = from.findings.get(find), r = x && roundOf(x);
-      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere || ![r.answer.decision, GONE].some((d) => there.has(decisionAt(x!.finding.home, d)))) continue;
+      if (at === undefined || !r?.answer?.released || r.answer.choice !== "accept" || x!.acceptedThere !== undefined || ![r.answer.decision, GONE].some((d) => there.has(decisionAt(x!.finding.home, d)))) continue;
       if (this.ours.has(work)) this.addTo(work, { kind: "from", work: this.place.work, line: at, root: this.place.root, accepted: [{ find, round: r.n }] }, SERVER);
     }
   }
@@ -198,7 +206,7 @@ export class Desk {
     const own = this.f.findings.get(id);
     if (own) return { x: own, work: this.place.work, from: this.f };
     for (const [find, at] of this.now.foreign) if (find === id) {
-      const there = store.read(at.work), from = there && !isUnread(there) ? fold(there.lines) : at.from, x = from.findings.get(id);
+      const from = this.foldOf(at.work) ?? at.from, x = from.findings.get(id);
       return x && { x, work: at.work, from };
     }
   }

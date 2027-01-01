@@ -6,7 +6,7 @@ import type { ReviewedCode } from "../session-spec-code";
 import { listFaults, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { some } from "./answers";
 import { crossing, planVersion } from "./division";
-import { acceptedIn, decisionAt, fold, GONE, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
+import { acceptedIn, allOf, decisionsOn, fold, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
 import { headingFor, type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
 import type { Ledger } from "./store";
 
@@ -23,6 +23,8 @@ export interface Now {
   /** Differences of other works that this draft's records list, with their own record's reading. */
   foreign: ReadonlyMap<FindingId, { work: WorkId; from: Folded }>;
   working(session: string): boolean;
+  /** The later work that settled a difference and hasn't landed. */
+  unlanded?(f: Folded, x: FoldedFinding): WorkId | undefined;
 }
 
 /** What one is counted, reviewed and divided by. */
@@ -160,10 +162,10 @@ export const settled = (s: FindingState) => s.startsWith("settled");
 
 function findingStanding(x: FoldedFinding, f: Folded, work: WorkId, own: WorkId, now: Now, decisions: ReadonlySet<string>): FindingStanding {
   const state = stateOf(x, f, decisions), open = !settled(state) && !isChoice(x), { home } = x.finding;
-  const before = !!home && [...(now.held?.openBefore.values() ?? [])].some((ids) => ids.includes(x.finding.id));
+  const later = settled(state) ? now.unlanded?.(f, x) : undefined, before = !!home && [...(now.held?.openBefore.values() ?? [])].some((ids) => ids.includes(x.finding.id));
   return {
     ...x.finding, work, subject: x.subject, state, open, listed: !isChoice(x) && !!home && (work === own && open || before && !carried(x, work, own, now, state)),
-    ...(open && work === own && home && lacksHeading(now.held, home) ? { noHeading: true as const } : {}),
+    ...(later && later !== own ? { unlanded: true as const } : {}), ...(open && work === own && home && lacksHeading(now.held, home) ? { noHeading: true as const } : {}),
     ...(open && x.lastStep?.step === "dropped" ? { dropped: true as const } : {}), round: roundOf(x).n, rounds: x.rounds, at: x.at, by: x.by,
   };
 }
@@ -175,9 +177,8 @@ export function carried(x: FoldedFinding, work: WorkId, own: WorkId, now: Pick<N
   return at ? at.change === "removed" || (!!decision && at.decisions.includes(decision)) : work === own;
 }
 
-/** The decisions seen on the records so far, with those there now. */
-export const decisionsWith = (f: Folded, held: HeldDraft | null): ReadonlySet<string> =>
-  held ? new Set([...[...f.decisions].filter((d) => !d.endsWith(` ${GONE}`)), ...held.promises.flatMap((p) => (p.change === "removed" ? [GONE] : p.decisions).map((d) => decisionAt(p.id, d)))]) : f.decisions;
+/** The decisions on this record's promises: as the draft has them now, as last seen in its other checkouts, and those that landed. */
+export const decisionsWith = (f: Folded, held: HeldDraft | null): ReadonlySet<string> => (held ? allOf([...[...f.decided].filter(([at]) => at !== held.root).map(([, d]) => d), decisionsOn(held.promises)]) : f.decisions);
 
 /** Whether a promise's or a line's review is shown this difference: it is about it, whatever work found it. */
 function about(x: FoldedFinding, subject: Subject, listed: readonly FindingId[], own: boolean): boolean {

@@ -2,7 +2,7 @@
 // found and whatever became of the promise or the line since.
 import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { chmodSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { HEntry } from "../../shared/harness";
@@ -192,7 +192,10 @@ async function followed() {
   const [a] = await w.ann.reviews(TOTAL, { result: "differs", found: [differs()] });
   await w.ann.all();
   const later = shop(["total"], { root: w.s.root }), draft = later.s.draft;
+  // The first work landed with it open, so the promise the follow-up began from lists it.
+  later.s.words.get("total")!.recWas = { code: ["src/total.ts"], openFindings: [a!] };
   later.s.record("total", { openFindings: [a!] });
+  later.s.json();
   await later.chat.call({ op: "plan", draft });
   return { w, a: a!, later, draft };
 }
@@ -253,4 +256,84 @@ test("which heading: that of the area most of the work is in, one there is befor
   assert.deepEqual(of(mixed, "\u00a7shop/a"), { id: "\u00a7shop/shop", there: false });
   assert.deepEqual(of(shop(["a", "b"])), { id: "\u00a7shop/shop", there: false });
   assert.deepEqual(of(shop(["box.a", "box"]), "\u00a7shop/box"), { id: "\u00a7shop/box", there: true }, "a heading is its own");
+});
+
+/** What the first work says of its difference now. */
+const reads = async (w: { now(): Promise<Standing> }, a: string) => { const f = (await w.now()).findings.find((x) => x.id === a)!; return [f.state, f.open, f.unlanded]; };
+const DEC = "dec_00000000-0000-4000-8000-000000000001";
+/** Its difference is accepted and released; the decision is on no record yet. */
+async function accepted() {
+  const it = await followed(), by = { role: "chat" as const, session: it.w.id, chat: it.w.id }, at = { find: it.a, round: 1, source: { from: "reply" as const, session: it.w.id } };
+  await store.locked([it.w.s.work], () => store.append(it.w.s.work, { kind: "answer", items: [{ ...at, step: "asked" }, { ...at, step: "given", choice: "accept", decision: DEC, text: "Fine" }, { ...at, step: "released", decision: DEC }] }, by, { draft: "" }));
+  const touch = () => it.later.chat.call({ op: "intent", draft: it.draft, id: TOTAL, reason: `why ${Math.random()}` });
+  return { ...it, touch, carries: async (on: boolean) => { it.later.s.record("total", { decisions: on ? [{ id: DEC }] : undefined }); await touch(); } };
+}
+
+test("accepted in a follow-up: settled while its draft has the decision, open again without it, and for good once that landed", async () => {
+  const { w, a, later, carries, touch } = await accepted();
+  assert.deepEqual(await reads(w, a), ["accepted", true, undefined]);
+  await carries(true);
+  assert.deepEqual(await reads(w, a), ["settled-accepted", false, true], "and it says that it hasn't landed");
+  assert.deepEqual(await reads(later, a), ["settled-accepted", false, undefined], "the follow-up itself has it");
+  const third = shop(["total"], { root: w.s.root, rec: { total: { openFindings: [a] } } });
+  await third.chat.call({ op: "plan", draft: third.s.draft });
+  assert.deepEqual(await reads(third, a), ["settled-accepted", false, true]);
+  await carries(false);
+  for (const x of [w, later, third]) assert.deepEqual(await reads(x, a), ["accepted", true, undefined], "the decision was taken out again");
+  await carries(true);
+  assert.deepEqual(await reads(w, a), ["settled-accepted", false, true]);
+  const kept = `${later.s.dir}-kept`;
+  renameSync(later.s.dir, kept);
+  assert.deepEqual(await reads(w, a), ["accepted", true, undefined], "thrown away");
+  renameSync(kept, later.s.dir);
+  assert.deepEqual(await reads(w, a), ["settled-accepted", false, true], "and there again");
+  await touch();
+  await recordLanded(later.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: {}, open: { [TOTAL]: [] } });
+  assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "landed");
+  later.s.removes();
+  assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined], "for good");
+});
+
+test("reviewed in a follow-up: the same rule; after it was thrown away the first work goes on from where it was", async () => {
+  const settles = async ({ later, a }: Awaited<ReturnType<typeof followed>>) => { const v = await later.ann.begin(TOTAL); await later.ann.report(v, { settled: [a] }); };
+  const one = await followed();
+  await one.later.chat.call({ op: "sent", draft: one.draft, differences: [one.a], to: "ben" });
+  await one.later.ben.call({ op: "result", draft: one.draft, results: [{ id: TOTAL, result: "met", fixes: one.a }] });
+  await one.later.ann.call({ op: "take" });
+  await settles(one);
+  assert.deepEqual(await reads(one.w, one.a), ["settled-before", false, true]);
+  assert.deepEqual(await reads(one.later, one.a), ["settled-before", false, undefined]);
+  one.later.s.removes();
+  assert.deepEqual(await reads(one.w, one.a), ["changed", true, undefined], "open again");
+  // The first work's own chat has it mended anew, and its own reviewer settles that.
+  await one.w.chat.call({ op: "sent", draft: one.w.s.draft, differences: [one.a], to: "me" });
+  await one.w.chat.call({ op: "result", draft: one.w.s.draft, results: [{ id: TOTAL, result: "met", fixes: one.a }] });
+  await one.w.chat.call({ op: "again", draft: one.w.s.draft });
+  await one.w.ann.call({ op: "take" });
+  await one.w.ann.reviews(TOTAL, { settled: [one.a] });
+  assert.deepEqual(await reads(one.w, one.a), ["settled-before", false, undefined]);
+  const two = await followed();
+  await two.later.chat.call({ op: "sent", draft: two.draft, differences: [two.a], to: "ben" });
+  await two.later.ben.call({ op: "result", draft: two.draft, results: [{ id: TOTAL, result: "met", fixes: two.a }] });
+  await two.later.ann.call({ op: "take" });
+  await settles(two);
+  await recordLanded(two.later.s.work, { root: two.w.s.root, run: "r1", target: "main", commit: "c", pins: {}, open: { [TOTAL]: [] } });
+  two.later.s.removes();
+  assert.deepEqual(await reads(two.w, two.a), ["settled-before", false, undefined], "landed first");
+});
+
+test("a follow-up's draft that can't be read, or lacks its draft.json, isn't gone; another work under its name is; one landed by hand is known by the promise's own record", { skip: process.getuid?.() === 0 }, async () => {
+  const { w, a, later, carries } = await accepted();
+  await carries(true);
+  const there = ["settled-accepted", false, true], at = `${later.s.dir}/draft.json`, json = readFileSync(at, "utf8");
+  chmodSync(later.s.dir, 0o000);
+  try { assert.deepEqual(await reads(w, a), there, "not readable"); } finally { chmodSync(later.s.dir, 0o755); }
+  rmSync(at);
+  assert.deepEqual(await reads(w, a), there, "its draft.json alone is gone");
+  later.s.put(at, JSON.stringify({ ...JSON.parse(json), work: "wk_another" }));
+  assert.deepEqual(await reads(w, a), ["accepted", true, undefined], "its name was used again");
+  // The official record has the decision: it landed, though nobody told the record of it.
+  const official = `${w.s.root}/.sova/spec/claims/shop/total.json`, rec = JSON.parse(readFileSync(official, "utf8"));
+  w.s.put(official, JSON.stringify({ [TOTAL]: { ...rec[TOTAL], decisions: [{ id: DEC }] } }));
+  assert.deepEqual(await reads(w, a), ["settled-accepted", false, undefined]);
 });

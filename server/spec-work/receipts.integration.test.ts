@@ -120,6 +120,23 @@ test("a landing that merged other work's open differences into a promise's list,
   assert.deepEqual([(await w.landed()).length, draftLanded(await w.landed(), holds(w.root, "mine")!)], [1, true]);
 });
 
+test("the default branch's record lacks a decision that the draft and its receipt have: nothing landed until it has it", async () => {
+  const w = await work(), DEC = { id: "dec_00000000-0000-4000-8000-000000000001", statement: "Keep what was built.", recordedBy: "the chat", at: "2027-01-01" };
+  const own = join(w.s.dir, "spec/claims/shop/total.json"), main = join(w.root, ".sova/spec/claims/shop/total.json"), record = (file: string) => (JSON.parse(readFileSync(file, "utf8")) as Record<string, { decisions?: object[] }>)[TOTAL]!;
+  writeFileSync(own, `${JSON.stringify({ [TOTAL]: { ...record(own), decisions: [DEC] } }, null, 2)}\n`);
+  assert.equal(w.tool("evidence", "mine", "--id", TOTAL, "--by", "chat", "--verification", "looked", "--note").exit, 0);
+  w.land();
+  const whole = readFileSync(main, "utf8"), { decisions, ...rest } = record(main);
+  assert.equal(decisions?.length, 1);
+  writeFileSync(main, `${JSON.stringify({ [TOTAL]: rest }, null, 2)}\n`);
+  w.git("add", ...SPEC); w.git("commit", "-qm", "spec, its decision dropped");
+  await w.turn();
+  assert.deepEqual(await w.landed(), []);
+  writeFileSync(main, whole); w.git("add", ...SPEC); w.git("commit", "-qm", "and there");
+  await w.turn();
+  assert.deepEqual((await w.landed()).map((l) => l.commit), [w.git("rev-parse", "HEAD")]);
+});
+
 test("copied into the spec by hand, with no receipt: nothing landed", async () => {
   const w = await work();
   for (const f of ["total.md", "total.json", "tax.md", "tax.json"]) writeFileSync(join(w.root, ".sova/spec/claims/shop", f), readFileSync(join(w.s.dir, "spec/claims/shop", f)));

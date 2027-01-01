@@ -31,11 +31,13 @@ export async function saveSnapshot(chat: LedgerCaller, _why: "turn-end" | "remov
   }
 }
 
-/** Every work under a folder that is about to go. */
-export async function beforeRemoval(folder: string): Promise<void> {
+/** Every work under a folder that is about to go. Answers what couldn't be saved, and why: that never keeps a folder. */
+export async function beforeRemoval(folder: string): Promise<string[]> {
+  const failed: string[] = [];
   for (const e of (await store.index()).values()) for (const root of e.roots) {
     if (!isWithin(root, folder)) continue;
     const who = draftIdentity(root, e.header.draft);
-    if (who && !("why" in who) && who.work === e.work) await Desk.at({ kind: "chat", session: "", chat: "", name: "Sova", roots: [root] }, { root, draft: e.header.draft, work: e.work }, async () => {}).catch(() => {});
+    if (who && !("why" in who) && who.work === e.work) await Desk.at({ kind: "chat", session: "", chat: "", name: "Sova", roots: [root] }, { root, draft: e.header.draft, work: e.work }, async () => {}).catch((err: unknown) => { failed.push(`${e.header.draft}: ${err instanceof Error ? err.message : String(err)}`); });
   }
+  return failed;
 }

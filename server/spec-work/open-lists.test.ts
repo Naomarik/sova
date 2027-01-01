@@ -1,10 +1,13 @@
 // The lists of open differences on a draft's records, and when what a draft holds is saved.
 import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { readFileSync, rmSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { LedgerCaller, Standing } from "../../shared/spec-ledger";
+import type { Git } from "../../pi-config/extensions/worktrees/git.ts";
+import { stateRoot } from "../state-root";
+import { removeTree } from "../worktree-remove";
 import { beforeRemoval, keptDraft, saveSnapshot, standing, wantedLists, worksOf } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
@@ -125,6 +128,21 @@ test("before a worktree goes, what its drafts hold is saved; afterwards nothing 
   assert.deepEqual(kept.rows!.rows.map((r) => [r.id, r.change]), [[TAX, "added"], [TOTAL, "rewritten"]]);
   const s = await w.now();
   assert.deepEqual([s.completed?.counts.matches, s.subjects.find((x) => x.subject === TOTAL)!.outdated], [1, undefined]);
+});
+
+test("whichever way Sova removes a folder, what its drafts hold is saved first; a save that can't be made is said and keeps nothing there", async () => {
+  const git = (folder: string): Git => async (args) => { if (args[1] === "remove") rmSync(folder, { recursive: true }); return { code: 0, stdout: "", stderr: "" }; };
+  const go = (w: { s: Shop }) => removeTree({ path: w.s.root, main: "/", git: git(w.s.root) });
+  const w = shop(["total"]), broken = shop(["total"]), warn = console.warn, said: string[] = [];
+  for (const x of [w, broken]) { await x.chat.call({ op: "plan" }); x.s.adds("tax", "The tax is shown."); x.s.list(["the total is in numbers too", "the tax is shown apart"]); }
+  assert.deepEqual(await go(w), { state: "removed" });
+  const kept = await keptDraft(w.s.work, w.s.root);
+  assert.ok(kept && "was" in kept);
+  assert.deepEqual([kept.rows!.rows.map((r) => r.id), kept.list!.text.includes("A2.")], [[TAX, TOTAL], true]);
+  appendFileSync(join(stateRoot(), "spec-work", `${broken.s.work}.jsonl`), "{\n");
+  console.warn = (...a: unknown[]) => { said.push(a.join(" ")); };
+  try { assert.deepEqual(await go(broken), { state: "removed" }); } finally { console.warn = warn; }
+  assert.match(said.join("\n"), new RegExp(`without a last save of its draft ${broken.s.draft}: .*damaged`));
 });
 
 test("a draft caught while its folder is being deleted loses no promise from what is kept; one that was really taken out is saved so", async () => {

@@ -447,8 +447,6 @@ export async function removeWorktree(w: WorktreeRecord, root: string, git: Git =
     const digest = anywayFor(w.path);
     const forced = !!hold && !!digest && !!hold.content && leftoversDigest(hold.content) === digest;
     if (hold && !forced) throw new WorktreeRefusal(digest ? `Changed since the list, nothing was deleted: ${hold.reason}` : hold.words);
-    // What its drafts hold is kept with their work's record: the folder is where it is read from.
-    await (await import("./spec-work/index")).beforeRemoval(w.path).catch(() => {});
     await removedOr(w, root, git, forced);
     // A worktree of another repository that went with it: dropped from that repository's list by name.
     if (forced)

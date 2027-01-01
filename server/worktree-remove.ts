@@ -6,7 +6,8 @@
 // under a private reference, then `git branch -d`, or a delete at exactly the pinned commit.
 //
 // Node builtins, git by argv and the one keep rule (server/worktree-leftovers.ts). The project services' teardown and
-// a project's Remove Worktree import it, so it knows nothing of sessions; what a proof needs is handed in.
+// a project's Remove Worktree import it, so it knows nothing of sessions; what a proof needs is handed in. What the
+// folder's spec drafts hold is saved here too, before anything goes, so that no way of removing one can leave it out.
 //
 // Sova's own throwaway copies (conform, deploy, the merge queue's merge and scratch copies) go by their
 // own --force --force and are nothing to do with this step.
@@ -378,6 +379,12 @@ function remainsOf(path: string): string[] {
 }
 const remainsWords = (r: readonly string[]): string => (r.length ? `Still in it: ${r.join(", ")}.` : "");
 
+/** The agreed list and the promises of each draft in the folder go into their work's record. What can't be saved is said, and holds nothing. */
+export async function saveDrafts(path: string): Promise<void> {
+  const failed = await import("./spec-work/index").then((m) => m.beforeRemoval(path)).catch((e: unknown) => [e instanceof Error ? e.message : String(e)]);
+  for (const why of failed) console.warn(`[worktrees] ${path} goes without a last save of its draft ${why}`);
+}
+
 /**
  * `git worktree remove -- <path>` from the main checkout, never --force, read back by what's actually
  * there and not by git's exit code alone. `proof` answers why a partial delete may not be finished, or
@@ -387,6 +394,7 @@ export async function removeTree(o: { path: string; main: string; git: Git; remo
   const remove = o.remove ?? o.git;
   // Whether this call is what took `.git`: one already gone when it started is someone else's doing, and git's refusal stands.
   const hadGit = lexists(join(o.path, ".git"));
+  await saveDrafts(o.path);
   // `force` is Remove Anyway's alone, on the exact listing the user confirmed (§chat.worktrees/leftovers).
   const r = await remove(["worktree", "remove", ...(o.force ? ["--force"] : []), "--", o.path], o.main);
   const listed = await registered(o.git, o.main, o.path);

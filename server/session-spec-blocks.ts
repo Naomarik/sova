@@ -52,10 +52,11 @@ export function worksAt(at: WorkRoot, kept: readonly WorkCopy[], session: string
     .map(k => ({ ...keptWork(at.root, k.draft, k, key, at.group), made: k.made }));
   return [...files, ...gone].map(work => withEarlier(work, copies, key, at.group));
 }
-/** Whether `now` is the list `kept` was, as it goes on: a list only grows, so each line it had stands there word for word. */
+/** Whether `now` is the list `kept` was, as it goes on: a list only grows, so each line it had stands there word for word,
+ * struck through once another replaced it. */
 const goesOn = (kept: string, now: string): boolean => {
-  const has = new Set(parseAgreed(now).lines.map(l => `${l.id} ${l.text}`)), had = parseAgreed(kept).lines.filter(l => !l.replaced);
-  return kept === now || (had.length > 0 && had.every(l => has.has(`${l.id} ${l.text}`)));
+  const words = (list: string) => parseAgreed(list).lines.map(l => l.text.replaceAll('~~', '').replace(/\s*\(\s*replaced\b[^()]*\)\s*$/i, '')), has = new Set(words(now)), had = words(kept);
+  return kept === now || (had.length > 0 && had.every(l => has.has(l)));
 };
 /** The chat's copies of the drafts that had a work's folder and name before it. None where nobody can say when it was made. */
 function withEarlier(work: WorkFacts, copies: readonly WorkCopy[], key: Key, group: string): WorkFacts {

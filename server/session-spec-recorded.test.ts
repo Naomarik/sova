@@ -488,16 +488,20 @@ test('a draft.json gone, emptied, cut short or unreadable takes no step away, an
   const says = async () => { const w = await it.work(); return { source: w.source, review: [w.review?.state, w.review?.done, w.review?.promises], results: w.results, check: w.was?.check, lines: w.agreed.state === 'ok' && w.agreed.lines }; };
   const before = await says(), had = readFileSync(file, 'utf8');
   assert.deepEqual([before.review, before.results], [['done', 5, { matches: 2, differs: 0, unchecked: 0 }], { of: 2, any: 2, whole: 2 }]);
-  const words = readFileSync(list, 'utf8');
+  const words = readFileSync(list, 'utf8'), line = '- A1. You said (bbbb2222): "the total is in numbers too".';
+  assert.ok(words.includes(line));
+  const grown = { 'a line more': `${words}- A3. You said (cccc3333): "in the morning".\n`, 'a line replaced': words.replace(line, `- ~~${line.slice(2)}~~ (replaced by A3)`) + '- A3. You said (cccc3333): "the total is in words".\n' };
   for (const [what, lose] of Object.entries({ gone: () => rmSync(file), emptied: () => writeFileSync(file, ''), 'cut short': () => writeFileSync(file, had.slice(0, 40)), unreadable: () => chmodSync(file, 0) })) {
     lose();
     try {
       const now = await says();
       assert.deepEqual([now.source, now.results, now.check, now.review[2]], [before.source, before.results, true, before.review[2]], what);
       if (what === 'gone') assert.deepEqual(now, before, what);
-      // The list goes on meanwhile.
-      writeFileSync(list, `${words}- A3. You said (cccc3333): "in the morning".\n`);
-      assert.deepEqual([(await says()).results, (await says()).check], [before.results, true], `${what}, a line more`);
+      // The list goes on meanwhile; a line struck through keeps its words.
+      for (const [how, text] of Object.entries(grown)) {
+        writeFileSync(list, text);
+        assert.deepEqual([(await says()).results, (await says()).check], [before.results, true], `${what}, ${how}`);
+      }
     } finally { writeFileSync(list, words); rmSync(file, { force: true }); writeFileSync(file, had); }
     assert.deepEqual(await says(), before, `${what}, and put back`);
   }
@@ -509,7 +513,10 @@ test('a draft.json gone, emptied, cut short or unreadable takes no step away, an
   // Another draft of that name there, of which nothing is on record yet.
   madeAgain(it, '2027-01-01T13:00:00.000Z');
   names();
-  for (const lose of [() => writeFileSync(file, ''), () => rmSync(file)]) {
+  const fresh = readFileSync(list, 'utf8'), struck = fresh.replace(/^- (A1\..*)$/m, '- ~~$1~~ (replaced by A2)') + '- A2. You said (dddd4444): "in grey".\n';
+  assert.notEqual(struck.indexOf('~~A1.'), -1);
+  for (const lose of [() => writeFileSync(file, ''), () => rmSync(file, { force: true })]) for (const text of [fresh, struck]) {
+    writeFileSync(list, text);
     lose();
     const later = await it.work();
     assert.deepEqual([later.source, later.review?.state === 'done', later.was, later.results?.any ?? 0, later.earlier], ['files', false, undefined, 0, undefined]);

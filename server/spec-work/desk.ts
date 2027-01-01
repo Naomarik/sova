@@ -1,12 +1,13 @@
 // One call at work on one record: whose draft it is of, everything read once, and what it adds. Every operation of the
 // review tool runs on one of these, inside the record's queue.
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonical, isWithin } from "../../pi-config/extensions/worktrees/state.ts";
-import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import { listedDrafts, readAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import type { FindingRound, LedgerCaller, LedgerFact, LedgerLine, LineBy, LineOf, Subject, WorkId } from "../../shared/spec-ledger";
 import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
-import { DRAFT_NAME, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
+import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { decisionsWith, isChoice, mendedSubjects, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken } from "./store";
 import { byOf, ensureWork, foreignOf, nowOf, SERVER, store } from "./works";
@@ -27,6 +28,16 @@ export function rootsFor(caller: LedgerCaller, root: string | undefined): string
   return [rootAt(at)];
 }
 
+/** Every draft here with an agreed list and an identity, landed or not. */
+function withList(root: string): { draft: string; work: WorkId }[] {
+  let names: string[] = [];
+  try { names = readdirSync(join(root, ".sova/spec/drafts")); } catch { /* there are none */ }
+  return names.filter((name) => DRAFT_NAME.test(name)).sort().flatMap((draft) => {
+    const who = draftIdentity(root, draft);
+    return who && !("why" in who) && who.work && readAgreed(draftFolder(root, draft)).state !== "none" ? [{ draft, work: who.work }] : [];
+  });
+}
+
 /** `kept`: a draft that is gone is enough, known from the chat's own records. */
 export async function placeOf(caller: LedgerCaller, call: { draft?: string; root?: string }, kept = false): Promise<Place> {
   if (caller.seat) {
@@ -37,7 +48,14 @@ export async function placeOf(caller: LedgerCaller, call: { draft?: string; root
   const roots = rootsFor(caller, call.root);
   let { draft } = call;
   if (draft === undefined) {
-    const found = roots.flatMap((root) => listedDrafts(root).map((d) => ({ root, draft: d.name })));
+    let found = roots.flatMap((root) => listedDrafts(root).map((d) => ({ root, draft: d.name })));
+    // None is under way: those that landed as they are, for what comes in late. Of several, the one whose difference is named.
+    if (!found.length) {
+      const index = await store.index(), named = JSON.stringify(call).match(/find_[\w-]+/g) ?? [];
+      const late = roots.flatMap((root) => withList(root).map((d) => ({ root, ...d })));
+      const its = late.filter((d) => named.some((id) => index.get(d.work)?.finds.has(id)));
+      found = (its.length ? its : late).map(({ root, draft }) => ({ root, draft }));
+    }
     if (found.length === 1) return found[0]!;
     if (found.length) refuse(`Name the draft (and root): ${found.map((f) => `${f.draft} in ${f.root}`).join(", ")}.`);
     return refuse("There is no draft with an agreed list here. Name the draft.");

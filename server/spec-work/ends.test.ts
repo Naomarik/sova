@@ -3,9 +3,12 @@
 import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { HEntry } from "../../shared/harness";
 import type { LedgerCaller, ReviewCall, Standing } from "../../shared/spec-ledger";
+import { listedDrafts } from "../../pi-config/extensions/spec/core/agreed.mjs";
+import { draftSpecHash } from "../spec-drafts-state";
 import { catchUp, setSessions, standing } from "./index";
 import { review } from "./tool";
 import { store } from "./works";
@@ -161,4 +164,20 @@ test("an earlier work's difference mended here is owed a review here, whichever 
   await later.chat.call({ op: "sent", draft: later.s.draft, differences: [a!], to: "ben" });
   await later.ben.call({ op: "result", draft: later.s.draft, results: [{ id: TOTAL, result: "met", fixes: a! }] });
   assert.deepEqual(await later.owed(), [TOTAL]);
+});
+
+test("landed while a worker has the change: its fix is taken with no draft named, also beside another landed draft", async () => {
+  const w = shop(["total"]), land = (s: Shop) => { const at = join(s.dir, "draft.json"), d = JSON.parse(readFileSync(at, "utf8")); s.put(at, JSON.stringify({ ...d, landed: { hash: draftSpecHash(join(s.root, ".sova/spec/drafts"), s.draft), commit: "c1" } })); };
+  await w.chat.call({ op: "plan" });
+  await w.ann.call({ op: "take" });
+  const [a] = await w.ann.reviews(TOTAL, { result: "differs", found: [differs()] }), fix: ReviewCall = { op: "result", results: [{ id: TOTAL, result: "met", fixes: a! }] };
+  await w.chat.call({ op: "sent", differences: [a!], to: "ben" });
+  land(w.s);
+  assert.deepEqual(listedDrafts(w.s.root), [], "it landed as it is");
+  await w.ben.call(fix);
+  assert.equal(await w.state(a!), "changed");
+  const other = shop(["total"], { root: w.s.root });
+  land(other.s);
+  await w.ben.call(fix);
+  await assert.rejects(w.ben.call({ op: "result", results: [{ id: TOTAL, result: "met" }] }), (e: Error) => e.message.includes("Name the draft") && e.message.includes(w.s.draft) && e.message.includes(other.s.draft));
 });

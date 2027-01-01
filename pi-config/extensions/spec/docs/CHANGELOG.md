@@ -1949,7 +1949,11 @@ hashes are not on master; they are listed only to map old references.
   with a review made since shows it once the draft is gone (ef5c9f186). A landing, commit and refresh in one turn goes on
   record only where the folder's spec says the version saved before it (62efc9640). The answer that gives an accepted
   difference's decision to record names `write_open` as the step after it, in `spec_review` and on a card of differences (64ca61ee6).
+  The decision goes on its promise first, then `write_open`, both before the next done mark (a84839bb7).
 - The Built step says "1 of 1 promise recorded as met" (3785a402b).
+- A reviewer reads the replies its agreed lines cite before it gives any of them a result, and `take` says so (9d6625f4b).
+  `reworded` gives the agreed list, with its replies and whether they could be read, before the promises: on a large draft they
+  came last, where a reviewer that kept the start of the answer never saw them. Only the order changed.
 - §: `§tools.spec/draft-refresh`, `§tools.spec-agreed/check`, `/review-record`, `/review-division`, `/reports`,
   `§app.subagents-pane/spec-tab-review`, `§chat.worktrees/ready-to-land`. Numbers: none measured; no ranking or reading
   command changed.

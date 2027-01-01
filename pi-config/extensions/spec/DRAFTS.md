@@ -254,7 +254,8 @@ after the first wording was saved; its diff is from the base) or `removed`. Only
 alone is `same`. With no first wording, or one that can't be read, `message` says so and every state is `unknown`;
 so is one promise the draft deletes from a file the first wording doesn't hold (`why`).
 
-`agreed` gives each line of the list (`state`: `cited`, `unsourced` or `replaced`, a line struck through
+`agreed` comes before `promises`, in both forms of the answer: whoever keeps only the start of a long one still has the list
+and its replies. It gives whether the chat could be read (`chatState`), then each line of the list (`state`: `cited`, `unsourced` or `replaced`, a line struck through
 whole) with each message id it cites and its own `chat`, looked up in that chat (its file in a Sova chat home or
 pi's sessions, as `agree` finds one). A header line `Replies are message ids in chat <id>.` applies to every line
 below it until the next such header. It counts only as a whole line at the margin with a real session id, outside a code

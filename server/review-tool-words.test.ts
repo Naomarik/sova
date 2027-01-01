@@ -80,7 +80,7 @@ test("every reviewer reads the replies its agreed lines cite before it gives one
     assert.ok(at > 0 && at < rules.indexOf("**An agreed line** is judged") && (duty === "reviewer" || at < rules.indexOf("**The last part**")), `${duty}: with the results, not under the last part`);
     assert.equal(rules.split(" reworded <draft>").length, 2, `${duty}: said once`);
   }
-  for (const duty of ["alone", "last"] as const) assert.match(reviewRules(duty), /\*\*The agreed lines no promise covers\*\*\. Name in the journey's `why` each line of another group whose reply can't be read\. Anything the user decided that the list leaves out is a difference too\./);
+  for (const duty of ["alone", "last"] as const) assert.match(reviewRules(duty), /\*\*The agreed lines no promise covers\*\*\. Name in the journey's `why` each line of another group whose reply can't be read \(from `reworded`, as above\)\. Anything the user decided that the list leaves out is a difference too\./);
 });
 
 test("the operations the chat's procedures name are the chat's, with the fields they name", () => {

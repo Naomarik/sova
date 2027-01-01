@@ -45,7 +45,7 @@ const DIFFERENCES = [
 
 const LAST = [
 	"- **The links** between groups, numbered `L1`, `L2`: read both promises and both results. Where they contradict each other, that is a difference with `with`.",
-	"- **The agreed lines no promise covers**. Name in the journey's `why` each line of another group whose reply can't be read. Anything the user decided that the list leaves out is a difference too.",
+	"- **The agreed lines no promise covers**. Name in the journey's `why` each line of another group whose reply can't be read (from `reworded`, as above). Anything the user decided that the list leaves out is a difference too.",
 	"- **The shared files**: code this work changed that promises of several groups rest on. Look at them as you follow the journey; they get no result of their own.",
 	"- **The journey**, last: use the finished work from end to end as the user would. Was every changed promise built, and did somebody say so? Report `\"journey\"` with the links you checked in `links`. A difference found there names its promise in `about`.",
 ].join("\n");

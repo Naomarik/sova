@@ -564,6 +564,24 @@ test("reworded reports each section independently: an unreadable or missing firs
   assert.deepEqual(missing.sections[1].unlisted.map((u) => u.id), ["cccccc02"]);
 });
 
+test("reworded gives the agreed list before the promises: a reader of its first 4,000 characters alone sees the first line with its reply, or that the chat can't be read", () => {
+  const root = project(), first = (text) => text.slice(0, 4000), long = Array.from({ length: 120 }, (_, i) => `One does X, in case ${i} as in every other.`).join("\n");
+  assert.equal(run(root, "first-wording", "feat").findings[0].code, "nothing-to-save");
+  say(root, A("Lede.", "One does Y."));
+  assert.equal(run(root, "first-wording", "feat", "--write").exit, 0);
+  say(root, A("Lede.", long));
+  chat(root, "chat-ok-1", [user("cccccc01", "only the open ones")]);
+  put(root, "home/.pi/agent/sessions/p/2026-12-23_chat-bad-1.jsonl", "rubbish\n");
+  const answers = (id) => { put(root, `${DIR}/agreed.md`, `Replies are message ids in chat ${id}.\n\n- A1. You said (cccccc01): "only the open ones"\n`); return [["json", plain(root, {}, "reworded", "feat", "--json")], ["text", plain(root, {}, "reworded", "feat")]]; };
+  for (const [form, text] of answers("chat-ok-1")) {
+    assert.ok(text.indexOf("in case 119") - text.indexOf("in case 0") > 4000, `${form}: the promises alone are longer`);
+    assert.match(first(text), /\[cited\] - A1\.|"id": "A1"/, form);
+    assert.match(first(text), /the user wrote:\n     \| only the open ones|"state": "user",[^]*"text": "only the open ones"/, `${form}: its reply`);
+  }
+  assert.match(first(answers("chat-ok-1")[0][1]), /"chatState": "found"[^]*"id": "A1"/, "json: that the chat can be read, before its lines");
+  for (const [form, text] of answers("chat-bad-1")) assert.match(first(text), form === "json" ? /"chatState": "unreadable",\s+"message": "[^"]*(holds nothing readable|can't be read)[^]*"id": "A1"/ : /agreed list \(chat chat-bad-1\)\n.*(holds nothing readable|can't be read)[^]*\[cited\] - A1\./, form);
+});
+
 test("reworded uses when a question was added, not the alignment's creation, for a question shown later", () => {
   const root = project(), created = "2026-12-23T10:05:30.000Z", added = "2026-12-23T10:10:00.000Z", first = alignDoc("al_1", created, ["q1"]);
   const later = { ...first, rev: 2, updatedAt: added, next: { f: 0, a: 0, x: 0, q: 2 }, questions: [...first.questions, { id: "q2", topic: "Topic 2", ask: "Question 2?", recommendation: { choice: "yes", why: "simpler" } }] };

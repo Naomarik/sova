@@ -1212,8 +1212,9 @@ async function cmdReworded(root, o) {
   const { promises: compared, problems } = rewordedPromises(dir, saved), counts = {}, replies = agreedReplies(dir);
   const promises = compared.map(({ from, to, decisions, ...p }) => ({ ...p, ...(from === undefined ? {} : { diff: proseDiff(from, to) }), ...(decisions ? { decisions } : {}) }));
   for (const p of promises) counts[p.state] = (counts[p.state] ?? 0) + 1;
-  return { exit: 0, name: o.name, draft: draftRel(o.name), firstWording: saved ? "saved" : st ? "unreadable" : "none", ...(message ? { message } : {}), counts, promises,
-    ...(problems.length ? { problems } : {}), findings: replies.findings, agreed: replies.agreed };
+  return { exit: 0, name: o.name, draft: draftRel(o.name), firstWording: saved ? "saved" : st ? "unreadable" : "none", ...(message ? { message } : {}), counts,
+    // Before the promises: whoever keeps only the start of a long answer has the list and its replies, and whether they can be read.
+    agreed: replies.agreed, promises, ...(problems.length ? { problems } : {}), findings: replies.findings };
 }
 // The agreed list with the chat's own words behind each line. It says what is there, never whether it agrees, except
 // flagging a You accepted line its message was typed before the choice it cites was shown.
@@ -3174,10 +3175,9 @@ function human(out) {
     ...out.files.map((f) => `  ${f}`), ...(out.localRule ? [`kept out of Git by ${out.localRule}`] : []), ...(out.localRuleLeft ? [`${out.localRuleLeft} was already there and doesn't ignore them: left as it is`] : []),
     ...(out.agreed?.message ? [out.agreed.message] : out.agreed ? ["", out.agreed.show, "", ...out.agreed.text.replace(/\n$/, "").split("\n"), ""] : []));
   if (out.command === "reworded" && out.promises) {
-    L.push(`reworded ${out.name}: ${Object.entries(out.counts).map(([k, n]) => `${n} ${k}`).join(", ") || "no promise changed"}`, ...(out.message ? [out.message] : []));
+    L.push(`reworded ${out.name}: ${Object.entries(out.counts).map(([k, n]) => `${n} ${k}`).join(", ") || "no promise changed"}`, ...(out.message ? [out.message] : []), ...agreedLines(out.agreed), "");
     for (const p of out.promises) L.push(`── ${p.id}${p.title ? ` — ${p.title}` : ""} [${p.state}]${p.why ? `: ${p.why}` : ""}`, ...(p.diff ?? []), ...(p.decisions ?? []).map((d) => `  decision since: ${d.statement} (${d.basis}${d.by ? `, by ${d.by}` : ""})`));
     for (const x of out.problems ?? []) L.push(`  not read: ${x.file}: ${x.why}`);
-    L.push(...agreedLines(out.agreed));
   }
   if (out.command === "check" && out.spec) {
     L.push(`check ${out.spec}`, ...(out.coreFindings ?? []).map((f) => `${f.severity} ${f.code}: ${f.message}`));

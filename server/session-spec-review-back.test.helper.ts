@@ -57,8 +57,8 @@ export async function filesGone(t: Target) {
       await work.shows(tab, "no agreed list", { ...open, check: "Reviewed · 1 matches", bar: null, chip: "Not marked done" });
       assert.match(await text(tab.section("agreed")), /Kept with this chat/, "nothing says that this is the kept list");
     } else {
-      // Without it nobody can say which work this is: the row says so, and asks for no review.
-      await work.shows(tab, "no draft.json", { rows: { depth: "Draft unavailable" }, bar: null, chip: "Not marked done" });
+      // Its list still tells which work it is: what was built and reviewed stays ticked, and the row says what can't be read.
+      await work.shows(tab, "no draft.json", { dots: open.dots, rows: { depth: "Draft unavailable" }, bar: null, chip: "Not marked done" });
     }
     assert.deepEqual(await lines(), agreed, `what was agreed went with ${file}`);
     await tab.shot(`C2-no-${file.replace(".", "-")}`);

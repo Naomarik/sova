@@ -474,6 +474,39 @@ test('a follow-up of the same name with differences of its own: neither work has
   }
 });
 
+test('a draft.json gone takes no step away, and never makes an earlier work of the name speak for the draft there', async () => {
+  const it = chat(['total', 'tax']), file = join(it.s.dir, 'draft.json'), list = join(it.s.dir, 'agreed.md');
+  // As a chat writes it: its list names it.
+  const names = () => writeFileSync(list, readFileSync(list, 'utf8').replace(/in chat \S+\./, `in chat ${it.id}.`));
+  names();
+  await it.chat.call({ op: 'plan' });
+  await it.ann.call({ op: 'take' });
+  await it.ann.reviews(TOTAL);
+  await it.ann.all();
+  await result(it, [{ promise: TOTAL, said: 'met' }, { promise: TAX, said: 'met' }]);
+  await saveSnapshot(it.chat.who, 'turn-end');
+  const says = async () => { const w = await it.work(); return { source: w.source, review: [w.review?.state, w.review?.done, w.review?.promises], results: w.results, check: w.was?.check, lines: w.agreed.state === 'ok' && w.agreed.lines }; };
+  const before = await says(), had = readFileSync(file, 'utf8');
+  assert.deepEqual([before.review, before.results], [['done', 5, { matches: 2, differs: 0, unchecked: 0 }], { of: 2, any: 2, whole: 2 }]);
+  rmSync(file);
+  assert.deepEqual(await says(), before);
+  // The list goes on meanwhile.
+  const words = readFileSync(list, 'utf8');
+  writeFileSync(list, `${words}- A3. You said (cccc3333): "in the morning".\n`);
+  assert.deepEqual([(await says()).results, (await says()).check], [before.results, true], 'a line more on the list');
+  writeFileSync(list, words);
+  // One that is there and says nothing isn't made up for.
+  writeFileSync(file, '');
+  assert.equal((await says()).results, undefined, 'emptied');
+  writeFileSync(file, had);
+  assert.deepEqual(await says(), before, 'put back');
+  // Another draft of that name there, of which nothing is on record yet.
+  madeAgain(it, '2027-01-01T13:00:00.000Z');
+  names();
+  rmSync(file);
+  const later = await it.work();
+  assert.deepEqual([later.source, later.review?.state === 'done', later.was, later.results?.any ?? 0, later.earlier], ['files', false, undefined, 0, undefined]);
+});
 test('later work on a promise with a difference from earlier work: the row still says it, and the difference, its steps and how far it is stay the first work\u2019s', async () => {
   const it = await begun(), [find] = await it.ann.reviews(TOTAL, { result: 'differs', found: [differs()] }) as [string];
   await it.ann.all();

@@ -8,7 +8,7 @@ import { AGREED_FILE, FIRST_WORDING_DIR, parseAgreed, readAgreed, REPORTS_DIR } 
 import { canonBehavior, canonRecord, dirKindsOf, readSpecFs, type SpecRecord, withOpenIds } from "../../pi-config/extensions/spec/core/layout.mjs";
 import type { FindingId, SnapshotBeside, SnapshotRow, WorkId } from "../../shared/spec-ledger";
 import { type DraftRow, draftRows } from "../spec-draft-rows";
-import { compareVersion, validPromise, wordsOnly } from "../spec-comparison";
+import { compareVersion, type SpecMemo, validPromise, wordsOnly } from "../spec-comparison";
 import { isWorkId } from "./store";
 
 export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -70,6 +70,8 @@ export interface HeldDraft {
   listers(file: string): number;
   /** The heading a promise's area has: for one that is a heading itself, that. */
   areaOf(id: string): string;
+  /** A promise as the draft has it, changed or not. */
+  as(id: string, memo?: SpecMemo): { rev: string; requires: string[] };
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -184,6 +186,7 @@ function read(root: string, draft: string, dir: string): HeldDraft | null {
     openBefore: new Map(Object.entries(before).flatMap(([id, r]) => { const ids = openOf(r); return ids.length ? [[id, ids] as const] : []; })),
     listers,
     areaOf: (id) => areaOf(id, kinds),
+    as: (id, memo) => ({ rev: promiseRev(id, compareVersion(root, draft, id, undefined, memo)?.after, records[id]), requires: strings(records[id]?.requires).filter(validPromise) }),
   };
 }
 /** The lines that stand, each id once: of two lines with one id the first is meant. */
@@ -218,6 +221,12 @@ export function officialPromise(root: string, id: string): Pick<HeldPromise, "id
   if (!v || (!v.after && spec.state !== "present")) return null;
   const record = spec.state === "present" ? spec.records[id] : undefined;
   return { id, title: v.title, text: v.after ?? "", rev: promiseRev(id, v.after, record), words: wordsOnly(id, v.after), code: [...new Set(strings(record?.code))].sort() };
+}
+
+/** Each of these promises as the folder's own spec has it, whether it has it or not. */
+export function officialRevs(root: string, ids: readonly string[], memo: SpecMemo): Map<string, string> {
+  const spec = readSpecFs(root), records = spec.state === "present" ? spec.records : {};
+  return new Map(ids.map((id) => [id, promiseRev(id, compareVersion(root, undefined, id, undefined, memo)?.after, records[id])]));
 }
 
 /** The rows as a snapshot keeps them. */

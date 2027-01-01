@@ -205,7 +205,7 @@ async function listedDraftOf(ask: DraftAsk, drafted: Drafted): Promise<DraftAnsw
   const stands = !intent ? false : copied ? !given || wordsPin(id, given.before, given.after) === (past ? lastWords : row!.words)
     : intent.revision === current?.revision || (!!given && given.after === current?.after);
   const older = !!now?.after && now.after !== same?.after;
-  const before = copied ? older ? undefined : same?.before : row ? row.before : change && current?.before;
+  const before = copied ? older ? undefined : same?.before : row ? row.before ?? (row.change === 'added' ? undefined : same?.before) : change && current?.before;
   const after = copied ? now?.after ?? same?.after : row ? row.after : change && current?.after;
   return {
     wire: {

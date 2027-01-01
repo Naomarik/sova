@@ -50,13 +50,13 @@ function dividesNow(d: Desk): void {
   if (list.length) refuse(`${list.join(" ")} Then call plan again.`);
   if (!d.held.promises.length && !d.held.lines.length) refuse("The draft changes no promise and has no agreed line, so there is nothing to review.");
   const had = planNow(d);
-  if (!covers(had, d.held)) d.add({ kind: "plan", ...divide(d.place.root, divided(d), usedGroups(d), had) });
+  if (!covers(had, d.held, d.reviewed.subjects.still)) d.add({ kind: "plan", ...divide(d.place.root, divided(d), usedGroups(d), had) });
 }
 
 export async function settles(caller: LedgerCaller, call: Of<"settle">): Promise<string> {
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     const had = planNow(d);
-    if (!had || !covers(had, d.held)) return refuse("The draft changed since it was divided. Tell the chat to call plan again.");
+    if (!had || !covers(had, d.held, d.reviewed.subjects.still)) return refuse("The draft changed since it was divided. Tell the chat to call plan again.");
     if (had.settled && had.groups.length <= 1) return refuse("There is one group, and it is settled already.");
     const got = settle(had, usedGroups(d), call.move, call.tooLarge, new Map(divided(d).promises.map((p) => [p.id, weightOf(p)])));
     if ("refused" in got) return refuse(got.refused);
@@ -109,7 +109,7 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
   return Desk.at(caller, await placeOf(caller, call), async (d) => {
     const plan = planNow(d);
     if (!plan) return refuse("The review isn't divided yet. The chat has to call plan first; end your turn and say so.");
-    if (!covers(plan, d.held)) return refuse("The draft changed since it was divided. The chat has to call plan again; end your turn and say so.");
+    if (!covers(plan, d.held, d.reviewed.subjects.still)) return refuse("The draft changed since it was divided. The chat has to call plan again; end your turn and say so.");
     if (!plan.settled) return refuse("The review's coordinator hasn't settled the groups yet. End your turn and say so.");
     const mine = heldBy(d.f, caller.session).find((a) => a.line.root === d.place.root && openSubjects(d.f, a).length > 0);
     if (mine) return assignment(d, plan, mine, call.part);

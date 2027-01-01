@@ -462,6 +462,8 @@ export interface Standing {
   newer?: true;
   /** The newest division, and whether it covers what the draft has now. */
   plan?: PlanLine & { seq: number; covers: boolean };
+  /** What landed from here and the draft, refreshed since, no longer changes, as it landed. None of `subjects`: it is given to nobody again. */
+  still?: { row: SnapshotRow; standing: SubjectStanding }[];
   groups: GroupStanding[];
   /** Promises in the draft's order, then agreed lines, then the journey. Before a plan: the promises that have anything on record. */
   subjects: SubjectStanding[];

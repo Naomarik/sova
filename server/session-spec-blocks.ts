@@ -124,6 +124,11 @@ export function readDrafted(works: readonly WorkFacts[], memo: SpecMemo): void {
       if (first.unread) work.wire.firstUnread = first.unread;
       work.drafted = { kept: false, rows: new Map(rows.map(r => [r.id, r])), headings, undone: new Map(), partial: problems.length > 0,
         ...(problems.length && copy?.rows ? { at: copy.rowsAt, lost: new Map(copy.rows.filter(r => unreadable(r.id)).map(r => [r.id, r])) } : {}) };
+      // What landed and a refresh took out of the draft's own changes: a row as it landed, in the words it has now.
+      for (const r of work.record?.st?.still?.map(x => x.row) ?? []) if (!work.drafted.rows.has(r.id)) {
+        const after = compareVersion(work.root, work.draft, r.id, undefined, memo)?.after;
+        work.drafted.rows.set(r.id, { id: r.id, title: r.title, change: r.change, ...(after === undefined ? {} : { after }), pin: r.pin, words: r.wordsPin });
+      }
       if (problems.length) work.wire.promisesUnread = { why: `${problems[0]!.file}: ${problems[0]!.why}${problems.length > 1 ? `, and ${problems.length - 1} more` : ''}` };
       continue;
     }

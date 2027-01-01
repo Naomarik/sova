@@ -1,13 +1,13 @@
 // What a record says of a draft as it is now: for each promise, agreed line and the journey whether the version there now
 // was reviewed, and beside it how far each difference is. Two facts, never one for the other. Reading writes nothing.
-import type { FindingId, FindingState, FindingStanding, GroupStanding, KeptDraft, LedgerLine, MarkCounts, OfficialStanding, PlanGroup, PlanLine, ReviewStanding, ReviewState, Standing, Subject, SubjectStanding, SubjectVersion, WorkId } from "../../shared/spec-ledger";
+import type { FindingId, FindingState, FindingStanding, GroupStanding, KeptDraft, LedgerLine, MarkCounts, OfficialStanding, PlanGroup, PlanLine, ReviewStanding, ReviewState, SnapshotRow, Standing, Subject, SubjectStanding, SubjectVersion, WorkId } from "../../shared/spec-ledger";
 import { JOURNEY } from "../../shared/spec-ledger";
 import type { ReviewedCode } from "../session-spec-code";
 import { listFaults, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { some } from "./answers";
 import { crossing, planVersion } from "./division";
-import { acceptedIn, allOf, decisionAt, decisionsOn, fold, GONE, onHeading, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
-import { headingFor, type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
+import { acceptedIn, allOf, decisionAt, decisionsOn, fold, GONE, landedAs, onHeading, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
+import { headingFor, type HeldDraft, type HeldLine, linesOf, officialPromise, officialRevs, sha } from "./held";
 import type { Ledger } from "./store";
 
 export interface Now {
@@ -28,11 +28,26 @@ export interface Now {
   unlanded?(f: Folded, x: FoldedFinding): WorkId | undefined;
 }
 
+/** A promise that landed and that the draft, refreshed since, no longer changes. */
+export interface Still { id: string; rev: string; requires: string[]; row: SnapshotRow }
 /** What one is counted, reviewed and divided by. */
 export interface Subjects {
   promises: { id: string; rev: string }[];
   lines: HeldLine[];
+  /** Given to nobody again. What they were reviewed with, the division and the journey, still rests on them. */
+  still?: Still[];
 }
+/** The promises that landed from this folder and that the draft no longer changes, each as it landed: a refresh has made the
+ * spec that has them what it changes from. Only while the draft and the folder's own spec both say what landed, but for its
+ * open list, its decisions and its labels: one that was put back isn't here. */
+export function landedStill(f: Folded, held: HeldDraft): Still[] {
+  const changed = new Set(held.promises.map((p) => p.id)), rows = new Map<string, SnapshotRow>();
+  for (const s of held.problems.length ? [] : f.snapshots) if (s.root === held.root) for (const r of s.rows ?? []) if (!changed.has(r.id) && landedAs(f.landed, held.root, r.id, r.pin)) rows.set(r.id, r);
+  if (!rows.size) return [];
+  const memo = new Map(), official = officialRevs(held.root, [...rows.keys()], memo);
+  return [...rows.values()].flatMap((row) => { const { id, rev } = row, as = held.as(id, memo); return official.get(id) === rev && as.rev === rev ? [{ id, rev, requires: as.requires, row }] : []; });
+}
+
 /** The agreed lines as last saved, where the draft is there and its list alone is gone, emptied or unreadable. */
 export function keptLines(f: Folded, now: Pick<Now, "held" | "root">): HeldLine[] | undefined {
   if (!now.held || now.held.list) return;
@@ -63,12 +78,14 @@ function savedLines(list: { text: string }): ReadonlyMap<string, boolean> {
 export function subjectsOf(f: Folded, now: Pick<Now, "held" | "root">): Subjects {
   const mine = f.snapshots.filter((s) => s.root === now.root);
   // Of one whose promises can't be read, those it was last known to change: its reviews and differences stay to be seen.
-  if (now.held) return { promises: now.held.problems.length && !now.held.promises.length ? lastOf(mine, (s) => s.rows)?.rows ?? [] : now.held.promises, lines: keptLines(f, now) ?? now.held.lines };
+  if (now.held) return { promises: now.held.problems.length && !now.held.promises.length ? lastOf(mine, (s) => s.rows)?.rows ?? [] : now.held.promises, lines: keptLines(f, now) ?? now.held.lines, still: landedStill(f, now.held) };
   return { promises: lastOf(mine, (s) => s.rows)?.rows ?? [], lines: linesOf(lastOf(mine, (s) => s.list)?.list?.text ?? "") };
 }
 
 export const planOf = (f: Folded, root: string) => lastOf(f.plans, (p) => p.root === root);
-export const covers = (plan: PlanLine | undefined, held: HeldDraft | null): boolean => !!plan && !!held && plan.version === planVersion(held.promises, held.lines);
+/** Of what landed and the draft no longer changes, what this division has in its groups: a refresh alone takes nothing out of it. */
+const stillIn = (plan: PlanLine | undefined, still: readonly Still[] = []): readonly Still[] => still.filter((s) => plan?.groups.some((g) => g.promises.includes(s.id)));
+export const covers = (plan: PlanLine | undefined, held: HeldDraft | null, still: readonly Still[] = [], lines: readonly HeldLine[] = held?.lines ?? []): boolean => !!plan && !!held && plan.version === planVersion([...held.promises, ...stillIn(plan, still)], lines);
 export const crossed = (plan: PlanLine): [string, string][] => crossing(plan.links, plan.groups);
 
 /** Whether only a review Sova gave to its reviewer counts here: the mark needs them, or the work had such a review and landed. */
@@ -94,11 +111,12 @@ export class Reviewed {
   }
   /** The version a review of it is held against now; null: there is no such subject. The files are each review's own. */
   async rev(subject: Subject): Promise<string | null> {
-    if (subject !== JOURNEY) return (/^A/.test(subject) ? this.subjects.lines : this.subjects.promises).find((s) => s.id === subject)?.rev ?? null;
+    if (subject !== JOURNEY) return (/^A/.test(subject) ? this.subjects.lines : [...this.subjects.promises, ...this.subjects.still ?? []]).find((s) => s.id === subject)?.rev ?? null;
     const on: [string, number | null][] = [];
-    for (const s of this.others()) { const r = await this.of(s); on.push([s, r.current ? r.review!.line.seq : null]); }
     // Who is in which group says which links cross them, and those are the journey's to look at.
-    const plan = planOf(this.f, this.now.root), groups = plan?.groups.map((g) => [...g.promises, ...g.lines].sort().join()).sort();
+    const plan = planOf(this.f, this.now.root);
+    for (const s of [...this.others(), ...stillIn(plan, this.subjects.still).map((x) => x.id)]) { const r = await this.of(s); on.push([s, r.current ? r.review!.line.seq : null]); }
+    const groups = plan?.groups.map((g) => [...g.promises, ...g.lines].sort().join()).sort();
     return sha(JSON.stringify(["journey", plan ? [plan.version, groups] : null, on.sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
   }
   others(): Subject[] { return [...this.subjects.promises.map((p) => p.id), ...this.subjects.lines.map((l) => l.id)]; }
@@ -218,18 +236,22 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   const byId = new Map(findings.map((x) => [x.id, x])), kindOf = (s: Subject) => (s === JOURNEY ? "journey" : /^A/.test(s) ? "line" : "promise");
   const place = new Map(plan?.groups.flatMap((g) => [...g.promises, ...g.lines].map((s) => [s, g.g] as const)) ?? []);
   // With the draft gone, what its records listed is what its landing says they did.
-  const all: SubjectStanding[] = [], lists = now.held ? undefined : landedLists(f, now.root);
-  for (const subject of reviewed.all()) {
+  const lists = now.held ? undefined : landedLists(f, now.root);
+  const standingFor = async (subject: Subject): Promise<SubjectStanding> => {
     const got = await reviewed.of(subject), listed = (now.held ? now.held.open.get(subject) : lists?.[subject]) ?? [];
     const reviews = reviewsOf(f, now, subject, only);
     const said = got.current && got.state === "differs" ? [...got.review!.line.found.map((x) => x.id), ...got.review!.line.still.map((x) => x.find)].map((id) => byId.get(id)) : [];
-    all.push({
+    return {
       subject, kind: kindOf(subject), state: got.state, current: got.current, ...(got.outdated ? { outdated: true as const } : {}), ...(got.files ? { files: got.files } : {}), reviews,
       ...(said.length && said.every((x) => x && settled(x.state)) ? { settledSince: true as const } : {}),
       open: findings.filter((x) => x.open && (x.work === work ? x.subject === subject || x.home === subject || x.line === subject : listed.includes(x.id))).map((x) => x.id),
       ...(place.has(subject) ? { group: place.get(subject)! } : {}),
-    });
-  }
+    };
+  };
+  const all: SubjectStanding[] = [];
+  for (const subject of reviewed.all()) all.push(await standingFor(subject));
+  const still: NonNullable<Standing["still"]> = [];
+  for (const { id, row } of subjects.still ?? []) still.push({ row, standing: await standingFor(id) });
   const promises = all.filter((s) => s.kind === "promise" && s.current), journey = all.at(-1)!;
   // One whose review named what was mended since, or was none, is owed another, though its version is the one that was read.
   const owed = await owedAnew(reviewed, [
@@ -248,8 +270,9 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
   }
   return {
     work, root: now.root, draft: ledger.header.draft, upto: f.upto, ...(ledger.newer ? { newer: true as const } : {}),
-    ...(plan ? { plan: { ...plan, covers: !now.held || plan.version === planVersion(now.held.promises, subjects.lines) } } : {}),
-    groups: plan?.groups.map((g) => groupStanding(f, g, all.filter((s) => !owed.has(s.subject)), now)) ?? [],
+    ...(plan ? { plan: { ...plan, covers: !now.held || covers(plan, now.held, subjects.still, subjects.lines) } } : {}),
+    ...(still.length ? { still } : {}),
+    groups: plan?.groups.map((g) => groupStanding(f, g, [...all.filter((s) => !owed.has(s.subject)), ...still.map((x) => x.standing)], now)) ?? [],
     subjects: plan ? all : all.filter((s) => s.kind === "promise" && (s.reviews.length || s.open.length || f.results.some((r) => r.promise === s.subject) || f.intents.some((r) => r.promise === s.subject))),
     links: { of: crossing, checked: crossing.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length },
     findings, results: f.results.filter((r) => r.root === now.root).map(({ root: _, ...r }) => r), questions: f.questions,
@@ -259,7 +282,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
       ...restOf(all, findings, work, choices, earlier.size), done: all.filter((s) => s.current && !owed.has(s.subject)).length, of: all.length, again: again.size,
     },
     ...(completed ? { completed } : {}), ...markStanding(f, now), landed: f.landed,
-    missing: missingOf(f, now, all, plan, owed),
+    missing: missingOf(f, now, all, plan, owed, subjects.still),
   };
 }
 /** What a review came to beside its promises' results: of the differences, this very work's alone, as the Spec tab lists them. */
@@ -368,14 +391,14 @@ const WHY: Record<ReviewState, string> = {
   never: "no review yet", words: "its words changed since its review", code: "its code changed since its review", "code-unreadable": "a file its review read can't be read now",
   matches: "", differs: "", unchecked: "",
 };
-function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: PlanLine | undefined, owed: ReadonlyMap<Subject, string>): Standing["missing"] {
+function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: PlanLine | undefined, owed: ReadonlyMap<Subject, string>, still?: readonly Still[]): Standing["missing"] {
   if (!now.held) return [{ why: "the draft isn't there" }];
   const broken = [...now.held.problems, ...(now.held.listUnread ? [`agreed.md: ${now.held.listUnread}`] : [])];
   if (broken.length) return broken.map((why) => ({ why: `the draft can't be read whole: ${why}` }));
   const list = listTrouble(f, now);
   if (list.length) return list.map((why) => ({ why: inSentence(why) }));
   if (!plan) return [{ why: "the review isn't divided yet: call plan" }];
-  if (!covers(plan, now.held)) return [{ why: "the division no longer covers what the draft holds: call plan again" }];
+  if (!covers(plan, now.held, still)) return [{ why: "the division no longer covers what the draft holds: call plan again" }];
   if (!plan.settled) return [{ why: "the review's coordinator hasn't settled the division" }];
   return all.filter((s) => !s.current || owed.has(s.subject)).map((s) => ({
     subject: s.subject,

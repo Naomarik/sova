@@ -9,10 +9,10 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { landDocs } from "../../pi-config/extensions/worktrees/spec.ts";
 import type { HEntry } from "../../shared/harness";
-import type { LandedLine, Standing } from "../../shared/spec-ledger";
+import type { KeptDraft, LandedLine, Standing } from "../../shared/spec-ledger";
 import { scratchRoot } from "../test-scratch";
 import { execGit } from "../worktrees";
-import { beforeRemoval, draftLanded, saveSnapshot, standing } from "./index";
+import { beforeRemoval, draftLanded, keptDraft, saveSnapshot, standing } from "./index";
 import { holds } from "./held";
 import { review } from "./tool";
 import { differs, Hands, pid, Shop } from "./work.test.helper";
@@ -135,6 +135,17 @@ test("the default branch's record lacks a decision that the draft and its receip
   writeFileSync(main, whole); w.git("add", ...SPEC); w.git("commit", "-qm", "and there");
   await w.turn();
   assert.deepEqual((await w.landed()).map((l) => l.commit), [w.git("rev-parse", "HEAD")]);
+});
+
+test("the draft refreshed with the draft tool after its landing: what landed stays on the work's record as it landed, also saved at the turn's end, and the review still covers it", async () => {
+  const w = await work();
+  w.land(); w.git("add", ...SPEC); w.git("commit", "-qm", "spec");
+  await w.turn();
+  const rows = (await keptDraft(w.s.work, w.root) as KeptDraft).rows!.rows;
+  assert.equal(w.tool("refresh", "mine").exit, 0);
+  assert.deepEqual([holds(w.root, "mine")!.promises, (await w.now()).plan!.covers, (await w.now()).still?.map((x) => x.row)], [[], true, rows]);
+  await w.turn();
+  assert.deepEqual((await keptDraft(w.s.work, w.root) as KeptDraft).rows!.rows, rows);
 });
 
 test("copied into the spec by hand, with no receipt: nothing landed", async () => {

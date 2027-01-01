@@ -10,7 +10,7 @@ import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
 import { landedByTool } from "./receipts";
-import { decisionsWith, isChoice, owedAnew, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
+import { decisionsWith, isChoice, owedAnew, landedStill, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
 import { byOf, ensureWork, foldNow, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
 
@@ -184,14 +184,14 @@ export class Desk {
   async snapshot(): Promise<void> {
     const { held } = this.now;
     if (!held) return;
-    const mine = this.f.snapshots.filter((s) => s.root === this.place.root), list = lastOf(mine, (s) => s.list)?.list, rows = rowsOf(held), beside = held.beside;
+    const mine = this.f.snapshots.filter((s) => s.root === this.place.root), list = lastOf(mine, (s) => s.list)?.list, rowsNow = (h: HeldDraft) => [...rowsOf(h), ...landedStill(this.f, h).map((x) => x.row)], rows = rowsNow(held), beside = held.beside;
     const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b), had = lastOf(mine, (s) => s.rows)?.rows ?? [], ids = new Set(rows.flatMap((r) => (r.change === "removed" ? [] : [r.id])));
     let whole = !held.problems.length;
     // A folder being deleted loses its files one at a time: a promise that went counts only when it is so a moment later.
     if (whole && had.some((r) => r.change !== "removed" && !ids.has(r.id))) {
       await new Promise((done) => setTimeout(done, AGAIN_MS));
       const then = holds(this.place.root, this.place.draft);
-      whole = !!then && !then.problems.length && same(rowsOf(then), rows);
+      whole = !!then && !then.problems.length && same(rowsNow(then), rows);
     }
     const next = {
       ...(held.list && held.list.hash !== list?.hash ? { list: held.list } : {}),

@@ -69,6 +69,28 @@ test("a look that finds it again leaves it as it is, and is the only one while n
   assert.equal(w.looks(), 2, "after a change it may be asked for again");
 });
 
+test("where the promise's review and the line's both name it, the look gives both anew, so neither goes on saying it differs", async () => {
+  const w = await looked();
+  w.s.code("total", 2);
+  await w.chat.call({ op: "again" });
+  await w.ann.call({ op: "take" });
+  await w.ann.reviews(TOTAL, { result: "differs", found: [differs({ line: "A1" })] });
+  const b = (await w.now()).findings.at(-1)!.id;
+  w.s.list([...w.s.lines.slice(0, 0), "the total is in numbers as well", w.s.lines[1]!]);
+  await w.chat.call({ op: "again" });
+  await w.ann.call({ op: "take" });
+  await w.ann.reviews("A1", { result: "differs", still: [b] });
+  await w.ann.all();
+  await w.chat.call({ op: "second_look", difference: b });
+  const given = await w.eve.call({ op: "take" });
+  assert.match(given, /- §shop\/total \(changed\)\n- A1/);
+  await w.eve.reviews(TOTAL, { result: "differs", still: [w.a], mistaken: [{ difference: b, why: "It is there." }] });
+  assert.match(await w.eve.call({ op: "take" }), /§shop\/total \(changed\): has its result\n- A1/);
+  await w.eve.reviews("A1");
+  const s = await w.now(), of = (x: string) => s.subjects.find((y) => y.subject === x)!.state;
+  assert.deepEqual([of("A1"), s.findings.find((f) => f.id === b)!.state, s.missing.map((m) => m.subject)], ["matches", "settled-mistake", ["journey"]]);
+});
+
 test("who found it can't take it back, nor who fixed it, nor anyone nobody gave the work; the only reviewer there is may", async () => {
   const w = await looked(), say = { mistaken: [{ difference: w.a, why: "It is there." }] };
   w.s.code("total", 2);

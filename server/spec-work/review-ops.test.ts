@@ -2,7 +2,7 @@
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { LedgerCaller, LedgerLine, Standing } from "../../shared/spec-ledger";
@@ -409,4 +409,22 @@ test("the last reviewer is shown changed code that promises of several groups li
   assert.match(said, /^src\/all\.ts: §shop\/p-aa, /m);
   assert.doesNotMatch(said, /^src\/p-aa\.ts: /m);
   rmSync(join(w.s.root, ".git"), { recursive: true });
+});
+
+test("a draft whose folder can't be read: said, never thrown; what is on record stays to be seen, and no mark is given", { skip: process.getuid?.() === 0 }, async () => {
+  const w = shop(["total"]);
+  await w.chat.call({ op: "plan" });
+  await w.alone.call({ op: "take" });
+  await w.alone.reviews(TOTAL, { result: "differs", found: [differs()] });
+  for (const part of ["spec", "base", "reports"]) {
+    const at = join(w.s.dir, part);
+    w.s.put(join(w.s.dir, "reports/x.md"), "x");
+    chmodSync(at, 0o000);
+    try {
+      const s = await w.now();
+      assert.deepEqual([s.subjects.filter((x) => x.kind === "promise").map((x) => x.subject), s.findings.length], [[TOTAL], 1], part);
+      if (part !== "reports") assert.match(s.missing[0]!.why, /^the draft can't be read whole/, part);
+      assert.match(await w.chat.call({ op: "status" }), part === "reports" ? /No result yet/ : /can't be read whole/);
+    } finally { chmodSync(at, 0o755); }
+  }
 });

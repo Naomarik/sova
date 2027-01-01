@@ -79,8 +79,10 @@ export function wordsChanged(before: string, after: string): number {
   for (const [l, times] of left) n += times * count(l);
   return n;
 }
-const isFolder = (p: string) => !!lstatSync(p, { throwIfNoEntry: false })?.isDirectory();
-const sized = (p: string) => { const s = lstatSync(p, { throwIfNoEntry: false }); return s?.isFile() ? s.size : 0; };
+// What sits beside a draft holds nothing up: what can't be looked at counts as not there.
+const statOf = (p: string) => { try { return lstatSync(p, { throwIfNoEntry: false }); } catch { return undefined; } };
+const isFolder = (p: string) => !!statOf(p)?.isDirectory();
+const sized = (p: string) => { const s = statOf(p); return s?.isFile() ? s.size : 0; };
 
 /** Who and when a draft is, from its draft.json. null: there is no draft here. */
 export function draftIdentity(root: string, draft: string): { work?: WorkId; made?: string } | { why: string } | null {
@@ -135,9 +137,11 @@ function read(root: string, draft: string, dir: string): HeldDraft | null {
   if (!who) return null;
   const { rows, problems } = draftRows(root, draft), broken = problems.map((p) => `${p.file}: ${p.why}`);
   if ("why" in who) broken.push(who.why);
-  const now = readSpecFs(dir, "spec"), base = readSpecFs(dir, "base");
-  const records = now.state === "present" ? now.records : {}, before = base.state === "present" ? base.records : {};
-  const kinds = dirKindsOf((now.state === "present" ? now.manifest : null) ?? undefined);
+  // What can't be read is said, and the rest is read all the same.
+  const tries = <T,>(what: string, read: () => T): T | undefined => { try { return read(); } catch (e) { if (!broken.length) broken.push(`${what}: it can't be read (${(e as NodeJS.ErrnoException)?.code ?? "error"})`); return undefined; } };
+  const now = tries("spec", () => readSpecFs(dir, "spec")), base = tries("base", () => readSpecFs(dir, "base"));
+  const records = now?.state === "present" ? now.records : {}, before = base?.state === "present" ? base.records : {};
+  const kinds = dirKindsOf((now?.state === "present" ? now.manifest : null) ?? undefined);
   const promises = rows.map((row): HeldPromise => {
     const gone = row.change === "removed", record = gone ? undefined : records[row.id], old = record ?? before[row.id];
     return {
@@ -155,7 +159,9 @@ function read(root: string, draft: string, dir: string): HeldDraft | null {
     if (!lists) { lists = new Map(); for (const r of Object.values(records)) for (const f of new Set(strings(r?.code))) lists.set(f, (lists.get(f) ?? 0) + 1); }
     return lists.get(file) ?? 0;
   };
-  const agreed = readAgreed(dir), reports = isFolder(join(dir, REPORTS_DIR)) ? readdirSync(join(dir, REPORTS_DIR)).filter((n) => n.endsWith(".md")) : [];
+  const agreed = readAgreed(dir);
+  let reports: string[] = [];
+  try { if (isFolder(join(dir, REPORTS_DIR))) reports = readdirSync(join(dir, REPORTS_DIR)).filter((n) => n.endsWith(".md")); } catch { /* counted as none */ }
   return {
     root, draft, ...("why" in who ? {} : who), promises,
     lines: agreed.state === "ok" ? linesOf(agreed.text) : [],

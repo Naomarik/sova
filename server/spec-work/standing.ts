@@ -29,8 +29,9 @@ export interface Subjects {
   lines: HeldLine[];
 }
 export function subjectsOf(f: Folded, now: Pick<Now, "held" | "root">): Subjects {
-  if (now.held) return { promises: now.held.promises, lines: now.held.lines };
   const mine = f.snapshots.filter((s) => s.root === now.root);
+  // Of one whose promises can't be read, those it was last known to change: its reviews and differences stay to be seen.
+  if (now.held) return { promises: now.held.problems.length && !now.held.promises.length ? lastOf(mine, (s) => s.rows)?.rows ?? [] : now.held.promises, lines: now.held.lines };
   return { promises: lastOf(mine, (s) => s.rows)?.rows ?? [], lines: linesOf(lastOf(mine, (s) => s.list)?.list?.text ?? "") };
 }
 

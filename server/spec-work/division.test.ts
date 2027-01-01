@@ -21,7 +21,7 @@ test("ten landed drafts: how many groups each gets and how many of its links cro
     assert.deepEqual(propose(promises, (f) => d.listers[Number(f)]!), groups, "the same each time");
     return [promises.length, groups.length, `${crossing(links, groups).length}/${links.length}`];
   });
-  assert.deepEqual(got, [[6, 1, "0/2"], [6, 1, "0/5"], [13, 2, "1/5"], [16, 2, "1/11"], [20, 5, "9/21"], [28, 3, "15/48"], [43, 10, "27/57"], [66, 11, "40/97"], [106, 14, "100/232"], [148, 18, "49/167"]]);
+  assert.deepEqual(got, [[6, 1, "0/2"], [6, 1, "0/5"], [13, 2, "1/5"], [16, 2, "1/11"], [20, 5, "9/21"], [28, 3, "15/48"], [43, 9, "27/57"], [66, 10, "40/97"], [106, 13, "100/232"], [148, 18, "49/167"]]);
 });
 
 test("a dependency binds more than a shared file, and one everybody lists binds hardly at all", () => {
@@ -29,6 +29,13 @@ test("a dependency binds more than a shared file, and one everybody lists binds 
   const by = (list: DivisionPromise[], listers: (f: string) => number = alone) => propose(list, listers, max).map((g) => g.promises.join("+"));
   assert.deepEqual(by([plain("a", { requires: ["c"], code: ["x"] }), plain("b", { code: ["x"] }), plain("c")]), ["a+c", "b"]);
   assert.deepEqual(by([plain("a", { code: ["all", "own"] }), plain("b", { code: ["all"] }), plain("c", { code: ["own"] })], (f) => (f === "all" ? 500 : 2)), ["a+c", "b"]);
+});
+
+test("six small promises are one reviewer's work, also where four of them share a file; a small one left over goes where there is room", () => {
+  const six = ["a", "b", "c", "d", "e", "f"].map((id, i) => plain(id, i < 4 ? { code: ["shared"] } : {}));
+  assert.deepEqual(propose(six, () => 4).map((g) => g.promises.length), [6]);
+  const full = Array.from({ length: 10 }, (_, i) => plain(`p${i}`, { code: ["shared"] }));
+  assert.deepEqual(propose([...full, plain("x")], () => 10).map((g) => g.promises.length), [10, 1], "never beyond the sizes");
 });
 
 const lines = [{ id: "A1", rev: "r1" }, { id: "A2", rev: "r2" }];

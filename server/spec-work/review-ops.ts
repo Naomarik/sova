@@ -121,7 +121,7 @@ export async function take(caller: LedgerCaller, call: Of<"take">): Promise<stri
     const look = await lookFor(d, caller, others, working);
     if (look) {
       if (look.held) letGo(d, [look.held], "ended");
-      return give({ why: "look", find: look.line.find, round: look.line.round }, [look.line.subject]);
+      return give({ why: "look", find: look.line.find, round: look.line.round }, leftOf(d, look.line));
     }
     // A second look at a promise can be out beside its group: then the one that is at work on it has it.
     const taken = new Map([...others].sort((a, b) => Number(working.has(a.line.to)) - Number(working.has(b.line.to))).flatMap((a) => openSubjects(d.f, a).map((s) => [s, a] as const)));
@@ -171,14 +171,16 @@ const findersOwn = (d: Desk, caller: LedgerCaller, k: Known): boolean => {
   const by = k.x.by.session ?? "";
   return (by === caller.session || !!caller.took?.includes(by)) && others(d, by, caller);
 };
-/** A look somebody was asked for, that no review under it answered yet. */
-const waits = (d: Desk, l: LineOf<"look">): boolean => {
+/** What is left of a look: its subjects with no review under it yet, as long as the difference is there and unanswered. */
+const leftOf = (d: Desk, l: LineOf<"look">): Subject[] => {
   const k = d.known(l.find), r = k && roundOf(k.x);
-  return !!r && r.n === l.round && !r.answer && !r.ended && !d.f.reviews.some((x) => { const a = x.begin.assign === undefined ? undefined : d.f.assigns.get(x.begin.assign)?.line; return a?.job.why === "look" && a.job.find === l.find && a.job.round === l.round && x.line.seq > l.seq; });
+  if (!r || r.n !== l.round || r.answer || r.ended) return [];
+  const done = new Set(d.f.reviews.filter((x) => { const a = x.begin.assign === undefined ? undefined : d.f.assigns.get(x.begin.assign)?.line; return a?.job.why === "look" && a.job.find === l.find && a.job.round === l.round && x.line.seq > l.seq; }).map((x) => x.begin.subject));
+  return l.subjects.filter((s) => !done.has(s));
 };
 async function lookFor(d: Desk, caller: LedgerCaller, open: readonly FoldedAssign[], working: ReadonlySet<string>): Promise<{ line: LineOf<"look">; held?: FoldedAssign } | undefined> {
   for (const line of d.f.looks) {
-    if (line.root !== d.place.root || !waits(d, line) || findersOwn(d, caller, d.known(line.find)!)) continue;
+    if (line.root !== d.place.root || !leftOf(d, line).length || findersOwn(d, caller, d.known(line.find)!)) continue;
     const held = open.find((a) => a.line.job.why === "look" && a.line.job.find === line.find);
     if (!held || !working.has(held.line.to)) return { line, ...(held ? { held } : {}) };
   }
@@ -189,16 +191,22 @@ export async function secondLook(caller: LedgerCaller, call: Of<"second_look">):
     if (isChoice(k.x)) refuse(`${id} is a choice left to you: it needs no second look.`);
     if (settled(d.state(k))) refuse(`${id} is settled already: ${stateWords(d.state(k))}.`);
     if (r.answer) refuse(`The user has answered ${id}, so their answer stands.`);
-    const naming = (before = Infinity) => lastOf(d.f.reviews, (v) => v.assigned && v.line.seq < before && v.begin.root === d.place.root && (v.line.found.some((x) => x.id === id) || v.line.still.some((x) => x.find === id)));
-    const last = naming() ?? refuse(`No review of this work has named ${id} yet: whoever reviews its promise is shown it, and can say so.`);
-    const { subject, version } = last.begin, moved = await d.reviewed.moved(version);
-    const said = `Asked for: a reviewer who didn't find ${id} looks whether it is one at all, with take. It leaves the reviews as they are but for ${nameOf(subject)}'s, and the journey comes again after it. Nobody is told of it: steer a reviewer that is there to take, or start one.`;
+    const at: { s: Subject; begin: LineOf<"begin">; current: boolean }[] = [];
+    for (const s of d.reviewed.all()) {
+      const got = await d.reviewed.of(s), v = got.review;
+      if (v && (v.line.found.some((x) => x.id === id) || v.line.still.some((x) => x.find === id))) at.push({ s, begin: v.begin, current: got.current });
+    }
+    // The journey comes again after any other review as it is.
+    const subjects = at.map((x) => x.s).filter((s, _, all) => s !== JOURNEY || all.length === 1), names = subjects.map(nameOf).join(" and ");
+    if (!at.length) refuse(`No review that stands has named ${id}: whoever reviews its promise next is shown it, and can say so.`);
+    const said = `Asked for: a reviewer who didn't find ${id} looks whether it is one at all, with take. It leaves the reviews as they are but for ${names}, and the journey comes again after it. Nobody is told of it: steer a reviewer that is there to take, or start one.`;
     const had = lastOf(d.f.looks, (l) => l.find === id && l.round === r.n && l.root === d.place.root);
-    if (had && waits(d, had)) return said;
-    if ((await d.reviewed.rev(subject)) !== version.rev || moved.changed || moved.unreadable) refuse(`${nameOf(subject)} or its code changed since ${id} was last seen. Use the op "again" instead: its next review says whether it is still there.`);
-    const then = had && naming(had.seq)?.begin;
-    if (then && (then.subject !== subject || (then.version.rev === version.rev && then.version.files === version.files))) refuse(`${id} was looked at a second time already, and nothing changed since. It stays, and the user decides.`);
-    d.add({ kind: "look", root: d.place.root, find: id, round: r.n, subject });
+    if (had && leftOf(d, had).length) return said;
+    const moved = at.filter((x) => x.s !== JOURNEY || at.length === 1).find((x) => !x.current);
+    if (moved) refuse(`${nameOf(moved.s)} or its code changed since ${id} was last seen. Use the op "again" instead: its next review says whether it is still there.`);
+    const same = (x: (typeof at)[number]) => { const then = lastOf(d.f.reviews, (v) => v.assigned && v.line.seq < had!.seq && v.begin.root === d.place.root && v.begin.subject === x.s)?.begin.version; return !then || (then.rev === x.begin.version.rev && then.files === x.begin.version.files); };
+    if (had && at.every(same)) refuse(`${id} was looked at a second time already, and nothing changed since. It stays, and the user decides.`);
+    d.add({ kind: "look", root: d.place.root, find: id, round: r.n, subjects });
     return said;
   });
 }
@@ -237,7 +245,7 @@ async function assignment(d: Desk, plan: LineOf<"plan">, a: FoldedAssign, part?:
     ...subjects.map((s) => `- ${nameOf(s)}${s === JOURNEY ? "" : words.has(s) ? ` (${words.get(s)!.change === "added" ? "new" : words.get(s)!.change === "removed" ? "removed" : "changed"})` : ""}${left.includes(s) ? "" : ": has its result"}`),
   ];
   const open = d.shown(...left);
-  if (job.why === "look") head.push(`The chat thinks ${job.find} is no difference. Look for yourself. If it never was one, name it in mistaken with why; if it is one, in still. Your result is of ${nameOf(subjects[0]!)} as a whole.`);
+  if (job.why === "look") head.push(`The chat thinks ${job.find} is no difference. Look for yourself. If it never was one, name it in mistaken with why; if it is one, in still. Each result is of ${subjects.map(nameOf).join(" or ")} as a whole.`);
   if (open.length) head.push(`Differences still there:\n${open.map((k) => difference(k, d.state(k))).join("\n")}`);
   for (const s of left) {
     const before = job.why === "group" ? undefined : lastOf(d.f.reviews, (r) => r.assigned && r.begin.subject === s && r.begin.root === d.place.root);

@@ -183,8 +183,8 @@ export type LedgerFact =
   | { kind: "release"; assign: number; why: "ended" | "handed-over" | "asked" }
   /** The chat said the fixes and rewording are in: these are to be reviewed again. */
   | { kind: "again"; root: string; subjects: Subject[] }
-  /** The chat asked for another look at a difference it thinks is none. `subject`: whose review last named it. */
-  | ({ kind: "look"; root: string; subject: Subject } & FindingRound)
+  /** The chat asked for another look at a difference it thinks is none. `subjects`: whose reviews name it, each to be given anew. */
+  | ({ kind: "look"; root: string; subjects: Subject[] } & FindingRound)
   /** Once per set of files and contents. null: the file isn't there. */
   | { kind: "files"; fh: string; files: Record<string, string | null> }
   /** `saw`: the differences open on it then, each with its round and the fix it had by then (that fix's seq in the difference's own record). */

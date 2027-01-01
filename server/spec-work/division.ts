@@ -91,7 +91,13 @@ export function propose(promises: readonly DivisionPromise[], listers: (file: st
     if (into) { into.has.push(...g.has); into.weight += g.weight; }
     else packed.push({ has: [...g.has], weight: g.weight });
   }
-  return [...left.filter((g) => !small(g)), ...packed]
+  // What is small still goes where there is room, or a handful of promises would ask for a team.
+  const out = left.filter((g) => !small(g)).map(({ has, weight }) => ({ has: [...has], weight }));
+  for (const g of packed) {
+    const into = small(g) ? out.filter((p) => p.has.length + g.has.length <= max.promises && p.weight + g.weight <= max.weight).sort((a, b) => a.weight - b.weight)[0] : undefined;
+    if (into) { into.has.push(...g.has); into.weight += g.weight; } else out.push(g);
+  }
+  return out
     .map((g) => ({ has: g.has.sort((a, b) => a - b), weight: g.weight }))
     .sort((a, b) => a.has[0]! - b.has[0]!)
     .map((g) => ({ promises: g.has.map((i) => promises[i]!.id), weight: g.weight }));

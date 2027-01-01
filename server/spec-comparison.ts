@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assemble, canonRecord, claimFileOf, claimsRootOf, dirKindsOf, layoutOf, recordFileOf, recordsIn, ROOT_FILE, type SpecRecord, withOpenIds } from "../pi-config/extensions/spec/core/layout.mjs";
+import { storedDraftJson } from "./spec-drafts-state";
 import { declarationSpans } from "../pi-config/extensions/spec/core/sova-spec.mjs";
 
 export type PromiseChange = "added" | "removed" | "rewritten" | "details" | "reverted" | "unknown";
@@ -123,6 +124,23 @@ function baseline(root: string, draft: string, id: string, memo?: SpecMemo): Sid
   } catch { return; }
 }
 
+/** The draft's record as its own landing wrote it: one with no label is given "accepted", and the receipt says so. That is
+ * the landing's doing, so it never sets the two apart. */
+function asLanded(root: string, draft: string, id: string, proposed: Side, memo?: SpecMemo): Side {
+  if (!proposed.record) return proposed;
+  const record = JSON.parse(proposed.record) as SpecRecord;
+  if (record.authority !== undefined) return proposed;
+  let receipts: unknown;
+  try {
+    const d = once(memo, () => JSON.parse(specFile(root, `drafts/${draft}/draft.json`) ?? "null"), "draft", root, draft);
+    receipts = storedDraftJson(join(root, ".sova/spec/drafts", draft), d)?.promotions;
+  } catch { /* one that can't be read says nothing of a landing */ }
+  const gave = (p: unknown) => object(p) && object(p.landing) && Array.isArray(p.landing.authority) && p.landing.authority.includes(id);
+  if (!Array.isArray(receipts) || !receipts.some(gave)) return proposed;
+  const labelled = { ...record, authority: "accepted" };
+  return { ...proposed, record: canonRecord(labelled) ?? undefined, rest: canonRecord(withOpenIds(labelled, [])) ?? undefined };
+}
+
 export function compareVersion(root: string, draft: string | undefined, id: string, editedFile?: string, memo?: SpecMemo): PromiseComparison | undefined {
   if (!validPromise(id) || (draft !== undefined && !/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(draft))) return;
   let proposed: Side;
@@ -151,11 +169,12 @@ export function compareVersion(root: string, draft: string | undefined, id: stri
   if (draft && change !== "reverted") {
     try {
       const current = side(root, "", id, undefined, memo);
+      const landed = current.record === proposed.record ? proposed : asLanded(root, draft, id, proposed, memo);
       // Only changed units can clash; a neighbour, or a new record under unchanged
       // wording, doesn't establish a conflict with a wording-only edit.
       for (const [key, said] of [["text", "text"], ["record", "rest"]] as const) {
-        if (base[key] === proposed[key] || current[key] === proposed[key]) continue;
-        status = [current[said], proposed[said]].includes(base[said]) || current[said] === proposed[said] ? "pending" : "conflict";
+        if (base[key] === proposed[key] || current[key] === landed[key]) continue;
+        status = [current[said], landed[said]].includes(base[said]) || current[said] === landed[said] ? "pending" : "conflict";
         if (status === "conflict") break;
       }
     } catch { status = "unavailable"; }

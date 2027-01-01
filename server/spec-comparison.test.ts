@@ -105,3 +105,29 @@ test("an in-flight edit with no heading maps to its own span; editing the record
   assert.equal(facts.length, 1);
   assert.equal((facts[0] as { change: string }).change, "details");
 });
+
+test("the label a landing gave a record that had none, and wrote down, is no conflict; anything else that differs there still is", t => {
+  const root = mkdtempSync(join(tmpdir(), "compare-label-"));
+  t.after(() => rmSync(root, { recursive: true }));
+  const draft = join(root, ".sova/spec/drafts/one/draft.json"), official = join(root, ".sova/spec/claims/a/b.json");
+  make(root, "drafts/one/base", "");
+  make(root, "drafts/one/spec", "new", "new.ts");
+  make(root, "", "new", "new.ts");
+  const made = JSON.parse(readFileSync(draft, "utf8")), status = () => compareVersion(root, "one", id)!.status;
+  const says = (record: object) => writeFileSync(official, JSON.stringify({ [id]: { code: ["new.ts"], ...record } }));
+  const landed = (authority: unknown) => writeFileSync(draft, JSON.stringify({ ...made, promotions: [{ ids: [id], landing: { commit: "c", authority } }] }));
+  says({ authority: "accepted" });
+  const before = compareVersion(root, "one", id)!;
+  assert.equal(before.status, "conflict", "no landing says it gave the label");
+  landed([id]);
+  const after = compareVersion(root, "one", id)!;
+  assert.deepEqual(after, { ...before, status: "current" }, "and nothing else of the answer moves");
+  for (const record of [{ authority: "accepted", requires: ["§a/b"] }, { authority: "migrated" }, { authority: "accepted", code: ["third.ts"] }]) {
+    says(record);
+    assert.equal(status(), "conflict", JSON.stringify(record));
+  }
+  says({ authority: "accepted", openFindings: ["find_00000001-0000-4000-8000-000000000001"] });
+  assert.notEqual(status(), "conflict", "a list beside it still merges");
+  says({ authority: "accepted" });
+  for (const other of [["§a/b"], [], "§a.b/item", undefined]) { landed(other); assert.equal(status(), "conflict", JSON.stringify(other)); }
+});

@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { APP, settled, setup, STATE } from "./testing/scenario-kit";
 import { type Fixture, git } from "./testing/repo";
+import { commitDrafts, specKeptInGit } from "./testing/committed-drafts.test.helper";
+import { compareVersion } from "../spec-comparison";
 import { projectKey } from "./store";
 import { LANDED_DRAFTS_FILE, type LandedDraftsRecord } from "./landed-drafts";
 import { landedWorksOf, landingsOnFile, tellLanded } from "./landed-works";
@@ -73,6 +75,23 @@ describe("what a landing tells the work's record", () => {
     assert.deepEqual(landedWorksOf(dirOf(fx), e).map((x) => [x.work, Object.keys(x.landed.pins)]), [[one, ["§b/one"]], [two, ["§b/two"]]]);
     await tellLanded(dirOf(fx), [e], async (work) => { if (work === one) throw new Error("damaged"); told.push(work); }, (s) => said.push(s));
     assert.deepEqual([told, said.length], [[two], 1]);
+  });
+
+  for (const kept of ["ignored by Git", "in Git"] as const) test(`a label the landing gave a record that had none reads as landed in the branch's folder, never as a conflict: drafts ${kept}`, async () => {
+    const { fx, h } = await setup();
+    await (kept === "in Git" ? specKeptInGit(fx) : fx.withSpec());
+    const b = fx.branch("bare", { "src/app.txt": APP("line 3 changed") }), id = "§b/bare";
+    fx.draft(b.checkout, "bare");
+    const file = join(b.checkout, ".sova/spec/drafts/bare/spec/claims/b/bare.json"), { authority: _, ...record } = JSON.parse(readFileSync(file, "utf8"))[id];
+    writeFileSync(file, `${JSON.stringify({ [id]: record }, null, 2)}\n`);
+    fx.noteDraft(b.checkout, "bare");
+    if (kept === "in Git") commitDrafts(b.checkout, "bare: its draft");
+    const e = await h.waitEntry((await h.add({ branch: b.branch })).id, settled);
+    assert.equal(e.state, "landed", `${e.state}: ${e.reason}`);
+    assert.equal(JSON.parse(fx.fileAt(fx.head(), ".sova/spec/claims/b/bare.json")!)[id].authority, "accepted");
+    git(b.checkout, ["merge", "-q", "--no-edit", fx.target]);
+    assert.equal(JSON.parse(readFileSync(file, "utf8"))[id].authority, undefined, "the draft's own record stays as it was");
+    assert.equal(compareVersion(b.checkout, "bare", id)!.status, "current");
   });
 
   test("a run whose check failed after it made the specs official says nothing, nor does merging that branch by hand", async () => {

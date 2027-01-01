@@ -379,7 +379,7 @@ function missingOf(f: Folded, now: Now, all: readonly SubjectStanding[], plan: P
   if (!plan.settled) return [{ why: "the review's coordinator hasn't settled the division" }];
   return all.filter((s) => !s.current || owed.has(s.subject)).map((s) => ({
     subject: s.subject,
-    why: s.current ? `${owed.get(s.subject)}, and it wasn't reviewed again: call again` : s.subject === JOURNEY ? (s.outdated ? "the journey: what it was reviewed on has changed" : "the journey as a whole: no review yet")
+    why: s.current ? `${owed.get(s.subject)}, and it wasn't reviewed again: call spec_review with op "again"` : s.subject === JOURNEY ? (s.outdated ? "the journey: what it was reviewed on has changed" : "the journey as a whole: no review yet")
       : s.state === "never" && s.outdated ? "it couldn't be checked at an earlier commit"
       : s.state === "never" && s.reviews.length ? "only a review that doesn't count" : WHY[s.state],
   }));

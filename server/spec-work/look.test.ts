@@ -114,7 +114,7 @@ test("a look cut short after one half: the other review, which still names what 
     // Her turn ends here.
     assert.deepEqual([(await w.now()).findings.find((f) => f.id === b)!.state, await owed()], ["settled-mistake", [left, "journey"]], `${left} is left`);
     assert.match(await w.chat.call({ op: "status" }), new RegExp(`To review again: ${left} \\(a difference it names was found by mistake`));
-    assert.match(JSON.stringify(await prepareMark({ root: w.s.root, branch: "b", commit: "c", by: w.s.chat(w.id), drafts: [w.s.draft] })), new RegExp(`${left}: a difference it names was found by mistake.*call again`));
+    assert.match(JSON.stringify(await prepareMark({ root: w.s.root, branch: "b", commit: "c", by: w.s.chat(w.id), drafts: [w.s.draft] })), new RegExp(`${left}: a difference it names was found by mistake, and it wasn't reviewed again: call spec_review with op \\\\"again`));
     await w.chat.call({ op: "release", reviewer: "Eve" });
     const said = await w.chat.call({ op: "again" });
     assert.match(said, new RegExp(`- ${left}: a difference it names was found by mistake`));

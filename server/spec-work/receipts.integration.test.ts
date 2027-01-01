@@ -1,0 +1,142 @@
+// Work that a chat makes official itself, with no merge queue: the draft tool's own receipt counts as its landing, once
+// what it wrote is on the default branch. In real repositories, through the draft tool and the worktree tool's own merge.
+import { dropScratchAgentDir } from "../testing/scratch-agent-dir";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { landDocs } from "../../pi-config/extensions/worktrees/spec.ts";
+import type { HEntry } from "../../shared/harness";
+import type { LandedLine, Standing } from "../../shared/spec-ledger";
+import { scratchRoot } from "../test-scratch";
+import { execGit } from "../worktrees";
+import { beforeRemoval, saveSnapshot, standing } from "./index";
+import { holds } from "./held";
+import { review } from "./tool";
+import { differs, Hands, pid, Shop } from "./work.test.helper";
+
+const core = join(dirname(fileURLToPath(import.meta.url)), "../../pi-config/extensions/spec/core"), TOTAL = pid("total");
+const shops: Shop[] = [];
+after(() => { for (const s of shops) s.drop(); dropScratchAgentDir(); });
+const gitAt = (cwd: string) => (...a: string[]) => execFileSync("git", ["-c", "user.name=f", "-c", "user.email=f@example.invalid", ...a], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+let n = 0;
+/** Reviewed work with its note, all its code committed: on main, or in a worktree of its own. */
+async function work(tree = false) {
+  const main = scratchRoot("land-receipt-"), root = tree ? join(main, "trees/one") : main, id = `c${++n}`;
+  const made = new Shop(["total", "tax"], { draft: "mine", root: main }), git = gitAt(main), at = gitAt(root);
+  git("init", "-q", "-b", "main"); made.put(".gitignore", "/trees/\n.sova/spec/drafts/\n"); git("add", "src", ".gitignore", ".sova/spec/manifest.json", ".sova/spec/claims"); git("commit", "-qm", "one");
+  if (tree) { made.removes(); git("worktree", "add", "-q", root, "-b", "feat/one"); }
+  const s = tree ? new Shop(["total", "tax"], { draft: "mine", root, work: `wk_${n}0000000` }) : made;
+  shops.push(made);
+  s.code("total", 2); at("add", "src"); at("commit", "-qm", "code");
+  const chat = s.chat(id), hands = new Hands(chat, review), reviewer = new Hands({ ...s.seat(`${id}-r`), chat: id }, review);
+  await hands.call({ op: "plan" });
+  await reviewer.all();
+  const tool = (...a: string[]) => JSON.parse(execFileSync("node", [join(core, "sova-spec-draft.mjs"), ...a, "--root", root, "--json", "--write"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })) as { exit: number };
+  for (const p of [TOTAL, pid("tax")]) assert.equal(tool("evidence", "mine", "--id", p, "--by", "chat", "--verification", "looked", "--note").exit, 0);
+  const now = async () => (await standing({ root, draft: "mine", work: s.work }, { needed: true })) as Standing;
+  return { s, root, main, git, at, tool, chat, now, land: () => tool("land", "--commit", "HEAD", "--by", "chat", "--verification", "looked"), turn: () => saveSnapshot(chat, "turn-end"), landed: async (): Promise<LandedLine[]> => (await now()).landed };
+}
+const SPEC = [".sova/spec/claims", ".sova/spec/manifest.json"];
+
+test("made official on the default branch: landed at the turn's end once the spec is committed, once, with the version and the commit it has there", async () => {
+  const w = await work(), pins = Object.fromEntries(holds(w.root, "mine")!.promises.map((p) => [p.id, p.pin!]));
+  w.land();
+  await w.turn();
+  assert.deepEqual(await w.landed(), [], "the spec isn't committed");
+  w.git("add", ...SPEC); w.git("commit", "-qm", "spec");
+  await w.turn();
+  await w.turn();
+  const [l, more] = await w.landed();
+  assert.deepEqual([l!.pins, l!.commit, l!.target, l!.open[TOTAL], more], [pins, w.git("rev-parse", "HEAD"), "main", [], undefined]);
+  // Later work in the same folder takes nothing of that back.
+  w.s.code("total", 3); w.git("commit", "-qam", "later");
+  await w.turn();
+  assert.equal((await w.landed()).length, 1);
+});
+
+test("the draft changed after it, or the spec on the branch says something else: nothing landed", async () => {
+  const a = await work();
+  a.land(); a.git("add", ...SPEC); a.git("commit", "-qm", "spec");
+  const file = join(a.s.dir, "spec/claims/shop/total.md");
+  writeFileSync(file, `${readFileSync(file, "utf8")}\nOne more line.\n`);
+  await a.turn();
+  assert.deepEqual(await a.landed(), []);
+  const b = await work(), claim = join(b.root, ".sova/spec/claims/shop/total.md");
+  b.land();
+  writeFileSync(claim, `${readFileSync(claim, "utf8")}\nBy hand.\n`);
+  b.git("add", ...SPEC); b.git("commit", "-qm", "spec");
+  await b.turn();
+  assert.deepEqual(await b.landed(), []);
+});
+
+test("copied into the spec by hand, with no receipt: nothing landed", async () => {
+  const w = await work();
+  for (const f of ["total.md", "total.json", "tax.md", "tax.json"]) writeFileSync(join(w.root, ".sova/spec/claims/shop", f), readFileSync(join(w.s.dir, "spec/claims/shop", f)));
+  w.git("add", ...SPEC); w.git("commit", "-qm", "spec");
+  await w.turn();
+  assert.deepEqual(await w.landed(), []);
+});
+
+test("a worktree the worktree tool merges: nothing before the merge, landed after it, also when the folder goes before a turn ends", async () => {
+  const w = await work(true), env = { GIT_AUTHOR_NAME: "f", GIT_AUTHOR_EMAIL: "f@example.invalid", GIT_COMMITTER_NAME: "f", GIT_COMMITTER_EMAIL: "f@example.invalid" };
+  const was = { ...process.env };
+  Object.assign(process.env, env);
+  try { assert.equal((await landDocs(async (args, cwd) => { const r = await execGit(args, { cwd }); return { ...r, code: r.code ?? 1 }; }, { path: w.root, branch: "feat/one", target: "main", targetDrafts: true }, { coreDir: core })).state, "landed"); }
+  finally { for (const k of Object.keys(env)) if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
+  await w.turn();
+  assert.deepEqual(await w.landed(), [], "it isn't on main");
+  w.git("commit", "-q", "--allow-empty", "-m", "other"); w.git("merge", "-q", "--no-ff", "feat/one", "-m", "merge");
+  await beforeRemoval(w.root);
+  const [l, more] = await w.landed();
+  assert.deepEqual([Object.keys(l!.pins).sort(), l!.commit, more], [[pid("tax"), TOTAL], w.at("rev-parse", "HEAD"), undefined]);
+});
+
+test("the merge queue's own receipt is left to the queue", async () => {
+  const w = await work();
+  w.land();
+  w.git("add", ...SPEC); w.git("commit", "-qm", "spec", "-m", "Sova-Spec-Landing: merge-queue mr_1");
+  await w.turn();
+  assert.deepEqual(await w.landed(), []);
+});
+
+test("what a follow-up settled of an earlier work stays settled once it landed by the tool and its folder is gone; thrown away, it is open again", async () => {
+  for (const how of ["fixed", "accepted"] as const) for (const lands of [true, false]) {
+    const first = new Shop(["total", "tax"], { draft: "first" }), id = `first-${how}-${lands}`, from = new Hands({ ...first.seat(`${id}-r`), chat: id }, review), chat = new Hands(first.chat(id), (c, call) => review(c, call, () => [{ kind: "user", id: "aaaa1111", blocks: [] } as unknown as HEntry]));
+    shops.push(first);
+    await chat.call({ op: "plan" });
+    await from.call({ op: "take" });
+    const [find] = await from.reviews(TOTAL, { result: "differs", found: [differs()] });
+    const state = async () => ((await standing({ root: first.root, draft: "first", work: first.work }, { needed: true })) as Standing).findings[0]!.state;
+    // The follow-up begins from a spec that lists it, and takes it off.
+    const w = await work(true), rec = { code: ["src/total.ts"], openFindings: [find!] }, at = w.s.words.get("total")!;
+    at.recWas = rec;
+    if (how === "accepted") {
+      const said = await chat.call({ op: "answer", answers: [{ difference: find!, choice: "accept", text: "Fine", released: true }] });
+      at.rec = { code: ["src/total.ts"], decisions: [{ id: /dec_[0-9a-f-]{36}/.exec(said)![0], statement: "Keep what was built.", recordedBy: "the chat", at: "2027-01-01" }] };
+    } else at.rec = { code: ["src/total.ts"], openFindings: [find!] };
+    w.s.writes(); w.s.json();
+    w.git("-C", w.root, "add", ".sova/spec/claims"); w.git("-C", w.root, "commit", "-qm", "listed");
+    const hands = new Hands(w.chat, review), again = new Hands({ ...w.s.seat(`${w.chat.session}-r`), chat: w.chat.chat }, review);
+    if (how === "fixed") {
+      w.s.code("total", 3); w.at("commit", "-qam", "mended");
+      await hands.call({ op: "again" });
+      await again.call({ op: "take" });
+      await again.reviews(TOTAL, { settled: [find!] });
+      await again.all();
+      await hands.call({ op: "write_open" });
+    } else await hands.call({ op: "again" }).catch(() => undefined);
+    const SETTLED = how === "fixed" ? "settled-before" : "settled-accepted", open = how === "fixed" ? "found" : "accepted";
+    assert.equal(await state(), SETTLED, `${how}, in its draft`);
+    if (lands) {
+      for (const p of [TOTAL, pid("tax")]) w.tool("evidence", "mine", "--id", p, "--by", "chat", "--verification", "looked", "--note");
+      w.land(); w.at("add", ...SPEC); w.at("commit", "-qm", "spec"); w.git("merge", "-q", "--no-ff", "feat/one", "-m", "merge");
+      await beforeRemoval(w.root);
+      assert.equal((await w.landed()).length, 1, `${how}: on its own record`);
+    }
+    w.git("worktree", "remove", "--force", w.root);
+    assert.equal(await state(), lands ? SETTLED : open, `${how}, ${lands ? "landed" : "thrown away"}, its folder gone`);
+  }
+});

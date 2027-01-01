@@ -10,3 +10,5 @@ export interface DraftOfficialIo {
   seen?(path: string): void;
 }
 export function draftOfficial(specDir: string, draftDir: string, draftsDir: string, io?: DraftOfficialIo): { official: boolean; changed: number; notOfficial: string[]; read: string[] } | undefined;
+/** What a promotion's receipt records of each claim: its unit's hash as the draft said it, and as it was written. */
+export function receiptClaims(promotion: unknown): Record<string, [said: string | null, wrote: string | null]> | null;

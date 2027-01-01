@@ -277,7 +277,7 @@ export interface MarkLine {
   revs?: Record<string, string>;
   counts?: MarkCounts;
 }
-/** From the merge queue's own receipt of a run that landed. Nothing else certifies a promise. */
+/** From the receipt of what landed: the merge queue's of a run, or the draft tool's where no queue serves. Nothing else certifies a promise. `run`: the run, or "land " and when the tool did it. */
 export interface LandedLine {
   kind: "landed";
   root: string;

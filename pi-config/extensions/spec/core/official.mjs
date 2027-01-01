@@ -114,6 +114,9 @@ export function promotionClaims(rel, baseBuf, propBuf, wroteBuf) {
   return Object.fromEntries(changedUnits(b, p).map((k) => [k, [p.get(k) ?? null, w.get(k) ?? null]]));
 }
 
+/** What a promotion's receipt records of each claim, as `promotionClaims` made it; null: one from before that. */
+export const receiptClaims = (pr) => (obj(pr?.claims) ? pr.claims : null);
+
 function filesUnder(dir, rel = "", seen = null) {
   seen?.(join(dir, rel));
   let entries;
@@ -175,8 +178,8 @@ export function draftOfficial(specDir, draftDir, draftsDir, io = {}) {
     for (const { dir, d: w, mine: self } of receipts) {
       let theirs = null;
       for (const pr of w.promotions) {
-        const said = pr?.claims; // the receipt's {unit: [said, wrote]}, not spec records
-        if (obj(said)) { for (const [k, v] of Object.entries(said)) if (Array.isArray(v) && (!self || v[0] === (p.units.get(k) ?? null))) { add(k, v[1]); if (self) landedAsSaid.add(k); } continue; }
+        const said = receiptClaims(pr);
+        if (said) { for (const [k, v] of Object.entries(said)) if (Array.isArray(v) && (!self || v[0] === (p.units.get(k) ?? null))) { add(k, v[1]); if (self) landedAsSaid.add(k); } continue; }
         if (self || !Array.isArray(pr?.files) || !pr.files.includes(rel)) continue;
         if (!theirs) { read.push(join(dir, "spec", rel)); theirs = cutOf(rel, readFile(join(dir, "spec", rel))).units; }
         const ids = new Set(Array.isArray(pr.ids) ? pr.ids : []);

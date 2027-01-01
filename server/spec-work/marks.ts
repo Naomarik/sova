@@ -117,7 +117,7 @@ export async function markOf(id: string): Promise<{ state: "prepared" | "complet
   return { state, changed: [...changed] };
 }
 
-/** What a run of the merge queue landed, once for each run. Nothing else says that a promise landed. false: no record of that work. */
+/** What a run of the merge queue landed, once for each run. Beside it only the draft tool's own receipt says that a promise landed (`landedByTool`). false: no record of that work. */
 export async function recordLanded(work: WorkId, landed: Omit<LandedLine, "kind">): Promise<boolean> {
   return store.locked([work], () => {
     const got = store.read(work);

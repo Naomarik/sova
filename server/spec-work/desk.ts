@@ -9,6 +9,7 @@ import { ownDraft } from "../spec-kept";
 import { reviewNeeded } from "../spec-review-needed";
 import { decisionAt, fold, GONE, onHeading, type Folded, type FoldedFinding, lastOf, roundOf } from "./fold";
 import { DRAFT_NAME, draftFolder, draftIdentity, type HeldDraft, holds, rootAt, rowsOf } from "./held";
+import { landedByTool } from "./receipts";
 import { decisionsWith, isChoice, mendedSubjects, type Named, type Now, Reviewed, settled, shownTo, stateOf, subjectsOf } from "./standing";
 import { isUnread, LedgerBroken, type LedgerEntry } from "./store";
 import { byOf, ensureWork, foldNow, foreignOf, nowOf, type Reach, SERVER, store } from "./works";
@@ -30,7 +31,7 @@ export function rootsFor(caller: LedgerCaller, root: string | undefined): string
 }
 
 /** Every draft here with an agreed list and an identity, landed or not. */
-function withList(root: string): { draft: string; work: WorkId }[] {
+export function withList(root: string): { draft: string; work: WorkId }[] {
   let names: string[] = [];
   try { names = readdirSync(join(root, ".sova/spec/drafts")); } catch { /* there are none */ }
   return names.filter((name) => DRAFT_NAME.test(name)).sort().flatMap((draft) => {
@@ -190,6 +191,7 @@ export class Desk {
       ...(!same(beside, lastOf(mine, (s) => s.beside)?.beside) ? { beside } : {}),
     };
     if (Object.keys(next).length) this.add({ kind: "snapshot", root: this.place.root, ...next }, { ...SERVER, ...(this.caller.chat ? { chat: this.caller.chat } : {}) });
+    for (const l of await landedByTool(held, this.f.landed)) this.add({ kind: "landed", ...l }, SERVER);
     this.accepts();
   }
   /** Another work's difference is settled here once the decision that accepts it is on the promise's record in this draft, or

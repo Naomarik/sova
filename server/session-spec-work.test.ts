@@ -17,7 +17,7 @@ const folder = join(agent, 'sessions', 'proj');
 mkdirSync(folder, { recursive: true });
 const { liveSessionSpec, readSessionSpec } = await import('./session-spec');
 const { divisionLines, MAX_PART, namedFirst, readReport, scrub, cut } = await import('./session-spec-work');
-const { reportOn } = await import('../src/lib/spec-work');
+const { reportOn, workView } = await import('../src/lib/spec-work');
 const { rewordedPromises } = await import('../pi-config/extensions/spec/core/agreed.mjs');
 const { passages } = await import('./spec-comparison');
 
@@ -421,10 +421,11 @@ test('a report in another form: its worker is on the row and first where the div
 });
 
 test('past 50 reports the rest is said, never dropped quietly', async () => {
-  const many = Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`reports/w-${String(i).padStart(2, '0')}.md`, `# Report: W${i}\n`]));
-  const work = workOf((await read({ 'agreed.md': LIST, ...many })).data);
+  const many = Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`reports/w-${String(i).padStart(2, '0')}.md`, `# Report: W${i}\n\nDone.\n`]));
+  const { data } = await read({ 'agreed.md': LIST, ...many }), work = workOf(data), group = data.groups[0]!;
   assert.equal(work.reports.length, 50);
   assert.deepEqual([work.reportsMore, work.reportsUnread], [1, undefined]);
+  assert.equal(workView(work, group.rows, { group, endReview: 'on' }).sections.find(s => s.key === 'team')!.meta, '51 reports', 'the head gives the real number');
 });
 
 // ---------------------------------------------------------------- the end check

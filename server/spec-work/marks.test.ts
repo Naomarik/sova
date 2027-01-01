@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import type { HEntry } from "../../shared/harness";
 import type { Standing } from "../../shared/spec-ledger";
+import { reviewedLine } from "../../shared/mark-line";
 import { setProjectSessionRoots } from "../paths";
 import { completeMark, forget, keptDraft, linkReplies, markOf, openMarks, prepareMark, recordLanded, standing, undoMark } from "./index";
 import { stateRoot } from "../state-root";
@@ -169,6 +170,7 @@ test("what the mark keeps of the review beside the promises' results, over every
   await mixed.chat.call({ op: "write_open", draft: mixed.s.draft });
   const own = { matches: 1, differs: 1, unchecked: 0, open: 1, stale: true, journey: true, choices: 1, lines: 1 };
   assert.deepEqual(await counts(mixed), own);
+  assert.equal(reviewedLine(await counts(mixed)), "Reviewed. 1 difference is still open. 1 choice came out differently. 1 couldn't be checked. The whole journey couldn't be checked.");
   assert.deepEqual(await counts(mixed, [clean.s.draft, mixed.s.draft]), { ...own, matches: 2 });
   // What both list is one difference, and what the other of them found isn't from earlier work.
   const [found] = (await mixed.now()).findings.map((x) => x.id), lost = "find_00000000-0000-4000-8000-000000000001";

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import type { AlignDocument, AlignQuestion } from '../pi-config/extensions/mode/align.ts';
 import type { Finding, FindingStanding, GroupStanding, LineBy, ResultStanding, ReviewStanding, RoundStanding, Standing, SubjectStanding } from '../shared/spec-ledger';
 import { SPEC_LEAST_FAR, type SpecDifferenceState } from '../shared/session-spec';
+import { differenceState } from '../src/lib/spec-work';
 import type { AlignCard } from './session-spec-differences';
 import { asksUser, type ChatSide, countResults, differenceNeed, differing, factsOf, landedPin, metWhole, namedIn, openOf, optionalSteps, placed, progressOf, resultsOf, signOffs, wasPut } from './session-spec-record';
 
@@ -51,6 +52,10 @@ const side = (more: Partial<ChatSide> = {}): ChatSide => ({
   message: at => (at.session === 's-chat' ? { rowId: at.entry } : undefined), worker: name => (name === 'Ben' ? 'Ben' : undefined), reporter: by => (by.role === 'chat' ? undefined : by.name), ...more,
 });
 const listOf = (findings: FindingStanding[], landed = false, s = side(), lists?: Map<string, string[]>) => differing(stands({ findings }), s, { landed, lists })!;
+test('one that later work settled, as the page says it: not landed yet', () => {
+  assert.deepEqual(['settled-accepted', 'settled-changed', 'settled-before'].map(s => differenceState(placed({ ...STATES[s]!, unlanded: true }, side(), false).entry)),
+    ['Accepted, not landed yet', 'Changed and reviewed again, not landed yet', 'Fixed before you were asked, not landed yet']);
+});
 const stateIn = (f: FindingStanding, landed = false) => listOf([f], landed).list.list[0]!.state;
 
 // ---------------------------------------------------------------- a difference's states

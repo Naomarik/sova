@@ -6,6 +6,8 @@ import { appendFileSync, chmodSync, readdirSync, readFileSync, rmSync, symlinkSy
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { LedgerCaller, LedgerLine, Standing } from "../../shared/spec-ledger";
+import { checkLines } from "../../src/lib/spec-work";
+import { progressOf } from "../session-spec-record";
 import { releaseSeat, seatFor, setSessions, standing, worksOf } from "./index";
 import { store } from "./works";
 import { review } from "./tool";
@@ -188,6 +190,20 @@ test("a reviewer that ends: what it reported stays, the rest goes to the next, a
   over.clear();
   await next.all();
   assert.equal((await w.now()).groups[0]!.waits, undefined, "nothing is left to review");
+});
+
+test("the page's line of a group: its reviewer between two turns, then over, which leaves the group waiting", async () => {
+  const names = many(12), w = shop(names, { lines: ["one"] }), r1 = w.seat("r1");
+  await w.chat.call({ op: "plan" });
+  await w.seat("lead", "coordinator").call({ op: "settle", move: [{ ids: [pid(names[11]!)], to: "alone" }] });
+  const line = async () => checkLines(progressOf(await w.now(), (...x) => x.join("/"), { needed: true, gone: false, summary: false })!).find((l) => l.key === "group:1")!.text;
+  running.add(r1.who.session);
+  await r1.call({ op: "take" });
+  assert.equal(await line(), "Group 1 \u00b7 10 promises \u00b7 0 reviewed \u00b7 r1 \u00b7 running");
+  running.clear();
+  assert.equal(await line(), "Group 1 \u00b7 10 promises \u00b7 0 reviewed \u00b7 r1 \u00b7 between turns");
+  over.add(r1.who.session);
+  try { assert.equal(await line(), "Group 1 \u00b7 10 promises \u00b7 0 reviewed \u00b7 r1 \u00b7 ended \u00b7 waiting for a reviewer"); } finally { over.clear(); }
 });
 
 test("work is taken back when the chat asks, by name or number, and when a successor starts", async () => {

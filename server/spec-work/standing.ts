@@ -20,6 +20,8 @@ export interface Now {
   code: ReviewedCode;
   /** The done mark needs these reviews. */
   needed: boolean;
+  /** It landed from here, and the done mark would ask for nothing of it. */
+  rests?: boolean;
   /** Differences of other works that this draft's records list, with their own record's reading. */
   foreign: ReadonlyMap<FindingId, { work: WorkId; from: Folded }>;
   working(session: string): boolean;
@@ -254,7 +256,7 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     ...[...f.findings.values()].map((x) => ({ x, own: true })), ...[...now.foreign].flatMap(([id, at]) => { const x = at.from.findings.get(id); return x ? [{ x, own: false }] : []; }),
   ], work), waits = await awaited(reviewed, owed), again = new Set([...all.filter((s) => s.outdated).map((s) => s.subject), ...owed.keys()]);
   const crossing = plan ? crossed(plan) : [], checked = journey.current ? (await reviewed.of(JOURNEY)).review!.line.links ?? [] : [];
-  const completed = completedAt(ledger.lines, now.root);
+  const completed = completedAt(ledger.lines, now.root), mark = markStanding(f, now);
   // As the reviews that stand have it: one reported again in a later review of the same subject is the same choice.
   let choices = 0;
   for (const s of all) if (s.current) choices += (await reviewed.of(s.subject)).review!.line.found.filter((x) => x.kind === "choice").length;
@@ -264,8 +266,9 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
     const x = byId.get(id);
     if (changes.has(at) ? !x || (x.work !== work && x.open) : !x && (!areas || areas.has(at))) earlier.add(id);
   }
+  const landing = now.rests ? landingOf(reviewed, only, work, findings, earlier.size, mark.mark) : undefined;
   return {
-    work, root: now.root, draft: ledger.header.draft, upto: f.upto, needed: now.needed, ...(ledger.newer ? { newer: true as const } : {}),
+    work, root: now.root, draft: ledger.header.draft, upto: f.upto, needed: now.needed, ...(landing ? { landing } : {}), ...(ledger.newer ? { newer: true as const } : {}),
     ...(plan ? { plan: { ...plan, covers: !now.held || covers(plan, now.held, subjects.still, subjects.lines) } } : {}),
     ...(still.length ? { still } : {}),
     groups: plan?.groups.map((g) => groupStanding(f, g, subjects, waits, now)) ?? [],
@@ -277,9 +280,30 @@ export async function standingOf(ledger: Ledger, now: Now): Promise<Standing> {
       matches: promises.filter((s) => s.state === "matches").length, differs: promises.filter((s) => s.state === "differs").length, unchecked: promises.filter((s) => s.state === "unchecked").length,
       ...restOf(all, findings, work, choices, earlier.size), done: all.length - waits.size, of: all.length, again: again.size,
     },
-    ...(completed ? { completed } : {}), ...markStanding(f, now), landed: f.landed,
+    ...(completed ? { completed } : {}), ...mark, landed: f.landed,
     missing: missingOf(f, now, all.filter((s) => waits.has(s.subject)), plan, owed, subjects.still),
   };
+}
+/** What was there when it last landed from here, by the newest snapshots before that, and what each had been reviewed to.
+ * Nothing where no review was divided by then, or nobody saved what there was. */
+function landingOf(reviewed: Reviewed, only: boolean, work: WorkId, findings: readonly FindingStanding[], earlier: number, mark: Standing["mark"]): Standing["landing"] {
+  const { f, now } = reviewed, at = lastOf(f.landed, (l) => l.root === now.root)?.seq ?? 0, then = <T extends { root: string; seq: number }>(of: readonly T[], is: (x: T) => unknown = () => true) => lastOf(of, (x) => x.root === now.root && x.seq < at && !!is(x));
+  const plan = then(f.plans), rows = then(f.snapshots, (s) => s.rows)?.rows;
+  if (!plan || !rows) return;
+  const lines = linesOf(then(f.snapshots, (s) => s.list)?.list?.text ?? ""), revs = new Map([...rows, ...lines].map((x) => [x.id, x.rev])), stands = new Map(findings.map((x) => [x.id, x]));
+  const subjects: SubjectStanding[] = [], read: FoldedReview[] = [];
+  for (const subject of [...revs.keys(), JOURNEY]) {
+    const review = reviewed.counting(subject).find((r) => r.line.seq < at), others = subject === JOURNEY && (read.length < revs.size || read.some((r) => r.line.seq > (review?.line.seq ?? 0)));
+    const current = !!review && !others && (subject === JOURNEY || review.begin.version.rev === revs.get(subject));
+    if (current) read.push(review);
+    const said = current && review.line.verdict === "differs" ? [...review.line.found.map((x) => x.id), ...review.line.still.map((x) => x.find)].map((id) => stands.get(id)) : [];
+    subjects.push({ subject, kind: subject === JOURNEY ? "journey" : revs.has(subject) && lines.some((l) => l.id === subject) ? "line" : "promise", state: current ? review.line.verdict : review ? "words" : "never", current, ...(review && !current ? { outdated: true as const } : {}),
+      reviews: reviewsOf(f, now, subject, only).filter((r) => r.seq < at), ...(said.length && said.every((x) => x && settled(x.state)) ? { settledSince: true as const } : {}), open: [] });
+  }
+  const waits = new Set(subjects.filter((s) => !s.current).map((s) => s.subject)), links = crossed(plan), checked = subjects.at(-1)!.current ? read.at(-1)!.line.links ?? [] : [], n = (v: string) => subjects.filter((s) => s.kind === "promise" && s.current && s.state === v).length;
+  const came: MarkCounts = mark?.counts && mark.seq < at ? mark.counts : { matches: n("matches"), differs: n("differs"), unchecked: n("unchecked"), ...restOf(subjects, findings, work, read.reduce((k, r) => k + r.line.found.filter((x) => x.kind === "choice").length, 0), earlier) };
+  return { subjects, groups: plan.groups.map((g) => { const { waits: _w, ...shown } = groupStanding(f, g, { promises: rows, lines }, waits, now); return shown; }),
+    links: { of: links, checked: links.filter(([a, b]) => checked.some(([c, d]) => a === c && b === d)).length }, counts: { ...came, done: subjects.length - waits.size, of: subjects.length, again: 0 } };
 }
 /** What a review came to beside its promises' results: of the differences, this very work's alone, as the Spec tab lists them. */
 function restOf(all: readonly SubjectStanding[], findings: readonly FindingStanding[], work: WorkId, choices: number, earlier: number): Omit<MarkCounts, "matches" | "differs" | "unchecked"> {

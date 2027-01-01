@@ -826,7 +826,9 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
       }
       return { read: 'not-read', why: 'no difference of this work is on record' };
     }
-    const at = known.get(part.work), st = at?.work.record?.st, subject = st?.subjects.find(s => s.kind !== 'promise' && subjectKey(key, st, s.subject) === part.subject);
+    const at = known.get(part.work), st = at?.work.record?.st, is = (s: SubjectStanding) => s.kind !== 'promise' && !!st && subjectKey(key, st, s.subject) === part.subject, was = st?.landing?.subjects.find(is);
+    // A line that landed and is struck since is on no list now: what it was reviewed as is an earlier wording.
+    const subject = st?.subjects.find(is) ?? (was && { ...was, current: false });
     if (!at || !st || !subject) return { read: 'not-read', why: 'no review of it is on record' };
     return { read: 'ok', part: 'review', ...revision, reviews: cleanAll(signOffs(st, subject, key, { gone: at.work.wire.source === 'kept', session }), cleanText), differences: cleanAll(wholeOf(namedIn(st, subject), side(at), !!at.landed), cleanText) };
   }

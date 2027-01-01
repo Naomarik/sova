@@ -5,7 +5,7 @@ import { type AlignQuestion, questionState } from '../pi-config/extensions/mode/
 import { type FindingRound, type FindingStanding, JOURNEY, type LineBy, type ReviewStanding, type RoundStanding, type Standing, type Subject, type SubjectStanding } from '../shared/spec-ledger';
 import { SPEC_LEAST_FAR, type SpecDifferenceEntry, type SpecDifferenceList, type SpecDifferenceState, type SpecDifferenceText, type SpecDraftStatus, type SpecJump, type SpecNeed, type SpecOpen, type SpecOptionalSteps, type SpecResultCount, type SpecResultSaid, type SpecReviewProgress, type SpecSignOff } from '../shared/session-spec';
 import { type AlignCard, placeJump } from './session-spec-differences';
-import { groupsLeft } from './spec-work/index';
+import { endCheckOf, groupsLeft } from './spec-work/index';
 import { promiseId } from './session-spec-reads';
 
 type Key = (...parts: string[]) => string;
@@ -168,10 +168,10 @@ const looked = (s: SubjectStanding) => LINE[s.state as keyof typeof LINE] ?? (s.
 export const subjectKey = (key: Key, st: Pick<Standing, 'work' | 'root'>, subject: Subject) => key('subject', st.work, st.root, subject);
 /** `needed`: the done mark waits for it. `gone`: the checkout can't be compared any more, so what the mark or the finished
  * check counted then speaks. Undefined: this work needs none and has none. */
-export function progressOf(st: Standing, key: Key, o: { needed: boolean; gone: boolean; summary: boolean }): SpecReviewProgress | undefined {
-  const { counts, plan } = st, begun = st.subjects.some(s => s.reviews.some(r => r.counts)) || st.groups.some(g => g.reviewers.length > 0);
+export function progressOf(now: Standing, key: Key, o: { needed: boolean; gone: boolean; summary: boolean }): SpecReviewProgress | undefined {
+  const st = endCheckOf(now), { counts, plan } = st, begun = st.subjects.some(s => s.reviews.some(r => r.counts)) || st.groups.some(g => g.reviewers.length > 0);
   if (!plan && !o.needed) return;
-  const kept = o.gone ? st.mark?.counts ?? st.completed?.counts : undefined, finished = !!kept && (!!st.completed || !!st.mark);
+  const kept = o.gone && !st.landing ? st.mark?.counts ?? st.completed?.counts : undefined, finished = !!kept && (!!st.completed || !!st.mark);
   const { open: _, stale: _s, done: _d, of: _o, again: _a, ...came } = { ...counts, ...kept };
   const lines = st.subjects.filter(s => s.kind === 'line'), journey = st.subjects.find(s => s.kind === 'journey'), whole = !!counts.of && counts.done === counts.of && plan?.covers !== false;
   // With nothing left to compare with, what its newest counting review said is what stands.

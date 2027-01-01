@@ -460,6 +460,9 @@ export interface Standing {
   draft: string;
   /** The last seq it was made from. */
   upto: number;
+  /** While landed work rests, which is as long as the done mark asks for nothing of it: what was reviewed and landed, in place
+   * of what is there now. That list, those promises and the results they had then. */
+  landing?: { subjects: SubjectStanding[]; groups: GroupStanding[]; links: Standing["links"]; counts: Standing["counts"] };
   /** Whether the done mark asks for this work's review now. What is `missing` is said either way, and only then waited for. */
   needed: boolean;
   /** A newer Sova wrote in this record: there is more on it than is said here, and nothing can be written to it. */

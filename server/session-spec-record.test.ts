@@ -204,30 +204,20 @@ test('the end check: owed, running, done and back, with one count of promises, l
   const gone = progress({ plan, counts: { ...counts(0), matches: 0, differs: 0 }, completed: { seq: 9, at: T(9), counts: { matches: 4, differs: 1, unchecked: 0, open: 1 } } }, { gone: true })!;
   assert.deepEqual([gone.state, gone.promises, gone.done, gone.of, gone.again], ['done', { matches: 4, differs: 1, unchecked: 0 }, 7, 7, 0]);
 });
-test('landed, what other work does to its code later asks for none of its reviews again; taken up again itself, it does', () => {
-  const landed = [{ kind: 'landed', root: '/w', run: 'r', target: 'main', commit: 'c', pins: {}, open: {}, seq: 20 }] as Standing['landed'], read = { outdated: true as const, files: ['src/prices.ts'], reviews: [review(8)] };
-  const came = { matches: 2, differs: 0, unchecked: 0, open: 0 }, counts = { ...came, matches: 1, done: 2, of: 5, again: 3 };
-  const moved = [subject(P, 'code', read), subject(Q, 'matches', { reviews: [review(9)] }), subject('A1', 'matches', { reviews: [review(10)] }), subject('A2', 'never', read), subject('journey', 'words', { outdated: true, reviews: [review(11, { links: [[P, Q]] })] })];
-  const at = (more: Partial<Standing> = {}) => asItLanded(stands({ plan, landed, counts, completed: { seq: 12, at: T(12), counts: came }, subjects: moved, links: { of: [[P, Q], [Q, P]], checked: 0 }, groups: [group('g1', { reviewed: 2, waits: true }), group('g2')], ...more }));
-  const says = (more: Partial<Standing> = {}) => { const r = progressOf(at(more), key, { needed: false, gone: false, summary: false })!; return [r.state, r.done, r.again, r.promises.matches]; };
-  const OVER = ['done', 5, 0, 2], AGAIN = ['owed', 2, 3, 1];
-  assert.deepEqual(says(), OVER);
-  // The whole section, and an opened row: nothing of it says that something is to be checked again.
-  const whole = progressOf(at(), key, { needed: false, gone: false, summary: false })!, fact = (more: Partial<Standing> = {}) => factsOf(at(more).subjects[0]);
-  assert.deepEqual([whole.groups!.map(g => [g.reviewed, g.waits]), whole.lines, whole.links, whole.journey.state], [[[5, undefined], [5, undefined]], { done: 2, of: 2, open: [] }, { done: 1, of: 2 }, 'matches']);
-  assert.deepEqual([fact(), fact({ landed: [] })], [{ review: 'matches' }, { review: 'code' }]);
-  // Refreshed since, the draft changes none of them: at rest each group has what its division gave it, and taken up again only what there is now.
-  const cut = { plan: { ...plan!, groups: [{ g: 'g1', promises: [P, Q], lines: [], weight: 1 }, { g: 'g2', promises: ['\u00a7shop/fee'], lines: [], weight: 1 }] }, groups: [group('g1', { promises: 0 }), group('g2', { promises: 1, waits: true })] };
-  const counted = (more: Partial<Standing> = {}) => progressOf(at({ ...cut, ...more }), key, { needed: false, gone: false, summary: false })!.groups!.map(g => [g.n, g.reviewed, g.promises]);
-  assert.deepEqual([counted(), counted({ plan: { ...cut.plan, seq: 21 } })], [[[1, 2, 2], [2, 1, 1]], [[2, 0, 1]]]);
-  const differs = [subject(P, 'code', { outdated: true, reviews: [review(8, { verdict: 'differs', found: ['find_x'] })] }), ...moved.slice(1)];
-  assert.deepEqual([fact({ subjects: differs, findings: [find('find_x', 'found', [round()])] }), fact({ subjects: differs, findings: [find('find_x', 'settled-accepted', [round()])] })], [{ review: 'differs' }, { review: 'differs', settled: true }]);
-  for (const [what, more] of Object.entries({
-    'not landed': { landed: [] }, 'landed from another folder': { landed: [{ ...landed[0]!, root: '/other' }] }, 'a line or a promise that landed isn\u2019t there any more': { plan: { ...plan!, covers: false } }, 'landed before its review was whole': { completed: undefined }, 'a promise reworded since': { subjects: [subject(P, 'words', read), ...moved.slice(1)] },
-    'an agreed line added since': { subjects: [...moved, subject('A3', 'never')] }, 'divided again': { plan: { ...plan!, seq: 21 } }, 'reviewed again': { subjects: [subject(P, 'code', { outdated: true, reviews: [review(21)] }), ...moved.slice(1)] },
-    'a change given out': { findings: [find('find_x', 'changing', [round(1, { ...asked, ...answer('change', true), sent: { ...sent.sent, seq: 21 } })])] },
-  } satisfies Record<string, Partial<Standing>>)) assert.deepEqual(says(more), AGAIN, what);
-  assert.deepEqual(says({ landed: [...landed, { ...landed[0]!, seq: 30 }], subjects: [subject(P, 'code', { outdated: true, reviews: [review(21)] }), ...moved.slice(1)] }), OVER, 'and landed again');
+test('landed work at rest: the end check is of what landed, each row of what is there now; and with nothing at rest, of now', () => {
+  const read = { outdated: true as const, files: ['src/prices.ts'], reviews: [review(8)] }, came = { matches: 2, differs: 0, unchecked: 0, open: 0 };
+  const now = [subject(P, 'code', read), subject(Q, 'words', { outdated: true, reviews: [review(9)] }), subject('A1', 'matches', { reviews: [review(10)] }), subject('journey', 'words', { outdated: true, reviews: [review(11)] })];
+  const landing = { subjects: [subject(P, 'matches', { reviews: [review(8)] }), subject(Q, 'matches', { reviews: [review(9)] }), subject('A1', 'matches', { reviews: [review(10)] }), subject('A2', 'differs', { reviews: [review(7, { verdict: 'differs' })] }), subject('journey', 'matches', { reviews: [review(11)] })],
+    groups: [group('g1', { promises: 2, reviewed: 2 }), group('g2', { promises: 1, reviewed: 1 })], links: { of: [[P, Q], [Q, P]] as [string, string][], checked: 1 }, counts: { ...came, done: 5, of: 5, again: 0 } };
+  const at = (more: Partial<Standing> = {}) => asItLanded(stands({ plan: { ...plan!, covers: false }, counts: { ...came, matches: 0, done: 1, of: 4, again: 3 }, subjects: now, groups: [group('g1', { reviewed: 0, waits: true }), group('g2', { promises: 0 })], ...more }));
+  const shows = (more: Partial<Standing> = {}) => { const r = progressOf(at(more), key, { needed: false, gone: false, summary: false })!; return [r.state, r.done, r.of, r.again, r.promises.matches, r.groups!.map(g => [g.n, g.reviewed, g.promises, g.waits]), r.lines, r.links, r.journey.state]; };
+  assert.deepEqual(shows({ landing }), ['done', 5, 5, 0, 2, [[1, 2, 2, undefined], [2, 1, 1, undefined]], { done: 2, of: 2, open: [{ line: 'A2', key: 'subject/wk_1//w/A2', state: 'differs' }] }, { done: 1, of: 2 }, 'matches']);
+  assert.deepEqual(shows(), ['owed', 1, 4, 3, 0, [[1, 0, 5, true]], { done: 1, of: 1, open: [] }, undefined, 'again'], 'a group whose promises all landed is over');
+  const rows = (more: Partial<Standing> = {}) => at(more).subjects.slice(0, 2).map(s => factsOf(s).review);
+  assert.deepEqual([rows({ landing }), rows()], [['matches', 'words'], ['code', 'words']], 'a row never says an old result of words that are others now');
+  // Landed before its review was whole: what had its result by then, and nothing is asked for.
+  const part = { ...landing, subjects: [...landing.subjects.slice(0, 1), ...landing.subjects.slice(1).map(s => ({ ...s, state: 'never' as const, current: false, reviews: [] }))], counts: { ...came, matches: 1, done: 1, of: 5, again: 0 } };
+  assert.deepEqual(shows({ landing: part }).slice(0, 5), ['owed', 1, 5, 0, 1]);
 });
 test('groups, the agreed lines that still say something, the links and the journey', () => {
   const said = progress({ plan, links: { of: [[P, Q]], checked: 0 },

@@ -183,19 +183,31 @@ test('landed, then other work changes its code: no row, opened or not, and nothi
   const [words, landing, row, , done, again] = await says();
   assert.deepEqual([words, landing, row, done, again], ['Words changed since its check', 'unknown', 'words', 3, 2], 'this work itself went on: the promise and the journey');
 });
-test('landed, then an agreed line is struck or a promise put back, or the work landed from another folder only: what there is now was never reviewed as a whole, and the end check says so', async () => {
-  const { draftRows } = await import('./spec-draft-rows'), says = async (it: Awaited<ReturnType<typeof begun>>) => { const { review } = await it.work(); return [review?.done, review?.of, review?.again, review?.journey.state]; };
+test('landed, the end check rests just as long as the done mark asks for nothing, and shows what landed: its list, its counts and its results, never an old result beside what is there now', async () => {
+  const { draftRows } = await import('./spec-draft-rows'), { draftNeed } = await import('./spec-review-needed');
+  const says = async (it: Awaited<ReturnType<typeof begun>>) => { const { review } = await it.work(); return [review?.done, review?.of, review?.again, review?.journey.state]; };
+  const LANDED = [5, 5, 0, 'matches'];
   for (const [what, later, want] of [
-    ['a line struck', it => { const at = join(it.s.dir, 'agreed.md'); writeFileSync(at, readFileSync(at, 'utf8').replace(/- (A2\..*)/, '- ~~$1~~')); }, [3, 4, 1, 'again']],
-    ['a promise put back', it => it.s.says('tax', it.s.words.get('tax')!.was), [3, 4, 1, 'again']],
-    ['other work on its code', it => it.s.code('total', 2), [5, 5, 0, 'matches']],
-  ] as [string, (it: Awaited<ReturnType<typeof begun>>) => void, unknown[]][]) {
+    ['one of two agreed lines struck', it => { const at = join(it.s.dir, 'agreed.md'); writeFileSync(at, readFileSync(at, 'utf8').replace(/- (A2\..*)/, '- ~~$1~~')); }, LANDED],
+    ['a promise put back', it => it.s.says('tax', it.s.words.get('tax')!.was), LANDED],
+    ['other work on its code', it => it.s.code('total', 2), LANDED],
+    ['a promise reviewed again', async it => { it.s.code('total', 2); await it.chat.call({ op: 'again' }); await it.ann.call({ op: 'take' }); await it.ann.reviews(TOTAL); }, LANDED],
+    ['a decision alone', it => it.s.record('total', { decisions: [{ id: 'dec_1' }] }), [5, 5, 0, 'matches']],
+    ['a decision, and its code changed', it => { it.s.record('total', { decisions: [{ id: 'dec_1' }] }); it.s.code('total', 2); }, [3, 5, 2, 'again']],
+    ['a promise reworded', it => it.s.says('total', 'The total is shown twice.'), [3, 5, 2, 'again']],
+  ] as [string, (it: Awaited<ReturnType<typeof begun>>) => unknown, unknown[]][]) {
     const it = await begun();
     await it.ann.all();
     await it.lands(Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!])));
-    assert.deepEqual(await says(it), [5, 5, 0, 'matches'], what);
-    later(it);
+    assert.deepEqual(await says(it), LANDED, what);
+    await later(it);
     assert.deepEqual(await says(it), want, what);
+    // The mark, status and the end check say one thing.
+    const asks = await draftNeed(it.s.root, it.s.draft), { review } = await it.work(), status = (await it.chat.call({ op: 'status' })).split('\n\n');
+    assert.equal(/waits for no review/.test(status.at(-1)!), !asks, what);
+    assert.ok(status.some(l => l.startsWith(`Reviewed: ${review!.done} of ${review!.of} `)), what);
+    if (!asks) assert.deepEqual([review!.state, review!.lines.done, review!.lines.of, review!.promises.matches], ['done', 2, 2, 2], what);
+    if (what === 'a promise put back') assert.deepEqual((await it.view()).groups.flatMap(g => g.rows).filter(r => r.id === TAX), [], 'the draft changes it no more, so no row of it says an old result');
   }
   const it = await begun(), pins = Object.fromEntries(draftRows(it.s.root, it.s.draft).rows.map(r => [r.id, r.pin!]));
   await it.ann.all();
@@ -248,24 +260,25 @@ test('landed, the folder caught up with the target and the draft refreshed: it c
   alone.s.says('total', alone.s.words.get('total')!.was);
   assert.deepEqual((await says(alone.it)).rows[TOTAL], ['reverted', 'Already current']);
 
-  // A real change after the refresh asks for what it touches and for the journey: reworded, a line struck or added, put back, a new one.
+  // A real change after the refresh asks for what it touches and for the journey; a line struck or a promise put back for nothing.
   const line = (w: Awaited<ReturnType<typeof landed>>, of: (text: string) => string) => { const at = join(w.s.dir, 'agreed.md'); writeFileSync(at, of(readFileSync(at, 'utf8'))); };
   for (const [what, change, want] of [
     ['reworded', w => w.s.says('total', 'The total is shown twice.'), [TOTAL, 'journey']],
-    ['a line struck', w => line(w, text => text.replace(/- (A2\..*)/, '- ~~$1~~')), ['journey']],
+    ['a line struck', w => line(w, text => text.replace(/- (A2\..*)/, '- ~~$1~~')), null],
     ['a line added', w => line(w, text => `${text}- A3. You said (cccc3333): "it is quick".\n`), ['A3', 'journey']],
-    ['put back', w => { const x = w.s.words.get('total')!; x.now = x.was = 'The total is shown.'; w.refreshed(); }, ['journey']],
+    ['put back', w => { const x = w.s.words.get('total')!; x.now = x.was = 'The total is shown.'; w.refreshed(); }, null],
     ['a new promise', w => w.s.adds('fee', 'The fee is shown.'), [pid('fee'), 'journey']],
-  ] as [string, (w: Awaited<ReturnType<typeof landed>>) => void, string[]][]) {
+  ] as [string, (w: Awaited<ReturnType<typeof landed>>) => void, string[] | null][]) {
     const on = await landed();
     on.refreshed();
     change(on);
     const { check, rows } = await says(on.it);
-    assert.deepEqual([check[0] === 'done', rows[TAX]![1]], [false, 'Landed'], what);
+    assert.deepEqual([check[0] === 'done', rows[TAX]![1]], [!want, 'Landed'], what);
+    if (!want) { assert.deepEqual([check, /waits for no review/.test(await status(on.it))], [before.check, true], `${what}: what landed stands, and nothing is asked for`); continue; }
     assert.doesNotMatch(await status(on.it), /^Every review/, what);
     await on.it.chat.call({ op: 'again' });
     assert.deepEqual((await on.it.ann.all()).flat(), want, what);
-    assert.deepEqual([(await on.it.work()).review?.state, /^(Every review the done mark needs is there|The done mark waits for no review)/.test(await status(on.it))], ['done', true], `${what}: and then it is whole again`);
+    assert.deepEqual([(await on.it.work()).review?.state, /^Every review the done mark needs is there/.test(await status(on.it))], ['done', true], `${what}: and then it is whole again`);
   }
 });
 test('the version the record kept is what a landing has to name, also in the queue\u2019s own history once the draft is gone: its words alone don\u2019t do', async () => {

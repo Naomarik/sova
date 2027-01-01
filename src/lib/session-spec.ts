@@ -317,7 +317,8 @@ export const needPlace = (n: SpecNeed): string => (n.kind === "question" ? [n.ca
     row's head says already; several each say all of theirs. */
 export function draftFacts(d: SpecDraftStatus, only = false): string[] {
   const head = only ? draftState(d) : undefined;
-  const draft = d.draft && { pending: "Draft · pending", conflict: "Draft conflict", current: "Already current", unavailable: "Draft unavailable" }[d.status];
+  // What has landed in this version is pending no more.
+  const draft = d.draft && !(d.status === "pending" && d.landing === "landed") && { pending: "Draft · pending", conflict: "Draft conflict", current: "Already current", unavailable: "Draft unavailable" }[d.status];
   // Nothing can be held against a draft that isn't there: that it needs checking would ask for what nobody can do.
   const checked = d.status === "unavailable" || (d.change === "reverted" && reviewOf(d) === "never") ? "" : reviewLabel(d);
   const landing = d.draft && { landed: d.landedWords ? "Landed, as far as its words show" : "Landed", unknown: "No landing on record", unreadable: "Landing history not read" }[d.landing];

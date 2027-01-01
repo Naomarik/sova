@@ -41,8 +41,8 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
     is("Reviewed: all 6 match.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6) } });
     is("Reviewed: it matches.", { rows: rows(1, matches), mark: m, work: { review: reviewed(1) } });
     is("Reviewed: 3 match, 2 differ, 1 couldn't be checked.", { rows: rows(6), mark: m, work: { review: reviewed(3, 2, 1) } });
-    is("Reviewed: all 6 match. 2 differences are open.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6), differing: card(d(1), d(2, "found"), d(3, "settled-changed", { put: undefined })) } });
-    is("Reviewed: 5 match, 1 differs. 1 difference is open. 1 changed and reviewed again.", { rows: rows(6), mark: m, work: { review: reviewed(5, 1), differing: card(d(1), d(2, "settled-changed")) } });
+    is("Reviewed: all 6 match. 2 differences from what you agreed are open.", { rows: rows(6, matches), mark: m, work: { review: reviewed(6), differing: card(d(1), d(2, "found"), d(3, "settled-changed", { put: undefined })) } });
+    is("Reviewed: 5 match, 1 differs. 1 difference from what you agreed is open. 1 changed and reviewed again.", { rows: rows(6), mark: m, work: { review: reviewed(5, 1), differing: card(d(1), d(2, "settled-changed")) } });
   }
   is("6 promises changed, 4 checked.", { rows: [...rows(4, matches), ...rows(2)], mark: mark() });
   is("6 promises changed, 4 checked.", { rows: [...rows(4, matches), ...rows(2)], mark: mark(), work: { review: owed } });
@@ -50,8 +50,13 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
   // Landed.
   const done = rows(6, landed), open = card(d(1, "left"), d(2, "accepted"), d(3, "settled-accepted"));
   is("Landed. The promises are official.", { rows: done, ...LANDED });
-  is("Landed. The promises are official. 2 differences are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ review: reviewed(6), differing: open }) });
-  is("Landed. The promises are official. 1 difference is still open, and its promise says so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: card(d(1, "left")) }) });
+  is("Landed. The promises are official. 2 differences from what you agreed are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ review: reviewed(6), differing: open }) });
+  is("Landed. The promises are official. 1 difference from what you agreed is still open, and its promise says so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: card(d(1, "left")) }) });
+  // Out-of-date wording isn't from an agreed line; with one beside it that is, both are said as before.
+  const old = { stale: true } as const, both = card(d(1, "left", old), d(2, "left", old), d(3, "settled-accepted")), mixed = card(d(1, "left", old), d(2, "left"));
+  is("Reviewed: all 6 match. 2 differences are open.", { rows: rows(6, matches), mark: mark(), work: { review: reviewed(6), differing: both } });
+  is("Landed. The promises are official. 2 differences are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: both }) });
+  is("Landed. The promises are official. 2 differences from what you agreed are still open, and their promises say so.", { rows: done, ctx: LANDED.ctx, work: withLanding({ differing: mixed }) });
   is("2 of 6 promises landed. None of the other 4 are checked.", { rows: [...rows(2, landed), ...rows(4)], ...LANDED });
   is("6 of 6 promises landed. 1 couldn't be read.", { rows: [...done, row({ change: undefined, status: "unavailable" })], ...LANDED });
   // Some promises may not be among the rows: "all" and "official" are never said.
@@ -61,7 +66,7 @@ test("the sentence: one per row of the copy table, the first that holds", () => 
     assert.equal(step({ rows: rows(2), work: { ...left, source: "files", ...recorded(2, 2, 2) } }, "built")!.state, "todo");
   }
   // Only the kept copy left.
-  is("Landed. The promises are official. What you agreed is kept with this chat. 2 differences are still open, and their promises say so.", { rows: done, work: { source: "kept", differing: open } });
+  is("Landed. The promises are official. What you agreed is kept with this chat. 2 differences from what you agreed are still open, and their promises say so.", { rows: done, work: { source: "kept", differing: open } });
   is("No landing is on record. What you agreed is kept with this chat.", { rows: rows(6), mark: mark(), work: { source: "kept" } });
   is("2 promises changed, none checked yet.", { rows: rows(2), work: { source: "kept" }, group: { landingUnread: true } });
   is("What you agreed is kept with this chat.", { work: { source: "kept" }, group: { landingUnread: true } });
@@ -354,7 +359,7 @@ test("once landed a quiet line says how many are not answered, only while an ans
 test("open and not answered are two counts: whatever is not settled, and what was put with no answer", () => {
   const differing = card(d(1, "left"), d(2, "accepted"), d(3, "changing"), d(4, "found"), d(5, "dropped"), d(6, "elsewhere"), d(7, "settled-accepted"), d(8, "settled-before"), d(9, "not-known"));
   const v = seen({ rows: rows(2, landed), ctx: LANDED.ctx, work: withLanding({ differing, steps: { differences: false, fixes: false, first: false } }) });
-  assert.match(v.sentence, /6 differences are still open/);
+  assert.match(v.sentence, /6 differences from what you agreed are still open/);
   assert.deepEqual([v.sections[0]!.meta, stepIn(v, "differences")!.fact, v.left!.text], ["6 open", "1 left open", "1 not answered. You can still answer it."]);
   // A question from before differences had an identity can be answered and is never open; one found by mistake is neither.
   const steps = { differences: false, fixes: false, first: false }, old = seen({ mark: mark(), work: { differing: card(d(1, "asked", { older: true }), d(2, "settled-mistake")), review: reviewed(2), steps } });
@@ -393,9 +398,10 @@ test("the end check opened: a line for the results, each group, the agreed lines
     lines: { done: 3, of: 5, open: [{ line: "A3", key: "l3", state: "differs" }, { line: "A5", key: "l5", state: "never" }, { line: "A6", key: "l6", state: "again" }, { line: "A7", key: "l7", state: "unchecked" }] } });
   assert.deepEqual(checkLines(review).map(l => l.text), ["3 match · 1 differs · 1 couldn't be checked · 2 to review again", "Group 1 · 7 promises · 7 reviewed · Reviewer 1 · ended",
     "Group 3 · 9 promises · 2 reviewed · Reviewer 2 · running · Large area, 2 reviewers · Flagged as too large: it holds the whole checkout", "Group 4 · 1 promise · 0 reviewed · waiting for a reviewer · Large area, 2 reviewers",
-    "3 of 5 agreed lines reviewed", "A3: Differs", "A5: Not reviewed yet", "A6: Not reviewed yet", "A7: Couldn't check", "4 of 9 links between groups checked", "The whole journey: Not reviewed yet"]);
+    "3 of 5 agreed lines reviewed", "A3: Differs", "A5: Not reviewed yet", "A6: To review again", "A7: Couldn't check", "4 of 9 links between groups checked", "The whole journey: Not reviewed yet"]);
   // One reviewer alone: one line and no groups.
   assert.deepEqual(checkLines({ ...reviewed(2), reviewer: { name: "Reviewer 1", state: "ended" } }).map(l => [l.part, l.text, l.subject]), [["results", "2 match", undefined], ["group", "Reviewer 1 · ended", undefined], ["lines", "5 of 5 agreed lines reviewed", undefined], ["journey", "The whole journey: Matches", "journey"]]);
+  assert.equal(checkLines(progress({ journey: { state: "again", key: "journey" } })).at(-1)!.text, "The whole journey: To review again");
   assert.deepEqual([checkLines(owed), checkLines(progress({ state: "unreadable" })), checkLines(progress({ state: "older" }))], [[], [], []], "nothing begun, or nothing to count");
 });
 

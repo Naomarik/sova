@@ -89,7 +89,7 @@ export async function landedMeanwhile(t: Target): Promise<Left> {
   await work.round({ n: "hours", find, by: "Cleo", reviewer: "Tess", needs: ["A1"], gives: () => work.align({ op: "fix", q: "q1", step: "sent", worker: work.last }), between: async () => {
     await work.shows(tab, "being changed", { dots: `${START} M● (D● F○) L○`, entries: { "The hours": "Being changed · Cleo" } });
     await work.lands(tab);
-    await work.shows(tab, "landed while it is being changed", { dots: after, sentence: `${LANDED} 1 difference is still open, and its promise says so.`, closed: "Landed · master at # · Fixes: 1 being changed", block: null, left: null, chip: "Landed" });
+    await work.shows(tab, "landed while it is being changed", { dots: after, sentence: `${LANDED} 1 difference from what you agreed is still open, and its promise says so.`, closed: "Landed · master at # · Fixes: 1 being changed", block: null, left: null, chip: "Landed" });
   } });
   await work.chat.say("Mark it.", [rv({ op: "write_open" }), ...work.notes(["hours"]), work.done(), says("The hours are right, and marked done.")]);
   const done: Partial<Now> = { dots: `${START} M● L● (D● F●)`, entries: { "The hours": RIGHT } };

@@ -112,7 +112,7 @@ export async function several(t: Target, restart: () => Promise<void>) {
   // An agreed line's review is shown the same difference and says it is still there: none is counted twice.
   await work.rest(rita, ["A1", "A7", "journey"], Object.fromEntries([["A3", fare], ["A4", count], ["A5", ages], ["A6", bell], ["A7", horn]].map(([a, f]) => [a!, { result: "differs" as const, still: [f!] }])));
   await rita.ends();
-  await work.shows(tab, "the first round is over", { dots: "A● P● V● B● C● M○ L○", bar: null, sentence: "Reviewed: 2 match, 4 differ. 5 differences are open." });
+  await work.shows(tab, "the first round is over", { dots: "A● P● V● B● C● M○ L○", bar: null, sentence: "Reviewed: 2 match, 4 differ. 5 differences from what you agreed are open." });
 
   // The simple one is mended before the user is asked; two promises are reworded to what was built; the fare already said so.
   const dora = await work.worker("Dora", { sends: [() => rv({ op: "sent", differences: [horn], to: work.last })] });
@@ -125,7 +125,7 @@ export async function several(t: Target, restart: () => Promise<void>) {
   const second = await work.worker("Sam", { review: true });
   await work.rest(second, ["guests", "bell", "horn", "A7", "journey"], { guests: { still: [count, ages] }, bell: { still: [bell] }, horn: { settled: [horn] } });
   await second.ends();
-  await work.shows(tab, "the second round is over", { sentence: "Reviewed: 5 match, 1 differs. 4 differences are open.", bar: null, rows: { route: "Matches", gear: "Matches", fare: "Differs · 1 difference open", guests: "Matches · 2 differences open, the least far: Found, not put to you yet", bell: "Matches · 1 difference open", horn: "Matches" }, needs: [], block: null });
+  await work.shows(tab, "the second round is over", { sentence: "Reviewed: 5 match, 1 differs. 4 differences from what you agreed are open.", bar: null, rows: { route: "Matches", gear: "Matches", fare: "Differs · 1 difference open", guests: "Matches · 2 differences open, the least far: Found, not put to you yet", bell: "Matches · 1 difference open", horn: "Matches" }, needs: [], block: null });
 
   // The card, in the reply that marks the branch.
   await work.refusedMark(/list of open differences|open differences/i);
@@ -164,18 +164,18 @@ export async function several(t: Target, restart: () => Promise<void>) {
   await third.ends();
   await work.chat.say("And the fare?", [work.recorded("q1"), rv({ op: "write_open" }), ...work.notes(["fare", "guests"]), work.done(), says("The fare stays as it was built. Marked done again.")]);
   const END = { "The fare": "Accepted. On the promise's record.", "How many guests": "Changed and reviewed again", "#5": "Fixed before you were asked" };
-  await work.shows(tab, "marked again", { chip: "Ready to land", sentence: "Reviewed: 5 match, 1 differs. 2 differences are open. 1 changed and reviewed again.", entries: { ...END, "Their ages": "Not answered", "The bell": `Answered: ${CHANGE} · waiting for your go-ahead` },
+  await work.shows(tab, "marked again", { chip: "Ready to land", sentence: "Reviewed: 5 match, 1 differs. 2 differences from what you agreed are open. 1 changed and reviewed again.", entries: { ...END, "Their ages": "Not answered", "The bell": `Answered: ${CHANGE} · waiting for your go-ahead` },
     rows: { route: "Matches", gear: "Matches", fare: "Differs · settled since", guests: "Matches · 1 difference open", bell: `Matches · ${WAITING}`, horn: "Matches" } });
   await tab.shot("57-several-marked-again");
 
   // Landed with one unanswered and one never released.
   await work.lands(tab);
   const landed: Partial<Now> = { chip: "Landed", block: null, left: "1 not answered. You can still answer it.", entries: { ...END, "Their ages": "Left open", "The bell": `Answered: ${CHANGE} · waiting for your go-ahead` }, rows: { route: "Landed", gear: "Landed", fare: "Landed", guests: "Landed · Left open", bell: `Landed · ${WAITING}`, horn: "Landed" } };
-  await work.shows(tab, "landed", { ...landed, sentence: `${OFFICIAL} 2 differences are still open, and their promises say so. 1 changed and reviewed again.` });
+  await work.shows(tab, "landed", { ...landed, sentence: `${OFFICIAL} 2 differences from what you agreed are still open, and their promises say so. 1 changed and reviewed again.` });
   await tab.shot("58-several-landed");
   await label(t, work, { guests: 1, bell: 1 });
   work.remove();
-  const last = await work.shows(tab, "its worktree gone", { ...landed, chip: "Landed · cleaned up", sentence: `${OFFICIAL}${KEPT} 2 differences are still open, and their promises say so. 1 changed and reviewed again.` });
+  const last = await work.shows(tab, "its worktree gone", { ...landed, chip: "Landed · cleaned up", sentence: `${OFFICIAL}${KEPT} 2 differences from what you agreed are still open, and their promises say so. 1 changed and reviewed again.` });
   await tab.lands(tab.left.getByRole("button"), /4 places where this work differs/);
   await tab.close();
   await work.again(last, restart);

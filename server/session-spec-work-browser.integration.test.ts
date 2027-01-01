@@ -31,7 +31,7 @@ test("one section opens by itself; what the reader opened or folded stays throug
   await section(o.page, "team").getByRole("button", { name: "Read Report: Alerts builder" }).click();
   o.say(STATES.marked);
   await h.refresh(o);
-  await until("the mark is on the page", async () => /2 differences are open\./.test(await seen(spec(o.page))));
+  await until("the mark is on the page", async () => /2 differences from what you agreed are open\./.test(await seen(spec(o.page))));
   assert.deepEqual(await opened(o.page), ["team"], "marked done, the rule still says Differences, which was folded by hand");
   assert.equal(await section(o.page, "team").getByRole("button", { name: "Read Report: Alerts builder" }).getAttribute("aria-expanded"), "true");
   // Landed, the rule says Promises; reading there keeps it open when the rule goes back to Differences.
@@ -74,7 +74,7 @@ test("the tab reads again on a done mark and a worktree that went, with nothing 
   const reads = () => o.specReads.length;
   let before = reads();
   o.say({ ...STATES.marked, trees: STATES.marked.trees });
-  await until("the mark shows", async () => /2 differences are open\./.test(await seen(spec(o.page))), 20_000);
+  await until("the mark shows", async () => /2 differences from what you agreed are open\./.test(await seen(spec(o.page))), 20_000);
   assert.ok(reads() > before);
   before = reads();
   o.say(STATES.kept);

@@ -191,7 +191,7 @@ test("1440px: expanding a row fetches its detail once and shows who read it, whe
   // The drafts: each its own change, check, landing, reason and wording, the wording as prose in one flow.
   const v2 = detail.locator('.spec-draft[data-draft="cart-v2"]');
   assert.match(await seen(v2), /^cart-v2 Changed/i);
-  assert.equal(await seen(v2.locator(".spec-facts")), "Matches Draft · pending Landed");
+  assert.equal(await seen(v2.locator(".spec-facts")), "Matches Landed");
   assert.match(await seen(v2), /Why The total now changes when a line is removed\./i);
   const wording = v2.locator(".spec-words");
   assert.equal(await seen(wording), "The cart shows the total of its lines, tax included, and updates it when a line changes or is removed.", "prose, with no heading line and no id");
@@ -251,7 +251,7 @@ test("1440px: expanding a row fetches its detail once and shows who read it, whe
   assert.match(await seen(discountEvents.last()), /^Read · requested.*Chat · cart-v2/);
   assert.match(await seen(discountDetail), /New promise\. No earlier wording\./);
   assert.match(await seen(discountDetail), /No wording change needed/);
-  assert.equal(await seen(discountDetail.locator(".spec-facts")), "Matches Draft · pending", "its head says Landed; the rest is a fact of its own");
+  assert.equal(await seen(discountDetail.locator(".spec-facts")), "Matches", "its head says Landed; the rest is a fact of its own");
 
   // A removed promise keeps its old wording, struck through.
   const taxDetail = await expand(row(page, "§app.cart/tax", shopTree));

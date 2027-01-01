@@ -55,13 +55,14 @@ export function goneParts(w: Pick<SpecWork, "was" | "firstWording" | "division" 
 /* ---- Differences ---- */
 
 const OPEN: ReadonlySet<SpecDifferenceState> = new Set(SPEC_LEAST_FAR), UNANSWERED: ReadonlySet<SpecDifferenceState> = new Set(["asked", "left", "still"]);
+const isOpen = (d: SpecDifferenceEntry) => OPEN.has(d.state) && !d.older;
 /** The counts of a work's differences, the one place they are made. `open`: not settled yet, whatever its answer, and never
     an older one. The rest are of those put to the user alone: `n` of them, `unanswered` and `answered`. One found by mistake
     is in none: it was never a difference, and its question has nothing left to answer. */
 export function tallyOf(differing: SpecDifferenceList | undefined) {
   const list = differing?.list ?? [], put = list.filter(d => d.put && d.state !== "settled-mistake");
   const unanswered = put.filter(d => UNANSWERED.has(d.state)).length;
-  return { n: put.length, unanswered, answered: put.length - unanswered, open: list.filter(d => OPEN.has(d.state) && !d.older).length, of: (state: SpecDifferenceState) => put.filter(d => d.state === state).length };
+  return { n: put.length, unanswered, answered: put.length - unanswered, open: list.filter(isOpen).length, of: (state: SpecDifferenceState) => put.filter(d => d.state === state).length };
 }
 /** Whether an answer can still be given: on a card that takes one, or in the chat with alignment cards off. */
 export const answerable = (d: SpecDifferenceList) => !d.cards.length || d.cards.some(c => c.phase === "open" || c.phase === "implementing");
@@ -197,7 +198,9 @@ const reviewedOf = (r: SpecReviewProgress) => `${r.done} of ${r.of} reviewed`;
 /** The first that holds: landed or only kept, reviewed, under review, then how far it has got before that. */
 function workSentence(work: SpecWork, ctx: WorkContext, n: number): string {
   const { rows, landingUnread: unread } = ctx.group, works = [work, ...(ctx.group.works ?? [])], { open } = tallyOf(work.differing), { review } = work, kept = work.source === "kept";
-  const still = (one: string, many: string) => open > 0 && `${gaps(open)} ${open === 1 ? one : many}`;
+  // The promises match what was built; these differ from what was agreed. Wording that is merely out of date isn't from an agreed line.
+  const from = work.differing?.list.every(d => d.stale || !isOpen(d)) ? "" : " from what you agreed";
+  const still = (one: string, many: string) => open > 0 && `${gaps(open)}${from} ${open === 1 ? one : many}`;
   if (ctx.landing || kept) {
     const stays = "What you agreed is kept with this chat.";
     if (allLanded(rows) && !rowsMissing(works)) return ["Landed. The promises are official.", kept && stays, still("is still open, and its promise says so.", "are still open, and their promises say so.")].filter(Boolean).join(" ");
@@ -322,7 +325,7 @@ export function workView(work: SpecWork, rows: readonly SessionSpecRow[], ctx: W
 
 /* ---- The end check ---- */
 
-const subjectSaid = { ...verdictLabel, never: "Not reviewed yet", again: "Not reviewed yet" } as const;
+const subjectSaid = { ...verdictLabel, never: "Not reviewed yet", again: "To review again" } as const;
 export interface CheckLine { key: string; text: string; part: "results" | "group" | "lines" | "line" | "links" | "journey"; /** A group's own number, or the agreed line's. */ of?: string; /** Its reviews can be opened. */ subject?: string }
 /** What the opened section says, a line each, in its order. */
 export function checkLines(r: SpecReviewProgress): CheckLine[] {

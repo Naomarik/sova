@@ -142,7 +142,7 @@ export async function wholeWay(t: Target): Promise<Whole> {
   await chat.say("Show me.", [card, rv({ op: "write_open" }), ...work.notes(work.names), work.done(), says("Three places differ. The branch is marked done; you may answer them or leave them.")]);
   // What the list asks is on the card now, and that is optional; the list keeps its words.
   const NOT = "Not answered", START = "A● P● V● B● C● M●", every = (s: string) => Object.fromEntries(work.names.map((n) => [n, s]));
-  await work.shows(tab, "marked done with the card open", { dots: `${START} L○ (D○ F○)`, sentence: "Reviewed: all 3 match. 3 differences are open.", chip: "Ready to land", needs: [], block: "3 differences from what you agreed · optional", entries: { "Crew names": NOT, "Fuel line": NOT, "Deck plan": NOT }, rows: every("Matches · 1 difference open") });
+  await work.shows(tab, "marked done with the card open", { dots: `${START} L○ (D○ F○)`, sentence: "Reviewed: all 3 match. 3 differences from what you agreed are open.", chip: "Ready to land", needs: [], block: "3 differences from what you agreed · optional", entries: { "Crew names": NOT, "Fuel line": NOT, "Deck plan": NOT }, rows: every("Matches · 1 difference open") });
   assert.match(await text(await tab.unfold("agreed")), /Needs you.*should the captain have a cap\?/i);
   assert.equal(await text(tab.optional), "3 differences from what you agreed · optional Answer them, tell the chat to go ahead, or land as it is. What you leave stays on record as open, never as accepted. Review in Chat");
   await tab.lands(tab.optional.getByRole("button"), CARD);
@@ -155,7 +155,7 @@ export async function wholeWay(t: Target): Promise<Whole> {
 
   // ---- 6. one answered and put on its promise, the rest left open; then landed by the queue while the chat is idle
   await chat.say("al_1: 1a. Go ahead with that, leave the rest.", [work.align(work.decide("q1", "accept"), { op: "status", to: "implementing" }), () => work.recorded("q1"), work.listed("full names"), rv({ op: "write_open" }), ...work.notes(["crew"]), says("The crew stays as it was built.")]);
-  const END = { "Crew names": "Accepted. On the promise's record.", "Fuel line": "Left open", "Deck plan": "Left open" }, left = "2 not answered. You can still answer them.", OPEN = "2 differences are still open, and their promises say so.";
+  const END = { "Crew names": "Accepted. On the promise's record.", "Fuel line": "Left open", "Deck plan": "Left open" }, left = "2 not answered. You can still answer them.", OPEN = "2 differences from what you agreed are still open, and their promises say so.";
   await work.shows(tab, "one answer applied", { dots: `${START} L○ (D○ F○)`, chip: "Ready to land", entries: { ...END, "Fuel line": NOT, "Deck plan": NOT }, left: null, rows: { crew: "Matches", deck: "Matches · 1 difference open", fuel: "Matches · 1 difference open" } });
   assert.match(await text(tab.optional), /^3 differences from what you agreed · optional 1 of 3 answered\./, "it may be answered until the landing");
   const before = chat.text(), size = statSync(chat.path).size, other = await Tab.open(t, chat.path);

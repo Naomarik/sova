@@ -54,10 +54,10 @@ export async function cardsOff(t: Target, restart: () => Promise<void>) {
   const END = at(RECORDED, RIGHT, WAITS);
   await work.shows(tab, "marked again", { chip: "Ready to land", entries: END, rows: { hours: "Matches", delay: "Matches", radio: `Matches · ${WAITING}` } });
   await work.lands(tab);
-  await work.shows(tab, "landed", { chip: "Landed", block: null, entries: END, rows: { hours: "Landed", delay: "Landed", radio: `Landed · ${WAITING}` }, sentence: `${OFFICIAL} 1 difference is still open, and its promise says so. 1 changed and reviewed again.` });
+  await work.shows(tab, "landed", { chip: "Landed", block: null, entries: END, rows: { hours: "Landed", delay: "Landed", radio: `Landed · ${WAITING}` }, sentence: `${OFFICIAL} 1 difference from what you agreed is still open, and its promise says so. 1 changed and reviewed again.` });
   await label(t, work, { radio: 1 });
   work.remove();
-  const last = await work.shows(tab, "its worktree gone", { entries: END, sentence: `${OFFICIAL}${KEPT} 1 difference is still open, and its promise says so. 1 changed and reviewed again.` });
+  const last = await work.shows(tab, "its worktree gone", { entries: END, sentence: `${OFFICIAL}${KEPT} 1 difference from what you agreed is still open, and its promise says so. 1 changed and reviewed again.` });
   await tab.close();
   // The way to the reply that showed them stays, also in the chat opened again.
   await work.again(last, restart, async (again) => { await again.lands(again.root.getByRole("button", { name: "Open the Reply" }).first(), /still differs|Three places differ/); });
@@ -76,7 +76,7 @@ export async function landedThenChanged(t: Target, restart: () => Promise<void>)
   const tab = await Tab.open(t, work.chat.path);
   await work.shows(tab, "marked", { dots: `${START} M● L○ (D○ F○)`, block: "2 differences from what you agreed · optional" });
   await work.lands(tab);
-  await work.shows(tab, "landed as it is", { dots: `${START} M● L● (D○ F○)`, block: null, left: "2 not answered. You can still answer them.", entries: { "The light": "Left open", "The gear": "Left open" }, rows: { light: "Landed · Left open", gear: "Landed · Left open" }, sentence: `${OFFICIAL} 2 differences are still open, and their promises say so.` });
+  await work.shows(tab, "landed as it is", { dots: `${START} M● L● (D○ F○)`, block: null, left: "2 not answered. You can still answer them.", entries: { "The light": "Left open", "The gear": "Left open" }, rows: { light: "Landed · Left open", gear: "Landed · Left open" }, sentence: `${OFFICIAL} 2 differences from what you agreed are still open, and their promises say so.` });
   await label(t, work, { light: 1, gear: 1 });
   await tab.lands(tab.left.getByRole("button"), /2 places where this work differs/);
 
@@ -87,7 +87,7 @@ export async function landedThenChanged(t: Target, restart: () => Promise<void>)
   await work.shows(tab, "changed, not landed again", { chip: "Ready to land", entries: { "The light": RIGHT, "The gear": "Left open" } });
   await label(t, work, { light: 1, gear: 1 });
   await work.lands(tab);
-  const end = { dots: `${START} M● L● (D○ F○)`, entries: { "The light": RIGHT, "The gear": "Left open" }, rows: { light: "Landed", gear: "Landed · Left open" }, sentence: `${OFFICIAL} 1 difference is still open, and its promise says so. 1 changed and reviewed again.` };
+  const end = { dots: `${START} M● L● (D○ F○)`, entries: { "The light": RIGHT, "The gear": "Left open" }, rows: { light: "Landed", gear: "Landed · Left open" }, sentence: `${OFFICIAL} 1 difference from what you agreed is still open, and its promise says so. 1 changed and reviewed again.` };
   await work.shows(tab, "landed again", end);
   await label(t, work, { gear: 1 });
   await tab.shot("81-landed-then-changed");

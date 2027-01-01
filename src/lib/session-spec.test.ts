@@ -170,10 +170,10 @@ test("an opened row's only draft doesn't repeat its head; one of several says al
   assert.deepEqual(says({}, true), ["Draft · pending", "No landing on record"]);
   assert.deepEqual(says({ status: "conflict", ...checked, landing: "unreadable" }, true), ["Landing history not read"]);
   // Landed says nothing of the check, so the opened row does.
-  assert.deepEqual(says({ ...landed, review: "code" }, true), ["Code changed since its check", "Draft · pending"]);
-  assert.deepEqual(says({ ...landed, review: "differs", settled: true }, true), ["Differs · settled since", "Draft · pending"]);
+  assert.deepEqual(says({ ...landed, review: "code" }, true), ["Code changed since its check"]);
+  assert.deepEqual(says({ ...landed, review: "differs", settled: true }, true), ["Differs · settled since"]);
   // Only its words prove the landing: the closed row says Landed, the opened one how far that goes.
-  assert.deepEqual([says({ ...landed, ...checked, landedWords: true }, true), draftState(draft({ ...landed, landedWords: true })).label], [["Matches", "Draft · pending", "Landed, as far as its words show"], "Landed"]);
+  assert.deepEqual([says({ ...landed, ...checked, landedWords: true }, true), draftState(draft({ ...landed, landedWords: true })).label], [["Matches", "Landed, as far as its words show"], "Landed"]);
   assert.deepEqual(says({ draft: undefined, change: undefined, ...checked }, true), []);
   // A draft that is gone can't be compared: nobody is told to check it.
   assert.deepEqual([says({ ...landed, status: "unavailable" }, true), says({ status: "unavailable" }, false)], [["Draft unavailable"], ["Draft unavailable", "No landing on record"]]);

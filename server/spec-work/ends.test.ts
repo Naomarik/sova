@@ -226,6 +226,40 @@ test("mended in a follow-up: the work it was found in owes no review for that, b
   assert.deepEqual([await w.state(a), (await w.now()).counts], ["settled-before", { ...counts, open: 0, settled: true }]);
 });
 
+test("an earlier work's difference found by mistake in a follow-up: what still names it there is owed again, and the work it was found in owes nothing", async () => {
+  for (const on of [["total"], ["total", "tax"]]) {
+    const w = shop(["total", "tax"]);
+    await w.chat.call({ op: "plan" });
+    await w.ann.call({ op: "take" });
+    const [a] = await w.ann.reviews(TOTAL, { result: "differs", found: [differs()] });
+    await w.ann.all();
+    await recordLanded(w.s.work, { root: w.s.root, run: "r1", target: "main", commit: "c", pins: {}, open: Object.fromEntries(on.map((x) => [pid(x), [a!]])) });
+    // The spec the follow-up begins from lists it, on one record or on two.
+    const later = shop(["total", "tax"], { root: w.s.root }), draft = later.s.draft, eve = new Hands({ ...later.s.seat(`${later.id}-eve`), name: "Eve", chat: later.id }, tool);
+    for (const x of on) { later.s.words.get(x)!.recWas = { code: [`src/${x}.ts`], openFindings: [a!] }; later.s.record(x, { openFindings: [a!] }); }
+    later.s.json();
+    await later.chat.call({ op: "plan", draft });
+    await later.ann.call({ op: "take" });
+    for (const x of ["total", "tax"]) await later.ann.reviews(pid(x), on.includes(x) ? { result: "differs", still: [a!] } : {});
+    await later.ann.all();
+    assert.deepEqual(await later.owed(), []);
+    const { missing } = await w.now();
+    await later.chat.call({ op: "second_look", draft, difference: a! });
+    await eve.call({ op: "take" });
+    await eve.reviews(TOTAL, { mistaken: [{ difference: a!, why: "It is there." }] });
+    assert.deepEqual([await later.state(a!), await w.state(a!)], ["settled-mistake", "settled-mistake"]);
+    assert.deepEqual(await later.owed(), [...on.slice(1).map(pid), "journey"], `listed on ${on.length}`);
+    assert.deepEqual((await w.now()).missing, missing, "another work's review asks none of the first work");
+    if (on.length === 1) continue;
+    await later.chat.call({ op: "release", draft, reviewer: "Eve" });
+    await later.chat.call({ op: "again", draft });
+    assert.match((await later.ann.call({ op: "take" })).split("\n\n")[0]!, new RegExp(`- ${TAX}`));
+    await later.ann.reviews(TAX);
+    await later.ann.all();
+    assert.deepEqual(await later.owed(), []);
+  }
+});
+
 test("no promise covers the line and the area has no heading: the one to add is named, no promise gets the difference, and once added it is reviewed and has it", async () => {
   const w = shop(["total", "tax"], { lines: ["the total is in numbers too", "it is quick"] }), HEAD = "\u00a7shop/shop";
   await w.chat.call({ op: "plan" });

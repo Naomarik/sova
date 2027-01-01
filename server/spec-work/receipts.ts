@@ -2,12 +2,15 @@
 // draft's work once what it wrote is what the spec on the default branch says. By the hash of each claim, never by text.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { claimFileOf, claimsRootOf, dirKindsOf, gitBlobs, recordFileOf, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { claimUnits, receiptClaims } from "../../pi-config/extensions/spec/core/official.mjs";
 import { mainBranch } from "../../pi-config/extensions/worktrees/git.ts";
-import type { FindingId, LandedLine } from "../../shared/spec-ledger";
+import type { FindingId, LandedLine, SnapshotRow } from "../../shared/spec-ledger";
 import { storedDraftJson } from "../spec-drafts-state";
 import { execGit, gitRunOf, queueTargetOfTree } from "../worktrees";
-import { draftFolder, type HeldDraft } from "./held";
+import { type Folded, landedAs } from "./fold";
+import { draftFolder, type HeldDraft, officialRevs } from "./held";
+import type { Still } from "./standing";
 
 /** What one `land` left in the draft it landed (`promotions` in its draft.json). */
 interface Receipt { at: string; ids: string[]; files: string[]; landing: { commit: string }; openFindings?: Record<string, [said: FindingId[], wrote: FindingId[]]> }
@@ -51,6 +54,35 @@ export async function landedByTool(held: HeldDraft, had: readonly LandedLine[]):
     if (!commit || by?.startsWith("merge-queue")) continue;
     const mine = r.ids.filter((id) => pins.has(id));
     out.push({ root, run: `land ${r.at}`, target, commit, ...(landedAt ? { landedAt } : {}), pins: Object.fromEntries(mine.map((id) => [id, pins.get(id)!])), open: Object.fromEntries(mine.map((id) => [id, r.openFindings?.[id]?.[1] ?? []])) });
+  }
+  return out;
+}
+
+/** The promises that landed from this folder and that the draft no longer changes, each as it landed: a refresh has made the
+ * spec that has them what it changes from. Only while the draft and the folder's own spec say the same of it, and that is what
+ * landed, but for its open list, its decisions and its labels, or what the default branch has by now: later work's rewording
+ * came in with it. One that was put back here isn't among them. */
+export async function landedStill(f: Folded, held: HeldDraft): Promise<Still[]> {
+  const { root } = held, changed = new Set(held.promises.map((p) => p.id)), rows = new Map<string, SnapshotRow>();
+  for (const s of held.problems.length ? [] : f.snapshots) if (s.root === root) for (const r of s.rows ?? []) if (!changed.has(r.id) && landedAs(f.landed, root, r.id, r.pin)) rows.set(r.id, r);
+  if (!rows.size) return [];
+  const memo = new Map(), official = officialRevs(root, [...rows.keys()], memo), same = [...rows.values()].flatMap((row) => { const as = held.as(row.id, memo); return as.rev === official.get(row.id) ? [{ id: row.id, rev: row.rev, requires: as.requires, row }] : []; });
+  const moved = same.filter((s) => official.get(s.id) !== s.rev).map((s) => s.id), came = moved.length ? await onDefault(root, moved) : new Set<string>();
+  return same.filter((s) => official.get(s.id) === s.rev || came.has(s.id));
+}
+/** Those of these promises of which the folder's own spec says just what the default branch's committed one does, here or as last fetched. */
+async function onDefault(root: string, ids: readonly string[]): Promise<Set<string>> {
+  const out = new Set<string>(), spec = join(root, ".sova/spec"), own = (file: string) => { try { return readFileSync(join(spec, file)); } catch { return null; } };
+  const target = await mainBranch(gitRunOf(execGit), root, queueTargetOfTree(root) ?? undefined).catch(() => undefined), prefix = (await execGit(["rev-parse", "--show-prefix"], { cwd: root }).catch(() => undefined))?.stdout.trim() ?? "";
+  if (!target) return out;
+  const manifest = JSON.parse(own(ROOT_FILE)?.toString("utf8") ?? "null"), claims = claimsRootOf(manifest), kinds = dirKindsOf(manifest), of = ids.map((id) => ({ id, files: [`${claims}/${claimFileOf(id, kinds)}`, `${claims}/${recordFileOf(id, kinds)}`, ROOT_FILE] }));
+  for (const ref of [`refs/heads/${target}`, `refs/remotes/origin/${target}`]) {
+    const at = (file: string) => `${ref}:${prefix}.sova/spec/${file}`, got = gitBlobs(root, [...new Set(of.flatMap((x) => x.files))].map(at));
+    if (!(got instanceof Map) || got.get(at(ROOT_FILE)) == null) continue;
+    for (const { id, files } of of) {
+      const units = (read: (file: string) => Buffer | null) => { const all = new Map(files.flatMap((file) => [...claimUnits(file, read(file))])); return [all.get(`t:${id}`), all.get(`r:${id}`)].join(); };
+      if (units(own) === units((file) => { const text = got.get(at(file)); return text == null ? null : Buffer.from(text); })) out.add(id);
+    }
   }
   return out;
 }

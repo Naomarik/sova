@@ -6,8 +6,8 @@ import type { ReviewedCode } from "../session-spec-code";
 import { listFaults, parseAgreed } from "../../pi-config/extensions/spec/core/agreed.mjs";
 import { some } from "./answers";
 import { crossing, planVersion } from "./division";
-import { acceptedIn, allOf, decisionAt, decisionsOn, fold, GONE, landedAs, onHeading, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
-import { headingFor, type HeldDraft, type HeldLine, linesOf, officialPromise, officialRevs, sha } from "./held";
+import { acceptedIn, allOf, decisionAt, decisionsOn, fold, GONE, onHeading, type Folded, type FoldedAssign, type FoldedFinding, type FoldedReview, lastOf, roundOf } from "./fold";
+import { headingFor, type HeldDraft, type HeldLine, linesOf, officialPromise, sha } from "./held";
 import type { Ledger } from "./store";
 
 export interface Now {
@@ -24,6 +24,8 @@ export interface Now {
   foreign: ReadonlyMap<FindingId, { work: WorkId; from: Folded }>;
   working(session: string): boolean;
   ended(session: string): boolean;
+  /** What landed from here and the draft, refreshed since, no longer changes (landedStill). */
+  still?: readonly Still[];
   /** The later work that settled a difference and hasn't landed. */
   unlanded?(f: Folded, x: FoldedFinding): WorkId | undefined;
 }
@@ -35,19 +37,8 @@ export interface Subjects {
   promises: { id: string; rev: string }[];
   lines: HeldLine[];
   /** Given to nobody again. What they were reviewed with, the division and the journey, still rests on them. */
-  still?: Still[];
+  still?: readonly Still[];
 }
-/** The promises that landed from this folder and that the draft no longer changes, each as it landed: a refresh has made the
- * spec that has them what it changes from. Only while the draft and the folder's own spec both say what landed, but for its
- * open list, its decisions and its labels: one that was put back isn't here. */
-export function landedStill(f: Folded, held: HeldDraft): Still[] {
-  const changed = new Set(held.promises.map((p) => p.id)), rows = new Map<string, SnapshotRow>();
-  for (const s of held.problems.length ? [] : f.snapshots) if (s.root === held.root) for (const r of s.rows ?? []) if (!changed.has(r.id) && landedAs(f.landed, held.root, r.id, r.pin)) rows.set(r.id, r);
-  if (!rows.size) return [];
-  const memo = new Map(), official = officialRevs(held.root, [...rows.keys()], memo);
-  return [...rows.values()].flatMap((row) => { const { id, rev } = row, as = held.as(id, memo); return official.get(id) === rev && as.rev === rev ? [{ id, rev, requires: as.requires, row }] : []; });
-}
-
 /** The agreed lines as last saved, where the draft is there and its list alone is gone, emptied or unreadable. */
 export function keptLines(f: Folded, now: Pick<Now, "held" | "root">): HeldLine[] | undefined {
   if (!now.held || now.held.list) return;
@@ -75,10 +66,10 @@ function savedLines(list: { text: string }): ReadonlyMap<string, boolean> {
   }
   return had;
 }
-export function subjectsOf(f: Folded, now: Pick<Now, "held" | "root">): Subjects {
+export function subjectsOf(f: Folded, now: Pick<Now, "held" | "root" | "still">): Subjects {
   const mine = f.snapshots.filter((s) => s.root === now.root);
   // Of one whose promises can't be read, those it was last known to change: its reviews and differences stay to be seen.
-  if (now.held) return { promises: now.held.problems.length && !now.held.promises.length ? lastOf(mine, (s) => s.rows)?.rows ?? [] : now.held.promises, lines: keptLines(f, now) ?? now.held.lines, still: landedStill(f, now.held) };
+  if (now.held) return { promises: now.held.problems.length && !now.held.promises.length ? lastOf(mine, (s) => s.rows)?.rows ?? [] : now.held.promises, lines: keptLines(f, now) ?? now.held.lines, ...(now.still?.length ? { still: now.still } : {}) };
   return { promises: lastOf(mine, (s) => s.rows)?.rows ?? [], lines: linesOf(lastOf(mine, (s) => s.list)?.list?.text ?? "") };
 }
 

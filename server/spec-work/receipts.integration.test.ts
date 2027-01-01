@@ -148,6 +148,21 @@ test("the draft refreshed with the draft tool after its landing: what landed sta
   assert.deepEqual((await keptDraft(w.s.work, w.root) as KeptDraft).rows!.rows, rows);
 });
 
+test("other work rewords a promise that landed, and the folder catches up and refreshes: it landed all the same, and nothing of it is asked again; put back in the folder alone it isn't there", async () => {
+  const w = await work(true);
+  w.land(); w.at("add", ...SPEC); w.at("commit", "-qm", "spec"); w.git("merge", "-q", "--no-ff", "feat/one", "-m", "merge");
+  await w.turn();
+  const ids = async () => (await w.now()).still?.map((x) => x.row.id), claim = (root: string) => join(root, ".sova/spec/claims/shop/total.md"), says = (root: string, words: string) => writeFileSync(claim(root), readFileSync(claim(root), "utf8").replace(/^The total.*$/m, words));
+  says(w.main, "The total is shown in colours."); w.git("commit", "-qam", "other work");
+  w.at("merge", "-q", "main");
+  // The tool marks it as a clash, and the chat takes what the other work made of it.
+  assert.throws(() => w.tool("refresh", "mine"), (e: { stdout: string }) => (JSON.parse(e.stdout) as { conflicts: { id: string }[] }).conflicts[0]?.id === TOTAL);
+  writeFileSync(join(w.s.dir, "spec/claims/shop/total.md"), readFileSync(claim(w.root)));
+  assert.deepEqual([await ids(), (await w.now()).missing, (await w.landed()).length], [[pid("tax"), TOTAL], [], 1]);
+  says(w.root, "The total is shown."); assert.equal(w.tool("refresh", "mine").exit, 0);
+  assert.deepEqual([await ids(), (await w.now()).missing.length > 0], [[pid("tax")], true]);
+});
+
 test("copied into the spec by hand, with no receipt: nothing landed", async () => {
   const w = await work();
   for (const f of ["total.md", "total.json", "tax.md", "tax.json"]) writeFileSync(join(w.root, ".sova/spec/claims/shop", f), readFileSync(join(w.s.dir, "spec/claims/shop", f)));

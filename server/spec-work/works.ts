@@ -10,6 +10,7 @@ import { acceptedIn, decisionAt, decisionsOn, fold, type Folded, type FoldedFind
 import { readSpecFs } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { draftFolder, draftIdentity, type HeldDraft, holds, openOf } from "./held";
 import { sessions } from "./sessions";
+import { landedStill } from "./receipts";
 import { keptOf, landedLists, type Now, officialOf, standingOf } from "./standing";
 import { isUnread, type Ledger, type LedgerEntry, LedgerStore } from "./store";
 
@@ -124,7 +125,8 @@ export async function foreignOf(root: string, held: HeldDraft | null, own: WorkI
 /** What a draft and its checkout are now, for one reading of its record. `held`: null where another draft has its name. */
 export async function nowOf(root: string, draft: string, work: WorkId, needed: boolean, code = new ReviewedCode(), reach?: Reach): Promise<Now> {
   const there = isThere(root), found = there ? holds(root, draft) : null, held = found && (found.work === undefined || found.work === work) ? found : null;
-  return { root, held, there, commit: there ? await commitOf(root) : null, code, needed, foreign: await foreignOf(root, held, work, reach), working: (s) => sessions().working(s), ended: (s) => sessions().ended(s),
+  const mine = held && store.read(work), still = mine && !isUnread(mine) ? await landedStill(fold(mine.lines), held) : [];
+  return { root, held, ...(still.length ? { still } : {}), there, commit: there ? await commitOf(root) : null, code, needed, foreign: await foreignOf(root, held, work, reach), working: (s) => sessions().working(s), ended: (s) => sessions().ended(s),
     unlanded: (f, x) => { const line = settledBy(f, x); return line && standsAs(line, x) === "there" ? line.work : undefined; } };
 }
 

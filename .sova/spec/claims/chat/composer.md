@@ -130,6 +130,14 @@ Stop), then the foot.
 </footer>
 ```
 
+**The staged answers line** is 36px tall, with the composer's usual 8px gap under it. The empty space
+between the status row's words and its own, and between its own and the message box, is 24px each, at
+every screen size. Its `×` is a normal 44px button: its hover and pressed square is 44×44px, centred
+on the `×`, level with the words. Its tap area is 44×44px too, but sits a little lower: from the end
+of the status row's tap areas down to the message box, or to the next line where one sits between,
+touching both and overlapping neither. Where the square's top reaches into the status row's tap
+areas it is only paint and takes no taps.
+
 In the Overseer only, the foot ends with the **Quick Actions** button instead of the mode switch,
 which the Overseer doesn't have (§app.overseer/hosting). It opens the quick-action flyout
 (§app.overseer/quick-actions). No other chat has it. A project overseer's foot, which has no
@@ -409,8 +417,10 @@ control is disabled. The reason is one line, per
 the skill's copy ladder. It is a slim strip just above the message box (`.composer-notice`, keeping
 the id `aria-describedby` points at), inside the composer and as wide as it, never in the foot's row
 beside the model name, at every width (checked at 390 px and 1440 px); with no reason there is no
-strip. Every reason the composer shows goes there, the rows below and its other notes alike
-(compacting, an upload, a shell-mode refusal, which wraps, a message too big to send,
+strip. An action's button (`Open Accounts`) never rises above the top of its strip, so right under
+the status row it stays clear of that row's tap areas (§chat.transcript/streaming); a one-line
+strip with an action is 28px tall. Every reason the composer shows goes there, the rows below and
+its other notes alike (compacting, an upload, a shell-mode refusal, which wraps, a message too big to send,
 §chat.composer/message-limit); one that is for assistive technology
 only stays visually hidden. While the chat is reconnecting, the reason there is
 for assistive technology only (visually hidden): what the eye reads is the note floating over the
@@ -757,8 +767,11 @@ Sandbox group (§chat.composer/composer-flyout). It is the one place to set the 
 
 The tokens the composer's ground, textarea, Send, Stop, reason and model indicator are drawn with.
 Composer ground is `--color-surface` with a top border in `--color-border`, and padding
-`--space-3` / `--space-4` plus `env(safe-area-inset-bottom)`. The textarea uses `.input`: 44px
-min, `--r-md`, `--color-border-strong` border, and an accent focus border. Its block padding is what's
+`--space-3` on top, `--space-4` at the sides and, under the foot, `--space-1` plus
+`env(safe-area-inset-bottom)`, in a chat and in the group composer alike: the 44px tap areas of a
+chat's foot then end exactly at the page's bottom edge, or at the top of the inset. An archived chat's
+bar, which has no foot, keeps `--space-3` plus the inset at the bottom. The textarea uses
+`.input`: 44px min, `--r-md`, `--color-border-strong` border, and an accent focus border. Its block padding is what's
 left of `--control-md` after one body line (`--fs-body` × `--lh-body`) and the two borders as
 drawn (the 1.5px stroke snaps down to 1px), split evenly, so an empty or one-line box is exactly
 44px with its text centred at every text size; each added line grows it by one line height. Empty,

@@ -656,8 +656,11 @@ Driven by `ChatServerMessage.event`. Streaming working blocks follow the same br
   runs its words into the next. Open alignments and option cards are not in this row: they are the
   waiting badge inside the message box (§chat.composer/waiting-badge).
   **Nothing moves.** The row is 20px tall whatever it carries (the triggers' net height) with its
-  own 16px bottom margin, so the textarea and the composer keep their place between idle and
-  working and as the step changes. The row's gap and each trigger's inline padding are 8px in the
+  own 4px bottom margin, so the textarea and the composer keep their place between idle and
+  working and as the step changes. With the composer's 8px gap between rows, whatever follows the
+  row sits 12px under it, in every chat and at every screen size: a trigger's 44px tap area and
+  that of a 44px button right below it (the staged answers' `×`, §chat.composer/anatomy, or the
+  dictation strip's) meet edge to edge and never overlap. The row's gap and each trigger's inline padding are 8px in the
   wide form; in the narrow one they are 6px and a trigger's parts sit 4px apart, so a working row
   with the subagents trigger and the inputs trigger stays on one line inside the composer at 344px.
 - **End of turn** (`agent_settled`, or `agent_end` if that's all you get). Remove the live dots

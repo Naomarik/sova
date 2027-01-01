@@ -1309,6 +1309,76 @@
     ],
     "note": "Read slimTool in transcript.ts and spawnFacts and workerFacts in message.ts: the call's row carries the names asked for, the result's row those started or stopped; legacy-rows and transcript-rows tests assert them, the light view included. Only the added sentence was checked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
   },
+  "§chat.transcript/streaming": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T19:52:57.214Z",
+    "commit": "c0b488310f7a5ecd9ea83a417a033af87fce162b",
+    "recordSha": "6c3023cab8b1dd6951cf936871d764067d2de0ddb9bcc3695bdae2b3ce22b55f",
+    "wordsSha256": "d6b1f13d5f2f5ca698778eaab856167eb57b1163217567acdaf6cd6fca0a4e08",
+    "files": [
+      {
+        "path": "public/icons/bulb.svg",
+        "state": "present",
+        "sha256": "6ee17158880be7f7dcc96c919eabb4779e0c17afb4ad63e0662d4e77ea566bc2"
+      },
+      {
+        "path": "public/icons/wrench.svg",
+        "state": "present",
+        "sha256": "10242cdbd9662f77610c1e8c697cc20ae242052dc481ac19b066163d4c237aaa"
+      },
+      {
+        "path": "server/chat-joins.test.ts",
+        "state": "present",
+        "sha256": "beec081612531958a9b53b889e59739e7c978ae40e620dc7cbf4a77f181ff720"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "000d4e78cc5bd84f7fc9b636c98c3efc3cb7677b6d88eeff9edaecb3268c76c1"
+      },
+      {
+        "path": "server/chat-runtime/live-tail.ts",
+        "state": "present",
+        "sha256": "ebee1f2d5d1f9825d0ce0fde1de147684acedb156a61263fb3eb75621f6a33bd"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "08ddbfa845b148d2475a31fe35627dd04c4e79f6102fa98bd9d7b8a527c6aa9c"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "0a4a18c805a796a8cba405e4856594c5404c5a58d51a8d142631d69993813038"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "af88bd2a2327b4afc18bd9111790d45202647d81947a062840e4ec6eb5ff78a7"
+      },
+      {
+        "path": "src/lib/live.test.ts",
+        "state": "present",
+        "sha256": "d0e0c5d9ad0572021d77bf57d6f7c98dd4d4bfe71fecd3e9685bfe84ac028d8e"
+      },
+      {
+        "path": "src/lib/live.ts",
+        "state": "present",
+        "sha256": "5396c9eada3ebb5c8f4b81b89c20c75f2f641e6a492cdbb8cef516ed47023de6"
+      }
+    ],
+    "note": "Read the CSS at 239195904; measured in the real page at four sizes: 23-24px of empty space either side of the staged answers, the x is a normal 44x44px button, tap areas meet without overlap. Only the spacing and tap-area sentences were checked, at the default text size."
+  },
   "§chat.transcript/transcript-items": {
     "by": "the user (Land)",
     "at": "2026-12-24T12:50:10.465Z",

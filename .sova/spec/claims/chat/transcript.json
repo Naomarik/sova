@@ -923,7 +923,53 @@
       "server/chat-runtime/live-tail.ts",
       "server/chat-manager.ts",
       "server/chat-joins.test.ts"
-    ]
+    ],
+    "decisions": [
+      {
+        "id": "dec_85dfc842-3df5-437f-a571-57cc1029290d",
+        "ask": "How much of the 24 px of spacing between the status row and the line under it should go?",
+        "chosenOption": "12 px less",
+        "recommendation": "12 px less",
+        "rationale": "It removes all of the gap that is not tap target. × only clears picks you can tick again, so it needs no buffer strip, and the conversation gets 12 px more room, which counts most on the Fold in landscape and with the keyboard open.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-30T15:19:27.924Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "12 px less"
+      },
+      {
+        "id": "dec_f0960033-09bc-4074-bec4-ed46c326ab9b",
+        "ask": "How much empty space should there be above and below the Answering line?",
+        "chosenOption": "16 px on both sides",
+        "recommendation": "24 px on both sides",
+        "rationale": "It fixes the unevenness and is as tight as the line can go while the × keeps its full tap area.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-30T22:34:10.896Z",
+        "recordedByModel": "claude-opus-5-6",
+        "statement": "16 px on both sides"
+      },
+      {
+        "id": "dec_55e56501-ea80-45d9-91e9-129bb026c6eb",
+        "ask": "How much empty space should there be above and below the Answering line?",
+        "chosenOption": "24 px on both sides",
+        "recommendation": "24 px on both sides",
+        "rationale": "It fixes the unevenness and is as tight as the line can go while the × keeps its full tap area.",
+        "basis": "delegated",
+        "reason": "The clear button must be its normal full size again; the spacing follows from that",
+        "recordedBy": "agent",
+        "at": "2026-12-31T00:02:54.457Z",
+        "recordedByModel": "claude-opus-5-6",
+        "decidedByModel": "claude-opus-5-6",
+        "supersedes": "dec_f0960033-09bc-4074-bec4-ed46c326ab9b",
+        "statement": "24 px on both sides"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-31T00:04Z",
+      "source": "pi-session:80d304fb-6eab-4607-a2c6-a2c39299436b#5c2a1f3e"
+    }
   },
   "§chat.transcript/tokens": {
     "kind": "note",

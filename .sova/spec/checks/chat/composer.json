@@ -1,35 +1,35 @@
 {
   "§chat.composer/anatomy": {
     "by": "the user (Land)",
-    "at": "2026-12-20T09:42:23.552Z",
-    "commit": "e5928d4e8065064c9eedc2a39cf0203ad672a813",
-    "recordSha": "51678d6cbbebcab715d546a66a765bbb154b21002c0e0d956bd6a0b04c5fa250",
-    "wordsSha256": "0294eb98a3fa37136a8c85296ff3d93af34c0972046be521c03ef9f09111d493",
+    "at": "2027-01-01T19:52:57.214Z",
+    "commit": "c0b488310f7a5ecd9ea83a417a033af87fce162b",
+    "recordSha": "8787bdaacdb09cee75fa7174616a6d719bbf4124b80a69fefc3e675928755733",
+    "wordsSha256": "f5a162059b4493eacba654f78a7dd5f42b43d6c04844473329b2b49c90d3d62c",
     "files": [
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "5175b28f6f2cf4e4c6dc536367b661d2914aff50120e0dc62276438263283fb5"
+        "sha256": "3124609c696ea7770af6ec27326a12688745af82f615f0bfac3e82a9c8ad2a1e"
       },
       {
         "path": "src/commands/keys.ts",
         "state": "present",
-        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+        "sha256": "fcde1b7fe695aae0fbc0681b799936b8f9b4898486db9cb858f1eed72f1d94bf"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "85100ec803a08175da2e3bb559a372c53a3a4c3e5fde08031ece28415295dcb4"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
         "state": "present",
-        "sha256": "79b3932a430512e6e70066011b93943a37495ea36887db119edcb9242ef07cfc"
+        "sha256": "7aa30bdaebeffa176a265debf9dafff0f8d74320ddd015e5548db6afeba6c6e9"
       },
       {
         "path": "src/components/EffortRing.tsx",
@@ -39,12 +39,12 @@
       {
         "path": "src/components/VoiceInput.tsx",
         "state": "present",
-        "sha256": "cadee2a79370eb703101b90c90495ae67e7d873992e11c3dc5e09fcd2223d9ac"
+        "sha256": "b2bec1c4271fd52d09f8e31cf8705af7a9be3964bf70cb1c75494bdf522e5680"
       },
       {
         "path": "src/components/WaitingBadge.tsx",
         "state": "present",
-        "sha256": "434f9a32eba4a9ec7cf404b5bead4c109d4401c56986adca28de26f6b08b1b74"
+        "sha256": "add664a80539d54e9808aa4147324f669500c6c4942ccf108f4c2283d849f06e"
       },
       {
         "path": "src/components/WorktreesControl.tsx",
@@ -54,17 +54,17 @@
       {
         "path": "src/design/align-viewer.css",
         "state": "present",
-        "sha256": "7fbbd326d067d70da457f02bedc4e258429490bfaa1c77f58de656bb27139d54"
+        "sha256": "c97af4a9cc2a88ffa36e8f0aba6665f53d21a7c013cdcf3413aa189864f8dd25"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "af88bd2a2327b4afc18bd9111790d45202647d81947a062840e4ec6eb5ff78a7"
       },
       {
         "path": "src/design/voice.css",
         "state": "present",
-        "sha256": "81deb83a5005f35a5f322f4c904b78b89c73f2b71b57eaf3ad0ad4a9447df2ee"
+        "sha256": "f0cb3fbb9bf56c243e4549eaf6690bf7c0da1529d996f5ae5cdc0f343a34098c"
       },
       {
         "path": "src/lib/run-status.ts",
@@ -77,7 +77,7 @@
         "sha256": "44ff7c90f9ad692ac95a7f9c525e61d2890f09c7459027d6a2ec1170890fdc9f"
       }
     ],
-    "note": "ComposerMenu.tsx at 9314ac7b8 renders the trigger with id composer-menu-trigger, aria-label and title 'More Actions', aria-haspopup=menu, aria-controls on the flyout and aria-expanded; the popover also holds the plus panel; matches the markup comment."
+    "note": "Read the CSS at 239195904; measured in the real page at four sizes: 23-24px of empty space either side of the staged answers, the x is a normal 44x44px button, tap areas meet without overlap. Only the spacing and tap-area sentences were checked, at the default text size."
   },
   "§chat.composer/behavior": {
     "by": "the user (Land)",
@@ -376,15 +376,15 @@
   },
   "§chat.composer/disabled-states": {
     "by": "the user (Land)",
-    "at": "2026-12-17T21:49:45.586Z",
-    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
-    "recordSha": "81cd9dc2e02355b68edb3239d33dc0f66818ccdcc16cc4e66a1eeef1fa5b673f",
-    "wordsSha256": "c7f852f4da7ffbe3b1c2e9d9aa8e5f2e8eda7420874fab7a1d37b0a718bc6202",
+    "at": "2027-01-01T19:52:57.214Z",
+    "commit": "c0b488310f7a5ecd9ea83a417a033af87fce162b",
+    "recordSha": "0fb8d1cdbac12631a6864430e603b1a7ec16729beb0daadeab9fe4c6b82ea64b",
+    "wordsSha256": "ae1976e992ebd48929a8e16c4e53ea79bd8be00510f5f527b6efbb0d822bcd8f",
     "files": [
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+        "sha256": "3124609c696ea7770af6ec27326a12688745af82f615f0bfac3e82a9c8ad2a1e"
       },
       {
         "path": "src/components/ArchivedBar.tsx",
@@ -394,12 +394,12 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
+        "sha256": "ba5cb2dce9d0384aa32de7cd2f3cb96732e47cefcea1def65d7ff7a0a6a5eea0"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "270da635ab0429a886d23a2cf920f40afc3a7e598b7fcfeb11fae24e1bb5cc8c"
+        "sha256": "78d6729d68a487eddc6e8d7530f26dacd2319c647b50f0a4d491e022edcd0489"
       },
       {
         "path": "src/components/HostStateNotices.tsx",
@@ -409,22 +409,22 @@
       {
         "path": "src/components/SessionView.tsx",
         "state": "present",
-        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93"
+        "sha256": "c155e8191a5703fa41298c8422cc30f8ee3153151cbb4565ae899c66549156ea"
       },
       {
         "path": "src/components/VoiceInput.tsx",
         "state": "present",
-        "sha256": "cadee2a79370eb703101b90c90495ae67e7d873992e11c3dc5e09fcd2223d9ac"
+        "sha256": "b2bec1c4271fd52d09f8e31cf8705af7a9be3964bf70cb1c75494bdf522e5680"
       },
       {
         "path": "src/components/WatchView.tsx",
         "state": "present",
-        "sha256": "897f8c2f54394588c4d1d770fb857bf463b6356b92d3a68ead8e1f25a31549b2"
+        "sha256": "356b47ebbf06b139eeacffc47d6dae1d7740aa70e1de41f2d141cf61186e7188"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+        "sha256": "af88bd2a2327b4afc18bd9111790d45202647d81947a062840e4ec6eb5ff78a7"
       },
       {
         "path": "src/lib/approval-hold.ts",
@@ -457,7 +457,7 @@
         "sha256": "1668b21147897e71846e6a701ae9548cb4d5b7e3045b055809a359e9c2cc8df2"
       }
     ],
-    "note": "src/components/ChatView.tsx and src/lib/account-setup.ts at 5cd508670: send block words and Open Accounts. Not clicked through by me."
+    "note": "Read the CSS at af2c02cf3; measured the notice with a simulated account status: button top is the strip top, one-line strip 28px, quiet notice 0px. Only the notice button sentence was checked."
   },
   "§chat.composer/land-confirm": {
     "by": "the user (Land)",
@@ -708,6 +708,22 @@
       }
     ],
     "note": "plus-menu.ts rows are Attach images, Playbooks, Hide tool calls, Hide thinking only; the palette's ACTIONS have no sandbox row; the shield's panel is unchanged in ComposerMenu.tsx at 9314ac7b8."
+  },
+  "§chat.composer/tokens": {
+    "by": "the user (Land)",
+    "at": "2027-01-01T19:52:57.214Z",
+    "commit": "c0b488310f7a5ecd9ea83a417a033af87fce162b",
+    "recordSha": "070b450cb8941aac27da747dcb6edc23d28283e07f383ea84f1f0783fe947886",
+    "wordsSha256": "69683dfc036c5755cd7f69664c3a0cfaf3ea5ca4d4f3461d5cadb886bfe21fea",
+    "files": [
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "af88bd2a2327b4afc18bd9111790d45202647d81947a062840e4ec6eb5ff78a7",
+        "oid": "e09719b8ddc7dd423509c2f7ff46c01f6905c052"
+      }
+    ],
+    "note": "Read the CSS at af2c02cf3; measured in the real page at four sizes: foot tap areas end at the page bottom, group composer 4px, archived bar 12px. A real non-zero safe-area inset was not tested."
   },
   "§chat.composer/type-anywhere": {
     "by": "the user (Land)",

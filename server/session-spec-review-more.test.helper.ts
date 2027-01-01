@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { label, OFFICIAL } from "./session-spec-review-jobs.test.helper";
 import { full, Reviewed, reviewed, rv } from "./session-spec-review-work.test.helper";
-import { agreedOf, bash, LiveChat, pid, plain, says, Tab, type Target, text } from "./session-spec-run.test.helper";
+import { agreedOf, bash, LiveChat, pid, plain, says, Tab, type Target, text, until } from "./session-spec-run.test.helper";
 
 const START = "A● P● B● C●";
 const begin = async (t: Target, name: string, names: string[]) => {
@@ -37,7 +37,7 @@ export async function mistake(t: Target, restart: () => Promise<void>) {
   await work.rest(sam, ["canoe", "A1", "journey"], { canoe: { mistaken: [{ difference: canoe, why: WHY }] } });
   await sam.ends();
   const BY_MISTAKE = `Found by mistake: ${WHY} · Sam`, WAITS = "Answered: Keep it as built · waiting for your go-ahead";
-  const ended = await work.shows(tab, "found by mistake", { needs: [], entries: { "The winch": WAITS, "The canoe": BY_MISTAKE }, sentence: "Reviewed: 1 matches, 1 differs. 1 difference is open.", rows: { canoe: "Matches", winch: `Differs · ${"Answered, waiting for your go-ahead"}` } });
+  const ended = await work.shows(tab, "found by mistake", { needs: [], entries: { "The winch": WAITS, "The canoe": BY_MISTAKE }, sentence: "Reviewed: 1 matches, 1 differs. 1 difference from what you agreed is open.", rows: { canoe: "Matches", winch: `Differs · ${"Answered, waiting for your go-ahead"}` } });
   assert.ok(!/canoe/i.test(ended.block ?? ""), "it isn't asked about any more");
   await tab.shot("90-found-by-mistake");
   // The chat drops its question with that reason: nothing asks, and the last answer is released since all are settled.
@@ -65,9 +65,11 @@ export async function unassigned(t: Target) {
   const dan = await work.worker("Dan"), [b, r] = reviewed("ferry", { settled: [ferry] });
   await work.saved(1, () => dan.more([{ ...b!, args: { op: "begin", id: full("ferry"), draft: work.draft } } as typeof b & object, r!]));
   await dan.ends();
+  // The page reads as it did, so it is looked at only once that review is on it.
+  let own = "";
+  await until("Dan's review is on the page", async () => /Dan/.test((own = (await work.signed(tab, "ferry"))[0]!)));
   await work.shows(tab, "reviewed by a worker nobody gave it to", was);
-  const [own] = await work.signed(tab, "ferry");
-  for (const has of [/Dan/, /Another worker/, /Matches/, /Doesn't count for the done mark\./]) assert.match(own!, has);
+  for (const has of [/Dan/, /Another worker/, /Matches/, /Doesn't count for the done mark\./]) assert.match(own, has);
   await tab.shot("91-another-worker");
   await work.refusedMark(/§app\.boat\/ferry/);
   await work.chat.say("Then have it reviewed.", [rv({ op: "again" }), says("Someone looks.")]);

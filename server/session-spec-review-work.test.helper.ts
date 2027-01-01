@@ -87,7 +87,7 @@ export class Reviewed extends Work {
   async worker(name: string, o: { review?: boolean; first?: Step[]; ends?: (Step | Late)[]; sends?: (Step | Late)[] } = {}) {
     const n = (this.n = ++Reviewed.count), back = await this.chat.answers([...(o.ends ?? []), says(`${name} is done, part ${n} of ${this.name}.`)]);
     const w = await this.plays(`${this.name}-${n}`, [...(o.review ? [rv({ op: "take" })] : []), ...(o.first ?? [])]);
-    await this.chat.say(o.review ? `Have it reviewed by ${name}.` : `Give it to ${name}.`, [...(o.review ? [rv({ op: "plan" })] : []), this.spawn(name, `${o.review ? "Review this work: call take." : "Build your part."} ${w.tag}`, o.review), ...(o.sends ?? []), says(`${name} is at it, ${n}.`)]);
+    await this.chat.say(o.review ? `Have it reviewed by ${name}.` : `Give it to ${name}.`, [...(o.review ? [rv({ op: "plan", ...this.at })] : []), this.spawn(name, `${o.review ? "Review this work: call take." : "Build your part."} ${w.tag}`, o.review), ...(o.sends ?? []), says(`${name} is at it, ${n}.`)]);
     return { more: w.more, ends: async () => { await w.end(`That is all from me, ${name}. ${back.tag}`); await back.ends(); } };
   }
   /** A builder that records what it finished, and may say more later: what it says then of a promise takes its earlier word's place. */
@@ -130,9 +130,10 @@ export class Reviewed extends Work {
    * the rest has results. As `said` has it, else each matches. */
   async rest(w: { more(add: Step[]): Promise<void> }, needs: string[], said: Record<string, Says> = {}) {
     const by = new Map(Object.entries(said).map(([k, v]) => [full(k), v])), wants = new Set(needs.map(full)), given: string[] = [];
-    // What was given before this reviewer came isn't its own.
+    // What was taken back from another isn't its own.
+    const gone = new Set(this.of("release").map((r) => r.assign));
     for (let last = 0, turn = 0; wants.size; turn++) {
-      const at = () => this.of("assign").at(-1);
+      const at = () => this.of("assign").filter((a) => !gone.has(a.seq)).at(-1);
       await until("work is given", () => (at()?.seq ?? 0) > last && this.left(at()!.seq).length > 0, 20_000)
         .catch(() => assert.fail(`given: ${given.join(", ") || "nothing"}; still wanted: ${[...wants].join(", ")}\n${this.lastSaid(3).join("\n")}`));
       const { seq, subjects } = at()!, left = this.left(seq);
@@ -233,12 +234,15 @@ export class Reviewed extends Work {
   }
 
   // ---------------------------------------------------------------- the page
+  /** The chat has other works too: each call names this one, and of the page only its block is read, with what stands above all. */
+  beside = false;
+  get at() { return this.beside ? { root: this.tree, draft: this.draft } : {}; }
   async now(tab: Tab): Promise<Now & { list: string; twice: string[]; bars: number; words: string }> {
     for (const sel of [".spec-steps:not([data-earlier]) .spec-steps-head", '[data-section="promises"] button.spec-fold', '[data-section="differences"] button.spec-fold']) for (const head of await tab.root.locator(sel).all()) if ((await head.getAttribute("aria-expanded").catch(() => "true")) !== "true") await head.click().catch(() => {});
     await until("what was opened is read", async () => !(await tab.root.locator('[data-section] [aria-busy="true"]').count()));
-    return tab.root.evaluate((root, { names, LETTER, DOT }) => {
+    return tab.root.evaluate((root, { names, LETTER, DOT, branch }) => {
       const words = (el: Element | null | undefined) => (el ? (el as HTMLElement).innerText.replace(/\s+/g, " ").trim() : null);
-      const all = (sel: string, at: Element = root) => [...at.querySelectorAll(sel)].filter((el) => !el.closest("[data-earlier]")), one = (sel: string, at: Element = root) => words(all(sel, at)[0]);
+      const all = (sel: string, at: Element = root) => [...at.querySelectorAll(sel)].filter((el) => !el.closest("[data-earlier]") && (!branch || [undefined, branch].includes(el.closest<HTMLElement>(".spec-work")?.dataset.branch))), one = (sel: string, at: Element = root) => words(all(sel, at)[0]);
       const hash = (s: string | null) => (s ?? "").replace(/\bat [0-9a-f]{7}\b/g, "at #");
       const dot = (step: string | null, state: string | null) => `${LETTER[step ?? ""] ?? step}${DOT[state ?? ""] ?? state}`;
       const steps = all(".spec-step-list li"), row = (id: string) => all(`article[data-promise="${id}"]`), facts = (sel: string) => Object.fromEntries(names.flatMap(([n, id]) => { const got = row(id).flatMap((r) => all(sel, r)).map(words).filter(Boolean); return got.length ? [[n, got.join(" · ")]] : []; }));
@@ -253,7 +257,7 @@ export class Reviewed extends Work {
         facts: Object.fromEntries(steps.map((el) => [el.getAttribute("data-step"), hash(words(el.querySelector(".spec-step-fact")))])),
         list: steps.map((el) => dot(el.getAttribute("data-step"), el.getAttribute("data-step-state"))).join(" "), twice: names.filter(([, id]) => row(id).length > 1).map(([n]) => n), words: words(root)!,
       };
-    }, { names: this.names.map((n) => [n, pid(n)] as const), LETTER, DOT });
+    }, { names: this.names.map((n) => [n, pid(n)] as const), LETTER, DOT, branch: this.beside ? this.branch : "" });
   }
   /** The page comes to say all of `want` by itself; then what holds at every step is looked at too. */
   async shows(tab: Tab, when: string, want: Partial<Now>): Promise<Now & { words: string }> {
